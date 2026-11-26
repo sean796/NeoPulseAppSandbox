@@ -11,7 +11,12 @@ vi.mock("@/lib/openrouter-api-key-resolve", () => ({
   resolveOpenRouterApiKeyForHarness: vi.fn(async () => "test-key"),
 }));
 
-import { runProductFactChecker } from "../product-fact-checker";
+import {
+  FACT_CHECKER_STEP_LABEL,
+  NAP_AUDIT_STEP_LABEL,
+  PRODUCT_FACT_CHECKER_MODEL,
+  runProductFactChecker,
+} from "../product-fact-checker";
 
 const REPEATED = "Standard three-panel bay windows typically span 126 to 184 inches.";
 const UNIQUE = `Framing note. ${REPEATED}`;
@@ -38,35 +43,89 @@ describe("runProductFactChecker", () => {
     postOpenRouterAppChat.mockReset();
   });
 
-  it("rewrites a repeated quote and finishes the post", async () => {
+  it("sends saved quotes only, not the article body", async () => {
+    const quote = "Cellular shades can reduce heat loss through windows.";
+    const html = `<p>${quote}</p><p>Lifestyle filler that must not reach the online model.</p>`;
+    postOpenRouterAppChat.mockResolvedValueOnce({ content: editJson(quote) });
+
+    await runProductFactChecker({
+      html,
+      keyword: "cellular shades",
+      title: "Cellular shades guide",
+      savedClaims: [{ quote }],
+    });
+
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
+    const call = postOpenRouterAppChat.mock.calls[0][0];
+    expect(call.model).toBe(PRODUCT_FACT_CHECKER_MODEL);
+    expect(call.reasoning).toEqual({ effort: "none", exclude: true });
+    const user = String(call.user);
+    expect(user).toContain("SAVED QUOTES:");
+    expect(user).toContain(quote);
+    expect(user).not.toContain("Lifestyle filler");
+    expect(user).not.toContain("ARTICLE HTML");
+    expect(user).not.toContain(html);
+  });
+
+  it("omits a saved quote that left the HTML and skips online when none remain", async () => {
+    const html = `<p>Only lifestyle copy remains.</p>`;
+    postOpenRouterAppChat.mockResolvedValueOnce({ content: JSON.stringify({ quotes: [] }) });
+    const out = await runProductFactChecker({
+      html,
+      savedClaims: [{ quote: "Battery lasts 30 days." }],
+    });
+
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(0);
+    expect(out).toContain("Only lifestyle copy remains.");
+  });
+
+  it("extracts claims when savedClaims is omitted, then validates that list", async () => {
+    const quote = "SoftTouch wands control the headrail.";
+    const html = `<p>${quote}</p>`;
+    postOpenRouterAppChat
+      .mockResolvedValueOnce({ content: JSON.stringify({ quotes: [quote] }) })
+      .mockResolvedValueOnce({ content: editJson(quote) });
+
+    await runProductFactChecker({ html, title: "SoftTouch" });
+
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(2);
+    const extractUser = String(postOpenRouterAppChat.mock.calls[0][0].user);
+    expect(extractUser).toContain("SECTION TEXT:");
+    expect(extractUser).toContain(quote);
+    const onlineUser = String(postOpenRouterAppChat.mock.calls[1][0].user);
+    expect(onlineUser).toContain("SAVED QUOTES:");
+    expect(onlineUser).toContain(quote);
+    expect(onlineUser).not.toContain("SECTION TEXT:");
+  });
+
+  it("rewrites a repeated quote once and finishes the post", async () => {
     const html = `<p>${REPEATED}</p><p>${UNIQUE}</p>`;
     const progress: string[] = [];
-    postOpenRouterAppChat
-      .mockResolvedValueOnce({ content: editJson(REPEATED) })
-      .mockResolvedValueOnce({ content: editJson(UNIQUE) });
+    postOpenRouterAppChat.mockResolvedValueOnce({ content: editJson(REPEATED) });
 
     const out = await runProductFactChecker({
       html,
       keyword: "bay window blinds",
       title: "Framing the perfect bay window blinds visual",
+      savedClaims: [{ quote: REPEATED }, { quote: UNIQUE }],
       onProgress: (message) => progress.push(message),
     });
 
-    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(2);
-    const retryUser = String(postOpenRouterAppChat.mock.calls[1][0].user);
-    expect(retryUser).toContain("quote appears more than once");
-    expect(retryUser).toContain("PREVIOUS ATTEMPT REJECTED");
-    expect(out).toContain(REPEATED);
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
     expect(out).toContain("manufacturer specification");
-    expect(out).not.toContain(UNIQUE);
-    expect(progress).toContain("Fact checker: rewriting quotes");
+    expect(out).not.toContain(REPEATED);
+    expect(progress).toContain(FACT_CHECKER_STEP_LABEL);
+    expect(progress).toContain(NAP_AUDIT_STEP_LABEL);
   });
 
   it("still finishes when every rewrite repeats the same quote", async () => {
     const html = `<p>${REPEATED}</p><p>Later. ${REPEATED}</p>`;
     postOpenRouterAppChat.mockResolvedValue({ content: editJson(REPEATED) });
 
-    const out = await runProductFactChecker({ html });
+    const out = await runProductFactChecker({
+      html,
+      savedClaims: [{ quote: REPEATED }],
+    });
 
     expect(postOpenRouterAppChat).toHaveBeenCalledTimes(FACT_CHECK_REWRITE_ATTEMPTS);
     expect(out.match(/manufacturer specification/g)).toHaveLength(2);
@@ -96,15 +155,14 @@ describe("runProductFactChecker", () => {
 
     const out = await runProductFactChecker({
       html,
+      savedClaims: [{ quote }],
       onProgress: (message) => progress.push(message),
     });
 
     expect(postOpenRouterAppChat).toHaveBeenCalledTimes(FACT_CHECK_REWRITE_ATTEMPTS);
-    const retryUser = String(postOpenRouterAppChat.mock.calls[1][0].user);
-    expect(retryUser).toContain("qualification must appear in replacement");
-    expect(retryUser).toContain("Never fail the post");
     expect(out).not.toContain("Steel measuring tapes");
     expect(out).toContain("Nearby stays.");
-    expect(progress).toContain("Fact checker: omitting unverified claims");
+    expect(progress).toContain(`${FACT_CHECKER_STEP_LABEL}: omitting unverified claims`);
+    expect(progress).toContain(NAP_AUDIT_STEP_LABEL);
   });
 });

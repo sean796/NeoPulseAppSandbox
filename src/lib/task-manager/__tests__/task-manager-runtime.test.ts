@@ -65,6 +65,33 @@ describe("task-manager runtime", () => {
     expect(hasRunningWorkspaceTasks()).toBe(false);
   });
 
+  it("cancelling auto seo aborts the live run", async () => {
+    const live = { __neoPulseOptimizeAllRunId: 7 } as Window & {
+      __neoPulseOptimizeAllRunId?: number;
+    };
+    vi.stubGlobal("window", live);
+    let signal: AbortSignal | undefined;
+    const task = await startWorkspaceTask({
+      title: "Auto SEO (45)",
+      kind: "auto_seo",
+      run: async (ctx) => {
+        signal = ctx.signal;
+        await new Promise(() => {
+          /* stays running until cancel */
+        });
+      },
+    });
+    await vi.waitFor(() => {
+      expect(signal).toBeDefined();
+    });
+
+    cancelWorkspaceTask(task.id);
+
+    expect(signal!.aborted).toBe(true);
+    expect(live.__neoPulseOptimizeAllRunId).toBe(8);
+    expect(getWorkspaceTask(task.id)?.status).toBe("cancelled");
+  });
+
   it("keeps the task listed after cancel and supports dismiss", async () => {
     const task = await startWorkspaceTask({
       title: "Long job",

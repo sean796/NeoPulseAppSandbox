@@ -7,6 +7,10 @@ vi.mock("@/lib/bulk/bulk-content-generator", () => ({
   addEntityLinksToContent: vi.fn(async (md: string) => md),
 }));
 
+vi.mock("@/lib/content-generation/content-generator", () => ({
+  generateMetaDescription: vi.fn(async () => "Plan a clear next step for custom shades. Learn more today."),
+}));
+
 import { runBulkRowContentAndMediaPhase } from "@/lib/bulk/bulk-row-content-media-phase";
 import { BulkFileManager } from "@/lib/bulk-file-manager";
 import type { BulkRowChecklistBlueprintPhaseResult } from "@/lib/bulk/bulk-row-checklist-blueprint-phase";

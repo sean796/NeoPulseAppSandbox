@@ -49,7 +49,8 @@ export const UNIQUE_DYNAMIC_BODY_H2_RULE = `**UNIQUE DYNAMIC BODY H2s (NON-NEGOT
 - Forbidden as published H2 text: "Section", "Section 1", "Section 2", any "Section N", Introduction, Content, Getting Started, "LLM Audit Authority Link", "Further Links".
 - Do not pin any body H2. Never force "A Local Homeowner Example" or any other stock label onto a section the planner did not write with that title.
 - Exactly one [ILLUSTRATIVE] item on the whole article. That item keeps the unique 3-8 word topical H2 the planner wrote. Forbidden: a second homeowner, example, or scenario H2.
-- Answer and Overview are the only chrome titles. Never invent other fixed H2 titles.`;
+- Answer and Overview are the only chrome titles. Never invent other fixed H2 titles.
+- Each body passage owns one job. On every checklist line write [JOB]: one sentence that no other line shares. Forbidden: two H2s that explain the same mechanism, the same comparison, or the same close (a later section must not restate an earlier section's table, two-path explanation, or "do this first" advice). The blueprint agent copies that [JOB] and writes only that job.`;
 
 /** Shared OpenRouter system prompt for Overview AI Headers plan. */
 export function buildBlogHeadersPlanSystemPrompt(): string {

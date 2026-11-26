@@ -32,10 +32,6 @@ type BulkGeneratorOverviewTabBodyProps = {
   bulkGeneratorBand2Toolbar: ReactNode;
   optimizerSection: ContentOptimizerSectionId;
   onOptimizerSectionChange: (id: ContentOptimizerSectionId) => void;
-  focusKeyword?: string;
-  onFocusKeywordChange?: (v: string) => void;
-  titleOverride?: string;
-  onTitleOverrideChange?: (v: string) => void;
   pressReleaseComposeProps?: BulkPromptComposePanelProps["pressRelease"];
   verticalBenchmarkComposeProps?: BulkPromptComposePanelProps["verticalBenchmark"];
   ctrl: ReturnType<typeof useOverviewTabController>;
@@ -73,10 +69,6 @@ export function BulkGeneratorOverviewTabBody({
   bulkGeneratorBand2Toolbar,
   optimizerSection,
   onOptimizerSectionChange,
-  focusKeyword,
-  onFocusKeywordChange,
-  titleOverride,
-  onTitleOverrideChange,
   pressReleaseComposeProps,
   verticalBenchmarkComposeProps,
   ctrl,
@@ -101,21 +93,46 @@ export function BulkGeneratorOverviewTabBody({
   handleSelectStudioEditorMode,
   handleSelectDockUrl,
 }: BulkGeneratorOverviewTabBodyProps) {
+  const hasCreatorImportFile = Boolean(
+    bulkGeneratorDock.csvFileName || bulkGeneratorDock.importedFileName,
+  );
   const showModeComposeScreen =
     studioCenterView === "document" &&
     (studioEditorMode === "press-release" ||
       !activeRow ||
-      ((studioEditorMode === "prompt" || studioEditorMode === "vertical-benchmarks") &&
-        (!bindings.hasGeneratedChecklist || showingStudioModeScreen)) ||
-      (studioEditorMode === "blog-import" &&
-        (!(bulkGeneratorDock.csvFileName || bulkGeneratorDock.importedFileName) ||
-          showingStudioModeScreen)));
+      (studioEditorMode === "creator" &&
+        ((!hasCreatorImportFile &&
+          (!bindings.hasGeneratedChecklist || showingStudioModeScreen)) ||
+          (hasCreatorImportFile && showingStudioModeScreen))));
+
+  const effectiveBatchCount = Math.max(1, bindings.numberOfBlogs || 1);
+  const ideaItems = Array.from({ length: effectiveBatchCount }, (_, i) => {
+    const row = bindings.generatedRows[i];
+    return row?.modifier ?? row?.keyword ?? "";
+  });
+
+  const handleIdeaItemsChange = (nextItems: string[]) => {
+    const normalized = nextItems.length > 0 ? nextItems : [""];
+    if (normalized.length !== bindings.numberOfBlogs) {
+      bindings.setNumberOfBlogs(normalized.length);
+    }
+    bindings.onBatchDisplayRowsChange?.(
+      normalized.map((text, index) => ({
+        index,
+        patch: { modifier: text },
+      })),
+    );
+    const joined = normalized.map((s) => s.trim()).filter(Boolean).join("; ");
+    bindings.setGeneralIntent(joined);
+  };
 
   const studioBody: ReactNode = showModeComposeScreen ? (
       <BulkPromptComposePanel
         studioMode={studioEditorMode}
         generalIntent={bindings.generalIntent}
         onGeneralIntentChange={(v) => bindings.setGeneralIntent(v)}
+        ideaItems={ideaItems}
+        onIdeaItemsChange={handleIdeaItemsChange}
         numberOfBlogs={bindings.numberOfBlogs}
         onNumberOfBlogsChange={(v) => bindings.setNumberOfBlogs(v)}
         optionalPrompt={bindings.optionalPrompt}
@@ -126,17 +143,13 @@ export function BulkGeneratorOverviewTabBody({
           Boolean(bindings.connectedSite) && !bindings.promptSiteContextReady
         }
         csvFileName={bulkGeneratorDock.csvFileName}
-        onPickCsvFile={(file, importRaw) => {
-          bulkGeneratorDock.onPickCsvFile?.(file, importRaw);
+        onPickCsvFile={(file) => {
+          bulkGeneratorDock.onPickCsvFile?.(file);
         }}
         csvParsing={bulkGeneratorDock.csvLoading}
         csvEnrichingTitlesUrls={bulkGeneratorDock.csvEnrichingTitlesUrls}
         importParsing={bulkGeneratorDock.importParsing}
         importedFileName={bulkGeneratorDock.importedFileName}
-        focusKeyword={focusKeyword}
-        onFocusKeywordChange={onFocusKeywordChange}
-        titleOverride={titleOverride}
-        onTitleOverrideChange={onTitleOverrideChange}
         onPickImportFiles={bulkGeneratorDock.onPickImportFiles}
         pressRelease={pressReleaseComposeProps}
         verticalBenchmark={
@@ -210,15 +223,24 @@ export function BulkGeneratorOverviewTabBody({
               hasImportFile: Boolean(
                 bulkGeneratorDock.csvFileName || bulkGeneratorDock.importedFileName,
               ),
+              hasFailedRows: bindings.failedRowIndices.size > 0,
             })}
             composeSplashStatusText={
-              studioEditorMode === "blog-import"
-                ? importSplashStatusText
+              studioEditorMode === "creator" &&
+              (hasCreatorImportFile || bindings.isProcessing) &&
+              !bindings.isGeneratingChecklist
+                ? bindings.isProcessing
+                  ? bulkSplashStatusText
+                  : importSplashStatusText
                 : ideasSplashStatusText
             }
             composeSplashStatusVisual={
-              studioEditorMode === "blog-import"
-                ? importSplashStatusVisual
+              studioEditorMode === "creator" &&
+              (hasCreatorImportFile || bindings.isProcessing) &&
+              !bindings.isGeneratingChecklist
+                ? bindings.isProcessing
+                  ? bulkSplashStatusVisual
+                  : importSplashStatusVisual
                 : ideasSplashStatusVisual
             }
           />

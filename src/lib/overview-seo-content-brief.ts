@@ -89,8 +89,7 @@ export type IllustrativeExample = {
    */
   personaName?: string;
   /**
-   * Situation opener for the blockquote (vary per page):
-   * "In this scenario", "Consider a common situation", "For example", or "In most cases".
+   * Situation opener for the blockquote: a short plain phrase ("On a typical job"), not "In this scenario" or "hypothetical".
    */
   situationOpener?: string;
   householdProfile?: string;

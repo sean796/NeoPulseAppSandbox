@@ -155,6 +155,7 @@ External links: [[EXTERNAL:exact-url|exact-anchor]] only (code emits <a href="ur
 Scroll links: [[SCROLL:#id|phrase]] or <a href="#id">phrase</a> with a natural phrase.
 Format: <a href="url-or-#id">anchor text</a>
 FORBIDDEN: a link, [[LINK]], or the writing keyword as the last words of a sentence or after the final period (". durable window coverings"). After a period, the next sentence starts with a capital letter. If you cannot weave it mid-sentence, STOP.
+Every sentence must be grammatically complete. Forbidden: a comma or space, then and / or / but / so, then a period (wrong: "corners, and. Choosing"). If the thought is unfinished, finish it in the same sentence.
 FORBIDDEN: wrapping **markdown**, <strong>, or <b> as the link. Never output asterisk bold.
 FORBIDDEN on <a>: target=, rel=, class=, id=, style=, or any attribute besides href.
 Never output partial tags, orphaned attributes (e.g. target="_blank" rel="noopener">), or markdown [text](url).`;

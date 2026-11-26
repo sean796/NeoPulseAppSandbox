@@ -79,15 +79,11 @@ describe("fetchOrganicDashboardBundle fetch-part 404", () => {
   });
 
   it("keeps other parts when one fetch-part returns Invalid or missing part", async () => {
-    const params: OrganicDashboardFetchParams = {
-      ...PARAMS,
-      gbpLocationId: "1234567890",
-    };
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       if (url.includes("fetch-part")) {
-        if (body.part === "gmbLeads") {
+        if (body.part === "ndusLeads") {
           return new Response(JSON.stringify({ success: false, error: "Invalid or missing part" }), {
             status: 400,
           });
@@ -106,7 +102,6 @@ describe("fetchOrganicDashboardBundle fetch-part 404", () => {
               semrush: body.part === "semrush" ? "ok" : "skipped",
               googleAds: "skipped",
               ndusLeads: "skipped",
-              gmbLeads: "skipped",
             },
           }),
           { status: 200 },
@@ -116,15 +111,15 @@ describe("fetchOrganicDashboardBundle fetch-part 404", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const data = await fetchOrganicDashboardBundle(params);
+    const data = await fetchOrganicDashboardBundle(PARAMS);
     expect(data.ga4).toMatchObject({ success: true });
     expect(data.gsc).toMatchObject({ success: true });
-    expect(data.gmbLeads).toMatchObject({
+    expect(data.ndusLeads).toMatchObject({
       skipped: true,
       reason: "part_error",
       error: "Invalid or missing part",
     });
-    expect(data.sources?.gmbLeads).toBe("error");
+    expect(data.sources?.ndusLeads).toBe("error");
   });
 
   it("loads googleAds via fetch-part when monolith omits googleAds but customer id is set", async () => {

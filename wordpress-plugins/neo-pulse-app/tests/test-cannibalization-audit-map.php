@@ -68,4 +68,43 @@ assert_true(
 	'the middle URL also points at the final keeper'
 );
 
+$inventory = array(
+	'blog/low/'  => array( 'url' => 'https://youjunkit.ca/blog/high-wait-low/', 'clicks' => 2 ),
+	'blog/mid/'  => array( 'url' => 'https://youjunkit.ca/blog/mid/', 'clicks' => 5 ),
+	'blog/high/' => array( 'url' => 'https://youjunkit.ca/blog/high/', 'clicks' => 20 ),
+);
+$inventory['blog/low/']['url'] = 'https://youjunkit.ca/blog/low/';
+
+$interpret = new ReflectionMethod( 'Neo_Pulse_App_Cannibalization_Audit_Pipeline', 'interpret_redirect_reply' );
+$interpret->setAccessible( true );
+
+$prose = "Write the Pulse Redirect sheet for these blog posts. choose keeper = highest clicks. One keeper per similar intent.";
+assert_true( $interpret->invoke( null, $prose, $inventory ) === null, 'prose is not a redirect map' );
+
+$mixed = "Thinking about groups.\n"
+	. '{"redirects":['
+	. '{"source":"/blog/low/","destination":"https://youjunkit.ca/blog/high/"},'
+	. '{"source":"/blog/high/","destination":"https://youjunkit.ca/blog/high/"},'
+	. '{"source":"/blog/mid/","destination":"https://youjunkit.ca/blog/low/"},'
+	. '{"source":"/blog/missing/","destination":"https://youjunkit.ca/blog/high/"}'
+	. ']}';
+$csv = (string) $interpret->invoke( null, $mixed, $inventory );
+assert_true( strpos( $csv, '/blog/low/' ) !== false, 'lower-click source is kept' );
+assert_true( strpos( $csv, 'https://youjunkit.ca/blog/high/' ) !== false, 'destination is the inventory keeper URL' );
+assert_true( substr_count( $csv, "\n" ) === 2, 'self, uphill, and unknown rows are dropped' );
+
+$chain_raw = '{"redirects":['
+	. '{"source":"/blog/low/","destination":"https://youjunkit.ca/blog/mid/"},'
+	. '{"source":"/blog/mid/","destination":"https://youjunkit.ca/blog/high/"}'
+	. ']}';
+$chained = (string) $interpret->invoke( null, $chain_raw, $inventory );
+assert_true( strpos( $chained, 'https://youjunkit.ca/blog/mid/' ) === false, 'a chain does not keep the middle URL as a destination' );
+assert_true( substr_count( $chained, 'https://youjunkit.ca/blog/high/' ) === 2, 'both sources point at the final keeper' );
+
+require_once $plugin_dir . '/includes/cannibalization-audit/class-cannibalization-audit-mail.php';
+$rows_of = new ReflectionMethod( 'Neo_Pulse_App_Cannibalization_Audit_Mail', 'answer_rows' );
+$rows_of->setAccessible( true );
+$dumped = $rows_of->invoke( null, $prose . "\nStill deciding whether recycling and waste sorting match." );
+assert_true( count( $dumped ) === 1 && ( $dumped[0][0] ?? '' ) === 'id', 'model commentary is not written as sheet rows' );
+
 fwrite( STDOUT, "All cannibalization map checks passed.\n" );

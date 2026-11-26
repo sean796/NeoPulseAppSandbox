@@ -7,7 +7,8 @@ vi.mock("@/lib/competitor-research/competitor-report-openrouter", () => ({
 }));
 
 vi.mock("@/lib/content-generation/product-fact-checker", () => ({
-  FACT_CHECKER_STEP_LABEL: "Fact checker",
+  FACT_CHECKER_STEP_LABEL: "Facts, originality, and authority checker",
+  NAP_AUDIT_STEP_LABEL: "NAP audit",
   runProductFactChecker: vi.fn(async ({ html }: { html: string }) => html),
 }));
 
@@ -343,5 +344,30 @@ Review [[LINK:Energy Efficiency|energy efficiency]] before you buy.
     expect(html).toContain('href="https://blindmagic.com/technology/energy-efficiency/"');
     expect(html).not.toContain("[[LINK:");
     expect(html).not.toContain("/blog/powerview-guide/");
+  });
+
+  it("keeps only the first id=answer paragraph", async () => {
+    const htmlIn = [
+      `<p id="answer">Edmonton homes swing between bright afternoons and cold evenings.</p>`,
+      `<h2 id="overview">Overview</h2>`,
+      `<p>Lead.</p>`,
+      `<ul><li><strong>Options</strong>: Review <a href="#cost-guide">cost guide</a> details.</li></ul>`,
+      `<h2 id="cost-guide">Cost Guide</h2>`,
+      `<p id="answer">Edmonton homes swing between bright afternoons and cold evenings.</p>`,
+      `<p>Body copy about pricing.</p>`,
+      `<table><thead><tr><th>Service Factor</th><th>Detail</th></tr></thead><tbody><tr><td>Install</td><td>Same day</td></tr></tbody></table>`,
+    ].join("\n");
+
+    const html = await prepareHarnessContentForUpload({
+      markdownContent: htmlIn,
+      blueprintAgents: [
+        OVERVIEW_AGENT,
+        { id: "section-1", step: 1, title: "Cost Guide", description: "", features: [] },
+      ],
+    });
+
+    expect((html.match(/id="answer"/g) ?? []).length).toBe(1);
+    expect(html).toContain('<th scope="col">Service Factor</th>');
+    expect(html).toContain('<th scope="col">Detail</th>');
   });
 });

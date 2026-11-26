@@ -1,6 +1,7 @@
 import type { ContentOptimizerSectionId } from "@/components/content-optimizer/content-optimizer-sections";
 import type { BulkOptimizationState } from "@/hooks/content-optimization/use-optimization-state";
 import type { OverviewTabController } from "@/hooks/overview/use-overview-tab-controller";
+import type { CSVRow } from "@/lib/bulk/bulk-csv-parser";
 import type { BulkGeneratorStudioVariant } from "@/lib/bulk/bulk-generator-studio-rows";
 
 export type OverviewSitemapLeftDockBulkGeneratorDock = {
@@ -11,13 +12,24 @@ export type OverviewSitemapLeftDockBulkGeneratorDock = {
   importParsing?: boolean;
   importedFileName?: string | null;
   csvFileName?: string | null;
-  onPickCsvFile?: (file: File | null, importRaw?: boolean) => void;
+  onPickCsvFile?: (file: File | null) => void;
   onPickImportFiles?: (files: File[]) => void;
   promptSelection?: boolean;
+  /** Ideas are generating into the placeholder slots. */
+  ideasLoading?: boolean;
+  /** Site data warm enough to start ideas from the graphic. */
+  canGenerateIdeas?: boolean;
+  /** Start idea generation from the placeholder graphic. */
+  onGenerateIdeas?: () => void;
   selectedBlogIndices: Set<number>;
   setSelectedBlogIndices: (
     value: Set<number> | ((prev: Set<number>) => Set<number>),
   ) => void;
+  /** Per display/generated index: true when the row has stored import HTML/markdown. */
+  rowHasImportSource?: boolean[];
+  /** Per display/generated index: current import_raw flag. */
+  rowImportRaw?: boolean[];
+  onDisplayRowChange?: (rowIndex: number, patch: Partial<CSVRow>) => void;
 };
 
 /** @deprecated Use OverviewSitemapLeftDockBulkGeneratorDock */

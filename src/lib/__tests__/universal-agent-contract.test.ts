@@ -103,7 +103,10 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
       seenIds.add(agent.id);
       expect(agent.label.trim().length).toBeGreaterThan(2);
       expect(agent.reason.trim().length).toBeGreaterThan(10);
-      expect(agent.sourceModule.startsWith("src/")).toBe(true);
+      expect(
+        agent.sourceModule.startsWith("src/") || agent.sourceModule.startsWith("skills/"),
+        agent.sourceModule,
+      ).toBe(true);
     }
 
     writeGlobalResearchAgentModel("google/gemini-4-argon-research");
@@ -333,7 +336,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
   });
 
   it("PULSE_AGENT_REGISTRY is the source of truth: exact count, live source modules, createPulseAgent ids registered", () => {
-    expect(PULSE_AGENT_REGISTRY.length).toBe(49);
+    expect(PULSE_AGENT_REGISTRY.length).toBe(57);
 
     const srcRoot = resolve("src");
     for (const entry of PULSE_AGENT_REGISTRY) {

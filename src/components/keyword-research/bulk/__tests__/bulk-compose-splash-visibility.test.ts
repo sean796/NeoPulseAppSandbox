@@ -17,64 +17,64 @@ describe("bulkComposeSplashVisible", () => {
     hasImportFile: false,
   };
 
-  it("keeps Blog Ideas splash while checklist generates", () => {
+  it("shows Creator splash logo while checklist generates", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         isGeneratingChecklist: true,
       }),
     ).toBe(true);
   });
 
-  it("keeps Blog Ideas splash after checklist until files exist", () => {
+  it("keeps the Creator compose panel after checklist until files exist", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         hasGeneratedChecklist: true,
         filesByRowEmpty: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         hasGeneratedChecklist: true,
         filesByRowEmpty: false,
       }),
     ).toBe(false);
   });
 
-  it("shows Import splash during CSV read, enrich, and draft parse", () => {
+  it("shows Creator import splash during CSV read, enrich, and draft parse", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         csvLoading: true,
       }),
     ).toBe(true);
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         csvEnrichingTitlesUrls: true,
       }),
     ).toBe(true);
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         importParsing: true,
       }),
     ).toBe(true);
   });
 
-  it("keeps Import splash after file is ready until row files exist", () => {
+  it("keeps Creator import splash after file is ready until row files exist", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         hasImportFile: true,
         filesByRowEmpty: true,
       }),
@@ -82,18 +82,18 @@ describe("bulkComposeSplashVisible", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         hasImportFile: true,
         filesByRowEmpty: false,
       }),
     ).toBe(false);
   });
 
-  it("hides Import splash when idle with no file", () => {
+  it("hides Creator splash when idle with no file and no ideas", () => {
     expect(
       bulkComposeSplashVisible({
         ...base,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
       }),
     ).toBe(false);
   });
@@ -103,7 +103,7 @@ describe("bulkComposeSplashVisible", () => {
       bulkComposeSplashVisible({
         ...base,
         showModeComposeScreen: false,
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         hasImportFile: true,
         csvLoading: true,
       }),
@@ -141,7 +141,7 @@ describe("importStudioLoadSplashStep", () => {
         csvEnrichingTitlesUrls: false,
         hasImportFile: true,
       }),
-    ).toBe("Waiting for approval");
+    ).toBe("Creating posts");
   });
 });
 

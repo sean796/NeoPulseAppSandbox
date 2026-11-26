@@ -1,10 +1,9 @@
-import pLimit from "p-limit";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { blogPlayLinkInventoryLabel } from "@/lib/bulk/bulk-generation-wp-inventory";
 import { INTERNAL_LINK_INTENT_ROUTING_RULE } from "@/lib/content-generation/internal-link-routing-rules";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
 
-export const LINK_INTENT_MATCH_CONCURRENCY = 8;
+export const LINK_INTENT_MATCH_CONCURRENCY = 1;
 
 export type InternalLinkCatalogItem = {
   title: string;
@@ -23,13 +22,13 @@ export type InternalLinkQuery = {
 };
 
 const SUGGEST_LINK_SYSTEM =
-  "You are an internal-linking assistant. Rank inventory numbers for the highlighted query.\n" +
+  "You are an internal-linking assistant. Rank inventory numbers for every highlighted query in one reply.\n" +
   "Each inventory row is labeled [PAGE] (page-sitemap product, service, or general page) or [BLOG] (blog post).\n" +
   INTERNAL_LINK_INTENT_ROUTING_RULE +
   "\nBrand, product, service, and commercial queries: rank [PAGE] rows only. Informational queries: rank [BLOG] rows only. A query that copies a [PAGE] title: that [PAGE] row.\n" +
   "Always return 1 to 5 inventory numbers from the allowed bucket, ranked closest first. Never return 0. Never return an empty answer. Rank the closest rows in that bucket even when none is a perfect topical match.\n" +
-  "Return ONLY a comma-separated list of numbers.\n" +
-  "Example: 3,7,12,1,5";
+  "Return ONLY valid JSON: {\"matches\":[{\"id\":\"query-id\",\"numbers\":[3,7,12]}]}\n" +
+  "Include one matches entry per query id. numbers is a ranked list of inventory numbers.";
 
 export function normalizeInternalLinkUrl(url: string): string {
   return url.trim().toLowerCase().replace(/\/+$/, "");
@@ -97,6 +96,38 @@ export function pickSuggestLinkUrls(
   return picks;
 }
 
+type BatchMatchRow = { id: string; numbers: number[] };
+
+function parseBatchMatchPayload(content: string): BatchMatchRow[] {
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  if (start < 0 || end <= start) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content.slice(start, end + 1));
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== "object") return [];
+  const matches = (parsed as { matches?: unknown }).matches;
+  if (!Array.isArray(matches)) return [];
+  const rows: BatchMatchRow[] = [];
+  for (const row of matches) {
+    if (!row || typeof row !== "object") continue;
+    const id = typeof (row as { id?: unknown }).id === "string" ? (row as { id: string }).id.trim() : "";
+    if (!id) continue;
+    const rawNumbers = (row as { numbers?: unknown }).numbers;
+    const numbers = Array.isArray(rawNumbers)
+      ? rawNumbers
+          .map((n) => (typeof n === "number" ? n : typeof n === "string" ? Number(n) : NaN))
+          .filter((n) => Number.isFinite(n) && n > 0)
+          .map((n) => Math.trunc(n))
+      : parseSuggestLinkNumbers(typeof rawNumbers === "string" ? rawNumbers : "");
+    rows.push({ id, numbers });
+  }
+  return rows;
+}
+
 export async function matchInternalLinkQueriesToCatalog(args: {
   queries: InternalLinkQuery[];
   catalog: InternalLinkCatalogItem[];
@@ -116,34 +147,36 @@ export async function matchInternalLinkQueriesToCatalog(args: {
   const apiKey = args.apiKey.trim();
   const usedUrls = new Set<string>();
   const out = new Map<string, string>();
+  if (!apiKey) return out;
 
-  const limit = pLimit(LINK_INTENT_MATCH_CONCURRENCY);
   const model = getResearchModel(args.siteId);
-  const numbersByQueryIndex = await Promise.all(
-    queries.map((q) =>
-      limit(async (): Promise<number[]> => {
-        if (!apiKey) return [];
-        const { content } = await callOpenRouterChatCompletion({
-          apiKey,
-          model,
-          system: SUGGEST_LINK_SYSTEM,
-          user:
-            `Highlighted text: "${q.query.trim()}"\n` +
-            (q.bucket ? `Allowed bucket: [${q.bucket}]. Rank only [${q.bucket}] rows.\n` : "") +
-            `Must return 1 to 5 inventory numbers from the allowed bucket. Never return 0.\n\n` +
-            `Available pages:\n${list}`,
-          maxTokens: 1024,
-          temperature: 0,
-          signal: args.signal,
-        });
-        return parseSuggestLinkNumbers(content);
-      }),
-    ),
-  );
+  const queryBlock = queries
+    .map((q, i) => {
+      const bucketLine = q.bucket
+        ? `Allowed bucket: [${q.bucket}]. Rank only [${q.bucket}] rows.`
+        : "Rank from the allowed bucket for this query.";
+      return (
+        `${i + 1}. id=${JSON.stringify(q.id)}\n` +
+        `Highlighted text: "${q.query.trim()}"\n` +
+        `${bucketLine}\n` +
+        `Must return 1 to 5 inventory numbers from the allowed bucket. Never return 0.`
+      );
+    })
+    .join("\n\n");
 
-  for (let i = 0; i < queries.length; i += 1) {
-    const q = queries[i]!;
-    const numbers = numbersByQueryIndex[i] ?? [];
+  const { content } = await callOpenRouterChatCompletion({
+    apiKey,
+    model,
+    system: SUGGEST_LINK_SYSTEM,
+    user: `Match every query below to inventory numbers in one JSON reply.\n\nQueries:\n${queryBlock}\n\nAvailable pages:\n${list}`,
+    maxTokens: 4096,
+    temperature: 0,
+    signal: args.signal,
+  });
+
+  const byId = new Map(parseBatchMatchPayload(content).map((row) => [row.id, row.numbers]));
+  for (const q of queries) {
+    const numbers = byId.get(q.id) ?? [];
     const urls = pickSuggestLinkUrls(numbers, args.catalog, usedUrls, picksPerQuery);
     urls.forEach((url, pickIndex) => {
       const key = pickIndex === 0 ? q.id : `${q.id}~${pickIndex + 1}`;

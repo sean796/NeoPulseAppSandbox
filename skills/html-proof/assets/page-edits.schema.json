@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "html-proof-page-edits",
+  "title": "HtmlProofPageEdits",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pageId", "edits"],
+  "properties": {
+    "pageId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quote", "replacement"],
+        "properties": {
+          "quote": { "type": "string", "minLength": 1 },
+          "replacement": { "type": "string", "minLength": 1 },
+          "before": { "type": "string" }
+        }
+      }
+    },
+    "gapEdits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quote", "replacement"],
+        "properties": {
+          "quote": { "type": "string", "minLength": 1 },
+          "replacement": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "tableFills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quote", "replacement"],
+        "properties": {
+          "quote": { "type": "string", "minLength": 1 },
+          "replacement": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "sectionRewrites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["earlierHeading", "laterHeading", "replacementHtml"],
+        "properties": {
+          "earlierHeading": { "type": "string", "minLength": 1 },
+          "laterHeading": { "type": "string", "minLength": 1 },
+          "replacementHtml": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

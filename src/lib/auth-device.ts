@@ -19,9 +19,19 @@ export function setSessionToken(sessionToken: string | null): void {
   if (!hasBrowserStorage()) return;
   if (sessionToken) {
     sessionStorage.setItem(SESSION_TOKEN_KEY, sessionToken);
+    try {
+      localStorage.setItem(SESSION_TOKEN_KEY, sessionToken);
+    } catch {
+      /* private mode */
+    }
     return;
   }
   sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  try {
+    localStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    /* private mode */
+  }
 }
 
 export function getSessionToken(): string | null {
@@ -31,6 +41,16 @@ export function getSessionToken(): string | null {
     if (fromSession) {
       memorySessionToken = fromSession;
       return fromSession;
+    }
+    try {
+      const fromLocal = localStorage.getItem(SESSION_TOKEN_KEY);
+      if (fromLocal) {
+        memorySessionToken = fromLocal;
+        sessionStorage.setItem(SESSION_TOKEN_KEY, fromLocal);
+        return fromLocal;
+      }
+    } catch {
+      /* private mode */
     }
   }
   return null;

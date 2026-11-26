@@ -232,6 +232,24 @@ assert_true(
 	'uses OpenRouter web model'
 );
 
+$prompt_ref = new ReflectionMethod( 'Neo_Pulse_App_Fact_Checker_Worker', 'user_prompt_saved_quotes' );
+$prompt_ref->setAccessible( true );
+$saved_prompt = $prompt_ref->invoke(
+	null,
+	array(
+		'id'    => 12,
+		'url'   => 'https://blindmagic.com/blog/power/',
+		'title' => 'PowerView',
+		'text'  => 'FULL PAGE BODY THAT MUST NOT APPEAR IN THE ONLINE PROMPT',
+	),
+	$macro,
+	array( 'PowerView can tilt the vanes.' )
+);
+assert_true( strpos( $saved_prompt, 'SAVED QUOTES:' ) !== false, 'online prompt lists saved quotes' );
+assert_true( strpos( $saved_prompt, 'PowerView can tilt the vanes.' ) !== false, 'online prompt includes the quote' );
+assert_true( strpos( $saved_prompt, 'FULL PAGE BODY THAT MUST NOT APPEAR IN THE ONLINE PROMPT' ) === false, 'online prompt omits page body' );
+assert_true( strpos( $saved_prompt, 'You do not have the page body' ) !== false, 'online prompt says page body is absent' );
+
 assert_true(
 	Neo_Pulse_App_Agent_Runs_Recipe_Registry::is_valid( 'fact_checker' ),
 	'recipe fact_checker is registered'

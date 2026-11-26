@@ -54,7 +54,8 @@ export async function runOverviewResearchForRow(
   input: OverviewResearchRowInput,
 ): Promise<OverviewResearchRowResult> {
   const { row, serpDumpUrl } = input;
-  const skipGsc = input.skipGsc === true;
+  const serpBriefOnly = input.serpBriefOnly === true;
+  const skipGsc = input.skipGsc === true || serpBriefOnly;
   const silent = input.silent === true;
   const harnessSummaries: ResearchHarnessDoneSummary = {};
 
@@ -116,13 +117,15 @@ export async function runOverviewResearchForRow(
     emitHarnessSection(input, 3, "start");
 
     const [llmStep, serpLoad, gscContextResult] = await Promise.all([
-      runOpenRouterLlmAuditStep(
-        input,
-        keyword,
-        pageUrl,
-        harnessSummaries,
-        serpPeopleAlsoAsk,
-      ),
+      serpBriefOnly
+        ? Promise.resolve({ llmAudit: emptyLlmAudit(pageUrl), queryFanout: undefined })
+        : runOpenRouterLlmAuditStep(
+            input,
+            keyword,
+            pageUrl,
+            harnessSummaries,
+            serpPeopleAlsoAsk,
+          ),
       resolveSerpDumpJsonForBrief({
         storedFile,
         serpMcpJson,

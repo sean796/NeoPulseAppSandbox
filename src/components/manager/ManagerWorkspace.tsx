@@ -8,7 +8,6 @@ import { ChatTabContent } from "@/components/chat/ChatTabContent";
 import { TasksTabContent } from "@/components/manager/tasks/TasksTabContent";
 import { UsersTabContent } from "@/components/manager/UsersTabContent";
 import { SupportTabContent } from "@/components/manager/support/SupportTabContent";
-import { SitemapOptimizerResearchTab } from "@/components/research/sitemap-optimizer/SitemapOptimizerResearchTab";
 import { ImageStudioTabContent } from "@/components/video-generator/ImageStudioTabContent";
 import { VideoGeneratorTabContent } from "@/components/video-generator/VideoGeneratorTabContent";
 import { OrganicReportingEmbeddedPanel } from "@/components/organic-dashboard/OrganicReportingEmbeddedPanel";
@@ -300,32 +299,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           apiKey={apiKey} selectedModel={selectedModel} temperature={temperature}
           maxTokens={maxTokens} topP={topP} onManagerTabChange={onManagerTabChange}
         />
-
-        <TabsContent
-          value="sitemap-optimizer"
-          className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}
-        >
-          {managerTab === "sitemap-optimizer" ? <SitemapOptimizerResearchTab /> : null}
-        </TabsContent>
-
-        <TabsContent
-          value="vertical-benchmarks"
-          className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}
-        >
-          {managerTab === "vertical-benchmarks" ? (
-            <BlogGeneratorShell
-              flowPurpose={flowPurpose}
-              dataForSEOApiKey={dataForSEOApiKey}
-              openRouterApiKey={apiKey}
-              selectedModel={selectedModel}
-              temperature={temperature}
-              maxTokens={maxTokens}
-              topP={topP}
-              freeFlowBindings={freeFlowBindings}
-              onResetBlueprint={onResetBlueprint}
-            />
-          ) : null}
-        </TabsContent>
 
         <TabsContent
           value="image-generator"

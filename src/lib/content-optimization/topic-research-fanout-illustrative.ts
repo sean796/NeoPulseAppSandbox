@@ -66,12 +66,7 @@ Topic contract (non-negotiable): the decision MUST be the same topic as Keyword 
 
 leadIn: always "Hypothetical scenario:" (writer ignores this).
 
-situationOpener: pick ONE opener that fits this page and vary across articles. Allowed values only:
-- "In this scenario"
-- "Consider a common situation"
-- "For example"
-- "In most cases"
-Forbidden: inventing a first name; "Nadia", "Arthur", or any other proper first name; reusing the same opener wording in every field.
+situationOpener: one short plain phrase that starts the example the way a person would ("On a typical job", "For a two-storey house"). Forbidden: "In this scenario", "Consider a common situation", "hypothetical", "case study", "labeled real-world", invented street addresses, suite numbers, or hyper-specific building descriptions. Forbidden: inventing a first name; "Nadia", "Arthur", or any other proper first name; reusing the same opener wording in every field.
 
 householdProfile: one-line buyer situation that matches this article's buyer (not a named person; not a default household when the article is B2B or strategy).
 
@@ -79,7 +74,7 @@ situationHook: 1-2 sentences that INTRODUCE the general decision context for any
 
 scenarioQuestion: one decision question for the blockquote only (never in the intro p, never as H2 or H3, never prefixed with "Scenario:"). Use the site profile city from PRIMARY LOCAL CONTEXT when the example is local. Do not invent a city. Brand and product names (Hunter Douglas, Alta, Duette) are products, never towns. Forbidden: a question about a topic the Answer does not cover.
 
-scenarioNarrative: 2-3 tight sentences for the blockquote. Start from situationOpener (or weave it naturally). Describe a homeowner or buyer with "a homeowner", "their", or "the household" — never a first name. Weigh ONE choice from this article and why they are stuck. Weave scenarioQuestion here as a natural sentence when provided. Anchor place names to primary service city when local. Forbidden: repeating situationHook wording; inventing a first name; "Nadia is…", "Arthur recently…", or any "{Name} is/has/needs" pattern.
+scenarioNarrative: 2-3 tight sentences for the blockquote. Start from situationOpener (or weave it naturally). Describe a homeowner or buyer with "a homeowner", "their", or "the household" — never a first name. Weigh ONE choice from this article and why they are stuck. Weave scenarioQuestion here as a natural sentence when provided. Anchor place names to primary service city when local. Use a normal example (a two-storey house, a west-facing room). Forbidden: repeating situationHook wording; inventing a first name; "Nadia is…", "Arthur recently…", or any "{Name} is/has/needs" pattern; invented street addresses, suite numbers, or hyper-specific building descriptions. Keep an address only when the prompt already supplied it.
 
 recommendationTitle: the specific option the connected Company would recommend (strategy, service, product, or tier named in Keyword/Answer).
 

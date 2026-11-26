@@ -61,70 +61,63 @@ class Neo_Pulse_App_Wp_Media {
 		}
 
 		$final_filename = $filename !== '' ? $filename : ( 'image-' . time() . '.' . $extension );
-		$media_url      = $normalized . '/wp-json/wp/v2/media';
-		$boundary       = wp_generate_password( 24, false );
-		$multipart      = self::build_multipart_body( $boundary, $final_filename, $mime_type, $image_buffer, $title );
+		// Attachment slug must come from the filename, not the human title.
+		$media_slug  = self::slug_from_filename( $final_filename );
+		$media_title = $title !== '' ? $title : $final_filename;
 
-		$headers = Neo_Pulse_App_Wp_Rest_Client::auth_headers(
-			$username,
-			$app_password,
-			array(
-				'content_type' => 'multipart/form-data; boundary=' . $boundary,
-				'headers'      => array(
-					'Content-Disposition' => 'attachment; filename="' . $final_filename . '"',
-				),
-			)
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return array( 200, array( 'success' => false, 'error' => 'Neo MCP client is not loaded' ) );
+		}
+
+		$payload = array(
+			// URL-safe alphabet. A raw "+" in the MCP PHP payload is decoded as a space and strict base64 fails.
+			'base64'   => strtr( base64_encode( $image_buffer ), '+/', '-_' ),
+			'filename' => $final_filename,
+			'title'    => $media_title,
+			'slug'     => $media_slug,
+			'alt'      => $alt,
+			'mime'     => $mime_type,
 		);
+		$payload_json = wp_json_encode( $payload );
+		$code         = 'return (function(){ $a=json_decode(' . wp_json_encode( $payload_json ) . ', true); if(!is_array($a)){ return array("ok"=>false,"error"=>"Neo MCP media args decode failed"); } $bin=base64_decode(strtr((string)($a["base64"]??""), "-_", "+/"), true); if($bin===false || $bin===""){ return array("ok"=>false,"error"=>"Invalid image bytes"); } require_once ABSPATH."wp-admin/includes/file.php"; require_once ABSPATH."wp-admin/includes/media.php"; require_once ABSPATH."wp-admin/includes/image.php"; $up=wp_upload_bits((string)$a["filename"], null, $bin); if(!empty($up["error"])){ return array("ok"=>false,"error"=>(string)$up["error"]); } $file=(string)$up["file"]; $url=(string)$up["url"]; $type=!empty($up["type"])?(string)$up["type"]:(string)($a["mime"]??"image/png"); $attachment=array("post_mime_type"=>$type,"post_title"=>(string)$a["title"],"post_content"=>"","post_status"=>"inherit","post_name"=>(string)$a["slug"]); $id=wp_insert_attachment($attachment, $file); if(is_wp_error($id) || !(int)$id){ return array("ok"=>false,"error"=>is_wp_error($id)?$id->get_error_message():"Attachment insert failed"); } $id=(int)$id; $meta=wp_generate_attachment_metadata($id, $file); if(is_array($meta)){ wp_update_attachment_metadata($id, $meta); } $alt=trim((string)($a["alt"]??"")); if($alt!==""){ update_post_meta($id, "_wp_attachment_image_alt", $alt); } return array("ok"=>true,"mediaId"=>$id,"url"=>$url,"link"=>(string)get_attachment_link($id),"title"=>(string)get_the_title($id)); })();';
 
-		$response = wp_remote_post(
-			$media_url,
-			array(
-				'timeout' => 60,
-				'headers' => $headers,
-				'body'    => $multipart,
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return array( 200, array( 'success' => false, 'error' => $response->get_error_message() ) );
-		}
-
-		$status = (int) wp_remote_retrieve_response_code( $response );
-		$raw    = (string) wp_remote_retrieve_body( $response );
-		$data   = Neo_Pulse_App_Wp_Rest_Client::parse_json_body( $raw );
-
-		if ( $status === 401 ) {
-			return array( 200, array( 'success' => false, 'error' => 'Authentication failed. Please verify your username and application password.' ) );
-		}
-		if ( $status === 413 ) {
-			return array( 200, array( 'success' => false, 'error' => 'File too large. WordPress may have upload size limits.' ) );
-		}
-		if ( $status !== 201 && $status !== 200 ) {
-			$msg = is_array( $data ) && ! empty( $data['message'] ) ? (string) $data['message'] : ( 'WordPress API error: HTTP ' . $status );
-			return array( 200, array( 'success' => false, 'error' => $msg ) );
-		}
-
-		if ( ! is_array( $data ) ) {
-			return array( 200, array( 'success' => false, 'error' => 'Unexpected media upload response' ) );
-		}
-
-		$media_id = (int) ( $data['id'] ?? 0 );
-		if ( $alt !== '' && $media_id > 0 ) {
-			Neo_Pulse_App_Wp_Rest_Client::request(
-				'POST',
-				$normalized . '/wp-json/wp/v2/media/' . $media_id,
-				$username,
-				$app_password,
+		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array(
+				200,
 				array(
-					'timeout' => 10,
-					'body'    => array( 'alt_text' => $alt ),
-				)
+					'success' => false,
+					'error'   => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP media upload failed',
+				),
 			);
 		}
 
-		$media_title = Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $data['title'] ?? '' );
-		if ( $media_title === '' ) {
-			$media_title = $title !== '' ? $title : $final_filename;
+		$data = isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : null;
+		if ( ! is_array( $data ) && isset( $res['text'] ) ) {
+			$decoded = json_decode( (string) $res['text'], true );
+			if ( is_array( $decoded ) ) {
+				$data = $decoded;
+			}
+		}
+		if ( ! is_array( $data ) || empty( $data['ok'] ) ) {
+			return array(
+				200,
+				array(
+					'success' => false,
+					'error'   => isset( $data['error'] ) ? (string) $data['error'] : 'Neo MCP media upload returned no result',
+				),
+			);
+		}
+
+		$media_id = (int) ( $data['mediaId'] ?? 0 );
+		if ( $media_id < 1 ) {
+			return array( 200, array( 'success' => false, 'error' => 'Neo MCP media upload returned no media id' ) );
+		}
+
+		$out_title = trim( (string) ( $data['title'] ?? '' ) );
+		if ( $out_title === '' ) {
+			$out_title = $media_title;
 		}
 
 		return array(
@@ -132,9 +125,9 @@ class Neo_Pulse_App_Wp_Media {
 			array(
 				'success' => true,
 				'mediaId' => $media_id,
-				'url'     => (string) ( $data['source_url'] ?? $data['url'] ?? '' ),
+				'url'     => (string) ( $data['url'] ?? '' ),
 				'link'    => (string) ( $data['link'] ?? '' ),
-				'title'   => $media_title,
+				'title'   => $out_title,
 			),
 		);
 	}
@@ -265,25 +258,20 @@ class Neo_Pulse_App_Wp_Media {
 	}
 
 	/**
-	 * @param string $boundary Multipart boundary.
-	 * @param string $filename File name.
-	 * @param string $mime_type MIME type.
-	 * @param string $binary File bytes.
-	 * @param string $title Optional title.
+	 * Permalink slug for an uploaded file (keeps -featured / image names off post URLs).
+	 *
+	 * @param string $filename File name with extension.
 	 * @return string
 	 */
-	private static function build_multipart_body( $boundary, $filename, $mime_type, $binary, $title ) {
-		$eol  = "\r\n";
-		$body = '--' . $boundary . $eol;
-		$body .= 'Content-Disposition: form-data; name="file"; filename="' . $filename . '"' . $eol;
-		$body .= 'Content-Type: ' . $mime_type . $eol . $eol;
-		$body .= $binary . $eol;
-		if ( $title !== '' ) {
-			$body .= '--' . $boundary . $eol;
-			$body .= 'Content-Disposition: form-data; name="title"' . $eol . $eol;
-			$body .= $title . $eol;
+	private static function slug_from_filename( $filename ) {
+		$base = preg_replace( '/\.[^.]+$/', '', (string) $filename );
+		$base = strtolower( (string) $base );
+		$base = preg_replace( '/[^a-z0-9-]+/', '-', $base );
+		$base = trim( preg_replace( '/-+/', '-', (string) $base ), '-' );
+		if ( $base === '' ) {
+			return 'image-' . time();
 		}
-		$body .= '--' . $boundary . '--' . $eol;
-		return $body;
+		return substr( $base, 0, 180 );
 	}
+
 }

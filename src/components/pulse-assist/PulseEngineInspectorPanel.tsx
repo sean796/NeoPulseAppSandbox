@@ -78,7 +78,7 @@ export function PulseEngineInspectorPanel() {
 
   const seoResearchVal = docMetaBridge?.row.seoResearch ?? "";
   const rowPostId = docMetaBridge?.row.postId ?? null;
-  const rowUrl = docMetaBridge?.row.url ?? "";
+  const rowUrl = docMetaBridge?.row.url?.trim() ?? "";
   const rowPostType = docMetaBridge?.row.postType ?? "";
 
   useEffect(() => {

@@ -9,7 +9,6 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Window_Treatments_Vertical_Inject {
 
-	const BLACKLIST_MARKER = 'WORD BLACKLIST';
 	const BLOCK_OPEN       = '=== WINDOW TREATMENTS RULES (READ ONLY: Hunter Douglas dealer rules; read fully before any output) ===';
 	const BLOCK_CLOSE      = '=== END WINDOW TREATMENTS RULES ===';
 	const SYSTEM_OBEY      = 'Obey the WINDOW TREATMENTS RULES block in the user message before any output. Apply those dealer, trademark, and country rules.';
@@ -43,27 +42,28 @@ class Neo_Pulse_App_Window_Treatments_Vertical_Inject {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function maybe_inject( array $messages, array $body = array() ): array {
-		if ( ! self::messages_have_blacklist( $messages ) ) {
-			return $messages;
-		}
 		if ( self::messages_have_block( $messages ) ) {
 			return $messages;
 		}
-		$site_id = isset( $body['siteId'] ) ? trim( (string) $body['siteId'] ) : '';
+		$site_id  = isset( $body['siteId'] ) ? trim( (string) $body['siteId'] ) : '';
 		if ( $site_id === '' && isset( $body['site_id'] ) ) {
 			$site_id = trim( (string) $body['site_id'] );
 		}
-		if ( $site_id === '' ) {
-			return $messages;
+		$site_url = isset( $body['siteUrl'] ) ? trim( (string) $body['siteUrl'] ) : '';
+		if ( $site_url === '' && isset( $body['site_url'] ) ) {
+			$site_url = trim( (string) $body['site_url'] );
 		}
-		$site = self::find_site( $site_id );
+		$site = null;
+		if ( $site_id !== '' ) {
+			$site = self::find_site( $site_id );
+		}
+		if ( ! is_array( $site ) && $site_url !== '' ) {
+			$site = array( 'siteUrl' => $site_url );
+		}
 		if ( ! is_array( $site ) || ! self::site_uses_skill( $site ) ) {
 			return $messages;
 		}
 		$live = self::live_prompt_text();
-		if ( $live === '' ) {
-			return $messages;
-		}
 		$block = self::BLOCK_OPEN . "\n" . $live . "\n" . self::BLOCK_CLOSE
 			. "\n\nYou MUST read and obey the WINDOW TREATMENTS RULES above before writing anything.";
 
@@ -78,9 +78,12 @@ class Neo_Pulse_App_Window_Treatments_Vertical_Inject {
 			return $messages;
 		}
 
-		$content = isset( $messages[ $user_idx ]['content'] ) && is_string( $messages[ $user_idx ]['content'] )
-			? $messages[ $user_idx ]['content']
-			: '';
+		// Multimodal image prompts use array content parts. Leave them alone.
+		if ( ! isset( $messages[ $user_idx ]['content'] ) || ! is_string( $messages[ $user_idx ]['content'] ) ) {
+			return $messages;
+		}
+
+		$content = $messages[ $user_idx ]['content'];
 		$messages[ $user_idx ]['content'] = $block . "\n\n" . $content;
 
 		foreach ( $messages as $i => $message ) {
@@ -182,19 +185,6 @@ class Neo_Pulse_App_Window_Treatments_Vertical_Inject {
 		}
 		$parts = explode( '.', $host );
 		return (string) ( $parts[0] ?? '' );
-	}
-
-	/**
-	 * @param array<int,array<string,mixed>> $messages
-	 */
-	private static function messages_have_blacklist( array $messages ): bool {
-		foreach ( $messages as $message ) {
-			$content = isset( $message['content'] ) && is_string( $message['content'] ) ? $message['content'] : '';
-			if ( strpos( $content, self::BLACKLIST_MARKER ) !== false ) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/**

@@ -68,8 +68,10 @@ describe("generateBulkSplashStatus", () => {
     expect(call?.system).toContain('"writing"');
     expect(call?.system).toContain('"factcheck"');
     expect(call?.system).toContain('"factchecker"');
+    expect(call?.system).toContain('"napaudit"');
     expect(call?.system).toContain("Fact checking");
     expect(call?.system).toContain("Fact checker");
+    expect(call?.system).toContain("NAP audit");
   });
 
   it("accepts the factcheck visual kind", async () => {
@@ -103,6 +105,23 @@ describe("generateBulkSplashStatus", () => {
     ).resolves.toEqual({
       status: "Fact checker",
       visual: "factchecker",
+    });
+  });
+
+  it("accepts the napaudit visual kind", async () => {
+    mockCall.mockResolvedValue({
+      raw: null,
+      content: JSON.stringify({
+        status: "NAP audit",
+        visual: "napaudit",
+      }),
+    });
+
+    await expect(
+      generateBulkSplashStatus({ step: "NAP audit" }),
+    ).resolves.toEqual({
+      status: "NAP audit",
+      visual: "napaudit",
     });
   });
 

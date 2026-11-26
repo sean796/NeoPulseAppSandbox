@@ -184,7 +184,7 @@ class Neo_Pulse_App_Cannibalization_Audit_Runner {
 							'pageCount'     => $page_count,
 							'redirectCount' => 0,
 							'leaveCount'    => (int) ( $map['leaveCount'] ?? 0 ),
-							'summary'       => $page_count < 1 ? 'Neo MCP found no published /blog/ posts.' : 'Neo MCP returned no redirects.',
+							'summary'       => $page_count < 1 ? 'Neo MCP found no published /blog/ posts.' : 'OpenRouter returned no redirect rows.',
 						),
 						'step'   => array(
 							'label'   => 'No redirects',

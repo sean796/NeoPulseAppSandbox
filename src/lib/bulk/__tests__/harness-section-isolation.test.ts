@@ -35,7 +35,7 @@ describe("runHarnessSectionIsolated", () => {
     expect(onProgress).not.toHaveBeenCalled();
   });
 
-  it("skips FAQ on failure without retry", async () => {
+  it("retries FAQ once then drops", async () => {
     const run = vi.fn().mockRejectedValue(new Error('Harness: section "FAQ" produced no HTML'));
     const onProgress = vi.fn();
     const result = await runHarnessSectionIsolated({
@@ -44,11 +44,14 @@ describe("runHarnessSectionIsolated", () => {
       onProgress,
     });
     expect(result).toEqual({ html: "", dropped: true });
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(onProgress).toHaveBeenCalledWith('Skipping FAQ section "FAQ"; posting the rest.');
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(onProgress).toHaveBeenCalledWith('Retrying section "FAQ" once…');
+    expect(onProgress).toHaveBeenCalledWith(
+      'Dropped section "FAQ" after one retry; posting the rest.',
+    );
   });
 
-  it("retries a non-FAQ section once and keeps the retry HTML", async () => {
+  it("retries a section once and keeps the retry HTML", async () => {
     const run = vi
       .fn()
       .mockRejectedValueOnce(new Error('Harness: section "Cost" returned no content'))
@@ -67,7 +70,30 @@ describe("runHarnessSectionIsolated", () => {
     expect(onProgress).toHaveBeenCalledWith('Retrying section "Cost" once…');
   });
 
-  it("drops a non-FAQ section after the retry also fails", async () => {
+  it("retries an empty table cell once then drops", async () => {
+    const run = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Harness: section "Cost" has an empty table cell.'))
+      .mockRejectedValueOnce(new Error('Harness: section "Cost" has an empty table cell.'));
+    const result = await runHarnessSectionIsolated({ title: "Cost", run });
+    expect(result).toEqual({ html: "", dropped: true });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps empty-table retry HTML on the second attempt", async () => {
+    const run = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Harness: section "Cost" has an empty table cell.'))
+      .mockResolvedValueOnce(
+        "<h2>Cost</h2><table><tr><td>Lining</td><td>Adds a second fabric.</td></tr></table>",
+      );
+    const result = await runHarnessSectionIsolated({ title: "Cost", run });
+    expect(result.dropped).toBe(false);
+    expect(result.html).toContain("Adds a second fabric.");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a section after the retry also fails", async () => {
     const run = vi
       .fn()
       .mockRejectedValueOnce(new Error('Harness: section "Cost" returned no content'))

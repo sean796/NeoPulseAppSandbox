@@ -80,6 +80,8 @@ export interface WordPressSite {
   gbpLocationId?: string;
   /** Semrush Site Audit project ID (from semrush.com/projects/{id}). Used by Meta Optimizer AUDIT fetch. */
   semrushSiteAuditProjectId?: string;
+  /** PromptWatch project API key (X-API-Key) for pulling AI-search prompt opportunities into Creator Studio. */
+  promptWatchApiKey?: string;
   /** Semrush Position Tracking project ID (from semrush.com/seo/{id}/). */
   semrushPositionTrackingProjectId?: string;
   /** Semrush Position Tracking campaign ID (URL fid= or full {project}_{campaign}). */

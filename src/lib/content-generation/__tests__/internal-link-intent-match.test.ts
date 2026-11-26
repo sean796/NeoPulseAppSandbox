@@ -82,10 +82,16 @@ describe("matchInternalLinkQueriesToCatalog", () => {
     vi.mocked(callOpenRouterChatCompletion).mockReset();
   });
 
-  it("maps Hunter Douglas and Energy Efficiency from plugin page numbers", async () => {
-    vi.mocked(callOpenRouterChatCompletion)
-      .mockResolvedValueOnce({ raw: {}, content: "1" })
-      .mockResolvedValueOnce({ raw: {}, content: "2" });
+  it("maps Hunter Douglas and Energy Efficiency from one batch JSON reply", async () => {
+    vi.mocked(callOpenRouterChatCompletion).mockResolvedValueOnce({
+      raw: {},
+      content: JSON.stringify({
+        matches: [
+          { id: "1", numbers: [1] },
+          { id: "2", numbers: [2] },
+        ],
+      }),
+    });
 
     const out = await matchInternalLinkQueriesToCatalog({
       queries,
@@ -95,23 +101,27 @@ describe("matchInternalLinkQueriesToCatalog", () => {
 
     expect(out.get("1")).toBe("https://lindseyblindsetc.com/hunter-douglas/");
     expect(out.get("2")).toBe("https://lindseyblindsetc.com/technology/energy-efficiency/");
-    expect(callOpenRouterChatCompletion).toHaveBeenCalledTimes(2);
+    expect(callOpenRouterChatCompletion).toHaveBeenCalledTimes(1);
     const call = vi.mocked(callOpenRouterChatCompletion).mock.calls[0]![0];
     expect(call.model).toBe(DEEPSEEK_FLASH_MODEL);
     expect(call.system).toContain("internal-linking assistant");
-    expect(call.system).toContain("Example: 3,7,12,1,5");
+    expect(call.system).toContain('"matches"');
     expect(call.system).toContain("Brand, product, service");
     expect(call.system).toContain("rank [PAGE] rows only");
     expect(call.system).toContain("Never return 0");
     expect(call.system).not.toContain("If no row in the allowed bucket is relevant, return 0");
     expect(call.user).toContain("Highlighted text: \"Hunter Douglas\"");
+    expect(call.user).toContain("Highlighted text: \"Energy Efficiency\"");
     expect(call.user).toContain('[PAGE] "Hunter Douglas"');
     expect(call.user).toContain("Never return 0");
-    expect(call.maxTokens).toBe(1024);
+    expect(call.maxTokens).toBe(4096);
   });
 
   it("sends the query bucket so page slots rank PAGE rows", async () => {
-    vi.mocked(callOpenRouterChatCompletion).mockResolvedValue({ raw: {}, content: "1" });
+    vi.mocked(callOpenRouterChatCompletion).mockResolvedValue({
+      raw: {},
+      content: JSON.stringify({ matches: [{ id: "page-1", numbers: [1] }] }),
+    });
 
     await matchInternalLinkQueriesToCatalog({
       queries: [{ id: "page-1", query: "CRA mail policy", anchor: "CRA mail policy", bucket: "PAGE" }],

@@ -124,7 +124,7 @@ Forbidden: using motorized and smart interchangeably without defining the differ
 
 /** Overview teases the Real-World Example with no invented first name. */
 export const OVERVIEW_ASSIGNED_PERSONA_RULE = `**OVERVIEW SITUATION TEASER (NON-NEGOTIABLE)**:
-- When teasing the Real-World Example, say "a labeled real-world hypothetical" or "a common situation" with no invented first name.
+- When the Overview mentions the later example, name the job and the constraint in plain language. Do not write "labeled real-world hypothetical", "the sections ahead", or "the Real-World Example section walks through".
 - Forbidden: inventing any homeowner first name (Nadia, Arthur, Anya, Maya, Olivia, or any other proper first name).
 - Forbidden: "hypothetical scenario about {name}" or "featuring {name}".`;
 
@@ -139,12 +139,12 @@ ${INTERNAL_LINK_ANCHOR_CASE_RULE}
 ${INTERNAL_LINKS_PER_SECTION_RULE}`;
 
 export function formatOverviewPersonaTeaserBlock(situationOpener?: string): string {
-  const opener = situationOpener?.trim() || "a labeled real-world hypothetical";
+  const opener = situationOpener?.trim() || "On a typical job";
   return [
     "--- ASSIGNED ILLUSTRATIVE SITUATION (Overview only — do not paste full scenario) ---",
     `situationOpener: ${opener}`,
-    "When teasing the Real-World Example in Overview, use a situation phrase with no invented first name.",
-    "Forbidden: inventing a homeowner first name.",
+    "When the Overview mentions the later example, state the job in plain language. Do not call it a hypothetical, case study, or scenario.",
+    "Forbidden: inventing a homeowner first name. Forbidden: invented street addresses or hyper-specific building descriptions.",
     "--- END ASSIGNED ILLUSTRATIVE SITUATION ---",
   ].join("\n");
 }
@@ -156,19 +156,21 @@ export function suggestAnchorFromPageTitle(title: string): string {
 
 /** AISO semantic breadth: prefer topic variants over hammering the exact SEO phrase. */
 export const AISO_SEMANTIC_BREADTH_RULE = `**AISO SEMANTIC BREADTH (NON-NEGOTIABLE)**:
-- Exact writing keyword: once in Answer (required); at most once in Overview if natural; at most once per body H2 when it reads naturally — skip in a section if the prior body section already used the exact phrase.
-- Article-wide cap: exact phrase at most ~5 times in prose (Answer counts once; H2 headings do not count).
+- **Real English grammar always wins**: Never paste an awkward, ungrammatical, or geo-stuffed keyword string verbatim (e.g. write "blind repairs in Denver" or "replacing vertical blind slats", NEVER "blinds repairs Denver" or "Ordering Vertical Blinds Replacement Slats"). Add articles, prepositions, and natural plurals so every sentence sounds human-written.
+- Topic mention cadence: cover the core topic naturally in Answer (in fluent English, never jammed as a raw keyword), once in Overview if natural, and sparingly across body H2s — skip repeating the same phrase when the prior section already used it.
+- Article-wide cap: core topic phrase at most ~5 times in prose (Answer counts once; H2 headings do not count).
 - Everywhere else: semantic variants (adapt to topic: e.g. panel efficiency, module efficiency, efficiency rating, conversion efficiency, system performance).
-- Forbidden: exact phrase in consecutive sentences, in every table row, or as repeated Pros boilerplate.
+- Forbidden: exact keyword strings jammed into sentences against grammar, in consecutive sentences, in every table row, or as repeated Pros boilerplate.
 - **Local phrasing**: After Answer establishes the topic, most topic mentions omit the place entity (~70%). Use weighted **ENTITY KEYWORD VARIANTS** templates for the remaining ~30% (natural grammar) — not "{keyword} {neighborhood} {city}" slug stacks. Forbidden: "the perfect {keyword} {area} needs", "Homes near {keyword} {area} often", "{keyword} {area} residents need".
-- AISO factual precision and readability override checklist density targets when they conflict.`;
+- AISO factual precision, natural English grammar, and readability ALWAYS override checklist density and exact-match keyword targets when they conflict.`;
 
 /** Checklist generation: the single keyword doctrine for every checklist. */
 export const AISO_CHECKLIST_KEYWORD_RULE = `**AISO CHECKLIST KEYWORD (NON-NEGOTIABLE)**: 
+- **Real English grammar always wins**: Treat the focus keyword as a topic signal, never a verbatim paste block. Rewrite awkward or geo-stuffed queries into fluent, grammatical English (proper articles, prepositions, plurals, and sentence case).
 - Prefer semantic variants across the article; do not chase ~1% exact-phrase density at the cost of natural reading.
-- Exact Primary Keyword: required in Answer; up to ~4 additional natural body mentions across the full article (not in every Pros row or consecutive paragraphs).
-- **[EXACT PRIMARY PER H2]**: At most once per H2 body when natural; skip when the prior body section already used the exact phrase. Synonyms and partials count toward topical coverage elsewhere.
-- **[FOCUS KEYWORD DENSITY]**: State semantic breadth plus exact phrase in Answer and sparingly in body — not minimum ~1% exact-phrase stuffing.`;
+- Core topic: cover naturally in Answer; up to ~4 additional natural body mentions across the full article (not in every Pros row or consecutive paragraphs).
+- **[EXACT PRIMARY PER H2]**: At most once per H2 body only when it reads like natural human English; skip when forced or when the prior body section already used it. Synonyms and partials count toward topical coverage elsewhere.
+- **[FOCUS KEYWORD DENSITY]**: State semantic breadth plus natural topic mentions in Answer and sparingly in body — never verbatim exact-phrase stuffing.`;
 
 /** Geo consistency: Answer, cost H2s, scenarios, and illustrative economics use primary service city only. */
 export const PRIMARY_CITY_CONSISTENCY_RULE = `**PRIMARY CITY CONSISTENCY (NON-NEGOTIABLE when PRIMARY LOCAL CONTEXT is present)**:
@@ -179,14 +181,14 @@ export const PRIMARY_CITY_CONSISTENCY_RULE = `**PRIMARY CITY CONSISTENCY (NON-NE
 
 /** Connected-site commercial article: company perspective, labeled hypothetical, recommendation. */
 export const A_LEVEL_CONNECTED_SITE_ARTICLE_RULE = `**A-LEVEL CONNECTED-SITE ARTICLE (NON-NEGOTIABLE)**:
-1. **Search intent first**: Answer the decision behind the keyword (what the reader is trying to choose, afford, or avoid), not a dictionary definition or generic topic overview. In Overview or the first body H2, include 2-3 concrete example queries or searcher questions implied by the writing keyword (use peopleAlsoAsk / related searches when present). Forbidden: abstract intent labels with no example queries.
+1. **Search intent first**: Answer the real buyer decisions behind the topic (what the reader is trying to choose, afford, or avoid), not a dictionary definition or generic topic overview. Address the concrete questions implied by peopleAlsoAsk / related searches directly in natural prose — NEVER quote raw search queries in meta-commentary (FORBIDDEN: 'homeowners usually search questions like "..."' or 'readers look up "..."').
 2. **Company perspective**: In body sections, write as we evaluating options — how we quote, what we see on site, what we recommend and why. Use FIRST-PARTY CLAIMS and connected identity when present.
 3. **Illustrative scenario (situation, no invented name)**: Exactly one [ILLUSTRATIVE] section. Copy the injected ILLUSTRATIVE EXAMPLE block exactly. Short H2 (3-8 words, same length as sibling H2s, no links). Intro <p>, then scenario in <blockquote> with situationOpener and no first name. <h3>Recommendation: {short title}</h3>, mandatory recommendation <p> naming the connected business. Forbidden: inventing a homeowner first name; "A realistic local situation" as the H2; a scenario question as H2 or H3; links inside headings.
-4. **Recommendation**: Exactly one [RECOMMENDATION] section that answers "so what should I actually buy?" Blog: extractable Best for {job}: {option} list (4-6 rows when sources have options) plus one closing sentence naming the connected business from the identity block. When SAP PAGE TEMPLATE is present: that extractable list IS the four-column table Product | Best for | Budget | Reason (not a bullet list). No new H2 beyond the SAP Local Recommendation heading.
+4. **Recommendation**: Exactly one [RECOMMENDATION] section that answers "so what should I actually buy?" Blog: answer in natural practitioner prose or concise decision bullets (optional Best for {job}: {option} phrasing only when comparing multiple distinct options) plus one closing sentence naming the connected business from the identity block. When SAP PAGE TEMPLATE is present: that extractable list IS the four-column table Product | Best for | Budget | Reason (not a bullet list). No new H2 beyond the SAP Local Recommendation heading.
 5. **Watch out for**: On cost, ROI, financing, or rebate topics, name assumptions that skew economics (usage, roof, budget, payback horizon, program eligibility).
 6. **When not**: At least two cases where the recommendation may not fit (reuse tradeoff spirit — budget, property type, timeline, shade, access, etc.).
 7. **Local analytical**: Service area only when causally relevant — explain why local climate, rates, or rules change the decision, not keyword stuffing.
-8. **Take**: Optional closing line on major body sections: **[business name]'s Take:** one sentence of field judgment when natural.
+8. **Field judgment**: Weave practical practitioner judgment naturally into body prose — do not stamp a repetitive "**[business name]'s Take:**" label onto sections.
 9. **Natural links**: ${INTERNAL_LINK_INTENT_ROUTING_RULE} Never end a sentence with a keyword or <a>.
 10. **Resale / property value**: Specific resale premiums (e.g. 3–4%) allowed when VERIFIED FACTS confirmed or Tier 2 FIRST-PARTY/QFO band with illustrative qualification. Otherwise: effect varies by market, ownership model, energy savings, and buyer demand.
 11. **Incentives / rebates**: Write program status, store promotions, free upgrades, or sale end dates only when Keyword or Title is already about rebates, incentives, grants, or current offers. Forbidden: pasting promotions or expiration dates into a comparison or how-to article. If queryFanout.programStatusQuery is present and the topic is about programs, use that query plus matching serpByQuery and researchAsOf. Never restate active rebate rates from stale page HTML without a current source.
@@ -200,10 +202,10 @@ export const A_LEVEL_DECISION_PRECISION_RULE = `**A-LEVEL DECISION PRECISION (NO
 4. **When-it-matters matrix**: Exactly one [DECISION] or [TABLE] must be a **"When does [key spec/tier] actually matter?"** matrix with columns **Situation | Importance** (Very high / Moderate / Lower / Depends on …). Format each row as \`<li><strong>Situation</strong>: … <strong>Importance</strong>: …</li>\` or a two-column HTML table. Never use em dash (U+2014) or en dash between labels and values. Adapt rows to the topic (space constraint, budget priority, environment, tight target, lowest upfront cost, etc.). Obstruction or shade rows must not equate rated spec with the fix unless sources tie them.
 5. **Premium worth-it rule**: The [TRADEOFF] section must state explicit criteria for when paying more for the premium or higher-tier option is worth it — and when it is not. Forbidden: premium spec automatically means faster ROI, payback, or resale premium.
 6. **Matrix + situation synergy**: The matrix is the extractable decision rules; the illustrative section is one local worked example with **no invented first name**. Do not repeat the same points in both without adding new detail.
-7. **If-X-choose-Y**: Across the article, write 2-4 inline sentences of the form "If {named constraint}, choose {option}". Place them in [DECISION] and/or [RECOMMENDATION]. Forbidden: empty "if you want quality" filler. This is in addition to the one chooser table or Choose A when pair.`;
+7. **If-X-choose-Y**: When a real constraint changes the right choice, include natural conditional guidance (such as "If {named constraint}, choose {option}" or equivalent plain-English phrasing) without forcing a rigid quota or repeating the same sentence template. Forbidden: empty "if you want quality" filler.`;
 
 /** Forbidden dual-homeowner pattern and invented first names (A/B contrast belongs in [DECISION] matrix). */
-export const ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN = `Forbidden in [ILLUSTRATIVE]: inventing a homeowner first name; "Nadia", "Arthur", or any other proper first name; "Consider two homeowners", "Homeowner A", "Homeowner B", Situation A/B, or a second scenario. Exactly one situation example for this post — vary the opener (In this scenario / Consider a common situation / For example / In most cases).`;
+export const ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN = `Forbidden in [ILLUSTRATIVE]: inventing a homeowner first name; "Nadia", "Arthur", or any other proper first name; "Consider two homeowners", "Homeowner A", "Homeowner B", Situation A/B, or a second scenario. Exactly one situation example for this post. Open with the job (a two-storey house, a west-facing room), not "In this scenario", "hypothetical", or "case study". Do not invent a street address, suite number, or a hyper-specific building description. Keep an address only when the prompt already supplied it.`;
 
 /** Exact HTML/markdown shape: one situation, one decision matching Answer, compact. */
 export const ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE = `**ILLUSTRATIVE OUTPUT SHAPE (exact — compact, one decision matching Answer)**:
@@ -213,7 +215,7 @@ HTML:
 <p>{situationHook only — 1-2 sentences: general decision context for readers facing this topic. Introduce the tension at industry/reader level. Forbidden: any invented first name; scenarioQuestion; repeating blockquote prose; "Scenario:" prefix.}</p>
 <blockquote><p>{situationOpener + scenarioNarrative — 2-3 sentences: the specific stuck moment, ONE choice from the Answer, why they are stuck. Use "a homeowner", "their", or "the household" — never a first name. Weave scenarioQuestion here as a normal sentence when assigned. Weave the place name inside this sentence as [[LINK:service-area page title|short place]] when CITY INTERNAL LINK is listed. Forbidden: a location cite as the first child of the blockquote; forbidden "{place} —" or "{place} -" before the scenario sentence; forbidden copying situationHook from the intro.}</p></blockquote>
 <h3>Recommendation: {specific pick title that matches Answer, short}</h3>
-<p>MANDATORY SITE-FIRST: {Connected business name} would recommend / recommends … (2 sentences max: the quote and why it resolves their decision). Forbidden: opening with a first name, they should, or a generic a-business-should.</p>
+<p>MANDATORY SITE-FIRST (complete 2-3 sentences, at least 25 words): {Connected business name} would recommend / recommends … Name the specific hardware/product/method chosen, how it resolves the exact failure or constraint, why a more expensive or full replacement is not needed (when relevant), and the concrete outcome. Forbidden: stopping at a stub like "{Business} recommends.", opening with a first name, they should, or a generic a-business-should.</p>
 Markdown — same shape: ## {this section's checklist title}, summary paragraph, blockquote, ### Recommendation: {specific pick title that matches Answer, short}, then the same mandatory SITE-FIRST paragraph.
 ${ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN}
 Forbidden: "A realistic local situation" or "A realistic local scenario" as the H2; a full scenario question as H2 or H3; Scenario as an H3 heading; any link inside H2 or H3; demonstrating that products exist without a decision; a vertical Answer does not discuss; checklist-dumping every article topic; keyword+location slug in the H2; ending after Recommendation h3 with no p.`;

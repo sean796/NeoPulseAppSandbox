@@ -22,7 +22,7 @@ describe("manager tab routes (Wave 4)", () => {
     expect(managerTabPath("dashboard")).toBe("/dashboard");
     expect(managerTabPath("tasks")).toBe("/tasks");
     expect(managerTabPath("generator", "opt")).toBe("/generator/opt");
-    expect(managerTabPath("vertical-benchmarks")).toBe("/generator/bulk-prompt");
+    expect(managerTabPath("vertical-benchmarks")).toBe("/generator/creator-studio");
     expect(managerTabPath("not-a-tab")).toBe("/dashboard");
     expect(managerTabFromPathname("/generator/opt/agent-run/12")).toBe("generator");
     expect(managerTabFromPathname("/")).toBe("dashboard");
@@ -33,7 +33,7 @@ describe("manager tab routes (Wave 4)", () => {
     expect(legacyHashToPath("#settings")).toBe("/dashboard");
     expect(legacyHashToPath("#neo-emcp-legacy")).toBe("/dashboard");
     expect(legacyHashToPath("#local-grid")).toBe("/local-dominator");
-    expect(legacyHashToPath("#generator/bulk-prompt")).toBe("/generator/bulk-prompt");
+    expect(legacyHashToPath("#generator/bulk-prompt")).toBe("/generator/creator-studio");
     expect(legacyHashToPath("#generator/opt/agent-run/42")).toBe("/generator/opt/agent-run/42");
     expect(legacyHashToPath("#api-docs/getting-started")).toBe("/api/getting-started");
     expect(legacyHashToPath("#api")).toBe("/api");

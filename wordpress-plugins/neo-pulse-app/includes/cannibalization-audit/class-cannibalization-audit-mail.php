@@ -176,18 +176,51 @@ class Neo_Pulse_App_Cannibalization_Audit_Mail {
 	 * @return array<int,array<int,string>>
 	 */
 	private static function answer_rows( string $answer ): array {
-		$out = array();
+		$out         = array();
+		$header_seen = false;
 		foreach ( preg_split( '/\r\n|\n|\r/', $answer ) as $line ) {
 			$line = trim( (string) $line );
 			if ( $line === '' ) {
 				continue;
 			}
-			$out[] = str_getcsv( $line );
+			$cols = str_getcsv( $line );
+			if ( ! is_array( $cols ) ) {
+				continue;
+			}
+			$first = strtolower( trim( (string) ( $cols[0] ?? '' ) ) );
+			if ( ! $header_seen && $first === 'id' ) {
+				$out[]       = array( 'id', 'source', 'matching', 'destination', 'type', 'category', 'status', 'ignore' );
+				$header_seen = true;
+				continue;
+			}
+			if ( ! self::is_redirect_import_row( $cols ) ) {
+				continue;
+			}
+			$out[] = $cols;
 		}
-		if ( $out === array() ) {
-			$out[] = array( $answer );
+		if ( ! $header_seen ) {
+			array_unshift( $out, array( 'id', 'source', 'matching', 'destination', 'type', 'category', 'status', 'ignore' ) );
 		}
 		return self::without_self_redirects( $out );
+	}
+
+	/**
+	 * A sheet row is a redirect. Commentary and model reasoning are not rows.
+	 *
+	 * @param array<int,string> $cols
+	 */
+	private static function is_redirect_import_row( array $cols ): bool {
+		$source   = trim( (string) ( $cols[1] ?? '' ) );
+		$matching = strtolower( trim( (string) ( $cols[2] ?? '' ) ) );
+		$dest     = trim( (string) ( $cols[3] ?? '' ) );
+		$type     = trim( (string) ( $cols[4] ?? '' ) );
+		if ( $matching !== 'exact' || $type !== '301' ) {
+			return false;
+		}
+		if ( stripos( $dest, 'http://' ) !== 0 && stripos( $dest, 'https://' ) !== 0 ) {
+			return false;
+		}
+		return (bool) preg_match( '#(^|/)(blog|service-area)/#i', $source );
 	}
 
 	/**

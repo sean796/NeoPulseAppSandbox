@@ -5,6 +5,7 @@
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { getProductionModel } from "@/lib/optimization-settings-storage";
 import type { FaqEntry } from "@/lib/faq-entries";
+import { COMPLETE_SENTENCE_STOP_RULE } from "@/lib/prompt-builders/complete-sentence-stop-rule";
 
 const SYSTEM = `You write a single short introductory paragraph for an FAQ section on a blog post.
 
@@ -14,7 +15,9 @@ Rules:
 - Weave the focus keyword naturally when provided.
 - Sound editorial and on-topic for the page title and questions.
 - Do not invent brand names, URLs, or facts not implied by the inputs.
-- Do not start with "FAQ" or "Frequently Asked Questions".`;
+- Do not start with "FAQ" or "Frequently Asked Questions".
+- Do not repeat the article's main question or the glass-versus-frame explanation. One sentence is enough: the answers cover choosing insulating coverings and drafts that need more than shades.
+${COMPLETE_SENTENCE_STOP_RULE}`;
 
 const REJECTED_SINGLE_WORD_INTROS = new Set(["for", "the", "faq", "a", "an"]);
 
@@ -92,7 +95,9 @@ Focus keyword: ${keyword}
 FAQ questions (for topical framing only; do not answer them):
 ${questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}
 
-Write the FAQ intro paragraph now.`;
+Write the FAQ intro paragraph now.
+
+${COMPLETE_SENTENCE_STOP_RULE}`;
 
   const { content } = await callOpenRouterChatCompletion({
     apiKey,

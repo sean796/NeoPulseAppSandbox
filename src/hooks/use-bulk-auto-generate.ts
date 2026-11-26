@@ -3,15 +3,12 @@ import { buildBulkRunContentCsv } from '@/lib/bulk-run-content-csv';
 import { notifyHeaderError } from "@/lib/app-notifications";
 import { parseCsvStatic, type CSVRow, type BulkProcessingOptions, type WordPressPostingOptions, type WordPressPostDestination } from '@/lib/bulk-auto-generate';
 import { getResearchModel } from '@/lib/optimization-settings-storage';
-import { enrichCsvRowsFromSheet } from '@/lib/bulk/bulk-csv-enrich';
 import { BulkFileManager, type BulkGeneratedFile } from '@/lib/bulk-file-manager';
 import { useKeywordResearch } from './use-keyword-research';
-import { getStoredSites } from '@/components/integrations/storage';
 import type { ConnectedSiteSummary } from '@/components/integrations/types';
 import { buildBulkBaseRows } from '@/lib/bulk-processing-order';
 import { buildWordPressPostingFromSelection } from '@/lib/build-wordpress-bulk-posting';
 import type { ScheduleFrequency } from '@/lib/wordpress-scheduler';
-import { resolveOpenRouterApiKeyForHarness } from '@/lib/openrouter-api-key-resolve';
 import { loadDataForSEOApiKey } from '@/lib/api';
 import { setRuntimeDataForSeoApiKey } from '@/lib/integration-api-keys-runtime';
 import { processBulkSingleRow, type BulkHarnessSectionUi } from '@/lib/bulk/bulk-single-row-processor';
@@ -192,11 +189,6 @@ export function useBulkAutoGenerate({
   // Use keyword research hook for each row
   const {
     analyzeKeyword,
-    isAnalyzing,
-    isAnalyzingWithAI,
-    currentResult,
-    aiAnalysis,
-    keywordsVolumeData,
     paaRawResponse,
     clearResults,
   } = useKeywordResearch({
@@ -214,22 +206,11 @@ export function useBulkAutoGenerate({
     setRuntimeDataForSeoApiKey(key);
   }, [apiKey]);
 
-  // Use refs to track current state values for polling loop
-  const isAnalyzingRef = useRef(isAnalyzing);
-  const isAnalyzingWithAIRef = useRef(isAnalyzingWithAI);
-  const currentResultRef = useRef(currentResult);
-  const aiAnalysisRef = useRef(aiAnalysis);
-
-  // Update refs when state changes
-isAnalyzingRef.current = isAnalyzing;
-  isAnalyzingWithAIRef.current = isAnalyzingWithAI;
-  currentResultRef.current = currentResult;
-  aiAnalysisRef.current = aiAnalysis;
-
-  const [isCsvEnriching, setIsCsvEnriching] = useState(false);
+  /** CSV load never rewrites titles, slugs, or meta. Sheet cells are the row. */
+  const isCsvEnriching = false;
 
   /**
-   * Load CSV file: Papa static parse first, then optional OpenRouter enrich for missing fields.
+   * Load CSV file: Papa static parse only. No OpenRouter title/URL/meta rewrite.
    */
   const loadCSV = useCallback(async (file: File): Promise<CSVRow[]> => {
     try {
@@ -240,44 +221,13 @@ isAnalyzingRef.current = isAnalyzing;
       }
       setRows(staticRows);
       setTotalRows(staticRows.length);
-
-      const apiKey = (await resolveOpenRouterApiKeyForHarness()).trim();
-      // Wave 0: enrichment runs keyless through the server transport.
-      {
-        setIsCsvEnriching(true);
-        try {
-          const sites = getStoredSites();
-          const normalizeSiteUrl = (url: string) =>
-            url.trim().toLowerCase().replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-          const matched = connectedSite
-            ? sites.find((s) => normalizeSiteUrl(s.siteUrl) === normalizeSiteUrl(connectedSite.siteUrl))
-            : undefined;
-          const gridLocations = [
-            ...new Set(staticRows.map((r) => r.entity?.trim()).filter(Boolean)),
-          ] as string[];
-          const enriched = await enrichCsvRowsFromSheet(staticRows, {
-            apiKey,
-            model: selectedModel || getResearchModel(),
-            siteId: matched?.id,
-            siteName: matched?.name || connectedSite?.siteUrl || "",
-            gridLocations,
-            onRowsUpdate: (next) => {
-              setRows(next);
-              setTotalRows(next.length);
-            },
-          });
-          return enriched;
-        } finally {
-          setIsCsvEnriching(false);
-        }
-      }
       return staticRows;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Failed to load CSV";
       notifyHeaderError("Bulk generate failed", errorMessage);
       return [];
     }
-  }, [selectedModel, connectedSite]);
+  }, []);
 
 
   const processRow = useCallback(async (

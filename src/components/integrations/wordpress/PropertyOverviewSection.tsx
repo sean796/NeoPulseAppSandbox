@@ -1,5 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { requestPressReleaseCompose } from "@/components/keyword-research/bulk/studio-editor-modes";
+import { writeStoredBlogGeneratorSection } from "@/components/blog-generator/blog-generator-sections";
 import { Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
 import { runSemrushSafeFix } from "@/lib/semrush-safe-fix/semrush-safe-fix-api";
 import { runPostsContentGapCheck } from "@/lib/posts-content-gap/posts-content-gap-api";
@@ -8,11 +10,16 @@ import { runEntitiesPackageFillJob } from "@/lib/entities-content-gap/entities-p
 import { runMoneyPageInternalLinks } from "@/lib/money-page-internal-links/money-page-internal-links-api";
 import { runEditorialContentAudit } from "@/lib/editorial-content-audit/editorial-content-audit-api";
 import { runFactChecker } from "@/lib/fact-checker/fact-checker-api";
+import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
+import { runOriginalityAuthority } from "@/lib/originality-authority/originality-authority-api";
 import { runCannibalizationAudit } from "@/lib/cannibalization-audit/cannibalization-audit-api";
 import { runBlogIdeasStudioBackgroundJob } from "@/lib/bulk/blog-ideas-studio-background-job";
 import { fetchAgentRun } from "@/lib/agent-runs-api";
-import { trackStartedAgentRun } from "@/lib/task-manager/adapt-agent-run";
+import { isAgentRunCancelledLocally } from "@/lib/agent-runs/executor-cancellation";
+import { taskIdForAgentRun, trackStartedAgentRun } from "@/lib/task-manager/adapt-agent-run";
 import {
+  getWorkspaceTask,
+  dismissWorkspaceTask,
   patchWorkspaceTask,
   registerWorkspaceTask,
   startWorkspaceTask,
@@ -261,13 +268,10 @@ export function PropertyOverviewSection({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [safeFixBusy, setSafeFixBusy] = useState(false);
-  const [postsGapBusy, setPostsGapBusy] = useState(false);
-  const [entitiesGapBusy, setEntitiesGapBusy] = useState(false);
-  const [moneyLinksBusy, setMoneyLinksBusy] = useState(false);
   const { activeTeam } = useTeam();
   const { sites } = useWordPressSites();
   const location = useLocation();
+  const navigate = useNavigate();
   const agentRuns = useContext(AgentRunsContext);
   /** Every skill Run uses the client URL (`/dashboard/{slug}`), not the header connected site. */
   const clientFromUrl = useMemo(
@@ -416,16 +420,31 @@ export function PropertyOverviewSection({
     onLogoBoxThemeChange?.(logoThemeDraft);
   };
 
-  const pollStartedRun = async (runId: number) => {
+  const pollStartedRun = async (runId: number, title = "Agent run", kind = "agent_run") => {
     if (!activeTeam?.id) return null;
     const teamId = activeTeam.id;
+    const taskId = taskIdForAgentRun(runId);
+    if (!getWorkspaceTask(taskId)) {
+      registerWorkspaceTask({
+        id: taskId,
+        title,
+        kind,
+        siteId: clientFromUrl?.id,
+        href: location.pathname,
+        agentRunId: runId,
+      });
+    }
     let latest = null;
     for (let attempt = 0; attempt < 90; attempt += 1) {
-      const run = await fetchAgentRun(teamId, runId);
-      if (run) {
-        latest = run;
-        trackStartedAgentRun(run);
+      if (isAgentRunCancelledLocally(runId, teamId)) {
+        break;
       }
+      const run = await fetchAgentRun(teamId, runId);
+      if (isAgentRunCancelledLocally(runId, teamId) || !run) {
+        break;
+      }
+      latest = run;
+      trackStartedAgentRun(run);
       if (
         run &&
         (run.status === "done" || run.status === "failed" || run.status === "cancelled")
@@ -439,12 +458,10 @@ export function PropertyOverviewSection({
   };
 
   const startSafeFix = () => {
-    if (safeFixBusy) return;
     const client = clientFromUrl;
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
-    setSafeFixBusy(true);
     void runSemrushSafeFix({
       siteId: client.id,
       siteName: client.name,
@@ -457,17 +474,14 @@ export function PropertyOverviewSection({
       .then(async (result) => {
         if (result.runId) await pollStartedRun(result.runId);
       })
-      .catch(() => ({ ok: false as const, error: "request failed" }))
-      .finally(() => setSafeFixBusy(false));
+      .catch(() => ({ ok: false as const, error: "request failed" }));
   };
 
   const startPostsContentGap = () => {
-    if (postsGapBusy) return;
     const client = clientFromUrl;
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
-    setPostsGapBusy(true);
     void runPostsContentGapCheck({
       siteId: client.id,
       siteName: client.name,
@@ -482,7 +496,7 @@ export function PropertyOverviewSection({
         const postCount = Number(gapResult?.postCount ?? gapResult?.gap ?? 0);
         if (gapResult?.goalMet === true || postCount < 1) return;
         await startWorkspaceTask({
-          title: "Blog Ideas Studio",
+          title: "Creator Studio",
           kind: "blog_ideas_studio",
           siteId: client.id,
           href: location.pathname,
@@ -508,17 +522,14 @@ export function PropertyOverviewSection({
           },
         });
       })
-      .catch(() => ({ ok: false as const, error: "request failed" }))
-      .finally(() => setPostsGapBusy(false));
+      .catch(() => ({ ok: false as const, error: "request failed" }));
   };
 
   const startEntitiesContentGap = () => {
-    if (entitiesGapBusy) return;
     const client = clientFromUrl;
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
-    setEntitiesGapBusy(true);
     void runEntitiesContentGapCheck({
       siteId: client.id,
       siteName: client.name,
@@ -611,17 +622,14 @@ export function PropertyOverviewSection({
           errorMessage: message,
           step: "Failed",
         });
-      })
-      .finally(() => setEntitiesGapBusy(false));
+      });
   };
 
   const startMoneyPageInternalLinks = () => {
-    if (moneyLinksBusy) return;
     const client = clientFromUrl;
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
-    setMoneyLinksBusy(true);
     void runMoneyPageInternalLinks({
       siteId: client.id,
       siteName: client.name,
@@ -677,8 +685,7 @@ export function PropertyOverviewSection({
           errorMessage: message,
           step: "Failed",
         });
-      })
-      .finally(() => setMoneyLinksBusy(false));
+      });
   };
 
   const startEditorialContentAudit = () => {
@@ -774,7 +781,7 @@ export function PropertyOverviewSection({
           });
           return;
         }
-        const run = await pollStartedRun(result.runId);
+        const run = await pollStartedRun(result.runId, "Fact Checker", "fact_checker");
         if (!run) {
           const task = registerWorkspaceTask({
             title: "Fact Checker",
@@ -798,6 +805,147 @@ export function PropertyOverviewSection({
         const task = registerWorkspaceTask({
           title: "Fact Checker",
           kind: "fact_checker",
+          siteId: client.id,
+          href: location.pathname,
+        });
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: message,
+          step: "Failed",
+        });
+      });
+  };
+
+  const startHtmlProof = () => {
+    const client = clientFromUrl;
+    if (!client) {
+      throw new Error("Unknown client URL. Open a client profile to run this skill.");
+    }
+    const pending = registerWorkspaceTask({
+      title: "HTML Proof",
+      kind: "html_proof",
+      siteId: client.id,
+      href: location.pathname,
+    });
+    patchWorkspaceTask(pending.id, { status: "running", step: "Started" });
+    void runHtmlProof({
+      siteId: client.id,
+      siteName: client.name,
+      siteUrl: client.siteUrl,
+      username: client.username,
+      appPassword: client.appPassword,
+      teamId: activeTeam?.id,
+      site: client,
+    })
+      .then(async (result) => {
+        dismissWorkspaceTask(pending.id);
+        if (!result.ok || !result.runId) {
+          const task = registerWorkspaceTask({
+            title: "HTML Proof",
+            kind: "html_proof",
+            siteId: client.id,
+            href: location.pathname,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: result.error?.trim() || "HTML Proof failed to start.",
+            step: "Failed",
+          });
+          return;
+        }
+        const run = await pollStartedRun(result.runId, "HTML Proof", "html_proof");
+        if (!run) {
+          const task = registerWorkspaceTask({
+            title: "HTML Proof",
+            kind: "html_proof",
+            siteId: client.id,
+            href: location.pathname,
+            agentRunId: result.runId,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: "HTML Proof run was not found.",
+            step: "Failed",
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        dismissWorkspaceTask(pending.id);
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : "HTML Proof request failed.";
+        const task = registerWorkspaceTask({
+          title: "HTML Proof",
+          kind: "html_proof",
+          siteId: client.id,
+          href: location.pathname,
+        });
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: message,
+          step: "Failed",
+        });
+      });
+  };
+
+  const startOriginalityAuthority = () => {
+    const client = clientFromUrl;
+    if (!client) {
+      throw new Error("Unknown client URL. Open a client profile to run this skill.");
+    }
+    void runOriginalityAuthority({
+      siteId: client.id,
+      siteName: client.name,
+      siteUrl: client.siteUrl,
+      username: client.username,
+      appPassword: client.appPassword,
+      teamId: activeTeam?.id,
+      site: client,
+    })
+      .then(async (result) => {
+        if (!result.ok || !result.runId) {
+          const task = registerWorkspaceTask({
+            title: "Originality and Authority",
+            kind: "originality_authority",
+            siteId: client.id,
+            href: location.pathname,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: result.error?.trim() || "Originality and Authority failed to start.",
+            step: "Failed",
+          });
+          return;
+        }
+        const run = await pollStartedRun(
+          result.runId,
+          "Originality and Authority",
+          "originality_authority",
+        );
+        if (!run) {
+          const task = registerWorkspaceTask({
+            title: "Originality and Authority",
+            kind: "originality_authority",
+            siteId: client.id,
+            href: location.pathname,
+            agentRunId: result.runId,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: "Originality and Authority run was not found.",
+            step: "Failed",
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : "Originality and Authority request failed.";
+        const task = registerWorkspaceTask({
+          title: "Originality and Authority",
+          kind: "originality_authority",
           siteId: client.id,
           href: location.pathname,
         });
@@ -1581,18 +1729,6 @@ export function PropertyOverviewSection({
                   : current.filter((id) => id !== agent.id),
               );
             };
-            const runBusy =
-              agent.id === "content.posts.gap-check"
-                ? postsGapBusy
-                : agent.id === "content.entities.gap-check"
-                  ? entitiesGapBusy
-                  : agent.id === "content.internal-links.money-pages"
-                    ? moneyLinksBusy
-                    : agent.id === "content.editorial.audit" ||
-                        agent.id === "content.product.fact-check" ||
-                        agent.id === "content.blog.cannibalization-audit"
-                      ? false
-                      : safeFixBusy;
             const runNow = () => {
               if (agent.id === "content.posts.gap-check") {
                 startPostsContentGap();
@@ -1614,8 +1750,27 @@ export function PropertyOverviewSection({
                 startFactChecker();
                 return;
               }
+              if (agent.id === "content.html.proof") {
+                startHtmlProof();
+                return;
+              }
+              if (agent.id === "content.editorial.originality") {
+                startOriginalityAuthority();
+                return;
+              }
               if (agent.id === "content.blog.cannibalization-audit") {
                 startCannibalizationAudit();
+                return;
+              }
+              if (agent.id === "content.press-release.draft") {
+                writeStoredBlogGeneratorSection("creator-studio");
+                requestPressReleaseCompose();
+                navigate("/generator/creator-studio");
+                return;
+              }
+              if (agent.id === "content.research.brief") {
+                writeStoredBlogGeneratorSection("creator-studio");
+                navigate("/generator/creator-studio");
                 return;
               }
               startSafeFix();
@@ -1672,8 +1827,6 @@ export function PropertyOverviewSection({
                     type="button"
                     className={ASSIGNED_AGENT_MODE_BTN_CLASS}
                     aria-label={`Run ${agent.label} now`}
-                    aria-busy={runBusy}
-                    disabled={runBusy}
                     onClick={runNow}
                   >
                     Run

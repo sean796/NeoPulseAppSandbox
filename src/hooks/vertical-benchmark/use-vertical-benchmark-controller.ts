@@ -58,7 +58,7 @@ export function useVerticalBenchmarkController(openRouterApiKey: string) {
   const [gridCsvFileName, setGridCsvFileName] = useState<string | null>(null);
   const [gridCsvParsing, setGridCsvParsing] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>("");
-  const [blogCount, setBlogCount] = useState(0);
+  const [blogCount, setBlogCount] = useState(1);
   const [tagSortDir, setTagSortDir] = useState<ClientTagSortDir>("asc");
   const [exportProgress, setExportProgress] = useState<BenchmarkPipelineProgress | null>(null);
   const [gscDownloadArtifact, setGscDownloadArtifact] = useState<CsvDownloadArtifact | null>(null);

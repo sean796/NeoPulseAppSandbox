@@ -359,13 +359,13 @@ export async function generateBulkTemplateCsvFromLocalGrid(options: {
 
 export function openGeneratedCsvInBulkWorkspace(csvContent: string): void {
   writeSitemapOptimizerBulkCsvSeed(csvContent);
-  writeStoredBlogGeneratorSection("bulk-prompt");
+  writeStoredBlogGeneratorSection("creator-studio");
   if (typeof window !== "undefined") {
     window.dispatchEvent(
       new CustomEvent(NEO_PULSE_OPEN_BULK_CSV_FROM_GRID_EVENT, {
         detail: { csv: csvContent },
       }),
     );
-    appNavigate("/generator/bulk-prompt");
+    appNavigate("/generator/creator-studio");
   }
 }

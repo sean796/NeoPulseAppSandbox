@@ -140,6 +140,24 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
     options.onProgress?.(rowIndex, 0, 'Generating checklist...');
     const prosePrimaryKeyword = resolveBulkPrimaryKeyword(row, enrichedRow, keywordData, enrichedRow.title);
 
+    const modifierText = (enrichedRow.prompt_modifier || enrichedRow.modifier || "").trim();
+    const pwPromptMatch = modifierText.match(/Target PromptWatch prompt:\s*"([^"]+)"(?:\s*\(([^)]+)\))?/i);
+    const pwTargetPrompt = pwPromptMatch?.[1]?.trim() || "";
+    const pwMetricsSummary = pwPromptMatch?.[2]?.trim() || "";
+    const promptWatchBlock = pwTargetPrompt
+      ? [
+          "--- PROMPTWATCH PROMPT-FIRST & SENTIMENT STRATEGY ---",
+          `Primary AI-search prompt this article must win: "${pwTargetPrompt}"`,
+          ...(pwMetricsSummary ? [`PromptWatch baseline metrics: ${pwMetricsSummary}`] : []),
+          "Rules (sentiment score improvement + prompt authority):",
+          "- Treat this PromptWatch prompt as the article's north star — ahead of generic SEO keyword variations.",
+          "- The opening Answer paragraph must directly, clearly, and objectively answer this exact prompt in plain human English.",
+          "- Build H2 headings around the real buyer questions, objections, cost/performance tradeoffs, and verification criteria behind this prompt.",
+          "- Lift PromptWatch sentiment score with verifiable, balanced authority: transparent cost/quality drivers, honest when-not-to-buy tradeoffs, clear service/warranty/process expectations, and concrete first-party expertise. Never use hollow sales hype or self-praise (AI models score objective helpfulness highest).",
+          "- Name this target prompt in the first checklist item.",
+        ].join("\n")
+      : "";
+
     const checklistResult = await generateChecklistFromSelections(
       selectedKeywords,
       selectedH2Sections,
@@ -174,6 +192,7 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
         primaryKeyword: prosePrimaryKeyword,
         currentPageUrl: destinationPageUrl || undefined,
         ...(llmAuditAuthorityLinks.length ? { llmAuditAuthorityLinks } : {}),
+        ...(promptWatchBlock ? { promptWatchBlock } : {}),
         ...(importedH2Outline.length ? { importedH2Outline } : {}),
         ...(!entityForLocalTemplate ? { serpResearchBriefJson: serpLlmBriefJson } : {}),
         ...(options.forbiddenLiveH2s?.length ? { forbiddenLiveH2s: options.forbiddenLiveH2s } : {}),
@@ -326,6 +345,7 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
         firstPartyAuthorityBlock,
         llmAuditAuthorityLinks,
         serpLlmBrief,
+        promptWatchBlock: promptWatchBlock || undefined,
         semrushKeywordsContext,
         semrushScatterContext,
       }),

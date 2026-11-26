@@ -83,6 +83,8 @@ describe("tasks routes", () => {
     expect(store).toContain("delete_section");
     expect(store).toContain("list_subtasks");
     expect(store).toContain("delete_task");
+    expect(store).toContain("cancel_live_work_for_task");
+    expect(store).toMatch(/function delete_task[\s\S]*cancel_live_work_for_task/);
     expect(store).toMatch(/section_id = %d[\s\S]*delete_task/);
   });
 });

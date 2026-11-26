@@ -1,4 +1,6 @@
 import type { WordPressSite } from "@/components/integrations/types";
+import { getStoredSites } from "@/components/integrations/storage";
+import defaultPropertiesSeed from "@/components/integrations/default-properties-seed.json";
 import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { getPublicSiteUrl } from "@/lib/wordpress-site-public-url";
@@ -101,12 +103,26 @@ export function buildOrganicDashboardFetchParams(
     googleAdsCustomerIdOverride !== undefined
       ? googleAdsCustomerIdOverride.replace(/\D/g, "")
       : resolveGoogleAdsCustomerIdForReporting(site);
-  const gbpLocationId = site.gbpLocationId?.trim() ?? "";
+  const isNdusHubWithCreds = (s: { siteUrl?: string; username?: string; appPassword?: string }) => {
+    try {
+      const raw = (s.siteUrl ?? "").trim();
+      if (!raw) return false;
+      const host = new URL(raw.startsWith("http") ? raw : `https://${raw}`).hostname
+        .replace(/^www\./i, "")
+        .toLowerCase();
+      return host === "neodigital.ca" && Boolean(s.username?.trim()) && Boolean(s.appPassword?.trim());
+    } catch {
+      return false;
+    }
+  };
+  const seedSites = Array.isArray((defaultPropertiesSeed as { sites?: unknown }).sites)
+    ? ((defaultPropertiesSeed as { sites: Array<{ siteUrl?: string; username?: string; appPassword?: string }> }).sites)
+    : [];
+  const ndusHubSite = getStoredSites().find(isNdusHubWithCreds) ?? seedSites.find(isNdusHubWithCreds);
   return {
     siteUrl,
     ga4PropertyId,
     ...(googleAdsCustomerId.length === 10 ? { googleAdsCustomerId } : {}),
-    ...(gbpLocationId ? { gbpLocationId } : {}),
     semrushDatabase: resolveSemrushDatabaseForSite(site),
     ...(semrushProjectId ? { semrushProjectId } : {}),
     reportStructure: showCompare ? "compare" : "period_progress",
@@ -114,5 +130,11 @@ export function buildOrganicDashboardFetchParams(
     endDate: primary.endDate,
     compareStartDate: showCompare ? compare.startDate : primary.startDate,
     compareEndDate: showCompare ? compare.endDate : primary.endDate,
+    ...(ndusHubSite?.username?.trim() && ndusHubSite?.appPassword?.trim()
+      ? {
+          ndusLeadsUser: ndusHubSite.username.trim(),
+          ndusLeadsAppPassword: ndusHubSite.appPassword.trim(),
+        }
+      : {}),
   };
 }

@@ -34,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearLegacyDeviceAuth();
     try {
       const data = await fetchAuthMe();
+      if (data.sessionToken) {
+        setSessionToken(data.sessionToken);
+      }
       if (data.user || data.username) {
         applyMe(data);
       } else {

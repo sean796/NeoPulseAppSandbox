@@ -1,5 +1,9 @@
 import { stripHtmlTagsForSentenceCheck } from "@/lib/bulk/harness-section-complete-sentences";
 import {
+  removeOrphanDuplicateHtmlFragments,
+  repairSplitAnchorWords,
+} from "@/lib/content-generation/harness-html-quality-control";
+import {
   repairHarnessLinkLeaks,
   type RepairHarnessLinkLeaksOptions,
 } from "@/lib/content-generation/harness-link-leak-repair";
@@ -109,6 +113,8 @@ export function repairHarnessHtmlForUpload(
   s = stripOrphanBracketArtifacts(s);
   s = removeBrPrefixedDuplicateParagraphs(s);
   s = removeDuplicateParagraphBlocks(s);
+  s = removeOrphanDuplicateHtmlFragments(s);
+  s = repairSplitAnchorWords(s);
   s = repairUnclosedTrailingParagraph(s);
   s = repairHarnessLinkLeaks(s, linkLeakOpts);
   return s;

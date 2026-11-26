@@ -11,6 +11,7 @@ This is not the guide for Cursor coding skills in `.agents/skills/`. Those teach
 | Count → optional client fill | [`skills/posts-content-gap-check/`](../../skills/posts-content-gap-check/) | Blog / posts package gap |
 | Count → optional client fill | [`skills/entities-content-gap-check/`](../../skills/entities-content-gap-check/) | SAP / service-area package gap |
 | Inventory → AI plan → Neo MCP write + email | [`skills/money-page-internal-links/`](../../skills/money-page-internal-links/) | Blog → money-page inbound links + sean@ report |
+| Scan site content → WP REST contact-link fix | [`skills/nap-contact-link-check/`](../../skills/nap-contact-link-check/) | Site phones/emails → trackable `tel:+` / `mailto:` |
 
 These are Property Skills with the same spine: Node scripts + PHP hub route/runner + thin React caller + Assignable row on the client profile. Prefer **entities** as the newer full wire-up example (Tasks UX, Docker sync, fill job). Prefer **posts** when matching blog quota / Blog Ideas Studio. Prefer **money-page-internal-links** when the skill plans site writes via Neo MCP and emails a follow-up report like Semrush Safe Fix.
 

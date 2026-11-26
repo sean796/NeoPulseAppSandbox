@@ -253,27 +253,32 @@ class Neo_Pulse_App_Wp_Post_Fields {
 			return array( 200, array_merge( $results, array( 'success' => false, 'error' => 'No valid fields to update' ) ) );
 		}
 
-		// 1. Write SEO & core Pulse fields via native /wp-json/neo-pulse/v1/overview-seo/bulk.
-		$pulse_sync = self::write_via_pulse_overview_bulk( $normalized, $username, $app_password, $post_id, $acf_payload );
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return array(
+				200,
+				array_merge(
+					$results,
+					array(
+						'success' => false,
+						'error'   => 'Neo MCP client is not loaded',
+						'failed'  => array_map(
+							static function ( $name ) {
+								return array( 'field' => $name, 'error' => 'Neo MCP client is not loaded' );
+							},
+							array_keys( $fields )
+						),
+					)
+				),
+			);
+		}
 
-		// 2. Write custom fields (e.g. seo_extra_text, description_of_area, origin) via WP REST collection.
-		$url  = $normalized . '/wp-json/wp/v2/' . rawurlencode( $collection ) . '/' . $post_id;
-		$resp = Neo_Pulse_App_Wp_Rest_Client::request(
-			'POST',
-			$url,
-			$username,
-			$app_password,
-			array(
-				'timeout' => 30,
-				'body'    => array( 'neo_pulse_fields' => $acf_payload ),
-			)
-		);
+		$fields_json = wp_json_encode( $acf_payload );
+		$code        = 'return (function(){ $post_id=' . (int) $post_id . '; $fields=json_decode(' . wp_json_encode( $fields_json ) . ', true); if(!is_array($fields)||!$fields){ return array("ok"=>false,"error"=>"No fields","updated"=>array()); } $updated=array(); foreach($fields as $name=>$value){ $name=(string)$name; if(function_exists("update_field")){ update_field($name,$value,$post_id); } update_post_meta($post_id,$name,$value); if($name==="seo_title"||$name==="neo_pulse_seo_title"){ update_post_meta($post_id,"neo_pulse_seo_title",$value); } if($name==="meta_description"||$name==="seo_meta_description"||$name==="neo_pulse_seo_description"){ update_post_meta($post_id,"neo_pulse_seo_description",$value); } if($name==="keyword_focus"||$name==="focus_keyword"||$name==="neo_pulse_seo_focus_keyword"){ update_post_meta($post_id,"neo_pulse_seo_focus_keyword",$value); update_post_meta($post_id,"keyword_focus",$value); } $updated[]=$name; } return array("ok"=>true,"updated"=>$updated,"method"=>"neo-mcp"); })();';
 
-		$wp_ok = ! $resp['is_wp_error'] && (int) $resp['status'] >= 200 && (int) $resp['status'] < 300;
-		if ( ! $wp_ok && empty( $pulse_sync['ok'] ) ) {
-			$msg = is_array( $resp['body'] ) && ! empty( $resp['body']['message'] )
-				? (string) $resp['body']['message']
-				: ( $pulse_sync['error'] ?? ( $resp['error'] ?: 'Field update failed' ) );
+		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			$msg = isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP field update failed';
 			return array(
 				200,
 				array(
@@ -291,7 +296,34 @@ class Neo_Pulse_App_Wp_Post_Fields {
 			);
 		}
 
-		$results['updated'] = array_keys( $fields );
+		$data = isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : null;
+		if ( ! is_array( $data ) && isset( $res['text'] ) ) {
+			$decoded = json_decode( (string) $res['text'], true );
+			if ( is_array( $decoded ) ) {
+				$data = $decoded;
+			}
+		}
+		if ( ! is_array( $data ) || empty( $data['ok'] ) ) {
+			$msg = isset( $data['error'] ) ? (string) $data['error'] : 'Neo MCP field update returned no result';
+			return array(
+				200,
+				array(
+					'success'     => false,
+					'updated'     => array(),
+					'failed'      => array_map(
+						static function ( $name ) use ( $msg ) {
+							return array( 'field' => $name, 'error' => $msg );
+						},
+						array_keys( $fields )
+					),
+					'error'       => $msg,
+					'diagnostics' => $results['diagnostics'],
+				),
+			);
+		}
+
+		$results['updated'] = isset( $data['updated'] ) && is_array( $data['updated'] ) ? $data['updated'] : array_keys( $fields );
+		$results['method']  = 'neo-mcp';
 		$results['success'] = true;
 		return array( 200, $results );
 	}

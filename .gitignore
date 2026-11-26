@@ -36,6 +36,8 @@ wordpress-plugins/flowbie-wp/includes/flowbie-wp-secrets.php
 wordpress-plugins/flowbie-wp/includes/flowbie-wp-gsc-config.php
 wordpress-plugins/flowbie-app/includes/flowbie-app-secrets.php
 wordpress-plugins/neo-pulse-app/includes/neo-pulse-app-secrets.php
+# Local mirror of repo skills/ for Docker plugin copies (sync:local-wp)
+wordpress-plugins/neo-pulse-app/skills/
 wordpress-plugins/neo-pulse-wp/includes/neo-pulse-wp-gsc-config.php
 wordpress-plugins/neo-pulse-wp/includes/credentials/
 

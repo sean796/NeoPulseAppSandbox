@@ -244,6 +244,7 @@ export async function generateAndUploadContent(
       excerpt = contentResult.excerpt ?? "";
     }
     preservedMediaUrls = contentResult.preservedMediaUrls ?? [];
+    const savedFactClaims = contentResult.savedFactClaims ?? [];
 
     if (contentPrepHarnessBridge) {
       const bridge = contentPrepHarnessBridge;
@@ -299,6 +300,7 @@ export async function generateAndUploadContent(
     openRouterApiKey,
     excerpt,
     setProgress,
+    savedFactClaims,
   });
   htmlContent = polishResult.htmlContent;
 

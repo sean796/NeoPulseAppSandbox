@@ -11,8 +11,14 @@ import { buildContentOptimizeHarnessPayload, buildGoogleImageEntitySapPipelineTi
 import { sapMapsImageFileName } from '@/lib/bulk/sap-maps-media-bank';
 import { buildBlogImportKeywordResearchStub, rowHasImportedBlogSections } from '@/lib/bulk/blog-import-parse';
 import { resolveBlogImportRowViaOpenRouter } from '@/lib/bulk/blog-import-openrouter-run';
-import { fileFromStoredImportRow, processDirectBlogImportRow, rowHasDirectImportSource } from '@/lib/bulk/blog-import-direct';
+import {
+  fileFromStoredImportRow,
+  processDirectBlogImportRow,
+  rowHasDirectImportSource,
+  shouldProcessDirectBlogImport,
+} from '@/lib/bulk/blog-import-direct';
 import { resolveRowPostDestination } from '@/lib/bulk-post-destination-normalize';
+import type { BlogImportFormState } from '@/lib/bulk/blog-import-parse';
 import type { KeywordAnalysisOptions, KeywordAnalysisComplete } from '@/lib/keyword-types';
 import { logger } from "@/lib/logger";
 import { logBulkRunStep } from "@/lib/bulk/bulk-run-step-log";
@@ -113,7 +119,7 @@ export async function processBulkSingleRow(
         row,
         options.headerPostDestination ?? options.wordPressPosting?.headerPostDestination ?? options.wordPressPosting?.postDestination ?? "wordpress",
       );
-      if (dest === "direct" || rowHasDirectImportSource(row)) {
+      if (shouldProcessDirectBlogImport(row)) {
         return processDirectBlogImportRow({
           rowIndex,
           row,
@@ -129,11 +135,27 @@ export async function processBulkSingleRow(
       let activeRow = row;
       if (!rowHasImportedBlogSections(row)) {
         const sourceFile = fileFromStoredImportRow(row) ?? options.blogImportSourceFile ?? null;
-        if (sourceFile && options.blogImportForm) {
+        if (rowHasDirectImportSource(row) && !sourceFile) {
+          throw new Error("Import row has no readable source body");
+        }
+        if (sourceFile) {
+          const featuredMode =
+            options.blogImportForm?.featuredImageMode ??
+            (row.featuredImage === "google-maps"
+              ? "google-maps"
+              : row.featuredImage === "n"
+                ? "n"
+                : "y");
+          const form: BlogImportFormState = options.blogImportForm ?? {
+            focusKeyword: row.keyword ?? "",
+            titleOverride: row.title ?? "",
+            featuredImageMode: featuredMode,
+            entity: row.entity ?? "",
+          };
           options.onProgress?.(rowIndex, 0, "Sending local file to OpenRouter...");
           activeRow = await resolveBlogImportRowViaOpenRouter(
             sourceFile,
-            options.blogImportForm,
+            form,
             options.openRouterApiKey,
             options.selectedModel || selectedModel,
           );

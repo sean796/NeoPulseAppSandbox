@@ -26,66 +26,90 @@ class Neo_Pulse_App_Wp_Post_Crud {
 
 		$normalized   = Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url );
 		$post_slug_ep = ! empty( $body['postTypeEndpoint'] ) ? (string) $body['postTypeEndpoint'] : 'posts';
-		$api_url      = $normalized . '/wp-json/wp/v2/' . rawurlencode( $post_slug_ep );
-
-		$post_data = array(
-			'title'   => $title,
-			'content' => $content,
-			'status'  => isset( $body['status'] ) ? (string) $body['status'] : 'draft',
-		);
+		$post_type    = self::post_type_from_endpoint( $post_slug_ep );
 
 		$slug = isset( $body['slug'] ) ? (string) $body['slug'] : '';
 		$slug = self::normalize_slug( $slug );
 		if ( $slug !== '' ) {
-			$post_data['slug'] = $slug;
 			$existing = self::find_post_by_slug( $normalized, $username, $app_password, $post_slug_ep, $slug );
 			if ( $existing ) {
-				$body['postId']            = (int) $existing['id'];
-				$body['postTypeEndpoint']  = $post_slug_ep;
-				$body['slug']              = $slug;
+				$body['postId']           = (int) $existing['id'];
+				$body['postTypeEndpoint'] = $post_slug_ep;
+				$body['slug']             = $slug;
 				return self::update_post( $body );
 			}
 		}
 
+		$status = isset( $body['status'] ) ? (string) $body['status'] : 'draft';
+		$date_gmt = ! empty( $body['date_gmt'] ) ? (string) $body['date_gmt'] : '';
+		if ( $date_gmt !== '' && $status !== 'draft' && strtotime( $date_gmt . ' UTC' ) > time() ) {
+			$status = 'future';
+		}
+
+		$author_res = self::resolve_author_via_neo_mcp( $normalized, $username, $app_password, $post_slug_ep );
+		if ( empty( $author_res['ok'] ) ) {
+			return array(
+				400,
+				array(
+					'success' => false,
+					'error'   => isset( $author_res['error'] ) ? (string) $author_res['error'] : 'Neo MCP did not return a post author',
+				),
+			);
+		}
+
+		$insert = array(
+			'post_title'   => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $title ),
+			'post_content' => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $content ),
+			'post_status'  => $status,
+			'post_author'  => (int) $author_res['authorId'],
+			'post_type'    => $post_type,
+		);
+		if ( $slug !== '' ) {
+			$insert['post_name'] = $slug;
+		}
 		if ( ! empty( $body['excerpt'] ) ) {
-			$post_data['excerpt'] = (string) $body['excerpt'];
+			$insert['post_excerpt'] = Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( (string) $body['excerpt'] );
+		}
+		if ( $date_gmt !== '' ) {
+			$insert['post_date_gmt'] = $date_gmt;
 		}
 
-		$status = $post_data['status'];
-		if ( ! empty( $body['date_gmt'] ) && $status !== 'draft' ) {
-			$post_data['date_gmt'] = (string) $body['date_gmt'];
-			if ( strtotime( $post_data['date_gmt'] . ' UTC' ) > time() ) {
-				$post_data['status'] = 'future';
-			}
-		}
+		$featured_id = ! empty( $body['featuredImageId'] ) ? (int) $body['featuredImageId'] : 0;
+		$categories  = ! empty( $body['categories'] ) && is_array( $body['categories'] ) ? array_map( 'intval', $body['categories'] ) : array();
+		$tags        = ! empty( $body['tags'] ) && is_array( $body['tags'] ) ? array_map( 'intval', $body['tags'] ) : array();
 
-		if ( ! empty( $body['featuredImageId'] ) ) {
-			$post_data['featured_media'] = (int) $body['featuredImageId'];
-		}
-		if ( ! empty( $body['categories'] ) && is_array( $body['categories'] ) ) {
-			$post_data['categories'] = array_map( 'intval', $body['categories'] );
-		}
-		if ( ! empty( $body['tags'] ) && is_array( $body['tags'] ) ) {
-			$post_data['tags'] = array_map( 'intval', $body['tags'] );
-		}
-		if ( isset( $body['author'] ) ) {
-			$author_id = is_array( $body['author'] ) && isset( $body['author']['id'] ) ? (int) $body['author']['id'] : (int) $body['author'];
-			if ( $author_id > 0 ) {
-				$post_data['author'] = $author_id;
-			}
-		}
-
-		$timeout = self::write_timeout_ms( $content );
-		$resp    = self::request_with_transient_retry(
-			'POST',
-			$api_url,
+		$write = self::write_post_via_neo_mcp(
+			$normalized,
 			$username,
 			$app_password,
-			$post_data,
-			$timeout
+			$insert,
+			0,
+			$featured_id,
+			$categories,
+			$tags,
+			$slug
 		);
+		if ( empty( $write['ok'] ) ) {
+			return array(
+				400,
+				array(
+					'success' => false,
+					'error'   => isset( $write['error'] ) ? (string) $write['error'] : 'Neo MCP create post failed',
+				),
+			);
+		}
 
-		return self::map_write_response( $resp, $title, $post_slug_ep, $api_url, $slug );
+		return array(
+			200,
+			array(
+				'success' => true,
+				'postId'  => (int) $write['postId'],
+				'link'    => (string) ( $write['link'] ?? '' ),
+				'status'  => (string) ( $write['status'] ?? $status ),
+				'date'    => (string) ( $write['date'] ?? $date_gmt ),
+				'title'   => (string) ( $write['title'] ?? $title ),
+			),
+		);
 	}
 
 	/**
@@ -119,94 +143,79 @@ class Neo_Pulse_App_Wp_Post_Crud {
 		$endpoint   = ! empty( $body['postTypeEndpoint'] )
 			? Neo_Pulse_App_Wp_Url_Normalize::resolve_wp_v2_collection_endpoint( $body['postTypeEndpoint'], $post_type )
 			: Neo_Pulse_App_Wp_Url_Normalize::resolve_wp_v2_collection_endpoint( null, $post_type );
-		$api_url    = $normalized . '/wp-json/wp/v2/' . rawurlencode( $endpoint ) . '/' . $post_id;
+		$wp_type    = self::post_type_from_endpoint( $endpoint );
 
-		$post_data = array(
-			'title'   => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $title ),
-			'content' => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $content ),
+		$update = array(
+			'ID'           => $post_id,
+			'post_title'   => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $title ),
+			'post_content' => Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( $content ),
+			'post_type'    => $wp_type,
 		);
 		if ( ! empty( $body['excerpt'] ) ) {
-			$post_data['excerpt'] = Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( (string) $body['excerpt'] );
+			$update['post_excerpt'] = Neo_Pulse_App_Wp_Url_Normalize::clean_placeholders_and_markdown( (string) $body['excerpt'] );
 		}
-		if ( ! empty( $body['status'] ) ) {
-			$post_data['status'] = (string) $body['status'];
-		}
-		if ( array_key_exists( 'featuredImageId', $body ) ) {
-			$post_data['featured_media'] = (int) $body['featuredImageId'];
-		}
-		if ( array_key_exists( 'categories', $body ) ) {
-			$post_data['categories'] = is_array( $body['categories'] ) ? array_map( 'intval', $body['categories'] ) : array();
-		}
-		if ( array_key_exists( 'tags', $body ) ) {
-			$post_data['tags'] = is_array( $body['tags'] ) ? array_map( 'intval', $body['tags'] ) : array();
-		}
-		if ( array_key_exists( 'slug', $body ) ) {
-			$post_data['slug'] = (string) $body['slug'];
-		}
+		$status = ! empty( $body['status'] ) ? (string) $body['status'] : '';
 		if ( ! empty( $body['date_gmt'] ) ) {
-			$post_data['date_gmt'] = (string) $body['date_gmt'];
-			if ( strtotime( $post_data['date_gmt'] . ' UTC' ) > time() ) {
-				$post_data['status'] = 'future';
+			$update['post_date_gmt'] = (string) $body['date_gmt'];
+			if ( strtotime( $update['post_date_gmt'] . ' UTC' ) > time() ) {
+				$status = 'future';
 			}
 		}
+		if ( $status !== '' ) {
+			$update['post_status'] = $status;
+		}
+		$wanted_slug = '';
+		if ( array_key_exists( 'slug', $body ) ) {
+			$wanted_slug         = self::normalize_slug( (string) $body['slug'] );
+			$update['post_name'] = $wanted_slug;
+		}
 
-		$timeout = self::write_timeout_ms( $post_data['content'] );
-		$resp    = self::request_with_transient_retry(
-			'PUT',
-			$api_url,
+		$featured_id = array_key_exists( 'featuredImageId', $body ) ? (int) $body['featuredImageId'] : -1;
+		$categories  = array_key_exists( 'categories', $body ) && is_array( $body['categories'] ) ? array_map( 'intval', $body['categories'] ) : null;
+		$tags        = array_key_exists( 'tags', $body ) && is_array( $body['tags'] ) ? array_map( 'intval', $body['tags'] ) : null;
+
+		$write = self::write_post_via_neo_mcp(
+			$normalized,
 			$username,
 			$app_password,
-			$post_data,
-			$timeout
+			$update,
+			$post_id,
+			$featured_id,
+			$categories,
+			$tags,
+			$wanted_slug
 		);
-
-		if ( $resp['is_wp_error'] ) {
-			$transport = Neo_Pulse_App_Wp_Rest_Client::transport_error_message( $resp );
-			return array( 200, array( 'success' => false, 'error' => $transport ? $transport : $resp['error'] ) );
-		}
-
-		$status = (int) $resp['status'];
-		if ( $status === 200 && is_array( $resp['body'] ) ) {
-			$post = $resp['body'];
-			$link = (string) ( $post['link'] ?? '' );
-			$got  = isset( $post['slug'] ) ? self::normalize_slug( (string) $post['slug'] ) : '';
-			if ( $got === '' && $link !== '' ) {
-				$got = self::normalize_slug( Neo_Pulse_App_Wp_Url_Normalize::extract_slug( $link ) );
-			}
-			$wanted = isset( $body['slug'] ) ? self::normalize_slug( (string) $body['slug'] ) : '';
-			$clone  = self::numbered_slug_clone_error( $wanted, $got, $link, isset( $post['id'] ) ? (int) $post['id'] : $post_id );
-			if ( $clone ) {
-				return $clone;
-			}
+		if ( empty( $write['ok'] ) ) {
 			return array(
 				200,
 				array(
-					'success' => true,
-					'postId'  => (int) ( $post['id'] ?? $post_id ),
-					'link'    => $link,
-					'status'  => (string) ( $post['status'] ?? '' ),
-					'date'    => (string) ( $post['date_gmt'] ?? $post['date'] ?? '' ),
-					'title'   => Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $post['title'] ?? $title ),
+					'success' => false,
+					'error'   => isset( $write['error'] ) ? (string) $write['error'] : 'Neo MCP update post failed',
 				),
 			);
 		}
 
-		if ( $status === 403 && Neo_Pulse_App_Wp_Url_Normalize::rest_looks_like_cloudflare_challenge( $resp['body'] ) ) {
-			return array( 200, array( 'success' => false, 'error' => Neo_Pulse_App_Wp_Url_Normalize::CLOUDFLARE_REST_BLOCKED_MESSAGE ) );
+		$link = (string) ( $write['link'] ?? '' );
+		$got  = isset( $write['slug'] ) ? self::normalize_slug( (string) $write['slug'] ) : '';
+		if ( $got === '' && $link !== '' ) {
+			$got = self::normalize_slug( Neo_Pulse_App_Wp_Url_Normalize::extract_slug( $link ) );
+		}
+		$clone = self::numbered_slug_clone_error( $wanted_slug, $got, $link, (int) $write['postId'] );
+		if ( $clone ) {
+			return $clone;
 		}
 
-		$wp_msg = is_array( $resp['body'] ) && ! empty( $resp['body']['message'] ) ? (string) $resp['body']['message'] : '';
-		$errors = array(
-			401 => 'Authentication failed.',
-			403 => 'Permission denied (403). ' . $wp_msg,
-			404 => 'Post not found (ID: ' . $post_id . ').',
-			400 => 'WordPress API validation error: ' . $wp_msg,
+		return array(
+			200,
+			array(
+				'success' => true,
+				'postId'  => (int) $write['postId'],
+				'link'    => $link,
+				'status'  => (string) ( $write['status'] ?? $status ),
+				'date'    => (string) ( $write['date'] ?? '' ),
+				'title'   => (string) ( $write['title'] ?? $title ),
+			),
 		);
-		if ( isset( $errors[ $status ] ) ) {
-			return array( 200, array( 'success' => false, 'error' => $errors[ $status ], 'details' => $resp['body'] ) );
-		}
-
-		return array( 200, array( 'success' => false, 'error' => 'WordPress API error: HTTP ' . $status ) );
 	}
 
 	/**
@@ -290,32 +299,90 @@ class Neo_Pulse_App_Wp_Post_Crud {
 	 * @return array<string,mixed>|null
 	 */
 	private static function find_post_by_slug( $site_url, $username, $app_password, $endpoint, $slug ) {
-		$url  = $site_url . '/wp-json/wp/v2/' . rawurlencode( $endpoint )
-			. '?slug=' . rawurlencode( $slug )
-			. '&status=publish,future,draft,pending,private,trash'
-			. '&per_page=20'
-			. '&context=edit';
-		$resp = Neo_Pulse_App_Wp_Rest_Client::request(
-			'GET',
-			$url,
-			$username,
-			$app_password,
-			array( 'timeout' => 30 )
-		);
-		if ( $resp['is_wp_error'] || ! is_array( $resp['body'] ) ) {
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
 			return null;
 		}
-		foreach ( $resp['body'] as $post ) {
-			if ( ! is_array( $post ) ) {
-				continue;
-			}
-			$post_slug = isset( $post['slug'] ) ? self::normalize_slug( (string) $post['slug'] ) : '';
-			$id        = isset( $post['id'] ) ? (int) $post['id'] : 0;
-			if ( $id > 0 && $post_slug === $slug ) {
-				return $post;
+		$post_type = self::post_type_from_endpoint( $endpoint );
+		$code      = 'return (function(){ $posts=get_posts(array("name"=>' . wp_json_encode( $slug ) . ',"post_type"=>' . wp_json_encode( $post_type ) . ',"post_status"=>array("publish","future","draft","pending","private","trash"),"numberposts"=>20,"suppress_filters"=>false)); foreach($posts as $p){ if(!($p instanceof WP_Post)){ continue; } if((string)$p->post_name===' . wp_json_encode( $slug ) . '){ return array("id"=>(int)$p->ID,"slug"=>(string)$p->post_name,"status"=>(string)$p->post_status,"link"=>get_permalink($p)); } } return null; })();';
+		$mcp       = new Neo_Pulse_App_Neo_Mcp_Client( $site_url, $username, $app_password );
+		$res       = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		$data      = self::decode_neo_mcp_data( $res );
+		if ( ! is_array( $data ) || empty( $data['id'] ) ) {
+			return null;
+		}
+		return $data;
+	}
+
+	/**
+	 * @param string $endpoint REST collection slug.
+	 * @return string WP post_type.
+	 */
+	private static function post_type_from_endpoint( $endpoint ) {
+		$endpoint = preg_replace( '/[^a-z0-9_-]/i', '', (string) $endpoint );
+		return ( $endpoint === '' || $endpoint === 'posts' ) ? 'post' : $endpoint;
+	}
+
+	/**
+	 * Create or update a post on the remote site via Neo MCP (wp_insert_post / wp_update_post).
+	 *
+	 * @param string               $site_url Site URL.
+	 * @param string               $username User.
+	 * @param string               $app_password App password.
+	 * @param array<string,mixed>  $postarr wp_insert_post / wp_update_post args.
+	 * @param int                  $existing_id Existing post ID (0 = create).
+	 * @param int                  $featured_id Featured media id; -1 means leave unchanged on update.
+	 * @param array<int>|null      $categories Category term ids; null = leave unchanged.
+	 * @param array<int>|null      $tags Tag term ids; null = leave unchanged.
+	 * @param string               $wanted_slug Requested slug for clone check.
+	 * @return array{ok:bool,postId?:int,link?:string,status?:string,date?:string,title?:string,slug?:string,error?:string}
+	 */
+	private static function write_post_via_neo_mcp( $site_url, $username, $app_password, $postarr, $existing_id, $featured_id, $categories, $tags, $wanted_slug ) {
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP client is not loaded' );
+		}
+
+		$args = array(
+			'postarr'    => $postarr,
+			'existingId' => (int) $existing_id,
+			'featuredId' => (int) $featured_id,
+			'categories' => $categories,
+			'tags'       => $tags,
+			'wantedSlug' => (string) $wanted_slug,
+		);
+		$args_json = wp_json_encode( $args );
+		$code      = 'return (function(){ $a=json_decode(' . wp_json_encode( $args_json ) . ', true); if(!is_array($a)){ return array("ok"=>false,"error"=>"Neo MCP post args decode failed"); } $postarr=isset($a["postarr"])&&is_array($a["postarr"])?$a["postarr"]:array(); $existing=(int)($a["existingId"]??0); if($existing>0){ $postarr["ID"]=$existing; $id=wp_update_post($postarr,true); } else { $id=wp_insert_post($postarr,true); } if(is_wp_error($id)){ return array("ok"=>false,"error"=>$id->get_error_message()); } $id=(int)$id; if($id<1){ return array("ok"=>false,"error"=>"Neo MCP post write returned no id"); } $featured=(int)($a["featuredId"]??-1); if($featured>0){ set_post_thumbnail($id,$featured); } elseif($featured===0 && $existing>0){ delete_post_thumbnail($id); } if(isset($a["categories"])&&is_array($a["categories"])){ wp_set_post_terms($id,array_map("intval",$a["categories"]),"category"); } if(isset($a["tags"])&&is_array($a["tags"])){ wp_set_post_terms($id,array_map("intval",$a["tags"]),"post_tag"); } $p=get_post($id); if(!($p instanceof WP_Post)){ return array("ok"=>false,"error"=>"Post missing after Neo MCP write"); } return array("ok"=>true,"postId"=>$id,"link"=>(string)get_permalink($id),"status"=>(string)$p->post_status,"date"=>(string)$p->post_date_gmt,"title"=>(string)$p->post_title,"slug"=>(string)$p->post_name); })();';
+
+		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $site_url, $username, $app_password );
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array(
+				'ok'    => false,
+				'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP post write failed',
+			);
+		}
+		$data = self::decode_neo_mcp_data( $res );
+		if ( ! is_array( $data ) || empty( $data['ok'] ) ) {
+			return array(
+				'ok'    => false,
+				'error' => isset( $data['error'] ) ? (string) $data['error'] : 'Neo MCP post write returned no result',
+			);
+		}
+		return $data;
+	}
+
+	/**
+	 * @param array{ok?:bool,text?:string,data?:mixed,error?:string} $res MCP tool result.
+	 * @return mixed
+	 */
+	private static function decode_neo_mcp_data( $res ) {
+		$data = isset( $res['data'] ) ? $res['data'] : null;
+		if ( ! is_array( $data ) && isset( $res['text'] ) ) {
+			$decoded = json_decode( (string) $res['text'], true );
+			if ( json_last_error() === JSON_ERROR_NONE ) {
+				$data = $decoded;
 			}
 		}
-		return null;
+		return $data;
 	}
 
 	/**
@@ -543,5 +610,56 @@ class Neo_Pulse_App_Wp_Post_Crud {
 				'status'            => 'future',
 			)
 		);
+	}
+
+	/**
+	 * Ask that site's Neo MCP for the author id on the newest published post of this type.
+	 *
+	 * @param string $site_url Normalized site URL.
+	 * @param string $username WP username.
+	 * @param string $app_password Application password.
+	 * @param string $post_type_endpoint REST collection slug (posts, service-area, …).
+	 * @return array{ok:bool,authorId?:int,error?:string}
+	 */
+	private static function resolve_author_via_neo_mcp( $site_url, $username, $app_password, $post_type_endpoint ) {
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP client is not loaded' );
+		}
+
+		$endpoint  = preg_replace( '/[^a-z0-9_-]/i', '', (string) $post_type_endpoint );
+		$post_type = ( $endpoint === '' || $endpoint === 'posts' ) ? 'post' : $endpoint;
+		$pt_js     = wp_json_encode( $post_type );
+		// Newest published posts first; skip deleted orphan author ids REST would reject.
+		$code = 'return (function(){ $posts = get_posts(array("post_type"=>' . $pt_js . ',"post_status"=>"publish","numberposts"=>50,"orderby"=>"date","order"=>"DESC","fields"=>"ids")); if (empty($posts)) { return array("ok"=>false,"error"=>"No published posts for author lookup"); } foreach ($posts as $pid) { $author = (int) get_post_field("post_author", (int) $pid); if ($author < 1) { continue; } if (!get_userdata($author)) { continue; } return array("ok"=>true,"authorId"=>$author); } return array("ok"=>false,"error"=>"No published post with a living author user"); })();';
+
+		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $site_url, $username, $app_password );
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array(
+				'ok'    => false,
+				'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP author lookup failed',
+			);
+		}
+
+		$data = isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : null;
+		if ( ! is_array( $data ) && isset( $res['text'] ) ) {
+			$decoded = json_decode( (string) $res['text'], true );
+			if ( is_array( $decoded ) ) {
+				$data = $decoded;
+			}
+		}
+		if ( ! is_array( $data ) || empty( $data['ok'] ) ) {
+			return array(
+				'ok'    => false,
+				'error' => isset( $data['error'] ) ? (string) $data['error'] : 'Neo MCP did not return a post author',
+			);
+		}
+
+		$author_id = isset( $data['authorId'] ) ? (int) $data['authorId'] : 0;
+		if ( $author_id < 1 ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP returned an empty author id' );
+		}
+
+		return array( 'ok' => true, 'authorId' => $author_id );
 	}
 }

@@ -87,8 +87,20 @@ class Neo_Pulse_App_Agent_Runs_Recipe_Registry {
 			'title'       => 'Fact Checker',
 			'managerTabs' => array( 'dashboard' ),
 		),
+		'html_proof'                => array(
+			'title'       => 'HTML Proof',
+			'managerTabs' => array( 'dashboard' ),
+		),
+		'originality_authority'     => array(
+			'title'       => 'Originality and Authority',
+			'managerTabs' => array( 'dashboard' ),
+		),
 		'cannibalization_audit'     => array(
 			'title'       => 'Cannibalization Audit',
+			'managerTabs' => array( 'dashboard' ),
+		),
+		'nap_contact_link_check'    => array(
+			'title'       => 'NAP contact links',
 			'managerTabs' => array( 'dashboard' ),
 		),
 	);

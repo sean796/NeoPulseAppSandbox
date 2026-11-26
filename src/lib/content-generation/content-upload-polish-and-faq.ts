@@ -11,6 +11,7 @@ import { deduplicateInternalLinksInHtml, removeInvalidInternalLinks } from "./co
 import { ensureWhatWeOfferTablePageLinks } from "./what-we-offer-table-page-links";
 import { ensureSemrushExternalLinksInHtml } from "./ensure-semrush-external-links";
 import {
+  extractSectionMaterialClaims,
   FACT_CHECKER_STEP_LABEL,
   runProductFactChecker,
 } from "./product-fact-checker";
@@ -142,11 +143,16 @@ export interface ContentUploadPolishArgs {
   openRouterApiKey: string;
   excerpt: string;
   setProgress: RunProgressReporter;
+  /** Quotes saved while harness sections were written. */
+  savedFactClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
 }
 
 export async function polishContentForWordPressUpload(args: ContentUploadPolishArgs) {
   const { markdownContent, blueprintResult, blueprintAgents, existingTitle, primaryKeyword, site, context, shouldOptimizeContent, preservedMediaUrls, acfFields, resolvedAcfContext, openRouterApiKey, excerpt, setProgress } = args;
   let htmlContent = args.htmlContent;
+  const savedFactClaims = [
+    ...(args.savedFactClaims ?? []),
+  ];
   // Shared harness upload prep (Overview scroll links, anchor ids, placeholder resolve, HTML repair)
   setProgress("polish", 0.1, "Preparing content for upload…");
   const externalUrlPairs = mergeExternalLinkPairs(
@@ -230,6 +236,18 @@ export async function polishContentForWordPressUpload(args: ContentUploadPolishA
     });
     htmlContent = faqApplied.html;
     optimizeFaqBundle = faqApplied.faqBundle;
+    const faqNeedle = 'class="flo-faq"';
+    const faqIdx = htmlContent.toLowerCase().lastIndexOf(faqNeedle);
+    const faqHtml = faqIdx >= 0 ? htmlContent.slice(Math.max(0, faqIdx - 20)) : "";
+    if (faqHtml.trim()) {
+      const faqQuotes = await extractSectionMaterialClaims({
+        sectionHtml: faqHtml,
+        sectionTitle: "FAQ",
+        siteId: site.id,
+        apiKey: openRouterApiKey,
+      });
+      savedFactClaims.push(...faqQuotes);
+    }
   }
 
   setProgress("polish", 0.92, FACT_CHECKER_STEP_LABEL);
@@ -238,6 +256,8 @@ export async function polishContentForWordPressUpload(args: ContentUploadPolishA
     site,
     keyword: primaryKeyword,
     title: blueprintResult?.title || cleanedExistingTitle || primaryKeyword,
+    currentPageUrl: context.url,
+    savedClaims: savedFactClaims,
     onProgress: (message) => setProgress("polish", 0.93, message),
   });
 

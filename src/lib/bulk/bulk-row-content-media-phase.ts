@@ -1,9 +1,18 @@
-import { buildPostMarkdownAcfSeoFaqBundle } from "@/lib/content-generation/bulk-post-fields-seo-bundle";
+import {
+  buildPostMarkdownAcfSeoFaqBundle,
+  resolveFaqEntriesForVisibleTable,
+} from "@/lib/content-generation/bulk-post-fields-seo-bundle";
 import type { PrecomputedAcfSeoBundle } from "@/lib/content-generation/bulk-post-fields-seo-bundle";
+import { appendFaqSectionToPostHtml } from "@/lib/overview/overview-blog-faq-append";
 import { generateMarkdownContentHarnessed, addEntityLinksToContent } from "./bulk-content-generator";
 import type { HarnessPromptEnv } from "./bulk-content-generator";
-import { prepareHarnessContentForUpload } from "@/lib/content-generation/harness-upload-prep";
+import {
+  applyProductFactCheckResearchAndHtmlAudit,
+  prepareHarnessContentForUpload,
+} from "@/lib/content-generation/harness-upload-prep";
 import { sanitizeContentForUpload } from "@/lib/content-generation/content-sanitizer";
+import { generateMetaDescription } from "@/lib/content-generation/content-generator";
+import { hasCsvFilledMeta } from "@/lib/bulk/prefilled-bulk-row-contract";
 import { generateSEOImageFilename } from "../image-filename-generator";
 import { buildImagePrompt } from "../image-prompt-builder";
 import type { ImageChecklistItem } from "../image-checklist-builder";
@@ -11,7 +20,6 @@ import type { KeywordData } from "../keyword-types";
 import { BulkFileManager, type BulkGeneratedFile } from "../bulk-file-manager";
 import { rowUsesGoogleImageFeatured } from "../overview/overview-content-optimize-pipeline";
 import { recordPeerFeaturedImageOutcome } from "./peer-featured-image-report";
-import { markdownToHtml, generateExcerpt } from "../markdown-to-html";
 import { bulkPostsToExtraTextLinkRows, emitEntitySapPipelineHarnessDone } from "@/lib/bulk/bulk-harness-progress";
 import { loadApiKey } from "../api";
 import type { BulkProcessingOptions } from "./bulk-auto-generate-types";
@@ -21,6 +29,9 @@ import { resolveRedirectCsvFromKeywordResearch } from "@/lib/bulk/bulk-keyword-r
 import { runFeaturedImage } from "@/lib/image-generator/run-featured-image";
 import { runImageChecklist } from "@/lib/image-generator/run-image-checklist";
 import type { ImageGeneratorOptions, ImageGeneratorRunContext } from "@/lib/image-generator/image-generator-options";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/image-model-defaults";
+import { GEMINI_FLASH_LITE_MODEL } from "@/lib/global-agent-models";
+import { getImageModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
 import type { LinkTargetsPlan } from "./bulk-generation-wp-inventory";
 import type { ExternalLinkPair } from "../content-generation/external-link-placeholders";
@@ -32,6 +43,8 @@ import type { BulkRowChecklistBlueprintPhaseResult } from "./bulk-row-checklist-
 export type BulkRowContentMediaPhaseResult = {
   markdownContent: string;
   precomputedAcfSeoBundle: PrecomputedAcfSeoBundle | null;
+  /** CSV meta or one AI meta call after the blueprint (parallel with FAQ / image). */
+  precomputedMetaDescription: string;
 };
 
 export async function runBulkRowContentAndMediaPhase(input: {
@@ -73,6 +86,8 @@ export async function runBulkRowContentAndMediaPhase(input: {
 
     let precomputedAcfSeoBundle: PrecomputedAcfSeoBundle | null = null;
 
+    const savedFactClaims: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[] =
+      [];
     const harnessPromptEnv: HarnessPromptEnv = {
       acfContextOverride: {
         promptModifier: enrichedRow.prompt_modifier?.trim() || undefined,
@@ -90,6 +105,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
         url: link.url,
         anchor: link.anchorText,
       })),
+      savedFactClaims,
       ...(checklistResult.h2Outline?.length ? { h2Outline: checklistResult.h2Outline } : {}),
       ...(linkTargetsPlan ? { linkTargetsPlan } : {}),
     };
@@ -129,6 +145,8 @@ export async function runBulkRowContentAndMediaPhase(input: {
       const resolvedSiteUrl =
         serpSite?.siteUrl ?? primarySiteForAcf?.siteUrl ?? connectedSite?.siteUrl;
       const siteForFactCheck = serpSite ?? primarySiteForAcf ?? connectedSite ?? null;
+      // Structure + HTML audit only here. Fact checker + research block run after FAQ stitch
+      // (same order as Blog Ideas Studio: FAQ, then runProductFactChecker).
       let contentHtml = await prepareHarnessContentForUpload({
         markdownContent: md,
         blueprintAgents: blueprintResult.agents,
@@ -144,6 +162,8 @@ export async function runBulkRowContentAndMediaPhase(input: {
         model: pipelineBlogModel,
         linkTargetsPlan,
         site: siteForFactCheck,
+        skipProductFactCheck: true,
+        savedClaims: savedFactClaims,
         onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
       });
       if (resolvedSiteUrl) {
@@ -194,25 +214,52 @@ export async function runBulkRowContentAndMediaPhase(input: {
       return contentHtml;
     };
 
+    // CSV meta kept from blueprint; otherwise one AI meta call with FAQ + image.
+    let resolvedMetaDescription =
+      (hasCsvFilledMeta(enrichedRow) ? enrichedRow.meta_description!.trim() : "") ||
+      precomputedMetaDescription?.trim() ||
+      "";
+
+    const runMetaTask = async (): Promise<void> => {
+      if (resolvedMetaDescription) return;
+      const metaTitleForBulk =
+        bulkResolvedPostTitle || enrichedRow.title || bulkPrimaryKwResolved;
+      const metaContextBulk = `Blog post title: "${metaTitleForBulk}". Primary keyword: "${bulkPrimaryKwResolved}".`;
+      resolvedMetaDescription = await generateMetaDescription(
+        metaContextBulk,
+        bulkPrimaryKwResolved,
+        options.openRouterApiKey || loadApiKey(),
+        serpSite?.id ?? connectedSite?.id,
+        metaTitleForBulk,
+        false,
+      ).catch(() => "");
+    };
+
+    /** FAQ + meta bundle from blueprint outline (parallel with harness; does not wait on article HTML). */
     const scheduleFaqBundlePromise = (): Promise<PrecomputedAcfSeoBundle | null> => {
       const ph = primarySiteForAcf
         ? `${String(primarySiteForAcf.siteUrl).replace(/\/$/, '')}/`
         : '';
-      if (!options.wordPressPosting?.enabled || !primarySiteForAcf || !markdownContent?.trim() || !ph) {
+      const faqBodyContext = [
+        outlineTextForImage?.trim() || "",
+        flowPurposeResolved?.trim() || "",
+        (enrichedRow.title || bulkResolvedPostTitle || "").trim(),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      if (!options.wordPressPosting?.enabled || !primarySiteForAcf || !faqBodyContext.trim() || !ph) {
         return Promise.resolve(null);
       }
       const rankMeta = resolveRedirectCsvFromKeywordResearch(keywordData);
-      const csvMeta = enrichedRow.meta_description?.trim() || "";
       const excerpt =
-        csvMeta ||
-        precomputedMetaDescription?.trim() ||
+        resolvedMetaDescription ||
         rankMeta.metaDescription ||
-        generateExcerpt(markdownContent);
+        "";
       const primaryKw = bulkPrimaryKwResolved;
       const postTitle = bulkResolvedPostTitle;
       return buildPostMarkdownAcfSeoFaqBundle({
         preBlogSkeleton: preBlogSeoSkeleton,
-        markdownContent,
+        markdownContent: faqBodyContext,
         enrichedRow,
         keywordData,
         blueprintTitle: blueprintResult.title,
@@ -251,7 +298,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
         (await generateSEOImageFilename(
           flowTitleForBlueprint,
           options.openRouterApiKey,
-          pipelineResearchModel,
+          GEMINI_FLASH_LITE_MODEL,
           'featured',
         ));
 
@@ -356,9 +403,14 @@ export async function runBulkRowContentAndMediaPhase(input: {
     options.onProgress?.(
       rowIndex,
       0,
-      useAiImagePath ? 'Generating blog content + featured image (parallel)...' : 'Generating blog content...',
+      useAiImagePath
+        ? 'Generating blog content + FAQ + featured image (parallel)...'
+        : 'Generating blog content + FAQ (parallel)...',
     );
 
+    const openRouterKey = options.openRouterApiKey || loadApiKey();
+    const featuredImageModel =
+      pipelineImageModel?.trim() || getImageModel(serpSite?.id ?? connectedSite?.id) || DEFAULT_IMAGE_MODEL;
     const bulkFeaturedImageOptions: ImageGeneratorOptions = {
       userPrompt: (enrichedRow.prompt_modifier || enrichedRow.modifier || '').trim(),
       imageSourceMode: 'featured',
@@ -373,10 +425,10 @@ export async function runBulkRowContentAndMediaPhase(input: {
       colorScheme: 'vibrant',
       colorForeground: '',
       colorBackground: '',
-      imageModel: pipelineImageModel,
+      imageModel: featuredImageModel,
     };
     const bulkFeaturedImageContext: ImageGeneratorRunContext = {
-      apiKey: options.openRouterApiKey,
+      apiKey: openRouterKey,
       flowTitle: flowTitleForBlueprint,
       flowPurpose: flowPurposeResolved,
       agents: blueprintResult.agents,
@@ -422,7 +474,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
               generateSEOImageFilename(
                 flowTitleForBlueprint,
                 options.openRouterApiKey,
-                pipelineResearchModel,
+                GEMINI_FLASH_LITE_MODEL,
                 'featured',
               ).catch(() => undefined),
             ]);
@@ -447,19 +499,59 @@ export async function runBulkRowContentAndMediaPhase(input: {
     };
 
     let markdownContent = "";
-    const runContentAndFaqTask = async (): Promise<void> => {
+    const runContentTask = async (): Promise<void> => {
       markdownContent = await runMarkdownPipeline();
-      precomputedAcfSeoBundle = await scheduleFaqBundlePromise();
+    };
+    const runMetaAndFaqTask = async (): Promise<void> => {
+      const [, faqBundle] = await Promise.all([
+        runMetaTask(),
+        scheduleFaqBundlePromise(),
+      ]);
+      precomputedAcfSeoBundle = faqBundle;
     };
 
+    // Harness, meta + FAQ, and featured image start together after the blueprint.
     // Markdown failure fails the row visibly (caller records Failed). No
     // templated substitute content is generated or uploaded.
     await Promise.all([
-      runContentAndFaqTask(),
+      runContentTask(),
+      runMetaAndFaqTask(),
       runImagePipeline().catch((imgErr) => {
         logger.warn('[Bulk Auto-Generate] Featured image pipeline failed (non-fatal):', imgErr);
       }),
     ]);
 
-  return { markdownContent, precomputedAcfSeoBundle };
+    // Stitch FAQ into the finished HTML here so upload is write-only.
+    const earlyFaqEntries = resolveFaqEntriesForVisibleTable(precomputedAcfSeoBundle?.faqEntries);
+    if (earlyFaqEntries.length && markdownContent.trim()) {
+      const stitched = appendFaqSectionToPostHtml({
+        sourceHtml: markdownContent,
+        entries: earlyFaqEntries,
+        introParagraph: "",
+      });
+      if (stitched?.html) {
+        markdownContent = stitched.html;
+      }
+    }
+
+    // Same Blog Ideas fact checker, then Auto SEO research block, then HTML audit.
+    const siteForFactCheck = serpSite ?? primarySiteForAcf ?? connectedSite ?? null;
+    if (siteForFactCheck && markdownContent.trim()) {
+      markdownContent = await applyProductFactCheckResearchAndHtmlAudit({
+        html: markdownContent,
+        site: siteForFactCheck,
+        keyword: bulkPrimaryKwResolved,
+        articleTitle: bulkResolvedPostTitle,
+        savedClaims: savedFactClaims,
+        apiKey: options.openRouterApiKey || loadApiKey(),
+        model: pipelineBlogModel,
+        onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
+      });
+    }
+
+  return {
+    markdownContent,
+    precomputedAcfSeoBundle,
+    precomputedMetaDescription: resolvedMetaDescription,
+  };
 }

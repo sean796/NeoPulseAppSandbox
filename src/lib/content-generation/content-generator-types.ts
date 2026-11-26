@@ -61,4 +61,6 @@ export interface ContentGeneratorResult {
   excerpt: string;
   /** Original image/video URLs from the post (upload sanitizer allowlist only). */
   preservedMediaUrls?: string[];
+  /** Research-model quotes saved per harness section for the Fact Checker step. */
+  savedFactClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
 }

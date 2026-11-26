@@ -149,25 +149,6 @@ export type OrganicDashboardNdusLeadsPayload =
   | OrganicDashboardNdusLeadsSuccess
   | OrganicDashboardSkippedBlock;
 
-export type OrganicDashboardGmbLeadsPeriod = {
-  calls: number;
-  chat: number;
-  directions: number;
-  websiteClicks: number;
-};
-
-export type OrganicDashboardGmbLeadsSuccess = {
-  success: true;
-  locationId?: string;
-  primary: OrganicDashboardGmbLeadsPeriod;
-  compare?: OrganicDashboardGmbLeadsPeriod;
-  apiWarning?: string;
-};
-
-export type OrganicDashboardGmbLeadsPayload =
-  | OrganicDashboardGmbLeadsSuccess
-  | OrganicDashboardSkippedBlock;
-
 export type OrganicDashboardSemrushStats = {
   success?: boolean;
   database?: string;
@@ -203,7 +184,6 @@ export type OrganicDashboardBundleResponse = {
   semrush?: OrganicDashboardSemrushStats | OrganicDashboardSkippedBlock;
   googleAds?: OrganicDashboardGoogleAdsPayload;
   ndusLeads?: OrganicDashboardNdusLeadsPayload;
-  gmbLeads?: OrganicDashboardGmbLeadsPayload;
   sources?: {
     ga4: OrganicDashboardSourceStatus;
     gsc: OrganicDashboardSourceStatus;
@@ -211,7 +191,6 @@ export type OrganicDashboardBundleResponse = {
     semrush?: OrganicDashboardSourceStatus;
     googleAds?: OrganicDashboardSourceStatus;
     ndusLeads?: OrganicDashboardSourceStatus;
-    gmbLeads?: OrganicDashboardSourceStatus;
   };
 };
 
@@ -220,8 +199,6 @@ export type OrganicDashboardFetchParams = {
   ga4PropertyId: string;
   /** 10-digit Google Ads customer ID when set on the property. */
   googleAdsCustomerId?: string;
-  /** Google Business Profile location id from Integrations. */
-  gbpLocationId?: string;
   semrushDatabase?: string;
   /** Semrush SEO project id (Site Audit / PT hub); used for dashboard link + server context. */
   semrushProjectId?: string;
@@ -230,6 +207,9 @@ export type OrganicDashboardFetchParams = {
   endDate: string;
   compareStartDate: string;
   compareEndDate: string;
+  /** Optional fallback credentials from the connected neodigital.ca site in Integrations (local dev). */
+  ndusLeadsUser?: string;
+  ndusLeadsAppPassword?: string;
 };
 
 export function isOrganicSkippedBlock(

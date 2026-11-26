@@ -136,12 +136,12 @@ export async function buildSystemPrompt(
   const exactPrimaryPerH2BlockFull =
     !isPressRelease && writingKw
       ? connectedSite
-        ? `\n**EXACT PRIMARY PER H2 (MANDATORY)**: Under each <h2>, include the **WRITING KEYWORD** phrase **at most once** when it reads naturally (paste "${writingKw}" exactly — full Title Case, same words and order). Never put WRITING KEYWORD in the H2/H3 title text. If Answer or the prior body section already used the exact phrase, use semantic synonyms only in this section. Never repeat the exact phrase in table Pros cells or list items after the one required mention. Article-wide cap: ~5 exact-phrase uses in prose (see AISO SEMANTIC BREADTH). The intro may omit it from sentence one.`
-        : `\n**EXACT PRIMARY PER H2 (MANDATORY)**: In **every** ## section body, include the **WRITING KEYWORD** phrase **once** (paste "${writingKw}" exactly — full Title Case, same words and order). Never in the H2/H3 title. Do not repeat it in every sentence.`
+        ? `\n**NATURAL KEYWORD GRAMMAR (MANDATORY)**: Under each <h2>, weave the topic "${writingKw.toLowerCase()}" **at most once** only when it reads like natural human English. **Proper grammar and sentence case ALWAYS override exact keyword strings.** Never Title Case generic keyword words mid-sentence (write "ordering vertical blind replacement slats", NEVER "Ordering Vertical Blinds Replacement Slats"). Add articles, prepositions, or singular/plural adjustments so every sentence reads naturally (write "blind repairs in Denver", NEVER "blinds repairs Denver"). Never quote raw search queries in prose (FORBIDDEN: 'homeowners usually search questions like "..."' or 'readers look up "..."'). Never put the keyword in H2/H3 title text if forced. If Answer or the prior body section already covered the phrase, use natural synonyms here.`
+        : `\n**NATURAL KEYWORD GRAMMAR (MANDATORY)**: In each ## section body, weave the topic "${writingKw.toLowerCase()}" naturally in **sentence case** with proper English grammar (add articles/prepositions/plurals as needed). Never Title Case generic keywords mid-sentence, never paste ungrammatical geo-stuffed keyword strings, and never quote raw search queries in prose.`
       : "";
   const exactPrimaryPerH2BlockHarness =
     isHarnessSection && writingKw
-      ? `\n**EXACT PRIMARY IN THIS SECTION (MANDATORY)**: In this section's body under its ## heading, include the **WRITING KEYWORD** phrase **at most once** when natural (paste "${writingKw}" exactly — full Title Case, same words and order). Never in the H2/H3 title. If Answer or the prior body section already used the exact phrase, use semantic synonyms only here. Do not stack it in every sentence, table row, or Pros cell. Do not preview or repeat keyword coverage for sibling sections.`
+      ? `\n**NATURAL KEYWORD GRAMMAR (MANDATORY)**: In this section's body under its ## heading, weave the topic "${writingKw.toLowerCase()}" **at most once** only when natural. **Proper English grammar and sentence case ALWAYS override raw keyword strings.** Never Title Case generic keyword words mid-sentence (write "ordering vertical blind replacement slats", NEVER "Ordering Vertical Blinds Replacement Slats"). Adjust word order, plurals, articles, and prepositions so it reads like a human editor wrote it (write "blind repairs in Denver" and "the service and parts price list", NEVER "blinds repairs Denver" or "checking service and parts price list"). Never quote raw search queries in prose (FORBIDDEN: 'usually search questions like "..."', 'look up "..."'). Never stack it in table rows or list items.`
       : "";
   const exactPrimaryPerH2Block = isHarnessSection ? exactPrimaryPerH2BlockHarness : exactPrimaryPerH2BlockFull;
   const entityKeywordVariantBlock =
@@ -203,9 +203,13 @@ ${firstParagraphRuleFull}${exactPrimaryPerH2Block}`
         : generationMode === "harness_section"
           ? MARKDOWN_FORMAT_RULES
           : HTML_FORMAT_RULES_FULL_ARTICLE;
+  const catalogBreadthRule =
+    connectedSite && contentKind !== "press_release" && (postsToUse.length > 0 || knowledgeBaseContext)
+      ? `\n**SITE CATALOG BREADTH (GENERAL)**: Draw on the full relevant breadth of product/service categories, sub-lines, and named systems present in PAGES and KNOWLEDGE BASE for this topic — do not narrow the entire article to repeating the same 2-3 generic items in every section. Only name categories, products, or systems supported by the site's inventory, knowledge base, or verified facts.`
+      : "";
   const core = `${SYSTEM_PROMPT_CORE}
 You are an expert SEO content AI. Use the API key for content tasks. Output must be optimized, on-topic, and structurally correct.
-${formatRules}${generalFocusRule}${keywordPunctuationBlock}
+${formatRules}${generalFocusRule}${catalogBreadthRule}${keywordPunctuationBlock}
 ${knowledgeBlock}${workflowBlock}${entityContext}${targetSiteContext}${semrushExternalBlock}${llmAuditAuthorityBlock}${externalLinkPromptBlock}${wordPressPostsContext}${usedOpenersContext}${linkRuleBlock}${semrushOverridesWikipediaOnly}${llmAuditAuthorityOverridesWikipediaOnly}`;
   await ensureMasterInstructionsInMemory(siteId);
   return appendUniversalContentRulesToSystemPrompt(

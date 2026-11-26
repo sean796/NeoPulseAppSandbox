@@ -11,7 +11,7 @@ import { isOrganicSkippedBlock } from "@/lib/organic-dashboard/organic-dashboard
 
 const ORGANIC_DASHBOARD_CLIENT_TIMEOUT_MS = 120_000;
 
-type OrganicDashboardPart = "ga4" | "gsc" | "semrush" | "googleAds" | "ndusLeads" | "gmbLeads";
+type OrganicDashboardPart = "ga4" | "gsc" | "semrush" | "googleAds" | "ndusLeads";
 
 export class OrganicDashboardFetchPartUnsupportedError extends Error {
   readonly code = "ORGANIC_FETCH_PART_UNSUPPORTED";
@@ -94,16 +94,6 @@ export function mergeOrganicDashboardBundleParts(
     return undefined;
   };
 
-  const gmbLeadsPick = (): OrganicDashboardBundleResponse["gmbLeads"] => {
-    for (const part of parts) {
-      const block = part.gmbLeads;
-      if (block !== undefined && !isPartialRequestStub(block)) {
-        return block;
-      }
-    }
-    return undefined;
-  };
-
   const googleAdsSource = (): OrganicDashboardSourceStatus | undefined => {
     for (const part of parts) {
       const status = part.sources?.googleAds;
@@ -136,22 +126,6 @@ export function mergeOrganicDashboardBundleParts(
     return undefined;
   };
 
-  const gmbLeadsSource = (): OrganicDashboardSourceStatus | undefined => {
-    for (const part of parts) {
-      const status = part.sources?.gmbLeads;
-      if (status && status !== "skipped") {
-        return status;
-      }
-    }
-    for (const part of parts) {
-      const status = part.sources?.gmbLeads;
-      if (status) {
-        return status;
-      }
-    }
-    return undefined;
-  };
-
   return {
     success: true,
     meta,
@@ -160,14 +134,12 @@ export function mergeOrganicDashboardBundleParts(
     semrush: pick("semrush"),
     googleAds: googleAdsPick(),
     ndusLeads: ndusLeadsPick(),
-    gmbLeads: gmbLeadsPick(),
     sources: {
       ga4: sourceFromParts("ga4") ?? "skipped",
       gsc: sourceFromParts("gsc") ?? "skipped",
       semrush: sourceFromParts("semrush") ?? "skipped",
       googleAds: googleAdsSource() ?? "skipped",
       ndusLeads: ndusLeadsSource() ?? "skipped",
-      gmbLeads: gmbLeadsSource() ?? "skipped",
     },
   };
 }
@@ -238,7 +210,6 @@ const ORGANIC_DASHBOARD_PARTS: OrganicDashboardPart[] = [
   "semrush",
   "googleAds",
   "ndusLeads",
-  "gmbLeads",
 ];
 
 /** One failed part must not blank the whole report; merge a skipped/error stub instead. */
@@ -256,7 +227,6 @@ function organicDashboardPartFailureStub(
     semrush: "skipped",
     googleAds: "skipped",
     ndusLeads: "skipped",
-    gmbLeads: "skipped",
   };
   sources[part] = "error";
   return {
@@ -274,9 +244,7 @@ async function fetchOrganicDashboardViaParts(
   params: OrganicDashboardFetchParams,
   signal: AbortSignal,
 ): Promise<OrganicDashboardBundleResponse> {
-  const requestedParts = ORGANIC_DASHBOARD_PARTS.filter(
-    (part) => part !== "gmbLeads" || Boolean(params.gbpLocationId?.trim()),
-  );
+  const requestedParts = ORGANIC_DASHBOARD_PARTS;
   const settled = await Promise.allSettled(
     requestedParts.map((part) => fetchOrganicDashboardPart(params, part, signal)),
   );

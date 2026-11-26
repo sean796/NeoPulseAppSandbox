@@ -10,6 +10,7 @@ import type {
   WordPressPostDeleteResult
 } from './types';
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
+import { forceAllTitleCase } from "@/lib/prompt-builders/title-rules";
 
 /**
  * Create WordPress post
@@ -60,7 +61,7 @@ try {
         siteUrl,
         username,
         appPassword,
-        title,
+        title: forceAllTitleCase(title),
         content,
         excerpt,
         status,
@@ -86,7 +87,13 @@ const errorText = await response.text();
 throw new Error(errorData.error || errorData.message || `HTTP ${response.status}`);
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as WordPressPostCreateResult;
+    if (!data?.success || !data.postId) {
+      throw new Error(
+        (typeof data?.error === "string" && data.error.trim()) ||
+          "WordPress create-post returned no post ID",
+      );
+    }
     return data;
   } catch (error) {
 if (error instanceof TypeError && error.message.includes('fetch')) {
@@ -146,7 +153,7 @@ export async function updateWordPressPost(
         username,
         appPassword,
         postId,
-        title,
+        title: forceAllTitleCase(title),
         content,
         excerpt,
         status,

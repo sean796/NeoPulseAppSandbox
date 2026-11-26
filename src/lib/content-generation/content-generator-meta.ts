@@ -6,8 +6,8 @@ import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 /**
  * AI-driven function to generate a SEO-optimized meta description
  * Creates a fresh, agentic meta description from WordPress content or keyword+title context.
- * The exact page title (when provided) should be naturally front-loaded at the beginning
- * of the meta description, as part of a fluent sentence (no quotes, no label).
+ * Blog metas open on a concrete reader benefit (never the focus keyword or page title as the first words).
+ * Page metas may weave the exact page title into a fluent opener when isPage is true.
  */
 export async function generateMetaDescription(
   markdownContent: string, // This can be WordPress content OR minimal context (keyword + title)
@@ -39,7 +39,7 @@ export async function generateMetaDescription(
 
     const metaSystemBase = `You are an expert SEO meta description writer. Write ONLY concise meta descriptions for Google search results.
 
-🔥 CRITICAL: This is a SEPARATE META DESCRIPTION for SEO, NOT an excerpt from the blog content, NOT a paragraph from the post, NOT a summary of the article.
+CRITICAL: This is a SEPARATE META DESCRIPTION for SEO, NOT an excerpt from the blog content, NOT a paragraph from the post, NOT a summary of the article.
 
 You MUST create a BRAND NEW, FRESH meta description that is:
 - Written specifically for Google search results (SERP)
@@ -47,11 +47,15 @@ You MUST create a BRAND NEW, FRESH meta description that is:
 - Completely independent from the blog content
 
 ABSOLUTE REQUIREMENTS:
-- EXACTLY 120-150 characters (count them - this is CRITICAL for SERP display)
+- Target about 120-150 characters. Prefer a finished sentence over an exact count
+- The line MUST end on a complete word (never mid-word like "justif")
+- The line MUST end with . or ? or !
 - ONE sentence or two short sentences maximum
 ${isPage ? `- Naturally FRONT-LOAD the exact page title at the very beginning of the description, woven into a fluent sentence (for example: "Emergency Plumbing Repair Edmonton – fast, reliable help when you need it most.")
-- Do NOT wrap the title in quotes and do NOT repeat it multiple times` : `- Start with a direct question or hook ("Looking for...?", "Need...?", "Searching for...?") or a compelling benefit statement
-- Do NOT use the page title in the description - generate a completely independent meta description`}
+- Do NOT wrap the title in quotes and do NOT repeat it multiple times` : `- Open on a concrete reader benefit (what the reader gains), never on the focus keyword or page title
+- The first sentence must NOT start with the focus keyword or the page title
+- The focus keyword may appear once later in the line, never as the first words
+- Do NOT paste the page title into the description`}
 - Include key service/benefit (GENERIC service terms, NOT business names)
 - End with a clear call to action ("Learn more", "Discover", "Find out", "Get started")
 - Plain text ONLY - NO HTML, NO <p> or <h2>, NO markdown (no ## or **), NO line breaks - one short line like a meta description
@@ -69,17 +73,20 @@ ABSOLUTE FORBIDDEN:
 - NO company names or competitor names - use GENERIC service terms only
 - NO location + business name combinations
 - NO ellipsis or truncation indicators (... or &hellip;)
+- NO stopping mid-word to hit a character count
+${isPage ? `` : `- NO keyword-led or title-led first sentence (wrong: "Hunter Douglas Dealer Sherwood Park. Plan a..." / right: "Plan a showroom visit for custom shades that fit your windows. Learn more.")`}
 ${isPage ? `
 Example (with title naturally front-loaded):
 Emergency Plumbing Repair Edmonton – fast, reliable help for burst pipes, leaks, and drain emergencies. Call now to get same-day service.` : `
-Example:
-Looking for expert window treatment solutions? Discover durable, moisture-resistant coverings perfect for humid climates. Get started today.`}
+Example (benefit opener; keyword may appear later, never first):
+Plan moisture-resistant window coverings that hold up in humid rooms. Discover durable options and get started today.`}
 
-Your output MUST be 120-150 characters. Count them. This is a SEPARATE META DESCRIPTION for Google SERP, NOT a content excerpt. Create something FRESH and NEW, don't copy from the content.${isPage ? ' Always begin by naturally weaving in the exact page title at the start of the sentence (no quotes, no labels).' : ' Do NOT include the page title in the meta description.'}`;
+Write one finished SERP line (about 120-150 characters). Finish the last word and end with . ? or !. This is a SEPARATE META DESCRIPTION for Google SERP, NOT a content excerpt. Create something FRESH and NEW, don't copy from the content.${isPage ? ' Always begin by naturally weaving in the exact page title at the start of the sentence (no quotes, no labels).' : ' Open on a reader benefit. Never start with the focus keyword or page title.'}`;
 
     const { content: excerptRaw } = await postOpenRouterAppChat({
       apiKey,
       model: blogModel,
+      siteId,
       messages: [
           {
             role: "system",
@@ -87,12 +94,12 @@ Your output MUST be 120-150 characters. Count them. This is a SEPARATE META DESC
           },
           {
             role: "user",
-            content: `Write a SEPARATE, AGENTIC META DESCRIPTION (120-150 characters) for this blog.
+            content: `Write a SEPARATE, AGENTIC META DESCRIPTION (about 120-150 characters) for this blog.
 
 PAGE TITLE: "${pageTitle || primaryKeyword}"
 PRIMARY KEYWORD: "${primaryKeyword}"
 
-🔥 CRITICAL: This is a COMPLETELY INDEPENDENT meta description for Google SERP.
+CRITICAL: This is a COMPLETELY INDEPENDENT meta description for Google SERP.
 - It is NOT an excerpt from blog content
 - It is NOT a paragraph from the post
 - It is NOT a summary of the article
@@ -106,20 +113,22 @@ You MUST:
 - Focus on the SERVICE/BENEFIT, not the business
 - Make it compelling for click-through in search results
 - Use the content below ONLY as context to understand the topic - create something NEW
+- Finish on a complete word. End with . or ? or !. Never stop mid-word (wrong: "justif")
 ${isPage ? `
 FRONT-LOAD TITLE NATURALLY:
 - Start the description by naturally incorporating the exact PAGE TITLE at the very beginning of the sentence (no quotes, no "Title:" label)
 - Example pattern: "Emergency Plumbing Repair Edmonton – fast, reliable help when you need it most. Call today for same-day service."
 - Do NOT start with a question hook like "Looking for...?" or "Need...?" if it would push the title away from the beginning` : `
-DO NOT USE THE TITLE:
-- Do NOT include the page title in the meta description
-- Start with a direct question hook ("Looking for...?", "Need...?") or a compelling benefit statement
-- The meta description must be completely independent of the title`}
+BENEFIT OPENER (REQUIRED):
+- The first sentence must open on a concrete reader benefit
+- Do NOT start with the PRIMARY KEYWORD or the PAGE TITLE (wrong: "Hunter Douglas Dealer Sherwood Park. Plan a...")
+- The primary keyword may appear once later in the sentence, never as the first words
+- Do NOT include the page title in the meta description`}
 
 WordPress content (for context only - create a NEW meta description, don't copy):
 ${textContent.substring(0, 3000)}
 
-Write ONLY the meta description (120-150 characters). Output a single line of plain text: no HTML, no markdown, no headings (no ##), no paragraph breaks - just one short engaging sentence like a meta description. Include a call to action. NO business names. Completely independent from content:`
+Write ONLY one finished meta description line (about 120-150 characters). Plain text only: no HTML, no markdown, no headings, no paragraph breaks. Include a call to action. NO business names. Completely independent from content. Finish the last word and end with . ? or !:`
           }
         ],
       temperature: 0.7,
@@ -161,15 +170,9 @@ Write ONLY the meta description (120-150 characters). Output a single line of pl
       excerpt = excerpt.replace(/[<>&]/g, '').trim();
     }
     
-    // SEO-pragmatic: use 50–160 chars. Google shows variable lengths; don't fail the flow for a short description.
+    // Keep a finished sentence. Do not slice mid-word or append ellipsis.
     if (!excerpt || excerpt.length < 50) {
-      excerpt = `${primaryKeyword.trim()} | Learn more.`;
-      if (excerpt.length > 160) excerpt = excerpt.substring(0, 157) + '...';
-    }
-    if (excerpt.length > 160) {
-      const truncated = excerpt.substring(0, 157);
-      const lastSpace = truncated.lastIndexOf(' ');
-      excerpt = lastSpace > 50 ? truncated.substring(0, lastSpace) + '...' : truncated + '...';
+      excerpt = "Get clear next steps for your project. Learn more today.";
     }
     
     // CRITICAL: Final check - ensure NO HTML or content excerpt patterns

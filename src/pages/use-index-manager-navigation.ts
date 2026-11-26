@@ -111,6 +111,31 @@ export function useIndexManagerNavigation({
     };
   }, [handleManagerDashboardClusterChange, navigate]);
 
+  /** Legacy Studio / Flow / PR / Sitemap / Industry URLs → Creator Studio. */
+  useEffect(() => {
+    if (
+      location.pathname === "/sitemap-optimizer" ||
+      location.pathname === "/vertical-benchmarks"
+    ) {
+      navigate(`/generator/creator-studio${location.search}${location.hash}`, { replace: true });
+      return;
+    }
+    const section = parseGeneratorSectionFromPath(location.pathname);
+    if (
+      section === "bulk-prompt" ||
+      section === "bulk-csv" ||
+      section === "bulk-blog-import" ||
+      section === "bulk-press-release" ||
+      section === "flow" ||
+      section === "vertical-benchmarks"
+    ) {
+      const rest = location.pathname.replace(/^\/generator\/[^/]+/, "");
+      navigate(`/generator/creator-studio${rest}${location.search}${location.hash}`, {
+        replace: true,
+      });
+    }
+  }, [location.pathname, location.search, location.hash, navigate]);
+
   /** Settings studio aliases: keep Pulse Host URLs; fold Agent Library / Changelog into /dashboard. */
   useEffect(() => {
     if (isPulseHostPath(location.pathname)) {
@@ -135,11 +160,11 @@ export function useIndexManagerNavigation({
 
   const handleManagerTabChange = useCallback(
     (tab: string) => {
-      if (tab === "vertical-benchmarks") {
+      if (tab === "vertical-benchmarks" || tab === "sitemap-optimizer") {
         clearAgentRunOptimizerScope();
-        writeStoredStudioEditorMode("vertical-benchmarks");
-        writeStoredBlogGeneratorSection("bulk-prompt");
-        navigate("/generator/bulk-prompt");
+        writeStoredStudioEditorMode("creator");
+        writeStoredBlogGeneratorSection("creator-studio");
+        navigate("/generator/creator-studio");
         return;
       }
       if (tab !== "generator") {
@@ -232,6 +257,12 @@ export function useIndexManagerNavigation({
       const coerced = coerceBlogGeneratorSectionId(section);
       try {
         writeStoredBlogGeneratorSection(coerced);
+        if (coerced === "creator-studio") {
+          writeStoredStudioEditorMode("creator");
+          window.dispatchEvent(
+            new CustomEvent("neo-pulse:studio-editor-mode", { detail: "creator" }),
+          );
+        }
       } catch {
         /* ignore */
       }

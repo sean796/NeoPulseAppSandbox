@@ -1,6 +1,6 @@
 <?php
 /**
- * Inject Google SEO livePrompt beside the word blacklist on content harness messages.
+ * Inject Google SEO livePrompt on content harness messages.
  *
  * @package Neo_Pulse_App
  */
@@ -9,23 +9,19 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Google_Seo_Updates_Inject {
 
-	const BLACKLIST_MARKER = 'WORD BLACKLIST';
-	const SEO_OPEN         = '=== GOOGLE SEO RULES (READ ONLY: standing post rules with sources; read fully before any output) ===';
-	const SEO_CLOSE        = '=== END GOOGLE SEO RULES ===';
-	const SYSTEM_OBEY      = 'Obey the GOOGLE SEO RULES block in the user message before any output. Apply those standing post-writing rules with their cited sources.';
+	const SEO_OPEN    = '=== GOOGLE SEO RULES (READ ONLY: standing post rules with sources; read fully before any output) ===';
+	const SEO_CLOSE   = '=== END GOOGLE SEO RULES ===';
+	const SYSTEM_OBEY = 'Obey the GOOGLE SEO RULES block in the user message before any output. Apply those standing post-writing rules with their cited sources.';
 
 	/**
 	 * @param array<int,array<string,mixed>> $messages
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function maybe_inject( array $messages ): array {
+	public static function maybe_inject( array $messages ) {
 		if ( self::messages_have_seo_block( $messages ) ) {
 			return $messages;
 		}
 		$live = self::live_prompt_text();
-		if ( $live === '' ) {
-			return $messages;
-		}
 		$block = self::SEO_OPEN . "\n" . $live . "\n" . self::SEO_CLOSE
 			. "\n\nYou MUST read and obey the GOOGLE SEO RULES above before writing anything.";
 
@@ -40,9 +36,13 @@ class Neo_Pulse_App_Google_Seo_Updates_Inject {
 			return $messages;
 		}
 
-		$content = isset( $messages[ $user_idx ]['content'] ) && is_string( $messages[ $user_idx ]['content'] )
-			? $messages[ $user_idx ]['content']
-			: '';
+		// Multimodal image prompts use array content parts. Never coerce them
+		// into a string of SEO rules (that wipes the real image prompt).
+		if ( ! isset( $messages[ $user_idx ]['content'] ) || ! is_string( $messages[ $user_idx ]['content'] ) ) {
+			return $messages;
+		}
+
+		$content = $messages[ $user_idx ]['content'];
 		$messages[ $user_idx ]['content'] = $block . "\n\n" . $content;
 
 		foreach ( $messages as $i => $message ) {
@@ -64,41 +64,39 @@ class Neo_Pulse_App_Google_Seo_Updates_Inject {
 		if ( ! class_exists( 'Neo_Pulse_App_Google_Seo_Updates_Runner' ) ) {
 			return '';
 		}
-		$state = Neo_Pulse_App_Google_Seo_Updates_Runner::load_state();
-		$live = trim( (string) ( $state['livePrompt'] ?? '' ) );
-		if ( $live !== '' ) {
-			return $live;
-		}
+		$state   = Neo_Pulse_App_Google_Seo_Updates_Runner::load_state();
 		$entries = isset( $state['entries'] ) && is_array( $state['entries'] ) ? $state['entries'] : array();
-		if ( $entries === array() || ! is_array( $entries[0] ) ) {
-			return '';
-		}
-		$entry = $entries[0];
-		$parts = array();
-		if ( isset( $entry['summary'] ) && trim( (string) $entry['summary'] ) !== '' ) {
-			$parts[] = trim( (string) $entry['summary'] );
-		}
-		$items = isset( $entry['items'] ) && is_array( $entry['items'] ) ? $entry['items'] : array();
-		foreach ( $items as $item ) {
-			if ( ! is_array( $item ) ) {
+		$cutoff  = gmdate( 'Y-m-d', strtotime( '-1 year' ) );
+		$blocks  = array();
+		$seen    = array();
+		foreach ( $entries as $entry ) {
+			if ( ! is_array( $entry ) ) {
 				continue;
 			}
-			$parts[] = trim( (string) ( $item['title'] ?? '' ) ) . "\n" . trim( (string) ( $item['whatChanged'] ?? '' ) ) . "\n" . trim( (string) ( $item['postRule'] ?? '' ) );
-		}
-		return trim( implode( "\n\n", $parts ) );
-	}
-
-	/**
-	 * @param array<int,array<string,mixed>> $messages
-	 */
-	private static function messages_have_blacklist( array $messages ): bool {
-		foreach ( $messages as $message ) {
-			$content = isset( $message['content'] ) && is_string( $message['content'] ) ? $message['content'] : '';
-			if ( strpos( $content, self::BLACKLIST_MARKER ) !== false ) {
-				return true;
+			$date = (string) ( $entry['date'] ?? '' );
+			if ( $date !== '' && $date < $cutoff ) {
+				continue;
+			}
+			$items = isset( $entry['items'] ) && is_array( $entry['items'] ) ? $entry['items'] : array();
+			foreach ( $items as $item ) {
+				if ( ! is_array( $item ) ) {
+					continue;
+				}
+				$title = trim( (string) ( $item['title'] ?? '' ) );
+				$body  = trim( (string) ( $item['whatChanged'] ?? '' ) );
+				$rule  = trim( (string) ( $item['postRule'] ?? '' ) );
+				if ( $title === '' || $body === '' ) {
+					continue;
+				}
+				$key = strtolower( $title );
+				if ( isset( $seen[ $key ] ) ) {
+					continue;
+				}
+				$seen[ $key ] = true;
+				$blocks[] = trim( $date . ' ' . $title ) . "\n\n" . $body . ( $rule !== '' ? "\n\n" . $rule : '' );
 			}
 		}
-		return false;
+		return trim( implode( "\n\n", $blocks ) );
 	}
 
 	/**

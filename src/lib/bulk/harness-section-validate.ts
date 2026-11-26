@@ -15,6 +15,7 @@ import {
   isBadIllustrativeH2Title,
   resolveIllustrativeH2Title,
 } from "@/lib/content-optimization/first-party-authority-prompt";
+import { emptyTableCellCount } from "@/lib/content-generation/table-cell-fill";
 import { markdownToHtml } from "@/lib/markdown-to-html";
 import { flattenListItemBlockWrappers, removeEmDashes } from "@/lib/content-generation/content-sanitizer";
 
@@ -219,13 +220,16 @@ export function validateHarnessSectionOrThrow(
   }
   if (opts.isAnswer) {
     assertHarnessAnswerProseComplete(html);
-    return;
-  }
-  if (opts.isOverview) {
+  } else if (opts.isOverview) {
     assertHarnessOverviewProseComplete(html);
-    return;
+  } else {
+    assertHarnessBodySectionComplete(html, opts.title);
   }
-  assertHarnessBodySectionComplete(html, opts.title);
+  if (emptyTableCellCount(html) > 0) {
+    throw new Error(
+      `Harness: section "${opts.title}" has an empty table cell. Rewrite the section so every table cell has text.`,
+    );
+  }
 }
 
 /** Wrap loose body text after </h2> in <p> when the model omitted paragraph tags. */

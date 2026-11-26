@@ -1,10 +1,10 @@
 import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-generator-sections";
 
-export type StudioEditorModeId =
-  | "prompt"
-  | "blog-import"
-  | "vertical-benchmarks"
-  | "press-release";
+/**
+ * Creator is the only header mode. `press-release` is opened by the profile skill Run
+ * (not listed in STUDIO_EDITOR_MODE_OPTIONS). Industry Verticals is a compose modal.
+ */
+export type StudioEditorModeId = "creator" | "press-release";
 
 export type StudioEditorModeOption = {
   id: StudioEditorModeId;
@@ -12,33 +12,78 @@ export type StudioEditorModeOption = {
 };
 
 export const STUDIO_EDITOR_MODE_OPTIONS: readonly StudioEditorModeOption[] = [
-  { id: "prompt", label: "Blog Ideas Studio" },
-  { id: "blog-import", label: "Import Studio" },
-  { id: "vertical-benchmarks", label: "Industry Verticals Studio" },
-  { id: "press-release", label: "Press Release Studio" },
+  { id: "creator", label: "Creator Studio" },
 ] as const;
 
 export const STUDIO_EDITOR_MODE_STORAGE_KEY = "neo-pulse:studio-editor-mode:v1";
 
+/** Session flag: profile skill Run should open focused PR compose. */
+export const PRESS_RELEASE_COMPOSE_REQUEST_KEY = "neo-pulse:press-release-compose-request";
+
+export const STUDIO_EDITOR_MODE_CHANGE_EVENT = "neo-pulse:studio-editor-mode";
+
+export function requestPressReleaseCompose(): void {
+  try {
+    sessionStorage.setItem(PRESS_RELEASE_COMPOSE_REQUEST_KEY, "1");
+    sessionStorage.setItem(STUDIO_EDITOR_MODE_STORAGE_KEY, "press-release");
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(STUDIO_EDITOR_MODE_CHANGE_EVENT, { detail: "press-release" }),
+    );
+  }
+}
+
+export function consumePressReleaseComposeRequest(): boolean {
+  try {
+    const raw = sessionStorage.getItem(PRESS_RELEASE_COMPOSE_REQUEST_KEY);
+    if (raw === "1") {
+      sessionStorage.removeItem(PRESS_RELEASE_COMPOSE_REQUEST_KEY);
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 export function isStudioEditorModeId(value: string): value is StudioEditorModeId {
-  return STUDIO_EDITOR_MODE_OPTIONS.some((opt) => opt.id === value);
+  return value === "creator" || value === "press-release";
+}
+
+function coerceLegacyStudioEditorMode(raw: string): StudioEditorModeId | null {
+  if (raw === "press-release") return "press-release";
+  if (
+    raw === "prompt" ||
+    raw === "blog-import" ||
+    raw === "csv" ||
+    raw === "vertical-benchmarks" ||
+    raw === "creator"
+  ) {
+    return "creator";
+  }
+  return null;
 }
 
 export function readStoredStudioEditorMode(
   activeSection?: BlogGeneratorSectionId,
 ): StudioEditorModeId {
-  if (activeSection === "bulk-press-release") return "press-release";
-  if (activeSection === "bulk-csv" || activeSection === "bulk-blog-import") return "blog-import";
   try {
+    if (consumePressReleaseComposeRequest()) {
+      return "press-release";
+    }
+    if (activeSection === "bulk-press-release") return "press-release";
     const raw = sessionStorage.getItem(STUDIO_EDITOR_MODE_STORAGE_KEY);
-    if (raw === "csv") return "blog-import";
-    if (raw && isStudioEditorModeId(raw)) {
-      return raw;
+    if (raw) {
+      const coerced = coerceLegacyStudioEditorMode(raw);
+      if (coerced) return coerced;
     }
   } catch {
     /* ignore */
   }
-  return "prompt";
+  return "creator";
 }
 
 export function writeStoredStudioEditorMode(mode: StudioEditorModeId): void {
@@ -50,8 +95,7 @@ export function writeStoredStudioEditorMode(mode: StudioEditorModeId): void {
 }
 
 export function blogGeneratorSectionForStudioMode(
-  mode: StudioEditorModeId,
+  _mode: StudioEditorModeId,
 ): BlogGeneratorSectionId {
-  if (mode === "press-release") return "bulk-press-release";
-  return "bulk-prompt";
+  return "creator-studio";
 }

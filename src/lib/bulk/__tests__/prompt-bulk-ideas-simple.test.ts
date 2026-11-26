@@ -3,6 +3,7 @@ import {
   buildPromptBulkIdeasResponseFormat,
   buildPromptBulkIdeasUserPayload,
   generateSimplePromptIdeas,
+  mapNonCannibalIdeasToRows,
 } from "@/lib/bulk/prompt-bulk-ideas-simple";
 
 vi.mock("@/lib/openrouter-app-api", () => ({
@@ -153,5 +154,68 @@ describe("generateSimplePromptIdeas", () => {
     expect(rows[0]!.title).not.toContain("DM Interiors");
     expect(rows[1]!.title).not.toContain("DM Interiors");
     expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("mapNonCannibalIdeasToRows", () => {
+  const ideas = [
+    {
+      keyword: "roller shade fabrics",
+      title: "Roller Shade Fabrics For Bright Rooms",
+      meta_description: "Compare roller shade fabrics that cut glare without darkening the room.",
+      slug: "roller-shade-fabrics-bright-rooms",
+      notes: "Gap vs existing motorized blinds guide; keep fabric-focus, not automation.",
+    },
+    {
+      keyword: "zebra blind cleaning",
+      title: "Zebra Blind Cleaning Tips That Keep Stripes Sharp",
+      meta_description: "Zebra blind cleaning tips that keep dual-layer stripes looking sharp.",
+      slug: "zebra-blind-cleaning-tips",
+      notes: "Nearest post is zebra blinds installation; this is care only.",
+    },
+  ];
+
+  it("writes notes into modifier and preserves idea order", () => {
+    const rows = mapNonCannibalIdeasToRows({ ideas });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.keyword).toBe("roller shade fabrics");
+    expect(rows[0]!.modifier).toBe(
+      "Gap vs existing motorized blinds guide; keep fabric-focus, not automation.",
+    );
+    expect(rows[0]!.target_slug).toBe("roller-shade-fabrics-bright-rooms");
+    expect(rows[1]!.modifier).toContain("care only");
+  });
+
+  it("keeps a typed slot keyword and appends notes to existing modifier", () => {
+    const rows = mapNonCannibalIdeasToRows({
+      ideas,
+      slotKeywords: ["custom roller shades", ""],
+      slotModifiers: ["tone: practical", ""],
+    });
+    expect(rows[0]!.keyword).toBe("custom roller shades");
+    expect(rows[0]!.keyword_focus).toBe("custom roller shades");
+    expect(rows[0]!.modifier).toBe(
+      "tone: practical. Gap vs existing motorized blinds guide; keep fabric-focus, not automation.",
+    );
+    expect(rows[1]!.keyword).toBe("zebra blind cleaning");
+    expect(rows[1]!.modifier).toBe(
+      "Nearest post is zebra blinds installation; this is care only.",
+    );
+  });
+
+  it("throws when notes are missing", () => {
+    expect(() =>
+      mapNonCannibalIdeasToRows({
+        ideas: [
+          {
+            keyword: "x",
+            title: "Title Here",
+            meta_description: "Meta description that is long enough for tests.",
+            slug: "title-here",
+            notes: "",
+          },
+        ],
+      }),
+    ).toThrow(/notes/);
   });
 });

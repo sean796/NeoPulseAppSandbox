@@ -4,10 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UniversalStudioHeader } from "../UniversalStudioHeader";
 
 describe("UniversalStudioHeader", () => {
-  it("renders three stacked bands: Band 1 with studio mode & external link, Band 2 with filters & actions, Details content in the sidebar dock", () => {
+  it("renders three stacked bands: Band 1 with studio label & external link, Band 2 with filters & actions, Details content in the sidebar dock", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         onStudioEditorModeChange: () => {},
         activeUrl: "https://example.com/blog/great-post",
         publicUrl: "https://example.com/blog/great-post",
@@ -18,9 +18,10 @@ describe("UniversalStudioHeader", () => {
       }),
     );
 
-    // Row 1 elements
+    // Row 1 elements (single Creator mode: fixed label, no mode select)
     expect(html).toContain('aria-label="Studio header"');
-    expect(html).toContain('aria-label="Studio module mode"');
+    expect(html).not.toContain("Creator Studio");
+    expect(html).not.toContain('aria-label="Studio module mode"');
     expect(html).toContain('href="https://example.com/blog/great-post"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('/blog/great-post');
@@ -37,7 +38,7 @@ describe("UniversalStudioHeader", () => {
   it("renders square styling with rounded-none and no negative margin pills", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         onStudioEditorModeChange: () => {},
         activeUrl: "https://example.com/blog/square-test",
         drawerContent: createElement("div", null, "Open Drawer"),
@@ -62,15 +63,15 @@ describe("UniversalStudioHeader", () => {
   it("enforces strict min and max widths on interactive controls to eliminate CLS layout shift", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
-        studioEditorMode: "prompt",
+        studioEditorMode: "creator",
         onStudioEditorModeChange: () => {},
         activeUrl: "https://example.com",
       }),
     );
 
-    // Studio select has fixed width min/max
-    expect(html).toContain("min-w-[15rem]");
-    expect(html).toContain("max-w-[15rem]");
+    // Creator label slot has fixed width min/max
+    expect(html).toContain("min-w-[14.5rem]");
+    expect(html).toContain("max-w-[14.5rem]");
 
     // Live URL box has fixed width min/max (wide enough for long paths, zero CLS)
     expect(html).toContain("min-w-[36rem]");
@@ -81,7 +82,7 @@ describe("UniversalStudioHeader", () => {
   it("omits Band 2 when filters and actions are empty", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
-        studioEditorMode: "blog-import",
+        studioEditorMode: "creator",
         onStudioEditorModeChange: () => {},
         activeUrl: "https://example.com",
       }),

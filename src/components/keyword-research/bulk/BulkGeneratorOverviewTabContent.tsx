@@ -6,28 +6,20 @@ import type { BulkGeneratorStudioAction } from "@/components/overview/studio/use
 import type { BulkGeneratorWorkspaceBindings } from "@/components/keyword-research/bulk/bulk-generator-workspace-bindings";
 import { useOverviewTabController } from "@/hooks/overview/use-overview-tab-controller";
 import { useBulkGeneratorOverviewRowSync } from "@/hooks/bulk/use-bulk-generator-overview-row-sync";
-import { useBulkSplashAiStatus } from "@/hooks/bulk/use-bulk-splash-ai-status";
+import { defaultSplashStatusForStep } from "@/hooks/bulk/use-bulk-splash-ai-status";
 import { usePulseAssistOverviewBridge } from "@/hooks/use-pulse-assist-overview-bridge";
 import type { BulkGeneratorOverviewTabContentProps } from "@/components/keyword-research/bulk/bulk-generator-overview-tab-content-types";
 import { BulkGeneratorOverviewTabBody } from "@/components/keyword-research/bulk/BulkGeneratorOverviewTabBody";
 import { setStudioDocRevisionsViewBridge } from "@/lib/overview/studio-doc-revisions-view-bridge";
 import type { BulkGeneratorStudioVariant } from "@/lib/bulk/bulk-generator-studio-rows";
-import type { CSVRow } from "@/lib/bulk-auto-generate";
 import { PROMPT_LOG_FILE_TYPE } from "@/lib/openrouter-prompt-trace";
 import type { WordPressSite } from "@/components/integrations/types";
 import type { OverviewRow } from "@/components/overview/overview-meta-row-types";
 import type { OverviewSitemapLeftDockBulkGeneratorDock } from "@/components/overview/studio/overview-sitemap-left-dock-types";
-import {
-  bulkCsvRowPatchForSitemapSource,
-  bulkGeneratorPushBindingsFromFiles,
-} from "@/lib/bulk/bulk-generator-overview-row-bridge";
+import { bulkGeneratorPushBindingsFromFiles } from "@/lib/bulk/bulk-generator-overview-row-bridge";
 import type { OverviewSitemapSource } from "@/lib/overview/overview-sitemap-source";
 import { getSitePrefetchOverviewRowsForSourceSync } from "@/lib/local-analysis/entity-site-warm-cache";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
-import {
-  BulkPromptComposePanel,
-  type BulkPromptComposePanelProps,
-} from "@/components/keyword-research/bulk/BulkPromptComposePanel";
 import { bulkGeneratorDetailsPanelId } from "@/components/keyword-research/bulk/bulk-generator-studio-helpers";
 import type { BulkGeneratorDetailsPanelProps } from "@/components/keyword-research/bulk/BulkGeneratorDetailsPanel";
 import type { StudioEditorModeId } from "@/components/keyword-research/bulk/studio-editor-modes";
@@ -40,6 +32,8 @@ import type { MetaBulkMicroSnapshot } from "@/components/overview/overview-bulk-
 import type { ContentOptimizerSectionId } from "@/components/content-optimizer/content-optimizer-sections";
 import type { ReactNode } from "react";
 import { importStudioLoadSplashStep } from "@/components/keyword-research/bulk/bulk-compose-splash-visibility";
+import { buildRawImportCsvRowFromPaste } from "@/lib/bulk/blog-import-direct";
+import { notify } from "@/lib/app-notifications";
 
 
 export function BulkGeneratorOverviewTabContent({
@@ -61,10 +55,6 @@ export function BulkGeneratorOverviewTabContent({
   bulkGeneratorBand2Toolbar,
   optimizerSection,
   onOptimizerSectionChange,
-  focusKeyword,
-  onFocusKeywordChange,
-  titleOverride,
-  onTitleOverrideChange,
   pressReleaseComposeProps,
   verticalBenchmarkComposeProps,
 }: BulkGeneratorOverviewTabContentProps) {
@@ -150,11 +140,6 @@ export function BulkGeneratorOverviewTabContent({
     ctrl.toggleSelectPageRows,
   ]);
 
-  const sapInventoryRows = useMemo(
-    () => (site?.id ? getSitePrefetchOverviewRowsForSourceSync(site, "sap") : []),
-    [site],
-  );
-
   const prevEditorialScheduleKeyRef = useRef("");
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
@@ -203,34 +188,6 @@ export function BulkGeneratorOverviewTabContent({
       }
     }
   }, [ctrl.sitemapSource, bindings, bindings.wordPressSite?.id, bindings.setSiteConfigs, site, site?.id, site?.siteUrl]);
-
-  // Rewrite CSV destination paths when dock source (or SAP inventory) changes — not during URL enrich.
-  useEffect(() => {
-    const b = bindingsRef.current;
-    if (variant !== "csv" || b.csvEnrichingTitlesUrls || b.displayRows.length === 0) return;
-    const siteBase = b.connectedSite?.siteUrl ?? site?.siteUrl ?? null;
-    const changedPatches: Array<{ index: number; patch: Partial<CSVRow> }> = [];
-    b.displayRows.forEach((row, index) => {
-      const patch = bulkCsvRowPatchForSitemapSource(row, siteBase, ctrl.sitemapSource, {
-        site,
-        sapInventoryRows,
-      });
-      if (
-        row.destination_url !== patch.destination_url ||
-        row.sitemap_type !== patch.sitemap_type
-      ) {
-        changedPatches.push({ index, patch });
-      }
-    });
-    if (changedPatches.length === 0) return;
-    if (b.onBatchDisplayRowsChange) {
-      b.onBatchDisplayRowsChange(changedPatches);
-    } else {
-      changedPatches.forEach(({ index, patch }) => {
-        b.onDisplayRowChange(index, patch);
-      });
-    }
-  }, [variant, ctrl.sitemapSource, site, site?.id, site?.siteUrl, sapInventoryRows, sapInventoryRows.length]);
 
   useEffect(() => {
     if (
@@ -287,28 +244,22 @@ export function BulkGeneratorOverviewTabContent({
 
   const bulkWorkspaceBusy = workspaceBusy || bindings.isProcessing;
 
-  const runningBulkRow =
-    bindings.rows[bindings.currentRow] ?? bindings.displayRows[bindings.currentRow];
-  const bulkSplashStatus = useBulkSplashAiStatus({
-    active: bindings.isProcessing,
-    latestStep: bindings.processingStepLog.at(-1) ?? bindings.status ?? "",
-    articleTitle: runningBulkRow?.title || expandedPageTitle || activeRow?.title || undefined,
-    keyword: runningBulkRow?.keyword || undefined,
-    siteName: site?.name || undefined,
-  });
+  const bulkSplashStatus = useMemo(
+    () =>
+      defaultSplashStatusForStep(
+        bindings.processingStepLog.at(-1) ?? bindings.status ?? "",
+      ),
+    [bindings.processingStepLog, bindings.status],
+  );
 
-  const ideasSplashStatus = useBulkSplashAiStatus({
-    active: bindings.isGeneratingChecklist,
-    latestStep: bindings.checklistPhase || "Generating blog ideas",
-    articleTitle: bindings.generalIntent || undefined,
-    keyword: bindings.generalIntent || undefined,
-    siteName: site?.name || undefined,
-  });
+  const ideasSplashStatus = useMemo(
+    () =>
+      defaultSplashStatusForStep(
+        bindings.checklistPhase || "Generating blog ideas",
+      ),
+    [bindings.checklistPhase],
+  );
 
-  const importLoadBusy =
-    Boolean(bulkGeneratorDock.importParsing) ||
-    Boolean(bulkGeneratorDock.csvLoading) ||
-    Boolean(bulkGeneratorDock.csvEnrichingTitlesUrls);
   const hasImportFile = Boolean(
     bulkGeneratorDock.importedFileName || bulkGeneratorDock.csvFileName,
   );
@@ -318,27 +269,30 @@ export function BulkGeneratorOverviewTabContent({
     csvEnrichingTitlesUrls: Boolean(bulkGeneratorDock.csvEnrichingTitlesUrls),
     hasImportFile,
   });
-  const importSplashStatus = useBulkSplashAiStatus({
-    // Hold state stays literal "Waiting for approval" (no AI rewrite).
-    active: importLoadBusy,
-    latestStep: importSplashStep || "Waiting for approval",
-    articleTitle: bulkGeneratorDock.importedFileName || bulkGeneratorDock.csvFileName || undefined,
-    siteName: site?.name || undefined,
-  });
+  const importSplashStatus = useMemo(
+    () => defaultSplashStatusForStep(importSplashStep || "Creating posts"),
+    [importSplashStep],
+  );
 
   const canGenerateContent = useMemo(() => {
     if (bulkWorkspaceBusy) return false;
     if (studioEditorMode === "press-release") return false;
+    if (studioEditorMode === "creator") {
+      if (hasImportFile) return (bindings.displayRows.length ?? 0) > 0 || (bindings.rows.length ?? 0) > 0;
+      return bindings.hasGeneratedChecklist && (bindings.generatedRows.length ?? 0) > 0;
+    }
     if (variant === "csv") return (bindings.rows.length ?? 0) > 0;
     if (variant === "prompt") return bindings.hasGeneratedChecklist;
     return (bindings.displayRows.length ?? 0) > 0;
   }, [
     bulkWorkspaceBusy,
     studioEditorMode,
+    hasImportFile,
     variant,
     bindings.rows.length,
     bindings.hasGeneratedChecklist,
     bindings.displayRows.length,
+    bindings.generatedRows.length,
   ]);
 
   const activeRowPublishable =
@@ -357,7 +311,10 @@ export function BulkGeneratorOverviewTabContent({
     return newest ? { name: newest.fileName, content: newest.content, mimeType: newest.mimeType } : null;
   }, [activeRowIndex, bindings.filesByRow]);
 
-  const ideationMode = studioEditorMode === "prompt" || studioEditorMode === "vertical-benchmarks";
+  const verticalPeersSelected =
+    (verticalBenchmarkComposeProps?.selectedSiteIds.size ?? 0) > 0;
+
+  const ideationMode = studioEditorMode === "creator" && !hasImportFile;
 
   const bulkGeneratorStudioActions = useMemo((): BulkGeneratorStudioAction | undefined => {
     if (studioEditorMode === "press-release" && pressReleaseComposeProps) {
@@ -369,54 +326,160 @@ export function BulkGeneratorOverviewTabContent({
       };
     }
     if (studioEditorMode === "press-release") return undefined;
-    if (ideationMode && !bindings.hasGeneratedChecklist) {
-      const generating = Boolean(
-        bindings.isGeneratingChecklist || verticalBenchmarkComposeProps?.generating,
-      );
-      return {
-        stage: "ideas",
-        running: generating,
-        canRun:
-          !bulkWorkspaceBusy &&
-          !generating &&
-          (studioEditorMode === "vertical-benchmarks"
-            ? (verticalBenchmarkComposeProps?.blogCount ?? 0) >= 1
-            : bindings.numberOfBlogs >= 1),
-        onRun: () => {
-          if (studioEditorMode === "vertical-benchmarks") {
-            verticalBenchmarkComposeProps?.onGenerateIdeas();
-            return;
-          }
-          void bindings.handleGenerateChecklist();
-        },
-      };
+
+    const startImportPath = (overrideRows?: typeof bindings.generatedRows) => {
+      setShowingStudioModeScreen(false);
+      const firstUrl = ctrl.displayRows[0]?.url;
+      if (firstUrl && !ctrl.expandedPageUrl) {
+        ctrl.setExpandedPageUrl(firstUrl);
+      }
+      void bindings.handleStartProcessing(overrideRows);
+    };
+
+    // CSV / file import starts from the file pick. No green Generate / Generating button.
+    if (studioEditorMode === "creator" && hasImportFile) {
+      return undefined;
     }
+
+    if (
+      studioEditorMode === "creator" &&
+      !hasImportFile &&
+      !bindings.hasGeneratedChecklist &&
+      bindings.generalIntent.trim() &&
+      !verticalPeersSelected
+    ) {
+      const pasteBody = bindings.generalIntent.trim();
+      const paragraphCount = pasteBody.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length;
+      const looksLikeDraft =
+        pasteBody.length >= 400 || (paragraphCount >= 3 && pasteBody.length >= 200);
+      if (looksLikeDraft) {
+        return {
+          stage: "generate",
+          running: bulkWorkspaceBusy,
+          canRun: !bulkWorkspaceBusy,
+          onRun: () => {
+            try {
+              const featuredImageMode = bindings.featuredImagePerBlog
+                ? bindings.featuredImageType === "google-maps"
+                  ? "google-maps"
+                  : "y"
+                : "n";
+              const row = {
+                ...buildRawImportCsvRowFromPaste(
+                  pasteBody,
+                  {
+                    focusKeyword: "",
+                    titleOverride: "",
+                    featuredImageMode,
+                    entity: "",
+                  },
+                  bindings.bulkPostDestination ?? "wordpress",
+                ),
+                import_raw: false,
+              };
+              bindings.onLoadImportRows?.([row]);
+              startImportPath([row]);
+            } catch (err) {
+              notify.error(err instanceof Error ? err.message : "Paste content is empty");
+            }
+          },
+        };
+      }
+    }
+
+    // Idea gen: no green Ideas / Approve / Publish. Graphic starts ideas; blogs auto-run.
+    if (ideationMode) {
+      return undefined;
+    }
+
     if (activeRowPublishable && !bulkWorkspaceBusy) {
       return { stage: "publish", running: false, canRun: true, onRun: () => {} };
     }
+
     return {
-      stage: ideationMode ? "approve" : "generate",
+      stage: "generate",
       running: bulkWorkspaceBusy,
       canRun: canGenerateContent,
-      onRun: () => {
-        setShowingStudioModeScreen(false);
-        const firstUrl = ctrl.displayRows[0]?.url;
-        if (firstUrl && !ctrl.expandedPageUrl) {
-          ctrl.setExpandedPageUrl(firstUrl);
-        }
-        void bindings.handleStartProcessing();
-      },
+      onRun: () => startImportPath(),
     };
   }, [
     studioEditorMode,
     pressReleaseComposeProps,
     ideationMode,
+    hasImportFile,
     bindings,
     verticalBenchmarkComposeProps,
+    verticalPeersSelected,
     bulkWorkspaceBusy,
     activeRowPublishable,
     canGenerateContent,
     ctrl,
+  ]);
+
+  const ideaGenAutoBlogsKeyRef = useRef("");
+  useEffect(() => {
+    if (!ideationMode) return;
+    if (!bindings.hasGeneratedChecklist) return;
+    if (bindings.isGeneratingChecklist) return;
+    if (bulkWorkspaceBusy || bindings.isProcessing) return;
+    const ideas = bindings.generatedRows;
+    if (ideas.length === 0) return;
+    const key = ideas
+      .map((r) => `${r.keyword ?? ""}|${r.title ?? ""}|${r.target_slug ?? ""}`)
+      .join(";;");
+    if (!key || ideaGenAutoBlogsKeyRef.current === key) return;
+    ideaGenAutoBlogsKeyRef.current = key;
+    bindings.onLoadImportRows?.(ideas);
+    setShowingStudioModeScreen(false);
+    const firstUrl = ctrl.displayRows[0]?.url;
+    if (firstUrl && !ctrl.expandedPageUrl) {
+      ctrl.setExpandedPageUrl(firstUrl);
+    }
+    void bindings.handleStartProcessing(ideas);
+  }, [
+    ideationMode,
+    bindings.hasGeneratedChecklist,
+    bindings.isGeneratingChecklist,
+    bindings.generatedRows,
+    bindings,
+    bulkWorkspaceBusy,
+    ctrl,
+  ]);
+
+  const ideaGenAutoPublishedKeysRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!ideationMode) return;
+    if (bulkWorkspaceBusy || bindings.isProcessing) return;
+    if (bindings.bulkPostDestination === "local") return;
+    for (let i = 0; i < ctrl.displayRows.length; i++) {
+      const row = ctrl.displayRows[i];
+      if (!row) continue;
+      const hasContent = Boolean(
+        (row.postContentOptimized || row.postContent || "").trim(),
+      );
+      if (!hasContent) continue;
+      if (row.status === "uploading") continue;
+      if (row.postId != null && Number.isFinite(row.postId) && row.postId > 0) continue;
+      const rowFiles = bindings.filesByRow.get(i) ?? [];
+      const alreadyUploadedByPipeline = rowFiles.some(
+        (f) => f.status === "completed" && /wordpress|published/i.test(f.fileName),
+      );
+      if (alreadyUploadedByPipeline) continue;
+      const key = normalizePageUrlKey(row.url) || `idx:${i}`;
+      if (ideaGenAutoPublishedKeysRef.current.has(key)) continue;
+      ideaGenAutoPublishedKeysRef.current.add(key);
+      void Promise.resolve(ctrl.handleUpdateWordPressForRow(row, { rowIndex: i })).catch(() => {
+        ideaGenAutoPublishedKeysRef.current.delete(key);
+      });
+    }
+  }, [
+    ideationMode,
+    bulkWorkspaceBusy,
+    bindings.isProcessing,
+    bindings.bulkPostDestination,
+    bindings.filesByRow,
+    ctrl,
+    ctrl.displayRows,
   ]);
 
   const handleSelectStudioEditorMode = (nextMode: StudioEditorModeId) => {
@@ -441,10 +504,6 @@ export function BulkGeneratorOverviewTabContent({
       bulkGeneratorBand2Toolbar={bulkGeneratorBand2Toolbar}
       optimizerSection={optimizerSection}
       onOptimizerSectionChange={onOptimizerSectionChange}
-      focusKeyword={focusKeyword}
-      onFocusKeywordChange={onFocusKeywordChange}
-      titleOverride={titleOverride}
-      onTitleOverrideChange={onTitleOverrideChange}
       pressReleaseComposeProps={pressReleaseComposeProps}
       verticalBenchmarkComposeProps={verticalBenchmarkComposeProps}
       ctrl={ctrl}

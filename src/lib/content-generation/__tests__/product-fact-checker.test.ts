@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { promoteFactSourceMarkdownLinks } from "../fact-source-markdown-link";
 import {
   applyProductFactCheckEdits,
   assertProductFactCheckerModel,
@@ -11,21 +12,28 @@ import {
 
 describe("FACT_CHECKER_STEP_LABEL", () => {
   it("is Fact checker", () => {
-    expect(FACT_CHECKER_STEP_LABEL).toBe("Fact checker");
+    expect(FACT_CHECKER_STEP_LABEL).toBe("Facts, originality, and authority checker");
   });
 });
 
 describe("wrapAnchorInReplacement", () => {
-  it("wraps the anchor in an evidence link", () => {
+  it("rejects an empty anchor or sourceUrl", () => {
+    expect(() => wrapAnchorInReplacement("Sentence.", "", "")).toThrow(/non-empty/);
+    expect(() =>
+      wrapAnchorInReplacement("Sentence with Hunter Douglas.", "Hunter Douglas", ""),
+    ).toThrow(/non-empty/);
+  });
+
+  it("wraps the anchor in a markdown evidence link", () => {
     const out = wrapAnchorInReplacement(
       "PowerView is listed in the Hunter Douglas guide.",
       "Hunter Douglas guide",
       "https://www.hunterdouglas.com/powerview",
     );
-    expect(out).toContain(`href="https://www.hunterdouglas.com/powerview"`);
-    expect(out).toContain(`${FACT_SOURCE_ATTR}="1"`);
-    expect(out).toContain('rel="nofollow noopener noreferrer"');
-    expect(out).toContain(">Hunter Douglas guide</a>");
+    expect(out).toBe(
+      'PowerView is listed in the [Hunter Douglas guide](https://www.hunterdouglas.com/powerview "fact-source").',
+    );
+    expect(out).not.toContain("<a ");
   });
 });
 
@@ -101,10 +109,33 @@ describe("applyProductFactCheckEdits", () => {
       ],
       { clientHost: "blindmagic.com" },
     );
-    expect(out).toContain('href="https://www.hunterdouglas.com/operating-systems/powerview"');
-    expect(out).toContain(`${FACT_SOURCE_ATTR}="1"`);
-    expect(out).toContain(">Hunter Douglas</a>");
+    expect(out).toContain(
+      '[Hunter Douglas](https://www.hunterdouglas.com/operating-systems/powerview "fact-source")',
+    );
+    expect(out).not.toContain("<a ");
     expect(out).not.toContain("PowerView schedules shades from the app.</p>");
+  });
+
+  it("rejects an omit that would blank a table cell", () => {
+    const cell = "Usually sold in standard widths.";
+    const html = `<table><tr><td>Measurement</td><td>${cell}</td></tr></table>`;
+    expect(() =>
+      applyProductFactCheckEdits(
+        html,
+        [
+          {
+            quote: cell,
+            verdict: "omit",
+            replacement: "",
+            anchor: "",
+            sourceUrl: "",
+            sourceTitle: "",
+            qualification: "",
+          },
+        ],
+        { clientHost: "blindmagic.com" },
+      ),
+    ).toThrow(/blank a table cell/);
   });
 
   it("deletes an unsourced claim sentence", () => {
@@ -170,7 +201,7 @@ describe("applyProductFactCheckEdits", () => {
     );
     expect(out).not.toContain(sentence);
     expect(out.match(/Bay windows vary by/g)).toHaveLength(2);
-    expect(out).toContain(">manufacturer</a>");
+    expect(out).toContain('[manufacturer](https://www.hunterdouglas.com/bay "fact-source")');
   });
 
   it("rejects a quote missing from the article", () => {
@@ -194,6 +225,52 @@ describe("applyProductFactCheckEdits", () => {
   });
 });
 
+describe("validateProductFactEdit plain text", () => {
+  it("rejects HTML the model wrote into the replacement", () => {
+    expect(() =>
+      validateProductFactEdit(
+        {
+          quote: "Cellular shades reduce heat loss.",
+          verdict: "supported",
+          replacement:
+            "Cellular shades reduce heat loss; see the <a href=\"https://www.energy.gov/doc\" rel='nofollow'>Department of Energy</a>.",
+          anchor: "Department of Energy",
+          sourceUrl: "https://www.energy.gov/doc",
+          sourceTitle: "DOE",
+          qualification: "",
+        },
+        "blindmagic.com",
+      ),
+    ).toThrow(/plain text/);
+  });
+});
+
+describe("promoteFactSourceMarkdownLinks", () => {
+  it("turns a markdown citation into an evidence anchor at upload", () => {
+    const markdown = wrapAnchorInReplacement(
+      "See the Department of Energy explanation.",
+      "Department of Energy",
+      "https://www.energy.gov/documents/shades.pdf",
+    );
+    const html = promoteFactSourceMarkdownLinks(`<p>${markdown}</p>`);
+    expect(html).toContain(`${FACT_SOURCE_ATTR}="1"`);
+    expect(html).toContain('rel="nofollow noopener noreferrer"');
+    expect(html).toContain('href="https://www.energy.gov/documents/shades.pdf"');
+    expect(html).toContain(">Department of Energy</a>");
+    expect(html).not.toContain('"fact-source"');
+  });
+
+  it("strips broken empty fact-source leftovers", () => {
+    const html =
+      '<p>[]("fact-source")In Devon, Alberta winters demand insulation. []( "fact-source")Choose the material carefully.</p>';
+    const out = promoteFactSourceMarkdownLinks(html);
+    expect(out).toContain("In Devon, Alberta winters demand insulation.");
+    expect(out).toContain("Choose the material carefully.");
+    expect(out).not.toContain("fact-source");
+    expect(out).not.toContain("[](");
+  });
+});
+
 describe("assertProductFactCheckerModel", () => {
   it("rejects unhandledQuotes", () => {
     expect(() =>
@@ -211,6 +288,52 @@ describe("assertProductFactCheckerModel", () => {
 });
 
 describe("softFinishProductFactCheckEdits", () => {
+  it("applies improve edits without inserting an empty fact-source citation", () => {
+    const quote = "Window treatments help every Devon homeowner.";
+    const html = `<p>${quote}</p>`;
+    const out = softFinishProductFactCheckEdits(
+      html,
+      [
+        {
+          quote,
+          verdict: "improve",
+          replacement:
+            "In Devon, Alberta winters, honeycomb shades cut heat loss on north-facing glass.",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+      ],
+      "blindmagic.com",
+    );
+    expect(out).toContain("honeycomb shades cut heat loss");
+    expect(out).not.toContain("fact-source");
+    expect(out).not.toContain("[](");
+  });
+
+  it("keeps table cell text when the only edit would blank the cell", () => {
+    const cell = "Thermal lining adds a second fabric.";
+    const html = `<table><tr><td>Lining</td><td>${cell}</td></tr></table>`;
+    const out = softFinishProductFactCheckEdits(
+      html,
+      [
+        {
+          quote: cell,
+          verdict: "omit",
+          replacement: "",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+      ],
+      "blindmagic.com",
+    );
+    expect(out).toContain(cell);
+    expect(out).not.toContain("<td></td>");
+  });
+
   it("omits a partially_supported claim when qualification is missing from replacement", () => {
     const quote =
       "Steel measuring tapes provide the required accuracy when recording window dimensions.";
@@ -262,7 +385,9 @@ describe("softFinishProductFactCheckEdits", () => {
       ],
       "blindmagic.com",
     );
-    expect(out).toContain(">Hunter Douglas</a>");
+    expect(out).toContain(
+      '[Hunter Douglas](https://www.hunterdouglas.com/powerview "fact-source")',
+    );
     expect(out).not.toContain("500 hours");
     expect(out).toContain("Footer.");
   });

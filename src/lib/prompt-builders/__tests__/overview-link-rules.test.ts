@@ -208,7 +208,7 @@ describe("buildOverviewLinkRulesBlock", () => {
     expect(block).toContain('href="#exact-id"');
     expect(block).toContain("exactly ONE");
     expect(block).toContain("fits your SEO plan");
-    expect(block).toContain("Lead with what remaining sections cover");
+    expect(block).toContain("Lead with the decision the reader still has to make");
     expect(block).toContain("Do not answer the article question again");
     expect(block).not.toContain("inserted automatically");
   });
@@ -216,7 +216,8 @@ describe("buildOverviewLinkRulesBlock", () => {
   it("requires Real-World Example bullet when illustrative anchor is present", () => {
     const block = buildOverviewLinkRulesBlock({ hasIllustrativeAnchor: true });
     expect(block).toContain("Real-World Example");
-    expect(block).toContain("labeled real-world hypothetical");
+    expect(block).toContain("names the job, the constraint, and the recommendation");
+    expect(block).not.toMatch(/must state the article includes a labeled real-world hypothetical/);
   });
 });
 

@@ -9,9 +9,10 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 
-	/** @var list<string> Google search only (Organic Website Leads). */
+	/** @var list<string> Google search + Google Business Profile (split into separate tables on client). */
 	public const ORGANIC_SEO_SOURCES = array(
 		'google_organic',
+		'google_business',
 	);
 
 	/**
@@ -62,7 +63,8 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 			return self::resolve_in_process( $request );
 		}
 
-		return self::resolve_remote( $request );
+		$body = is_array( $context['body'] ?? null ) ? $context['body'] : array();
+		return self::resolve_remote( $request, $body );
 	}
 
 	private static function can_resolve_in_process(): bool {
@@ -137,12 +139,19 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 
 	/**
 	 * @param array<string,mixed> $request Report body.
+	 * @param array<string,mixed> $body    Original fetch-part body (optional fallback credentials).
 	 * @return array{status:string,payload:array<string,mixed>}
 	 */
-	private static function resolve_remote( array $request ): array {
+	private static function resolve_remote( array $request, array $body = array() ): array {
 		$url  = Neo_Pulse_App_Secrets::ndus_leads_report_url();
 		$user = Neo_Pulse_App_Secrets::ndus_leads_user();
 		$pass = Neo_Pulse_App_Secrets::ndus_leads_app_password();
+		if ( $user === '' && ! empty( $body['ndusLeadsUser'] ) ) {
+			$user = trim( (string) $body['ndusLeadsUser'] );
+		}
+		if ( $pass === '' && ! empty( $body['ndusLeadsAppPassword'] ) ) {
+			$pass = trim( (string) $body['ndusLeadsAppPassword'] );
+		}
 
 		if ( $url === '' || $user === '' || $pass === '' ) {
 			return array(

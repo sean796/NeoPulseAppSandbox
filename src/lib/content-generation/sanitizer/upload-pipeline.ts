@@ -1,5 +1,9 @@
 import { stripPlaceholderDomainLinks } from "@/lib/placeholder-link-domains";
 import { repairHarnessLinkLeaks } from "@/lib/content-generation/harness-link-leak-repair";
+import {
+  removeOrphanDuplicateHtmlFragments,
+  runDeterministicHarnessHtmlCleanup,
+} from "@/lib/content-generation/harness-html-quality-control";
 import { sanitizePlaceholders } from "@/lib/content-generation/sanitizer/placeholder-rules";
 import { removeFeatureLabelArtifacts } from "@/lib/content-generation/sanitizer/feature-label-rules";
 import { removeArticleTitleLabels } from "@/lib/content-generation/sanitizer/structure-rules";
@@ -9,6 +13,7 @@ import {
   fixMalformedLinks,
   fixOrphanedListItems,
   flattenListItemBlockWrappers,
+  deduplicateInternalLinksInHtml,
   removeInvalidInternalLinks,
   removeNonWikipediaExternalLinks,
   ensureNoLinkEndsInPeriod,
@@ -16,6 +21,7 @@ import {
   stampExternalLinksNofollow,
 } from "@/lib/content-generation/sanitizer/link-rules";
 import { forceConvertMarkdownLinks } from "@/lib/content-generation/sanitizer/markdown-rules";
+import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 import { enforceOneImagePerSection } from "@/lib/content-generation/sanitizer/structure-rules";
 
 /**
@@ -32,6 +38,9 @@ export function sanitizeContentForUpload(
 ): string {
     if (!content) return content;
   let sanitized = content;
+
+  // Fact checker writes markdown citations before upload. Promote them before external-link stripping.
+  sanitized = promoteFactSourceMarkdownLinks(sanitized);
 
   // Step 0: Strip example.com / reserved placeholder hrefs (defense in depth; preserves Wikipedia)
   sanitized = stripPlaceholderDomainLinks(sanitized);
@@ -61,6 +70,7 @@ export function sanitizeContentForUpload(
   
   // Step 1.48: Fix orphaned <li> elements (bare <li> without <ul>/<ol> wrapper, stray closers)
   sanitized = fixOrphanedListItems(sanitized);
+  sanitized = removeOrphanDuplicateHtmlFragments(sanitized);
   sanitized = flattenListItemBlockWrappers(sanitized);
 
   // Bulk: no colon/em-dash transforms - preserve HTML exactly
@@ -68,6 +78,7 @@ export function sanitizeContentForUpload(
   // Same-site media asset URLs (uploads / image / video) are kept via isMediaAssetUrl.
   const beforeInternalLen = sanitized.length;
   sanitized = removeInvalidInternalLinks(sanitized, wordPressPosts, connectedSiteUrl);
+  sanitized = deduplicateInternalLinksInHtml(sanitized);
   const afterInternalLen = sanitized.length;
   
   // Step 5: Remove external links (only connected site + entity Wikipedia + pre-validated DFS external links + preserved media)
@@ -93,6 +104,11 @@ export function sanitizeContentForUpload(
 
   // Step 11: Every remaining external link is nofollow (after link repair)
   sanitized = stampExternalLinksNofollow(sanitized, connectedSiteUrl);
-  
+
+  // Step 12: Final deterministic HTML hygiene pass (applies only when HTML blocks are present)
+  if (/<(?:p|h[1-6]|ul|ol|table|div)\b/i.test(sanitized)) {
+    sanitized = runDeterministicHarnessHtmlCleanup(sanitized);
+  }
+
   return sanitized;
 }

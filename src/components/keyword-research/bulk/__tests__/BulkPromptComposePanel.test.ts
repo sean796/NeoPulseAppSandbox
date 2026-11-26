@@ -4,12 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BulkPromptComposePanel } from "../BulkPromptComposePanel";
 
 describe("BulkPromptComposePanel Universal Layout", () => {
-  it("renders Prompt mode with universal 4-tier slot structure", () => {
+  it("renders Creator Studio list-style per-post idea builder and import fields", () => {
     const html = renderToStaticMarkup(
       createElement(BulkPromptComposePanel, {
-        studioMode: "prompt",
-        generalIntent: "Test topic",
+        studioMode: "creator",
+        generalIntent: "",
         onGeneralIntentChange: () => {},
+        ideaItems: ["Motorized shades for west-facing rooms", "", "Blackout bedroom guide"],
+        onIdeaItemsChange: () => {},
         numberOfBlogs: 3,
         onNumberOfBlogsChange: () => {},
         optionalPrompt: "Professional",
@@ -19,24 +21,36 @@ describe("BulkPromptComposePanel Universal Layout", () => {
       }),
     );
 
-    // Slot 1: Header
-
-    // Slot 2: Primary surface with universal min-height
-    expect(html).toMatch(/min-h-\[(5|7\.5)rem\]/);
-    expect(html).toContain("General intent / topic");
-
-    // Slot 3: Secondary grid
+    expect(html).toContain("Creator Studio");
+    expect(html).toContain("creatorStudioVisualBreathe");
+    expect(html).toContain("backdrop-blur-md");
+    expect(html).toContain("invisible");
+    expect(html).toContain("max-w-7xl");
+    expect(html).toContain("bg-zinc-900/70");
+    expect(html).toContain("Post ideas list");
+    expect(html).toContain("Post 1 idea or topic (optional)");
+    expect(html).toContain("Post 2 idea or topic (optional)");
+    expect(html).toContain("Post 3 idea or topic (optional)");
+    expect(html).toContain("Motorized shades for west-facing rooms");
+    expect(html).toContain("Blackout bedroom guide");
+    expect(html).toContain("Add idea");
+    expect(html).toContain("Remove post 1");
     expect(html).toContain("Articles in batch:");
     expect(html).toContain("Tone, audience, or angle");
-
-    // Single Generate / Approve / Publish action lives in the studio header, not the panel
-    expect(html).not.toContain("Approve");
+    expect(html).toContain("Template");
+    expect(html).toContain("Browse files");
+    expect(html).toContain("rounded-none bg-black");
+    expect(html).toContain(">CSV<");
+    expect(html).toContain(">DOCX<");
+    expect(html).toContain(">MD<");
+    expect(html).toContain(">HTML<");
+    expect(html).toContain(">TXT<");
   });
 
-  it("renders Import Studio with CSV and draft dropzone", () => {
+  it("renders Industry verticals as a square black toggle that stays inline (no modal)", () => {
     const html = renderToStaticMarkup(
       createElement(BulkPromptComposePanel, {
-        studioMode: "blog-import",
+        studioMode: "creator",
         generalIntent: "",
         onGeneralIntentChange: () => {},
         numberOfBlogs: 1,
@@ -45,19 +59,42 @@ describe("BulkPromptComposePanel Universal Layout", () => {
         onOptionalPromptChange: () => {},
         workspaceBusy: false,
         hasGeneratedChecklist: false,
+        verticalBenchmark: {
+          contentTypeFilter: "post",
+          onContentTypeFilterChange: () => {},
+          tagFilter: "",
+          onTagFilterChange: () => {},
+          tagFilterOptions: [],
+          rosterSites: [],
+          selectedSiteIds: new Set(),
+          clientTagLabelBySiteId: {},
+          onToggleSite: () => {},
+          onSelectAllChange: () => {},
+          blogCount: 1,
+          onBlogCountChange: () => {},
+          gridCsvContext: null,
+          gridCsvFileName: null,
+          gridCsvParsing: false,
+          onGridCsvFile: () => {},
+          onClearGridCsv: () => {},
+          generating: false,
+          workspaceBusy: false,
+          hasGeneratedChecklist: false,
+          canDownloadCsv: false,
+          onGenerateIdeas: () => {},
+          onApprove: () => {},
+          onDownloadCsv: () => {},
+        },
       }),
     );
-
-    // Slot 1: Header
-
-    // Slot 2: Primary surface with universal min-height
-    expect(html).toMatch(/min-h-\[(5|7\.5)rem\]/);
-    expect(html).toContain("Drop CSV, DOCX, MD, HTML, or TXT here or click to browse");
-
-    // Slot 3: Secondary grid with template download and draft fields
-    expect(html).toContain("Focus keyword (optional)");
-    expect(html).toContain("Title override (optional)");
-    expect(html).toContain("Download Template CSV");
+    expect(html).toContain("Industry verticals (0/0)");
+    expect(html).toContain("rounded-none bg-black");
+    expect(html).not.toContain("rounded-full bg-black");
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("Show industry verticals");
+    expect(html).toContain("Post 1 idea or topic (optional)");
+    expect(html).not.toContain("Remove post 1");
+    expect(html).not.toContain('role="dialog"');
   });
 
   it("renders Press Release mode with matching topic area and universal 4-tier slot structure", () => {
@@ -86,51 +123,55 @@ describe("BulkPromptComposePanel Universal Layout", () => {
       }),
     );
 
-    // Slot 1: Header
-
-    // Slot 2: Primary surface with universal min-height
     expect(html).toMatch(/min-h-\[(5|7\.5)rem\]/);
+    expect(html).toContain("max-w-5xl");
     expect(html).toContain("Press release topic, news angle");
-
-    // Slot 3: Secondary grid
     expect(html).toContain("Headline override (optional)");
-
-    // Generate lives in the studio header, not the panel
     expect(html).not.toContain("Generate PR");
   });
 
-  it("maintains consistent max-w-5xl and unified padding across all modes", () => {
-    const modes = ["prompt", "blog-import", "press-release"] as const;
+  it("keeps press-release on max-w-5xl and creator on max-w-7xl without decorative borders", () => {
+    const creator = renderToStaticMarkup(
+      createElement(BulkPromptComposePanel, {
+        studioMode: "creator",
+        generalIntent: "Test",
+        onGeneralIntentChange: () => {},
+        numberOfBlogs: 1,
+        onNumberOfBlogsChange: () => {},
+        optionalPrompt: "",
+        onOptionalPromptChange: () => {},
+        workspaceBusy: false,
+        hasGeneratedChecklist: false,
+      }),
+    );
+    expect(creator).toContain("max-w-7xl");
+    expect(creator).toContain("Add idea");
 
-    for (const mode of modes) {
-      const html = renderToStaticMarkup(
-        createElement(BulkPromptComposePanel, {
-          studioMode: mode,
-          generalIntent: "Test",
-          onGeneralIntentChange: () => {},
-          numberOfBlogs: 1,
-          onNumberOfBlogsChange: () => {},
-          optionalPrompt: "",
-          onOptionalPromptChange: () => {},
-          workspaceBusy: false,
-          hasGeneratedChecklist: false,
-          pressRelease: {
-            keyword: "PR topic",
-            onKeywordChange: () => {},
-            title: "",
-            onTitleChange: () => {},
-            isProcessing: false,
-            canRun: true,
-            onRun: () => {},
-            onClear: () => {},
-            resultMarkdown: null,
-          },
-        }),
-      );
-
-      expect(html).toContain("max-w-5xl");
-      expect(html).not.toContain("border-white/10");
-      expect(html).toMatch(/min-h-\[(5|7\.5)rem\]/);
-    }
+    const press = renderToStaticMarkup(
+      createElement(BulkPromptComposePanel, {
+        studioMode: "press-release",
+        generalIntent: "Test",
+        onGeneralIntentChange: () => {},
+        numberOfBlogs: 1,
+        onNumberOfBlogsChange: () => {},
+        optionalPrompt: "",
+        onOptionalPromptChange: () => {},
+        workspaceBusy: false,
+        hasGeneratedChecklist: false,
+        pressRelease: {
+          keyword: "PR topic",
+          onKeywordChange: () => {},
+          title: "",
+          onTitleChange: () => {},
+          isProcessing: false,
+          canRun: true,
+          onRun: () => {},
+          onClear: () => {},
+          resultMarkdown: null,
+        },
+      }),
+    );
+    expect(press).toContain("max-w-5xl");
+    expect(press).toMatch(/min-h-\[(5|7\.5)rem\]/);
   });
 });

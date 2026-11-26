@@ -143,7 +143,7 @@ describe("unified formatting prompt", () => {
     expect(AUTHENTICITY_CHECKLIST_RULE).toContain("UNIQUE DYNAMIC BODY H2s");
     expect(AUTHENTICITY_CHECKLIST_RULE).not.toContain("keyword jobs");
     expect(UNIFIED_COPY_FORMATTING_RULE).toContain("Title Case in headings and titles");
-    expect(UNIFIED_COPY_FORMATTING_RULE).toContain("Title Case does **not** apply to link anchor phrases");
+    expect(UNIFIED_COPY_FORMATTING_RULE).toContain("natural grammatical English in sentence case");
     expect(HARNESS_HEADING_TITLE_CASE_RULE).toContain("Title Case");
 
     const agent: AgentConfig = {

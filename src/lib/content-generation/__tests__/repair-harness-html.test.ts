@@ -62,4 +62,16 @@ describe("repairHarnessHtmlForUpload", () => {
     expect(out).not.toContain("/ style=");
     expect(out).not.toContain("].");
   });
+
+  it("drops a mid-word duplicate that is not wrapped in a paragraph", () => {
+    const html = [
+      "<p>Since 1992, Blind Magic has supplied builders, multi-family developments, and office towers at straightforward project pricing.</p>",
+      "<ul><li><strong>Product Selection</strong>: Review blinds.</li></ul>",
+      "ders, multi-family developments, and office towers at straightforward project pricing. We handle measurement.</p>",
+      "<p>Next section stays.</p>",
+    ].join("");
+    const out = repairHarnessHtmlForUpload(html);
+    expect(out).not.toContain("We handle measurement");
+    expect(out).toContain("Next section stays.");
+  });
 });

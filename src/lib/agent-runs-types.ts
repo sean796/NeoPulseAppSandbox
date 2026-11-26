@@ -50,7 +50,10 @@ export type AgentRunRecipeKey =
   | "money_page_internal_links"
   | "editorial_content_audit"
   | "fact_checker"
-  | "cannibalization_audit";
+  | "html_proof"
+  | "originality_authority"
+  | "cannibalization_audit"
+  | "nap_contact_link_check";
 
 export type AgentRunStepArtifact = {
   id: string;
@@ -160,6 +163,7 @@ export type AgentRunResult = {
   googleDriveFileName?: string;
   googleDriveFolderLabel?: string;
   googleDriveFolderWebViewLink?: string;
+  googleDriveSheetWebViewLink?: string;
   googleDriveTargetFolderId?: string;
   googleDriveFoldersCreated?: string[];
   googleDriveError?: string;

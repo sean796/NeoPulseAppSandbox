@@ -1,5 +1,5 @@
 /**
- * Content Optimizer + bulk upload: append a visible FAQ H2 + intro + Q&A table from schema entries.
+ * Content Optimizer + bulk upload: append a visible FAQ H2 + Q&A table from schema entries.
  * Stages on the grid / post HTML; WordPress write happens via Upload.
  */
 
@@ -7,7 +7,6 @@ import { stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
 import { isFaqStyleHeadingTitle } from "@/lib/content-generation/faq-heading-policy";
 import { repairFaqEntriesFromSchema, type FaqEntry } from "@/lib/faq-entries";
 import { plainTextFromH2InnerHtml } from "@/lib/overview/overview-blog-headers-extract";
-import { generateFaqIntroParagraph } from "@/lib/overview/overview-blog-faq-intro-agent";
 
 export const HARNESS_FAQ_ANCHOR_ID = "faq";
 export const FLO_FAQ_CLASS = "flo-faq";
@@ -146,27 +145,57 @@ function endAfterClosingDiv(html: string, from: number): number {
   return from;
 }
 
-/** Build visible FAQ section HTML from backend Q/A entries + intro (copy fields as-is into table cells). */
-export function buildFaqSectionHtml(entries: FaqEntry[], introParagraph: string): string {
-  const intro = (introParagraph ?? "").trim();
-  if (!intro) return "";
+function buildEmbeddedFaqPageJsonLd(
+  entries: Array<{ question: string; answer: string }>,
+): string {
+  if (!entries.length) return "";
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: entries.map((e) => ({
+      "@type": "Question",
+      name: e.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: e.answer,
+      },
+    })),
+  };
+  const json = JSON.stringify(schema).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  return `<script type="application/ld+json">${json}</script>`;
+}
 
-  const rows = repairFaqEntriesFromSchema(entries ?? [])
+/** Build visible FAQ section HTML from backend Q/A entries + optional intro (copy fields as-is into table cells). */
+export function buildFaqSectionHtml(
+  entries: FaqEntry[],
+  introParagraph: string,
+  opts?: { includeSchemaJsonLd?: boolean },
+): string {
+  const intro = (introParagraph ?? "").trim();
+
+  const cleaned = repairFaqEntriesFromSchema(entries ?? [])
     .map((e) => ({
       question: String(e.question ?? "").trim(),
       answer: String(e.answer ?? "").trim(),
     }))
-    .filter((e) => e.question.length > 0)
-    .map(
-      (e) =>
-        `<tr><td style="white-space:normal;overflow:visible;word-break:normal;vertical-align:top;">${escapeHtml(e.question)}</td><td style="white-space:normal;overflow:visible;word-break:normal;vertical-align:top;">${escapeHtml(e.answer)}</td></tr>`,
-    );
-  if (!rows.length) return "";
+    .filter((e) => e.question.length > 0 && e.answer.length > 0);
+  if (!cleaned.length) return "";
+
+  const items = cleaned.map(
+    (e) => `<h3>${escapeHtml(e.question)}</h3>\n<p>${escapeHtml(e.answer)}</p>`,
+  );
+
+  // Do NOT embed <script type="application/ld+json"> inside WordPress post_content by default:
+  // WP wpautop wraps <script> in <p><script>...</script></p> and WP shortcode/kses filters strip [...] arrays.
+  // FAQPage JSON-LD is written cleanly to the ACF `faq` field via bulk-post-fields-seo-bundle.ts.
+  const schemaScript =
+    opts?.includeSchemaJsonLd === true ? buildEmbeddedFaqPageJsonLd(cleaned) : "";
 
   const inner = [
     `<h2 id="${HARNESS_FAQ_ANCHOR_ID}">FAQ</h2>`,
-    `<p>${escapeHtml(intro)}</p>`,
-    `<table style="width:100%;table-layout:auto;"><thead><tr><th style="white-space:normal;">Question</th><th style="white-space:normal;">Answer</th></tr></thead><tbody>${rows.join("")}</tbody></table>`,
+    ...(intro ? [`<p>${escapeHtml(intro)}</p>`] : []),
+    ...items,
+    ...(schemaScript ? [schemaScript] : []),
   ].join("\n");
 
   return `<div class="${FLO_FAQ_CLASS}">\n${inner}\n</div>`;
@@ -227,7 +256,7 @@ export type AppendFaqResult = {
 
 /**
  * Strip existing FAQ section(s), then append a fresh FAQ table from schema entries.
- * Returns null when there is no body HTML, no intro, or no usable FAQ entries.
+ * Returns null when there is no body HTML or no usable FAQ entries.
  */
 export function appendFaqSectionToPostHtml(args: {
   sourceHtml: string;
@@ -239,11 +268,13 @@ export function appendFaqSectionToPostHtml(args: {
 
   const intro = (args.introParagraph ?? "").trim();
 
-  const faqSectionHtml = buildFaqSectionHtml(args.entries, intro);
-  if (!faqSectionHtml) return null;
-
   const body = stripTrailingFaqSection(source);
   if (!body.trim()) return null;
+
+  const faqSectionHtml = buildFaqSectionHtml(args.entries, intro, {
+    includeSchemaJsonLd: false,
+  });
+  if (!faqSectionHtml) return null;
 
   return {
     html: stitchHarnessSections([body, faqSectionHtml]),
@@ -252,13 +283,13 @@ export function appendFaqSectionToPostHtml(args: {
 }
 
 /**
- * OpenRouter intro + deterministic flo-faq table append for bulk / optimizer uploads.
- * Table cells are a direct copy of backend FAQ question/answer fields (no Q:/A: stripping).
+ * Deterministic flo-faq table append for bulk / optimizer uploads.
+ * No model call. Table cells are a direct copy of backend FAQ Q/A fields.
  */
 export async function appendVisibleFaqTableWithIntro(args: {
   sourceHtml: string;
   entries: FaqEntry[];
-  apiKey: string;
+  apiKey?: string;
   model?: string;
   focusKeyword?: string;
   pageTitle?: string;
@@ -270,20 +301,10 @@ export async function appendVisibleFaqTableWithIntro(args: {
     }))
     .filter((e) => e.question.length > 0);
   if (!usable.length) return null;
-  const apiKey = (args.apiKey ?? "").trim();
-  if (!apiKey) return null;
-
-  const introParagraph = await generateFaqIntroParagraph({
-    apiKey,
-    model: args.model,
-    focusKeyword: args.focusKeyword,
-    pageTitle: args.pageTitle,
-    entries: usable,
-  });
 
   return appendFaqSectionToPostHtml({
     sourceHtml: args.sourceHtml,
     entries: usable,
-    introParagraph,
+    introParagraph: "",
   });
 }

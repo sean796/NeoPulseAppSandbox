@@ -126,6 +126,8 @@ export async function generateOptimizedContent(
       );
 
   let markdownContent = '';
+  const savedFactClaims: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[] =
+    [];
 
   try {
   // CRITICAL: Only generate content if optimizeContent is explicitly enabled
@@ -210,6 +212,8 @@ export async function generateOptimizedContent(
         : undefined,
     };
 
+    const harnessSavedFactClaims: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[] =
+      [];
     markdownContent = await generateMarkdownContentHarnessed(
       blueprintResult,
       row,
@@ -239,8 +243,10 @@ export async function generateOptimizedContent(
         llmAuditAuthorityExternalPairs: context.llmAuditAuthorityExternalPairs,
         wordpressSite: site,
         linkTargetsPlan: context.linkTargetsPlan,
+        savedFactClaims: harnessSavedFactClaims,
       },
     );
+    savedFactClaims.push(...harnessSavedFactClaims);
 
     if (!markdownContent || markdownContent.trim().length === 0) {
       throw new Error('Content generation returned empty content');
@@ -416,6 +422,7 @@ export async function generateOptimizedContent(
     htmlContent,
     excerpt,
     ...(preservedMediaUrls.length > 0 ? { preservedMediaUrls } : {}),
+    savedFactClaims,
   };
   } finally {
     await metaPromise.catch(() => {});

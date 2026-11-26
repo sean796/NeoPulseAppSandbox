@@ -1,7 +1,7 @@
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { getCompetitorReportMaxOutputTokens } from "@/lib/competitor-research/competitor-report-openrouter-limits";
 import { getBlogModel } from "@/lib/optimization-settings-storage";
-import { BULK_WORDPRESS_POST_TITLE_RULE } from "@/lib/prompt-builders/title-rules";
+import { BULK_WORDPRESS_POST_TITLE_RULE, forceAllTitleCase } from "@/lib/prompt-builders/title-rules";
 import { buildKeywordPunctuationPromptBlock } from "@/lib/prompt-builders/keyword-canonical-punctuation";
 
 export type BulkPostTitleCandidates = {
@@ -120,7 +120,7 @@ JSON contract: respond with one object only. Double-quoted key wordpress_title. 
 
   const fromParsed = parsed?.wordpress_title;
   if (typeof fromParsed === "string" && fromParsed.trim()) {
-    return fromParsed.trim();
+    return forceAllTitleCase(fromParsed.trim());
   }
-  return parseTitleAgentJson(content);
+  return forceAllTitleCase(parseTitleAgentJson(content));
 }

@@ -33,17 +33,14 @@ export function BulkBlogGenerationTab({
     optimizerSection,
     handleOptimizerSectionChange,
     isPressRelease,
-    isVerticalBenchmark,
   } = useBulkStudioEditor(activeSection, onSectionChange);
 
   const vb = useVerticalBenchmarkController(openRouterApiKey ?? "");
+  /** Peers selected in the Industry Verticals modal (not a studio header mode). */
+  const isVerticalBenchmark = vb.selectedSiteIds.size > 0;
 
   const {
     importedFileName,
-    focusKeyword,
-    setFocusKeyword,
-    titleOverride,
-    setTitleOverride,
     isParsingImport,
     bulkBindings,
     pressReleaseBindings,
@@ -131,10 +128,6 @@ export function BulkBlogGenerationTab({
             bulkGeneratorBand2Toolbar={bulkGeneratorBand2Toolbar}
             optimizerSection={optimizerSection}
             onOptimizerSectionChange={handleOptimizerSectionChange}
-            focusKeyword={focusKeyword}
-            onFocusKeywordChange={setFocusKeyword}
-            titleOverride={titleOverride}
-            onTitleOverrideChange={setTitleOverride}
             pressReleaseComposeProps={pressReleaseComposeProps}
             verticalBenchmarkComposeProps={verticalBenchmarkComposeProps}
           />
@@ -142,7 +135,7 @@ export function BulkBlogGenerationTab({
 
         <div className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden>
           <BulkAutoGeneratePanel
-            forcedInputMode={studioEditorMode === "blog-import" ? "blog-import" : "prompt"}
+            forcedInputMode="prompt"
             apiKey={effectiveDataForSeoApiKey}
             openRouterApiKey={openRouterApiKey}
             selectedModel={selectedModel}

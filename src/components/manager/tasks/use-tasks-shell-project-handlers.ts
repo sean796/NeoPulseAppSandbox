@@ -10,6 +10,7 @@ import {
   updateTaskProject,
 } from "@/lib/tasks-api";
 import { automationUsesTriggerUi } from "@/lib/task-automation-ui";
+import { cancelAgentRunsForTask } from "@/lib/agent-runs/cancel-agent-runs-for-task";
 import { isAutomationProject } from "@/lib/task-automation-templates";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
 import { defaultTaskTriggerConfig } from "@/lib/task-trigger-types";
@@ -105,6 +106,12 @@ export function useTasksShellProjectHandlers({
   const handleDeleteProject = useCallback(
     async (projectId: number) => {
       if (!teamId) return;
+      const taskIds = new Set<number>();
+      for (const task of projectBundles[projectId]?.tasks ?? []) taskIds.add(task.id);
+      for (const task of tasks) {
+        if (task.projectId === projectId) taskIds.add(task.id);
+      }
+      await Promise.all([...taskIds].map((id) => cancelAgentRunsForTask(teamId, id)));
       const result = await deleteTaskProject(teamId, projectId);
       if (result.ok) {
         setTaskProjects((prev) => prev.filter((p) => p.id !== projectId));

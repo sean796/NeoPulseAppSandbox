@@ -236,24 +236,15 @@ export function serializeOrganicClientReportMarkdown(content: OrganicClientRepor
     blocks.push("");
   }
 
-  if (showSeoLeadsSection) {
-    blocks.push("## Organic Website Leads", "");
-    if (seoLeadsLoadError) {
+  if (showSeoLeadsSection || showGmbLeadsSection) {
+    const combinedLeadsRows = [...seoLeadsDeckRows, ...gmbLeadsDeckRows];
+    blocks.push("## Leads", "");
+    if (seoLeadsLoadError && combinedLeadsRows.length === 0) {
       blocks.push(seoLeadsLoadError, "");
     }
-    if (seoLeadsDeckRows.length > 0) {
-      blocks.push(metricRowsMarkdown(seoLeadsDeckRows, showCompare, comparePeriodLabel, primaryPeriodLabel), "");
-    }
-  }
-
-  if (showGmbLeadsSection) {
-    blocks.push("## Google My Business Leads", "");
-    if (gmbLeadsLoadError) {
-      blocks.push(gmbLeadsLoadError, "");
-    }
-    if (!gmbLeadsLoadError && gmbLeadsDeckRows.length > 0) {
+    if (combinedLeadsRows.length > 0) {
       blocks.push(
-        metricRowsMarkdown(gmbLeadsDeckRows, showCompare, comparePeriodLabel, primaryPeriodLabel),
+        metricRowsMarkdown(combinedLeadsRows, showCompare, comparePeriodLabel, primaryPeriodLabel),
         "",
       );
     }

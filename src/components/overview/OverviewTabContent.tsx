@@ -11,7 +11,6 @@ import { useOverviewTabController } from "@/hooks/overview/use-overview-tab-cont
 import { useOverviewTabShellDerived } from "@/hooks/overview/use-overview-tab-shell-derived";
 import { usePulseAssistOverviewBridge } from "@/hooks/use-pulse-assist-overview-bridge";
 import { consumeOverviewOptimizedUpload } from "@/lib/overview/overview-content-opt-html-store";
-import { resolveStudioDrawerElementorHeaders } from "@/lib/overview/overview-studio-drawer-section-headers";
 import { setStudioDocRevisionsViewBridge } from "@/lib/overview/studio-doc-revisions-view-bridge";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
 export type StudioCenterView = "document" | "revisions";
@@ -152,86 +151,10 @@ export function OverviewTabContent(props: OverviewTabContentProps) {
     setStudioCenterView("document");
   }, [activeRow?.url]);
 
-  const isStudioDataReady = useMemo(() => {
-    if (props.studioRowSource === "bulk-generator") return true;
-    if (!ctrl.site?.id) return true;
-    if (ctrl.displayRows.length === 0) return false;
-    if (!activeRow) return false;
-    if (activeRow.status === "scraping") return false;
-    const hasTitle = Boolean(
-      (
-        activeRow.title ||
-        activeRow.pageHeading ||
-        ctrl.wpTitlesByUrl[activeRow.url] ||
-        ""
-      ).trim(),
-    );
-    if (!hasTitle) return false;
-    const headerCount = resolveStudioDrawerElementorHeaders(
-      activeRow,
-      ctrl.site,
-      ctrl.sitemapSource,
-    ).length;
-    const rawBody = (
-      activeRow.postContentOptimized ||
-      activeRow.postContent ||
-      ""
-    ).trim();
-    const hasBody = rawBody.length > 0 && rawBody !== "<p></p>";
-    return headerCount > 0 || hasBody;
-  }, [
-    props.studioRowSource,
-    ctrl.site,
-    ctrl.displayRows.length,
-    ctrl.wpTitlesByUrl,
-    ctrl.sitemapSource,
-    activeRow,
-  ]);
-
-  const [splashDismissedForSiteId, setSplashDismissedForSiteId] = useState<string | null>(
-    null,
-  );
-  const [minSplashElapsed, setMinSplashElapsed] = useState(false);
-
-  useEffect(() => {
-    setMinSplashElapsed(false);
-    const minTimer = window.setTimeout(() => {
-      setMinSplashElapsed(true);
-    }, 650);
-    return () => {
-      window.clearTimeout(minTimer);
-    };
-  }, [ctrl.site?.id]);
-
-  useEffect(() => {
-    if (ctrl.overviewSitemapLoadBusy && ctrl.site?.id) {
-      setSplashDismissedForSiteId(null);
-      return;
-    }
-    if (!minSplashElapsed || !ctrl.site?.id) return;
-    if (isStudioDataReady || !ctrl.overviewSitemapLoadBusy) {
-      setSplashDismissedForSiteId(ctrl.site.id);
-    }
-  }, [
-    isStudioDataReady,
-    minSplashElapsed,
-    ctrl.site?.id,
-    ctrl.overviewSitemapLoadBusy,
-  ]);
-
-  // Splash only for list refresh / first empty load. Never cover the open post.
   const splashVisible =
     props.studioRowSource !== "bulk-generator" &&
     Boolean(ctrl.site?.id) &&
-    (ctrl.overviewSitemapLoadBusy ||
-      (splashDismissedForSiteId !== ctrl.site?.id &&
-        ctrl.displayRows.length === 0 &&
-        !activeRow));
-
-  const splashStatusText = ctrl.overviewSitemapLoadBusy
-    ? "Refreshing post list"
-    : "Loading post list";
-  const splashStatusVisual = "writing" as const;
+    ctrl.overviewSitemapLoadBusy;
 
   const selectDocUrl = (url: string) => {
     if (normalizePageUrlKey(ctrl.expandedPageUrl ?? "") === normalizePageUrlKey(url)) {
@@ -243,8 +166,8 @@ export function OverviewTabContent(props: OverviewTabContentProps) {
   return (
     <OverviewStudioTabShell
       splashVisible={splashVisible}
-      splashStatusText={splashStatusText}
-      splashStatusVisual={splashStatusVisual}
+      splashStatusText="Refreshing post list"
+      splashStatusVisual="writing"
       dock={{
         ctrl,
         activeUrl: activeRow?.url ?? ctrl.expandedPageUrl,

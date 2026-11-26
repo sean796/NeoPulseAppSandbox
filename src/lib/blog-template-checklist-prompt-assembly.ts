@@ -24,7 +24,7 @@ export function buildBlogTemplateChecklistPromptAssembly(args: {
   options: BlogTemplateChecklistGenerateOptions;
 }): { systemPrompt: string; userPrompt: string } {
   const { title, selectedKeywords, resolvedH2Sections, isServiceArea, isCompetitorComparison, competitorComparisonRow, useImportedH2Outline, importedH2Outline, context, options } = args;
-  const { primaryKeywordProper, selectedKeywordsProper, keywordDensityChecklistItemLine, checklistKeywordSpreadRules, checklistExactPrimaryStructureLine, checklistLinksKeywordBlock, keywordSection, h2Section, semrushParts, paaSection, entityName, entityWikiUrl, researchLinksSection, userPromptSection, prefilledRowContractSection, competitorComparisonProseSection, entityContext, targetSiteContext, wordPressPostsContext, currentPageContext, llmAuditSummarySection, firstPartyAuthoritySection, dfsArticleAuditSection, serpDataContext, semrushKeywordsContextBlock, semrushScatterContextBlock, importedLinksSection, modifierLinksSection, llmAuditAuthorityLinksSection, llmAuditAuthorityLinksPolicy, paaQuestions } = context;
+  const { primaryKeywordProper, selectedKeywordsProper, keywordDensityChecklistItemLine, checklistKeywordSpreadRules, checklistExactPrimaryStructureLine, checklistLinksKeywordBlock, keywordSection, h2Section, semrushParts, paaSection, entityName, entityWikiUrl, researchLinksSection, promptWatchSection, userPromptSection, prefilledRowContractSection, competitorComparisonProseSection, entityContext, targetSiteContext, wordPressPostsContext, currentPageContext, llmAuditSummarySection, firstPartyAuthoritySection, dfsArticleAuditSection, serpDataContext, semrushKeywordsContextBlock, semrushScatterContextBlock, importedLinksSection, modifierLinksSection, llmAuditAuthorityLinksSection, llmAuditAuthorityLinksPolicy, paaQuestions } = context;
   const blogChecklistCountLabel = useImportedH2Outline
     ? String(importedH2Outline.length)
     : "5-6";
@@ -51,7 +51,7 @@ export function buildBlogTemplateChecklistPromptAssembly(args: {
    - [STRUCTURE]: Unmarked H2s: 1-2 paragraphs. Marked H2s ([LIST]/[TABLE]/[DECISION]/[TRADEOFF]/[NUMBERS]/[ILLUSTRATIVE]/[RECOMMENDATION]): 2-3 paragraphs plus the required table or list (each paragraph **moderately short**: **~2–3 sentences**; split long blocks). If more content is needed, use H3 subheadings: "[STRUCTURE]: Include at most 2 H3 subheadings with 1-2 short paragraphs under each covering [specific subtopics]"
    - **DEPTH**: Main topics = H2 agents when essential. H3 = only for minor subtopics under an H2. **MAX 2 H3s** per H2.
    - **[ARTICLE LENGTH]**: Entire published article MUST NOT exceed ${ARTICLE_MAX_WORDS} words.
-   - Mix content types: Include [TABLE] or [LIST] where appropriate for variety. For lists, suggest both bulleted lists (unordered) and numbered lists (ordered) depending on the content type - use numbered lists for step-by-step processes, rankings, or sequences, and bulleted lists for features, benefits, or general items. Block quotes: MAXIMUM 1-2 per entire blueprint — use [BLOCKQUOTE] for the one [ILLUSTRATIVE] hypothetical worked example (priority) or entity facts when no illustrative section. Put [DECISION] on exactly one item, [TRADEOFF] on exactly one item, [ILLUSTRATIVE] on exactly one item (must include [BLOCKQUOTE] for the hypothetical), and [RECOMMENDATION] on exactly one item. Prefer a decision-criteria table over a second catalog table.
+   - Mix content types: follow TABLE USAGE for [TABLE] (comparison, buying, and pricing articles include one useful table; how-to, troubleshooting, and plain informational articles may include zero). For lists, suggest both bulleted lists (unordered) and numbered lists (ordered) depending on the content type - use numbered lists for step-by-step processes, rankings, or sequences, and bulleted lists for features, benefits, or general items. Block quotes: MAXIMUM 1-2 per entire blueprint — use [BLOCKQUOTE] for the one [ILLUSTRATIVE] hypothetical worked example (priority) or entity facts when no illustrative section. Put [DECISION] on exactly one item, [TRADEOFF] on exactly one item, [ILLUSTRATIVE] on exactly one item (must include [BLOCKQUOTE] for the hypothetical), and [RECOMMENDATION] on exactly one item. Prefer a decision-criteria table over a second catalog table.
    - ${semrushParts.hasSemrushExactMode
       ? `**[LINK] + [EXTERNAL_SEMRUSH]**: MANDATORY for EVERY section. **${LINK_FEATURE_PLACEHOLDER}**. **[EXTERNAL_SEMRUSH]**: at least 1 outbound citation per section - exact href from SEMRUSH APPROVED EXTERNAL URLs and exact anchor from SEMRUSH APPROVED ANCHOR PHRASES in the system prompt. Spread citations across many sections (majority of H2 items); rotate different Semrush URLs.`
       : `**[LINK]**: MANDATORY for EVERY section. **${LINK_FEATURE_PLACEHOLDER}**. ${INTERNAL_LINK_INTENT_ROUTING_RULE} Never end a sentence with a keyword or <a>. Never service-area URLs.`}
@@ -75,7 +75,7 @@ ${FORBIDDEN_H2_PLACEHOLDER_PROMPT_LINE}
 
 --- Blog Title ---
 ${title}
-${importedLinksSection}${modifierLinksSection}${llmAuditAuthorityLinksSection}${llmAuditAuthorityLinksPolicy}${targetSiteContext}${wordPressPostsContext}${currentPageContext}${h2Section}${paaSection}${researchLinksSection}${userPromptSection}${prefilledRowContractSection}${competitorComparisonProseSection}${entityContext}${llmAuditSummarySection}${firstPartyAuthoritySection}${dfsArticleAuditSection}${serpDataContext}${semrushKeywordsContextBlock}${semrushScatterContextBlock}${semrushParts.semrushExactBlock}
+${importedLinksSection}${modifierLinksSection}${llmAuditAuthorityLinksSection}${llmAuditAuthorityLinksPolicy}${targetSiteContext}${wordPressPostsContext}${currentPageContext}${h2Section}${paaSection}${researchLinksSection}${promptWatchSection}${userPromptSection}${prefilledRowContractSection}${competitorComparisonProseSection}${entityContext}${llmAuditSummarySection}${firstPartyAuthoritySection}${dfsArticleAuditSection}${serpDataContext}${semrushKeywordsContextBlock}${semrushScatterContextBlock}${semrushParts.semrushExactBlock}
 
 ${buildArticleLengthChecklistBlock(isServiceArea)}
 
@@ -90,14 +90,14 @@ ${checklistCountInstruction} Each item must include:
 - Each checklist item becomes **exactly one H2** written in a **separate harness pass**. State: "Output is ONLY this H2 block (~${Math.floor(ARTICLE_MAX_WORDS / 6)} words)." **Never** instruct writing other H2 sections in the same pass.
 - **FORBIDDEN checklist phrasing**: Never write "Create an agent", "Create a first section agent", "Create an H2 section agent", or similar meta-instructions. The H2 title is always the first words on the line.
 - **No duplicate H2 titles** and **no duplicate topics** (merge overlapping service/location sections into one H2).
-- Entire article: **at most 2** [TABLE] items across all checklist lines—not every section gets a table.
+- Entire article: at most 2 [TABLE] items. Not every section gets a table. Zero tables is correct when TABLE USAGE says this article type does not need one.
 
 **Structure** (SEO HIERARCHY MANDATORY):
 - H2 = main section titles ONLY. H3 = subsections under H2. H4 = sub-subsections. NEVER use H3 for a main section.
 ${checklistExactPrimaryStructureLine}
 - **[PARAGRAPH LENGTH]**: Every checklist item should require **moderately short** paragraphs (**~2–3 sentences** typical); **avoid long** single paragraphs; **avoid** all-one-sentence choppiness unless a line truly needs emphasis.
 - H2 sections: unmarked 1-2 paragraphs; marked ([LIST]/[TABLE]/[DECISION]/[TRADEOFF]/[NUMBERS]) 2-3 paragraphs plus the required table or list. If more needed: "[STRUCTURE]: Include at most 2 H3 subheadings with 1-2 short paragraphs under each covering [specific subtopics]"
-- Mix content: Include [TABLE] or [LIST] where appropriate—but **entire article: max 2 [TABLE] items total**. For lists, suggest bulleted or numbered lists depending on content type
+- Mix content: follow TABLE USAGE for tables (max 2 [TABLE] items, and zero is allowed). For lists, suggest bulleted or numbered lists depending on content type
 - Block quotes: You can creatively present entity facts using [BLOCKQUOTE]: [entity fact description] - use these sparingly, MAXIMUM 1-2 block quotes per entire blueprint, only where entity facts would add value and visual interest
 
 **Links**:

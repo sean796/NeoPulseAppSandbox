@@ -12,6 +12,8 @@ import type {
   KeywordAnalysisOptions,
 } from './keyword-types';
 import { hasCsvFilledWikipediaUrl } from './bulk/prefilled-bulk-row-contract';
+import { parseSeoContentBriefFromRow } from './bulk/serp-research-brief-artifact';
+import { buildBlogImportKeywordResearchStub } from './bulk/blog-import-parse';
 import type { BulkProcessingOptions } from './bulk/bulk-auto-generate-types';
 import type { CSVRow } from './bulk/bulk-csv-parser';
 import type { WikipediaChunk } from './wikipedia/types';
@@ -173,6 +175,33 @@ export async function generateRowOutputs(
     const csvKeyword = row.keyword?.trim();
     if (!csvKeyword) {
       throw new Error('CSV row missing keyword');
+    }
+
+    const cachedBrief = parseSeoContentBriefFromRow(row);
+    const hasMatchingCachedBrief = Boolean(
+      cachedBrief &&
+        cachedBrief.focusKeyword.trim().toLowerCase() === csvKeyword.toLowerCase(),
+    );
+    if (hasMatchingCachedBrief) {
+      options.onProgress?.(rowIndex, 0, 'Using cached SERP brief (skipping DataForSEO)...');
+      logBulkRunStep('skipping DataForSEO (cached row SERP brief matched)', {
+        keyword: csvKeyword,
+      });
+      await runWikipediaLookup();
+      const stub = buildBlogImportKeywordResearchStub(row);
+      const research: KeywordAnalysisComplete = {
+        result: {
+          primaryKeyword: csvKeyword,
+          keywordData: { ...stub.keywordData, keyword: csvKeyword },
+          semanticKeywords: [],
+          searchIntent: stub.keywordData.intent || 'informational',
+          entity: row.entity || undefined,
+        },
+        aiAnalysis: stub.aiAnalysis,
+        keywordsVolumeData: [],
+        paaRawResponse: null,
+      };
+      return { files: generatedFiles, research };
     }
 
     options.onProgress?.(rowIndex, 0, 'Running keyword research...');

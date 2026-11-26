@@ -8,6 +8,7 @@ import type { OptimizationFileManager } from "@/lib/optimization-file-manager";
 import { handleFeaturedImage } from "./featured-image-handler";
 import { uploadToWordPress } from "./wordpress-uploader";
 import { updateWordPressPost } from "@/lib/wordpress-api";
+import { runHarnessHtmlQualityControl } from "./harness-html-quality-control";
 import { generateExtraTextForPage, generateExtraImageForPage } from "./page-extra-content-generator";
 import { EXTRA_TEXT_HARNESS_TOTAL_SECTIONS } from "./page-extra-content-generator-prompts";
 import { hasExtraTextField, hasExtraImageField, type AIDrivenACFContext } from "./ai-driven-post-fields-reader";
@@ -118,13 +119,18 @@ export async function uploadContentToWordPressWithExtras(args: ContentUploadWpAn
         (context.resolved?.subtype === "page" ? "pages" : "posts");
       const postStatus = (context.existingPost?.status as string | undefined)?.trim() || "publish";
       const originalSlug = context.existingPost?.slug || context.resolved?.slug;
+      const proofedHtml = await runHarnessHtmlQualityControl({
+        html: strippedHtml,
+        apiKey: context.apiKey,
+        siteId: site.id ?? null,
+      });
       const wpResult = await updateWordPressPost(
         site.siteUrl,
         site.username,
         site.appPassword,
         postIdNum,
         cleanedExistingTitle,
-        strippedHtml,
+        proofedHtml,
         undefined,
         postStatus as "draft" | "publish",
         (context.existingPost?.post_type as string | undefined) || "post",

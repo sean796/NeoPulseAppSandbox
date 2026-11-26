@@ -14,6 +14,18 @@ const COMMON_ANCHOR_WORDS = new Set([
   "chargers",
   "charger",
   "repair",
+  "repairs",
+  "replacement",
+  "replacements",
+  "slat",
+  "slats",
+  "vane",
+  "vanes",
+  "track",
+  "tracks",
+  "carrier",
+  "carriers",
+  "list",
   "blinds",
   "shades",
   "window",
@@ -83,12 +95,13 @@ const MULTI_WORD_BRANDS: string[][] = [
   ["blind", "magic"],
 ];
 
-export const INTERNAL_LINK_ANCHOR_CASE_RULE = `**INTERNAL LINK ANCHOR CASE (NON-NEGOTIABLE)**:
-- Link anchor text ([[LINK:...|anchor]], same-site <a> tags, Overview # scroll links) uses **sentence case**.
-- Capitalize **only** proper nouns, registered product lines, and brand names (e.g. Hunter Douglas, PowerView, Blind Magic).
-- Generic descriptive words stay lowercase: rechargeable battery wands, solar chargers, operating systems — NOT Rechargeable Battery Wands, Solar Chargers.
-- Title Case applies to H2/H3 headings, post titles, and WRITING KEYWORD mentions — **not** to link anchor phrases.
-- When LINK TARGETS PLAN lists suggestedAnchor, use that casing exactly.`;
+export const INTERNAL_LINK_ANCHOR_CASE_RULE = `**INTERNAL LINK ANCHOR CASE & GRAMMAR (NON-NEGOTIABLE)**:
+- Link anchor text ([[LINK:...|anchor]], same-site <a> tags, Overview # scroll links) MUST use **natural English grammar and sentence case**.
+- Capitalize **only** proper nouns, registered product lines, and brand names (e.g. Hunter Douglas, PowerView).
+- Generic descriptive words stay lowercase: vertical blind replacement slats, rechargeable battery wands, solar chargers, service and parts price list — NEVER Vertical Blinds Replacement Slats or Rechargeable Battery Wands mid-sentence.
+- **Descriptive 2-4 word anchors**: Every link anchor MUST be a descriptive 2-4 word phrase matching the destination page's actual topic (NEVER link a single generic word like "window", "service", "repair", "cellular", or a bare city name alone).
+- **Grammar beats raw page titles/keywords**: Add articles and prepositions so the link reads naturally inside the sentence (e.g. "blind repairs in Denver" — NEVER "blinds repairs Denver"; "the service and parts price list" — NEVER "checking service and parts price list").
+- Title Case applies ONLY to H2/H3 headings and post titles — NEVER to mid-sentence prose, keywords, or link anchors.`;
 
 /** Minimum [[LINK]] placeholders required in each body H2 section (Overview/FAQ excluded). */
 export const MIN_INTERNAL_LINKS_PER_BODY_H2 = 2;

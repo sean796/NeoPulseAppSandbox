@@ -15,13 +15,13 @@ import {
   stripLeadingOverviewSection,
   stripLeadingAnswerSection,
 } from "@/lib/overview/overview-blog-overview-prepend";
+import { keepFirstAnswerParagraph } from "@/lib/overview/overview-harness-html-sections";
 import { completeOverviewScrollLinks } from "@/lib/prompt-builders/overview-link-rules";
 import {
   expandOverviewScrollLinkPlaceholders,
   expandOverviewScrollLinkPlaceholdersInMarkdown,
 } from "@/lib/prompt-builders/overview-link-rules";
 import {
-  ensureHarnessListItemBoldLabels,
   ensureOverviewBulletBoldLabels,
 } from "@/lib/overview/overview-bullet-bold-labels";
 import { runHarnessHtmlQualityControl } from "@/lib/content-generation/harness-html-quality-control";
@@ -40,8 +40,12 @@ import {
   applyLinkTargetsPlanToHtml,
   applyLinkTargetsPlanToHtmlDeterministic,
 } from "@/lib/content-generation/ensure-links-per-section";
-import { runProductFactChecker } from "@/lib/content-generation/product-fact-checker";
-
+import {
+  collectMaterialClaimsFromArticleHtml,
+  runProductFactChecker,
+} from "@/lib/content-generation/product-fact-checker";
+import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
+import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 export type HarnessUploadPrepWordPressPost = {
   id: number;
   slug: string;
@@ -52,6 +56,20 @@ export type HarnessUploadPrepWordPressPost = {
   collection?: string;
   postType?: string;
 };
+
+/** Add scope="col" to thead th cells that lack a scope attribute. */
+export function ensureTheadThScopeCol(html: string): string {
+  return (html ?? "").replace(/<thead\b[^>]*>[\s\S]*?<\/thead>/gi, (theadBlock) =>
+    theadBlock.replace(/<th(\s[^>]*)?>/gi, (full, attrs: string | undefined) => {
+      const attrText = attrs ?? "";
+      if (/\bscope\s*=/i.test(attrText)) return full;
+      if (attrText.trim()) {
+        return `<th scope="col"${attrText.startsWith(" ") ? attrText : ` ${attrText}`}>`;
+      }
+      return '<th scope="col">';
+    }),
+  );
+}
 
 export type PrepareHarnessContentForUploadArgs = {
   markdownContent: string;
@@ -74,6 +92,8 @@ export type PrepareHarnessContentForUploadArgs = {
   site?: WordPressSite | null;
   /** Skip when optimize runs the checker after FAQ. */
   skipProductFactCheck?: boolean;
+  /** Quotes saved while harness sections were written. */
+  savedClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
   onProgress?: (message: string) => void;
 };
 
@@ -98,9 +118,6 @@ export async function prepareHarnessContentForUpload(
     signal,
     linkTargetsPlan,
     onePassOptimize = false,
-    site,
-    skipProductFactCheck = false,
-    onProgress,
   } = args;
   const linkCatalog = wordPressPosts ?? postsForInternalLinks;
 
@@ -200,32 +217,90 @@ export async function prepareHarnessContentForUpload(
   }
 
   htmlContent = repairHarnessHtmlForUpload(htmlContent, linkLeakOpts);
-  if (isGeneratedContentHtml(htmlContent)) {
-    htmlContent = ensureHarnessListItemBoldLabels(htmlContent);
-    htmlContent = await runHarnessHtmlQualityControl({
-      html: htmlContent,
-      apiKey,
-      model,
-      signal,
-    });
-  }
-  htmlContent = repairHarnessHtmlForUpload(htmlContent, linkLeakOpts);
+  return applyProductFactCheckResearchAndHtmlAudit({
+    html: htmlContent,
+    site: args.site,
+    skipProductFactCheck: args.skipProductFactCheck,
+    keyword: args.keyword,
+    articleTitle: args.articleTitle,
+    savedClaims: args.savedClaims,
+    apiKey,
+    model,
+    signal,
+    onProgress: args.onProgress,
+    linkLeakOpts,
+  });
+}
 
-  if (!skipProductFactCheck) {
-    const siteForCheck =
-      site
-      ?? (siteUrl
-        ? ({ siteUrl, id: siteId ?? "", name: "" } as WordPressSite)
-        : null);
+/**
+ * Blog Ideas / Auto SEO close: fact checker, Research & Fact-Checking block, then HTML audit.
+ * Empty HTML is returned unchanged (no disclosure insert).
+ */
+export async function applyProductFactCheckResearchAndHtmlAudit(args: {
+  html: string;
+  site?: WordPressSite | null;
+  skipProductFactCheck?: boolean;
+  keyword?: string;
+  articleTitle?: string;
+  savedClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
+  apiKey?: string;
+  model?: string;
+  signal?: AbortSignal;
+  onProgress?: (message: string) => void;
+  linkLeakOpts?: Parameters<typeof repairHarnessHtmlForUpload>[1];
+}): Promise<string> {
+  let htmlContent = args.html;
+  if (!htmlContent?.trim()) return htmlContent;
+
+  if (!args.skipProductFactCheck && args.site) {
+    // Auto SEO path: collect claims per H2 + FAQ, then the same runProductFactChecker.
+    const savedClaims =
+      args.savedClaims && args.savedClaims.length > 0
+        ? args.savedClaims
+        : await collectMaterialClaimsFromArticleHtml({
+            html: htmlContent,
+            siteId: args.site.id,
+            apiKey: args.apiKey,
+            signal: args.signal,
+            onProgress: args.onProgress,
+          });
     htmlContent = await runProductFactChecker({
       html: htmlContent,
-      site: siteForCheck,
-      keyword: args.keyword,
-      title: args.articleTitle,
-      onProgress,
-      signal,
+      site: args.site,
+      keyword: args.keyword ?? "",
+      title: args.articleTitle ?? "",
+      savedClaims,
+      onProgress: args.onProgress,
+      signal: args.signal,
+    });
+    // Promote evidence markdown before scraping the Research source list.
+    htmlContent = promoteFactSourceMarkdownLinks(htmlContent);
+    const topic =
+      args.keyword?.trim() || args.articleTitle?.trim() || "this topic";
+    htmlContent = insertResearchAndFactCheckingDisclosure({
+      html: htmlContent,
+      topic,
+      author: args.site.name?.trim() || "the author",
+      clientSiteUrl: args.site.siteUrl,
     });
   }
 
+  if (isGeneratedContentHtml(htmlContent)) {
+    const validInternalLinks = (args.postsForInternalLinks ?? args.wordPressPosts ?? [])
+      .filter((p) => p.link?.trim())
+      .map((p) => ({ url: p.link.trim(), title: p.title?.trim() || undefined }));
+    htmlContent = await runHarnessHtmlQualityControl({
+      html: htmlContent,
+      apiKey: args.apiKey,
+      model: args.model,
+      siteId: args.site?.id ?? null,
+      siteUrl: args.site?.siteUrl || args.siteUrl,
+      validInternalLinks,
+      signal: args.signal,
+    });
+  }
+  htmlContent = repairHarnessHtmlForUpload(htmlContent, args.linkLeakOpts);
+  htmlContent = keepFirstAnswerParagraph(htmlContent);
+  htmlContent = ensureTheadThScopeCol(htmlContent);
   return htmlContent;
 }

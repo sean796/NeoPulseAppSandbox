@@ -8,7 +8,6 @@ import type {
   OrganicNdusLeadsSummary,
   OrganicNdusLeadsTableRow,
 } from "@/lib/organic-dashboard/organic-dashboard-ndus-leads";
-import type { OrganicGmbLeadsSummary } from "@/lib/organic-dashboard/organic-dashboard-gmb-leads";
 import type { OrganicPeriodProgressTables } from "@/lib/organic-dashboard/organic-dashboard-period-progress";
 
 export type OrganicGa4TableRow = {
@@ -122,7 +121,8 @@ export type OrganicDashboardViewModel = {
   ndusLeadsTable: OrganicNdusLeadsTableRow[];
   ndusLeadsLoadError: string | null;
   hasNdusLeads: boolean;
-  gmbLeadsSummary: OrganicGmbLeadsSummary | null;
+  /** Google Business Profile leads sourced from NDUS (`google_business`), sorted into their own table. */
+  gmbLeadsSummary: OrganicNdusLeadsSummary | null;
   gmbLeadsLoadError: string | null;
   hasGmbLeads: boolean;
 };

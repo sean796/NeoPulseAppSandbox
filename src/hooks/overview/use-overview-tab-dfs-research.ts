@@ -64,7 +64,7 @@ export function useOverviewTabDfsResearch({
   const handleDataForSeoResearch = useCallback(
     async (
       rowIndex: number,
-      options?: { skipGsc?: boolean; silent?: boolean },
+      options?: { skipGsc?: boolean; silent?: boolean; serpBriefOnly?: boolean },
     ): Promise<Partial<OverviewRow> | null> => {
       const row = rows[rowIndex];
       if (!row) return null;
@@ -103,14 +103,15 @@ export function useOverviewTabDfsResearch({
           site,
           gscQuickWinsFile,
           serpDumpUrl,
-          skipGsc,
+          skipGsc: skipGsc || options?.serpBriefOnly === true,
+          serpBriefOnly: options?.serpBriefOnly === true,
           silent,
         });
         if (!patch) {
           updateRow(rowIndex, { status: silent ? "error" : "idle" });
           return null;
         }
-        updateRow(rowIndex, { status: "idle", ...patch });
+        updateRow(rowIndex, { status: silent ? "optimizing" : "idle", ...patch });
         return patch;
       } catch {
         updateRow(rowIndex, { status: silent ? "error" : "idle" });

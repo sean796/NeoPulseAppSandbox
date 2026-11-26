@@ -72,10 +72,6 @@ export function validateAndEnforceMandatoryElements(checklist: string[]): string
   const joined = checklist.join("\n").toLowerCase();
   const out = [...checklist];
 
-  if (!joined.includes("[table]")) {
-    const idx = Math.min(1, out.length - 1);
-    out[idx] += " [TABLE]: compact comparison table.";
-  }
   if (!joined.includes("[list]: bullet") && !joined.includes("[list]:bullet")) {
     const idx = Math.min(1, out.length - 1);
     out[idx] += " [LIST]: bullet summary of benefits.";

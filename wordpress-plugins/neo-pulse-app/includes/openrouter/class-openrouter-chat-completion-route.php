@@ -36,6 +36,26 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 	}
 
 	/**
+	 * True when the client is generating an image (modalities / image_config).
+	 *
+	 * @param array<string,mixed> $body Request JSON.
+	 */
+	public static function is_image_generation_request( array $body ): bool {
+		if ( isset( $body['image_config'] ) && is_array( $body['image_config'] ) ) {
+			return true;
+		}
+		if ( ! isset( $body['modalities'] ) || ! is_array( $body['modalities'] ) ) {
+			return false;
+		}
+		foreach ( $body['modalities'] as $modality ) {
+			if ( is_string( $modality ) && strtolower( $modality ) === 'image' ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * @param array<string,mixed> $body Request JSON.
 	 */
 	public static function chat_completion( array $body ): void {
@@ -69,11 +89,18 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			}
 			$messages = $expanded;
 		}
-		if ( class_exists( 'Neo_Pulse_App_Google_Seo_Updates_Inject' ) ) {
-			$messages = Neo_Pulse_App_Google_Seo_Updates_Inject::maybe_inject( $messages );
-		}
-		if ( class_exists( 'Neo_Pulse_App_Window_Treatments_Vertical_Inject' ) ) {
-			$messages = Neo_Pulse_App_Window_Treatments_Vertical_Inject::maybe_inject( $messages, $body );
+		// Image generation uses multimodal content parts. Post-writing injects
+		// must not rewrite those messages into SEO/rules text.
+		if ( ! self::is_image_generation_request( $body ) ) {
+			if ( class_exists( 'Neo_Pulse_App_Google_Seo_Updates_Inject' ) ) {
+				$messages = Neo_Pulse_App_Google_Seo_Updates_Inject::maybe_inject( $messages );
+			}
+			if ( class_exists( 'Neo_Pulse_App_Window_Treatments_Vertical_Inject' ) ) {
+				$messages = Neo_Pulse_App_Window_Treatments_Vertical_Inject::maybe_inject( $messages, $body );
+			}
+			if ( class_exists( 'Neo_Pulse_App_Blog_Table_Usage_Inject' ) ) {
+				$messages = Neo_Pulse_App_Blog_Table_Usage_Inject::maybe_inject( $messages );
+			}
 		}
 		if ( count( $messages ) === 0 ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
@@ -129,9 +156,6 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			$payload['reasoning'] = $body['reasoning'];
 		} else {
 			$payload['reasoning'] = array( 'effort' => 'low' );
-		}
-		if ( ! empty( $payload['response_format'] ) && is_array( $payload['response_format'] ) && $payload['max_tokens'] < 200000 ) {
-			$payload['max_tokens'] = 200000;
 		}
 		if ( isset( $body['webSearchOptions'] ) && is_array( $body['webSearchOptions'] ) ) {
 			$payload['web_search_options'] = $body['webSearchOptions'];

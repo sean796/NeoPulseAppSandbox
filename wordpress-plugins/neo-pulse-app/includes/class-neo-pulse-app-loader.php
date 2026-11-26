@@ -33,6 +33,8 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Money_Page_Internal_Links_Cron::init();
 		Neo_Pulse_App_Editorial_Content_Audit_Cron::init();
 		Neo_Pulse_App_Fact_Checker_Cron::init();
+		Neo_Pulse_App_Html_Proof_Cron::init();
+		Neo_Pulse_App_Originality_Authority_Cron::init();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::init();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::init();
 		if ( class_exists( 'Neo_Pulse_App_Agent_Run_Worker_Cron' ) ) {
@@ -72,6 +74,8 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Money_Page_Internal_Links_Cron::activate();
 		Neo_Pulse_App_Editorial_Content_Audit_Cron::activate();
 		Neo_Pulse_App_Fact_Checker_Cron::activate();
+		Neo_Pulse_App_Html_Proof_Cron::activate();
+		Neo_Pulse_App_Originality_Authority_Cron::activate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::activate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::activate();
 		flush_rewrite_rules();
@@ -88,6 +92,8 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Money_Page_Internal_Links_Cron::deactivate();
 		Neo_Pulse_App_Editorial_Content_Audit_Cron::deactivate();
 		Neo_Pulse_App_Fact_Checker_Cron::deactivate();
+		Neo_Pulse_App_Html_Proof_Cron::deactivate();
+		Neo_Pulse_App_Originality_Authority_Cron::deactivate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::deactivate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::deactivate();
 		flush_rewrite_rules();
@@ -130,6 +136,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/semrush/class-semrush-overview-json.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/semrush/class-semrush-position-tracking-compare.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/semrush/class-semrush-route-handlers.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/skills/class-skill-markdown.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/skills/class-skill-run-schedule.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/semrush/class-semrush-safe-fix-schedule.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/semrush/class-semrush-safe-fix-audit.php';
@@ -169,18 +176,41 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/fact-checker/class-fact-checker-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/fact-checker/class-fact-checker-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/fact-checker/class-fact-checker-cron.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-schedule.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-worker.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-mail.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-runner.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/html-proof/class-html-proof-cron.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-schedule.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-worker.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-mail.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-runner.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-schedule.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-pipeline.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-mail.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-cron.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/promptwatch/class-promptwatch-client.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/blog-ideas/class-blog-ideas-non-cannibal.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/blog-ideas/class-blog-ideas-non-cannibal-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-schedule.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-pipeline.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-sheet.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-runner.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-inject.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/window-treatments-vertical/class-window-treatments-vertical-inject.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/window-treatments-vertical/class-window-treatments-vertical-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/blog-table-usage/class-blog-table-usage-inject.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/blog-table-usage/class-blog-table-usage-route.php';
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/proposal/class-proposal-lighthouse-parse.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/proposal/class-proposal-faq-inventory.php';
@@ -204,7 +234,6 @@ class Neo_Pulse_App_Loader {
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-semrush.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-ndus-leads.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-gmb-leads.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-bundle.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-reporting-highlights.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-client-report-share.php';

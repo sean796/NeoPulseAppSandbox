@@ -6,15 +6,14 @@ export type HarnessSectionIsolatedResult = {
   dropped: boolean;
 };
 
-/** FAQ-style H2s are appended later as flo-faq; do not retry them. */
+/** FAQ-style H2s are appended later as flo-faq; title matcher kept for callers. */
 export function isSkippableFaqHarnessSection(title: string): boolean {
   return isFaqStyleHeadingTitle(title);
 }
 
 /**
  * Run one harness section without aborting the row.
- * FAQ-style sections: on throw, drop (no retry).
- * All other sections: retry once, then drop.
+ * Every section (including FAQ and empty table cells): one pass, then one retry, then drop.
  * Never invents substitute HTML.
  */
 export async function runHarnessSectionIsolated(args: {
@@ -23,29 +22,20 @@ export async function runHarnessSectionIsolated(args: {
   onProgress?: (message: string) => void;
 }): Promise<HarnessSectionIsolatedResult> {
   const title = args.title.trim() || "section";
-  const skipRetry = isSkippableFaqHarnessSection(title);
-
-  try {
-    const html = (await args.run()).trim();
-    return { html, dropped: false };
-  } catch (firstErr) {
-    const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-    if (skipRetry) {
-      logger.warn(`[Bulk Harness] Skipping FAQ section "${title}" after failure: ${firstMsg}`);
-      args.onProgress?.(`Skipping FAQ section "${title}"; posting the rest.`);
-      return { html: "", dropped: true };
-    }
-
-    logger.warn(`[Bulk Harness] Section "${title}" failed; retrying once: ${firstMsg}`);
-    args.onProgress?.(`Retrying section "${title}" once…`);
+  const maxAttempts = 2;
+  let lastMsg = "";
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       const html = (await args.run()).trim();
       return { html, dropped: false };
-    } catch (retryErr) {
-      const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-      logger.warn(`[Bulk Harness] Section "${title}" failed after retry; dropping: ${retryMsg}`);
-      args.onProgress?.(`Dropped section "${title}" after one retry; posting the rest.`);
-      return { html: "", dropped: true };
+    } catch (err) {
+      lastMsg = err instanceof Error ? err.message : String(err);
+      if (attempt >= maxAttempts) break;
+      logger.warn(`[Bulk Harness] Section "${title}" failed; retrying: ${lastMsg}`);
+      args.onProgress?.(`Retrying section "${title}" once…`);
     }
   }
+  logger.warn(`[Bulk Harness] Section "${title}" failed after retry; dropping: ${lastMsg}`);
+  args.onProgress?.(`Dropped section "${title}" after one retry; posting the rest.`);
+  return { html: "", dropped: true };
 }

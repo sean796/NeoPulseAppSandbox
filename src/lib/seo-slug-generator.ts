@@ -7,7 +7,7 @@
 import { loadApiKey } from "@/lib/api";
 import { openRouterWebAppHeaders } from "@/lib/openrouter-attribution";
 import { postOpenRouterAppChatFetch } from "@/lib/openrouter-app-api";
-import { resolveModelForAgentCategory } from "@/lib/openrouter-agent-category-api";
+import { GEMINI_FLASH_LITE_MODEL } from "@/lib/global-agent-models";
 const SLUG_MAX_LENGTH = 80;
 
 /**
@@ -137,7 +137,7 @@ ${locationBlock}
       method: "POST",
       headers: openRouterWebAppHeaders(key),
       body: JSON.stringify({
-        model: resolveModelForAgentCategory("meta"),
+        model: GEMINI_FLASH_LITE_MODEL,
         messages: [
           {
             role: "system",

@@ -102,12 +102,12 @@ export function applyCanonicalKeywordPunctuation(stored: string): string {
   return joinTokens(out);
 }
 
-const KEYWORD_PUNCTUATION_RULES = `**KEYWORD PUNCTUATION (MANDATORY)**:
-- When a compound has a standard hyphenated editorial form (X-ray, e-commerce, COVID-19), you **must** use that form in all generated copy (titles, headings, body, FAQ).
-- Keep the same **words and word order** as the focus keyword; only add standard hyphens or punctuation where editorially required.
-- **WRITING KEYWORD casing**: paste the WRITING KEYWORD string exactly when an exact phrase is required. Full Title Case on every word, same as all other generated copy. Never paste the raw lowercase ACF slug.
-- Weave that phrase inside a complete sentence. After a period, the next sentence starts with a capital letter. Forbidden leftover after a period: ". durable window coverings". If you cannot weave it mid-sentence, STOP.
-- **Forbidden:** collapsing to one word (Xray), decorative punctuation (vs., colons inside the keyword phrase), or inventing hyphens on ordinary words.
+const KEYWORD_PUNCTUATION_RULES = `**KEYWORD PUNCTUATION & GRAMMAR (MANDATORY)**:
+- When a compound has a standard hyphenated editorial form (X-ray, e-commerce, COVID-19), use that form in all generated copy (titles, headings, body, FAQ).
+- **Grammar & sentence case in body prose**: In body sentences, bullet labels, meta descriptions, and link anchors, **always use natural English grammar and sentence case** (capitalize proper nouns and brand names only — NEVER Title Case generic keyword words mid-sentence, and NEVER force ungrammatical word order like "blinds repairs Denver"). Add articles ("the", "a") and prepositions ("in", "for") whenever natural English requires them.
+- **Title Case in headlines/headings only**: Use standard Title Case (lowercase minor words like a, an, the, and, or, for, in, of, to, with unless first word) in post titles and H2/H3 headings only.
+- Weave the topic inside a complete sentence. After a period, the next sentence starts with a capital letter. Forbidden leftover after a period: ". durable window coverings".
+- **Forbidden:** collapsing to one word (Xray), decorative punctuation (vs., colons inside the keyword phrase), quoting raw search queries in prose ('people search "..."'), or inventing hyphens on ordinary words.
 - **Do not** change ACF keyword_focus values; this applies only to generated content you write.`;
 
 /**

@@ -15,9 +15,13 @@ class Neo_Pulse_App_Skills_Library_Store {
 	const SKILL_MONEY_LINKS = 'content.internal-links.money-pages';
 	const SKILL_EDITORIAL_AUDIT = 'content.editorial.audit';
 	const SKILL_FACT_CHECKER = 'content.product.fact-check';
+	const SKILL_HTML_PROOF = 'content.html.proof';
+	const SKILL_ORIGINALITY_AUTHORITY = 'content.editorial.originality';
 	const SKILL_CANNIBALIZATION_AUDIT = 'content.blog.cannibalization-audit';
+	const SKILL_NAP_CONTACT_LINKS = 'content.nap.contact-links';
 	const SKILL_GOOGLE_SEO_UPDATES = 'seo.google.updates';
 	const SKILL_WINDOW_TREATMENTS_VERTICAL = 'vertical.window-treatments.guide';
+	const SKILL_BLOG_TABLE_USAGE = 'content.blog.table-usage';
 
 	/** URL path slug (no dots — WP rewrites truncate dotted segments). */
 	const SKILL_SAFE_FIX_SLUG  = 'semrush-safe-fix';
@@ -26,9 +30,13 @@ class Neo_Pulse_App_Skills_Library_Store {
 	const SKILL_MONEY_LINKS_SLUG = 'content-internal-links-money-pages';
 	const SKILL_EDITORIAL_AUDIT_SLUG = 'editorial-content-audit';
 	const SKILL_FACT_CHECKER_SLUG = 'fact-checker';
+	const SKILL_HTML_PROOF_SLUG = 'html-proof';
+	const SKILL_ORIGINALITY_AUTHORITY_SLUG = 'originality-authority';
 	const SKILL_CANNIBALIZATION_AUDIT_SLUG = 'cannibalization-audit';
+	const SKILL_NAP_CONTACT_LINKS_SLUG = 'nap-contact-link-check';
 	const SKILL_GOOGLE_SEO_UPDATES_SLUG = 'google-seo-updates';
 	const SKILL_WINDOW_TREATMENTS_VERTICAL_SLUG = 'window-treatments-vertical';
+	const SKILL_BLOG_TABLE_USAGE_SLUG = 'blog-table-usage';
 
 	const FILES = array( 'schema.json', 'prompts.json', 'evals.json' );
 
@@ -57,14 +65,26 @@ class Neo_Pulse_App_Skills_Library_Store {
 		if ( $token === self::SKILL_FACT_CHECKER || $token === self::SKILL_FACT_CHECKER_SLUG ) {
 			return self::SKILL_FACT_CHECKER;
 		}
+		if ( $token === self::SKILL_HTML_PROOF || $token === self::SKILL_HTML_PROOF_SLUG ) {
+			return self::SKILL_HTML_PROOF;
+		}
+		if ( $token === self::SKILL_ORIGINALITY_AUTHORITY || $token === self::SKILL_ORIGINALITY_AUTHORITY_SLUG ) {
+			return self::SKILL_ORIGINALITY_AUTHORITY;
+		}
 		if ( $token === self::SKILL_CANNIBALIZATION_AUDIT || $token === self::SKILL_CANNIBALIZATION_AUDIT_SLUG ) {
 			return self::SKILL_CANNIBALIZATION_AUDIT;
+		}
+		if ( $token === self::SKILL_NAP_CONTACT_LINKS || $token === self::SKILL_NAP_CONTACT_LINKS_SLUG ) {
+			return self::SKILL_NAP_CONTACT_LINKS;
 		}
 		if ( $token === self::SKILL_GOOGLE_SEO_UPDATES || $token === self::SKILL_GOOGLE_SEO_UPDATES_SLUG ) {
 			return self::SKILL_GOOGLE_SEO_UPDATES;
 		}
 		if ( $token === self::SKILL_WINDOW_TREATMENTS_VERTICAL || $token === self::SKILL_WINDOW_TREATMENTS_VERTICAL_SLUG ) {
 			return self::SKILL_WINDOW_TREATMENTS_VERTICAL;
+		}
+		if ( $token === self::SKILL_BLOG_TABLE_USAGE || $token === self::SKILL_BLOG_TABLE_USAGE_SLUG ) {
+			return self::SKILL_BLOG_TABLE_USAGE;
 		}
 		return new WP_Error( 'neo-pulse_skills_unknown', 'Unknown skill id', array( 'status' => 404 ) );
 	}
@@ -386,11 +406,32 @@ class Neo_Pulse_App_Skills_Library_Store {
 				'evals.json'   => self::default_fact_checker_evals(),
 			);
 		}
+		if ( $skill_id === self::SKILL_HTML_PROOF ) {
+			return array(
+				'schema.json'  => self::default_html_proof_schema(),
+				'prompts.json' => self::default_html_proof_prompts(),
+				'evals.json'   => self::default_html_proof_evals(),
+			);
+		}
+		if ( $skill_id === self::SKILL_ORIGINALITY_AUTHORITY ) {
+			return array(
+				'schema.json'  => self::default_originality_authority_schema(),
+				'prompts.json' => self::default_originality_authority_prompts(),
+				'evals.json'   => self::default_originality_authority_evals(),
+			);
+		}
 		if ( $skill_id === self::SKILL_CANNIBALIZATION_AUDIT ) {
 			return array(
 				'schema.json'  => self::default_cannibalization_audit_schema(),
 				'prompts.json' => self::default_cannibalization_audit_prompts(),
 				'evals.json'   => self::default_cannibalization_audit_evals(),
+			);
+		}
+		if ( $skill_id === self::SKILL_NAP_CONTACT_LINKS ) {
+			return array(
+				'schema.json'  => self::default_nap_contact_links_schema(),
+				'prompts.json' => self::default_nap_contact_links_prompts(),
+				'evals.json'   => self::default_nap_contact_links_evals(),
 			);
 		}
 		if ( $skill_id === self::SKILL_GOOGLE_SEO_UPDATES ) {
@@ -405,6 +446,13 @@ class Neo_Pulse_App_Skills_Library_Store {
 				'schema.json'  => self::default_window_treatments_vertical_schema(),
 				'prompts.json' => self::default_window_treatments_vertical_prompts(),
 				'evals.json'   => self::default_window_treatments_vertical_evals(),
+			);
+		}
+		if ( $skill_id === self::SKILL_BLOG_TABLE_USAGE ) {
+			return array(
+				'schema.json'  => self::default_blog_table_usage_schema(),
+				'prompts.json' => self::default_blog_table_usage_prompts(),
+				'evals.json'   => self::default_blog_table_usage_evals(),
 			);
 		}
 		return array(
@@ -695,6 +743,34 @@ class Neo_Pulse_App_Skills_Library_Store {
 	/**
 	 * @return array<string,mixed>
 	 */
+	private static function default_html_proof_schema(): array {
+		return array(
+			'id'          => self::SKILL_HTML_PROOF,
+			'label'       => 'HTML Proof',
+			'category'    => 'research',
+			'domain'      => 'reporting',
+			'temperature' => 0,
+			'maxTokens'   => 4096,
+			'skillPath'   => 'skills/html-proof',
+		);
+	}
+
+	private static function default_html_proof_prompts(): array {
+		return array(
+			'pageEdits' => array(
+				'system'       => 'Loaded at run time from skills/html-proof/SKILL.md and skills/html-proof/references/html-proof-rules.md (Property Skills Auto / Run). Do not maintain a parallel hardcoded prompt.',
+				'userTemplate' => 'Page HTML and duplicate/gap findings are supplied by the HTML Proof worker.',
+			),
+		);
+	}
+
+	private static function default_html_proof_evals(): array {
+		return array(
+			'skill_name' => 'html-proof',
+			'cases'      => array(),
+		);
+	}
+
 	private static function default_fact_checker_evals(): array {
 		return array(
 			'skill_name' => 'fact-checker',
@@ -716,6 +792,71 @@ class Neo_Pulse_App_Skills_Library_Store {
 					'assertions'      => array(
 						'Output is valid JSON with claims',
 						'Streets, phones, and NAP are not reported as product claims',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_originality_authority_schema(): array {
+		return array(
+			'id'          => self::SKILL_ORIGINALITY_AUTHORITY,
+			'label'       => 'Originality and Authority',
+			'category'    => 'blog',
+			'domain'      => 'aiseo',
+			'temperature' => 0.2,
+			'maxTokens'   => 8192,
+			'pageReview'  => array(
+				'input'  => array(
+					'macroLocation' => 'city, state, country only',
+					'page'          => 'id, url, title, status, type, meta, text',
+				),
+				'output' => array(
+					'scores'             => 'ten keys 0-10',
+					'improved'           => 'ten keys 0-10',
+					'weaknesses'         => 'exactly five strings',
+					'opportunities'      => 'exactly five strings',
+					'repetitiveSections' => 'string array',
+					'genericPassages'    => 'array of {quote, why}',
+					'differentiation'    => 'exactly five strings',
+					'knowledgeFlags'     => 'string array',
+					'revisedArticle'     => 'non-empty HTML or text',
+				),
+			),
+			'skillPath'   => 'skills/originality-authority',
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_originality_authority_prompts(): array {
+		return array(
+			'pageReview' => array(
+				'system'       => 'Loaded at run time from skills/originality-authority/SKILL.md and skills/originality-authority/references/originality-authority-rules.md (Property Skills Auto / Run). Do not maintain a parallel hardcoded prompt.',
+				'userTemplate' => "Follow the Originality and Authority skill and rules loaded in the system prompt.\n\nMACRO_LOCATION JSON:\n{macroLocationJson}\n\nPAGE JSON:\n{pageJson}\n\nPAGE TEXT:\n{pageText}\n\nGrade originality and authority. Preserve approved facts and internal links. Return JSON only.",
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_originality_authority_evals(): array {
+		return array(
+			'skill_name' => 'originality-authority',
+			'evals'      => array(
+				array(
+					'id'              => 1,
+					'prompt'          => 'A blog repeats the same benefit three times and opens with we are industry leaders.',
+					'expected_output' => 'JSON with scores, five weaknesses, five opportunities, genericPassages naming the marketing line, and a revisedArticle that keeps internal links.',
+					'assertions'      => array(
+						'Output is valid JSON with scores and revisedArticle',
+						'weaknesses, opportunities, and differentiation each have five items',
+						'Facts are not challenged or invented',
 					),
 				),
 			),
@@ -753,8 +894,8 @@ class Neo_Pulse_App_Skills_Library_Store {
 	private static function default_cannibalization_audit_prompts(): array {
 		return array(
 			'redirectMap' => array(
-				'system'       => 'You build a blog cannibalization redirect map. One keeper per intent. Suggest 301s only. Never apply redirects. Leave young posts and unique-query URLs alone.',
-				'userTemplate' => "Read skills/cannibalization-audit/references/redirect-map-rules.md.\n\nSITE:\n{siteJson}\n\nPOSTS:\n{postsJson}\n\nGSC:\n{gscJson}\n\nReturn JSON redirect map only.",
+				'system'       => 'Return one JSON object and nothing else. No markdown, no commentary, no reasoning. {"redirects":[{"source":"/blog/old-slug/","destination":"https://example.com/blog/keeper/"}]}. One keeper per similar intent. Keeper is the listed URL with the most clicks. Never put the keeper in source. Never redirect a higher-click URL to a lower-click URL. Never self-redirect. No chains. URLs from the list only. Do not fold the site into one keeper. Only group URLs that answer the same search. If none, {"redirects":[]}.',
+				'userTemplate' => "Read skills/cannibalization-audit/references/redirect-map-rules.md.\n\nSITE:\n{siteJson}\n\nPOSTS:\n{postsJson}\n\nGSC:\n{gscJson}\n\nReturn the JSON object only. Do not repeat the post list or your reasoning.",
 			),
 		);
 	}
@@ -945,6 +1086,95 @@ PROMPT;
 		);
 	}
 
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_blog_table_usage_schema(): array {
+		return array(
+			'id'          => self::SKILL_BLOG_TABLE_USAGE,
+			'label'       => 'Blog Table Usage',
+			'category'    => 'blog',
+			'domain'      => 'aiseo',
+			'temperature' => 0.2,
+			'maxTokens'   => 2048,
+			'checklist'   => array(
+				'Library only; not assigned on client profiles',
+				'Injected on content runs and blog idea generation for every site',
+				'Standing prompt only; no Generate job',
+			),
+		);
+	}
+
+	/**
+	 * Standing prompt text (matches skills/blog-table-usage/references/standing-prompt.md).
+	 */
+	public static function default_blog_table_usage_live_prompt(): string {
+		return <<<'PROMPT'
+TABLE USAGE (blog posts):
+
+Do not put a table in every article. Add a table only when it makes a comparison easier to scan than prose. Every post needs a clear answer. Not every post needs a table.
+
+Article type:
+- Product comparisons: yes. One table that compares features, benefits, and differences.
+- Buying guides: usually. One table when readers compare products, materials, or applications.
+- Pricing guides: yes. One table of price ranges and cost factors.
+- How-to articles: optional. A table may summarize steps, tools, or methods. Prefer numbered steps.
+- Educational articles: optional. A table only when it summarizes facts or differences better than prose.
+- Troubleshooting articles: usually no table. Use clear problem-and-solution sections.
+- Local service articles: optional. A table only to compare services or relevant options.
+
+How to apply:
+- Comparison articles: at least one useful comparison table.
+- Buying guides: one table when readers have multiple products to evaluate.
+- Informational articles: a table only if it improves understanding.
+- How-to articles: step-by-step instructions come first.
+
+AISEO: A table can help search and AI systems extract a structured comparison. A table is not a ranking requirement. Clear headings, a direct answer, accurate information, useful explanation, and clear organization matter more.
+
+Keep tables the prompt already requires: the FAQ question/answer table, a service-area local recommendation table, a when-it-matters matrix, and a pros/cons table when the section is actually pros and cons. Do not invent an extra comparison table to fill a quota. Zero comparison tables is correct when the article type does not need one. At most two comparison tables in one article.
+
+When you do use a table: real comparison columns only, no link-only column, and qualified claims (may, when, depending on). Do not put a table in a title or meta description. If this request asks for JSON ideas only, return only that JSON. Choose idea types that match these rules. Do not add a table to the JSON.
+PROMPT;
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	public static function default_blog_table_usage_prompts(): array {
+		return array(
+			'livePrompt' => self::default_blog_table_usage_live_prompt(),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_blog_table_usage_evals(): array {
+		return array(
+			'skill_name' => 'blog-table-usage',
+			'evals'      => array(
+				array(
+					'id'              => 1,
+					'prompt'          => 'Write a product comparison of two shade fabrics.',
+					'expected_output' => 'One comparison table of features, benefits, and differences, plus a direct answer.',
+					'assertions'      => array(
+						'Comparison article includes one useful table',
+						'No filler table beyond the comparison',
+					),
+				),
+				array(
+					'id'              => 2,
+					'prompt'          => 'Write a troubleshooting article for a shade that will not raise.',
+					'expected_output' => 'Problem-and-solution sections and a direct answer, with no filler comparison table.',
+					'assertions'      => array(
+						'No table added only to have a table',
+						'Every post still has a clear answer',
+					),
+				),
+			),
+		);
+	}
+
 	private static function default_cannibalization_audit_evals(): array {
 		return array(
 			'skill_name' => 'cannibalization-audit',
@@ -964,6 +1194,60 @@ PROMPT;
 					'expected_output' => 'That URL is on the leave list as younger than 120 days.',
 					'assertions'      => array(
 						'Young posts are not culled',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_nap_contact_links_schema(): array {
+		return array(
+			'id'        => self::SKILL_NAP_CONTACT_LINKS,
+			'label'     => 'NAP contact links',
+			'category'  => 'research',
+			'domain'    => 'aiseo',
+			'skillPath' => 'skills/nap-contact-link-check',
+			'fixPlan'   => array(
+				'input'  => array(
+					'posts' => 'published site content (posts, pages, public CPTs)',
+					'nap'   => 'property locations phones and emails',
+				),
+				'output' => array(
+					'fixes' => 'array of {postId,url,issues[]}',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_nap_contact_links_prompts(): array {
+		return array(
+			'fixPlan' => array(
+				'system'       => 'Deterministic skill. No LLM. Wrap bare profile phones in tel:+E164 and bare emails in mailto. Normalize bad tel hrefs.',
+				'userTemplate' => 'Read skills/nap-contact-link-check/references/contact-link-rules.md.',
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_nap_contact_links_evals(): array {
+		return array(
+			'skill_name' => 'nap-contact-link-check',
+			'evals'      => array(
+				array(
+					'id'              => 1,
+					'prompt'          => 'A post has tel:7804842390 and a bare profile phone.',
+					'expected_output' => 'Both become tel:+17804842390 links.',
+					'assertions'      => array(
+						'tel hrefs use E.164',
+						'Non-profile phones are left alone',
 					),
 				),
 			),
@@ -1027,6 +1311,30 @@ PROMPT;
 			}
 			return true;
 		}
+		if ( $skill_id === self::SKILL_HTML_PROOF ) {
+			$edits = $doc['pageEdits'] ?? null;
+			if ( ! is_array( $edits ) ) {
+				return new WP_Error( 'neo-pulse_skills_prompts', 'prompts.json requires pageEdits object', array( 'status' => 400 ) );
+			}
+			foreach ( array( 'system', 'userTemplate' ) as $key ) {
+				if ( ! isset( $edits[ $key ] ) || ! is_string( $edits[ $key ] ) || trim( $edits[ $key ] ) === '' ) {
+					return new WP_Error( 'neo-pulse_skills_prompts', 'pageEdits.' . $key . ' must be a non-empty string', array( 'status' => 400 ) );
+				}
+			}
+			return true;
+		}
+		if ( $skill_id === self::SKILL_ORIGINALITY_AUTHORITY ) {
+			$review = $doc['pageReview'] ?? null;
+			if ( ! is_array( $review ) ) {
+				return new WP_Error( 'neo-pulse_skills_prompts', 'prompts.json requires pageReview object', array( 'status' => 400 ) );
+			}
+			foreach ( array( 'system', 'userTemplate' ) as $key ) {
+				if ( ! isset( $review[ $key ] ) || ! is_string( $review[ $key ] ) || trim( $review[ $key ] ) === '' ) {
+					return new WP_Error( 'neo-pulse_skills_prompts', 'pageReview.' . $key . ' must be a non-empty string', array( 'status' => 400 ) );
+				}
+			}
+			return true;
+		}
 		if ( $skill_id === self::SKILL_CANNIBALIZATION_AUDIT ) {
 			$map = $doc['redirectMap'] ?? null;
 			if ( ! is_array( $map ) ) {
@@ -1039,7 +1347,7 @@ PROMPT;
 			}
 			return true;
 		}
-		if ( $skill_id === self::SKILL_WINDOW_TREATMENTS_VERTICAL ) {
+		if ( $skill_id === self::SKILL_WINDOW_TREATMENTS_VERTICAL || $skill_id === self::SKILL_BLOG_TABLE_USAGE ) {
 			$live = $doc['livePrompt'] ?? null;
 			if ( ! is_string( $live ) || trim( $live ) === '' ) {
 				return new WP_Error( 'neo-pulse_skills_prompts', 'prompts.json requires non-empty livePrompt', array( 'status' => 400 ) );

@@ -1,14 +1,11 @@
 import React, { useMemo, type ReactNode } from "react";
 import { ExternalLink, FileDown } from "lucide-react";
 
-import {
-  STUDIO_EDITOR_MODE_OPTIONS,
-  type StudioEditorModeId,
-} from "@/components/keyword-research/bulk/studio-editor-modes";
+import type { StudioEditorModeId } from "@/components/keyword-research/bulk/studio-editor-modes";
 import { DetailsDockPortal } from "@/components/pulse-assist/details-dock";
 import type { BulkDetailsDownloadable } from "@/components/shared/bulk-details-tile-sections-helpers";
 import { cn } from "@/lib/utils";
-import { Button, SelectField } from "@/ui";
+import { Button } from "@/ui";
 
 export interface UniversalStudioHeaderProps {
   /** Studio mode ID (prompt, vertical-benchmarks, csv, press-release). */
@@ -63,9 +60,6 @@ function triggerBlobDownload(file: BulkDetailsDownloadable) {
 }
 
 export function UniversalStudioHeader({
-  studioEditorMode,
-  onStudioEditorModeChange,
-  bulkWorkspaceBusy = false,
   activeUrl,
   publicUrl,
   urlDisplayLabel,
@@ -123,19 +117,7 @@ export function UniversalStudioHeader({
       <div className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between border-b border-white/10 bg-black px-3 overflow-x-auto scrollbar-none">
         {/* Left: Studio Select + Vertical Separator + Live URL Link Out (Locked min/max to prevent CLS) */}
         <div className="flex min-w-0 shrink-0 items-center gap-2">
-          {studioEditorMode && onStudioEditorModeChange ? (
-            <div className="flex w-[15rem] min-w-[15rem] max-w-[15rem] shrink-0 items-center">
-              <SelectField placeholder="Studio module mode" tone="data" width="full" value={studioEditorMode} onValueChange={(v) => onStudioEditorModeChange(v as StudioEditorModeId)} disabled={bulkWorkspaceBusy} options={STUDIO_EDITOR_MODE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))} />
-            </div>
-          ) : (
-            <div className="inline-flex h-8 w-[14.5rem] min-w-[14.5rem] max-w-[14.5rem] shrink-0 items-center rounded-none border border-white/10 bg-ui-field px-2.5 text-xs font-semibold text-white">
-              Visual Document Studio
-            </div>
-          )}
-
-          <div className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
-          {/* External Live URL New Tab Link - Fixed min/max width prevents layout jump */}
+          {/* External Live URL */}
           {titleUrlOptimizing ? (
             <div
               className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 flex-col justify-center gap-1 rounded-none border border-primary/35 bg-ui-field px-2.5 animate-meta-opt-breathe"

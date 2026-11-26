@@ -24,7 +24,6 @@ import {
   buildPreBlogSeoResearchSkeleton,
   mergeBlueprintIntoPreBlogSkeleton,
 } from "@/lib/content-generation/bulk-post-fields-seo-bundle";
-import { generateMetaDescription } from "@/lib/content-generation/content-generator";
 import { resolveBulkWordPressPostTitle } from "@/lib/bulk/bulk-post-title-agent";
 import { loadApiKey } from "../api";
 import { mergeSeoBriefIntoBulkSkeleton } from "@/lib/llm-audit/fetch-merged-seo-content-brief";
@@ -81,6 +80,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
   firstPartyAuthorityBlock: string;
   llmAuditAuthorityLinks: LlmAuditAuthorityLinkLike[];
   serpLlmBrief: SeoContentBriefV1;
+  promptWatchBlock?: string;
   semrushKeywordsContext?: string;
   semrushScatterContext?: string;
 }): Promise<BulkRowBlueprintDraftPhaseResult> {
@@ -111,6 +111,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     firstPartyAuthorityBlock,
     llmAuditAuthorityLinks,
     serpLlmBrief,
+    promptWatchBlock,
     semrushKeywordsContext,
     semrushScatterContext,
   } = input;
@@ -145,24 +146,23 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     topP: options.topP || 0.9,
   };
 
-  const sequentialDraft = Boolean(options.sequentialHarnessSections);
-  options.onProgress?.(
-    rowIndex,
-    0,
-    sequentialDraft ? "Blueprint + SEO draft..." : "Blueprint + SEO draft (parallel)...",
-  );
-  const baseUserPrompt = enrichedRow.prompt_modifier || enrichedRow.modifier;
+  options.onProgress?.(rowIndex, 0, "Blueprint...");
+  const baseUserPrompt = [enrichedRow.prompt_modifier || enrichedRow.modifier || "", promptWatchBlock || ""]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("\n\n");
   const context: BlogTemplateContext = {
     flowTitle: enrichedRow.title,
     flowPurpose: flowPurposeStr,
     keywordData: harnessKeywordData,
-    userPrompt: baseUserPrompt?.trim() || undefined,
+    userPrompt: baseUserPrompt || undefined,
     prefilledRowContract: prefilledRowContract || undefined,
   };
 
-  const metaTitleForBulk = enrichedRow.title || harnessKeywordData.keyword;
-  const metaContextBulk = `Blog post title: "${metaTitleForBulk}". Primary keyword: "${harnessKeywordData.keyword}".`;
-  const csvMetaDescription = hasCsvFilledMeta(enrichedRow) ? enrichedRow.meta_description!.trim() : "";
+  // CSV meta only at this step. AI meta runs later with FAQ + featured image.
+  const precomputedMetaDescription = hasCsvFilledMeta(enrichedRow)
+    ? enrichedRow.meta_description!.trim()
+    : undefined;
 
   const blueprintTemplateArgs = {
     apiKey: options.openRouterApiKey,
@@ -192,9 +192,8 @@ export async function runBulkRowBlueprintDraftPhase(input: {
 
   let blueprintResultRaw: Awaited<ReturnType<typeof generateBlueprintFromTemplate>>;
   let precomputedImageChecklist: ImageChecklistItem[];
-  let precomputedMetaDescription: string | undefined;
 
-  if (sequentialDraft) {
+  if (Boolean(options.sequentialHarnessSections)) {
     blueprintResultRaw = await generateBlueprintFromTemplate(pipelineChecklist, context, blueprintTemplateArgs);
     precomputedImageChecklist = useAiImagePath
       ? await generateImageChecklist(
@@ -204,18 +203,8 @@ export async function runBulkRowBlueprintDraftPhase(input: {
           imageChecklistLlmOptions,
         ).catch(() => [])
       : [];
-    precomputedMetaDescription = csvMetaDescription
-      ? csvMetaDescription
-      : await generateMetaDescription(
-          metaContextBulk,
-          harnessKeywordData.keyword,
-          options.openRouterApiKey,
-          pipelineSiteId,
-          metaTitleForBulk,
-          false,
-        ).catch(() => "");
   } else {
-    [blueprintResultRaw, precomputedImageChecklist, , precomputedMetaDescription] = await Promise.all([
+    [blueprintResultRaw, precomputedImageChecklist] = await Promise.all([
       generateBlueprintFromTemplate(pipelineChecklist, context, blueprintTemplateArgs),
       useAiImagePath
         ? generateImageChecklist(
@@ -225,17 +214,6 @@ export async function runBulkRowBlueprintDraftPhase(input: {
             imageChecklistLlmOptions,
           ).catch(() => [] as ImageChecklistItem[])
         : Promise.resolve([] as ImageChecklistItem[]),
-      Promise.resolve(preBlogSeoSkeleton),
-      csvMetaDescription
-        ? Promise.resolve(csvMetaDescription)
-        : generateMetaDescription(
-            metaContextBulk,
-            harnessKeywordData.keyword,
-            options.openRouterApiKey,
-            pipelineSiteId,
-            metaTitleForBulk,
-            false,
-          ).catch(() => ""),
     ]);
   }
   const blueprintAgentsWithImports = injectImportedLinksIntoBlueprintAgents(
@@ -323,14 +301,19 @@ export async function runBulkRowBlueprintDraftPhase(input: {
   const flowPurposeResolved = blueprintResult.purpose || flowPurposeStr;
 
   const bulkPrimaryKwResolved = resolveBulkPrimaryKeyword(row, enrichedRow, keywordData, blueprintResult.title);
-  const rankMetaForTitle = resolveRedirectCsvFromKeywordResearch(keywordData);
+  const sheetTitle =
+    options.optimizePreserveTitle?.trim()
+    || enrichedRow.title?.trim()
+    || row.title?.trim()
+    || "";
   let bulkResolvedPostTitle: string;
-  if (options.optimizePreserveTitle?.trim()) {
-    bulkResolvedPostTitle = options.optimizePreserveTitle.trim();
-    options.onProgress?.(rowIndex, 0, "Using existing post title for optimize upload");
+  if (sheetTitle) {
+    // Import Studio and CSV rows: keep the sheet title. Do not call the title agent.
+    bulkResolvedPostTitle = sheetTitle;
   } else {
     const entityPlace =
       enrichedRow.entity?.trim() && enrichedRow.entity.trim() !== "N/A" ? enrichedRow.entity.trim() : undefined;
+    const rankMetaForTitle = resolveRedirectCsvFromKeywordResearch(keywordData);
     options.onProgress?.(rowIndex, 0, "Writing post title...");
     bulkResolvedPostTitle = await resolveBulkWordPressPostTitle({
       apiKey: options.openRouterApiKey || loadApiKey(),
@@ -343,7 +326,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
         csvTitle: enrichedRow.title,
         blueprintTitle: blueprintResult.title,
       },
-    }).catch(() => enrichedRow.title?.trim() || blueprintResult.title?.trim() || bulkPrimaryKwResolved);
+    }).catch(() => blueprintResult.title?.trim() || bulkPrimaryKwResolved);
     enrichedRow = { ...enrichedRow, title: bulkResolvedPostTitle };
   }
 

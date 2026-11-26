@@ -35,7 +35,10 @@ export function resolveAgentRunRecipeKey(
     key === "money_page_internal_links" ||
     key === "editorial_content_audit" ||
     key === "fact_checker" ||
+    key === "html_proof" ||
+    key === "originality_authority" ||
     key === "cannibalization_audit" ||
+    key === "nap_contact_link_check" ||
     key === "content_optimizer_bulk" ||
     key === "overview_pages_meta_batch"
   ) {
@@ -63,7 +66,7 @@ export function resolveAgentRunRecipeKey(
 
 export function agentRunGeneratorSection(recipeKey: string): BlogGeneratorSectionId {
   if (recipeKey === "gsc_reporting" || recipeKey === "ads_reporting") return "opt";
-  if (recipeKey === "post_creator") return "bulk-prompt";
+  if (recipeKey === "post_creator") return "creator-studio";
   return "opt";
 }
 
@@ -80,7 +83,10 @@ export function agentRunProgressHeading(recipeKey: string): string {
   if (recipeKey === "money_page_internal_links") return "Money page internal links";
   if (recipeKey === "editorial_content_audit") return "Editorial content audit";
   if (recipeKey === "fact_checker") return "Fact Checker";
+  if (recipeKey === "html_proof") return "HTML Proof";
+  if (recipeKey === "originality_authority") return "Originality and Authority";
   if (recipeKey === "cannibalization_audit") return "Cannibalization Audit";
+  if (recipeKey === "nap_contact_link_check") return "NAP contact links";
   if (recipeKey === "entity_page_creator" || recipeKey === "entity_generator" || recipeKey === "sap_generator") return "Progress";
   if (recipeKey === "post_creator") return "";
   return "Current post";
@@ -117,7 +123,10 @@ function isKnownNonOptimizerRecipe(recipeKey: string): recipeKey is AgentRunReci
     recipeKey === "money_page_internal_links" ||
     recipeKey === "editorial_content_audit" ||
     recipeKey === "fact_checker" ||
+    recipeKey === "html_proof" ||
+    recipeKey === "originality_authority" ||
     recipeKey === "cannibalization_audit" ||
+    recipeKey === "nap_contact_link_check" ||
     recipeKey === "content_optimizer_bulk" ||
     recipeKey === "overview_pages_meta_batch"
   );

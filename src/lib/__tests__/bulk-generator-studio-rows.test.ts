@@ -58,6 +58,18 @@ describe("bulk-generator-studio-rows", () => {
     ).toBe(5);
   });
 
+  it("resolveBulkGeneratorStudioTargetCount pads empty slots when Articles in batch grows after checklist", () => {
+    expect(
+      resolveBulkGeneratorStudioTargetCount({
+        variant: "prompt",
+        sourceRowCount: 1,
+        numberOfBlogs: 2,
+        minEmptySlotCount: BULK_GENERATOR_EMPTY_ROW_COUNT,
+        hasGeneratedChecklist: true,
+      }),
+    ).toBe(2);
+  });
+
   it("buildBulkGeneratorStudioList shows prompt placeholder slots from numberOfBlogs", () => {
     const list = buildBulkGeneratorStudioList({
       variant: "prompt",
@@ -75,6 +87,31 @@ describe("bulk-generator-studio-rows", () => {
     expect(list[0]?.title).toBe("Blog slot 1");
     expect(list[3]?.pathLabel).toContain("__prompt-slot-3");
     expect(list[0]?.placeholder).toBe(true);
+  });
+
+  it("buildBulkGeneratorStudioList adds Idea placeholders when batch count exceeds generated ideas", () => {
+    const list = buildBulkGeneratorStudioList({
+      variant: "prompt",
+      sourceRows: [
+        {
+          keyword: "aeo vs geo",
+          title: "Answer Engine Optimization vs Generative Engine Optimization",
+        },
+      ],
+      numberOfBlogs: 2,
+      minEmptySlotCount: 18,
+      hasGeneratedChecklist: true,
+      filesByRow: new Map(),
+      currentRow: 0,
+      isProcessing: false,
+      failedRowIndices: new Set(),
+      siteBaseUrl: "https://example.com",
+    });
+    expect(list).toHaveLength(2);
+    expect(list[0]?.placeholder).toBe(false);
+    expect(list[0]?.title).toContain("Answer Engine Optimization");
+    expect(list[1]?.placeholder).toBe(true);
+    expect(list[1]?.title).toBe("Blog slot 2");
   });
 
   it("buildBulkGeneratorStudioList returns no rows for empty csv", () => {

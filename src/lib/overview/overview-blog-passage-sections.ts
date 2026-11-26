@@ -260,6 +260,8 @@ export async function rewriteBlogPassageSection(args: {
   businessName?: string;
   apiKey?: string;
   sitemapLinkCandidates?: SitemapFuzzyLinkCandidate[];
+  /** Plain text already written in earlier sections. Do not explain it again. */
+  alreadyCovered?: string;
 }): Promise<{ title: string; bodyHtml: string }> {
   const {
     mode,
@@ -275,6 +277,7 @@ export async function rewriteBlogPassageSection(args: {
     businessName,
     apiKey,
     sitemapLinkCandidates,
+    alreadyCovered,
   } = args;
 
   const lockedLinks =
@@ -354,26 +357,30 @@ export async function rewriteBlogPassageSection(args: {
     };
   }
 
+  const publishedHtmlRule =
+    "PUBLISHED HTML: bodyHtml is the page a reader sees. Forbidden inside it: notes about anchor text, what a link emphasizes, drafting, process commentary, or the rest of the article. Do not output a paragraph with id=\"answer\". The post already has one Answer paragraph at the top. Never write a sentence about weaving a keyword, mentioning the business name, or incorporating a link. Every <a> wraps 2-6 visible words. No empty <a>. Never output a table with an empty header or body cell. If every cell cannot be filled, omit the table. H2 titles are Title Case. Valid HTML only: never leave a closing tag without its opening tag; never put words after </table>.";
   const system =
     mode === "copy"
       ? [
           "You are a Pulse Engine AISEO Section Author.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
-          "Author a complete from-scratch replacement for this H2 section body for passage-level ranking, AI Overviews citation clarity, and factual specificity.",
+          "Write only the new job in this heading. Do not re-explain any point already in ALREADY COVERED. If ALREADY COVERED is present, the first sentence must advance this heading's job with a new test, table, check, example, or step, not a restatement of earlier points.",
           'Return JSON only: {"bodyHtml":"..."}.',
           "Do NOT include the outer <h2> tag in bodyHtml.",
           "Discard the legacy sentence order and paragraph structure completely. Never do a sentence-by-sentence synonym swap.",
           "Structure the new section cleanly using semantic HTML (<p>, <ul>, <ol>, <table>, <h3>, <blockquote>): break up dense or run-on blocks into clear paragraphs, scannable bullet/numbered lists, or comparison tables where appropriate while preserving core facts.",
           "MANDATORY INTERNAL LINKS (1 to 3 per section): weave 1 to 3 contextual <a href=\"...\">anchor</a> links in bodyHtml using URLs from SITEMAP INTERNAL LINK TARGETS (prioritizing [PRODUCT / PAGE] URLs over [BLOG POST] URLs, never entity/service-area URLs). Front-load links in the opening clause / first half of sentences; never dump links at the end of a paragraph or list them standalone.",
           "TRADEMARKS & COPYRIGHTS: always include official ® / ™ / © symbols on proprietary product lines, automation systems, and brand names in both prose and link anchor text where applicable from the research brief and manufacturer standards.",
+          "KEYWORD CASING: focus keywords may arrive lowercase. In prose capitalize place names and proper nouns. Keep generic product words lowercase.",
           "HARD WORD BANS (rejection gate): NEVER write 'our team', 'our experts', 'our professionals', 'when it comes to', 'whether you're looking', 'rest assured', 'peace of mind', 'delve', 'leverage', 'crucial', 'vital', 'navigate', 'comprehensive', 'seamless', 'seamlessly', 'elevate', 'utilize', or any em-dash/en-dash. Refer to the business directly by name or as 'we' / 'our installers' / 'our specialists', never 'our team'.",
           "ZERO PHRASE REUSE: Do NOT reuse any 4-word sequence from the legacy section facts.",
-          "RESEARCH GROUNDING: when RESEARCH BRIEF GROUNDING is provided, every concrete claim, product, and angle must align with those LLM-audit and first-party facts.",
+          "ONE JOB: write only the new point in this heading. Do not open with a recap of ALREADY COVERED. Start with the new test, table, check, example, or step that this heading owns.",
+          publishedHtmlRule,
         ].join(" ")
       : [
           "You are a Pulse Engine AISEO Section & Heading Architect.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
-          "Author a brand-new H2 heading (Title Case, plain text, no colons) and a complete from-scratch replacement for the section body for passage-level ranking, AI Overviews citation clarity, and factual specificity.",
+          "Write a new H2 title and only the new job in that heading. Do not re-explain any point already in ALREADY COVERED. If ALREADY COVERED is present, the first sentence must advance this heading's job with a new test, table, check, example, or step, not a restatement of earlier points.",
           'Return JSON only: {"title":"...","bodyHtml":"..."}.',
           "Do NOT include the outer <h2> tag inside bodyHtml.",
           "HARD UNIQUENESS: the new title MUST NOT match any sibling H2 heading (case-insensitive). Never reuse another section's title or a near-identical paraphrase of one.",
@@ -381,9 +388,11 @@ export async function rewriteBlogPassageSection(args: {
           "Structure the new section cleanly using semantic HTML (<p>, <ul>, <ol>, <table>, <h3>, <blockquote>): break up dense or run-on blocks into clear paragraphs, scannable bullet/numbered lists, or comparison tables where appropriate while preserving core facts.",
           "MANDATORY INTERNAL LINKS (1 to 3 per section): weave 1 to 3 contextual <a href=\"...\">anchor</a> links in bodyHtml using URLs from SITEMAP INTERNAL LINK TARGETS (prioritizing [PRODUCT / PAGE] URLs over [BLOG POST] URLs, never entity/service-area URLs). Front-load links in the opening clause / first half of sentences; never dump links at the end of a paragraph or list them standalone.",
           "TRADEMARKS & COPYRIGHTS: always include official ® / ™ / © symbols on proprietary product lines, automation systems, and brand names in both prose and link anchor text where applicable from the research brief and manufacturer standards.",
+          "KEYWORD CASING: focus keywords may arrive lowercase. In prose capitalize place names and proper nouns. Keep generic product words lowercase.",
           "HARD WORD BANS (rejection gate): NEVER write 'our team', 'our experts', 'our professionals', 'when it comes to', 'whether you're looking', 'rest assured', 'peace of mind', 'delve', 'leverage', 'crucial', 'vital', 'navigate', 'comprehensive', 'seamless', 'seamlessly', 'elevate', 'utilize', or any em-dash/en-dash. Refer to the business directly by name or as 'we' / 'our installers' / 'our specialists', never 'our team'.",
           "ZERO PHRASE REUSE: Do NOT reuse any 4-word sequence from the legacy section facts.",
-          "RESEARCH GROUNDING: when RESEARCH BRIEF GROUNDING is provided, every concrete claim, product, and angle must align with those LLM-audit and first-party facts.",
+          "ONE JOB: write only the new point in this heading. Do not open with a recap of ALREADY COVERED. Start with the new test, table, check, example, or step that this heading owns.",
+          publishedHtmlRule,
         ].join(" ");
 
   const researchGrounding = formatPassageResearchBriefGrounding(
@@ -396,8 +405,11 @@ export async function rewriteBlogPassageSection(args: {
     `Focus keyword: ${focusKeyword || "(none)"}`,
     businessName ? `Business name: ${businessName} (refer to ${businessName} by name or "we", NEVER "our team" or "our experts")` : "",
     `Sibling H2 headings (MUST NOT reuse any of these): ${siblingTitles.filter(Boolean).join(" | ") || "(none)"}`,
+    alreadyCovered?.trim()
+      ? `${alreadyCovered.trim()}\n\nDo not write any of those points. Write only the new job in this heading.`
+      : "",
     `Legacy H2 heading to replace: ${section.title}`,
-    `SECTION FACT & TOPIC SCOPE (write a brand-new section covering these facts with completely new sentence structures, formatting, and wording; do NOT copy any 4-word phrase from below):\n${extractLegacySectionFactScope(section.bodyHtml)}`,
+    `SECTION FACT & TOPIC SCOPE (use only the facts that are new for this heading. Omit any sentence that restates ALREADY COVERED. Do not copy any 4-word phrase from below):\n${extractLegacySectionFactScope(section.bodyHtml)}`,
     lockedLinksBlock,
     researchGrounding,
     mode === "copy"

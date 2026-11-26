@@ -1,6 +1,5 @@
-/** Harness / WordPress HTML: labeled bullet lists must use <strong>, never markdown bold. */
-export const HARNESS_LABELED_LIST_HTML_RULE = `**LABELED LIST (HTML ONLY — NON-NEGOTIABLE)**:
-- Labeled bullets: <ul><li><strong>Label</strong>: one complete sentence.</li></ul> or numbered steps <ol><li><strong>Step label</strong>: one sentence.</li></ol>.
-- Correct example: <ul><li><strong>Extreme Temperature Variations</strong>: Honeycomb cells help insulate against cold drafts.</li></ul>
-- Forbidden in published HTML: **Label**: or **Label** before a colon, markdown - bullets, markdown 1. lists, or asterisk bold anywhere in list items.
-- Every list item that opens with a short label phrase MUST wrap that label in <strong>…</strong> immediately followed by a colon, then the sentence. Never output raw ** characters in HTML.`;
+/** Harness / WordPress HTML: natural list items; sentence-case labels only when genuinely helpful. */
+export const HARNESS_LABELED_LIST_HTML_RULE = `**LIST FORMATTING (HTML ONLY — NATURAL PROSE)**:
+- In body sections, write natural, plain-sentence bullet items (<ul><li>...</li></ul>) or numbered steps (<ol><li>...</li></ol>). Do NOT force bold lead-in labels on every bullet list.
+- When a short lead-in label genuinely helps scannability, use **sentence case** inside <strong>…</strong> followed by a colon (e.g. <li><strong>Warped or curled edges:</strong> Prolonged sunlight bends vinyl vanes out of alignment.</li> — NEVER Title Case like <strong>Warped Or Curled Edges:</strong>).
+- Forbidden in published HTML: raw ** markdown bold, markdown - bullets, or markdown 1. lists.`;

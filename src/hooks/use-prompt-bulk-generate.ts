@@ -18,7 +18,8 @@ import type { KeywordAIAnalysis } from '@/lib/keyword-types';
 import { mergePromptBulkIdeaSlots } from '@/lib/bulk/merge-prompt-bulk-idea-slots';
 import { seedPromptBlogSlots } from '@/lib/bulk/prompt-blog-slots';
 import { normalizeBulkSitemapScopeTags } from '@/lib/bulk/bulk-sitemap-mode';
-import { generateSimplePromptIdeas } from '@/lib/bulk/prompt-bulk-ideas-simple';
+import { generateSimplePromptIdeas, mapNonCannibalIdeasToRows } from '@/lib/bulk/prompt-bulk-ideas-simple';
+import { fetchBlogIdeasNonCannibal } from '@/lib/bulk/blog-ideas-non-cannibal-api';
 import { openRouterMaxOutputTokens } from '@/lib/openrouter-stream-token-limits';
 import type { BulkSiteSitemapConfig } from '@/components/keyword-research/bulk/BulkGeneratorSitemapMenu';
 
@@ -187,24 +188,66 @@ export function usePromptBulkGenerate({
         GEMINI_FLASH_MODEL;
       logPromptBulkProgress("Generating blog ideas…", 25);
 
-      let cappedParsedRows = await generateSimplePromptIdeas({
-        apiKey: effectiveOpenRouterKey,
-        model: ideaModel,
-        count: blogsToGenerate,
-        topic: topicLine,
-        slotKeywords: slotKeywordsForGeneration,
-        slotModifiers: slotModifiersForGeneration,
-        temperature: Math.min(temperature ?? 1, 0.35),
-        maxTokens: openRouterMaxOutputTokens(),
-        connectedSite: ideasContext?.connectedSite ?? null,
-        siteInventoryJson: ideasContext?.siteInventoryJson,
-        gscKeywords: ideasContext?.gscKeywords,
-        contentScope: [...contentScope],
-      });
-
-
-      if (ideasContext?.inventoryUrlCount != null) {
-        setLastInventorySentToAiCount(ideasContext.inventoryUrlCount);
+      let cappedParsedRows: CSVRow[];
+      if (matchedWpSite) {
+        logPromptBulkProgress("Asking Neo MCP for non-cannibal ideas…", 20);
+        const promptWatchApiKey =
+          matchedWpSite.promptWatchApiKey?.trim() ||
+          ((import.meta.env.VITE_PROMPTWATCH_API_KEY as string | undefined)?.trim() ?? "") ||
+          (typeof localStorage !== "undefined"
+            ? (localStorage.getItem("promptwatch-api-key")?.trim() ?? "")
+            : "");
+        const neo = await fetchBlogIdeasNonCannibal({
+          siteId: matchedWpSite.id,
+          siteName: matchedWpSite.name,
+          siteUrl: matchedWpSite.siteUrl,
+          username: matchedWpSite.username,
+          appPassword: matchedWpSite.appPassword,
+          count: blogsToGenerate,
+          topic: topicLine,
+          gscKeywords: ideasContext?.gscKeywords,
+          contentScope: [...contentScope],
+          slots: Array.from({ length: blogsToGenerate }, (_, i) => ({
+            keyword: slotKeywordsForGeneration[i] ?? "",
+            modifier: slotModifiersForGeneration[i] ?? "",
+          })),
+          ...(promptWatchApiKey ? { promptWatchApiKey } : {}),
+        });
+        if (!neo.ok || !neo.ideas) {
+          throw new Error(neo.error || "Neo MCP blog ideas failed.");
+        }
+        if (neo.ideas.length !== blogsToGenerate) {
+          throw new Error(
+            `Neo MCP blog ideas returned ${neo.ideas.length}/${blogsToGenerate} rows.`,
+          );
+        }
+        cappedParsedRows = mapNonCannibalIdeasToRows({
+          ideas: neo.ideas,
+          slotKeywords: slotKeywordsForGeneration,
+          slotModifiers: slotModifiersForGeneration,
+          brandName: matchedWpSite.name,
+        });
+        if (neo.postCount != null) {
+          setLastInventorySentToAiCount(neo.postCount);
+        }
+      } else {
+        cappedParsedRows = await generateSimplePromptIdeas({
+          apiKey: effectiveOpenRouterKey,
+          model: ideaModel,
+          count: blogsToGenerate,
+          topic: topicLine,
+          slotKeywords: slotKeywordsForGeneration,
+          slotModifiers: slotModifiersForGeneration,
+          temperature: Math.min(temperature ?? 1, 0.35),
+          maxTokens: openRouterMaxOutputTokens(),
+          connectedSite: ideasContext?.connectedSite ?? null,
+          siteInventoryJson: ideasContext?.siteInventoryJson,
+          gscKeywords: ideasContext?.gscKeywords,
+          contentScope: [...contentScope],
+        });
+        if (ideasContext?.inventoryUrlCount != null) {
+          setLastInventorySentToAiCount(ideasContext.inventoryUrlCount);
+        }
       }
       rowsInFlight = cappedParsedRows.map((r) => ({ ...r }));
 
@@ -218,8 +261,9 @@ export function usePromptBulkGenerate({
       mergePromptBulkIdeaSlots({
         parsedRows: cappedParsedRows,
         generatedRows,
-        slotKeywords: slotKeywordsForGeneration,
-        slotModifiers: slotModifiersForGeneration,
+        // Neo MCP path already applied slot keyword + notes into modifier.
+        slotKeywords: matchedWpSite ? [] : slotKeywordsForGeneration,
+        slotModifiers: matchedWpSite ? [] : slotModifiersForGeneration,
         keepIndices,
       });
 

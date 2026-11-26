@@ -65,9 +65,11 @@ export async function generateAnswerSectionHtml(args: GenerateAnswerSectionArgs)
     ? " Weave 1 contextual <a href=\"...\">product/service anchor</a> link from PAGE SITEMAP MONEY PAGE TARGETS in the Answer paragraph to support the customer's transaction."
     : "";
 
+  const keywordCasingRule =
+    "Keyword casing: the focus keyword may arrive all-lowercase. In the Answer prose (including any <strong> wrap), capitalize place names and proper nouns. Keep generic product words lowercase. Never paste place names in lowercase.";
   const answerSystem = entityCanonical
-    ? `You write a brand-new opening answer paragraph from scratch for an existing ${pageLabel}. Output HTML only: one <p id="answer"> with two or three sentences. No headings. Do not output an Answer heading. Primary keyword: ${keyword}. Place entity (comma label): ${entityCanonical}. Mention the connected business name somewhere in the paragraph when one is listed.${linkRule} Respect official ® / ™ / © symbols on proprietary product lines and automation systems where applicable. Never copy or paraphrase a previous answer paragraph.`
-    : `You write a brand-new opening answer paragraph from scratch for an existing ${pageLabel}. Output HTML only: one <p id="answer"> with two or three sentences. No headings. Do not output an Answer heading. Primary keyword: ${keyword}. Mention the connected business name somewhere in the paragraph when one is listed.${linkRule} Respect official ® / ™ / © symbols on proprietary product lines and automation systems where applicable. Never copy or paraphrase a previous answer paragraph.`;
+    ? `You write a brand-new opening answer paragraph from scratch for an existing ${pageLabel}. Output HTML only: one <p id="answer"> with two or three sentences. No headings. Do not output an Answer heading. Primary keyword: ${keyword}. Place entity (comma label): ${entityCanonical}. ${keywordCasingRule} Mention the connected business name somewhere in the paragraph when one is listed.${linkRule} Respect official ® / ™ / © symbols on proprietary product lines and automation systems where applicable. Never copy or paraphrase a previous answer paragraph.`
+    : `You write a brand-new opening answer paragraph from scratch for an existing ${pageLabel}. Output HTML only: one <p id="answer"> with two or three sentences. No headings. Do not output an Answer heading. Primary keyword: ${keyword}. ${keywordCasingRule} Mention the connected business name somewhere in the paragraph when one is listed.${linkRule} Respect official ® / ™ / © symbols on proprietary product lines and automation systems where applicable. Never copy or paraphrase a previous answer paragraph.`;
   const answerUserPrompt = [
     `Title: ${title}`,
     `Keyword: ${keyword}`,

@@ -105,7 +105,54 @@ function FactCheckVisual() {
   );
 }
 
-/** Claim lines + outbound evidence link for the dedicated Fact checker step. */
+/** Address card + phone + pin for the dedicated NAP audit step. */
+function NapAuditVisual() {
+  return (
+    <svg
+      viewBox="0 0 288 128"
+      className="h-full w-full"
+      role="presentation"
+      aria-hidden="true"
+    >
+      <rect x="14" y="20" width="156" height="88" rx="6" fill="#27272a" />
+      <rect x="26" y="34" width="96" height="7" rx="2" className="animate-pulse" fill="#84bd00" />
+      <rect x="26" y="50" width="120" height="6" rx="2" className="animate-pulse" fill="#52525b" />
+      <rect x="26" y="64" width="108" height="6" rx="2" className="animate-pulse" fill="#3f3f46" />
+      <rect x="26" y="82" width="64" height="8" rx="2" fill="#84bd00" className="animate-pulse" />
+      <path
+        d="M96 86h16"
+        fill="none"
+        stroke="#84bd00"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        className="animate-pulse"
+      />
+      <path
+        d="M220 26c-16 0-28 12-28 28 0 20 28 52 28 52s28-32 28-52c0-16-12-28-28-28z"
+        fill="#3f3f46"
+        className="animate-pulse"
+      />
+      <circle cx="220" cy="52" r="9" fill="#84bd00" />
+      <rect x="196" y="8" width="72" height="18" rx="9" fill="#84bd00" />
+      <text
+        x="232"
+        y="21"
+        textAnchor="middle"
+        fill="#18181b"
+        fontSize="11"
+        fontFamily="Lato, sans-serif"
+        fontWeight="700"
+      >
+        NAP
+      </text>
+    </svg>
+  );
+}
+
+/**
+ * One Fact Checker splash: left = reviewing content (quote extract),
+ * right = facts, originality, and authority (online validate).
+ */
 function FactCheckerVisual() {
   return (
     <svg
@@ -114,39 +161,114 @@ function FactCheckerVisual() {
       role="presentation"
       aria-hidden="true"
     >
-      <rect x="12" y="16" width="180" height="96" rx="6" fill="#27272a" />
-      <rect x="24" y="30" width="100" height="7" rx="2" className="animate-pulse" fill="#52525b" />
-      <rect x="24" y="46" width="148" height="6" rx="2" className="animate-pulse" fill="#3f3f46" />
-      <rect x="24" y="60" width="120" height="6" rx="2" className="animate-pulse" fill="#52525b" />
-      <rect x="24" y="80" width="56" height="8" rx="2" fill="#84bd00" className="animate-pulse" />
-      <path
-        d="M86 84h18"
+      {/* Left panel: reviewing content */}
+      <rect x="8" y="14" width="128" height="100" rx="8" fill="#27272a" />
+      <rect x="18" y="26" width="72" height="6" rx="2" fill="#3f3f46" />
+      <rect x="18" y="40" width="100" height="5" rx="2" className="animate-pulse" fill="#52525b" />
+      <rect x="18" y="52" width="88" height="5" rx="2" className="animate-pulse" fill="#3f3f46" />
+      <rect x="18" y="64" width="96" height="14" rx="3" fill="rgba(132, 189, 0, 0.22)" />
+      <rect x="22" y="68" width="78" height="6" rx="2" fill="#84bd00" className="animate-pulse" />
+      <rect x="18" y="86" width="70" height="5" rx="2" fill="#52525b" className="animate-pulse" />
+      <circle cx="112" cy="78" r="16" fill="#3f3f46" className="animate-pulse" />
+      <circle
+        cx="112"
+        cy="78"
+        r="9"
         fill="none"
         stroke="#84bd00"
         strokeWidth="2.4"
-        strokeLinecap="round"
-        className="animate-pulse"
       />
       <path
-        d="M100 78l8 6-8 6"
+        d="M119 85l8 8"
         fill="none"
         stroke="#84bd00"
-        strokeWidth="2.4"
+        strokeWidth="2.6"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <rect x="210" y="28" width="62" height="72" rx="6" fill="#3f3f46" className="animate-pulse" />
-      <circle cx="241" cy="52" r="12" fill="rgba(132, 189, 0, 0.3)" />
+      <text
+        x="72"
+        y="118"
+        textAnchor="middle"
+        fill="#a1a1aa"
+        fontSize="10"
+        fontFamily="Lato, sans-serif"
+        fontWeight="700"
+      >
+        Reviewing content
+      </text>
+
+      {/* Divider */}
       <path
-        d="M235 52.5l3.5 3.5 7.5-7.5"
+        d="M148 28v72"
+        fill="none"
+        stroke="#3f3f46"
+        strokeWidth="2"
+        strokeDasharray="4 5"
+      />
+      <path
+        d="M140 64h16"
+        fill="none"
+        stroke="#84bd00"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M150 58l6 6-6 6"
         fill="none"
         stroke="#84bd00"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="224" y="72" width="34" height="5" rx="2" fill="#52525b" />
-      <rect x="224" y="84" width="24" height="5" rx="2" fill="#52525b" />
+
+      {/* Right panel: facts, originality, authority */}
+      <rect x="160" y="14" width="120" height="100" rx="8" fill="#27272a" />
+      {/* Facts */}
+      <circle cx="180" cy="36" r="11" fill="rgba(132, 189, 0, 0.22)" className="animate-pulse" />
+      <path
+        d="M175 36.5l2.8 2.8 5.8-6"
+        fill="none"
+        stroke="#84bd00"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="198" y="31" width="64" height="5" rx="2" fill="#84bd00" />
+      <rect x="198" y="40" width="44" height="4" rx="2" fill="#52525b" />
+      {/* Originality */}
+      <path
+        d="M180 68l2.6 5.4 5.8 0.8-4.2 4.2 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.2 5.8-0.8z"
+        fill="#84bd00"
+        className="animate-pulse"
+      />
+      <rect x="198" y="62" width="64" height="5" rx="2" fill="#a1a1aa" />
+      <rect x="198" y="71" width="50" height="4" rx="2" fill="#52525b" />
+      {/* Authority */}
+      <path
+        d="M169 88c0-7 8-10 11-12 3 2 11 5 11 12v8h-22z"
+        fill="#3f3f46"
+      />
+      <path
+        d="M174 94l3.5 3.5 7-7"
+        fill="none"
+        stroke="#84bd00"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="198" y="90" width="64" height="5" rx="2" fill="#84bd00" className="animate-pulse" />
+      <rect x="198" y="99" width="38" height="4" rx="2" fill="#52525b" />
+      <text
+        x="220"
+        y="118"
+        textAnchor="middle"
+        fill="#a1a1aa"
+        fontSize="9"
+        fontFamily="Lato, sans-serif"
+        fontWeight="700"
+      >
+        Facts · Originality · Authority
+      </text>
     </svg>
   );
 }
@@ -258,6 +380,7 @@ const VISUALS: Record<BulkSplashVisualKind, ReactNode> = {
   audit: <AuditVisual />,
   factcheck: <FactCheckVisual />,
   factchecker: <FactCheckerVisual />,
+  napaudit: <NapAuditVisual />,
   meta: <MetaVisual />,
   writing: <WritingVisual />,
   image: <ImageVisual />,

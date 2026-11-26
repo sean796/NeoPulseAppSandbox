@@ -10,6 +10,7 @@ export const BULK_SPLASH_VISUAL_KINDS = [
   "audit",
   "factcheck",
   "factchecker",
+  "napaudit",
   "meta",
   "writing",
   "image",
@@ -43,7 +44,8 @@ Rules:
   - "research": Google, SERP, keyword research, or Wikipedia lookup
   - "audit": LLM audit, research brief, or entity classification
   - "factcheck": ONLY the dedicated Fact checking step (NAP + place). Never rename that step.
-  - "factchecker": ONLY the dedicated Fact checker step (product evidence links). Never rename that step.
+  - "factchecker": ONLY the Fact checker step (reviewing content, then facts / originality / authority). Never rename that step.
+  - "napaudit": ONLY the dedicated NAP audit step (phone, email, address links). Never rename that step.
   - "meta": post title, meta title or description, SEO snippet, or ranking
   - "writing": content checklist, blueprint, drafting or editing sections, CSV/SAP page body work
   - "image": featured image, section image, Google Maps image, or image upload
@@ -52,7 +54,8 @@ Rules:
   - "publish": WordPress upload, quality control checks, or finishing the run
   - "generic": anything else
 - When the pipeline step is exactly "Fact checking", status must be exactly "Fact checking" and visual must be "factcheck".
-- When the pipeline step is exactly "Fact checker", status must be exactly "Fact checker" and visual must be "factchecker".`;
+- When the pipeline step is exactly "Fact checker", status must be exactly "Fact checker" and visual must be "factchecker".
+- When the pipeline step is exactly "NAP audit", status must be exactly "NAP audit" and visual must be "napaudit".`;
 
 export type BulkSplashStatusInput = {
   step: string;

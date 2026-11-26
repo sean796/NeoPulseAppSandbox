@@ -432,8 +432,12 @@ export function useBulkCsvSitemapAndRowHandlers(
           let changed = false;
           const next = [...prev];
           for (const { index, patch } of patches) {
-            const current = next[index];
-            if (!current) continue;
+            if (index < 0) continue;
+            while (next.length <= index) {
+              next.push({ keyword: "", title: "" });
+              changed = true;
+            }
+            const current = next[index]!;
             let rowChanged = false;
             for (const [k, v] of Object.entries(patch)) {
               if (current[k as keyof CSVRow] !== v) {

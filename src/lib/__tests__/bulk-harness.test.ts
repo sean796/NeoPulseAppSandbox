@@ -134,7 +134,7 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('HARNESS MODE');
     expect(prompt).toContain('exactly ONE section');
     expect(prompt).not.toContain('FIRST PARAGRAPH RULE');
-    expect(prompt).toContain('EXACT PRIMARY IN THIS SECTION');
+    expect(prompt).toContain('NATURAL KEYWORD GRAMMAR (MANDATORY)');
     expect(prompt).not.toMatch(/CRITICAL_LINK_RULE|You MUST include exactly.*internal links/i);
     expect(prompt).toContain('Per-section link rules');
     expect(prompt).toContain('HTML ONLY');
@@ -152,7 +152,7 @@ describe('buildSystemPrompt', () => {
       'dental xray safety',
     );
     expect(prompt).toContain('KEYWORD PUNCTUATION');
-    expect(prompt).toContain('Dental X-Ray Safety');
+    expect(prompt).toContain('X-ray');
   });
 });
 
@@ -292,7 +292,7 @@ describe('buildBulkHarnessSectionUserPrompt', () => {
       { name: 'Site', siteUrl: 'https://example.com' },
     );
     expect(illustrativePrompt).toContain('ILLUSTRATIVE OUTPUT SHAPE');
-    expect(illustrativePrompt).toContain('ILLUSTRATIVE PERSONA + SITE RECOMMENDATION');
+    expect(illustrativePrompt).toContain('ILLUSTRATIVE SITUATION + SITE RECOMMENDATION');
 
     const costPrompt = buildBulkHarnessSectionUserPrompt(
       'Article Title',
@@ -454,9 +454,9 @@ describe('generateSingleSectionPrompt harness contract', () => {
     expect(prompt).not.toMatch(/Key points: \[BLOCKQUOTE\]: entity fact/i);
   });
 
-  it('recasts anti-conditional into one allowed decision object', () => {
+  it('recasts anti-conditional into natural conditional guidance', () => {
     expect(SYSTEM_PROMPT_CORE).toContain('filler hedges');
-    expect(SYSTEM_PROMPT_CORE).toContain('one decision object');
+    expect(SYSTEM_PROMPT_CORE).toContain('natural conditional guidance');
     expect(SYSTEM_PROMPT_CORE).not.toMatch(/Never utilize conditional phrasing/i);
   });
 

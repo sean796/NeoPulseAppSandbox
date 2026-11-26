@@ -19,8 +19,27 @@ import { useOverviewStudioAutoSeo, STUDIO_ACTION_STATES, type OverviewVisualDocC
 import type { BulkSplashVisualKind } from "@/lib/bulk/bulk-splash-status-agent";
 import type { RowStatus } from "@/components/overview/overview-meta-row-types";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
+import type { BulkOptimizationState } from "@/hooks/content-optimization/use-optimization-state";
+import {
+  FACT_CHECKER_STEP_LABEL,
+  NAP_AUDIT_STEP_LABEL,
+} from "@/lib/content-generation/product-fact-checker";
 import { cn } from "@/lib/utils";
 import { ActionButton, Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
+
+function batchStatusForUrl(
+  state: BulkOptimizationState | undefined,
+  rowUrl: string | undefined,
+): BulkOptimizationState["urlStatuses"][string] | undefined {
+  if (!state?.urlStatuses || !rowUrl?.trim()) return undefined;
+  const direct = state.urlStatuses[rowUrl];
+  if (direct) return direct;
+  const key = normalizePageUrlKey(rowUrl);
+  for (const [url, status] of Object.entries(state.urlStatuses)) {
+    if (normalizePageUrlKey(url) === key) return status;
+  }
+  return undefined;
+}
 
 function splashFromBatchStep(
   step: string | undefined,
@@ -29,22 +48,56 @@ function splashFromBatchStep(
 ): { text: string; visual: BulkSplashVisualKind } {
   const message = statusMessage?.trim() ?? "";
   const s = step?.trim() ?? "";
+  const stepKey = s.toLowerCase();
+  const messageKey = message.toLowerCase();
+  if (s === "Reviewing HTML" || messageKey === "reviewing html") {
+    return { text: "Reviewing HTML", visual: "publish" };
+  }
   if (
-    s.toLowerCase() === "fact checker" ||
-    s.toLowerCase().startsWith("fact checker") ||
-    message.toLowerCase() === "fact checker" ||
-    message.toLowerCase().startsWith("fact checker")
+    s === "Uploading to WordPress" ||
+    s === "Publishing to WordPress" ||
+    s.toLowerCase().startsWith("published ") ||
+    rowStatus === "uploading"
   ) {
-    return { text: "Fact checker", visual: "factchecker" };
+    return {
+      text: s.toLowerCase().startsWith("published ") ? s : "Uploading to WordPress",
+      visual: "publish",
+    };
+  }
+  const napLabel = NAP_AUDIT_STEP_LABEL.toLowerCase();
+  if (stepKey === napLabel || messageKey === napLabel) {
+    return { text: NAP_AUDIT_STEP_LABEL, visual: "napaudit" };
+  }
+  const factLabel = FACT_CHECKER_STEP_LABEL.toLowerCase();
+  const isFactCheckerStep =
+    stepKey === factLabel ||
+    stepKey.startsWith(`${factLabel}:`) ||
+    stepKey.startsWith(`${factLabel} `) ||
+    messageKey === factLabel ||
+    messageKey.startsWith(`${factLabel}:`) ||
+    messageKey.startsWith(`${factLabel} `) ||
+    stepKey === "fact checker" ||
+    stepKey.startsWith("fact checker") ||
+    messageKey === "fact checker" ||
+    messageKey.startsWith("fact checker") ||
+    stepKey === "reviewing content" ||
+    messageKey === "reviewing content";
+  if (isFactCheckerStep) {
+    const reviewing =
+      stepKey.includes("reviewing content") ||
+      messageKey.includes("reviewing content");
+    return {
+      text: reviewing
+        ? "Reviewing content"
+        : s || message || FACT_CHECKER_STEP_LABEL,
+      visual: "factchecker",
+    };
   }
   if (
     s.toLowerCase() === "fact checking" ||
     message.toLowerCase() === "fact checking"
   ) {
     return { text: "Fact checking", visual: "factcheck" };
-  }
-  if (s === "Uploading to WordPress" || s === "Publishing to WordPress" || rowStatus === "uploading") {
-    return { text: "Uploading to WordPress", visual: "publish" };
   }
   if (s === "Reading Data" || s === "SERP Research Brief") {
     return { text: s || "Reading Data", visual: "research" };
@@ -84,7 +137,6 @@ export function OverviewVisualDocCanvas({
   const isBulkGeneratorStudio = Boolean(bulkGeneratorStudioActions || studioEditorMode);
   const siteWarm = useOverviewSiteWarmDetails(c.site ?? undefined);
   const hasRow = Boolean(row && rowIndex >= 0);
-  const showStudioEmptyPrompt = !c.site?.id;
   const { setSidebarOpen, setSidebarPanel } = useAgentRunsContext();
   const studioRow = useMemo(() => {
     if (!row || !c.site) return row ?? null;
@@ -165,7 +217,7 @@ export function OverviewVisualDocCanvas({
     isBulkGeneratorStudio ? bulkWorkspaceBusy || busy || bulkTitleUrlOptimizing : busy;
 
   // Keep splash up for the whole Auto SEO path, including WordPress upload.
-  // Never exclude "uploading" or the overlay cuts to content then pops back.
+  // Cover committed article HTML until this post is completed in the batch.
   // Scraping/Sync must not cover the open post with a splash.
   const rowPipelineActive = Boolean(
     row?.status &&
@@ -173,28 +225,34 @@ export function OverviewVisualDocCanvas({
       row.status !== "error" &&
       row.status !== "scraping",
   );
-  const batchStepHoldSplash = Boolean(
-    activeBatchState?.currentStep?.trim() &&
-      isViewedRowOptimizing &&
-      row?.status !== "error",
+  const batchWorkerOn = Boolean(siteId && c.opt.isOptimizingContent[batchKey]);
+  const viewedBatchStatus = batchStatusForUrl(activeBatchState, row?.url);
+  const rowNotFinished =
+    viewedBatchStatus !== "completed" &&
+    viewedBatchStatus !== "error" &&
+    viewedBatchStatus !== "skipped";
+  const rowInThisBatch = Boolean(
+    row?.url &&
+      activeBatchState?.urls?.some(
+        (url) => normalizePageUrlKey(url) === normalizePageUrlKey(row.url),
+      ),
   );
-
-  const optimizerSplashActive =
+  const autoSeoSplash = Boolean(
     !isBulkGeneratorStudio &&
-    !studioBody &&
-    hasRow &&
-    row?.status !== "error" &&
-    (busy || fullAutoRunning || rowPipelineActive || batchStepHoldSplash);
+      hasRow &&
+      batchWorkerOn &&
+      rowInThisBatch &&
+      rowNotFinished,
+  );
 
   const rawTitleForSplash = hasRow && row ? metaDisplayTitle(row, c.wpTitlesByUrl) : "";
 
   const bulkContentSplashVisible =
-    !studioBody &&
     hasRow &&
     row?.status !== "error" &&
     (isBulkGeneratorStudio
-      ? bulkWorkspaceBusy || busy || rowPipelineActive || batchStepHoldSplash
-      : optimizerSplashActive);
+      ? !studioBody && (bulkWorkspaceBusy || busy || rowPipelineActive)
+      : autoSeoSplash);
 
   const optimizerSplash = splashFromBatchStep(
     activeBatchState?.currentStep,
@@ -339,46 +397,30 @@ export function OverviewVisualDocCanvas({
     </>
   ) : null;
 
-  const studioActionButtons = bulkGeneratorStudioActions ? (
-    (() => {
-      const a = bulkGeneratorStudioActions;
-      const publishing = a.stage === "publish" && row?.status === "uploading";
-      const running = a.running || publishing;
-      const label =
-        a.stage === "publish"
-          ? publishing
-            ? "Publishing"
-            : "Publish"
-          : running
-            ? a.stage === "ideas"
-              ? "Curating"
-              : "Generating"
-            : a.stage === "approve"
-              ? "Approve"
-              : a.stage === "ideas"
-                ? "Ideas"
-                : "Generate";
+  // Creator idea path: no green Ideas / Approve / Publish. Graphic + auto-run instead.
+  const studioActionButtons =
+    bulkGeneratorStudioActions &&
+    bulkGeneratorStudioActions.stage !== "ideas" &&
+    bulkGeneratorStudioActions.stage !== "approve" &&
+    bulkGeneratorStudioActions.stage !== "publish"
+      ? (() => {
+          const a = bulkGeneratorStudioActions;
+          const running = a.running;
+          const label = running ? "Generating" : "Generate";
 
-      return (
-        <ActionButton
-          states={STUDIO_ACTION_STATES}
-          state={label}
-          icon={Play}
-          disabled={
-            running || (a.stage === "publish" ? !hasRow || !row : busy || !a.canRun)
-          }
-          onClick={() => {
-            if (a.stage === "publish") {
-              if (!row) return;
-              void c.handleUpdateWordPressForRow(row, { rowIndex });
-              return;
-            }
-            a.onRun();
-          }}
-        />
-      );
-    })()
-  ) : null;
+          return (
+            <ActionButton
+              states={STUDIO_ACTION_STATES}
+              state={label}
+              icon={Play}
+              disabled={busy || !a.canRun || running}
+              onClick={() => {
+                a.onRun();
+              }}
+            />
+          );
+        })()
+      : null;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
@@ -438,29 +480,14 @@ export function OverviewVisualDocCanvas({
           />
         </div>
       ) : !hasRow || !row ? (
-        showStudioEmptyPrompt ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-black p-8 text-center text-base text-muted-foreground">
             <FileText className="h-8 w-8 shrink-0 text-primary" aria-hidden />
             <p className="max-w-md text-white">
               {isBulkGeneratorStudio
                 ? "Select a row from the left list to open it in the studio editor."
-                : "Select an article from the Left Sitemap Dock to open it in the Visual Document Studio."}
+                : "Select an article from the left list to open it in the studio editor."}
             </p>
           </div>
-        ) : c.overviewSitemapLoadBusy || c.displayRows.length === 0 ? (
-          <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
-            <ContentOptimizerSplashOverlay
-              visible
-              statusText={
-                c.overviewSitemapLoadBusy ? "Refreshing post list" : "Loading post list"
-              }
-              statusVisual="writing"
-              ariaLabel="Loading Visual Document Studio"
-            />
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 bg-black" aria-hidden />
-        )
       ) : (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
         <ContentOptimizerSplashOverlay
@@ -471,7 +498,7 @@ export function OverviewVisualDocCanvas({
         <div
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-black px-4 py-6 sm:px-8",
-            bulkContentSplashVisible && "invisible pointer-events-none",
+            bulkContentSplashVisible && "hidden",
           )}
         >
           <div className="mx-auto flex w-full max-w-4xl flex-col bg-black px-6 py-7 sm:px-10 sm:py-9">

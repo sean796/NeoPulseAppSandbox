@@ -58,6 +58,17 @@ describe("manager nav sections", () => {
     expect(isManagerNavItemSelected("chat", item!, undefined, item!.generatorSection)).toBe(false);
   });
 
+  it("Tools SEO lists Opt and Creator only", () => {
+    const tools = MANAGER_NAV_SECTIONS.find((s) => s.id === "tools");
+    const seo = tools?.items.find((i) => i.id === "tools-seo");
+    const labels = (seo?.children ?? []).map((c) => c.label);
+    expect(labels).toEqual(["Opt", "Creator"]);
+    expect(labels.includes("PR")).toBe(false);
+    expect(labels.includes("Flow")).toBe(false);
+    expect(labels.includes("Sitemap")).toBe(false);
+    expect(labels.includes("Industry verticals")).toBe(false);
+  });
+
   it("selects a plain item when the tab matches its value", () => {
     const item = allItems().find(
       (i) =>

@@ -33,13 +33,13 @@ class Neo_Pulse_App_Wp_Rest_Client {
 		for ( $attempt = 0; $attempt < $max_attempts; $attempt++ ) {
 			$response = self::request_once( $method, $url, $username, $app_password, $options );
 			$last     = $response;
-			if ( $response['is_wp_error'] ) {
+			$retry    = ! empty( $response['is_wp_error'] )
+				? self::is_transient_transport_error( (string) ( $response['error'] ?? '' ) )
+				: (int) $response['status'] === 429;
+			if ( ! $retry || $attempt >= $max_attempts - 1 ) {
 				return $response;
 			}
-			if ( (int) $response['status'] !== 429 || $attempt >= $max_attempts - 1 ) {
-				return $response;
-			}
-			$retry_ms = self::retry_after_ms( $response['headers'] );
+			$retry_ms = (int) $response['status'] === 429 ? self::retry_after_ms( $response['headers'] ) : null;
 			if ( $retry_ms === null ) {
 				$retry_ms = min( $base_ms * ( 2 ** $attempt ), 20000 );
 			}
@@ -54,6 +54,16 @@ class Neo_Pulse_App_Wp_Rest_Client {
 			'is_wp_error' => true,
 			'error'       => 'Request failed',
 		);
+	}
+
+	private static function is_transient_transport_error( string $message ): bool {
+		$hay = strtolower( $message );
+		foreach ( array( 'curl error 56', 'unexpected eof', 'ssl_read', 'connection reset', 'timed out', 'curl error 28', 'curl error 35' ) as $needle ) {
+			if ( str_contains( $hay, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

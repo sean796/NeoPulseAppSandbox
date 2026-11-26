@@ -109,8 +109,8 @@ export async function generateMarkdownContentHarnessed(
 
   const entityFromRow =
     row.entity &&
-    row.entity.trim() &&
-    row.entity.trim() !== 'N/A'
+      row.entity.trim() &&
+      row.entity.trim() !== 'N/A'
       ? row.entity.trim()
       : undefined;
   const harnessEntity = promptEnv?.harnessEntity?.trim();
@@ -127,10 +127,10 @@ export async function generateMarkdownContentHarnessed(
     || "";
   const harnessPageCtx = promptEnv?.wordpressSite
     ? resolvePageLocalContext({
-        keyword: harnessKeyword,
-        site: promptEnv.wordpressSite,
-        entity,
-      })
+      keyword: harnessKeyword,
+      site: promptEnv.wordpressSite,
+      entity,
+    })
     : null;
   const harnessPageLocalBlock =
     harnessPageCtx?.primaryCity ? formatPageLocalContextPromptBlock(harnessPageCtx) : "";
@@ -298,7 +298,7 @@ export async function generateMarkdownContentHarnessed(
     generateSingleSectionPrompt,
   });
 
-  if (options.sequentialHarnessSections) {
+  if (options.sequentialHarnessSections !== false) {
     const overviewInPageAnchorBlock = formatHarnessInPageAnchorBlock(bodyAnchors, { contextOnly: true });
     const answerMaxTokens = harnessTokenBySectionKey.get("Answer");
     if (answerMaxTokens == null) {
@@ -340,6 +340,17 @@ export async function generateMarkdownContentHarnessed(
     });
     anyDropped = anyDropped || overviewIsolated.dropped;
     sequentialPieces.push(overviewIsolated.html);
+    const coveredLedger: string[] = [];
+    const summarizeSectionForLedger = (heading: string, html: string): string => {
+      const plain = html
+        .replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!plain) return "";
+      const snippet = plain.slice(0, 220).trim();
+      return `- ${heading}: ${snippet}${plain.length > 220 ? "..." : ""}`;
+    };
     for (let bi = 0; bi < bodyAgents.length; bi++) {
       const agent = bodyAgents[bi]!;
       const o = bodyOutline[bi]!;
@@ -349,6 +360,15 @@ export async function generateMarkdownContentHarnessed(
       if (maxTokens == null) {
         throw new Error(`Harness: missing token budget for section "${titleForCb}"`);
       }
+      const alreadyCoveredBlock =
+        coveredLedger.length > 0
+          ? [
+            "--- ALREADY COVERED IN EARLIER SECTIONS (DO NOT REPEAT) ---",
+            ...coveredLedger,
+            "Do NOT restate the positioning, product lists, or comparisons already established above. Add only new facts, angles, categories, or criteria unique to this heading.",
+            "--- END ALREADY COVERED ---",
+          ].join("\n")
+          : undefined;
       const bodyIsolated = await runHarnessSectionIsolated({
         title: titleForCb,
         onProgress: sectionProgress,
@@ -359,10 +379,13 @@ export async function generateMarkdownContentHarnessed(
             publishedPlanIndex: bi + 2,
             otherSectionTitles,
             answerSectionHtml: answerMd,
+            alreadyCoveredBlock,
           }),
       });
       anyDropped = anyDropped || bodyIsolated.dropped;
       sequentialPieces.push(bodyIsolated.html);
+      const ledgerLine = summarizeSectionForLedger(titleForCb, bodyIsolated.html);
+      if (ledgerLine) coveredLedger.push(ledgerLine);
     }
     const sequentialHtml = stripTrailingCopyrightBoilerplate(stitchHarnessSections(sequentialPieces));
     if (!sequentialHtml?.trim()) {

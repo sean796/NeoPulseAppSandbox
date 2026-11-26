@@ -24,6 +24,7 @@ import { markdownToHtml, generateExcerpt } from "@/lib/markdown-to-html";
 import { inferKeywordFromTitle } from "@/lib/bulk/blog-import-parser";
 import { sanitizeWordPressSlugSegment, slugifyFocusKeywordToRelativePath } from "@/lib/pulse-redirect-redirect-csv";
 import { createWordPressPost } from "@/lib/wordpress-api";
+import { runHarnessHtmlQualityControl } from "@/lib/content-generation/harness-html-quality-control";
 import { resolveEntityEndpointForRow } from "@/lib/competitor-research/competitor-entity-sitemap";
 import { acfCompetitorAppliesForRow } from "@/lib/post-fields-competitor-applies";
 import { loadApiKey } from "@/lib/api";
@@ -35,6 +36,13 @@ import {
 
 export function rowHasDirectImportSource(row: Pick<CSVRow, "imported_html" | "imported_markdown">): boolean {
   return Boolean(row.imported_html?.trim() || row.imported_markdown?.trim());
+}
+
+/** Format-and-publish short-circuit only when the row opted into Raw. */
+export function shouldProcessDirectBlogImport(
+  row: Pick<CSVRow, "import_raw" | "imported_html" | "imported_markdown">,
+): boolean {
+  return Boolean(row.import_raw) && rowHasDirectImportSource(row);
 }
 
 export function fileFromStoredImportRow(row: CSVRow): File | null {
@@ -144,18 +152,19 @@ function inferTitleFromDirectSource(html?: string, markdown?: string): string {
   return "";
 }
 
-export async function buildRawImportCsvRowFromFile(
-  file: File,
-  form: BlogImportFormState,
-  destination: WordPressPostDestination,
-): Promise<CSVRow> {
-  const source = await readDirectImportSource(file);
-  const html = source.html?.trim();
-  const markdown = source.markdown?.trim();
+function buildRawImportCsvRowFromSource(args: {
+  html?: string;
+  markdown?: string;
+  fileName: string;
+  form: BlogImportFormState;
+  destination: WordPressPostDestination;
+}): CSVRow {
+  const html = args.html?.trim();
+  const markdown = args.markdown?.trim();
   const titleFromFile = inferTitleFromDirectSource(html, markdown);
-  const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
-  const title = (form.titleOverride?.trim() || titleFromFile || baseName || "Imported content").slice(0, 500);
-  const keywordRaw = form.focusKeyword?.trim() || inferKeywordFromTitle(title);
+  const baseName = args.fileName.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+  const title = (args.form.titleOverride?.trim() || titleFromFile || baseName || "Imported content").slice(0, 500);
+  const keywordRaw = args.form.focusKeyword?.trim() || inferKeywordFromTitle(title);
   const keyword = keywordRaw.slice(0, 200);
   const slugSeg =
     (slugifyFocusKeywordToRelativePath(keyword) ?? slugifyFocusKeywordToRelativePath(title) ?? "").replace(
@@ -172,16 +181,49 @@ export async function buildRawImportCsvRowFromFile(
     keyword_focus: keyword,
     title,
     meta_description,
-    featuredImage: form.featuredImageMode,
+    featuredImage: args.form.featuredImageMode,
     imported_html: html,
     imported_markdown: markdown,
-    import_file_name: file.name,
-    post_destination: destination,
+    import_file_name: args.fileName,
+    post_destination: args.destination,
     target_slug,
     import_raw: true,
-    ...(form.entity.trim() ? { entity: form.entity.trim() } : {}),
+    ...(args.form.entity.trim() ? { entity: args.form.entity.trim() } : {}),
     ...linkFields,
   };
+}
+
+export async function buildRawImportCsvRowFromFile(
+  file: File,
+  form: BlogImportFormState,
+  destination: WordPressPostDestination,
+): Promise<CSVRow> {
+  const source = await readDirectImportSource(file);
+  return buildRawImportCsvRowFromSource({
+    html: source.html,
+    markdown: source.markdown,
+    fileName: file.name,
+    form,
+    destination,
+  });
+}
+
+/** Raw paste from Creator Studio: one Import row from typed markdown/plain text. */
+export function buildRawImportCsvRowFromPaste(
+  body: string,
+  form: BlogImportFormState,
+  destination: WordPressPostDestination,
+): CSVRow {
+  const markdown = body.replace(/\r\n/g, "\n").trim();
+  if (!markdown) {
+    throw new Error("Paste content is empty");
+  }
+  return buildRawImportCsvRowFromSource({
+    markdown,
+    fileName: "paste.md",
+    form,
+    destination,
+  });
 }
 
 export async function buildImportCsvRowFromFile(
@@ -400,12 +442,17 @@ export async function processDirectBlogImportRow(args: {
           })
         ).mediaId
       : undefined;
+    const proofedHtml = await runHarnessHtmlQualityControl({
+      html,
+      apiKey: options.openRouterApiKey || loadApiKey(),
+      siteId: site.id ?? null,
+    });
     const postResult = await createWordPressPost(
       site.siteUrl,
       site.username,
       site.appPassword,
       title,
-      html,
+      proofedHtml,
       excerpt,
       wpPostStatus,
       wpPosting.draftOnly ? undefined : formatWordPressDate(scheduledDate),

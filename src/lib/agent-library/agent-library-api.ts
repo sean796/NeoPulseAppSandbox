@@ -47,8 +47,24 @@ export const ASSIGNABLE_SITE_AGENTS = [
     label: "Fact Checker",
   },
   {
+    id: "content.html.proof",
+    label: "HTML Proof",
+  },
+  {
+    id: "content.editorial.originality",
+    label: "Originality and Authority",
+  },
+  {
     id: "content.blog.cannibalization-audit",
     label: "Cannibalization Audit",
+  },
+  {
+    id: "content.press-release.draft",
+    label: "Press Release",
+  },
+  {
+    id: "content.research.brief",
+    label: "Research",
   },
 ] as const;
 
@@ -58,6 +74,7 @@ export type AssignableSiteAgentId = (typeof ASSIGNABLE_SITE_AGENTS)[number]["id"
 export const LIBRARY_ONLY_SKILL_IDS = [
   "seo.google.updates",
   "vertical.window-treatments.guide",
+  "content.blog.table-usage",
 ] as const;
 
 const SKILL_IDS = new Set<string>([

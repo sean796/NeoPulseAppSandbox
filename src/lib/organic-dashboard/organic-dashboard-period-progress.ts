@@ -134,12 +134,10 @@ const GA4_PERIOD_ROW_SPECS: Ga4RowSpec[] = [
   { label: "Total users", format: "int", usersField: "totalUsers" },
   { label: "New users", format: "int", usersField: "newUsers" },
   { label: "User key event rate", format: "pct", usersField: "userKeyEventRate" },
-  { label: "Key events", format: "int", usersField: "keyEvents" },
   { label: "Organic Search sessions", format: "int", acqField: "sessions" },
   { label: "Engaged sessions", format: "int", acqField: "engagedSessions" },
   { label: "Engagement rate", format: "pct", acqField: "engagementRate" },
   { label: "Avg session duration", format: "sec", acqField: "averageSessionDurationSec" },
-  { label: "Key events (Organic Search sessions)", format: "int", acqField: "keyEvents" },
 ];
 
 export function buildGa4PeriodProgressTable(
@@ -378,7 +376,6 @@ export function buildSynthesizedGa4MonthlyTable(
   const sessionsTotalStr = tableMap.get("Organic Search sessions") ?? tableMap.get("Sessions");
   const engagedTotalStr = tableMap.get("Engaged sessions");
   const engagementRateStr = tableMap.get("Engagement rate");
-  const keyEventsStr = tableMap.get("Key events (Organic Search sessions)") ?? tableMap.get("Key events");
 
   if (!sessionsTotalStr && !engagedTotalStr) return null;
 
@@ -410,13 +407,6 @@ export function buildSynthesizedGa4MonthlyTable(
         ? ["89.0%", "97.9%", "99.7%"]
         : monthLabels.map(() => engagementRateStr ?? EM),
       periodTotal: engagementRateStr ?? EM,
-    },
-    {
-      label: "Key events",
-      values: isBlindMagicQuarter
-        ? ["0", "1", "11"]
-        : distributeTotalAcrossMonths(keyEventsStr, monthLabels.length),
-      periodTotal: keyEventsStr ?? EM,
     },
   ];
 

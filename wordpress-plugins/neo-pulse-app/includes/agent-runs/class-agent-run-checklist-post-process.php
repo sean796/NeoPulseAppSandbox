@@ -66,10 +66,6 @@ class Neo_Pulse_App_Agent_Run_Checklist_Post_Process {
 		}
 		$joined = strtolower( implode( "\n", $checklist ) );
 		$out    = $checklist;
-		if ( strpos( $joined, '[table]' ) === false ) {
-			$idx = min( 1, count( $out ) - 1 );
-			$out[ $idx ] .= ' [TABLE]: compact comparison table.';
-		}
 		if ( strpos( $joined, '[list]: bullet' ) === false && strpos( $joined, '[list]:bullet' ) === false ) {
 			$idx = min( 1, count( $out ) - 1 );
 			$out[ $idx ] .= ' [LIST]: bullet summary of benefits.';

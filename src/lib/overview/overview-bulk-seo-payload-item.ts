@@ -3,6 +3,7 @@ import type { OverviewBinding } from "@/hooks/overview/use-overview-wordpress-bi
 import type { OverviewInventoryRow } from "@/lib/overview/overview-inventory-csv";
 import { overviewTitleOptimizationExcluded } from "@/lib/overview/overview-page-bucket";
 import { dedupeStackedOverviewSections } from "@/lib/overview/overview-blog-overview-prepend";
+import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 
 export type SemrushUploadScope = "meta" | "title";
 
@@ -72,7 +73,7 @@ export function resolveOverviewPostContentForUpload(
   ) {
     return "";
   }
-  return dedupeStackedOverviewSections(html);
+  return dedupeStackedOverviewSections(promoteFactSourceMarkdownLinks(html));
 }
 
 /** @deprecated Use resolveOverviewPostContentForUpload */

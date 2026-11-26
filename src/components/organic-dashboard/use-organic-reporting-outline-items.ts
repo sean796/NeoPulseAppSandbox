@@ -37,41 +37,22 @@ export function useOrganicReportingOutlineItems(reportContent: OrganicClientRepo
 
 
 
-    if (reportContent.showSeoLeadsSection) {
+    if (reportContent.showSeoLeadsSection || reportContent.showGmbLeadsSection) {
+      const combinedLeads = [
+        ...reportContent.seoLeadsDeckRows,
+        ...reportContent.gmbLeadsDeckRows,
+      ];
       items.push({
-        id: "outline-organic-website-leads",
-        title: formatOwnerReportHeading("Organic Website Leads"),
-        subtitle: "/organic-website-leads",
-        anchorId: "export-section-organic-website-leads",
-        isReady: reportContent.seoLeadsDeckRows.length > 0,
+        id: "outline-leads",
+        title: formatOwnerReportHeading("Leads"),
+        subtitle: "/leads",
+        anchorId: "export-section-leads",
+        isReady: combinedLeads.length > 0,
         downloadFile: {
-          name: "organic-website-leads.json",
+          name: "leads.json",
           content: JSON.stringify(
             {
-              summary: reportContent.seoLeadsDeckRows,
-            },
-            null,
-            2,
-          ),
-          mimeType: "application/json;charset=utf-8",
-        },
-      });
-    }
-
-    if (reportContent.showGmbLeadsSection) {
-      items.push({
-        id: "outline-gmb-leads",
-        title: formatOwnerReportHeading("Google My Business Leads"),
-        subtitle: "/google-my-business-leads",
-        anchorId: "export-section-google-my-business-leads",
-        isReady:
-          reportContent.gmbLeadsDeckRows.length > 0 || Boolean(reportContent.gmbLeadsLoadError),
-        downloadFile: {
-          name: "google-my-business-leads.json",
-          content: JSON.stringify(
-            {
-              summary: reportContent.gmbLeadsDeckRows,
-              error: reportContent.gmbLeadsLoadError,
+              summary: combinedLeads,
             },
             null,
             2,

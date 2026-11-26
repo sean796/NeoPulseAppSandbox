@@ -1,3 +1,4 @@
+import { BLOG_TABLE_USAGE_MARKER } from "@/lib/blog-table-usage/blog-table-usage-marker";
 import type { KeywordAIAnalysis } from "../keyword-types";
 import type { PromptBulkSitemapInventoryBuckets } from "../bulk/prompt-bulk-sitemap-inventory";
 import { CRITICAL_LINK_RULE } from "./core";
@@ -232,6 +233,7 @@ export const buildBulkBlogIdeasSystemPrompt = (
     MACHINE_CHECKLIST_PARSE_RULES,
     OUTPUT_FORMAT_LINE(n, entityMode, featuredImagePerBlog, !!optionalPrompt, contentKind),
     "\n" + exampleBlock,
+    isSap ? "" : BLOG_TABLE_USAGE_MARKER,
   ];
 
   return parts.filter(Boolean).join("\n");

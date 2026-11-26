@@ -6,8 +6,6 @@ import { extractEndpointFromEntitySitemapUrl } from "@/lib/entity-endpoint-extra
 import { BACKEND_API_BASE } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import { getGMBPullDateRanges } from "@/lib/gmb-date-helpers";
-import { loadApiKey } from "@/lib/api";
-import { resolveRecommendedAuthor } from "@/lib/wordpress-api/author-resolver";
 import { normalizeGa4PropertyIdForApi, resolveGa4PropertyIdForReporting } from "@/lib/ga4-property-id";
 import { logger } from "@/lib/logger";
 import type { NeoFieldsTestResult } from "./wordpress-card-actions-types";
@@ -193,18 +191,6 @@ ${footnote}`;
       const today = new Date().toISOString().split('T')[0]; // "2026-01-19"
       
 
-      let authorId: number | undefined;
-      try {
-        authorId = await resolveRecommendedAuthor({
-          site,
-          postTypeEndpoint: testEndpoint,
-          apiKey: loadApiKey(),
-          siteId: site.id,
-        });
-      } catch {
-        authorId = undefined;
-      }
-      
       try {
         const requestBody: Record<string, unknown> = {
           siteUrl: site.siteUrl,
@@ -216,7 +202,6 @@ ${footnote}`;
           postType: testPostType,
           postTypeEndpoint: testEndpoint
         };
-        if (authorId != null) requestBody.author = authorId;
         
         // Create a new post in the entity CPT
         const createResponse = await fetch(`${BACKEND_API_BASE}/api/wordpress/create-post`, {

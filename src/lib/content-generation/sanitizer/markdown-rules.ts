@@ -211,7 +211,7 @@ export function convertAllMarkdownToHtml(content: string): string {
         const headers = parseCells(headerRow);
         let html = '<table><thead><tr>';
         headers.forEach((h) => {
-          html += `<th>${h}</th>`;
+          html += `<th scope="col">${h}</th>`;
         });
         html += '</tr></thead><tbody>';
         dataRows.forEach((row) => {

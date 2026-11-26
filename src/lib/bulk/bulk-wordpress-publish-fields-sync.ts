@@ -19,7 +19,7 @@ import {
 import { parseOptimizedMetaFromSeoResearchJson } from '@/lib/bulk/bulk-row-post-fields-meta';
 import { buildOptimizedMetaFromKeywordResearch } from '@/lib/content-generation/apply-bulk-meta-from-seo-json';
 import { mergeSeoResearchWithMeta, buildAcfPayload } from '@/lib/content-generation/apply-meta-fields-payload';
-import { generateBulkFaqEntriesInContext, napLocationsFromSite } from '@/lib/content-generation/bulk-faq-in-context';
+import { napLocationsFromSite } from '@/lib/content-generation/bulk-faq-in-context';
 import { buildFAQSchemaScriptFromEntries } from '@/lib/content-generation/wordpress-uploader';
 import {
   patchPostLinkInSeoResearchJson,
@@ -30,13 +30,12 @@ import { updateWordPressPost } from '@/lib/wordpress-api';
 import { updateOverviewSeoItem } from '@/lib/wordpress-api/meta';
 import { NEO_PULSE_DEFAULT_FIELD_MAPPING } from '@/lib/content-generation/post-field-mapper';
 import { parseFaqEntries } from '@/lib/faq-entries';
-import { loadApiKey } from '@/lib/api';
 import { extractOriginFromSapTitle } from '@/lib/sap-origin-from-title';
 import { postFieldsOriginAppliesForRow } from '@/lib/post-fields-origin-applies';
 import { acfCompetitorAppliesForRow } from '@/lib/post-fields-competitor-applies';
 import { addBulkSeoResearchArtifact } from '@/lib/bulk/bulk-wordpress-publish-artifacts';
 import type { BulkFileManager } from '@/lib/bulk-file-manager';
-import { runProductFactChecker } from '@/lib/content-generation/product-fact-checker';
+import { promoteFactSourceMarkdownLinks } from '@/lib/content-generation/fact-source-markdown-link';
 import { logger } from "@/lib/logger";
 
 
@@ -50,18 +49,16 @@ export async function appendEarlyBulkFaqTable(args: {
   rowIndex: number;
   site?: WordPressSite | null;
 }): Promise<string> {
-  const { precomputedAcfSeoBundle, options, bulkPrimaryKw, keywordData, postTitle, rowIndex, site } = args;
+  const { precomputedAcfSeoBundle, options, rowIndex } = args;
   let { contentForUpload } = args;
-  let faqAppended = false;
-  // Content Opt parity: stitch backend FAQ Q/A into flo-faq table before first publish.
+  // Write-only stitch: FAQ HTML was built with the harness. Insert existing entries only.
+  // No model call (no intro LLM, no FAQ regeneration).
   {
     const earlyEntries = resolveFaqEntriesForVisibleTable(
       precomputedAcfSeoBundle?.faqEntries
     );
-    const openRouterApiKeyEarly = (options.openRouterApiKey || loadApiKey() || '').trim();
     if (
       earlyEntries.length &&
-      openRouterApiKeyEarly &&
       contentForUpload.trim() &&
       !contentForUpload.toLowerCase().includes(`class="${FLO_FAQ_CLASS}"`)
     ) {
@@ -69,26 +66,13 @@ export async function appendEarlyBulkFaqTable(args: {
       const appendedEarly = await appendVisibleFaqTableWithIntro({
         sourceHtml: contentForUpload,
         entries: earlyEntries,
-        apiKey: openRouterApiKeyEarly,
-        focusKeyword: bulkPrimaryKw || keywordData.keyword,
-        pageTitle: postTitle,
       });
       if (appendedEarly?.html) {
         contentForUpload = appendedEarly.html;
-        faqAppended = true;
       }
     }
   }
-  if (faqAppended) {
-    contentForUpload = await runProductFactChecker({
-      html: contentForUpload,
-      site: site ?? null,
-      keyword: bulkPrimaryKw || keywordData.keyword,
-      title: postTitle,
-      onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
-    });
-  }
-  return contentForUpload;
+  return promoteFactSourceMarkdownLinks(contentForUpload);
 }
 
 export async function syncBulkRowAcfForPost(args: {
@@ -122,7 +106,7 @@ export async function syncBulkRowAcfForPost(args: {
   siteIndex: number;
   blueprintResult: { title?: string };
 }): Promise<{ acfUpdatedList: string[] | undefined; contentForUpload: string }> {
-  const { options, rowIndex, enrichedRow, row, markdownContent, generatedFiles, fileManager, timestamp, bulkPrimaryKw, postTitle, keywordData, excerpt, rankMeta, precomputedAcfSeoBundle, semrushCitationForAcf, intelligentMergeForAcf, semrushSnapshotForAcf, semrushKeywordsContext, semrushScatterContext, site, sitemapType, entityEndpoint, postResult, contractDestination, slug, siteFeaturedImageId, siteIndex, blueprintResult } = args;
+  const { options, rowIndex, enrichedRow, row, generatedFiles, fileManager, timestamp, bulkPrimaryKw, postTitle, keywordData, excerpt, rankMeta, precomputedAcfSeoBundle, semrushCitationForAcf, intelligentMergeForAcf, semrushSnapshotForAcf, semrushKeywordsContext, semrushScatterContext, site, sitemapType, entityEndpoint, postResult, contractDestination, slug, siteFeaturedImageId, siteIndex, blueprintResult } = args;
   let { contentForUpload } = args;
             // Update ACF fields after successful post creation (discover field names like wordpress-uploader)
             const entity = enrichedRow.entity && enrichedRow.entity.trim() && enrichedRow.entity.trim() !== 'N/A'
@@ -148,7 +132,6 @@ export async function syncBulkRowAcfForPost(args: {
 
             let seoResearchJson = '';
             try {
-              const openRouterApiKey = options.openRouterApiKey || loadApiKey();
               const existingAcfFields: Record<string, unknown> = {};
               const fieldMapping = { ...NEO_PULSE_DEFAULT_FIELD_MAPPING };
               const fieldNames = {
@@ -228,6 +211,7 @@ export async function syncBulkRowAcfForPost(args: {
                   }
                 }
 
+                // No model call after create. Use CSV FAQ fields only when the harness bundle is missing.
                 if (enrichedRow.faq && enrichedRow.faq.trim()) {
                   const parsed = parseFaqEntries(enrichedRow.faq.trim());
                   if (parsed.length > 0) {
@@ -241,40 +225,6 @@ export async function syncBulkRowAcfForPost(args: {
                       napLocs
                     );
                     seoResearchObj.faq_entries = parsed.map((e) => ({
-                      question: e.question,
-                      answer: e.answer.slice(0, 2000),
-                    }));
-                  }
-                } else if (bulkPrimaryKw && markdownContent && openRouterApiKey?.trim()) {
-                  const napLocs = napLocationsFromSite(site);
-                  options.onProgress?.(
-                    rowIndex,
-                    0,
-                    `Generating in-context FAQ...`
-                  );
-                  const briefForFaq = JSON.stringify(seoResearchObj).slice(0, 24000);
-                  const entries = await generateBulkFaqEntriesInContext({
-                    markdownContent,
-                    postTitle,
-                    pageMeta: excerpt,
-                    primaryKeyword: bulkPrimaryKw,
-                    postUrl: postLink,
-                    seoResearchBrief: briefForFaq,
-                    site,
-                    apiKey: openRouterApiKey,
-                    siteId: site.id,
-                    pairCount: 4,
-                  });
-                  if (entries.length > 0) {
-                    visibleFaqEntries = entries;
-                    faqForAcf = buildFAQSchemaScriptFromEntries(
-                      entries,
-                      bulkPrimaryKw,
-                      entity,
-                      site.siteUrl,
-                      napLocs
-                    );
-                    seoResearchObj.faq_entries = entries.map((e) => ({
                       question: e.question,
                       answer: e.answer.slice(0, 2000),
                     }));
@@ -294,23 +244,15 @@ export async function syncBulkRowAcfForPost(args: {
                 );
               }
 
-              // Safety: append only if first publish still lacks flo-faq (e.g. no precomputed bundle).
+              // Safety stitch only: no intro model, no FAQ regeneration after create.
               const bodyHasFloFaq = contentForUpload
                 .toLowerCase()
                 .includes(`class="${FLO_FAQ_CLASS}"`);
-              if (
-                !bodyHasFloFaq &&
-                visibleFaqEntries?.length &&
-                openRouterApiKey?.trim() &&
-                contentForUpload.trim()
-              ) {
+              if (!bodyHasFloFaq && visibleFaqEntries?.length && contentForUpload.trim()) {
                 options.onProgress?.(rowIndex, 0, 'Appending FAQ table to post body...');
                 const appended = await appendVisibleFaqTableWithIntro({
                   sourceHtml: contentForUpload,
                   entries: visibleFaqEntries,
-                  apiKey: openRouterApiKey,
-                  focusKeyword: bulkPrimaryKw || keywordData.keyword,
-                  pageTitle: postTitle,
                 });
                 if (appended?.html) {
                   contentForUpload = appended.html;

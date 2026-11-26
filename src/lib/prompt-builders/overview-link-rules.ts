@@ -417,7 +417,7 @@ export function buildOverviewLinkRulesBlock(opts?: {
     Boolean(entity) && entity !== "N/A" && Boolean(wikipediaUrl);
 
   const base =
-    "Overview rules: (1) Lead with what remaining sections cover. Do not answer the article question again. Forbidden: restating Answer's dates, rates, percentages, dollar figures, statute-name stack, or closing company sentence. Do not open with \"{keyword} offers/are/provide\" or \"This article/guide provides\". Do not weave Answer's headline cost/ROI figure into the Overview lead. (2) Lead paragraphs = plain prose only (optional entity Wikipedia in first paragraph when required). NO em dashes (Unicode U+2014 or U+2013) anywhere in Overview; use comma, period, or hyphen. Obey WORD BLACKLIST in system and user prompts. " +
+    "Overview rules: (1) Lead with the decision the reader still has to make. Do not preview the outline or announce how the article is organized. Do not answer the article question again. Forbidden: restating Answer's dates, rates, percentages, dollar figures, statute-name stack, or closing company sentence. Do not open with \"{keyword} offers/are/provide\" or \"This article/guide provides\". Do not weave Answer's headline cost/ROI figure into the Overview lead. (2) Lead paragraphs = plain prose only (optional entity Wikipedia in first paragraph when required). NO em dashes (Unicode U+2014 or U+2013) anywhere in Overview; use comma, period, or hyphen. Obey WORD BLACKLIST in system and user prompts. Obey the GOOGLE SEO RULES block already in the user message for this Overview. " +
     "(3) Mandatory <ul><li> bullet list after lead paragraphs (HTML harness: never markdown * bullets): exactly one item per IN-PAGE anchor, in order. " +
     "(4) Each bullet starts <strong>2-3 word label</strong>: then one short contextual sentence with exactly ONE <a href=\"#exact-id\">2-4 word phrase</a> woven in. " +
     "(5) Anchor text MUST be a natural keyword phrase from the sentence (2-4 words) in **sentence case** (lowercase generic words; capitalize brand names only). NEVER use the full Title Case H2 as link text. NEVER append the link after the final period. " +
@@ -425,7 +425,7 @@ export function buildOverviewLinkRulesBlock(opts?: {
     '(7) FORBIDDEN: "see below", "below", "click here", SEO-stub templates. (8) Stop after </ul>.';
 
   const illustrativeRule = opts?.hasIllustrativeAnchor
-    ? " (9) Real-World Example (mandatory when IN-PAGE ANCHORS tags ILLUSTRATIVE): second lead paragraph must state the article includes a labeled real-world hypothetical (a situation with a site-level business recommendation, no invented first name) without pasting the full scenario. Exactly one bullet MUST use label **Real-World Example** (exact words) with one # link to the ILLUSTRATIVE anchor id. Forbidden: inventing a first name; Section N labels, Second Example, or a second homeowner or example bullet."
+    ? " (9) Real-World Example (mandatory when IN-PAGE ANCHORS tags ILLUSTRATIVE): second lead paragraph names the job, the constraint, and the recommendation in plain language. Forbidden: \"labeled real-world hypothetical\", \"the sections ahead\", \"this guide breaks down\", or \"the Real-World Example section walks through\". Do not paste the full example. Exactly one bullet MUST use label **Real-World Example** (exact words) with one # link to the ILLUSTRATIVE anchor id. Forbidden: inventing a first name; Section N labels, Second Example, or a second homeowner or example bullet."
     : "";
 
   if (hasEntityWiki) {

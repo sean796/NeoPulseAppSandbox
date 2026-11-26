@@ -30,6 +30,7 @@ import { BulkSitemapInventoryRunDetail } from "@/components/keyword-research/bul
 import { WordBlacklistRunDetail } from "@/components/keyword-research/bulk/WordBlacklistRunDetail";
 import { HumanizerRunDetail } from "@/components/keyword-research/bulk/HumanizerRunDetail";
 import { GoogleSeoRulesRunDetail } from "@/components/keyword-research/bulk/GoogleSeoRulesRunDetail";
+import { BlogTableUsageRunDetail } from "@/components/keyword-research/bulk/BlogTableUsageRunDetail";
 import { WindowTreatmentsRunDetail } from "@/components/keyword-research/bulk/WindowTreatmentsRunDetail";
 import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
 import { contentOptimizerRowStripeClass } from "@/components/overview/overview-tab/overview-tab-content-constants";
@@ -203,12 +204,15 @@ export function OverviewContentDetailsPanel({
           <div className={contentOptimizerRowStripeClass(2)}>
             <GoogleSeoRulesRunDetail />
           </div>
+          <div className={contentOptimizerRowStripeClass(3)}>
+            <BlogTableUsageRunDetail />
+          </div>
           {siteUsesWindowTreatmentsSkill(site) ? (
-            <div className={contentOptimizerRowStripeClass(3)}>
+            <div className={contentOptimizerRowStripeClass(4)}>
               <WindowTreatmentsRunDetail />
             </div>
           ) : null}
-          <div className={contentOptimizerRowStripeClass(siteUsesWindowTreatmentsSkill(site) ? 4 : 3)}>
+          <div className={contentOptimizerRowStripeClass(siteUsesWindowTreatmentsSkill(site) ? 5 : 4)}>
             <BulkSitemapInventoryRunDetail
               links={sitemapInventoryLinks}
               gscHostedLink={gscHostedLink}

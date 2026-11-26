@@ -188,8 +188,36 @@ class Neo_Pulse_App_Data_Paths {
 		return $dir . '/run-' . max( 0, $run_id ) . '.json';
 	}
 
+	public static function html_proof_schedule_path(): string {
+		return self::root() . '/html-proof.json';
+	}
+
+	public static function html_proof_work_path( int $run_id ): string {
+		$dir = self::root() . '/html-proof';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		return $dir . '/run-' . max( 0, $run_id ) . '.json';
+	}
+
+	public static function originality_authority_schedule_path(): string {
+		return self::root() . '/originality-authority.json';
+	}
+
+	public static function originality_authority_work_path( int $run_id ): string {
+		$dir = self::root() . '/originality-authority';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		return $dir . '/run-' . max( 0, $run_id ) . '.json';
+	}
+
 	public static function cannibalization_audit_schedule_path(): string {
 		return self::root() . '/cannibalization-audit.json';
+	}
+
+	public static function nap_contact_link_check_schedule_path(): string {
+		return self::root() . '/nap-contact-link-check.json';
 	}
 
 	public static function cannibalization_audit_work_path( int $run_id ): string {

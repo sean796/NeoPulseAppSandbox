@@ -35,6 +35,7 @@ export async function readExistingSeoResearchBriefForAutoSeo(args: {
     "You are a Pulse Engine research reader.",
     "Read the existing SEO research brief only. Do not invent new SERP data, do not invent new research, and do not invent facts missing from the brief.",
     "Extract grounding the content optimizer must follow.",
+    "mustUseFacts and contentAngles are arrays and each must contain at least one non-empty string. Copy those lines from the brief. If the brief states no discrete fact, mustUseFacts is one line that restates the article title and focus keyword already given in the user message. Do not add statistics, sources, or product claims that are not in the brief.",
     'Return JSON only: {"searcherIntent":"...","mustUseFacts":["..."],"contentAngles":["..."],"entitiesProducts":["..."],"avoidClaims":["..."],"groundingMemo":"..."}.',
     "groundingMemo is a dense operator memo (plain text) the writer will follow for every section.",
   ].join(" ");
@@ -46,6 +47,7 @@ export async function readExistingSeoResearchBriefForAutoSeo(args: {
     args.businessName ? `Business name: ${args.businessName}` : "",
     "EXISTING RESEARCH BRIEF (read only; do not expand with outside knowledge):",
     raw,
+    "mustUseFacts must have at least one item. contentAngles must have at least one item. Never return either array empty.",
     'Return JSON only: {"searcherIntent":"...","mustUseFacts":["..."],"contentAngles":["..."],"entitiesProducts":["..."],"avoidClaims":["..."],"groundingMemo":"..."}.',
   ]
     .filter(Boolean)

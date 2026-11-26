@@ -15,7 +15,7 @@ export const BLOG_IMPORT_PIPELINE_PHASES = [
   "Research external links",
   "Analyzing imported draft tone & voice",
   "Generating checklist",
-  "Blueprint + image outline + SEO draft",
+  "Blueprint",
   "Generating blog content",
   "Finalizing post title",
   "Publishing",

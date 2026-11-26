@@ -65,11 +65,18 @@ const COMBINED_PLACEHOLDER_RE = new RegExp(
   'gi',
 );
 
-/** Remove bracket placeholder artifacts before WordPress upload. */
+/** Remove bracket placeholder artifacts before WordPress upload. Never touches <script> or <style> blocks (e.g. JSON-LD). */
 export function sanitizePlaceholders(content: string): string {
   if (!content) return content;
 
-  let sanitized = content;
+  const protectedBlocks: string[] = [];
+  let sanitized = content.replace(
+    /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    (match) => {
+      protectedBlocks.push(match);
+      return `__SANITIZE_PROTECTED_BLOCK_${protectedBlocks.length - 1}__`;
+    },
+  );
   let removedCount = 0;
 
   const genericBracketPlaceholder = /(?<!\[)\[(?!\[(?:LINK|SCROLL|EXTERNAL):)[^\]]+\](?!\s*\()/g;
@@ -87,6 +94,10 @@ export function sanitizePlaceholders(content: string): string {
   sanitized = sanitized.replace(/\n{3,}/g, '\n\n');
   sanitized = sanitized.replace(/<div>\s*<\/div>/gi, '');
   sanitized = sanitized.replace(/<span>\s*<\/span>/gi, '');
+
+  for (let i = 0; i < protectedBlocks.length; i += 1) {
+    sanitized = sanitized.replace(`__SANITIZE_PROTECTED_BLOCK_${i}__`, protectedBlocks[i]!);
+  }
 
   return sanitized.trim();
 }

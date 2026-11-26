@@ -7,7 +7,9 @@ import {
 import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-generator-sections";
 import {
   blogGeneratorSectionForStudioMode,
+  PRESS_RELEASE_COMPOSE_REQUEST_KEY,
   readStoredStudioEditorMode,
+  STUDIO_EDITOR_MODE_CHANGE_EVENT,
   writeStoredStudioEditorMode,
   type StudioEditorModeId,
 } from "@/components/keyword-research/bulk/studio-editor-modes";
@@ -20,16 +22,36 @@ export function useBulkStudioEditor(
     readStoredStudioEditorMode(activeSection),
   );
 
-  // Sync when the user clicks Studio, PR, or Research in the top Tools → SEO menu
+  useEffect(() => {
+    const onModeEvent = (event: Event) => {
+      const detail = (event as CustomEvent<StudioEditorModeId>).detail;
+      if (detail === "press-release" || detail === "creator") {
+        setStudioEditorModeState(detail);
+      }
+    };
+    window.addEventListener(STUDIO_EDITOR_MODE_CHANGE_EVENT, onModeEvent as EventListener);
+    return () =>
+      window.removeEventListener(STUDIO_EDITOR_MODE_CHANGE_EVENT, onModeEvent as EventListener);
+  }, []);
+
   useEffect(() => {
     if (activeSection === "bulk-press-release" && studioEditorMode !== "press-release") {
       setStudioEditorModeState("press-release");
       writeStoredStudioEditorMode("press-release");
       return;
     }
-    if (activeSection === "bulk-prompt" && studioEditorMode === "press-release") {
-      setStudioEditorModeState("prompt");
-      writeStoredStudioEditorMode("prompt");
+    if (
+      (activeSection === "creator-studio" || activeSection === "bulk-prompt") &&
+      studioEditorMode === "press-release"
+    ) {
+      try {
+        if (sessionStorage.getItem(PRESS_RELEASE_COMPOSE_REQUEST_KEY) === "1") return;
+        if (sessionStorage.getItem("neo-pulse:studio-editor-mode:v1") === "press-release") return;
+      } catch {
+        /* ignore */
+      }
+      setStudioEditorModeState("creator");
+      writeStoredStudioEditorMode("creator");
     }
   }, [activeSection, studioEditorMode]);
 
@@ -55,7 +77,8 @@ export function useBulkStudioEditor(
   }, []);
 
   const isPressRelease = studioEditorMode === "press-release";
-  const isVerticalBenchmark = studioEditorMode === "vertical-benchmarks";
+  /** Industry verticals no longer a studio mode; Ideas uses peer selection from the modal. */
+  const isVerticalBenchmark = false;
 
   return {
     studioEditorMode,

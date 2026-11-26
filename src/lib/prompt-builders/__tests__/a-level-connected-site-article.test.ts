@@ -23,7 +23,7 @@ import { buildSystemPrompt, buildBulkHarnessSectionUserPrompt } from "@/lib/prom
 describe("A_LEVEL_CONNECTED_SITE_ARTICLE_RULE", () => {
   it("covers illustrative personas, evidence discipline, and recommendation without hardcoded clients", () => {
     expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("Search intent first");
-    expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("2-3 concrete example queries");
+    expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("NEVER quote raw search queries");
     expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("[ILLUSTRATIVE]");
     expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("Copy the injected ILLUSTRATIVE EXAMPLE block exactly");
     expect(A_LEVEL_CONNECTED_SITE_ARTICLE_RULE).toContain("<h3>Recommendation:");
@@ -170,8 +170,9 @@ describe("harness section prompts", () => {
       "html",
     );
     expect(prompt).toContain("Real-World Example");
-    expect(prompt).toContain("labeled real-world hypothetical");
-    expect(prompt).toContain("Lead with what remaining sections cover");
+    expect(prompt).toContain("Do not narrate the article");
+    expect(prompt).not.toMatch(/must state the article includes a labeled real-world hypothetical/);
+    expect(prompt).toContain("Lead with the decision the reader still has to make");
     expect(prompt).not.toContain("First sentence answers with a sourced fact");
     const overviewUser = buildBulkHarnessSectionUserPrompt(
       "Tariffs Guide",
@@ -200,7 +201,8 @@ describe("harness section prompts", () => {
       ["Answer", "Overview", "How Tariffs Shape Operations"],
     );
     expect(overviewUser).not.toContain("FIRST PARAGRAPH RULE");
-    expect(overviewUser).toContain("map remaining sections");
+    expect(overviewUser).toContain("decision still in front of the reader");
+    expect(overviewUser).not.toContain("map remaining sections");
     expect(overviewUser).toContain("OVERVIEW SITUATION TEASER");
     expect(prompt).toContain("OVERVIEW SITUATION TEASER");
   });
@@ -251,7 +253,7 @@ describe("harness section prompts", () => {
     expect(prompt).toContain("NO DUPLICATE HYPOTHETICAL");
     expect(prompt).not.toContain("ILLUSTRATIVE OUTPUT SHAPE");
     expect(prompt).toContain("FIELD OBSERVATION");
-    expect(prompt).toContain("If {named constraint}, choose {option}");
+    expect(prompt).toContain("conditional guidance");
   });
 
   it("recommendation section prompt maps Best-for list plus connected business name", () => {

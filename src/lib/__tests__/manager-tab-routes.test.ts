@@ -19,18 +19,20 @@ describe("manager tab routes", () => {
     expect(isManagerTabId("changelog")).toBe(true);
   });
 
-  it("round-trips every tab id through its path (except vertical-benchmarks)", () => {
+  it("round-trips every tab id through its path (except retired SEO redirects)", () => {
     for (const route of MANAGER_TAB_ROUTES) {
-      if (route.id === "vertical-benchmarks") continue;
+      if (route.id === "vertical-benchmarks" || route.id === "sitemap-optimizer") continue;
       expect(managerTabFromPathname(managerTabPath(route.id))).toBe(route.id);
     }
-    // vertical-benchmarks deliberately lives inside the generator tab.
-    expect(managerTabPath("vertical-benchmarks")).toBe("/generator/bulk-prompt");
+    // Retired SEO tabs redirect into Creator Studio.
+    expect(managerTabPath("vertical-benchmarks")).toBe("/generator/creator-studio");
     expect(managerTabFromPathname(managerTabPath("vertical-benchmarks"))).toBe("generator");
+    expect(managerTabPath("sitemap-optimizer")).toBe("/generator/creator-studio");
+    expect(managerTabFromPathname(managerTabPath("sitemap-optimizer"))).toBe("generator");
   });
 
   it("builds generator paths with and without a section", () => {
-    expect(managerTabPath("generator")).toBe("/generator/bulk-prompt");
+    expect(managerTabPath("generator")).toBe("/generator/creator-studio");
     expect(managerTabPath("generator", "sap")).toBe("/generator/sap");
   });
 
@@ -72,7 +74,10 @@ describe("legacyHashToPath", () => {
 
   it("maps renamed and nested legacy hashes", () => {
     expect(legacyHashToPath("local-grid")).toBe("/local-dominator");
-    expect(legacyHashToPath("generator/vertical-benchmarks")).toBe("/generator/bulk-prompt");
+    expect(legacyHashToPath("generator/vertical-benchmarks")).toBe("/generator/creator-studio");
+    expect(legacyHashToPath("sitemap-optimizer")).toBe("/generator/creator-studio");
+    expect(legacyHashToPath("generator/flow")).toBe("/generator/creator-studio");
+    expect(legacyHashToPath("generator/bulk-press-release")).toBe("/generator/creator-studio");
     expect(legacyHashToPath("api-docs")).toBe("/api");
     expect(legacyHashToPath("api-docs/usage")).toBe("/api/usage");
   });

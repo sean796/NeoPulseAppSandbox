@@ -82,7 +82,9 @@ export function useBulkProcessing({
 }: UseBulkProcessingProps) {
   const handleStartProcessing = useCallback(async (promptRowsOverride?: CSVRow[]) => {
     const effectiveGeneratedRows = promptRowsOverride ?? generatedRows;
-    const built = buildBulkBaseRows(inputMode, rows, effectiveGeneratedRows, selectedBlogIndices);
+    const effectiveRows = promptRowsOverride ?? rows;
+    const selection = promptRowsOverride ? new Set<number>() : selectedBlogIndices;
+    const built = buildBulkBaseRows(inputMode, effectiveRows, effectiveGeneratedRows, selection);
     if (built.ok === false) {
       notifyHeaderError("Play failed", FAILURE_MESSAGES[built.reason]);
       notify.error(FAILURE_MESSAGES[built.reason]);
@@ -129,7 +131,7 @@ export function useBulkProcessing({
       customStartDate,
       startTime,
       totalRows: orderedRows.length,
-      useCsvPublishDates: false,
+      useCsvPublishDates,
       postDestination: postingDest,
       scheduleOccupancy: occupancyForRun,
       useGapScheduling: useGapScheduling && Boolean(occupancyForRun),
@@ -165,7 +167,7 @@ export function useBulkProcessing({
     }
 
     await processAllRows(orderedRows, postingForRun, orderedDisplayIndices);
-  }, [inputMode, rows, generatedRows, selectedBlogIndices, rowOrder, selectedWordPressSites, siteConfigs, scheduleFrequency, customInterval, dayOfWeek, startDateOption, customStartDate, startTime, wordpressDraftOnly, bulkPostDestination, scheduleOccupancy, useGapScheduling, refreshScheduleOccupancy, processAllRows, setIsProcessing]);
+  }, [inputMode, rows, generatedRows, selectedBlogIndices, rowOrder, selectedWordPressSites, siteConfigs, scheduleFrequency, customInterval, dayOfWeek, startDateOption, customStartDate, startTime, useCsvPublishDates, wordpressDraftOnly, bulkPostDestination, scheduleOccupancy, useGapScheduling, refreshScheduleOccupancy, processAllRows, setIsProcessing]);
 
   return {
     handleStartProcessing,

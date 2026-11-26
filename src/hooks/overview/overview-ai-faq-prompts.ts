@@ -42,7 +42,12 @@ export function createOverviewFaqOptimizer(deps: OverviewFaqPromptDeps) {
       pageTitle?: string,
       pageMeta?: string,
       seoResearchBrief?: string,
-      options?: { exactQuestionCount?: number; skipLoadingState?: boolean; includeAnswers?: boolean },
+      options?: {
+        exactQuestionCount?: number;
+        skipLoadingState?: boolean;
+        includeAnswers?: boolean;
+        rewriteNote?: string;
+      },
     ): Promise<string | null> => {
       const skipLoadingState = options?.skipLoadingState === true;
       const exactN = options?.exactQuestionCount;
@@ -108,6 +113,7 @@ Output format (strict - the app parses lines starting with Q: and A:)
 - Do NOT start more than one question with the same first 3 words.
 - Vary question openings (what, how, why, can, do I need, which, should, etc.).
 - ${FAQ_CONVERSATIONAL_RULE}
+- Every A: must be 2-4 sentences of visible answer text. Never leave an answer blank. A question without an answer is rejected.
 - Answers must be helpful, on-topic, and localized to the business service area from NAP; do NOT broaden geography beyond that area.
 - Cost and install FAQ answers must name the primary service city from PRIMARY LOCAL CONTEXT only; do not cite other cities from SERP or brief snippets.
 - Do NOT mention brand or site name in answers unless the page context already does.
@@ -118,7 +124,7 @@ ${
     : ""
 }
 ${sharedContext}
-
+${options?.rewriteNote?.trim() ? `\nPREVIOUS FAQ REJECTED. Rewrite every pair. ${options.rewriteNote.trim()}\n` : ""}
 Return only Q:/A: blocks as specified - no numbering, no markdown headings, no JSON.`
           : `You are acting as a senior SEO strategist creating FAQ schema for a specific page.
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Cannibalization Audit: ask Neo MCP, one Pulse Redirect sheet (suggest only).
+ * Cannibalization Audit: Neo MCP inventory, strict OpenRouter JSON, interpreted Pulse Redirect sheet.
  *
  * @package Neo_Pulse_App
  */
@@ -231,33 +231,291 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 				$alive[] = $line;
 			}
 		}
+		$by_path = self::inventory_by_path( $ranked );
 		if ( $kind === 'service-area' ) {
-			return self::service_area_junk_sheet( $model, $zero, $alive, $clicks );
+			return self::service_area_junk_sheet( $model, $zero, $alive, $clicks, $by_path );
 		}
 
-		$system = 'Write the Pulse Redirect sheet for these blog posts. '
-			. 'First line: id,source,matching,destination,type,category,status,ignore. '
-			. 'Then one row per redirect. source is the path after the domain, with a trailing slash. destination is the full keeper URL. matching is exact. type is 301. status is active. category and ignore blank. '
-			. 'One keeper per similar intent. No chains. URLs from the list only. '
-			. 'The destination is the URL in the group with the most clicks. '
-			. 'Never put a higher-click URL in source. Never redirect a page with more clicks to a page with fewer clicks. '
-			. 'Never self-redirect: if source path matches the destination path, omit that row. '
-			. 'Keepers are destinations only. Never put a keeper URL in the source column.';
-		$user = "Published blog posts (last 90 days Search Console clicks):\n" . implode( "\n", $all )
-			. "\n\nNever write a row that redirects a path to the same path. Leave keepers off the source column.";
+		$user = "Published blog posts (last 90 days Search Console clicks). Use only these URLs:\n" . implode( "\n", $all );
 
-		return self::openrouter_json( $model, $system, $user );
+		return self::decide_redirect_sheet( $model, self::blog_redirect_system(), $user, $by_path );
 	}
 
 	/**
-	 * Classify thin junk among 0-click pages, then map only those to same-place keepers.
-	 *
-	 * @param array<int,string> $zero
-	 * @param array<int,string> $alive
-	 * @param array<string,int> $clicks
+	 * Strict JSON contract. The sheet is the interpreted rows, never the model text.
+	 */
+	private static function blog_redirect_system(): string {
+		return 'Return one JSON object and nothing else. No markdown, no commentary, no reasoning, no restatement of these rules. '
+			. 'Shape: {"redirects":[{"source":"/blog/old-slug/","destination":"https://example.com/blog/keeper/"}]}. '
+			. 'Group only URLs that share the same search intent. One keeper per group. Different intents stay separate. '
+			. 'The keeper is the URL in that group with the most clicks. On a tie, the keeper is the URL listed first. '
+			. 'source is the path of every other URL in the group, with a leading slash and a trailing slash. '
+			. 'destination is that keeper\'s full URL from the list. '
+			. 'Never put a keeper in source. Never redirect a URL with more clicks to a URL with fewer clicks. '
+			. 'Never self-redirect. No chains: a destination must not also be a source. '
+			. 'Use only URLs from the list. Omit a group of one. '
+			. 'Do not fold the site into one keeper. Only group URLs that answer the same search. Different topics stay in different groups. '
+			. 'A map that sends most URLs to one destination is wrong. If nothing should redirect, return {"redirects":[]}.';
+	}
+
+	/**
+	 * @return array{type:string,json_schema:array<string,mixed>}
+	 */
+	private static function redirect_response_format(): array {
+		return array(
+			'type'        => 'json_schema',
+			'json_schema' => array(
+				'name'   => 'pulse_redirect_rows',
+				'strict' => true,
+				'schema' => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'required'             => array( 'redirects' ),
+					'properties'           => array(
+						'redirects' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'                 => 'object',
+								'additionalProperties' => false,
+								'required'             => array( 'source', 'destination' ),
+								'properties'           => array(
+									'source'      => array( 'type' => 'string' ),
+									'destination' => array( 'type' => 'string' ),
+								),
+							),
+						),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * @param array<string,array{url:string,clicks:int}> $by_path
+	 * @param array<string,bool>                         $dest_only
 	 * @return string|WP_Error
 	 */
-	private static function service_area_junk_sheet( string $model, array $zero, array $alive, array $clicks ) {
+	private static function decide_redirect_sheet( string $model, string $system, string $user, array $by_path, array $dest_only = array() ) {
+		$raw = self::ask_model_redirects( $model, $system, $user );
+		if ( is_wp_error( $raw ) ) {
+			return $raw;
+		}
+		$csv = self::interpret_redirect_reply( (string) $raw, $by_path, $dest_only );
+		if ( is_string( $csv ) && ! self::csv_collapses_site( $csv, count( $by_path ) ) ) {
+			return $csv;
+		}
+		$retry_rule = is_string( $csv )
+			? ' The previous map folded unrelated URLs into one keeper. Split different topics. Return only near-duplicate groups.'
+			: ' The previous reply was not the JSON object. Return {"redirects":[]} or {"redirects":[{"source":"/path/","destination":"https://host/keeper/"}]} and nothing else.';
+		$retry = self::ask_model_redirects(
+			$model,
+			$system . $retry_rule,
+			$user
+		);
+		if ( is_wp_error( $retry ) ) {
+			return $retry;
+		}
+		$csv = self::interpret_redirect_reply( (string) $retry, $by_path, $dest_only );
+		if ( ! is_string( $csv ) ) {
+			return new WP_Error( 'neo-pulse_cannibal_interpret', 'OpenRouter did not return a redirect map to interpret' );
+		}
+		if ( self::csv_collapses_site( $csv, count( $by_path ) ) ) {
+			return new WP_Error( 'neo-pulse_cannibal_interpret', 'OpenRouter folded unrelated URLs into one keeper' );
+		}
+		return $csv;
+	}
+
+	private static function csv_collapses_site( string $csv, int $inventory_count ): bool {
+		if ( $inventory_count < 8 ) {
+			return false;
+		}
+		$counts = array();
+		foreach ( preg_split( '/\r\n|\n|\r/', trim( $csv ) ) as $i => $line ) {
+			if ( $i === 0 || trim( (string) $line ) === '' ) {
+				continue;
+			}
+			$cols = str_getcsv( (string) $line );
+			$dest = self::path_only( (string) ( $cols[3] ?? '' ) );
+			if ( $dest === '' ) {
+				continue;
+			}
+			$counts[ $dest ] = (int) ( $counts[ $dest ] ?? 0 ) + 1;
+		}
+		if ( $counts === array() ) {
+			return false;
+		}
+		return max( $counts ) > (int) floor( $inventory_count * 0.4 );
+	}
+
+	/**
+	 * @return string|WP_Error
+	 */
+	private static function ask_model_redirects( string $model, string $system, string $user ) {
+		$raw = self::openrouter_json( $model, $system, $user, self::redirect_response_format() );
+		if ( is_wp_error( $raw ) && self::format_was_rejected( $raw ) ) {
+			return self::openrouter_json( $model, $system, $user, array( 'type' => 'json_object' ) );
+		}
+		return $raw;
+	}
+
+	/**
+	 * @param WP_Error $error
+	 */
+	private static function format_was_rejected( $error ): bool {
+		$message = $error->get_error_message();
+		return strpos( $message, 'HTTP 400' ) !== false || strpos( $message, 'HTTP 422' ) !== false;
+	}
+
+	/**
+	 * @param array<int,array{clicks:int,url:string,title?:string}> $ranked
+	 * @return array<string,array{url:string,clicks:int}>
+	 */
+	private static function inventory_by_path( array $ranked ): array {
+		$by_path = array();
+		foreach ( $ranked as $row ) {
+			$path = self::path_only( (string) ( $row['url'] ?? '' ) );
+			if ( $path === '' ) {
+				continue;
+			}
+			$by_path[ $path ] = array(
+				'url'    => (string) $row['url'],
+				'clicks' => (int) ( $row['clicks'] ?? 0 ),
+			);
+		}
+		return $by_path;
+	}
+
+	/**
+	 * Parse the JSON object and keep only rows the inventory allows.
+	 * Returns null when the reply is prose or reasoning and has no JSON object.
+	 *
+	 * @param array<string,array{url:string,clicks:int}> $by_path
+	 * @param array<string,bool>                         $dest_only
+	 * @return string|null
+	 */
+	private static function interpret_redirect_reply( string $raw, array $by_path, array $dest_only = array() ) {
+		$rows = self::decode_redirect_rows( $raw );
+		if ( ! is_array( $rows ) ) {
+			return null;
+		}
+		$accepted = array();
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$source = (string) ( $row['source'] ?? $row['from'] ?? '' );
+			$dest   = (string) ( $row['destination'] ?? $row['to'] ?? '' );
+			$spath  = self::path_only( $source );
+			$dpath  = self::path_only( $dest );
+			if ( $spath === '' || $dpath === '' || $spath === $dpath ) {
+				continue;
+			}
+			if ( ! isset( $by_path[ $spath ] ) || ! isset( $by_path[ $dpath ] ) ) {
+				continue;
+			}
+			if ( $dest_only !== array() && ! isset( $dest_only[ $dpath ] ) ) {
+				continue;
+			}
+			if ( (int) $by_path[ $spath ]['clicks'] > (int) $by_path[ $dpath ]['clicks'] ) {
+				continue;
+			}
+			$accepted[ $spath ] = (string) $by_path[ $dpath ]['url'];
+		}
+		$accepted = self::collapse_redirect_paths( $accepted, $by_path );
+		$lines    = array( 'id,source,matching,destination,type,category,status,ignore' );
+		$id       = 1;
+		foreach ( $accepted as $spath => $url ) {
+			$lines[] = self::csv_line(
+				array(
+					(string) $id,
+					'/' . $spath,
+					'exact',
+					$url,
+					'301',
+					'',
+					'active',
+					'',
+				)
+			);
+			++$id;
+		}
+		return implode( "\n", $lines ) . "\n";
+	}
+
+	/**
+	 * @return array<int,mixed>|null
+	 */
+	private static function decode_redirect_rows( string $raw ) {
+		$raw = trim( $raw );
+		if ( $raw === '' ) {
+			return null;
+		}
+		$raw = (string) preg_replace( '/^\xEF\xBB\xBF/', '', $raw );
+		if ( preg_match( '/```(?:json)?\s*([\s\S]*?)```/i', $raw, $fence ) ) {
+			$raw = trim( (string) $fence[1] );
+		}
+		$start = strpos( $raw, '{' );
+		$end   = strrpos( $raw, '}' );
+		if ( $start === false || $end === false || $end < $start ) {
+			return null;
+		}
+		$decoded = json_decode( substr( $raw, $start, $end - $start + 1 ), true );
+		if ( ! is_array( $decoded ) || ! isset( $decoded['redirects'] ) || ! is_array( $decoded['redirects'] ) ) {
+			return null;
+		}
+		return $decoded['redirects'];
+	}
+
+	/**
+	 * @param array<string,string>                        $accepted
+	 * @param array<string,array{url:string,clicks:int}> $by_path
+	 * @return array<string,string>
+	 */
+	private static function collapse_redirect_paths( array $accepted, array $by_path ): array {
+		for ( $n = 0; $n < 12; $n++ ) {
+			$next    = array();
+			$changed = false;
+			foreach ( $accepted as $spath => $url ) {
+				$dpath = self::path_only( $url );
+				if ( $dpath !== '' && isset( $accepted[ $dpath ] ) ) {
+					$end   = (string) $accepted[ $dpath ];
+					$epath = self::path_only( $end );
+					if ( $epath === '' || $epath === $spath || ! isset( $by_path[ $epath ] ) ) {
+						$changed = true;
+						continue;
+					}
+					if ( (int) $by_path[ $spath ]['clicks'] > (int) $by_path[ $epath ]['clicks'] ) {
+						$changed = true;
+						continue;
+					}
+					$next[ $spath ] = (string) $by_path[ $epath ]['url'];
+					$changed        = true;
+					continue;
+				}
+				$next[ $spath ] = $url;
+			}
+			$accepted = $next;
+			if ( ! $changed ) {
+				break;
+			}
+		}
+		foreach ( array_keys( $accepted ) as $spath ) {
+			$dpath = self::path_only( (string) $accepted[ $spath ] );
+			if ( $dpath !== '' && isset( $accepted[ $dpath ] ) ) {
+				unset( $accepted[ $spath ] );
+			}
+		}
+		return $accepted;
+	}
+
+	/**
+	 * @param array<int,string>                          $zero
+	 * @param array<int,string>                          $alive
+	 * @param array<string,int>                          $clicks
+	 * @param array<string,array{url:string,clicks:int}> $by_path
+	 * @return string|WP_Error
+	 */
+	private static function service_area_junk_sheet( string $model, array $zero, array $alive, array $clicks, array $by_path ) {
 		if ( $zero === array() ) {
 			return "id,source,matching,destination,type,category,status,ignore\n";
 		}
@@ -302,18 +560,25 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 		foreach ( $junk_urls as $url ) {
 			$junk_lines[] = '0 clicks | ' . $url;
 		}
-		$map_system = 'Write the Pulse Redirect sheet for these junk service-area URLs only. '
-			. 'First line: id,source,matching,destination,type,category,status,ignore. '
-			. 'Then one row per redirect. source is the path after the domain, with a trailing slash. destination is the full keeper URL. matching is exact. type is 301. status is active. category and ignore blank. '
-			. 'Source may only be a junk URL from the junk list. Do not invent other sources. '
-			. 'Destination must be the same-place page with clicks from the keeper list. '
+		$dest_only = array();
+		foreach ( $alive as $line ) {
+			$parts = explode( ' | ', $line, 3 );
+			$path  = self::path_only( trim( (string) ( $parts[1] ?? '' ) ) );
+			if ( $path !== '' ) {
+				$dest_only[ $path ] = true;
+			}
+		}
+		$map_system = 'Return one JSON object and nothing else. No markdown, no commentary, no reasoning. '
+			. 'Shape: {"redirects":[{"source":"/service-area/junk/","destination":"https://example.com/service-area/keeper/"}]}. '
+			. 'source may only be a junk URL from the junk list. destination must be the same-place page with clicks from the keeper list. '
 			. 'Never fold different cities, towns, or neighborhoods into one hub. '
-			. 'If no same-place keeper exists, omit that junk URL. Never self-redirect.';
+			. 'If no same-place keeper exists, omit that junk URL. Never self-redirect. No chains. '
+			. 'If none, return {"redirects":[]}.';
 		$map_user   = "Junk URLs (sources only):\n" . implode( "\n", $junk_lines )
 			. "\n\nKeeper pages with clicks (destinations only):\n"
 			. ( $alive !== array() ? implode( "\n", $alive ) : '(none)' )
 			. "\n\nMap each junk URL to the same-place keeper only. Omit when no same-place keeper exists. Do not add sources that are not on the junk list.";
-		$answer = self::openrouter_json( $model, $map_system, $map_user );
+		$answer = self::decide_redirect_sheet( $model, $map_system, $map_user, $by_path, $dest_only );
 		if ( is_wp_error( $answer ) ) {
 			return $answer;
 		}
@@ -484,9 +749,10 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 	}
 
 	/**
+	 * @param array<string,mixed> $response_format
 	 * @return string|WP_Error
 	 */
-	private static function openrouter_json( string $model, string $system, string $user ) {
+	private static function openrouter_json( string $model, string $system, string $user, array $response_format = array() ) {
 		$api_key = class_exists( 'Neo_Pulse_App_Secrets' ) ? Neo_Pulse_App_Secrets::openrouter_api_key() : '';
 		if ( $api_key === '' ) {
 			return new WP_Error( 'neo-pulse_openrouter', 'OpenRouter API key is not configured on the server' );
@@ -502,24 +768,7 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 			array(
 				'timeout' => 180,
 				'headers' => $headers,
-				'body'    => wp_json_encode(
-					array(
-						'model'           => $model,
-						'temperature'     => 0.1,
-						'max_tokens'      => 8192,
-						'reasoning'       => array( 'enabled' => false ),
-						'messages'        => array(
-							array(
-								'role'    => 'system',
-								'content' => $system,
-							),
-							array(
-								'role'    => 'user',
-								'content' => $user,
-							),
-						),
-					)
-				),
+				'body'    => wp_json_encode( self::openrouter_payload( $model, $system, $user, $response_format ) ),
 			)
 		);
 		if ( is_wp_error( $res ) ) {
@@ -542,6 +791,38 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 	}
 
 	/**
+	 * @param array<string,mixed> $response_format
+	 * @return array<string,mixed>
+	 */
+	private static function openrouter_payload( string $model, string $system, string $user, array $response_format ): array {
+		$payload = array(
+			'model'       => $model,
+			'temperature' => 0,
+			'max_tokens'  => 8192,
+			'reasoning'   => array(
+				'enabled' => false,
+				'exclude' => true,
+			),
+			'messages'    => array(
+				array(
+					'role'    => 'system',
+					'content' => $system,
+				),
+				array(
+					'role'    => 'user',
+					'content' => $user,
+				),
+			),
+		);
+		if ( $response_format !== array() ) {
+			$payload['response_format'] = $response_format;
+		}
+		return $payload;
+	}
+
+	/**
+	 * Reply text only. Reasoning is not a redirect map.
+	 *
 	 * @param array<string,mixed> $message
 	 */
 	private static function message_text( array $message ): string {
@@ -551,17 +832,13 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 			foreach ( $content as $part ) {
 				if ( is_string( $part ) ) {
 					$parts[] = $part;
-				} elseif ( is_array( $part ) && isset( $part['text'] ) ) {
+				} elseif ( is_array( $part ) && isset( $part['text'] ) && ( ! isset( $part['type'] ) || $part['type'] === 'text' ) ) {
 					$parts[] = (string) $part['text'];
 				}
 			}
 			$content = implode( "\n", $parts );
 		}
-		$text = trim( (string) $content );
-		if ( $text !== '' ) {
-			return $text;
-		}
-		return trim( (string) ( $message['reasoning'] ?? '' ) );
+		return trim( (string) $content );
 	}
 
 	/**

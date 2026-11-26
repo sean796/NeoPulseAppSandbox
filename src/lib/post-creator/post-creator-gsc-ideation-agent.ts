@@ -1,3 +1,4 @@
+import { BLOG_TABLE_USAGE_MARKER } from "@/lib/blog-table-usage/blog-table-usage-marker";
 import { z } from "zod";
 import type { CSVRow } from "@/lib/bulk/bulk-csv-parser";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
@@ -44,7 +45,8 @@ OUTPUT CONTRACT:
 - Read SITE_INVENTORY_CACHE completely before selecting any keyword from SITE_KW_JSON.
 - Each keyword must come from a GSC line in SITE_KW_JSON, distilled to a clean short-tail phrase when needed.
 - Every title must be original. Never copy any inventory title.
-- Inventory wins over GSC when they conflict.`;
+- Inventory wins over GSC when they conflict.
+${BLOG_TABLE_USAGE_MARKER}`;
 }
 
 function buildUserPrompt(args: {

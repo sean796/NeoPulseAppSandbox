@@ -55,7 +55,12 @@ export type FaqHarnessOptimizeDeps = {
     pageTitle?: string,
     metaDescription?: string,
     seoResearchBrief?: string,
-    options?: { exactQuestionCount?: number; skipLoadingState?: boolean; includeAnswers?: boolean },
+    options?: {
+      exactQuestionCount?: number;
+      skipLoadingState?: boolean;
+      includeAnswers?: boolean;
+      rewriteNote?: string;
+    },
   ) => Promise<string | null>;
   optimizeFaqQuestion: (
     url: string,
@@ -257,27 +262,44 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
   const dfsContextSeed = briefSeed ? undefined : await deps.getDfsSerpContext(row);
   const existingFaqText =
     existingEntries.length > 0 ? serializeFaqEntriesPlain(existingEntries) : "(none)";
-  const generated = await deps.optimizeFaq(
-    row.url,
-    row.focusKeyword,
-    existingFaqText,
-    dfsContextSeed,
-    row.title,
-    row.metaDescription,
-    briefSeed || undefined,
-    {
-      exactQuestionCount: pairCount,
-      includeAnswers: true,
-      skipLoadingState,
-    },
-  );
-  if (!generated?.trim()) {
-    markFaqRowError(url, rowIndex, harnessSetters, updateRow, NOTIFY_FAQS_NOT_GENERATED);
-    return false;
+  let rewriteNote = "";
+  let merged: FaqEntry[] = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const generated = await deps.optimizeFaq(
+      row.url,
+      row.focusKeyword,
+      existingFaqText,
+      dfsContextSeed,
+      row.title,
+      row.metaDescription,
+      briefSeed || undefined,
+      {
+        exactQuestionCount: pairCount,
+        includeAnswers: true,
+        skipLoadingState,
+        rewriteNote,
+      },
+    );
+    if (!generated?.trim()) {
+      rewriteNote = "The last reply was empty. Return every Q: with a non-empty A:.";
+      continue;
+    }
+    merged = parseFaqEntries(generated);
+    const blank = merged.filter((entry) => !entry.answer.trim()).map((entry) => entry.question);
+    if (merged.length > 0 && blank.length === 0) break;
+    rewriteNote = blank.length
+      ? `These questions have empty answers. Rewrite the full FAQ so every answer cell has 2-4 sentences: ${blank.join(" | ")}`
+      : "Could not parse Q:/A: pairs. Rewrite the full FAQ. Every A: must be non-empty.";
+    merged = [];
   }
-  const merged = parseFaqEntries(generated);
-  if (!merged.length) {
-    markFaqRowError(url, rowIndex, harnessSetters, updateRow, "Could not parse generated FAQs");
+  if (!merged.length || merged.some((entry) => !entry.answer.trim())) {
+    markFaqRowError(
+      url,
+      rowIndex,
+      harnessSetters,
+      updateRow,
+      !merged.length ? NOTIFY_FAQS_NOT_GENERATED : "FAQ table still has an empty answer cell",
+    );
     return false;
   }
   updateRow(rowIndex, { faq: serializeFaqEntriesPlain(merged), status: "ai-faq" });
@@ -332,6 +354,7 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
   finishFaqRowHarness(url, rowIndex, merged, harnessSetters, cacheWrite, updateRow, {
     postHtml: appended.html,
     faqSectionHtml: appended.faqSectionHtml,
+    leaveOptimizing: !uploadAfterRowWrite,
   });
 
   const appendedHtml = appended.html.trim();

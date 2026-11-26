@@ -1,19 +1,12 @@
 import {
   useEffect,
   useRef,
-  useState,
   type Dispatch,
   type RefObject,
   type SetStateAction,
 } from "react";
 
 import { parseCsvStatic, type CSVRow } from "@/lib/bulk-auto-generate";
-import { getStoredSites } from "@/components/integrations/storage";
-import {
-  resolveRecommendedAuthorWithDetails,
-  type ResolvedAuthorForDisplay,
-} from "@/lib/wordpress-api/author-resolver";
-import { loadApiKey } from "@/lib/api";
 import { allRowIndicesSet } from "@/lib/bulk-processing-order";
 import { defaultBulkSitemapMode } from "@/lib/bulk/bulk-sitemap-mode";
 import type { BulkGeneratorWorkspaceBindings } from "./bulk-generator-workspace-bindings";
@@ -67,7 +60,7 @@ export function usePublishBulkWorkspaceBindings(
     displayRows, csvFile, csvParsing, numberOfBlogs, generalIntent,
     optionalPrompt, featuredImagePerBlog, featuredImageType,
     selectedBlogIndices, setSelectedBlogIndices, checklistPhase,
-    checklistProgressPct, openRouterApiKey, promptSiteContext,
+    checklistProgressPct, promptSiteContext,
     scheduleOccupancy, scheduleOccupancyLoading,
   } = args;
   const argsRef = useRef(args);
@@ -97,67 +90,6 @@ export function usePublishBulkWorkspaceBindings(
     handleBatchDisplayRowsChange, handleStartProcessing, handleApprove,
     handleGenerateChecklistAndSelectAll, handleNumberOfBlogsChange,
   } = args.csvSitemap;
-
-  const [resolvedAuthor, setResolvedAuthor] = useState<ResolvedAuthorForDisplay | null>(null);
-  const [isResolvingAuthor, setIsResolvingAuthor] = useState<boolean>(false);
-  const lastResolvedSiteRef = useRef<string | null>(null);
-
-  // Resolve author for display when we have generated ideas and a connected WordPress site.
-  // Use stable primitive deps (siteUrl) to avoid re-running when wordPressSite gets new refs from polling.
-  const siteUrlForAuthor = wordPressSite?.siteUrl ?? connectedSite?.siteUrl ?? null;
-  // Deps intentionally omit resolvedAuthor and full wordPressSite to avoid resolve loops (see comment above).
-  useEffect(() => {
-    if (!hasGeneratedChecklist || generatedRows.length === 0 || !siteUrlForAuthor) {
-      setResolvedAuthor(null);
-      setIsResolvingAuthor(false);
-      lastResolvedSiteRef.current = null;
-      return;
-    }
-    // Skip re-resolution if we already have a result for this site (stops glitching)
-    const siteKey = siteUrlForAuthor.trim().toLowerCase().replace(/\/$/, '');
-    if (lastResolvedSiteRef.current === siteKey && resolvedAuthor) {
-      return;
-    }
-    const sites = getStoredSites();
-    const normalize = (url: string) =>
-      url.trim().toLowerCase().replace(/\/$/, '').replace(/^https?:\/\/(www\.)?/, '');
-    const wpSite = wordPressSite?.username && wordPressSite?.appPassword
-      ? wordPressSite
-      : sites.find((s) => normalize(s.siteUrl) === normalize(siteUrlForAuthor)) ?? sites[0] ?? null;
-    if (!wpSite?.username || !wpSite?.appPassword) {
-      setResolvedAuthor(null);
-      setIsResolvingAuthor(false);
-      lastResolvedSiteRef.current = null;
-      return;
-    }
-    let cancelled = false;
-    lastResolvedSiteRef.current = siteKey;
-    setIsResolvingAuthor(true);
-    resolveRecommendedAuthorWithDetails({
-      site: wpSite,
-      postTypeEndpoint: 'posts',
-      apiKey: openRouterApiKey || loadApiKey(),
-      siteId: wpSite.id,
-    })
-      .then((author) => {
-        if (!cancelled) {
-          setResolvedAuthor(author ?? null);
-          setIsResolvingAuthor(false);
-          if (!author) lastResolvedSiteRef.current = null;
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setResolvedAuthor(null);
-          setIsResolvingAuthor(false);
-          lastResolvedSiteRef.current = null;
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable author resolution; see block comment above
-  }, [hasGeneratedChecklist, generatedRows.length, siteUrlForAuthor, wordPressSite?.username, wordPressSite?.appPassword, wordPressSite?.id, openRouterApiKey]);
 
   useEffect(() => {
     const { fileInputRef, setCsvFile, setCsvParsing, setGeneralIntent, setNumberOfBlogs, setOptionalPrompt, setFeaturedImagePerBlog, setFeaturedImageType, setSelectedBlogIndices } = argsRef.current;
@@ -212,23 +144,10 @@ export function usePublishBulkWorkspaceBindings(
       csvFileName: csvFile?.name ?? null,
       csvLoading: csvParsing,
       csvEnrichingTitlesUrls: Boolean(isCsvEnriching),
-      onPickCsvFile: async (file: File, importRaw?: boolean) => {
+      onPickCsvFile: async (file: File) => {
         setCsvFile(file);
         setCsvParsing(true);
         try {
-          if (importRaw) {
-            const staticRows = await parseCsvStatic(file);
-            const withRaw = staticRows.map((r) => ({ ...r, import_raw: true }));
-            if (withRaw.length > 0) {
-              const quick = applyCsvSitemapInference(withRaw);
-              setRows(quick);
-              setGeneratedRows(quick);
-              setHasGeneratedChecklist(true);
-              setSelectedBlogIndices(allRowIndicesSet(quick.length));
-              setTotalRows(quick.length);
-            }
-            return;
-          }
           const staticRows = await parseCsvStatic(file);
           if (staticRows.length > 0) {
             const quick = applyCsvSitemapInference(staticRows);
@@ -237,20 +156,10 @@ export function usePublishBulkWorkspaceBindings(
             setHasGeneratedChecklist(true);
             setSelectedBlogIndices(allRowIndicesSet(quick.length));
             setTotalRows(quick.length);
+            void handleStartProcessing(quick);
           }
         } finally {
           setCsvParsing(false);
-        }
-        if (!importRaw) {
-          void loadCSV(file).then((parsed) => {
-            if (parsed.length === 0) return;
-            const normalized = applyCsvSitemapInference(parsed);
-            setRows(normalized);
-            setGeneratedRows(normalized);
-            setHasGeneratedChecklist(true);
-            setSelectedBlogIndices(allRowIndicesSet(normalized.length));
-            setTotalRows(normalized.length);
-          });
         }
       },
       onLoadImportRows: (imported: CSVRow[]) => {
@@ -282,7 +191,7 @@ export function usePublishBulkWorkspaceBindings(
         setSelectedBlogIndices(new Set());
         setRowOrder([]);
         setGeneralIntent("");
-        setNumberOfBlogs(0);
+        setNumberOfBlogs(1);
         setGeneratedRows([]);
         setTotalRows(0);
         setCurrentRow(0);

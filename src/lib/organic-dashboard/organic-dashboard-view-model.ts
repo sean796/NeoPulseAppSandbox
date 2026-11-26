@@ -9,16 +9,12 @@ import {
   readOrganicGoogleAdsPayload,
 } from "@/lib/organic-dashboard/organic-dashboard-google-ads";
 import {
+  buildNdusGbpLeadsSummary,
   buildNdusLeadsSummary,
   buildNdusLeadsTable,
   formatNdusLeadsLoadError,
   readOrganicNdusLeadsPayload,
 } from "@/lib/organic-dashboard/organic-dashboard-ndus-leads";
-import {
-  buildGmbLeadsSummary,
-  formatGmbLeadsLoadError,
-  readOrganicGmbLeadsPayload,
-} from "@/lib/organic-dashboard/organic-dashboard-gmb-leads";
 import { isOrganicSkippedBlock } from "@/lib/organic-dashboard/organic-dashboard-types";
 import { formatComparePeriodLabel } from "@/lib/reporting/reporting-date-presets";
 import {
@@ -130,15 +126,10 @@ export function buildOrganicDashboardViewModel(
   const ndusLeadsTable = buildNdusLeadsTable(ndusLeadsSummary, showCompare);
   const hasNdusLeads = !!ndusLeadsSummary;
 
-  const gmbLeadsRaw = data?.gmbLeads;
-  const gmbLeadsRead = readOrganicGmbLeadsPayload(gmbLeadsRaw);
-  const gmbLeadsParsed = gmbLeadsRead.ok ? gmbLeadsRead.data : null;
-  const gmbLeadsLoadError = gmbLeadsRead.ok
-    ? null
-    : formatGmbLeadsLoadError(gmbLeadsRaw);
-  const gmbLeadsSummary = gmbLeadsParsed
-    ? buildGmbLeadsSummary(gmbLeadsParsed, showCompare)
+  const gmbLeadsSummary = ndusLeadsParsed
+    ? buildNdusGbpLeadsSummary(ndusLeadsParsed, showCompare)
     : null;
+  const gmbLeadsLoadError: string | null = null;
   const hasGmbLeads = !!gmbLeadsSummary;
 
   const periodTotalColumnLabel =

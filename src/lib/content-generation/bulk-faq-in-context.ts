@@ -14,6 +14,7 @@ import {
 import { getMetaModel } from "@/lib/optimization-settings-storage";
 import type { FaqEntry } from "@/lib/faq-entries";
 import { FAQ_CONVERSATIONAL_RULE } from "@/lib/content-generation/faq-heading-policy";
+import { COMPLETE_SENTENCE_STOP_RULE } from "@/lib/prompt-builders/complete-sentence-stop-rule";
 
 const BODY_MAX = 12000;
 const BRIEF_MAX = 24000;
@@ -101,7 +102,7 @@ ${body}
 URL
 ${params.postUrl}
 
-Focus keyword (use exactly as shown when relevant)
+Topic focus (use natural English grammar and sentence case when relevant)
 ${params.primaryKeyword.trim() || "(none)"}
 
 Existing FAQ content (if any)
@@ -113,6 +114,7 @@ Existing FAQ content (if any)
 Rules for each pair:
 - question: one line, conversational, varied openings (what, how, why, can, should, which).
 - answer: 2-4 concise sentences of reader-facing copy only. No bullet lists inside answers.
+- STRICT QUESTION-ANSWER PARITY (NON-NEGOTIABLE): Every answer MUST directly address the exact subject, room, window orientation/exposure, product, or constraint asked in its question (for example, if the question asks about north-facing windows, answer specifically about north-facing windows — NEVER pivot to east-facing bedrooms or an unrelated paragraph). Only ask questions that the article body genuinely answers.
 - Each question must be a different angle. Do not start more than one question with the same first 3 words.
 - ${FAQ_CONVERSATIONAL_RULE}
 - Ground answers in the article body and brief; do not paraphrase the opening answer paragraph.
@@ -125,16 +127,19 @@ Forbidden in question and answer fields:
 - Meta commentary to an editor, instructions, or formatting notes
 - Anything that is not the actual FAQ text a visitor should read
 
+${COMPLETE_SENTENCE_STOP_RULE}
+
 ${sharedContext}`;
 
   const systemPrompt = hasBrief
-    ? "You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Use the SEO content brief as the main signal. Do not invent specs."
-    : "You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Ground answers in the article body. Do not invent specs.";
+    ? `You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Use the SEO content brief as the main signal. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`
+    : `You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Ground answers in the article body. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`;
 
   try {
     const { parsed, content } = await callOpenRouterChatCompletion({
       apiKey: params.apiKey,
       model: getMetaModel(params.siteId ?? null),
+      siteId: params.siteId ?? null,
       system: appendUniversalContentRulesToSystemPrompt(systemPrompt),
       user: prompt,
       temperature: 0.35,

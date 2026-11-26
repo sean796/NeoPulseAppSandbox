@@ -116,6 +116,7 @@ export interface BulkProcessingOptions {
   onAppendHistory?: (entry: RunHistoryEntry) => void;
   onHarnessSection?: (payload: BulkHarnessSectionPayload) => void;
   onHarnessTokenUsage?: (usage: HarnessSectionTokenUsage) => void;
+  /** When true, write harness sections one at a time. Default Studio path uses Promise.all. */
   sequentialHarnessSections?: boolean;
   siteSummary?: string;
   optionalPrompt?: string;
@@ -145,7 +146,6 @@ export interface BulkProcessingOptions {
   updateTargetPostId?: number;
   optimizePreserveTitle?: string;
   optimizePreserveSlug?: string;
-  forceFreshTopicFanout?: boolean;
   forbiddenLiveH2s?: string[];
 }
 

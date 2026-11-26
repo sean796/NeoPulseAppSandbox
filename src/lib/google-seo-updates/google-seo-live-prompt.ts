@@ -89,10 +89,49 @@ export async function generateGoogleSeoUpdates(): Promise<{
   return { entry: data.entry, state: data.state };
 }
 
-export function buildGoogleSeoRulesDownloadText(livePrompt: string): string {
-  const body = livePrompt.trim();
-  if (!body) {
-    return "No Google SEO rules yet.";
+function withoutLinks(text: string): string {
+  return text
+    .replace(/\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +\n/g, "\n")
+    .trim();
+}
+
+function yearCutoffIso(today = new Date()): string {
+  const cutoff = new Date(today);
+  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  return cutoff.toISOString().slice(0, 10);
+}
+
+/** Same text as the Google SEO Updates Overview pane. */
+export function buildGoogleSeoOverviewText(
+  entries: GoogleSeoArchiveEntry[],
+  today = new Date(),
+): string {
+  const cutoff = yearCutoffIso(today);
+  const blocks: string[] = [];
+  const seen = new Set<string>();
+  const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date));
+  for (const entry of sorted) {
+    if (entry.date < cutoff) continue;
+    for (const item of entry.items) {
+      const title = withoutLinks(item.title);
+      const body = withoutLinks(item.whatChanged);
+      const rule = withoutLinks(item.postRule);
+      if (!title || !body) continue;
+      const key = title.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      blocks.push(
+        [entry.date + " " + title, body, rule].filter((part) => part.trim() !== "").join("\n\n"),
+      );
+    }
   }
+  return blocks.join("\n\n");
+}
+
+export function buildGoogleSeoRulesDownloadText(overview: string): string {
+  const body = overview.trim();
   return `=== GOOGLE SEO RULES ===\n${body}\n=== END GOOGLE SEO RULES ===`;
 }

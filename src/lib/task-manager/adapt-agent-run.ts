@@ -15,7 +15,7 @@ import {
 } from "@/lib/task-manager/runtime-store";
 import type { WorkspaceTask, WorkspaceTaskStatus } from "@/lib/task-manager/types";
 
-function taskIdForAgentRun(runId: number): string {
+export function taskIdForAgentRun(runId: number): string {
   return `agent-run-${runId}`;
 }
 
@@ -134,7 +134,13 @@ function patchFromAgentRun(run: AgentRun) {
 }
 
 function patchFields(run: AgentRun) {
+  const sheet =
+    run.result?.googleDriveSheetWebViewLink?.trim() ||
+    run.result?.googleDriveWebViewLink?.trim() ||
+    "";
   const folder = run.result?.googleDriveFolderWebViewLink?.trim() || "";
+  const link = sheet && sheet !== folder ? sheet : sheet || folder;
+  const linkTitle = sheet && sheet !== folder ? "Open sheet" : folder ? "Open Drive folder" : undefined;
   return {
     title: titleFromAgentRun(run),
     status: statusFromAgentRun(run),
@@ -144,8 +150,8 @@ function patchFields(run: AgentRun) {
     progress: progressFromAgentRun(run),
     errorMessage: run.errorMessage?.trim() || undefined,
     agentRunId: run.id,
-    currentUrl: folder || undefined,
-    currentTitle: folder ? "Open Drive folder" : undefined,
+    currentUrl: link || undefined,
+    currentTitle: linkTitle,
   };
 }
 

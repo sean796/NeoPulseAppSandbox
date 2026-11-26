@@ -28,10 +28,6 @@ export type BulkGeneratorOverviewTabContentProps = {
   bulkGeneratorBand2Toolbar: ReactNode;
   optimizerSection: ContentOptimizerSectionId;
   onOptimizerSectionChange: (id: ContentOptimizerSectionId) => void;
-  focusKeyword?: string;
-  onFocusKeywordChange?: (v: string) => void;
-  titleOverride?: string;
-  onTitleOverrideChange?: (v: string) => void;
   pressReleaseComposeProps?: BulkPromptComposePanelProps["pressRelease"];
   verticalBenchmarkComposeProps?: BulkPromptComposePanelProps["verticalBenchmark"];
 };

@@ -57,6 +57,7 @@ async function parseApiResult(res: Response): Promise<{ ok: boolean; error?: str
 export type AuthMeResponse = {
   ok: boolean;
   username?: string | null;
+  sessionToken?: string | null;
   user?: AuthUser | null;
   teams?: { id: number; name: string; slug: string }[];
   activeTeam?: TeamSummary | null;

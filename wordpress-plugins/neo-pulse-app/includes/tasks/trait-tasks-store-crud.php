@@ -264,6 +264,8 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 	}
 
 	public static function delete_task( int $team_id, int $task_id ): bool {
+		self::cancel_live_work_for_task( $team_id, $task_id );
+
 		global $wpdb;
 		$tasks = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$notes = $wpdb->prefix . 'neo_pulse_team_task_notes';
@@ -290,6 +292,42 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		$wpdb->delete( $files, array( 'team_id' => $team_id, 'task_id' => $task_id ), array( '%d', '%d' ) );
 		$n = $wpdb->delete( $tasks, array( 'id' => $task_id, 'team_id' => $team_id ), array( '%d', '%d' ) );
 		return $n !== false && $n > 0;
+	}
+
+	/**
+	 * Stop in-flight executions and agent runs before the task row is removed.
+	 */
+	private static function cancel_live_work_for_task( int $team_id, int $task_id ): void {
+		if ( $team_id <= 0 || $task_id <= 0 ) {
+			return;
+		}
+
+		if ( class_exists( 'Neo_Pulse_App_Task_Execution_Store' ) && class_exists( 'Neo_Pulse_App_Task_Execution_Coordinator' ) ) {
+			$live_execution = array( 'queued', 'preflight', 'awaiting_client', 'running' );
+			foreach ( Neo_Pulse_App_Task_Execution_Store::list_for_task( $team_id, $task_id, 100 ) as $execution ) {
+				$status = (string) ( $execution['status'] ?? '' );
+				if ( ! in_array( $status, $live_execution, true ) ) {
+					continue;
+				}
+				Neo_Pulse_App_Task_Execution_Coordinator::cancel( $team_id, (int) ( $execution['id'] ?? 0 ) );
+			}
+		}
+
+		if ( class_exists( 'Neo_Pulse_App_Agent_Runs_Store' ) ) {
+			foreach ( array( 'queued', 'running' ) as $status ) {
+				$runs = Neo_Pulse_App_Agent_Runs_Store::list_runs(
+					$team_id,
+					array(
+						'task_id' => $task_id,
+						'status'  => $status,
+						'limit'   => 100,
+					)
+				);
+				foreach ( $runs as $run ) {
+					Neo_Pulse_App_Agent_Runs_Store::cancel_run( $team_id, (int) ( $run['id'] ?? 0 ) );
+				}
+			}
+		}
 	}
 
 	/**

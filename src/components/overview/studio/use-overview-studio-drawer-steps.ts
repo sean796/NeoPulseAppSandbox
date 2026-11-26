@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MetaBulkMicroSnapshot } from "@/components/overview/overview-bulk-micro-progress-helpers";
 import type { OverviewRow, RowStatus } from "@/components/overview/overview-meta-row-types";
 import type { BulkOptimizationState } from "@/hooks/content-optimization/use-optimization-state";
@@ -7,8 +7,16 @@ import { resolveSerpBriefDownloadable, type BulkDetailsDownloadable } from "@/co
 import { generatedFilesForUrl } from "@/lib/content-optimization/content-optimizer-bulk-generator-bindings";
 import { buildWordBlacklistDownloadText } from "@/lib/content-word-blocklist";
 import { buildHumanizerDownloadText } from "@/lib/content-humanizer";
-import { buildGoogleSeoRulesDownloadText } from "@/lib/google-seo-updates/google-seo-live-prompt";
-import { buildWindowTreatmentsRulesDownloadText } from "@/lib/window-treatments-vertical/window-treatments-live-prompt";
+import {
+  buildGoogleSeoOverviewText,
+  buildGoogleSeoRulesDownloadText,
+  fetchGoogleSeoArchive,
+} from "@/lib/google-seo-updates/google-seo-live-prompt";
+import { buildBlogTableUsageDownloadText } from "@/lib/blog-table-usage/blog-table-usage-live-prompt";
+import {
+  buildWindowTreatmentsRulesDownloadText,
+  fetchWindowTreatmentsLivePrompt,
+} from "@/lib/window-treatments-vertical/window-treatments-live-prompt";
 import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
 import { resolveStudioDrawerElementorHeaders } from "@/lib/overview/overview-studio-drawer-section-headers";
 import { stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
@@ -88,6 +96,33 @@ export function useOverviewStudioDrawerSteps({
   bodyHtml,
   siteId,
 }: Args) {
+  const [googleSeoLivePrompt, setGoogleSeoLivePrompt] = useState("");
+  const [windowTreatmentsLivePrompt, setWindowTreatmentsLivePrompt] = useState("");
+  const usesWindowTreatments = siteUsesWindowTreatmentsSkill(c.site);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchGoogleSeoArchive().then((state) => {
+      if (!cancelled) setGoogleSeoLivePrompt(buildGoogleSeoOverviewText(state.entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!usesWindowTreatments) {
+      setWindowTreatmentsLivePrompt("");
+      return;
+    }
+    let cancelled = false;
+    void fetchWindowTreatmentsLivePrompt().then((payload) => {
+      if (!cancelled) setWindowTreatmentsLivePrompt(payload.livePrompt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [usesWindowTreatments]);
 
   const rowGeneratedFiles = useMemo((): BulkDetailsDownloadable[] => {
     if (!row?.url) return [];
@@ -147,13 +182,19 @@ export function useOverviewStudioDrawerSteps({
 
     const googleSeoDownload: BulkDetailsDownloadable = {
       name: "google-seo-rules.txt",
-      content: buildGoogleSeoRulesDownloadText(""),
+      content: buildGoogleSeoRulesDownloadText(googleSeoLivePrompt),
+      mimeType: "text/plain;charset=utf-8",
+    };
+
+    const tableUsageDownload: BulkDetailsDownloadable = {
+      name: "blog-table-usage.txt",
+      content: buildBlogTableUsageDownloadText(""),
       mimeType: "text/plain;charset=utf-8",
     };
 
     const windowTreatmentsDownload: BulkDetailsDownloadable = {
       name: "window-treatments-rules.txt",
-      content: buildWindowTreatmentsRulesDownloadText(""),
+      content: buildWindowTreatmentsRulesDownloadText(windowTreatmentsLivePrompt),
       mimeType: "text/plain;charset=utf-8",
     };
 
@@ -182,6 +223,14 @@ export function useOverviewStudioDrawerSteps({
       isActive: false,
       isDone: true,
       downloadFile: googleSeoDownload,
+    });
+
+    items.push({
+      id: "step-blog-table-usage",
+      title: "Table Usage",
+      isActive: false,
+      isDone: true,
+      downloadFile: tableUsageDownload,
     });
 
     if (siteUsesWindowTreatmentsSkill(c.site)) {
@@ -421,6 +470,8 @@ export function useOverviewStudioDrawerSteps({
     bodyHtml,
     passageStatus,
     rowGeneratedFiles,
+    googleSeoLivePrompt,
+    windowTreatmentsLivePrompt,
   ]);
 
   const doneStepCount = useMemo(

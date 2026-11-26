@@ -38,15 +38,15 @@ NON-NEGOTIABLE contract — copy this shape:
 <p>keyword answer…</p>
 <p>optional…</p>
 <ul>
-<li><strong>Label</strong>: … <a href="#anchor-id">2-4 words</a> …</li>
-(exactly N items — one per IN-PAGE anchor in the user message)
+<li><strong>Cost Breakdown</strong>: … <a href="#anchor-id">2-4 words</a> …</li>
+(exactly N items — one per IN-PAGE anchor in the user message; use a real topic label from each H2)
 </ul>
 STOP after </ul>.
 
 Rules:
 - Lead <p> = plain prose. # links only in <ul>. Optional entity Wikipedia in <p> when user requires it.
 - Every <a> is <a href="...">text</a> only — no target=, rel=, partial tags.
-- Each <li> starts <strong>Label</strong>: then one # citation with 2–4 word anchor text.
+- Each <li> starts with a topic-specific <strong>…</strong>: then one # citation with 2–4 word anchor text. Never emit the literal words Label, sentence, or description as the bullet.
 - No <h3>, no tables, no <footer>, no markdown, no text after </ul>.
 
 If the draft is missing the <ul> or wrong bullet count, set compliant false and rewrite to match the skeleton.

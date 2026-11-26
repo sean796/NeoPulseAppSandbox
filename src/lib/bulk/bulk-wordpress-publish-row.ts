@@ -15,6 +15,8 @@ import { buildSitesToPostFromPosting, getBulkPreValidatedUrlsForSite } from '@/l
 import { resolveRedirectCsvFromKeywordResearch } from '@/lib/bulk/bulk-keyword-research-artifacts';
 import { isGeneratedContentHtml } from '@/lib/content-generation/content-format';
 import { prepareHarnessContentForUpload } from '@/lib/content-generation/harness-upload-prep';
+import { runHarnessHtmlQualityControl } from '@/lib/content-generation/harness-html-quality-control';
+import { auditAndRepairLiveWordPressPost } from '@/lib/content-generation/post-upload-live-audit';
 import { sanitizeContentForUpload } from '@/lib/content-generation/content-sanitizer';
 import { ensureWhatWeOfferTablePageLinks } from '@/lib/content-generation/what-we-offer-table-page-links';
 import { stripTrailingFaqSection } from '@/lib/overview/overview-blog-faq-append';
@@ -44,7 +46,6 @@ import {
   addBulkWordPressFailureArtifacts,
   addBulkWordPressPostArtifacts,
   resolveBulkPublishSchedule,
-  resolveBulkWordPressAuthor,
   resolveBulkWordPressSlug,
 } from '@/lib/bulk/bulk-wordpress-publish-artifacts';
 import { logger } from "@/lib/logger";
@@ -202,7 +203,9 @@ export async function publishBulkRowToWordPressSites(
         generateExcerpt(markdownContent);
 
       const bulkPrimaryKw = bulkPrimaryKwResolved;
-      const initialFeatured = await resolveInitialBulkFeaturedImage({
+      // Local/maps image bytes only. WordPress media upload waits until after the post exists
+      // so the post owns the permalink slug and image failures cannot kill the row.
+      const preparedFeatured = await resolveInitialBulkFeaturedImage({
         options,
         rowIndex,
         sitesToPost,
@@ -214,10 +217,10 @@ export async function publishBulkRowToWordPressSites(
         generatedFiles,
         useAiImagePath,
       });
-      const featuredImageId = initialFeatured.featuredImageId;
-      let featuredImageLink = initialFeatured.featuredImageLink;
-      const directFeaturedPayload = initialFeatured.directFeaturedPayload;
-      const imageFile = initialFeatured.imageFile;
+      let featuredImageId = preparedFeatured.featuredImageId;
+      let featuredImageLink = preparedFeatured.featuredImageLink;
+      const directFeaturedPayload = preparedFeatured.directFeaturedPayload;
+      const imageFile = preparedFeatured.imageFile;
       const needsEntityWiki = sitesToPost.some((s) => s.sitemapType === 'entity');
       let entityWikiForSanitize: { url: string; label: string } | undefined;
       if (
@@ -248,23 +251,6 @@ export async function publishBulkRowToWordPressSites(
               ? resolveEntityEndpointForRow(site, enrichedRow, sitemapType)
               : standardRestEndpoint;
 
-          const siteFeatured = await resolveBulkSiteFeaturedImage({
-            options,
-            site,
-            siteIndex,
-            useGoogleMaps,
-            entityForImage,
-            featuredImageId,
-            featuredImageLink,
-            directFeaturedPayload,
-            imageFile,
-            enrichedRow,
-            blueprintResult,
-            bulkPrimaryKw,
-          });
-          let siteFeaturedImageId = siteFeatured.siteFeaturedImageId;
-          featuredImageLink = siteFeatured.featuredImageLink;
-
           const postTitle = bulkResolvedPostTitle;
           const slug = resolveBulkWordPressSlug({
             options,
@@ -276,11 +262,6 @@ export async function publishBulkRowToWordPressSites(
             ? ('draft' as const)
             : resolveWordPressPostStatusForSchedule(scheduledDate);
           const contractDestination = enrichedRow.destination_url?.trim();
-          const authorId = await resolveBulkWordPressAuthor({
-            options,
-            site,
-            entityEndpoint,
-          });
           // Sanitize: remove invalid internal links (not in WordPress list), non-Wikipedia external
           const isEntityUpload =
             sitemapType === 'entity' && !!resolveEntitySitemapUrlForRow(site, enrichedRow);
@@ -302,33 +283,42 @@ export async function publishBulkRowToWordPressSites(
             undefined,
             preValidatedUrls ?? undefined
           );
-          let contentForUpload = stripTrailingFaqSection(validatedHtml);
-          contentForUpload = await appendEarlyBulkFaqTable({
-            contentForUpload,
-            precomputedAcfSeoBundle,
-            options,
-            bulkPrimaryKw,
-            keywordData,
-            postTitle,
-            rowIndex,
-            site,
+          const alreadyHasStitchedFaq =
+            validatedHtml.toLowerCase().includes('class="flo-faq"') &&
+            Boolean(precomputedAcfSeoBundle?.faqEntries?.length);
+          let contentForUpload = alreadyHasStitchedFaq
+            ? validatedHtml
+            : await appendEarlyBulkFaqTable({
+                contentForUpload: stripTrailingFaqSection(validatedHtml),
+                precomputedAcfSeoBundle,
+                options,
+                bulkPrimaryKw,
+                keywordData,
+                postTitle,
+                rowIndex,
+                site,
+              });
+          const auditInternalLinks = postsForInternalLinks
+            .filter((p) => p.link?.trim())
+            .map((p) => ({ url: p.link.trim(), title: p.title?.trim() || undefined }));
+          contentForUpload = await runHarnessHtmlQualityControl({
+            html: contentForUpload,
+            apiKey: options.openRouterApiKey || loadApiKey(),
+            model: pipelineBlogModel,
+            siteId: site.id ?? null,
+            siteUrl: site.siteUrl,
+            validInternalLinks: auditInternalLinks,
           });
-          const ensuredFeatured = await ensureBulkSiteFeaturedImageFromMaps({
-            options,
-            site,
-            useGoogleMaps,
-            entityForImage,
-            siteFeaturedImageId,
-            featuredImageLink,
-            enrichedRow,
-            blueprintResult,
-            bulkPrimaryKw,
-          });
-          siteFeaturedImageId = ensuredFeatured.siteFeaturedImageId;
-          featuredImageLink = ensuredFeatured.featuredImageLink;
-          let postResult: { success: boolean; postId?: number; link?: string; status?: string } = { success: false };
+
+          // Content first. No featured_media on create/update of body.
+          let postResult: {
+            success: boolean;
+            postId?: number;
+            link?: string;
+            status?: string;
+            error?: string;
+          } = { success: false };
           if (options.updateTargetPostId != null && options.updateTargetPostId > 0) {
-            // updateWordPressPost only accepts draft | publish; a scheduled update is published.
             const wpUpdateStatus: 'draft' | 'publish' = wpPostStatus === 'draft' ? 'draft' : 'publish';
             const updateResult = await updateWordPressPost(
               site.siteUrl,
@@ -340,7 +330,7 @@ export async function publishBulkRowToWordPressSites(
               excerpt,
               wpUpdateStatus,
               sitemapType === 'entity' ? entityEndpoint : 'post',
-              siteFeaturedImageId,
+              undefined,
               undefined,
               undefined,
               slug,
@@ -364,18 +354,76 @@ export async function publishBulkRowToWordPressSites(
               options.wordPressPosting.draftOnly
                 ? undefined
                 : formatWordPressDate(scheduledDate),
-              siteFeaturedImageId,
+              undefined,
               undefined,
               undefined,
               undefined,
               entityEndpoint,
               slug,
-              authorId,
             );
           }
 
+          let siteFeaturedImageId: number | undefined;
           let acfUpdatedList: string[] | undefined;
           if (postResult.success && postResult.postId) {
+            // Attach featured image after the post owns the slug. Failure stops the row.
+            options.onProgress?.(rowIndex, 0, `Attaching featured image on ${site.name}...`);
+            const siteFeatured = await resolveBulkSiteFeaturedImage({
+              options,
+              site,
+              siteIndex,
+              useGoogleMaps,
+              entityForImage,
+              featuredImageId,
+              featuredImageLink,
+              directFeaturedPayload,
+              imageFile,
+              enrichedRow,
+              blueprintResult,
+              bulkPrimaryKw,
+            });
+            siteFeaturedImageId = siteFeatured.siteFeaturedImageId;
+            featuredImageLink = siteFeatured.featuredImageLink;
+            const ensuredFeatured = await ensureBulkSiteFeaturedImageFromMaps({
+              options,
+              site,
+              useGoogleMaps,
+              entityForImage,
+              siteFeaturedImageId,
+              featuredImageLink,
+              enrichedRow,
+              blueprintResult,
+              bulkPrimaryKw,
+            });
+            siteFeaturedImageId = ensuredFeatured.siteFeaturedImageId;
+            featuredImageLink = ensuredFeatured.featuredImageLink;
+            if (siteFeaturedImageId != null) {
+              featuredImageId = siteFeaturedImageId;
+              const wpUpdateStatus: 'draft' | 'publish' =
+                wpPostStatus === 'draft' ? 'draft' : 'publish';
+              await updateWordPressPost(
+                site.siteUrl,
+                site.username,
+                site.appPassword,
+                postResult.postId,
+                postTitle,
+                contentForUpload,
+                excerpt,
+                wpUpdateStatus,
+                sitemapType === 'entity' ? entityEndpoint : 'post',
+                siteFeaturedImageId,
+                undefined,
+                undefined,
+                slug,
+                entityEndpoint,
+              );
+              options.onProgress?.(
+                rowIndex,
+                0,
+                `Featured image attached on ${site.name}: Media ID ${siteFeaturedImageId}`,
+              );
+            }
+
             const acfSync = await syncBulkRowAcfForPost({
               options,
               rowIndex,
@@ -409,6 +457,23 @@ export async function publishBulkRowToWordPressSites(
             });
             acfUpdatedList = acfSync.acfUpdatedList;
             contentForUpload = acfSync.contentForUpload;
+            await auditAndRepairLiveWordPressPost({
+              siteUrl: site.siteUrl,
+              username: site.username,
+              appPassword: site.appPassword,
+              postId: postResult.postId,
+              title: postTitle,
+              excerpt,
+              status: wpPostStatus,
+              postType: sitemapType === 'entity' ? entityEndpoint : 'post',
+              postTypeEndpoint: entityEndpoint,
+              slug,
+              apiKey: options.openRouterApiKey || loadApiKey(),
+              model: pipelineBlogModel,
+              siteId: site.id ?? null,
+              validInternalLinks: auditInternalLinks,
+              onProgress: (msg) => options.onProgress?.(rowIndex, 0, msg),
+            });
             addBulkWordPressPostArtifacts({
               site,
               siteIndex,
@@ -449,6 +514,12 @@ export async function publishBulkRowToWordPressSites(
               acfUpdated: acfUpdatedList,
               mode: sitemapType,
             });
+          } else {
+            const detail =
+              typeof postResult.error === "string" && postResult.error.trim()
+                ? postResult.error.trim()
+                : `WordPress upload did not create a post on ${site.name} for "${postTitle}"`;
+            throw new Error(detail);
           }
         } catch (uploadError) {
           const errMsg =
@@ -477,6 +548,7 @@ export async function publishBulkRowToWordPressSites(
             errMsg,
             rowIndex,
           });
+          throw uploadError instanceof Error ? uploadError : new Error(errMsg);
         }
       }
   return { earlyExit: false };

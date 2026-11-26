@@ -95,6 +95,10 @@ export function removeInvalidInternalLinks(content: string, wordPressPosts?: Arr
       if (isMediaAssetUrl(url)) {
         return match;
       }
+      // NAP audit location-page anchors (may be service-area / location URLs).
+      if (/\bdata-nap-link\s*=/i.test(match)) {
+        return match;
+      }
       // For internal links, allow only if URL matches one from WordPress API (www/non-www, trailing slash variants)
       const urlTrimmed = url.trim();
       const normalized = urlTrimmed.replace(/\/+$/, '') || '/';
@@ -236,8 +240,17 @@ export function removeNonWikipediaExternalLinks(
       const isConnectedSite = connectedSiteDomain && linkDomain === connectedSiteDomain;
       if (isConnectedSite) return match;
 
-      // Product fact-checker evidence links (validated http(s), not the client host).
-      if (/\bdata-fact-source\s*=/i.test(match)) {
+      // Product fact-checker evidence links (HTML attr or markdown title).
+      if (
+        /\bdata-fact-source\s*=/i.test(match) ||
+        /\s["']fact-source["']\s*\)?/.test(match)
+      ) {
+        keptExternalCount++;
+        return match;
+      }
+
+      // NAP audit Maps / location anchors.
+      if (/\bdata-nap-link\s*=/i.test(match)) {
         keptExternalCount++;
         return match;
       }

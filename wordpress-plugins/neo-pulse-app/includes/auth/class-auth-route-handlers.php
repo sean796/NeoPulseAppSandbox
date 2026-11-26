@@ -106,6 +106,7 @@ class Neo_Pulse_App_Auth_Route_Handlers {
 			array(
 				'ok'           => true,
 				'username'     => (string) $user['email'],
+				'sessionToken' => Neo_Pulse_App_Auth_Session::current_token(),
 				'user'         => array(
 					'id'          => $user_id,
 					'email'       => (string) $user['email'],

@@ -24,6 +24,7 @@ import {
   buildDirectAcfFields,
   buildImportCsvRowFromFile,
   formatDirectImportHtml,
+  shouldProcessDirectBlogImport,
 } from "@/lib/bulk/blog-import-direct";
 import {
   importSeriesPartFromFileName,
@@ -74,6 +75,35 @@ describe("Import Direct destination", () => {
     expect(batchNeedsWordPressUpload(rows, "local")).toBe(true);
     expect(batchIsDirectOnly(rows, "direct")).toBe(false);
     expect(batchIsDirectOnly([{ post_destination: "direct" as const }], "direct")).toBe(true);
+  });
+});
+
+describe("Per-row Raw routing", () => {
+  it("uses direct format-and-publish only when import_raw is on with a stored body", () => {
+    expect(
+      shouldProcessDirectBlogImport({
+        import_raw: true,
+        imported_markdown: "# Hello\n\nBody.",
+      }),
+    ).toBe(true);
+    expect(
+      shouldProcessDirectBlogImport({
+        import_raw: false,
+        imported_markdown: "# Hello\n\nBody.",
+      }),
+    ).toBe(false);
+    expect(
+      shouldProcessDirectBlogImport({
+        import_raw: true,
+        imported_html: "",
+        imported_markdown: "",
+      }),
+    ).toBe(false);
+    expect(
+      shouldProcessDirectBlogImport({
+        imported_markdown: "# Hello\n\nBody.",
+      }),
+    ).toBe(false);
   });
 });
 

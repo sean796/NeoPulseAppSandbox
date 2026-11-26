@@ -85,6 +85,24 @@ function Sync-Plugin([string]$Name, [string]$Source, [string]$Target) {
     Write-Host "  $Name synced" -ForegroundColor Green
 }
 
+# Property skill SKILL.md lives at repo skills/. Docker only gets the plugin tree,
+# so mirror readable skill folders into neo-pulse-app/skills before container copy.
+$appSkillsDest = Join-Path $pluginMap["neo-pulse-app"] "skills"
+$repoSkills    = Join-Path $repoRoot "skills"
+if (Test-Path $repoSkills) {
+    New-Item -ItemType Directory -Path $appSkillsDest -Force | Out-Null
+    Get-ChildItem $repoSkills -Directory | ForEach-Object {
+        $skillMd = Join-Path $_.FullName "SKILL.md"
+        if (-not (Test-Path $skillMd)) { return }
+        $dest = Join-Path $appSkillsDest $_.Name
+        if (Test-Path $dest) {
+            Remove-Item $dest -Recurse -Force
+        }
+        Copy-Item $_.FullName $dest -Recurse -Force
+    }
+    Write-Host "Mirrored repo skills into neo-pulse-app/skills" -ForegroundColor Green
+}
+
 Write-Host "Syncing plugins to $pluginsDir" -ForegroundColor Cyan
 foreach ($entry in $pluginMap.GetEnumerator()) {
     Sync-Plugin -Name $entry.Key -Source $entry.Value -Target (Join-Path $pluginsDir $entry.Key)

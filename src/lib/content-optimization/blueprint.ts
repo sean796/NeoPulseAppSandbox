@@ -29,6 +29,10 @@ import {
   type LlmAuditAuthorityLinkLike,
 } from "@/lib/bulk/modifier-external-links";
 import type { ExternalLinkPair } from "@/lib/content-generation/external-link-placeholders";
+import {
+  formatPromptWatchChecklistBlock,
+  loadPromptWatchOptPacket,
+} from "@/lib/content-optimization/promptwatch-blog-opt";
 import type { WpExistingPostLike } from "@/hooks/content-optimization/use-optimization-state";
 
 /** Blueprint from `generateBlueprintFromTemplate`, plus pipeline-attached fields. */
@@ -84,6 +88,23 @@ export async function generateOptimizedBlueprint(
   const existingMedia = bodyHtmlForMedia.trim() ? extractMediaFromHtmlTags(bodyHtmlForMedia) : [];
   const forcedMediaPrompt = buildForcedMediaUserPrompt(existingMedia);
 
+  let promptWatchBlock = "";
+  try {
+    const promptWatchPacket = await loadPromptWatchOptPacket(site.siteUrl);
+    if (promptWatchPacket?.prompts.length) {
+      promptWatchBlock = formatPromptWatchChecklistBlock(promptWatchPacket, currentPageUrl);
+      fileManager.addFile("promptwatch-targets.txt", promptWatchBlock, "text/plain");
+      onArtifactSaved?.();
+      setProgress({
+        step: "Generating optimized blueprint...",
+        progress: 61,
+        message: `PromptWatch: ${promptWatchPacket.prompts.length} prompts for this optimization`,
+      });
+    }
+  } catch (error) {
+    console.warn("[PromptWatch] blog opt packet skipped", error);
+  }
+
   const semrushScatterStr = buildSemrushScatterContextJson(semrushForBlueprint?.clusterScatter);
   const semrushKeywordsCtx =
     semrushForBlueprint?.keywordsRag && semrushForBlueprint.keywordsRag.trim().length > 0
@@ -117,6 +138,7 @@ export async function generateOptimizedBlueprint(
       semrushApprovedExternalUrls: semrushForBlueprint?.externalUrls,
       semrushAnchorPhrases: semrushForBlueprint?.anchorPhrases,
       ...(forcedMediaPrompt ? { userPrompt: forcedMediaPrompt } : {}),
+      ...(promptWatchBlock ? { promptWatchBlock } : {}),
       ...(dfsArticleAuditBlock?.trim() ? { dfsArticleAuditBlock } : {}),
       ...(llmAuditSummary?.trim() ? { llmAuditSummary } : {}),
       ...(firstPartyAuthorityBlock?.trim() ? { firstPartyAuthorityBlock } : {}),

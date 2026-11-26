@@ -117,10 +117,12 @@ export function useBulkGeneratorDerived({
   }, [bulkBindings, postDestination, workspaceBusy]);
 
   const studioVariant =
-    studioEditorMode === "blog-import"
+    studioEditorMode === "creator"
       ? importedFileName
         ? ("blog-import" as const)
-        : ("csv" as const)
+        : bulkBindings?.csvFileName
+          ? ("csv" as const)
+          : ("prompt" as const)
       : ("prompt" as const);
 
   const bulkGeneratorDetailsProps = useMemo((): BulkGeneratorDetailsPanelProps | null => {
@@ -246,6 +248,16 @@ export function useBulkGeneratorDerived({
 
   const bulkGeneratorDock = useMemo((): OverviewSitemapLeftDockBulkGeneratorDock | null => {
     if (!bulkBindings) return null;
+    const rows = bulkBindings.generatedRows;
+    const ideasBusy = Boolean(
+      bulkBindings.isGeneratingChecklist || vb.generatingBulkTemplate,
+    );
+    const blogCount = Math.max(vb.blogCount, bulkBindings.numberOfBlogs, 1);
+    const canGenerateIdeas =
+      !workspaceBusy &&
+      !ideasBusy &&
+      blogCount >= 1 &&
+      (!bulkBindings.connectedSite || Boolean(bulkBindings.promptSiteContextReady));
     return {
       variant: studioVariant,
       csvLoading: Boolean(bulkBindings.csvLoading),
@@ -256,8 +268,19 @@ export function useBulkGeneratorDerived({
       onPickCsvFile: handleCsvPick,
       onPickImportFiles: handlePickImportFiles,
       promptSelection: bulkBindings.hasGeneratedChecklist,
+      ideasLoading: ideasBusy,
+      canGenerateIdeas,
+      onGenerateIdeas: () => {
+        if (!canGenerateIdeas) return;
+        void bulkBindings.handleGenerateChecklist();
+      },
       selectedBlogIndices: bulkBindings.selectedBlogIndices,
       setSelectedBlogIndices: bulkBindings.setSelectedBlogIndices,
+      rowHasImportSource: rows.map(
+        (r) => Boolean(r.imported_html?.trim() || r.imported_markdown?.trim()),
+      ),
+      rowImportRaw: rows.map((r) => Boolean(r.import_raw)),
+      onDisplayRowChange: bulkBindings.onDisplayRowChange,
     };
   }, [
     bulkBindings,
@@ -266,6 +289,9 @@ export function useBulkGeneratorDerived({
     importedFileName,
     handleCsvPick,
     handlePickImportFiles,
+    vb.generatingBulkTemplate,
+    vb.blogCount,
+    workspaceBusy,
   ]);
 
   const handleGenerateVerticalBenchmarkIdeas = useCallback(async () => {
@@ -299,48 +325,39 @@ export function useBulkGeneratorDerived({
   );
 
   const verticalBenchmarkComposeProps = useMemo(
-    () =>
-      isVerticalBenchmark
-        ? {
-            contentTypeFilter: vb.contentTypeFilter,
-            onContentTypeFilterChange: vb.setContentTypeFilter,
-            tagFilter: vb.tagFilter,
-            onTagFilterChange: vb.setTagFilter,
-            tagFilterOptions: vb.tagFilterOptions,
-            rosterSites: vb.rosterSites,
-            selectedSiteIds: vb.selectedSiteIds,
-            clientTagLabelBySiteId: vb.clientTagLabelBySiteId,
-            onToggleSite: vb.toggleSiteSelected,
-            onSelectAllChange: (selectAll: boolean) => {
-              if (selectAll) vb.loadAllClients();
-              else vb.selectNoClients();
-            },
-            blogCount: vb.blogCount,
-            onBlogCountChange: (n: number) => {
-              vb.setBlogCount(n);
-              bulkBindings?.setNumberOfBlogs(n);
-            },
-            gridCsvContext: vb.gridCsvContext,
-            gridCsvFileName: vb.gridCsvFileName,
-            gridCsvParsing: vb.gridCsvParsing,
-            onGridCsvFile: vb.handleGridCsvFile,
-            onClearGridCsv: vb.clearGridCsv,
-            generating: vb.generatingBulkTemplate,
-            workspaceBusy,
-            hasGeneratedChecklist: Boolean(bulkBindings?.hasGeneratedChecklist),
-            canDownloadCsv: vb.canDownloadBulkTemplate,
-            onGenerateIdeas: () => void handleGenerateVerticalBenchmarkIdeas(),
-            onApprove: () => void bulkBindings?.handleApprove(),
-            onDownloadCsv: vb.handleDownloadBulkTemplate,
-          }
-        : undefined,
-    [
-      isVerticalBenchmark,
-      vb,
+    () => ({
+      contentTypeFilter: vb.contentTypeFilter,
+      onContentTypeFilterChange: vb.setContentTypeFilter,
+      tagFilter: vb.tagFilter,
+      onTagFilterChange: vb.setTagFilter,
+      tagFilterOptions: vb.tagFilterOptions,
+      rosterSites: vb.rosterSites,
+      selectedSiteIds: vb.selectedSiteIds,
+      clientTagLabelBySiteId: vb.clientTagLabelBySiteId,
+      onToggleSite: vb.toggleSiteSelected,
+      onSelectAllChange: (selectAll: boolean) => {
+        if (selectAll) vb.loadAllClients();
+        else vb.selectNoClients();
+      },
+      blogCount: vb.blogCount,
+      onBlogCountChange: (n: number) => {
+        vb.setBlogCount(n);
+        bulkBindings?.setNumberOfBlogs(n);
+      },
+      gridCsvContext: vb.gridCsvContext,
+      gridCsvFileName: vb.gridCsvFileName,
+      gridCsvParsing: vb.gridCsvParsing,
+      onGridCsvFile: vb.handleGridCsvFile,
+      onClearGridCsv: vb.clearGridCsv,
+      generating: vb.generatingBulkTemplate,
       workspaceBusy,
-      bulkBindings,
-      handleGenerateVerticalBenchmarkIdeas,
-    ],
+      hasGeneratedChecklist: Boolean(bulkBindings?.hasGeneratedChecklist),
+      canDownloadCsv: vb.canDownloadBulkTemplate,
+      onGenerateIdeas: () => void handleGenerateVerticalBenchmarkIdeas(),
+      onApprove: () => void bulkBindings?.handleApprove(),
+      onDownloadCsv: vb.handleDownloadBulkTemplate,
+    }),
+    [vb, workspaceBusy, bulkBindings, handleGenerateVerticalBenchmarkIdeas],
   );
 
   return {

@@ -6,9 +6,9 @@
 
 import { logger } from "@/lib/logger";
 import { createWordPressPost, updateWordPressPost, type WordPressPostCreateResult, type WordPressPostUpdateResult } from "@/lib/wordpress-api";
+import { runHarnessHtmlQualityControl } from "@/lib/content-generation/harness-html-quality-control";
 import {
   prepareWordPressUploadContent,
-  resolveWordPressDraftAuthor,
   resolveWordPressDraftSlug,
   stampWordPressDateModifierAcf,
   type WordPressUploaderOptions,
@@ -121,13 +121,18 @@ export async function uploadToWordPress(
         result = { success: false, error: errMsg };
       } else {
       setProgress({ step: 'Updating post...', progress: 90, message: `Updating existing post (ID: ${context.existingPost.id}) with optimized content: "${updateTitle}"...` });
+      const proofedUpdateContent = await runHarnessHtmlQualityControl({
+        html: contentForUpdate,
+        apiKey,
+        siteId: site.id ?? null,
+      });
       result = await updateWordPressPost(
         site.siteUrl,
         site.username,
         site.appPassword,
         Number(context.existingPost.id),
         updateTitle,
-        contentForUpdate, // Always optimized content – overwrite existing (posts and pages)
+        proofedUpdateContent, // Always optimized content – overwrite existing (posts and pages)
         excerptForRest,
         postStatus, // Preserve original status
         context.existingPost?.post_type || 'post', // Use post type from existing post
@@ -167,13 +172,18 @@ export async function uploadToWordPress(
       apiKey,
     });
 setProgress({ step: 'Creating draft...', progress: 92, message: `Creating new draft: "${draftTitle}" in ${postTypeEndpoint} endpoint...` });
-    const authorId = await resolveWordPressDraftAuthor({ context, site, postTypeEndpoint });
+    const proofedDraftContent = await runHarnessHtmlQualityControl({
+      html: contentForUpdate,
+      apiKey,
+      siteId: site.id ?? null,
+    });
+    // Author is set server-side via Neo MCP on create-post.
 result = await createWordPressPost(
       site.siteUrl,
       site.username,
       site.appPassword,
       draftTitle,
-      contentForUpdate, // Always optimized content – overwrite existing (posts and pages)
+      proofedDraftContent, // Always optimized content – overwrite existing (posts and pages)
       excerptForRest,
       'draft',
       undefined,
@@ -183,7 +193,6 @@ result = await createWordPressPost(
       undefined, // No internal type - use endpoint directly
       postTypeEndpoint, // Use entityEndpoint directly - NO normalization
       slug,
-      authorId
     );
     
 

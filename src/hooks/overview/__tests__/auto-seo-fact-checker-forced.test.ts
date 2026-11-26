@@ -23,7 +23,7 @@ describe("Auto SEO forces Fact checker every run", () => {
   });
 
   it("uses the exact Fact checker splash label", () => {
-    expect(FACT_CHECKER_STEP_LABEL).toBe("Fact checker");
+    expect(FACT_CHECKER_STEP_LABEL).toBe("Facts, originality, and authority checker");
     expect(hookSource).toContain("AUTO_SEO_STEP_FACT_CHECKER = FACT_CHECKER_STEP_LABEL");
   });
 });

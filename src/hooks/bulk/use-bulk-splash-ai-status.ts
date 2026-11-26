@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  generateBulkSplashStatus,
-  type BulkSplashStatus,
-} from "@/lib/bulk/bulk-splash-status-agent";
+import { useEffect, useState } from "react";
+import type { BulkSplashStatus } from "@/lib/bulk/bulk-splash-status-agent";
 import { FACT_CHECKING_STEP_LABEL } from "@/lib/content-optimization/research-fact-check";
-import { FACT_CHECKER_STEP_LABEL } from "@/lib/content-generation/product-fact-checker";
-import { logger } from "@/lib/logger";
+import {
+  FACT_CHECKER_STEP_LABEL,
+  NAP_AUDIT_STEP_LABEL,
+} from "@/lib/content-generation/product-fact-checker";
 
 export const BULK_SPLASH_STARTER_STATUS: BulkSplashStatus = {
   status: "Optimizing content",
@@ -22,6 +21,11 @@ export const FACT_CHECKER_SPLASH_STATUS: BulkSplashStatus = {
   visual: "factchecker",
 };
 
+export const NAP_AUDIT_SPLASH_STATUS: BulkSplashStatus = {
+  status: NAP_AUDIT_STEP_LABEL,
+  visual: "napaudit",
+};
+
 export function isFactCheckingSplashStep(step: string): boolean {
   return step.trim().toLowerCase() === FACT_CHECKING_STEP_LABEL.toLowerCase();
 }
@@ -29,17 +33,36 @@ export function isFactCheckingSplashStep(step: string): boolean {
 export function isFactCheckerSplashStep(step: string): boolean {
   const s = step.trim().toLowerCase();
   const label = FACT_CHECKER_STEP_LABEL.toLowerCase();
-  return s === label || s.startsWith(`${label}:`) || s.startsWith(`${label} `);
+  return (
+    s === label ||
+    s.startsWith(`${label}:`) ||
+    s.startsWith(`${label} `) ||
+    s === "reviewing content" ||
+    s.includes("reviewing content")
+  );
+}
+
+export function isNapAuditSplashStep(step: string): boolean {
+  return step.trim().toLowerCase() === NAP_AUDIT_STEP_LABEL.toLowerCase();
 }
 
 export function defaultSplashStatusForStep(step: string): BulkSplashStatus {
   const s = step.trim().toLowerCase();
   if (!s) return BULK_SPLASH_STARTER_STATUS;
+  if (isNapAuditSplashStep(step)) {
+    return NAP_AUDIT_SPLASH_STATUS;
+  }
   if (isFactCheckerSplashStep(step)) {
+    if (step.trim().toLowerCase().includes("reviewing content")) {
+      return { status: "Reviewing content", visual: "factchecker" };
+    }
     return FACT_CHECKER_SPLASH_STATUS;
   }
   if (isFactCheckingSplashStep(step)) {
     return FACT_CHECKING_SPLASH_STATUS;
+  }
+  if (s === "reviewing html" || s.includes("reviewing html")) {
+    return { status: "Reviewing HTML", visual: "publish" };
   }
   if (s.includes("upload") || s.includes("publish")) {
     return { status: "Uploading to WordPress", visual: "publish" };
@@ -89,85 +112,26 @@ type UseBulkSplashAiStatusArgs = {
 };
 
 /**
- * Follows the newest bulk pipeline step and keeps one AI-written status line
- * plus its matching placeholder graphic kind on the generation splash.
- * Fire-and-forget: it never blocks the run, stale replies are dropped,
- * repeated steps are served from cache, and a failed rewrite leaves the
- * previous pair on screen.
+ * Maps the newest bulk pipeline step to a local status line and graphic.
+ * No model call.
  */
 export function useBulkSplashAiStatus({
   active,
   latestStep,
-  articleTitle,
-  keyword,
-  siteName,
 }: UseBulkSplashAiStatusArgs): BulkSplashStatus {
   const step = latestStep.trim();
   const [statusPair, setStatusPair] = useState<BulkSplashStatus>(() =>
     defaultSplashStatusForStep(step),
   );
-  const cacheRef = useRef(new Map<string, BulkSplashStatus>());
-  const sequenceRef = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!active) {
-      abortRef.current?.abort();
-      sequenceRef.current += 1;
       setStatusPair(defaultSplashStatusForStep(step));
       return;
     }
     if (!step) return;
-
-    const cacheKey = `${keyword?.trim().toLowerCase() ?? ""}::${step}`;
-    const cached = cacheRef.current.get(cacheKey);
-    if (cached) {
-      setStatusPair(cached);
-      return;
-    }
-
-    const defaultPair = defaultSplashStatusForStep(step);
-    setStatusPair(defaultPair);
-
-    // Fact checker / Fact checking own exact labels + graphics; do not paraphrase.
-    if (isFactCheckerSplashStep(step)) {
-      cacheRef.current.set(cacheKey, FACT_CHECKER_SPLASH_STATUS);
-      return;
-    }
-    if (isFactCheckingSplashStep(step)) {
-      cacheRef.current.set(cacheKey, FACT_CHECKING_SPLASH_STATUS);
-      return;
-    }
-
-    const sequence = ++sequenceRef.current;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    void generateBulkSplashStatus({
-      step,
-      articleTitle,
-      keyword,
-      siteName,
-      signal: controller.signal,
-    })
-      .then((pair) => {
-        cacheRef.current.set(cacheKey, pair);
-        if (sequenceRef.current === sequence) {
-          setStatusPair(pair);
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        logger.warn("[Bulk] splash status rewrite failed, keeping previous line:", error);
-      });
-  }, [active, step, articleTitle, keyword, siteName]);
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
+    setStatusPair(defaultSplashStatusForStep(step));
+  }, [active, step]);
 
   return statusPair;
 }

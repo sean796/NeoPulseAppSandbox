@@ -4,14 +4,10 @@
  */
 import type { WordPressSite } from "@/components/integrations/types";
 import { resolvePromptBulkIdeasContext } from "@/lib/bulk/prompt-bulk-ideas-context";
-import { generateSimplePromptIdeas } from "@/lib/bulk/prompt-bulk-ideas-simple";
+import { mapNonCannibalIdeasToRows } from "@/lib/bulk/prompt-bulk-ideas-simple";
+import { fetchBlogIdeasNonCannibal } from "@/lib/bulk/blog-ideas-non-cannibal-api";
 import type { BlogIdeasStudioRunResult } from "@/lib/bulk/blog-ideas-studio-trigger";
-import { GEMINI_FLASH_MODEL } from "@/lib/global-agent-models";
-import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
-import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
-import { getResearchModel } from "@/lib/optimization-settings-storage";
-import { resolveModelForAgentCategory } from "@/lib/openrouter-agent-category-api";
-import { generateBulkSplashStatus } from "@/lib/bulk/bulk-splash-status-agent";
+import { defaultSplashStatusForStep } from "@/hooks/bulk/use-bulk-splash-ai-status";
 import { runPostCreatorBulkRows } from "@/lib/post-creator/post-creator-bulk-runner";
 import {
   buildPostCreatorWordPressPosting,
@@ -57,31 +53,13 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     throw new Error("Cancelled");
   }
 
-  let splashSeq = 0;
-  const report = (
-    step: string,
-    progress: number,
-    extra?: { title?: string; keyword?: string },
-  ) => {
-    const seq = ++splashSeq;
-    if (step.trim() && !isApiJargon(step)) {
-      args.onProgress?.(step.trim(), progress);
+  // Local splash only. No model call during ideas or upload progress.
+  const report = (step: string, progress: number) => {
+    const pair = defaultSplashStatusForStep(step);
+    const line = pair.status.trim() || step.trim();
+    if (line && !isApiJargon(line)) {
+      args.onProgress?.(line, progress);
     }
-    void generateBulkSplashStatus({
-      step,
-      articleTitle: extra?.title,
-      keyword: extra?.keyword,
-      siteName: site.name,
-      signal: args.signal,
-    })
-      .then((pair) => {
-        const line = pair.status.trim();
-        if (seq !== splashSeq || !line || isApiJargon(line)) return;
-        args.onProgress?.(line, progress);
-      })
-      .catch(() => {
-        /* Keep the last readable step line. */
-      });
   };
 
   report("Generating blog ideas", 5);
@@ -97,26 +75,26 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
   }
 
   report(`Generating ${postCount} blog ideas`, 20);
-  const apiKey = (await resolveOpenRouterApiKeyForHarness()).trim();
-  const model =
-    getResearchModel(site.id)?.trim() ||
-    resolveModelForAgentCategory("research", site.id)?.trim() ||
-    GEMINI_FLASH_MODEL;
-
-  const rows = await generateSimplePromptIdeas({
-    apiKey,
-    model,
+  const neo = await fetchBlogIdeasNonCannibal({
+    siteId: site.id,
+    siteName: site.name,
+    siteUrl: site.siteUrl,
+    username: site.username,
+    appPassword: site.appPassword,
     count: postCount,
-    temperature: 0.35,
-    maxTokens: openRouterMaxOutputTokens(),
-    connectedSite: ideasContext.connectedSite,
-    siteInventoryJson: ideasContext.siteInventoryJson,
     gscKeywords: ideasContext.gscKeywords,
     contentScope: ["posts"],
   });
-  if (rows.length !== postCount) {
-    throw new Error(`Blog Ideas Studio returned ${rows.length}/${postCount} ideas.`);
+  if (!neo.ok || !neo.ideas) {
+    throw new Error(neo.error || "Neo MCP blog ideas failed.");
   }
+  if (neo.ideas.length !== postCount) {
+    throw new Error(`Blog Ideas Studio returned ${neo.ideas.length}/${postCount} ideas.`);
+  }
+  const rows = mapNonCannibalIdeasToRows({
+    ideas: neo.ideas,
+    brandName: site.name,
+  });
 
   if (args.signal?.aborted) {
     throw new Error("Cancelled");
@@ -150,11 +128,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     isCancelled: async () => Boolean(args.signal?.aborted),
     onProgress: (p) => {
       const pct = 40 + Math.floor((60 * (p.rowIndex + 1)) / Math.max(1, p.totalRows));
-      const row = rows[p.rowIndex];
-      report(p.message, Math.min(99, pct), {
-        title: row?.title,
-        keyword: row?.keyword,
-      });
+      report(p.message, Math.min(99, pct));
     },
   });
 

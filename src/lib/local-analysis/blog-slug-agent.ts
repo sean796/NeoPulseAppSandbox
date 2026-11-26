@@ -110,7 +110,7 @@ export type FillBlogRowSlugOptions = {
   onProgress?: (done: number, total: number) => void;
 };
 
-/** One OpenRouter pass per chunk: blog post URL slugs from title + keyword. */
+/** One OpenRouter pass per chunk: fill missing blog/SAP URL slugs from title + keyword. Keeps sheet slugs. */
 export async function fillBlogRowSlugFromOpenRouter(
   rows: CSVRow[],
   options: FillBlogRowSlugOptions,
@@ -118,20 +118,26 @@ export async function fillBlogRowSlugFromOpenRouter(
   if (rows.length === 0) return rows;
   const apiKey = options.apiKey.trim();
   const model = options.model.trim();
-  const out = rows.map((r) => ({ ...r, target_slug: undefined as string | undefined }));
+  const out = rows.map((r) => ({ ...r }));
   const total = out.length;
+  const pendingIndices = out
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => !(row.target_slug ?? "").trim())
+    .map(({ index }) => index);
+
+  if (pendingIndices.length === 0) {
+    options.onProgress?.(total, total);
+    return out;
+  }
 
   const chunkStarts: number[] = [];
-  for (let chunkStart = 0; chunkStart < total; chunkStart += SLUG_FILL_CHUNK) {
+  for (let chunkStart = 0; chunkStart < pendingIndices.length; chunkStart += SLUG_FILL_CHUNK) {
     chunkStarts.push(chunkStart);
   }
 
   await Promise.all(
     chunkStarts.map(async (chunkStart) => {
-      const chunkIndices = Array.from(
-        { length: Math.min(SLUG_FILL_CHUNK, total - chunkStart) },
-        (_, j) => chunkStart + j,
-      );
+      const chunkIndices = pendingIndices.slice(chunkStart, chunkStart + SLUG_FILL_CHUNK);
       const chunkRows = chunkIndices.map((i) => out[i]!);
       let slugs: string[];
       try {

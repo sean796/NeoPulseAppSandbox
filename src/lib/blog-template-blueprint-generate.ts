@@ -335,7 +335,7 @@ Generate a complete blueprint JSON structure with:
    ${blueprintTitleLengthRule}
 ${context.userPrompt && context.userPrompt.trim() ? `   **TITLE MUST REFLECT USER REQUIREMENTS**: If User Requirements (Prompt Modifier) specify a theme or focus (e.g. "creative structures only"), the article title MUST reflect that theme (e.g. reference the focus or structural angle). Do not output a generic title that ignores the User Requirements.` : ""}
 2. A concise "purpose" description (frame as a focused guide, max ${ARTICLE_MAX_WORDS} words)
-3. An "agents" array with exactly one agent per checklist item. Agent count MUST equal the checklist item count. Never exceed the checklist count. Never merge multiple checklist rows into one agent. Never split one checklist row into multiple agents.
+3. An "agents" array with exactly one agent per checklist item. Agent count MUST equal the checklist item count. Never exceed the checklist count. Never merge multiple checklist rows into one agent. Never split one checklist row into multiple agents. Copy each checklist [JOB] into that agent's description. The agent's copy may do only that job. A later agent must not restate an earlier agent's mechanism, comparison table, or closing advice.
 
 --- CRITICAL: INTERPRETING CHECKLIST ITEMS ---
 The checklist items may contain explicit feature requirements in formats like:

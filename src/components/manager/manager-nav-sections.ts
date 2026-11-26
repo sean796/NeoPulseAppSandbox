@@ -8,9 +8,7 @@ import {
   UserRound,
   Users,
   Crosshair,
-  GitMerge,
   LayoutDashboard,
-  Layers,
   LifeBuoy,
   Megaphone,
   MessageCircle,
@@ -30,16 +28,10 @@ import {
   type BlogGeneratorSectionId,
 } from "@/components/blog-generator/blog-generator-sections";
 
-const GENERATOR_NAV_DESCRIPTIONS: Record<BlogGeneratorSectionId, string> = {
+const GENERATOR_NAV_DESCRIPTIONS: Partial<Record<BlogGeneratorSectionId, string>> = {
   opt: "Pages grid, AISEO, meta, and WordPress publish",
-  "bulk-csv": "Unified batch studio for prompts, CSV, and file imports",
-  "bulk-prompt": "Unified batch studio for prompts, CSV, and file imports",
-  "bulk-blog-import": "Unified batch studio for prompts, CSV, and file imports",
-  "bulk-press-release": "Press release bulk pipeline",
-  entity: "Entity and competitor page generation",
-  flow: "Freeform multi-agent flow builder",
-  image: "AI image generation workspace",
-  research: "Citation, backlink, and research tools",
+  "creator-studio": "Creator Studio for ideas, CSV, and file imports",
+  research: "Citation and backlink research skill on the client profile",
 };
 
 function buildSeoGeneratorNavItems(): ManagerNavItem[] {
@@ -47,7 +39,7 @@ function buildSeoGeneratorNavItems(): ManagerNavItem[] {
     id: `generator-${def.id}`,
     value: "generator",
     label: def.label,
-    description: GENERATOR_NAV_DESCRIPTIONS[def.id],
+    description: GENERATOR_NAV_DESCRIPTIONS[def.id] ?? def.label,
     icon: def.icon,
     generatorSection: def.id,
   }));
@@ -141,6 +133,14 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
     icon: Wrench,
     items: [
       {
+        id: "tools-seo",
+        value: "seo",
+        label: "SEO",
+        description: "Search engine optimization and sitemaps",
+        icon: Search,
+        children: [...buildSeoGeneratorNavItems()],
+      },
+      {
         id: "tools-reporting",
         value: "reporting",
         label: "Reporting",
@@ -161,28 +161,6 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
             label: "Local Grid",
             description: "Google Maps geo-grid rank studio powered by DataForSEO",
             icon: Crosshair,
-          },
-        ],
-      },
-      {
-        id: "tools-seo",
-        value: "seo",
-        label: "SEO",
-        description: "Search engine optimization and sitemaps",
-        icon: Search,
-        children: [
-          ...buildSeoGeneratorNavItems(),
-          {
-            value: "sitemap-optimizer",
-            label: "Sitemap",
-            description: "Cluster, merge, publish overlapping URLs, and URL optimization",
-            icon: GitMerge,
-          },
-          {
-            value: "vertical-benchmarks",
-            label: "Industry verticals",
-            description: "GSC top 10 per NEO Pulse property, bulk CSV packages",
-            icon: Layers,
           },
         ],
       },

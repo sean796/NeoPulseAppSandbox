@@ -255,7 +255,11 @@ export async function generateBlueprintAndContent(
       useAiImagePath,
     } = draftPhase;
 
-    const { markdownContent, precomputedAcfSeoBundle } = await runBulkRowContentAndMediaPhase({
+    const {
+      markdownContent,
+      precomputedAcfSeoBundle,
+      precomputedMetaDescription: resolvedMetaDescription,
+    } = await runBulkRowContentAndMediaPhase({
       rowIndex,
       row,
       enrichedRow,
@@ -288,7 +292,6 @@ export async function generateBlueprintAndContent(
       draft: draftPhase,
     });
 
-    // Run Decision Model (Liquid d1.1) QA pass on the generated blog post concurrently with WordPress publish
     const runDecisionAuditTask = async (): Promise<void> => {
       if (!markdownContent) return;
       try {
@@ -301,8 +304,7 @@ export async function generateBlueprintAndContent(
           apiKey: options.openRouterApiKey,
         });
 
-        // BulkFileManager.generateFileName has no decision_tree_qa case; it falls through to this default name.
-        const qaFileName = `file-${timestamp}.txt`;
+        const qaFileName = `decision-qa-${timestamp}.json`;
         const qaFileId = BulkFileManager.createFileId(rowIndex, 'decision-qa', timestamp);
         fileManager.addFile({
           id: qaFileId,
@@ -339,7 +341,7 @@ export async function generateBlueprintAndContent(
         postsForInternalLinks,
         rowExplicitExternalPairs,
         pipelineBlogModel,
-        precomputedMetaDescription,
+        precomputedMetaDescription: resolvedMetaDescription || precomputedMetaDescription,
         useGoogleMaps,
         entityForImage,
         useAiImagePath,
@@ -353,7 +355,7 @@ export async function generateBlueprintAndContent(
       });
     };
 
-    await Promise.all([runDecisionAuditTask(), runWordPressPublishTask()]);
+    await Promise.all([runWordPressPublishTask(), runDecisionAuditTask()]);
     return generatedFiles;
   } catch (error) {
     if (error instanceof Error) throw error;

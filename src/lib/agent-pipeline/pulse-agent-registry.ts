@@ -482,6 +482,24 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "skills/fact-checker/SKILL.md",
   },
   {
+    id: "content.html.proof",
+    label: "HTML Proof",
+    category: "research",
+    domain: "reporting",
+    reason:
+      "Proofs published posts, pages, and public CPTs on one Integrations property: fixes broken HTML, rewrites only later duplicate H2 sections, patches Overview anchors when a later heading changes, writes a Google Sheet named html-proof, and emails sean@neodigital.ca.",
+    sourceModule: "skills/html-proof/SKILL.md",
+  },
+  {
+    id: "content.editorial.originality",
+    label: "Originality and Authority",
+    category: "blog",
+    domain: "aiseo",
+    reason:
+      "Reads every blog post and service-area page on one Integrations property, grades originality and authority, writes one scorecard row plus a revised article into a Google Sheet named originality-authority, and emails sean@neodigital.ca. Does not edit the site.",
+    sourceModule: "skills/originality-authority/SKILL.md",
+  },
+  {
     id: "content.blog.cannibalization-audit",
     label: "Cannibalization Audit",
     category: "research",
@@ -489,6 +507,24 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     reason:
       "Asks that site's Neo MCP which published /blog/ posts should redirect and which one URL each group keeps, writes one Pulse Redirect sheet (id, source, matching, destination, type, category, status, ignore), and emails sean@neodigital.ca. Suggests only; does not apply 301s until accepted.",
     sourceModule: "skills/cannibalization-audit/SKILL.md",
+  },
+  {
+    id: "content.press-release.draft",
+    label: "Press Release",
+    category: "blog",
+    domain: "blog-generator",
+    reason:
+      "Opens focused Press Release compose for the active property (topic to markdown via the existing harness). Assigned on client profiles; Run does not start a background job.",
+    sourceModule: "skills/press-release/SKILL.md",
+  },
+  {
+    id: "content.research.brief",
+    label: "Research",
+    category: "research",
+    domain: "aiseo",
+    reason:
+      "Profile skill for citation and backlink research. Tools SEO no longer lists a Research page. Run opens Creator Studio.",
+    sourceModule: "skills/research/SKILL.md",
   },
   {
     id: "seo.google.updates",
@@ -507,6 +543,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     reason:
       "Standing Hunter Douglas dealer rules for blinds clients. Injected on every content run for Window treatments clients plus Tailored Interiors and Interiors by Laura. Skills Library only; not assigned on profiles.",
     sourceModule: "skills/window-treatments-vertical/SKILL.md",
+  },
+  {
+    id: "content.blog.table-usage",
+    label: "Blog Table Usage",
+    category: "blog",
+    domain: "aiseo",
+    reason:
+      "Standing table rules for every blog post. Injected on content runs and blog idea generation. A table is used only when the article type needs a comparison. Skills Library only; not assigned on profiles.",
+    sourceModule: "skills/blog-table-usage/SKILL.md",
   },
 ] as const;
 

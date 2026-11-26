@@ -32,14 +32,9 @@ import {
   buildTopicResearchPlanUser,
   filterBoilerplateResearchQueries,
   formatResearchAsOfLabel,
-  cityTokenFromLocation,
 } from "@/lib/content-optimization/topic-research-fanout-queries";
 import { extractIllustrativeExample } from "@/lib/content-optimization/topic-research-fanout-illustrative";
-import {
-  runFactualVerificationPass,
-  serpRowFromDump,
-} from "@/lib/content-optimization/topic-research-fanout-verification";
-import { runResearchFactCheck } from "@/lib/content-optimization/research-fact-check";
+import { serpRowFromDump } from "@/lib/content-optimization/topic-research-fanout-verification";
 import { logger } from "@/lib/logger";
 
 const TopicResearchPlanModelSchema = z.object({
@@ -348,83 +343,26 @@ export async function runTopicResearchFanout(input: {
     }
   }
 
-  const researchAsOf =
-    fanout?.researchAsOf ?? formatResearchAsOfLabel(new Date());
   if (!fanout) {
-    return runResearchFactCheck({
-      brief: input.brief,
-      site: input.site,
-      keyword: input.keyword,
-      title: input.title,
-      pageExcerpt: input.pageExcerpt,
-      swotText: input.swotText,
-      onProgress: input.onProgress,
-    });
+    return input.brief;
   }
 
-  const runVerificationTask = async () => {
-    if (fanout?.verifiedFacts || !cityTokenFromLocation(location) || isDfsPaymentLatched()) {
-      return null;
-    }
-    input.onProgress?.("Factual verification");
-    try {
-      return await runFactualVerificationPass({
-        keyword: input.keyword,
-        title: input.title,
-        location,
-        researchAsOf,
-        pageExcerpt: input.pageExcerpt,
-        site: input.site,
-        siteId: input.site?.id,
-        onProgress: input.onProgress,
-      });
-    } catch (e) {
-      logger.warn("[Topic Research Fan-out] Factual verification failed (non-fatal):", e);
-      return null;
-    }
-  };
+  const claims = await extractFirstPartyClaims({
+    chatGptTexts: (fanout.chatGptByQuery ?? []).map((r) => r.responseText),
+    swotText: input.swotText,
+    companyContext: companyContextFromSite(input.site),
+    siteUrl,
+    location,
+  }).catch(() => [] as FirstPartyClaim[]);
 
-  const [verification, claims] = await Promise.all([
-    runVerificationTask(),
-    extractFirstPartyClaims({
-      chatGptTexts: (fanout.chatGptByQuery ?? []).map((r) => r.responseText),
-      swotText: input.swotText,
-      companyContext: companyContextFromSite(input.site),
-      siteUrl,
-      location,
-    }).catch(() => [] as FirstPartyClaim[]),
-  ]);
-
-  if (verification?.factualVerificationQueries.length) {
-    fanout = {
-      ...fanout,
-      researchAsOf,
-      factualVerificationQueries: verification.factualVerificationQueries,
-      verifiedFacts: verification.verifiedFacts,
-      serpByQuery: [...(fanout.serpByQuery ?? []), ...verification.verificationSerpRows],
+  const needsMerge =
+    fanout !== input.brief.queryFanout || !input.brief.firstPartyClaims;
+  if (!needsMerge) {
+    return {
+      ...input.brief,
+      firstPartyClaims: input.brief.firstPartyClaims ?? claims,
+      queryFanout: input.brief.queryFanout ?? fanout,
     };
   }
-
-  const addedVerifiedFacts =
-    Boolean(fanout.verifiedFacts?.length) &&
-    !input.brief.queryFanout?.verifiedFacts?.length;
-  const needsMerge =
-    fanout !== input.brief.queryFanout || !input.brief.firstPartyClaims || addedVerifiedFacts;
-  const merged = needsMerge
-    ? mergeFanoutIntoBrief(input.brief, fanout, claims)
-    : {
-        ...input.brief,
-        firstPartyClaims: input.brief.firstPartyClaims ?? claims,
-        queryFanout: input.brief.queryFanout ?? fanout,
-      };
-
-  return runResearchFactCheck({
-    brief: merged,
-    site: input.site,
-    keyword: input.keyword,
-    title: input.title,
-    pageExcerpt: input.pageExcerpt,
-    swotText: input.swotText,
-    onProgress: input.onProgress,
-  });
+  return mergeFanoutIntoBrief(input.brief, fanout, claims);
 }

@@ -12,6 +12,9 @@ const EMPTY_DELTA: OrganicGscMetricDelta = { deltaPercent: null, deltaPositive: 
 /** Organic Website Leads: Google search only (must match server allowlist). */
 export const ORGANIC_SEO_LEAD_SOURCES = ["google_organic"] as const;
 
+/** Google Business Profile Leads from NDUS (no GBP OAuth required). */
+export const GOOGLE_BUSINESS_LEAD_SOURCES = ["google_business"] as const;
+
 export type OrganicSeoLeadSource = (typeof ORGANIC_SEO_LEAD_SOURCES)[number];
 
 export type OrganicNdusLeadsTableRow = {
@@ -58,6 +61,18 @@ export function sumOrganicSeoSources(
   if (!bySource || typeof bySource !== "object") return 0;
   let total = 0;
   for (const key of ORGANIC_SEO_LEAD_SOURCES) {
+    const n = Number(bySource[key]);
+    if (Number.isFinite(n) && n > 0) total += n;
+  }
+  return total;
+}
+
+export function sumGoogleBusinessSources(
+  bySource: Record<string, number> | null | undefined,
+): number {
+  if (!bySource || typeof bySource !== "object") return 0;
+  let total = 0;
+  for (const key of GOOGLE_BUSINESS_LEAD_SOURCES) {
     const n = Number(bySource[key]);
     if (Number.isFinite(n) && n > 0) total += n;
   }
@@ -197,6 +212,57 @@ export function buildNdusLeadsTable(
   const rows: OrganicNdusLeadsTableRow[] = [
     {
       label: "Organic Website Leads",
+      current: summary.leadsLabel,
+      previous: summary.compareLeadsLabel,
+      delta: summary.leadsDelta,
+    },
+  ];
+  if (!showCompare) {
+    return rows.map((r) => ({ ...r, previous: EM, delta: EMPTY_DELTA }));
+  }
+  return rows;
+}
+
+/**
+ * Extract Google Business Profile leads (`google_business`) from the NDUS Leads payload
+ * so they appear in their own table without requiring GBP OAuth.
+ */
+export function buildNdusGbpLeadsSummary(
+  payload: Exclude<OrganicDashboardNdusLeadsPayload, { skipped: true }>,
+  showCompare: boolean,
+): OrganicNdusLeadsSummary | null {
+  const primary = parsePeriod(payload.primary);
+  if (!primary) return null;
+  const leads = sumGoogleBusinessSources(primary.by_source);
+  if (leads <= 0) return null;
+  const compare = showCompare ? parsePeriod(payload.compare) : null;
+  const compareLeads = compare ? sumGoogleBusinessSources(compare.by_source) : null;
+  const gbpBySource: Record<string, number> = {};
+  for (const key of GOOGLE_BUSINESS_LEAD_SOURCES) {
+    const n = Number(primary.by_source[key]) || 0;
+    if (n > 0) gbpBySource[key] = n;
+  }
+  return {
+    leads,
+    compareLeads,
+    leadsLabel: formatCanadianNumber(leads),
+    compareLeadsLabel: compareLeads == null ? EM : formatCanadianNumber(compareLeads),
+    leadsDelta: deltaFromPair(leads, compareLeads),
+    bySource: breakdownRows(gbpBySource, payload.labels, leads),
+    byForm: [],
+    siteName: payload.siteName?.trim() || "",
+    siteUrl: payload.siteUrl?.trim() || "",
+  };
+}
+
+export function buildNdusGbpLeadsTable(
+  summary: OrganicNdusLeadsSummary | null,
+  showCompare: boolean,
+): OrganicNdusLeadsTableRow[] {
+  if (!summary) return [];
+  const rows: OrganicNdusLeadsTableRow[] = [
+    {
+      label: "Google Business Profile Leads",
       current: summary.leadsLabel,
       previous: summary.compareLeadsLabel,
       delta: summary.leadsDelta,

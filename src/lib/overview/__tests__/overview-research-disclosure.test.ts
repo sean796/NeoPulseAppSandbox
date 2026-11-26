@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildResearchAndFactCheckingHtml,
   collectExternalSourceUrlsFromHtml,
+  displayLabelForSourceUrl,
   insertResearchAndFactCheckingDisclosure,
   RESEARCH_DISCLOSURE_ANCHOR_ID,
   stripResearchDisclosureSection,
@@ -18,8 +19,59 @@ describe("overview-research-disclosure", () => {
     expect(html).toContain(`id="${RESEARCH_DISCLOSURE_ANCHOR_ID}"`);
     expect(html).toContain("Research &amp; Fact-Checking");
     expect(html).toContain("energy efficient window coverings");
-    expect(html).toContain("https://energy.gov/example");
+    expect(html).toContain('href="https://energy.gov/example"');
+    expect(html).toContain(">energy.gov/example</a>");
     expect(html).toContain("Blind Magic");
+    expect(html).toContain('data-fact-source="1"');
+    expect(html).toContain("Primary source linked in this article:");
+  });
+
+  it("keeps the concise attribution line and omits the source list when there are no evidence URLs", () => {
+    const html = buildResearchAndFactCheckingHtml({
+      topic: "blinds",
+      author: "Blind Magic",
+      reviewedLabel: "November 2026",
+      sourceUrls: [],
+    });
+    expect(html).toContain(`id="${RESEARCH_DISCLOSURE_ANCHOR_ID}"`);
+    expect(html).toContain("Written by Blind Magic. Research reviewed: November 2026.");
+    expect(html).not.toContain("Primary source");
+  });
+
+  it("lists primary sources from fact-checker evidence URLs under the skill copy", () => {
+    const html = buildResearchAndFactCheckingHtml({
+      topic: "Hunter Douglas blinds cost",
+      author: "Blind Magic",
+      reviewedLabel: "November 2026",
+      sourceUrls: [
+        "https://www.hunterdouglas.com/operating-systems/motorized/powerview-solar-charger",
+        "https://basc.pnnl.gov/resource-guides/shading-and-solar-control-windows-and-skylights",
+      ],
+    });
+    expect(html).toContain("Primary sources linked in this article:");
+    expect(html).toContain(
+      'href="https://www.hunterdouglas.com/operating-systems/motorized/powerview-solar-charger"',
+    );
+    expect(html).toContain(
+      'href="https://basc.pnnl.gov/resource-guides/shading-and-solar-control-windows-and-skylights"',
+    );
+  });
+
+  it("truncates long disclosure labels and drops query strings from the visible text", () => {
+    const long =
+      "https://climate.weather.gc.ca/climate_normals/results_1991_2020_e.html?climate_id=3012205&dispBack=0&wbdisable=false";
+    expect(displayLabelForSourceUrl(long)).toBe(
+      "climate.weather.gc.ca/climate_normals/results_1991_2020_e.html",
+    );
+    const html = buildResearchAndFactCheckingHtml({
+      topic: "blinds",
+      author: "Blind Magic",
+      reviewedLabel: "November 2026",
+      sourceUrls: [long],
+    });
+    expect(html).toContain(`href="${long.replace(/&/g, "&amp;")}"`);
+    expect(html).not.toContain(">https://climate.weather.gc.ca/");
+    expect(html).toContain(">climate.weather.gc.ca/climate_normals/results_1991_2020_e.html</a>");
   });
 
   it("inserts disclosure immediately before FAQ", () => {
@@ -57,10 +109,23 @@ describe("overview-research-disclosure", () => {
       topic: "blinds",
       author: "Blind Magic",
       reviewedLabel: "March 2026",
-      sourceUrls: [],
+      sourceUrls: ["https://example.com/spec"],
     });
     expect(out.match(/research-and-fact-checking/g)?.length).toBe(1);
     expect(out).not.toContain("Old disclosure");
+  });
+
+  it("omits the disclosure block when no external sources were linked", () => {
+    const src = "<p>Intro</p><h2>Details</h2><p>Body copy.</p>";
+    const out = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "blinds",
+      author: "Blind Magic",
+      reviewedLabel: "March 2026",
+      sourceUrls: [],
+    });
+    expect(out).not.toContain("research-and-fact-checking");
+    expect(out).not.toContain("Research &amp; Fact-Checking");
   });
 
   it("strips disclosure and skips client-host sources", () => {

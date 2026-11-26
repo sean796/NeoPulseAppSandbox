@@ -5,13 +5,17 @@
 
 import { BLOG_HARNESS_SUMMARY_TITLE, buildBlogHarnessSummaryAgent } from "@/lib/bulk/blog-harness-summary-agent";
 import { HARNESS_OVERVIEW_ANCHOR_ID, buildHarnessSectionAnchorMap, formatHarnessInPageAnchorBlock, injectAnswerParagraphAnchorId, injectHarnessSectionH2AnchorId, type HarnessSectionAnchorEntry } from "@/lib/bulk/harness-section-anchor-ids";
-import { ensureOverviewBulletBoldLabels } from "@/lib/overview/overview-bullet-bold-labels";
+import {
+  dropPlaceholderOverviewBullets,
+  ensureOverviewBulletBoldLabels,
+} from "@/lib/overview/overview-bullet-bold-labels";
 import { applyOverviewHarnessScrollLinks } from "@/lib/overview/overview-harness-scroll-links";
 import { completeOverviewScrollLinks, overviewBulletsHaveRequiredScrollLinks } from "@/lib/prompt-builders/overview-link-rules";
 import { wrapOverviewSectionHtml } from "@/lib/overview/wrap-overview-section-html";
+import { containsModelScratchpad, stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 import { formatOutlineTitlesForHarnessPrompt, stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
 import { ensureHarnessSectionLengthCompliance } from "@/lib/bulk/harness-section-length-agent";
-import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
+import { callAgentCategoryOpenRouterChat } from "@/lib/openrouter-agent-category-api";
 import { getProductionModel } from "@/lib/optimization-settings-storage";
 import { extractH2TextsFromHtml } from "@/lib/overview/overview-blog-headers-extract";
 import { generateSingleSectionPrompt } from "@/lib/prompt-builders/core";
@@ -261,45 +265,81 @@ export async function generateAndPrependOverviewHtml(args: {
     args.pageKind === "entity" && args.entity?.trim()
       ? normalizeEntityHintCommaLabel(args.entity.trim())
       : "";
+  const noScratchRule =
+    "FORBIDDEN: drafting notes, process commentary, markdown **Drafting…** labels, or first-person lines like \"I'm currently focusing\". Output finished article HTML only. Start with <h2>Overview</h2> or <p>/<ul>.";
+
   const system =
     entityCanonicalOverview
-      ? `You write the Overview (AI Overview) harness section for an existing service-area entity page near ${entityCanonicalOverview}. Output HTML only for this section. Follow the section contract exactly. Primary keyword: ${keyword}. Refer to the place with comma grammar from the entity label, not slug-style concatenation. Do not recap the published Answer.
+      ? `You write the Overview (AI Overview) harness section for an existing service-area entity page near ${entityCanonicalOverview}. Output HTML only for this section. Follow the section contract exactly. Primary keyword: ${keyword}. Refer to the place with comma grammar from the entity label, not slug-style concatenation. Do not recap the published Answer. Name each following section's job in one clause.
+${noScratchRule}
 
-BOLD LABELS (NON-NEGOTIABLE): Every key-point <li> MUST start with a bold label tag, then a colon: <li><strong>Label</strong>: description…</li>. Example: <li><strong>Cost Breakdown</strong>: discover average costs and what influences them.</li>. Never put a comma after </strong>. Plain text without <strong> is INVALID. Do not skip <strong>.
+BOLD LABELS (NON-NEGOTIABLE): Every key-point <li> MUST start with a topic-specific bold label tag, then a colon. Example: <li><strong>Cost Breakdown</strong>: discover average costs and what influences them.</li>. Never put a comma after </strong>. Plain text without <strong> is INVALID. Do not skip <strong>.
 ${pageCtx.primaryCity ? `\n${PRIMARY_CITY_CONSISTENCY_RULE}` : ""}`
-      : `You write the Overview (AI Overview) harness section for an existing page. Output HTML only for this section. Follow the section contract exactly. Primary keyword: ${keyword}. Do not recap the published Answer.
+      : `You write the Overview (AI Overview) harness section for an existing page. Output HTML only for this section. Follow the section contract exactly. Primary keyword: ${keyword}. Do not recap the published Answer. Name each following section's job in one clause.
+${noScratchRule}
 
-BOLD LABELS (NON-NEGOTIABLE): Every key-point <li> MUST start with a bold label tag, then a colon: <li><strong>Label</strong>: description…</li>. Example: <li><strong>Cost Breakdown</strong>: discover average costs and what influences them.</li>. Never put a comma after </strong>. Plain text without <strong> is INVALID. Do not skip <strong>.
+BOLD LABELS (NON-NEGOTIABLE): Every key-point <li> MUST start with a topic-specific bold label tag, then a colon. Example: <li><strong>Cost Breakdown</strong>: discover average costs and what influences them.</li>. Never put a comma after </strong>. Plain text without <strong> is INVALID. Do not skip <strong>.
 ${pageCtx.primaryCity ? `\n${PRIMARY_CITY_CONSISTENCY_RULE}` : ""}`;
 
-  const overviewResult = await callOpenRouterChatCompletion({
+  const overviewResult = await callAgentCategoryOpenRouterChat({
+    category: "blog",
+    siteId: args.site?.id ?? null,
     apiKey: args.apiKey,
     model,
     system,
     user: userPrompt,
-    maxTokens: 768,
+    maxTokens: 2048,
     temperature: 0.35,
     signal: args.signal,
+    useMasterInstructions: true,
+    useWordBlacklist: true,
   });
 
-  let overviewHtml = (overviewResult.content || "").trim();
+  let overviewHtml = stripModelScratchpad((overviewResult.content || "").trim());
+  if (!overviewHtml || containsModelScratchpad(overviewHtml)) {
+    const repair = await callAgentCategoryOpenRouterChat({
+      category: "blog",
+      siteId: args.site?.id ?? null,
+      apiKey: args.apiKey,
+      model,
+      system: `Rewrite this into a finished Overview HTML section only. ${noScratchRule}`,
+      user: `Primary keyword: ${keyword}\n\nDraft to clean:\n${(overviewResult.content || "").trim()}`,
+      maxTokens: 2048,
+      temperature: 0.2,
+      signal: args.signal,
+      useMasterInstructions: true,
+      useWordBlacklist: true,
+    });
+    overviewHtml = stripModelScratchpad((repair.content || "").trim());
+  }
   if (!overviewHtml) {
     throw new Error("Overview agent returned empty HTML");
   }
-  overviewHtml = await ensureHarnessSectionLengthCompliance({
-    sectionHtml: overviewHtml,
-    sectionTitle: BLOG_HARNESS_SUMMARY_TITLE,
-    siblingSectionTitles: hasBodyH2s ? bodyH2Titles : ["Introduction"],
-    articleTitle: args.articleTitle.trim() || keyword,
-    apiKey: args.apiKey,
-    model: args.model,
-    signal: args.signal,
-    isOverviewSection: true,
-    inPageAnchorBlock: anchorBlock,
-    overviewBulletCount: hasBodyH2s ? Math.max(anchorMap.length, 1) : 4,
-  });
+  overviewHtml = stripModelScratchpad(
+    await ensureHarnessSectionLengthCompliance({
+      sectionHtml: overviewHtml,
+      sectionTitle: BLOG_HARNESS_SUMMARY_TITLE,
+      siblingSectionTitles: hasBodyH2s ? bodyH2Titles : ["Introduction"],
+      articleTitle: args.articleTitle.trim() || keyword,
+      apiKey: args.apiKey,
+      model: args.model,
+      signal: args.signal,
+      isOverviewSection: true,
+      inPageAnchorBlock: anchorBlock,
+      overviewBulletCount: hasBodyH2s ? Math.max(anchorMap.length, 1) : 4,
+    }),
+  );
 
   overviewHtml = ensureOverviewBulletBoldLabels(overviewHtml);
+  {
+    const cleaned = dropPlaceholderOverviewBullets(overviewHtml);
+    overviewHtml = cleaned.html;
+    if (cleaned.dropped > 0 && cleaned.remainingBullets === 0) {
+      throw new Error(
+        "Overview agent returned only placeholder bullets (Label: sentence). Retry Overview.",
+      );
+    }
+  }
   if (anchorMap.length > 0) {
     if (!overviewBulletsHaveRequiredScrollLinks(overviewHtml, anchorMap)) {
       overviewHtml = await applyOverviewHarnessScrollLinks({
@@ -316,6 +356,18 @@ ${pageCtx.primaryCity ? `\n${PRIMARY_CITY_CONSISTENCY_RULE}` : ""}`;
     overviewHtml = completeOverviewScrollLinks(overviewHtml, anchorMap);
   }
   overviewHtml = ensureOverviewBulletBoldLabels(overviewHtml);
+  {
+    const cleaned = dropPlaceholderOverviewBullets(overviewHtml);
+    overviewHtml = cleaned.html;
+    if (cleaned.dropped > 0 && cleaned.remainingBullets === 0) {
+      throw new Error(
+        "Overview agent returned only placeholder bullets (Label: sentence). Retry Overview.",
+      );
+    }
+  }
+  if (!/<h2\b/i.test(overviewHtml)) {
+    overviewHtml = `<h2>Overview</h2>\n${overviewHtml}`;
+  }
   overviewHtml = injectHarnessSectionH2AnchorId(overviewHtml, HARNESS_OVERVIEW_ANCHOR_ID);
   overviewHtml = wrapOverviewSectionHtml(overviewHtml);
 

@@ -19,7 +19,7 @@ export function buildBlogHarnessAnswerAgent(): AgentConfig {
     step: 0,
     title: BLOG_HARNESS_ANSWER_TITLE,
     description:
-      "Direct answer: two or three sentences in one paragraph. Stat/fact first in sentence 1; sourced cost/ROI figure in sentence 2 when sources provide it; mention the connected business name somewhere in the paragraph. Never hollow team speak.",
+      "AEO direct answer: 40–60 words (two or three concise sentences in one self-contained paragraph) written to be quoted verbatim by Google AI Overviews and LLM search engines. Lead sentence 1 with the direct factual answer or concrete stat; include a sourced cost, timeline, or ROI range in sentence 2 when sources provide it; mention the connected business name naturally in the paragraph. Never hollow team speak or meta intros.",
     features: [],
     headingLevel: 1,
   };

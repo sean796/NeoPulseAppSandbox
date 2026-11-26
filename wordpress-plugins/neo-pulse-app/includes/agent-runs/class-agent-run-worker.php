@@ -87,8 +87,17 @@ class Neo_Pulse_App_Agent_Run_Worker {
 			if ( $recipe === 'fact_checker' && class_exists( 'Neo_Pulse_App_Fact_Checker_Runner' ) ) {
 				Neo_Pulse_App_Fact_Checker_Runner::resume( $run );
 			}
+			if ( $recipe === 'html_proof' && class_exists( 'Neo_Pulse_App_Html_Proof_Runner' ) ) {
+				Neo_Pulse_App_Html_Proof_Runner::resume( $run );
+			}
+			if ( $recipe === 'originality_authority' && class_exists( 'Neo_Pulse_App_Originality_Authority_Runner' ) ) {
+				Neo_Pulse_App_Originality_Authority_Runner::resume( $run );
+			}
 			if ( $recipe === 'cannibalization_audit' && class_exists( 'Neo_Pulse_App_Cannibalization_Audit_Runner' ) ) {
 				Neo_Pulse_App_Cannibalization_Audit_Runner::resume( $run );
+			}
+			if ( $recipe === 'nap_contact_link_check' && class_exists( 'Neo_Pulse_App_Nap_Contact_Link_Check_Runner' ) ) {
+				Neo_Pulse_App_Nap_Contact_Link_Check_Runner::resume( $run );
 			}
 		} catch ( Exception $e ) {
 			Neo_Pulse_App_Agent_Runs_Store::patch_run(

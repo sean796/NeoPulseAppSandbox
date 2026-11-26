@@ -7,6 +7,7 @@ import { findH2OpenPositions } from "@/lib/overview/overview-blog-overview-prepe
 import { plainTextFromH2InnerHtml } from "@/lib/overview/overview-blog-headers-extract";
 import { stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
+import { extractFactSourceMarkdownUrls } from "@/lib/content-generation/fact-source-markdown-link";
 
 export const RESEARCH_DISCLOSURE_ANCHOR_ID = "research-and-fact-checking";
 
@@ -71,6 +72,23 @@ function hostFromUrl(url: string): string {
   }
 }
 
+/** Short visible label for disclosure lists. Keeps the full href; drops query strings. */
+export function displayLabelForSourceUrl(url: string, maxLen = 64): string {
+  const raw = url.trim();
+  if (!raw) return raw;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.replace(/^www\./i, "");
+    const path = (u.pathname || "/").replace(/\/$/, "") || "";
+    const label = path && path !== "/" ? `${host}${path}` : host;
+    if (label.length <= maxLen) return label;
+    return `${label.slice(0, Math.max(1, maxLen - 1))}…`;
+  } catch {
+    if (raw.length <= maxLen) return raw;
+    return `${raw.slice(0, Math.max(1, maxLen - 1))}…`;
+  }
+}
+
 /** Collect unique external http(s) hrefs from HTML, excluding the client host. */
 export function collectExternalSourceUrlsFromHtml(
   html: string,
@@ -79,18 +97,22 @@ export function collectExternalSourceUrlsFromHtml(
   const clientHost = clientSiteUrl ? hostFromUrl(clientSiteUrl) : "";
   const seen = new Set<string>();
   const out: string[] = [];
+  const push = (href: string) => {
+    if (!href || out.length >= 12) return;
+    const key = normalizePageUrlKey(href);
+    if (!key || seen.has(key)) return;
+    const hrefHost = hostFromUrl(href);
+    if (clientHost && hrefHost && hrefHost === clientHost) return;
+    seen.add(key);
+    out.push(href);
+  };
   const re = /href\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html ?? "")) !== null) {
-    const href = (m[1] || "").trim();
-    if (!href) continue;
-    const key = normalizePageUrlKey(href);
-    if (!key || seen.has(key)) continue;
-    const hrefHost = hostFromUrl(href);
-    if (clientHost && hrefHost && hrefHost === clientHost) continue;
-    seen.add(key);
-    out.push(href);
-    if (out.length >= 12) break;
+    push((m[1] || "").trim());
+  }
+  for (const href of extractFactSourceMarkdownUrls(html ?? "")) {
+    push(href);
   }
   return out;
 }
@@ -108,26 +130,32 @@ export function buildResearchAndFactCheckingHtml(args: {
     .map((u) => u.trim())
     .filter(Boolean)
     .map((u) => {
-      const safe = escapeHtml(u);
-      return `<li><a href="${safe}" rel="noopener noreferrer" target="_blank">${safe}</a></li>`;
+      const safeHref = escapeHtml(u);
+      const safeLabel = escapeHtml(displayLabelForSourceUrl(u));
+      return `<li><a href="${safeHref}" data-fact-source="1" rel="nofollow noopener noreferrer" target="_blank">${safeLabel}</a></li>`;
     });
-  const sourcesBlock =
-    sourceItems.length > 0
-      ? `<p>Primary sources linked in this article:</p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
-      : `<p>Our research draws on manufacturer documentation, technical product information, and relevant government and industry resources.</p>`;
+  const hasSources = sourceItems.length > 0;
+  const sourceWord = sourceItems.length === 1 ? "source" : "sources";
+  const sourcesBlock = hasSources
+    ? `<p>Primary ${sourceWord} linked in this article:</p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
+    : "";
+  const reviewedLine = hasSources
+    ? `<p>Written by ${author}. Technical claims relating to ${topic} were checked against the primary ${sourceWord} linked below. Research reviewed: ${reviewed}.</p>`
+    : `<p>Written by ${author}. Research reviewed: ${reviewed}.</p>`;
 
   return [
     `<h2 id="${RESEARCH_DISCLOSURE_ANCHOR_ID}">Research &amp; Fact-Checking</h2>`,
-    `<p>This article has undergone a factual review covering product specifications, manufacturer information, installation considerations, and technical claims relating to ${topic}.</p>`,
-    `<p>Product-specific statements and technical claims are evaluated against available supporting documentation. Where evidence requires qualification, wording is adjusted to reflect the available information.</p>`,
-    `<p>Written by ${author}. Technical claims in this article were checked against the manufacturer guides and government pages linked here. Research reviewed: ${reviewed}.</p>`,
+    reviewedLine,
     sourcesBlock,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /**
  * Place Research & Fact-Checking immediately before FAQ (or append when FAQ is absent).
- * Replaces any prior disclosure block.
+ * Replaces any prior disclosure block. Omits the block when no external sources were linked
+ * so we never publish a generic "we did research" section with zero supporting links.
  */
 export function insertResearchAndFactCheckingDisclosure(args: {
   html: string;
@@ -154,6 +182,10 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   const sourceUrls =
     args.sourceUrls ??
     collectExternalSourceUrlsFromHtml(withoutFaq, args.clientSiteUrl);
+
+  if (sourceUrls.length === 0) {
+    return withoutOld;
+  }
 
   const disclosure = buildResearchAndFactCheckingHtml({
     topic: args.topic,

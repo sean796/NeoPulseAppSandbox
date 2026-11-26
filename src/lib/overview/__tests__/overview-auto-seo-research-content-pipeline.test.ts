@@ -11,7 +11,7 @@ function delay(ms: number) {
 }
 
 describe("runAutoSeoResearchContentPipeline", () => {
-  it("holds content until prefer-2 research buffer is warm, then runs content x3", async () => {
+  it("researches one post, writes it, then starts the next", async () => {
     const researchOrder: number[] = [];
     const contentStarts: number[] = [];
     let contentInFlight = 0;
@@ -50,11 +50,11 @@ describe("runAutoSeoResearchContentPipeline", () => {
       },
     });
 
-    expect(contentOpenedAfterReady).toBeGreaterThanOrEqual(AUTO_SEO_RESEARCH_READY_BUFFER);
-    expect(maxResearchInFlight).toBeLessThanOrEqual(AUTO_SEO_RESEARCH_CONCURRENCY);
-    expect(maxContentInFlight).toBeLessThanOrEqual(AUTO_SEO_CONTENT_CONCURRENCY);
-    expect(contentStarts).toHaveLength(6);
-    expect(researchOrder).toHaveLength(6);
+    expect(contentOpenedAfterReady).toBe(1);
+    expect(maxResearchInFlight).toBe(1);
+    expect(maxContentInFlight).toBe(1);
+    expect(contentStarts).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(researchOrder).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it("opens content after available ready count when posts < buffer", async () => {
@@ -114,28 +114,22 @@ describe("runAutoSeoResearchContentPipeline", () => {
     expect(contentStarts.length).toBeLessThan(5);
   });
 
-  it("overlaps research ahead of content after warm start", async () => {
+  it("does not start the next research until the current post is written", async () => {
     const events: string[] = [];
     await runAutoSeoResearchContentPipeline({
-      posts: Array.from({ length: 5 }, (_, i) => ({ idx: i, pos: i })),
-      readyBuffer: 2,
-      researchConcurrency: 3,
-      contentConcurrency: 3,
+      posts: Array.from({ length: 3 }, (_, i) => ({ idx: i, pos: i })),
       isCurrent: () => true,
       runResearch: async (post) => {
         events.push(`R${post.pos}`);
-        await delay(25);
+        await delay(10);
         return `d-${post.pos}`;
       },
       runContent: async (job) => {
         events.push(`C${job.pos}`);
-        await delay(25);
+        await delay(10);
       },
     });
 
-    const firstContentIdx = events.findIndex((e) => e.startsWith("C"));
-    expect(firstContentIdx).toBeGreaterThan(0);
-    const afterFirstContent = events.slice(firstContentIdx);
-    expect(afterFirstContent.some((e) => e.startsWith("R"))).toBe(true);
+    expect(events).toEqual(["R0", "C0", "R1", "C1", "R2", "C2"]);
   });
 });

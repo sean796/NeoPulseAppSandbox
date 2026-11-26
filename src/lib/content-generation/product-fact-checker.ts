@@ -3,15 +3,40 @@ import type { WordPressSite } from "@/components/integrations/types";
 import { parseModelJson } from "@/lib/model-json";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
+import { getResearchModel } from "@/lib/optimization-settings-storage";
 import { resolvePageLocalContext } from "@/lib/content-optimization/page-local-context";
-import { buildProductFactCheckerSystemPrompt } from "@/lib/content-generation/load-fact-checker-skill-prompt";
+import {
+  deletionBreaksSentence,
+  deletionEmptiesTableCell,
+} from "@/lib/content-generation/table-cell-fill";
+import {
+  buildFactCheckerExtractSystemPrompt,
+  buildFactCheckerExtractUserPrompt,
+  buildProductFactCheckerClaimsUser,
+  buildProductFactCheckerSystemPrompt,
+} from "@/lib/content-generation/load-fact-checker-skill-prompt";
+import { evidenceLinkMarkdown } from "@/lib/content-generation/fact-source-markdown-link";
+import {
+  NAP_AUDIT_STEP_LABEL,
+  runNapAudit,
+} from "@/lib/content-generation/nap-audit";
+import { editRepeatedPassages } from "@/lib/content-generation/originality-passage-edit";
 
-export const FACT_CHECKER_STEP_LABEL = "Fact checker";
-/** Rewrites rejected quotes until apply succeeds. After retries, soft-finish omits invalid claims so the post still finishes. */
-export const FACT_CHECK_REWRITE_ATTEMPTS = 4;
+export { FACT_SOURCE_ATTR } from "@/lib/content-generation/fact-source-markdown-link";
+export { NAP_AUDIT_STEP_LABEL } from "@/lib/content-generation/nap-audit";
+
+export const FACT_CHECKER_STEP_LABEL = "Facts, originality, and authority checker";
+/** One rewrite call, then soft-finish omits invalid claims so the post still finishes. */
+export const FACT_CHECK_REWRITE_ATTEMPTS = 1;
+const FACT_CHECK_CALL_TIMEOUT_MS = 180_000;
 /** GPT-6 Sol :online — same or lower token cost than gpt-4o:online, with web search. */
 export const PRODUCT_FACT_CHECKER_MODEL = "openai/gpt-6-sol:online";
-export const FACT_SOURCE_ATTR = "data-fact-source";
+const EXTRACT_MAX_QUOTES = 2;
+
+export type SavedFactClaim = {
+  quote: string;
+  sectionTitle?: string;
+};
 
 /** Aligns with skills/fact-checker rules; omit = delete when no competitive-neutral source. */
 const VERDICTS = [
@@ -19,6 +44,7 @@ const VERDICTS = [
   "partially_supported",
   "contradicted",
   "omit",
+  "improve",
 ] as const;
 
 const ProductFactEditSchema = z.object({
@@ -72,14 +98,6 @@ const PRODUCT_FACT_CHECK_SCHEMA = {
     unhandledQuotes: { type: "array", items: { type: "string" } },
   },
 } as const;
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 export function hostnameFromUrl(url: string): string {
   try {
@@ -147,29 +165,48 @@ export function buildMacroLocationFromSite(site?: WordPressSite | null): {
   };
 }
 
-export function evidenceLinkHtml(args: {
-  href: string;
-  anchor: string;
-}): string {
-  const href = args.href.trim().replace(/"/g, "&quot;").replace(/&/g, "&amp;");
-  return `<a href="${href}" ${FACT_SOURCE_ATTR}="1" target="_blank" rel="nofollow noopener noreferrer">${escapeHtml(args.anchor)}</a>`;
+function assertPlainFactText(label: string, value: string, quote: string): void {
+  if (/[<>]/.test(value) || /\]\(https?:/i.test(value)) {
+    throw new Error(
+      `Fact checker failed: ${label} must be plain text, not HTML or a link (quote: ${quote.slice(0, 80)}).`,
+    );
+  }
 }
 
-/** Wrap the first occurrence of anchor inside replacement with an evidence link. */
+/** Wrap the first occurrence of anchor inside replacement with a markdown evidence link. */
 export function wrapAnchorInReplacement(
   replacement: string,
   anchor: string,
   sourceUrl: string,
 ): string {
-  const idx = replacement.indexOf(anchor);
-  if (idx < 0) {
+  const a = anchor.trim();
+  const href = sourceUrl.trim();
+  if (!a || !href) {
     throw new Error(
-      `Fact checker failed: anchor "${anchor}" does not appear in replacement.`,
+      "Fact checker failed: evidence link needs a non-empty anchor and sourceUrl.",
     );
   }
-  const before = escapeHtml(replacement.slice(0, idx));
-  const after = escapeHtml(replacement.slice(idx + anchor.length));
-  return `${before}${evidenceLinkHtml({ href: sourceUrl, anchor })}${after}`;
+  if (!isHttpUrl(href)) {
+    throw new Error(
+      "Fact checker failed: evidence link sourceUrl must be http(s).",
+    );
+  }
+  const idx = replacement.indexOf(a);
+  if (idx < 0) {
+    throw new Error(
+      `Fact checker failed: anchor "${a}" does not appear in replacement.`,
+    );
+  }
+  const before = replacement.slice(0, idx);
+  const after = replacement.slice(idx + a.length);
+  return `${before}${evidenceLinkMarkdown({ href, anchor: a })}${after}`;
+}
+
+/** Build the HTML replacement for one validated edit (improve has no citation). */
+export function replacementHtmlForFactEdit(edit: ProductFactEdit): string {
+  if (!edit.replacement) return "";
+  if (edit.verdict === "improve") return edit.replacement;
+  return wrapAnchorInReplacement(edit.replacement, edit.anchor, edit.sourceUrl);
 }
 
 export function validateProductFactEdit(
@@ -184,6 +221,30 @@ export function validateProductFactEdit(
   const sourceUrl = edit.sourceUrl.trim();
   const anchor = edit.anchor.trim();
   const qualification = edit.qualification.trim();
+
+  if (edit.verdict === "improve") {
+    if (!replacement) {
+      throw new Error(
+        `Fact checker failed: improve requires a non-empty replacement (quote: ${quote.slice(0, 80)}).`,
+      );
+    }
+    if (sourceUrl || anchor) {
+      throw new Error(
+        `Fact checker failed: improve must not add a source or anchor (quote: ${quote.slice(0, 80)}).`,
+      );
+    }
+    assertPlainFactText("replacement", replacement, quote);
+    return {
+      ...edit,
+      quote,
+      verdict: "improve",
+      replacement,
+      sourceUrl: "",
+      anchor: "",
+      qualification: "",
+      sourceTitle: "",
+    };
+  }
 
   if (!replacement || edit.verdict === "omit") {
     if (replacement && edit.verdict === "omit") {
@@ -234,6 +295,13 @@ export function validateProductFactEdit(
       `Fact checker failed: anchor must appear in replacement (quote: ${quote.slice(0, 80)}).`,
     );
   }
+  assertPlainFactText("replacement", replacement, quote);
+  assertPlainFactText("anchor", anchor, quote);
+  if (/[\[\]]/.test(anchor)) {
+    throw new Error(
+      `Fact checker failed: anchor must not contain brackets (quote: ${quote.slice(0, 80)}).`,
+    );
+  }
   if (edit.verdict === "partially_supported" && !qualification) {
     throw new Error(
       `Fact checker failed: partially_supported requires qualification (quote: ${quote.slice(0, 80)}).`,
@@ -259,7 +327,7 @@ export function validateProductFactEdit(
 /**
  * Apply validated edits to HTML. A quote must occur once unless replaceRepeatedQuotes
  * is set, in which case every identical copy receives the same replacement.
- * Empty replacement deletes the quote. Non-empty replacement inserts linked HTML.
+ * Empty replacement deletes the quote. Non-empty replacement inserts a markdown evidence link.
  */
 export function applyProductFactCheckEdits(
   html: string,
@@ -281,9 +349,17 @@ export function applyProductFactCheckEdits(
         `Fact checker failed: quote appears more than once: ${edit.quote.slice(0, 120)}`,
       );
     }
-    const next = edit.replacement
-      ? wrapAnchorInReplacement(edit.replacement, edit.anchor, edit.sourceUrl)
-      : "";
+    if (!edit.replacement && deletionEmptiesTableCell(out, edit.quote)) {
+      throw new Error(
+        `Fact checker failed: empty replacement would blank a table cell (quote: ${edit.quote.slice(0, 80)}). Rewrite with a non-empty replacement that keeps the cell filled.`,
+      );
+    }
+    if (!edit.replacement && deletionBreaksSentence(out, edit.quote)) {
+      throw new Error(
+        `Fact checker failed: empty replacement would leave a broken or truncated sentence (quote: ${edit.quote.slice(0, 80)}). Rewrite the full sentence cleanly instead of deleting a partial clause.`,
+      );
+    }
+    const next = replacementHtmlForFactEdit(edit);
     out = out.split(edit.quote).join(next);
   }
   return out.replace(/[ \t]{2,}/g, " ");
@@ -329,12 +405,14 @@ export function softFinishProductFactCheckEdits(
   for (const edit of safe) {
     const occurrences = out.split(edit.quote).length - 1;
     if (occurrences < 1) continue;
+    if (!edit.replacement && (deletionEmptiesTableCell(out, edit.quote) || deletionBreaksSentence(out, edit.quote))) {
+      continue;
+    }
     try {
-      const next = edit.replacement
-        ? wrapAnchorInReplacement(edit.replacement, edit.anchor, edit.sourceUrl)
-        : "";
+      const next = replacementHtmlForFactEdit(edit);
       out = out.split(edit.quote).join(next);
     } catch {
+      if (deletionEmptiesTableCell(out, edit.quote) || deletionBreaksSentence(out, edit.quote)) continue;
       out = out.split(edit.quote).join("");
     }
   }
@@ -356,38 +434,178 @@ function isRewriteableFactCheckError(err: unknown): boolean {
   );
 }
 
-function buildFactCheckUser(args: {
-  plain: string;
-  macro: ReturnType<typeof buildMacroLocationFromSite>;
-  keyword?: string;
-  title?: string;
-  rejection: string;
+const ExtractQuotesSchema = z.object({
+  quotes: z.array(z.string()),
+});
+
+const EXTRACT_QUOTES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["quotes"],
+  properties: {
+    quotes: { type: "array", items: { type: "string" }, maxItems: EXTRACT_MAX_QUOTES },
+  },
+} as const;
+
+function finishWithNapAudit(args: {
+  html: string;
+  site?: WordPressSite | null;
+  currentPageUrl?: string;
+  onProgress?: (message: string) => void;
 }): string {
-  const lines = [
-    "Follow the Fact Checker skill and fact-check-rules in the system prompt.",
-    "Ground every material claim with web search. Competitive-neutral sources only.",
-    "End every web search query with LATEST_YEAR from the system prompt.",
-    "Every material claim must be in edits. unhandledQuotes must be [].",
-    "Each quote must occur exactly once. If a sentence is repeated, extend it with unique neighboring words and return one edit per copy.",
-    "",
-    `MACRO_LOCATION JSON:\n${JSON.stringify(args.macro)}`,
-    `Keyword: ${(args.keyword ?? "").trim() || "(none)"}`,
-    `Title: ${(args.title ?? "").trim() || "(none)"}`,
-    "",
-    "ARTICLE PLAIN TEXT:",
-    args.plain.slice(0, 48000),
-  ];
-  if (args.rejection) {
-    lines.push(
-      "",
-      "PREVIOUS ATTEMPT REJECTED. Rewrite the edits. Do not repeat a rejected quote unchanged.",
-      args.rejection,
-      "Each quote must be an exact substring that occurs exactly once. If a sentence is repeated, include the nearest unique neighboring words so each quote matches one place only. One edit per copy. unhandledQuotes must be [].",
-      "For partially_supported, put the full qualification string verbatim inside replacement. If you cannot, use omit with empty replacement, sourceUrl, and anchor.",
-      "Never fail the post: rewrite the rejected edit or omit that claim.",
-    );
+  return runNapAudit({
+    html: args.html,
+    site: args.site,
+    currentPageUrl: args.currentPageUrl,
+    onProgress: args.onProgress,
+  });
+}
+
+function normalizeSavedClaims(claims: SavedFactClaim[] | string[] | undefined): SavedFactClaim[] {
+  if (!claims?.length) return [];
+  const out: SavedFactClaim[] = [];
+  const seen = new Set<string>();
+  for (const item of claims) {
+    const quote = typeof item === "string" ? item.trim() : String(item?.quote ?? "").trim();
+    if (!quote || seen.has(quote)) continue;
+    seen.add(quote);
+    out.push({
+      quote,
+      sectionTitle: typeof item === "string" ? undefined : item.sectionTitle?.trim() || undefined,
+    });
   }
-  return lines.join("\n");
+  return out;
+}
+
+/** Research model: at most two exact material quotes from one finished section. */
+export async function extractSectionMaterialClaims(input: {
+  sectionHtml: string;
+  sectionTitle?: string;
+  siteId?: string | null;
+  apiKey?: string;
+  signal?: AbortSignal;
+}): Promise<SavedFactClaim[]> {
+  const plain = stripHtmlToPlain(input.sectionHtml ?? "");
+  if (!plain) return [];
+  const apiKey = input.apiKey?.trim() || (await resolveOpenRouterApiKeyForHarness());
+  if (!apiKey?.trim()) {
+    throw new Error("Fact checker failed: OpenRouter API key is not configured.");
+  }
+  const model = getResearchModel(input.siteId ?? undefined);
+  const { content } = await postOpenRouterAppChat({
+    apiKey,
+    model,
+    system: buildFactCheckerExtractSystemPrompt(),
+    user: buildFactCheckerExtractUserPrompt(plain, input.sectionTitle),
+    maxTokens: 1024,
+    signal: input.signal,
+    temperature: 0,
+    responseFormat: {
+      type: "json_schema",
+      json_schema: {
+        name: "fact_checker_section_quotes",
+        strict: false,
+        schema: EXTRACT_QUOTES_SCHEMA,
+      },
+    },
+  });
+  let parsed: { quotes?: string[] };
+  try {
+    parsed = parseModelJson(content, ExtractQuotesSchema, "fact checker extract");
+  } catch {
+    return [];
+  }
+  const title = input.sectionTitle?.trim() || undefined;
+  return normalizeSavedClaims(
+    (parsed.quotes ?? [])
+      .map((q) => String(q ?? "").trim())
+      .filter((q) => q && plain.includes(q))
+      .slice(0, EXTRACT_MAX_QUOTES)
+      .map((quote) => ({ quote, sectionTitle: title })),
+  );
+}
+
+/** Drop quotes that no longer appear in the article HTML. */
+export function filterClaimsPresentInHtml(
+  html: string,
+  claims: SavedFactClaim[],
+): SavedFactClaim[] {
+  return claims.filter((c) => c.quote && html.includes(c.quote));
+}
+
+function isFactCheckSkipSectionTitle(title: string): boolean {
+  const t = title.trim().toLowerCase();
+  if (!t) return false;
+  if (t === "faq" || t.startsWith("faq ")) return true;
+  if (t.includes("research") && t.includes("fact")) return true;
+  if (t === "overview" || t === "answer") return true;
+  return false;
+}
+
+/**
+ * Auto SEO volume: extract up to two material quotes per H2 (and FAQ), not two for the whole article.
+ * Pass the result as savedClaims into runProductFactChecker.
+ */
+export async function collectMaterialClaimsFromArticleHtml(input: {
+  html: string;
+  siteId?: string | null;
+  apiKey?: string;
+  signal?: AbortSignal;
+  onProgress?: (message: string) => void;
+}): Promise<SavedFactClaim[]> {
+  const html = input.html?.trim() ?? "";
+  if (!html) return [];
+
+  const { splitHtmlBodyIntoH2PassageSections } = await import(
+    "@/lib/overview/overview-blog-passage-sections"
+  );
+  const { stripTrailingFaqSection } = await import(
+    "@/lib/overview/overview-blog-faq-append"
+  );
+
+  const withoutFaq = stripTrailingFaqSection(html);
+  const faqHtml =
+    withoutFaq.length < html.length ? html.slice(withoutFaq.length).trim() : "";
+  const parsed = splitHtmlBodyIntoH2PassageSections(withoutFaq);
+
+  const jobs: Array<{ title: string; sectionHtml: string }> = [];
+  if (parsed.leadingHtml.trim().length >= 80) {
+    jobs.push({ title: "Introduction", sectionHtml: parsed.leadingHtml });
+  }
+  for (const sec of parsed.sections) {
+    if (isFactCheckSkipSectionTitle(sec.title)) continue;
+    const sectionHtml = `${sec.h2OpenTag}${sec.title}</h2>\n${sec.bodyHtml}`.trim();
+    if (sectionHtml.length < 40) continue;
+    jobs.push({ title: sec.title || `Section ${sec.index + 1}`, sectionHtml });
+  }
+  if (faqHtml.trim()) {
+    jobs.push({ title: "FAQ", sectionHtml: faqHtml });
+  }
+  if (jobs.length === 0) {
+    jobs.push({ title: "Article", sectionHtml: html });
+  }
+
+  const out: SavedFactClaim[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < jobs.length; i += 1) {
+    const job = jobs[i]!;
+    input.onProgress?.(
+      `${FACT_CHECKER_STEP_LABEL}: Collecting claims ${i + 1}/${jobs.length}`,
+    );
+    const quotes = await extractSectionMaterialClaims({
+      sectionHtml: job.sectionHtml,
+      sectionTitle: job.title,
+      siteId: input.siteId,
+      apiKey: input.apiKey,
+      signal: input.signal,
+    });
+    for (const q of quotes) {
+      if (!q.quote || seen.has(q.quote)) continue;
+      seen.add(q.quote);
+      out.push(q);
+    }
+  }
+  return filterClaimsPresentInHtml(html, out);
 }
 
 export async function runProductFactChecker(input: {
@@ -395,14 +613,24 @@ export async function runProductFactChecker(input: {
   site?: WordPressSite | null;
   keyword?: string;
   title?: string;
+  currentPageUrl?: string;
+  /** Quotes already saved by the research model per section. Required for Blog Studio / Optimize. */
+  savedClaims?: SavedFactClaim[] | string[];
   onProgress?: (message: string) => void;
   signal?: AbortSignal;
 }): Promise<string> {
   const html = input.html?.trim() ? input.html : "";
   if (!html) return html;
 
-  const plain = stripHtmlToPlain(html);
-  if (!plain) return html;
+  const finish = (nextHtml: string) =>
+    finishWithNapAudit({
+      html: nextHtml,
+      site: input.site,
+      currentPageUrl: input.currentPageUrl,
+      onProgress: input.onProgress,
+    });
+
+  if (!stripHtmlToPlain(html)) return finish(html);
 
   const macro = buildMacroLocationFromSite(input.site);
   const clientHost = connectedSiteHost(macro.siteUrl || input.site?.siteUrl);
@@ -411,6 +639,36 @@ export async function runProductFactChecker(input: {
     throw new Error("Fact checker failed: OpenRouter API key is not configured.");
   }
 
+  input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Removing repeated explanations`);
+  let workingHtml = html;
+  try {
+    workingHtml = await editRepeatedPassages({
+      html,
+      apiKey,
+      siteId: input.site?.id,
+      signal: input.signal,
+    });
+  } catch (err) {
+    if (input.signal?.aborted) throw err;
+  }
+
+  const finishWorking = (nextHtml: string) => finish(nextHtml);
+
+  let claims = filterClaimsPresentInHtml(workingHtml, normalizeSavedClaims(input.savedClaims));
+  if (input.savedClaims === undefined) {
+    input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Reviewing content`);
+    claims = await extractSectionMaterialClaims({
+      sectionHtml: workingHtml,
+      sectionTitle: input.title,
+      siteId: input.site?.id,
+      apiKey,
+      signal: input.signal,
+    });
+    claims = filterClaimsPresentInHtml(workingHtml, claims);
+  }
+  if (claims.length === 0) return finishWorking(workingHtml);
+
+  const quoteList = claims.map((c) => c.quote);
   const system = buildProductFactCheckerSystemPrompt();
   let rejection = "";
   let lastEdits: ProductFactEdit[] | null = null;
@@ -420,21 +678,23 @@ export async function runProductFactChecker(input: {
       attempt === 1 ? FACT_CHECKER_STEP_LABEL : `${FACT_CHECKER_STEP_LABEL}: rewriting quotes`,
     );
     try {
-      // gpt-6-sol does not accept temperature; omit it. Keep reasoning low for cost.
+      const timeout = AbortSignal.timeout(FACT_CHECK_CALL_TIMEOUT_MS);
+      const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+      // gpt-6-sol does not accept temperature; omit it. Reasoning off for cost.
       const { content } = await postOpenRouterAppChat({
         apiKey,
         model: PRODUCT_FACT_CHECKER_MODEL,
         system,
-        user: buildFactCheckUser({
-          plain,
+        user: buildProductFactCheckerClaimsUser({
+          quotes: quoteList,
           macro,
           keyword: input.keyword,
           title: input.title,
           rejection,
         }),
         maxTokens: 16000,
-        signal: input.signal,
-        reasoning: { effort: "low" },
+        signal,
+        reasoning: { effort: "none", exclude: true },
         responseFormat: {
           type: "json_schema",
           json_schema: {
@@ -447,16 +707,23 @@ export async function runProductFactChecker(input: {
       const parsed = parseModelJson(content, ProductFactCheckerModelSchema, "product fact checker");
       const edits = assertProductFactCheckerModel(parsed);
       lastEdits = edits;
-      if (edits.length === 0) return html;
-      return applyProductFactCheckEdits(html, edits, { clientHost });
+      const present = edits.filter((e) => workingHtml.includes(e.quote.trim()));
+      if (present.length === 0) return finishWorking(workingHtml);
+      return finishWorking(applyProductFactCheckEdits(workingHtml, present, { clientHost }));
     } catch (err) {
-      if (!isRewriteableFactCheckError(err)) throw err;
+      if (input.signal?.aborted) throw err;
+      if (err instanceof Error && err.name === "AbortError") {
+        return finishWorking(workingHtml);
+      }
+      if (!isRewriteableFactCheckError(err)) return finishWorking(workingHtml);
       const repeated = factCheckErrorMessage(err).includes("quote appears more than once");
       if (attempt === FACT_CHECK_REWRITE_ATTEMPTS && repeated && lastEdits) {
-        return applyProductFactCheckEdits(html, lastEdits, {
-          clientHost,
-          replaceRepeatedQuotes: true,
-        });
+        return finishWorking(
+          applyProductFactCheckEdits(workingHtml, lastEdits, {
+            clientHost,
+            replaceRepeatedQuotes: true,
+          }),
+        );
       }
       rejection = factCheckErrorMessage(err);
     }
@@ -464,8 +731,8 @@ export async function runProductFactChecker(input: {
 
   // Never gate the blog: omit unverified / invalid claims and finish the post.
   input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: omitting unverified claims`);
-  if (!lastEdits || lastEdits.length === 0) return html;
-  return softFinishProductFactCheckEdits(html, lastEdits, clientHost);
+  if (!lastEdits || lastEdits.length === 0) return finishWorking(workingHtml);
+  return finishWorking(softFinishProductFactCheckEdits(workingHtml, lastEdits, clientHost));
 }
 
 /** Reject non-empty unhandledQuotes; return edits for apply. */

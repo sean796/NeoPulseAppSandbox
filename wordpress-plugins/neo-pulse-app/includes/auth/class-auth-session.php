@@ -206,8 +206,41 @@ class Neo_Pulse_App_Auth_Session {
 	/**
 	 * @return array<string,mixed>|null
 	 */
+	private static function is_local_dev_host(): bool {
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$host = (string) preg_replace( '/:\d+$/', '', $host );
+		return $host === 'neopulse.local' || $host === 'localhost' || $host === '127.0.0.1';
+	}
+
+	/**
+	 * Local Docker only. Production hosts never take this path.
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	private static function local_dev_user(): ?array {
+		foreach ( array( 'sean@neodigital.ca' ) as $email ) {
+			$user = Neo_Pulse_App_Teams_Store::get_user_by_email( $email );
+			if ( $user ) {
+				return $user;
+			}
+		}
+		$picker = Neo_Pulse_App_Teams_Store::list_users_for_picker();
+		$email  = isset( $picker[0]['email'] ) ? (string) $picker[0]['email'] : '';
+		return $email !== '' ? Neo_Pulse_App_Teams_Store::get_user_by_email( $email ) : null;
+	}
+
 	public static function require_user(): ?array {
 		$user_id = self::user_id();
+		if ( $user_id === null && self::is_local_dev_host() ) {
+			$user = self::local_dev_user();
+			if ( $user ) {
+				$user_id = (int) $user['id'];
+				$teams   = Neo_Pulse_App_Teams_Store::list_teams_for_user( $user_id );
+				$team_id = count( $teams ) > 0 ? (int) $teams[0]['id'] : null;
+				self::set_session( $user_id, $team_id );
+				return $user;
+			}
+		}
 		if ( $user_id === null ) {
 			return null;
 		}

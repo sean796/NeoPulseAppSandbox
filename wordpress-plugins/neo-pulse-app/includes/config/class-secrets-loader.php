@@ -594,18 +594,61 @@ class Neo_Pulse_App_Secrets {
 		return 'https://neodigital.ca/wp-json/neo-updates/v1/leads/report';
 	}
 
+	/**
+	 * Fallback: reuse the saved Integrations site credentials matching the NDUS hub host (e.g. neodigital.ca).
+	 *
+	 * @return array{user:string,pass:string}
+	 */
+	private static function ndus_leads_site_credentials(): array {
+		if ( ! class_exists( 'Neo_Pulse_App_Sites_Sync' ) ) {
+			return array( 'user' => '', 'pass' => '' );
+		}
+		$hub_host = strtolower( (string) wp_parse_url( self::ndus_leads_report_url(), PHP_URL_HOST ) );
+		$hub_host = preg_replace( '/^www\./i', '', $hub_host );
+		if ( ! is_string( $hub_host ) || $hub_host === '' ) {
+			return array( 'user' => '', 'pass' => '' );
+		}
+		$mirror = Neo_Pulse_App_Sites_Sync::load_mirror();
+		$sites  = is_array( $mirror['sites'] ?? null ) ? $mirror['sites'] : array();
+		foreach ( $sites as $site ) {
+			if ( ! is_array( $site ) ) {
+				continue;
+			}
+			$site_url  = trim( (string) ( $site['siteUrl'] ?? '' ) );
+			$site_host = strtolower( (string) wp_parse_url( $site_url, PHP_URL_HOST ) );
+			$site_host = preg_replace( '/^www\./i', '', $site_host );
+			if ( $site_host !== $hub_host ) {
+				continue;
+			}
+			$u = trim( (string) ( $site['username'] ?? '' ) );
+			$p = trim( (string) ( $site['appPassword'] ?? '' ) );
+			if ( $u !== '' && $p !== '' ) {
+				return array( 'user' => $u, 'pass' => $p );
+			}
+		}
+		return array( 'user' => '', 'pass' => '' );
+	}
+
 	public static function ndus_leads_user(): string {
 		if ( defined( 'NEO_PULSE_APP_NDUS_LEADS_USER' ) && NEO_PULSE_APP_NDUS_LEADS_USER !== '' ) {
 			return trim( (string) NEO_PULSE_APP_NDUS_LEADS_USER );
 		}
-		return self::env_string( 'NEO_PULSE_APP_NDUS_LEADS_USER' );
+		$from_env = self::env_string( 'NEO_PULSE_APP_NDUS_LEADS_USER' );
+		if ( $from_env !== '' ) {
+			return $from_env;
+		}
+		return self::ndus_leads_site_credentials()['user'];
 	}
 
 	public static function ndus_leads_app_password(): string {
 		if ( defined( 'NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD' ) && NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD !== '' ) {
 			return trim( (string) NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD );
 		}
-		return self::env_string( 'NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD' );
+		$from_env = self::env_string( 'NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD' );
+		if ( $from_env !== '' ) {
+			return $from_env;
+		}
+		return self::ndus_leads_site_credentials()['pass'];
 	}
 
 	public static function ollama_auth(): string {

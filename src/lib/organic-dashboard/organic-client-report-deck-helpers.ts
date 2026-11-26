@@ -2,12 +2,6 @@ import type {
   OrganicDashboardViewModel,
   OrganicGscMetricDelta,
 } from "@/lib/organic-dashboard/organic-dashboard-view-model";
-import {
-  GMB_LEAD_LABELS,
-  GMB_LEAD_METRIC_KEYS,
-  formatGmbMetricValue,
-  gmbMetricDelta,
-} from "@/lib/organic-dashboard/organic-dashboard-gmb-leads";
 
 export {
   expandClientReportNarrativeParagraphs,
@@ -61,7 +55,6 @@ export const ORGANIC_GA4_USER_ACQ_LABELS = new Set([
   "Total users",
   "New users",
   "User key event rate",
-  "Key events",
 ]);
 
 /** GA4 rows shown on the client deck (organic channel only, no site-wide duplicates). */
@@ -69,7 +62,6 @@ export const ORGANIC_GA4_DECK_LABELS = new Set([
   "Organic Search sessions",
   "Engaged sessions",
   "Engagement rate",
-  "Key events (Organic Search sessions)",
 ]);
 
 /** Client-facing GA4 row labels (tables are already organic / GA4 scoped). */
@@ -196,16 +188,14 @@ export function buildGmbLeadsDeckSummaryRows(
   if (!viewModel.hasGmbLeads || !viewModel.gmbLeadsSummary) return [];
   const emptyDelta = { deltaPercent: null, deltaPositive: null };
   const s = viewModel.gmbLeadsSummary;
-  return GMB_LEAD_METRIC_KEYS.map((key) => {
-    const current = s.primary[key];
-    const previous = showCompare && s.compare ? s.compare[key] : null;
-    return {
-      label: GMB_LEAD_LABELS[key],
-      earlier: previous == null ? "—" : formatGmbMetricValue(previous),
-      later: formatGmbMetricValue(current),
-      delta: showCompare ? gmbMetricDelta(current, previous) : emptyDelta,
-    };
-  });
+  return [
+    {
+      label: "Google Business Profile Leads",
+      earlier: s.compareLeadsLabel,
+      later: s.leadsLabel,
+      delta: showCompare ? s.leadsDelta : emptyDelta,
+    },
+  ];
 }
 
 export function buildSemrushDeckSummaryRows(
@@ -303,7 +293,6 @@ export function pickDeckHighlightStats(
     if (r.delta.deltaPercent == null) continue;
     if (
       r.label === "Organic Search sessions" ||
-      r.label === "Key events (Organic Search sessions)" ||
       r.label === "Engaged sessions"
     ) {
       candidates.push({

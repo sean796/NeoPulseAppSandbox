@@ -1,6 +1,6 @@
 import pLimit from "p-limit";
 
-/** Rows generated at once in Import Studio. One: each row finishes before the next starts, so the active row moves in order. */
+/** Rows generated at once in Creator Studio. Strictly 1 (sequential: finish row 1, then row 2, then row 3). */
 export const BULK_STUDIO_ROW_CONCURRENCY = 1;
 
 export const BULK_PROCESSING_CANCELLED_MESSAGE = "Processing cancelled";

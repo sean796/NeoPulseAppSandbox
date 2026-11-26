@@ -23,4 +23,9 @@ export type HarnessPromptEnv = {
   llmAuditAuthorityExternalPairs?: import("@/lib/content-generation/external-link-placeholders").ExternalLinkPair[];
   /** Full site record for primary city resolution (not { name, siteUrl } alone). */
   wordpressSite?: WordPressSite;
+  /**
+   * Mutable Fact Checker quote bag. After each harness section, the research model
+   * pushes exact material quotes here for the one online Fact Checker step.
+   */
+  savedFactClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
 };

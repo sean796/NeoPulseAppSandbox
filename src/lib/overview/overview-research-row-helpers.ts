@@ -55,6 +55,8 @@ export type OverviewResearchRowInput = {
   batchResearchMode?: boolean;
   serpDumpUrl: (filename: string) => string;
   skipGsc?: boolean;
+  /** Auto SEO: store the DataForSEO SERP brief and return. Do not run the LLM audit. */
+  serpBriefOnly?: boolean;
   silent?: boolean;
   onHarnessSection?: (payload: BulkHarnessSectionPayload) => void;
   onResearchArtifact?: (file: ResearchArtifactFile) => void;

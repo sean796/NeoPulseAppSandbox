@@ -39,6 +39,18 @@ describe("stampExternalLinksNofollow", () => {
   });
 });
 
+describe("sanitizeContentForUpload fact-source markdown", () => {
+  it("promotes a markdown citation and keeps it", () => {
+    const html =
+      '<p>See the [Department of Energy](https://www.energy.gov/documents/shades.pdf "fact-source") for the mechanism.</p>';
+    const out = sanitizeContentForUpload(html, "https://blindmagic.com");
+    expect(out).toContain("energy.gov/documents/shades.pdf");
+    expect(out).toContain(`${FACT_SOURCE_ATTR}="1"`);
+    expect(out).toMatch(/rel="[^"]*nofollow[^"]*"/);
+    expect(out).not.toContain('"fact-source"');
+  });
+});
+
 describe("sanitizeContentForUpload nofollow", () => {
   it("keeps fact-source links and stamps nofollow on them", () => {
     const html = `<p>PowerView is documented by <a href="https://www.hunterdouglas.com/powerview" ${FACT_SOURCE_ATTR}="1">Hunter Douglas</a>.</p>`;

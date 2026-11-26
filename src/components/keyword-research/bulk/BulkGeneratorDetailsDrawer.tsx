@@ -4,6 +4,7 @@ import { BulkSitemapInventoryRunDetail } from "@/components/keyword-research/bul
 import { WordBlacklistRunDetail } from "@/components/keyword-research/bulk/WordBlacklistRunDetail";
 import { HumanizerRunDetail } from "@/components/keyword-research/bulk/HumanizerRunDetail";
 import { GoogleSeoRulesRunDetail } from "@/components/keyword-research/bulk/GoogleSeoRulesRunDetail";
+import { BlogTableUsageRunDetail } from "@/components/keyword-research/bulk/BlogTableUsageRunDetail";
 import { WindowTreatmentsRunDetail } from "@/components/keyword-research/bulk/WindowTreatmentsRunDetail";
 import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
 import {
@@ -287,6 +288,9 @@ export function BulkGeneratorDetailsDrawer(props: BulkGeneratorDetailsPanelProps
                 </div>
                 <div className={contentOptimizerRowStripeClass(rowStripeBase++)}>
                   <GoogleSeoRulesRunDetail />
+                </div>
+                <div className={contentOptimizerRowStripeClass(rowStripeBase++)}>
+                  <BlogTableUsageRunDetail />
                 </div>
                 {siteUsesWindowTreatmentsSkill(props.detailsSite) ? (
                   <div className={contentOptimizerRowStripeClass(rowStripeBase++)}>

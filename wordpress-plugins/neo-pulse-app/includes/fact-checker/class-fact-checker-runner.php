@@ -174,6 +174,9 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 		$deadline = microtime( true ) + 600;
 		try {
 			do {
+				if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+					return self::cancelled_result( $run_id );
+				}
 				$result = self::tick( $team_id, $run_id, $site_id, $site, $to );
 				set_transient( $lock, '1', 300 );
 				if ( empty( $result['running'] ) ) {
@@ -184,7 +187,12 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 			delete_transient( $lock );
 		}
 
-		if ( ! empty( $result['running'] ) && class_exists( 'Neo_Pulse_App_Agent_Run_Worker_Cron' ) ) {
+		if (
+			! empty( $result['running'] )
+			&& empty( $result['cancelled'] )
+			&& ! Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id )
+			&& class_exists( 'Neo_Pulse_App_Agent_Run_Worker_Cron' )
+		) {
 			Neo_Pulse_App_Agent_Run_Worker_Cron::kick();
 		}
 		return is_array( $result )
@@ -209,24 +217,27 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 	}
 
 	/**
+	 * @return array<string,mixed>
+	 */
+	private static function cancelled_result( int $run_id ): array {
+		self::clear_work( $run_id );
+		return array(
+			'ok'        => true,
+			'runId'     => $run_id,
+			'running'   => false,
+			'cancelled' => true,
+		);
+	}
+
+	/**
 	 * Process one batch. Leaves status=running when more pages remain.
 	 *
 	 * @param array<string,mixed> $site
 	 * @return array<string,mixed>
 	 */
-	private static function run_cancelled( int $team_id, int $run_id ): bool {
-		$fresh = Neo_Pulse_App_Agent_Runs_Store::get_run( $team_id, $run_id, false );
-		return is_array( $fresh ) && (string) ( $fresh['status'] ?? '' ) === 'cancelled';
-	}
-
 	private static function tick( int $team_id, int $run_id, string $site_id, array $site, string $to ): array {
-		if ( self::run_cancelled( $team_id, $run_id ) ) {
-			return array(
-				'ok'        => true,
-				'runId'     => $run_id,
-				'running'   => false,
-				'cancelled' => true,
-			);
+		if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+			return self::cancelled_result( $run_id );
 		}
 		$work = self::load_work( $run_id );
 		if ( $work === null ) {
@@ -264,6 +275,9 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 		$claims = isset( $work['claims'] ) && is_array( $work['claims'] ) ? $work['claims'] : array();
 
 		for ( $i = $cursor; $i < $end; $i++ ) {
+			if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+				return self::cancelled_result( $run_id );
+			}
 			$page = $pages[ $i ];
 			if ( ! is_array( $page ) ) {
 				return self::fail_run( $team_id, $run_id, 'Inventory page row is invalid', 4 );
@@ -278,10 +292,19 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 			);
 			$result = Neo_Pulse_App_Fact_Checker_Worker::check_page( $page, $macro );
 			if ( is_wp_error( $result ) ) {
+				if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+					return self::cancelled_result( $run_id );
+				}
+				if ( $result->get_error_code() === 'neo-pulse_fact_checker_skill' ) {
+					return self::fail_run( $team_id, $run_id, $result->get_error_message(), 3 );
+				}
 				self::step( $team_id, $run_id, 'check', 'Retrying ' . $title, 'running' );
 				$result = Neo_Pulse_App_Fact_Checker_Worker::check_page( $page, $macro );
 			}
 			if ( is_wp_error( $result ) ) {
+				if ( $result->get_error_code() === 'neo-pulse_fact_checker_skill' ) {
+					return self::fail_run( $team_id, $run_id, $result->get_error_message(), 3 );
+				}
 				$skipped = isset( $work['skipped'] ) && is_array( $work['skipped'] ) ? $work['skipped'] : array();
 				$skipped[] = (int) ( $page['id'] ?? 0 );
 				$work['skipped'] = $skipped;
@@ -304,13 +327,8 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 		self::patch_cursor( $team_id, $run_id, $end );
 		self::patch_console_log( $team_id, $run_id, $work );
 
-		if ( self::run_cancelled( $team_id, $run_id ) ) {
-			return array(
-				'ok'        => true,
-				'runId'     => $run_id,
-				'running'   => false,
-				'cancelled' => true,
-			);
+		if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+			return self::cancelled_result( $run_id );
 		}
 
 		// Rewrite the sheet before the next URL. A page with no errors still gets a row.
@@ -328,8 +346,16 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 			);
 		}
 
+		if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+			return self::cancelled_result( $run_id );
+		}
+
 		self::step( $team_id, $run_id, 'rollup', 'Building handoff summary...', 'running' );
 		$rollup = Neo_Pulse_App_Fact_Checker_Worker::rollup( $claims, $work['inventory'] );
+
+		if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+			return self::cancelled_result( $run_id );
+		}
 
 		self::step( $team_id, $run_id, 'email', 'Sending fact-checker report...', 'running' );
 		$site_name = Neo_Pulse_App_Fact_Checker_Worker::public_name( $site );
@@ -565,8 +591,12 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 		}
 		$work['driveFolderId']   = (string) $folder['folderId'];
 		$work['driveFolderLink'] = (string) $folder['folderLink'];
+		$sheet = Neo_Pulse_App_Fact_Checker_Mail::write_progress( (string) $folder['folderId'], array() );
+		if ( ! empty( $sheet['ok'] ) ) {
+			$work['driveSheetLink'] = (string) ( $sheet['sheetLink'] ?? '' );
+		}
 		self::save_work( $run_id, $work );
-		self::log_line( $run_id, 'drive', 'Drive folder: ' . $work['driveFolderLink'] );
+		self::log_line( $run_id, 'drive', 'Sheet: ' . (string) ( $work['driveSheetLink'] ?? '' ) );
 		self::patch_drive_result( $team_id, $run_id, $work, (int) ( $work['cursor'] ?? 0 ), 0 );
 		return $work;
 	}
@@ -642,6 +672,9 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 	private static function ensure_loaded_page( int $team_id, int $run_id, array $site, array $work ): array {
 		$guard = 0;
 		while ( $guard < 8 ) {
+			if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
+				return self::cancelled_result( $run_id );
+			}
 			$pages  = isset( $work['inventory']['pages'] ) && is_array( $work['inventory']['pages'] ) ? $work['inventory']['pages'] : array();
 			$cursor = (int) ( $work['cursor'] ?? 0 );
 			$fetch  = isset( $work['fetch'] ) && is_array( $work['fetch'] ) ? $work['fetch'] : array( 'done' => true );

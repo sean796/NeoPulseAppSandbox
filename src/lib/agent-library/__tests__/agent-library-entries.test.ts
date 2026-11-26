@@ -103,6 +103,34 @@ describe("agent library entries", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.product.fact-check")).toBe(true);
   });
 
+  it("keeps HTML Proof out of the agent library and in the skills library", () => {
+    const agents = buildUnifiedAgentLibraryEntries([], {});
+    const skills = buildSkillsLibraryEntries([], {});
+    expect(agents.some((e) => e.id === "content.html.proof")).toBe(false);
+    const skill = skills.find((e) => e.id === "content.html.proof");
+    expect(skill).toBeDefined();
+    expect(skill?.label).toBe("HTML Proof");
+    expect(skill?.appPath).toBeUndefined();
+  });
+
+  it("lists HTML Proof as an assignable site agent", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.html.proof")).toBe(true);
+  });
+
+  it("keeps Originality and Authority out of the agent library and in the skills library", () => {
+    const agents = buildUnifiedAgentLibraryEntries([], {});
+    const skills = buildSkillsLibraryEntries([], {});
+    expect(agents.some((e) => e.id === "content.editorial.originality")).toBe(false);
+    const skill = skills.find((e) => e.id === "content.editorial.originality");
+    expect(skill).toBeDefined();
+    expect(skill?.label).toBe("Originality and Authority");
+    expect(skill?.appPath).toBeUndefined();
+  });
+
+  it("lists Originality and Authority as an assignable site agent", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.editorial.originality")).toBe(true);
+  });
+
   it("keeps Cannibalization Audit out of the agent library and in the skills library", () => {
     const agents = buildUnifiedAgentLibraryEntries([], {});
     const skills = buildSkillsLibraryEntries([], {});
@@ -115,6 +143,15 @@ describe("agent library entries", () => {
 
   it("lists Cannibalization Audit as an assignable site agent", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.blog.cannibalization-audit")).toBe(true);
+  });
+
+  it("lists Press Release as an assignable site agent", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.press-release.draft")).toBe(true);
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.research.brief")).toBe(true);
+  });
+
+  it("does not list NAP contact links as its own profile skill", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.nap.contact-links")).toBe(false);
   });
 
   it("keeps Google SEO Updates out of the agent library and in the skills library", () => {
@@ -130,6 +167,16 @@ describe("agent library entries", () => {
 
   it("keeps Google SEO Updates off client profile assignable skills", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "seo.google.updates")).toBe(false);
+  });
+
+  it("keeps Blog Table Usage in the skills library only", () => {
+    const agents = buildUnifiedAgentLibraryEntries([], {});
+    const skills = buildSkillsLibraryEntries([], {});
+    expect(agents.some((e) => e.id === "content.blog.table-usage")).toBe(false);
+    const skill = skills.find((e) => e.id === "content.blog.table-usage");
+    expect(skill).toBeDefined();
+    expect(skill?.label).toBe("Blog Table Usage");
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.blog.table-usage")).toBe(false);
   });
 
   it("keeps Window Treatments Vertical in the skills library only", () => {

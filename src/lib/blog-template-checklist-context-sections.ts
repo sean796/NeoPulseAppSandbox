@@ -18,6 +18,8 @@ export interface BlogTemplateChecklistGenerateOptions {
   maxTokens?: number;
   topP?: number;
   userPrompt?: string;
+  /** PromptWatch prompts this checklist must answer (temporary blog-opt test). */
+  promptWatchBlock?: string;
   entity?: string;
   entityAnalysis?: string;
   serpData?: unknown;
@@ -217,6 +219,10 @@ Entity Wikipedia (MANDATORY): ${entityWikiUrl}${entityWikiTitle ? ` (${entityWik
 `
     : "";
 
+  const promptWatchSection = options.promptWatchBlock?.trim()
+    ? `\n${options.promptWatchBlock.trim()}\n`
+    : "";
+
   const userPromptSection = options.userPrompt && options.userPrompt.trim()
     ? `\n--- USER-SPECIFIED REQUIREMENTS (MUST BE EXPLICITLY REFERENCED) ---\n${options.userPrompt.trim()}\n\nCRITICAL: If the user has provided specific requirements above, you MUST explicitly note and incorporate them in the checklist items. For example, if the user mentions "include a table", "use 3-5 links", or any specific features, you MUST explicitly state these requirements in the relevant checklist items. NOTE: Only include [IMAGE] features if the user explicitly requests images with a specific image link or markdown format.\n\nWhen the requirement is a thematic focus or modifier (e.g. "creative structures only", "focus on X"), checklist items should tie section content to that theme so the blog stays on-topic. Do not require the exact modifier phrase in every section heading - that causes keyword stuffing. Vary how sections reference the theme: some headings can imply it; only one or two section titles may use the phrase if it fits naturally. Content should support the focus without repeating the phrase in every H2.`
     : "";
@@ -404,5 +410,5 @@ ${options.semrushScatterContext}
 - NEVER create a new checklist item, H2, or agent for an authority link. Forbidden titles: "LLM Audit Authority Link", "Further Links", "Section".
 `
     : "";
-  return { primaryKeywordNatural, selectedKeywordsNatural, primaryKeywordProper, selectedKeywordsProper, keywordDensityChecklistItemLine, checklistKeywordSpreadRules, checklistExactPrimaryStructureLine, checklistLinksKeywordBlock, keywordSection, h2Section, normalizedSiteUrl, semrushParts, paaSection, entityName, entityWikiUrl, researchLinksSection, userPromptSection, prefilledRowContractSection, competitorComparisonProseSection, entityContext, targetSiteContext, wordPressPostsContext, currentPageContext, llmAuditSummarySection, firstPartyAuthoritySection, dfsArticleAuditSection, serpDataContext, semrushKeywordsContextBlock, semrushScatterContextBlock, importedLinksSection, modifierLinksSection, llmAuditAuthorityLinksSection, llmAuditAuthorityLinksPolicy, paaQuestions };
+  return { primaryKeywordNatural, selectedKeywordsNatural, primaryKeywordProper, selectedKeywordsProper, keywordDensityChecklistItemLine, checklistKeywordSpreadRules, checklistExactPrimaryStructureLine, checklistLinksKeywordBlock, keywordSection, h2Section, normalizedSiteUrl, semrushParts, paaSection, entityName, entityWikiUrl, researchLinksSection, promptWatchSection, userPromptSection, prefilledRowContractSection, competitorComparisonProseSection, entityContext, targetSiteContext, wordPressPostsContext, currentPageContext, llmAuditSummarySection, firstPartyAuthoritySection, dfsArticleAuditSection, serpDataContext, semrushKeywordsContextBlock, semrushScatterContextBlock, importedLinksSection, modifierLinksSection, llmAuditAuthorityLinksSection, llmAuditAuthorityLinksPolicy, paaQuestions };
 }

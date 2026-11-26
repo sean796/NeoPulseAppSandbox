@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, RefreshCw, Search, Sparkles } from "lucide-react";
 
 import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
 import {
@@ -29,13 +29,25 @@ import { cn } from "@/lib/utils";
 import { bulkGeneratorSapPathConfigError } from "@/lib/bulk/bulk-generator-studio-rows";
 import { rowIndexForOverviewUrl } from "@/lib/bulk/bulk-generator-overview-row-bridge";
 import { BulkStudioTitleUrlOptimizingBlock } from "@/components/keyword-research/bulk/BulkStudioTitleUrlOptimizingBlock";
-import { Button, Field, RowButton, SelectField, Checkbox } from "@/ui";
+import { Button, Field, RowButton, SelectField, Checkbox, SwitchField } from "@/ui";
 import type { OverviewSitemapLeftDockProps } from "@/components/overview/studio/overview-sitemap-left-dock-types";
 import {
   LEFT_DOCK_DEFAULT_WIDTH,
   useOverviewSitemapLeftDockWidth,
 } from "@/components/overview/studio/use-overview-sitemap-left-dock-width";
+import { OverviewSitemapLeftDockClickEdit } from "@/components/overview/studio/OverviewSitemapLeftDockClickEdit";
 import { OverviewSitemapLeftDockPlaceholder } from "@/components/overview/studio/OverviewSitemapLeftDockPlaceholder";
+
+function dockSlugFromPathLabel(pathLabel: string): string {
+  const trimmed = pathLabel.trim().replace(/^\/+|\/+$/g, "");
+  if (!trimmed) return "";
+  const parts = trimmed.split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? "";
+}
+
+function stopDockFieldBubble(e: { stopPropagation: () => void }) {
+  e.stopPropagation();
+}
 
 export function OverviewSitemapLeftDock({
   ctrl: c,
@@ -173,18 +185,29 @@ export function OverviewSitemapLeftDock({
     });
   };
 
+  const hasPlaceholderSlots =
+    isBulkGeneratorDock &&
+    !bulkGeneratorDock?.promptSelection &&
+    filteredRows.some(
+      (r) =>
+        r.url.includes("__prompt-slot-") ||
+        /^Blog slot \d+$/i.test(r.title.trim()) ||
+        r.title.trim().toLowerCase().startsWith("blog slot") ||
+        r.title.trim() === "New blog slot",
+    );
+
   return (
     <aside
       aria-label={isBulkGeneratorDock ? "Generator rows" : "Sitemap article navigator"}
       style={{ width: `${dockWidth}px` }}
       className="relative flex h-full min-h-0 shrink-0 flex-col border-r border-white/10 bg-black font-sans text-base text-white"
     >
-      {/* Top Sitemap Scope & Mode Row (OPT parity for bulk + optimizer) */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 bg-black px-3">
+      {/* Row 1: Scope selector (+ Refresh in Opt) */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <div className="relative flex min-w-0 flex-1 items-center">
             <SelectField placeholder="Sitemap source" tone="data" value={sitemapSelectValue} onValueChange={(v) => c.setSitemapSource(v as OverviewSitemapSource)} options={sourceOptions.map((opt) => ({ value: opt.id, label: opt.label }))} width="full" />
-            <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-white/70" aria-hidden />
+            <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-zinc-400" aria-hidden />
           </div>
           {!isBulkGeneratorDock ? (
             <Button
@@ -203,10 +226,43 @@ export function OverviewSitemapLeftDock({
         </div>
       </div>
 
-      {/* Single Collapsed Action Strip: Checkbox + Items -> Search -> AISEO & WordPress */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-white/10 bg-black px-2.5">
-        {/* Left: Items Checkbox & Count */}
-        <div className="flex shrink-0 items-center gap-1.5 pl-0.5">
+      {/* Row 2: Full-width Search (zero truncation) */}
+      <div className="shrink-0 border-b border-white/10 bg-black px-2.5 py-2">
+        <div className="relative flex w-full items-center">
+          <Search
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
+            aria-hidden
+          />
+          <Field
+            size="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              isBulkGeneratorDock
+                ? `Search ${c.displayRows.length} items…`
+                : `Search ${c.displayRows.length} articles…`
+            }
+            aria-label={isBulkGeneratorDock ? "Search generator rows" : "Search sitemap articles"}
+          />
+        </div>
+      </div>
+
+      {/* Row 3: Dedicated Menus Row (AISEO & WordPress) */}
+      {clusters.length > 0 ? (
+        <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/10 bg-zinc-950/80 px-2.5">
+          {clusters.map((cluster) => (
+            <OverviewBulkClusterFlyout
+              key={cluster.id}
+              cluster={cluster}
+              workspaceBusy={cluster.id === "wordpress" ? false : bulkWorkspaceBusy}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {/* Row 4: Selection & Count + Grayscale Gen all */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black px-3">
+        <div className="flex min-w-0 items-center gap-2">
           {isBulkGeneratorDock ? (
             <>
               <Checkbox
@@ -216,9 +272,9 @@ export function OverviewSitemapLeftDock({
                 aria-label={generatorAllSelected ? "Deselect all rows" : "Select all rows"}
                 className={DASHBOARD_LIST_CHECKBOX_CLASS}
               />
-              <span className="tabular-nums text-xs text-muted-foreground whitespace-nowrap">
+              <span className="whitespace-nowrap text-xs font-medium tabular-nums text-zinc-400">
                 {bulkGeneratorDock!.selectedBlogIndices.size > 0 ? (
-                  <span className="font-medium text-primary">
+                  <span className="text-zinc-100">
                     {bulkGeneratorDock!.selectedBlogIndices.size} selected
                   </span>
                 ) : (
@@ -235,9 +291,9 @@ export function OverviewSitemapLeftDock({
                 aria-label={allSelected ? "Deselect all visible articles" : "Select all visible articles"}
                 className={DASHBOARD_LIST_CHECKBOX_CLASS}
               />
-              <span className="tabular-nums text-xs text-muted-foreground whitespace-nowrap">
+              <span className="whitespace-nowrap text-xs font-medium tabular-nums text-zinc-400">
                 {c.selectedCount > 0 ? (
-                  <span className="font-medium text-primary">{c.selectedCount} selected</span>
+                  <span className="text-zinc-100">{c.selectedCount} selected</span>
                 ) : c.overviewSitemapLoadBusy && filteredRows.length === 0 ? (
                   <span>Loading…</span>
                 ) : (
@@ -248,35 +304,19 @@ export function OverviewSitemapLeftDock({
           )}
         </div>
 
-        {/* Center: Search Input */}
-        <div className="relative flex min-w-0 flex-1 items-center">
-          <Search
-            className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground"
-            aria-hidden
-          />
-          <Field
-            size="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              isBulkGeneratorDock
-                ? `Search ${c.displayRows.length} items…`
-                : `Search ${c.displayRows.length} articles...`
-            }
-            aria-label={isBulkGeneratorDock ? "Search generator rows" : "Search sitemap articles"}
-          />
-        </div>
-
-        {/* Right: AISEO and WordPress Flyouts */}
-        <div className="flex shrink-0 items-center gap-1">
-          {clusters.map((cluster) => (
-            <OverviewBulkClusterFlyout
-              key={cluster.id}
-              cluster={cluster}
-              workspaceBusy={cluster.id === "wordpress" ? false : bulkWorkspaceBusy}
-            />
-          ))}
-        </div>
+        {hasPlaceholderSlots && bulkGeneratorDock?.onGenerateIdeas ? (
+          <button
+            type="button"
+            disabled={!bulkGeneratorDock.canGenerateIdeas || Boolean(bulkGeneratorDock.ideasLoading)}
+            onClick={() => bulkGeneratorDock.onGenerateIdeas?.()}
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-none border border-white/15 bg-zinc-900 px-2.5 text-xs font-semibold text-zinc-200 transition-colors hover:border-white/30 hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+            <span>
+              {bulkGeneratorDock.ideasLoading ? "Generating…" : "Gen all"}
+            </span>
+          </button>
+        ) : null}
       </div>
 
       {isBulkGeneratorDock && bulkGeneratorSapPathConfigError(c.site, c.sitemapSource) ? (
@@ -300,14 +340,12 @@ export function OverviewSitemapLeftDock({
             ))}
           </ul>
         ) : filteredRows.length === 0 ? (
-          (
-            <div className="min-h-48" aria-hidden />
-          )
+          <div className="min-h-48" aria-hidden />
         ) : (
           <ul
-            className="divide-y divide-white/5"
             aria-label={isBulkGeneratorDock ? "Generator rows" : "Sitemap articles"}
           >
+            <style>{`@keyframes creatorIdeaIn { from { opacity: 0; } to { opacity: 1; } }`}</style>
             {filteredRows.map((row, rowIdx) => {
               const displayIndex = rowIndexForOverviewUrl(c.displayRows, row.url);
               const rowKey = normalizePageUrlKey(row.url);
@@ -355,6 +393,14 @@ export function OverviewSitemapLeftDock({
               const isTitleUrlOptimizing =
                 Boolean(isBulkGeneratorDock && bulkGeneratorDock!.csvEnrichingTitlesUrls) &&
                 !isPlaceholderRow;
+              const showImportRawSwitch =
+                isBulkGeneratorDock &&
+                !isPlaceholderRow &&
+                displayIndex >= 0 &&
+                Boolean(bulkGeneratorDock!.rowHasImportSource?.[displayIndex]);
+              const importRawChecked = Boolean(
+                displayIndex >= 0 && bulkGeneratorDock?.rowImportRaw?.[displayIndex],
+              );
 
               return (
                 <li
@@ -365,7 +411,7 @@ export function OverviewSitemapLeftDock({
                     else rowRefs.current.delete(rowKey);
                   }}
                   className={cn(
-                    "group flex items-start gap-2.5 px-3.5 py-3 transition-colors",
+                    "group flex items-center gap-2.5 border-b border-white/15 px-3.5 py-1.5 transition-colors",
                     isBusy
                       ? cn(
                           "border-l-2 border-semantic-analysis bg-semantic-analysis/25",
@@ -376,90 +422,155 @@ export function OverviewSitemapLeftDock({
                         : "bg-black hover:bg-black",
                   )}
                 >
-                  {isBulkGeneratorDock ? (
-                    <div className="pt-1">
-                      <Checkbox
-                        checked={!isPlaceholderRow && displayIndex >= 0 && bulkGeneratorDock!.selectedBlogIndices.has(displayIndex)}
-                        disabled={isPlaceholderRow || displayIndex < 0 || bulkWorkspaceBusy}
-                        onCheckedChange={() => {
-                          if (!isPlaceholderRow && displayIndex >= 0) {
-                            toggleGeneratorRowSelected(displayIndex);
-                          }
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
-                        aria-label={`Select ${displayTitle}`}
-                        className={DASHBOARD_LIST_CHECKBOX_CLASS}
-                      />
-                    </div>
-                  ) : (
-                    <div className="pt-1">
-                      <Checkbox
-                        checked={isSelected}
-                        disabled={isPlaceholderRow || !row.url}
-                        onCheckedChange={() => {
-                          if (!isPlaceholderRow && row.url) {
-                            c.toggleSelectedUrlKey(row.url, false, pageKeys);
-                          }
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (e.shiftKey && !isPlaceholderRow && row.url) {
-                            e.preventDefault();
-                            c.toggleSelectedUrlKey(row.url, true, pageKeys);
-                          }
-                        }}
-                        aria-label={`Select ${displayTitle}`}
-                        className={DASHBOARD_LIST_CHECKBOX_CLASS}
-                      />
-                    </div>
-                  )}
-
-                  <RowButton
-                    onClick={(e) => {
-                      if (e.shiftKey) {
-                        e.preventDefault();
-                        c.toggleSelectedUrlKey(row.url, true, pageKeys);
-                        return;
-                      }
-                      onSelectUrl(row.url);
-                    }}
-                  >
-                    {isTitleUrlOptimizing ? (
-                      <BulkStudioTitleUrlOptimizingBlock />
-                    ) : isPlaceholderRow ? (
-                      <OverviewSitemapLeftDockPlaceholder slotNum={slotNum} />
+                  {!isPlaceholderRow ? (
+                    isBulkGeneratorDock ? (
+                      <div className="flex items-center">
+                        <Checkbox
+                          checked={displayIndex >= 0 && bulkGeneratorDock!.selectedBlogIndices.has(displayIndex)}
+                          disabled={displayIndex < 0 || bulkWorkspaceBusy}
+                          onCheckedChange={() => {
+                            if (displayIndex >= 0) {
+                              toggleGeneratorRowSelected(displayIndex);
+                            }
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                          }}
+                          aria-label={`Select ${displayTitle}`}
+                          className={DASHBOARD_LIST_CHECKBOX_CLASS}
+                        />
+                      </div>
                     ) : (
-                      <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
-                        <div className="flex w-full items-center justify-between gap-2">
+                      <div className="flex items-center">
+                        <Checkbox
+                          checked={isSelected}
+                          disabled={!row.url}
+                          onCheckedChange={() => {
+                            if (row.url) {
+                              c.toggleSelectedUrlKey(row.url, false, pageKeys);
+                            }
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (e.shiftKey && row.url) {
+                              e.preventDefault();
+                              c.toggleSelectedUrlKey(row.url, true, pageKeys);
+                            }
+                          }}
+                          aria-label={`Select ${displayTitle}`}
+                          className={DASHBOARD_LIST_CHECKBOX_CLASS}
+                        />
+                      </div>
+                    )
+                  ) : null}
+
+                  {isPlaceholderRow ? (
+                    <OverviewSitemapLeftDockPlaceholder
+                      slotNum={slotNum}
+                      loading={Boolean(bulkGeneratorDock?.ideasLoading)}
+                      canGenerate={Boolean(bulkGeneratorDock?.canGenerateIdeas)}
+                      onGenerate={bulkGeneratorDock?.onGenerateIdeas}
+                    />
+                  ) : (
+                    <RowButton
+                      onClick={(e) => {
+                        if (e.shiftKey) {
+                          e.preventDefault();
+                          c.toggleSelectedUrlKey(row.url, true, pageKeys);
+                          return;
+                        }
+                        onSelectUrl(row.url);
+                      }}
+                    >
+                      {isTitleUrlOptimizing ? (
+                        <BulkStudioTitleUrlOptimizingBlock />
+                      ) : isBulkGeneratorDock &&
+                        bulkGeneratorDock?.onDisplayRowChange &&
+                        displayIndex >= 0 ? (
+                        <div
+                          className="flex min-h-[4.25rem] min-w-0 flex-1 flex-col gap-1 text-left"
+                          onClick={stopDockFieldBubble}
+                          onKeyDown={stopDockFieldBubble}
+                          onPointerDown={stopDockFieldBubble}
+                        >
+                          <OverviewSitemapLeftDockClickEdit
+                            kind="title"
+                            value={row.title?.trim() || row.aiTitle?.trim() || ""}
+                            disabled={bulkWorkspaceBusy || isBusy}
+                            ariaLabel={`Title for ${displayTitle}`}
+                            onChange={(value) => {
+                              bulkGeneratorDock.onDisplayRowChange?.(displayIndex, {
+                                title: value,
+                              });
+                            }}
+                          />
+                          <OverviewSitemapLeftDockClickEdit
+                            kind="url"
+                            value={dockSlugFromPathLabel(pathLabel)}
+                            disabled={bulkWorkspaceBusy || isBusy}
+                            ariaLabel={`URL for ${displayTitle}`}
+                            onChange={(value) => {
+                              const slug = dockSlugFromPathLabel(value);
+                              bulkGeneratorDock.onDisplayRowChange?.(displayIndex, {
+                                target_slug: slug || undefined,
+                              });
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left [animation:creatorIdeaIn_0.45s_ease]">
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                "text-base font-medium leading-snug",
+                                isBusy
+                                  ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
+                                  : isPreIdeasPlaceholder
+                                    ? "text-muted-foreground"
+                                    : isActive
+                                      ? "text-primary"
+                                      : "text-white group-hover:text-primary/90",
+                              )}
+                            >
+                              {displayTitle}
+                            </span>
+                          </div>
+
                           <span
                             className={cn(
-                              "text-base font-medium leading-snug",
+                              "w-full break-words text-base",
                               isBusy
                                 ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
-                                : isPreIdeasPlaceholder
-                                  ? "text-muted-foreground"
-                                  : isActive
-                                    ? "text-primary"
-                                    : "text-white group-hover:text-primary/90",
+                                : "text-muted-foreground",
                             )}
                           >
-                            {displayTitle}
+                            {pathLabel}
                           </span>
                         </div>
+                      )}
+                    </RowButton>
+                  )}
 
-                        <span
-                          className={cn(
-                            "w-full break-words text-base",
-                            isBusy ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS : "text-muted-foreground",
-                          )}
-                        >
-                          {pathLabel}
-                        </span>
-                      </div>
-                    )}
-                  </RowButton>
+                  {showImportRawSwitch ? (
+                    <div
+                      className="flex w-14 shrink-0 items-start justify-end pt-1"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <SwitchField
+                        label="Raw"
+                        title="On: format and upload as-is. Off: Pulse rewrites and expands from this source."
+                        checked={importRawChecked}
+                        disabled={bulkWorkspaceBusy}
+                        onCheckedChange={(checked) => {
+                          if (displayIndex < 0) return;
+                          bulkGeneratorDock!.onDisplayRowChange?.(displayIndex, {
+                            import_raw: checked,
+                          });
+                        }}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

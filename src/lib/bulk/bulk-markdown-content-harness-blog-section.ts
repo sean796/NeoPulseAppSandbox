@@ -176,7 +176,7 @@ export function createBlogHarnessSectionRuntime(args: {
           "--- ILLUSTRATIVE EXAMPLE (planner fallback — situation extract unavailable) ---",
           `target H2: ${illustrativeTitle} (exact — use this checklist title verbatim in <h2>)`,
           `Connected business: ${companyName}`,
-          "Write the [ILLUSTRATIVE] section from the Answer section and blueprint. One local situation with no invented first name, blockquote story, then site-first recommendation from the connected business. Vary the opener (In this scenario / Consider a common situation / For example / In most cases). Do not stop the article; complete the full section.",
+          "Write the [ILLUSTRATIVE] section from the Answer section and blueprint. One local situation with no invented first name, blockquote story, then site-first recommendation from the connected business. Open with the job in plain language (a two-storey house, a west-facing room). Do not write \"In this scenario\", \"hypothetical\", or \"case study\". Do not invent a street address or a hyper-specific building. Do not stop the article; complete the full section.",
           "Output shape (HTML tags required): <h2>{target H2}</h2> then <p>{general intro, no first name}</p> then <blockquote><p>{situationOpener} {scenario story with a homeowner / their — never a first name}</p></blockquote> then <h3>Recommendation: {short pick title}</h3> then <p>{site-first recommendation opening with the connected business name}</p>. The h3 reads exactly \"Recommendation: {short pick title}\" (colon required, never the title alone, never a period after Recommendation).",
           "--- END ILLUSTRATIVE EXAMPLE ---",
         ].join("\n"),
@@ -199,6 +199,8 @@ export function createBlogHarnessSectionRuntime(args: {
       otherSectionTitles: string[];
       /** Published Answer HTML — grounds later sections so they do not recap; illustrative also uses economic ceiling. */
       answerSectionHtml?: string;
+      /** Concise rolling summary of points already covered by earlier body H2s (prevents cross-section repetition). */
+      alreadyCoveredBlock?: string;
     },
   ): Promise<string> => {
     options.onHarnessSection?.({
@@ -268,6 +270,9 @@ export function createBlogHarnessSectionRuntime(args: {
     );
     if (harnessPageLocalBlock) {
       userPrompt += `\n\n${harnessPageLocalBlock}`;
+    }
+    if (!opts.isOverviewSection && !opts.isAnswerSection && opts.alreadyCoveredBlock?.trim()) {
+      userPrompt += `\n\n${opts.alreadyCoveredBlock.trim()}`;
     }
     if (illustrativePersonaBlock) {
       userPrompt += `\n\n${illustrativePersonaBlock}`;

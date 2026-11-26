@@ -6,14 +6,12 @@ import type { WordPressSite } from '@/components/integrations/types';
 import type { CSVRow } from '@/lib/bulk/bulk-csv-parser';
 import type { BulkProcessingOptions } from '@/lib/bulk/bulk-auto-generate-types';
 import { BulkFileManager, type BulkGeneratedFile } from '@/lib/bulk-file-manager';
-import { loadApiKey } from '@/lib/api';
 import { sanitizeWordPressSlugSegment } from '@/lib/pulse-redirect-redirect-csv';
 import { buildSapSlugFromKeywordEntity } from '@/lib/sap-slug-from-keyword-entity';
 import {
   formatWordPressDate,
   resolveBulkWordPressPublishDate,
 } from '@/lib/wordpress-scheduler';
-import { resolveRecommendedAuthor } from '@/lib/wordpress-api/author-resolver';
 import {
   resolveEntityEndpointForRow,
 } from '@/lib/competitor-research/competitor-entity-sitemap';
@@ -117,26 +115,6 @@ export function resolveBulkWordPressSlug(args: {
           }
           }
   return slug;
-}
-
-export async function resolveBulkWordPressAuthor(args: {
-  options: BulkProcessingOptions;
-  site: WordPressSite;
-  entityEndpoint: string;
-}): Promise<number | undefined> {
-  const { options, site, entityEndpoint } = args;
-          let authorId: number | undefined;
-          try {
-            authorId = await resolveRecommendedAuthor({
-              site,
-              postTypeEndpoint: entityEndpoint,
-              apiKey: options.openRouterApiKey || loadApiKey(),
-              siteId: site.id,
-            });
-          } catch {
-            authorId = undefined;
-          }
-  return authorId;
 }
 
 export function addBulkSeoResearchArtifact(args: {

@@ -171,6 +171,8 @@ export function finishFaqRowHarness(
   options?: {
     postHtml?: string;
     faqSectionHtml?: string;
+    /** Auto SEO still has fact check and upload after FAQ. Do not mark the URL done. */
+    leaveOptimizing?: boolean;
   },
 ): void {
   const { batchKey, setBulkOptimizationState } = setters;
@@ -198,7 +200,7 @@ export function finishFaqRowHarness(
       ...current,
       urlStatuses: {
         ...(current.urlStatuses || {}),
-        [url]: "completed",
+        [url]: options?.leaveOptimizing ? "optimizing" : "completed",
       },
       urlGeneratedFiles: {
         ...(current.urlGeneratedFiles || {}),
@@ -222,7 +224,7 @@ export function finishFaqRowHarness(
 
   const rowPatch: Partial<OverviewRow> = {
     faq,
-    status: "idle",
+    status: options?.leaveOptimizing ? "optimizing" : "idle",
     ...(postHtml ? { postContent: postHtml, postContentOptimized: postHtml } : {}),
   };
   if (postHtml && cacheWrite) {

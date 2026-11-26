@@ -563,8 +563,12 @@ class Neo_Pulse_App_Editorial_Content_Audit_Runner {
 		}
 		$work['driveFolderId']   = (string) $folder['folderId'];
 		$work['driveFolderLink'] = (string) $folder['folderLink'];
+		$sheet = Neo_Pulse_App_Editorial_Content_Audit_Mail::write_progress( (string) $folder['folderId'], array() );
+		if ( ! empty( $sheet['ok'] ) ) {
+			$work['driveSheetLink'] = (string) ( $sheet['sheetLink'] ?? '' );
+		}
 		self::save_work( $run_id, $work );
-		self::log_line( $run_id, 'drive', 'Drive folder: ' . $work['driveFolderLink'] );
+		self::log_line( $run_id, 'drive', 'Sheet: ' . (string) ( $work['driveSheetLink'] ?? '' ) );
 		self::patch_drive_result( $team_id, $run_id, $work, (int) ( $work['cursor'] ?? 0 ), 0 );
 		return $work;
 	}

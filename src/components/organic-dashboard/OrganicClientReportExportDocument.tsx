@@ -160,36 +160,18 @@ export function OrganicClientReportExportDocument({
           />
         </section>
 
-        {showSeoLeadsSection ? (
-          <ExportSection title="Organic Website Leads" pdfExport={pdfExport}>
-            {seoLeadsLoadError ? (
+        {showSeoLeadsSection || showGmbLeadsSection ? (
+          <ExportSection title="Leads" pdfExport={pdfExport}>
+            {seoLeadsLoadError && !showGmbLeadsSection ? (
               <p className={EXPORT_BODY_MUTED_CLASS}>{seoLeadsLoadError}</p>
             ) : null}
-            {seoLeadsDeckRows.length > 0 ? (
+            {seoLeadsDeckRows.length + gmbLeadsDeckRows.length > 0 ? (
               <ExportMetricStack
-                rows={seoLeadsDeckRows}
+                rows={[...seoLeadsDeckRows, ...gmbLeadsDeckRows]}
                 showCompare={showCompare}
                 comparePeriodLabel={comparePeriodLabel}
                 primaryPeriodLabel={primaryPeriodLabel}
-                metricColumnLabel="Leads"
-                valueColumnLabel="Amount"
-              />
-            ) : null}
-          </ExportSection>
-        ) : null}
-
-        {showGmbLeadsSection ? (
-          <ExportSection title="Google My Business Leads" pdfExport={pdfExport}>
-            {gmbLeadsLoadError ? (
-              <p className={EXPORT_BODY_MUTED_CLASS}>{gmbLeadsLoadError}</p>
-            ) : null}
-            {!gmbLeadsLoadError && gmbLeadsDeckRows.length > 0 ? (
-              <ExportMetricStack
-                rows={gmbLeadsDeckRows}
-                showCompare={showCompare}
-                comparePeriodLabel={comparePeriodLabel}
-                primaryPeriodLabel={primaryPeriodLabel}
-                metricColumnLabel="Leads"
+                metricColumnLabel="Lead Source"
                 valueColumnLabel="Amount"
               />
             ) : null}

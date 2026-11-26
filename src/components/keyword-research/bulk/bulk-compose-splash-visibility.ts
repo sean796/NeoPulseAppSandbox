@@ -9,27 +9,26 @@ export type BulkComposeSplashVisibilityInput = {
   importParsing: boolean;
   csvLoading: boolean;
   csvEnrichingTitlesUrls: boolean;
-  /** Import Studio: a CSV or draft file is already loaded (rows ready to Generate). */
+  /** Creator: a CSV or draft file is already loaded (rows ready to Generate). */
   hasImportFile: boolean;
+  /** True when any row in the current batch has failed (never trap user behind splash). */
+  hasFailedRows?: boolean;
 };
 
 /**
- * Compose overlay visibility.
- * Blog Ideas: while ideas generate, and after ideas are ready until row files exist.
- * Import: while parse/enrich, and after file is ready until row files exist (same hold).
+ * Compose overlay visibility for Creator Studio.
+ * Idea generation and import load both cover compose with the splash logo screen.
  */
 export function bulkComposeSplashVisible(input: BulkComposeSplashVisibilityInput): boolean {
   if (!input.showModeComposeScreen) return false;
-  if (input.studioEditorMode === "prompt") {
-    return (
-      input.isGeneratingChecklist ||
-      (input.hasGeneratedChecklist && input.filesByRowEmpty)
-    );
-  }
-  if (input.studioEditorMode === "blog-import") {
+  if (input.studioEditorMode === "creator") {
+    if (input.isGeneratingChecklist) return true;
     const loadBusy =
       input.importParsing || input.csvLoading || input.csvEnrichingTitlesUrls;
-    return loadBusy || (input.hasImportFile && input.filesByRowEmpty);
+    if (loadBusy) return true;
+    if (input.hasFailedRows) return false;
+    if (input.hasImportFile && input.filesByRowEmpty) return true;
+    return false;
   }
   return false;
 }
@@ -43,6 +42,6 @@ export function importStudioLoadSplashStep(input: {
   if (input.csvEnrichingTitlesUrls) return "Optimizing titles & URLs";
   if (input.csvLoading) return "Reading CSV";
   if (input.importParsing) return "Parsing draft articles";
-  if (input.hasImportFile) return "Waiting for approval";
+  if (input.hasImportFile) return "Creating posts";
   return "";
 }

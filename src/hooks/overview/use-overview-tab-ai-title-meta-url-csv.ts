@@ -13,6 +13,7 @@ import { buildOverviewRowsCsvForDownload } from "@/lib/export-overview-rows-csv"
 import { BACKEND_API_BASE } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import type { OverviewRow } from "@/components/overview/overview-meta-row-types";
+import { containsModelScratchpad, stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 import { overviewTitlePrimarySegment } from "@/lib/overview/overview-tab-display";
 import type { WordPressSite } from "@/components/integrations/types";
 import type { OverviewBinding } from "@/hooks/overview/use-overview-wordpress-binding";
@@ -115,8 +116,19 @@ export function useOverviewTabAiTitleMetaUrlCsv({
         updateRow(index, { status: "error" });
         return null;
       }
-      const cleaned = overviewTitlePrimarySegment(result);
-      updateRow(index, { title: cleaned, aiTitle: cleaned, status: "idle" });
+      const cleaned = stripModelScratchpad(overviewTitlePrimarySegment(result) || result)
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!cleaned || cleaned.length > 70 || containsModelScratchpad(cleaned)) {
+        logger.warn("[Auto SEO] SEO Title discarded scratch for", row.url);
+        updateRow(index, { status: options?.skipOptimizeTitleLoading ? "optimizing" : "idle" });
+        return { title: row.title, aiTitle: row.aiTitle || row.title };
+      }
+      updateRow(index, {
+        title: cleaned,
+        aiTitle: cleaned,
+        status: options?.skipOptimizeTitleLoading ? "optimizing" : "idle",
+      });
       return { title: cleaned, aiTitle: cleaned };
     },
     [rows, optimizeTitle, updateRow, site, bindings, resolvePostBodyHtmlForSentiment, sitemapSource],
@@ -225,8 +237,21 @@ export function useOverviewTabAiTitleMetaUrlCsv({
         updateRow(index, { status: "error" });
         return null;
       }
-      updateRow(index, { metaDescription: result, aiMeta: result, status: "idle" });
-      return { metaDescription: result, aiMeta: result };
+      const cleanedMeta = stripModelScratchpad(result).replace(/\s+/g, " ").trim();
+      if (!cleanedMeta || cleanedMeta.length > 170 || containsModelScratchpad(cleanedMeta)) {
+        logger.warn("[Auto SEO] Meta Description discarded scratch for", row.url);
+        updateRow(index, { status: options?.skipOptimizeMetaLoading ? "optimizing" : "idle" });
+        return {
+          metaDescription: row.metaDescription,
+          aiMeta: row.aiMeta || row.metaDescription,
+        };
+      }
+      updateRow(index, {
+        metaDescription: cleanedMeta,
+        aiMeta: cleanedMeta,
+        status: options?.skipOptimizeMetaLoading ? "optimizing" : "idle",
+      });
+      return { metaDescription: cleanedMeta, aiMeta: cleanedMeta };
     },
     [rows, optimizeMeta, updateRow, gscQuickWinsFile, site, bindings, resolvePostBodyHtmlForSentiment],
   );

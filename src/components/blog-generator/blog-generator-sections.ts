@@ -1,11 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Crosshair,
-  FlaskConical,
-  Image,
   MessageSquare,
-  Newspaper,
-  Workflow,
 } from "lucide-react";
 import { parseGeneratorSectionFromPath } from "@/lib/agent-runs/agent-run-optimizer-url";
 
@@ -13,6 +9,7 @@ export type BlogGeneratorSectionId =
   | "opt"
   | "bulk-csv"
   | "bulk-prompt"
+  | "creator-studio"
   | "bulk-blog-import"
   | "bulk-press-release"
   | "entity"
@@ -20,19 +17,17 @@ export type BlogGeneratorSectionId =
   | "image"
   | "research";
 
+/** Active Tools → SEO generator rows (Opt, Studio). */
 const BLOG_GENERATOR_SECTION_IDS: BlogGeneratorSectionId[] = [
   "opt",
-  "bulk-prompt",
-  "bulk-press-release",
-  "flow",
-  "research",
+  "creator-studio",
 ];
 
 export function isBlogGeneratorSectionId(value: string): value is BlogGeneratorSectionId {
   return (BLOG_GENERATOR_SECTION_IDS as string[]).includes(value);
 }
 
-/** Legacy generator/report/entity/csv/import tab and deep links map to Opt or Studio (bulk-prompt). */
+/** Legacy generator/report/entity/csv/import/PR/flow tab and deep links map to Opt or Creator Studio. */
 export function coerceBlogGeneratorSectionId(value: string): BlogGeneratorSectionId {
   if (value === "report") return "opt";
   if (
@@ -40,12 +35,17 @@ export function coerceBlogGeneratorSectionId(value: string): BlogGeneratorSectio
     value === "competitor" ||
     value === "bulk-csv" ||
     value === "bulk-blog-import" ||
-    value === "vertical-benchmarks"
+    value === "bulk-prompt" ||
+    value === "vertical-benchmarks" ||
+    value === "bulk-press-release" ||
+    value === "flow" ||
+    value === "image" ||
+    value === "research"
   ) {
-    return "bulk-prompt";
+    return "creator-studio";
   }
   if (isBlogGeneratorSectionId(value)) return value;
-  return "bulk-prompt";
+  return "creator-studio";
 }
 
 export type BlogGeneratorSectionDef = {
@@ -56,10 +56,7 @@ export type BlogGeneratorSectionDef = {
 
 export const BLOG_GENERATOR_SECTION_DEFS: BlogGeneratorSectionDef[] = [
   { id: "opt", label: "Opt", icon: Crosshair },
-  { id: "bulk-prompt", label: "Studio", icon: MessageSquare },
-  { id: "bulk-press-release", label: "PR", icon: Newspaper },
-  { id: "flow", label: "Flow", icon: Workflow },
-  { id: "research", label: "Research", icon: FlaskConical },
+  { id: "creator-studio", label: "Creator", icon: MessageSquare },
 ];
 
 const SECTION_BY_ID = new Map(BLOG_GENERATOR_SECTION_DEFS.map((def) => [def.id, def]));
@@ -98,10 +95,14 @@ export function readStoredBlogGeneratorSection(): BlogGeneratorSectionId {
       v === "competitor" ||
       v === "entity" ||
       v === "bulk-csv" ||
-      v === "bulk-blog-import"
+      v === "bulk-blog-import" ||
+      v === "bulk-prompt" ||
+      v === "bulk-press-release" ||
+      v === "flow" ||
+      v === "image"
     ) {
-      sessionStorage.setItem(BLOG_GENERATOR_SECTION_STORAGE_KEY, "bulk-prompt");
-      return "bulk-prompt";
+      sessionStorage.setItem(BLOG_GENERATOR_SECTION_STORAGE_KEY, "creator-studio");
+      return "creator-studio";
     }
     if (v === "report") {
       sessionStorage.setItem(BLOG_GENERATOR_SECTION_STORAGE_KEY, "opt");
@@ -113,7 +114,7 @@ export function readStoredBlogGeneratorSection(): BlogGeneratorSectionId {
   } catch {
     /* ignore */
   }
-  return "bulk-prompt";
+  return "creator-studio";
 }
 
 type BlogGeneratorSectionListener = (section: BlogGeneratorSectionId) => void;
@@ -146,4 +147,3 @@ export function writeStoredBlogGeneratorSection(section: BlogGeneratorSectionId)
   }
   notifyBlogGeneratorSectionChange(section);
 }
-

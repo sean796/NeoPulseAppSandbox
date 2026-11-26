@@ -187,11 +187,37 @@ check( 'inject is idempotent', $again[1]['content'] === $injected[1]['content'] 
 
 $no_bl = Neo_Pulse_App_Window_Treatments_Vertical_Inject::maybe_inject(
 	array(
+		array( 'role' => 'system', 'content' => 'You write blogs.' ),
 		array( 'role' => 'user', 'content' => 'Hello' ),
 	),
 	array( 'siteId' => 'wp-blind-magic' )
 );
-check( 'inject skips without blacklist', strpos( $no_bl[0]['content'], 'WINDOW TREATMENTS RULES' ) === false );
+check(
+	'inject adds block without blacklist for blinds site',
+	strpos( $no_bl[1]['content'], Neo_Pulse_App_Window_Treatments_Vertical_Inject::BLOCK_OPEN ) !== false
+);
+
+$multimodal = array(
+	array( 'role' => 'system', 'content' => 'You generate images.' ),
+	array(
+		'role'    => 'user',
+		'content' => array(
+			array( 'type' => 'text', 'text' => 'Draw roller shades in a living room.' ),
+		),
+	),
+);
+$mm_out = Neo_Pulse_App_Window_Treatments_Vertical_Inject::maybe_inject(
+	$multimodal,
+	array( 'siteId' => 'wp-blind-magic' )
+);
+check(
+	'inject leaves multimodal user content untouched',
+	is_array( $mm_out[1]['content'] ) && $mm_out[1]['content'] === $multimodal[1]['content']
+);
+check(
+	'inject does not rewrite multimodal system prompt',
+	$mm_out[0]['content'] === $multimodal[0]['content']
+);
 
 remove_tree( $tmp_root );
 

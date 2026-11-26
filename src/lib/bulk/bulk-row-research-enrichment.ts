@@ -8,22 +8,19 @@ import { autoSelectKeywords, autoSelectH2Sections, autoSelectPeopleAlsoAsk } fro
 import { generateSEOSlug } from "../seo-slug-generator";
 import type { SemrushBulkEnrichmentResult } from "../wordpress-api/semrush";
 import type { IntelligentKeywordResearchMergeResult } from "./intelligent-keyword-research-merge";
-import { fetchSeoContentBriefWave } from "@/lib/llm-audit/fetch-seo-content-brief-wave";
+import {
+  fetchSeoContentBriefWave,
+  resolveSerpLocationName,
+} from "@/lib/llm-audit/fetch-seo-content-brief-wave";
 import { mergeSeoBriefIntoBulkSkeleton } from "@/lib/llm-audit/fetch-merged-seo-content-brief";
 import { llmAuditGuidanceFromBrief } from "@/lib/llm-audit/llm-audit-dataforseo";
 import { resolveSiteLocationLabel } from "@/lib/llm-audit/resolve-site-location-label";
 import type { SeoContentBriefV1 } from "@/lib/overview-seo-content-brief";
-import {
-  runResearchFactCheck,
-  runTopicResearchFanout,
-} from "@/lib/content-optimization/topic-research-fanout";
 import { firstPartyAuthorityBlockFromBrief, swotTextFromResearchFields } from "@/lib/content-optimization/first-party-authority-prompt";
-import { resolveLlmAuditAuthorityLinksForChecklist } from "@/lib/llm-audit/llm-audit-authority-links";
 import {
   loadSerpResearchBriefFromOutputs,
   parseSeoContentBriefFromRow,
 } from "@/lib/bulk/serp-research-brief-artifact";
-import { resolveSerpLocationName } from "@/lib/llm-audit/fetch-seo-content-brief-wave";
 import type { BulkProcessingOptions, PrefetchedBulkKeywordResearch } from "./bulk-auto-generate-types";
 import type { CSVRow } from "./bulk-csv-parser";
 import { buildRowExplicitExternalAllowlist, externalUrlsFromPairs } from "../content-generation/external-link-placeholders";
@@ -39,7 +36,7 @@ import type { ExternalLinkPair } from "../content-generation/external-link-place
 import type { LlmAuditAuthorityLinkLike } from "./modifier-external-links";
 
 import type { BulkRowResearchEnrichmentResult } from "./bulk-row-research-enrichment-types";
-import { bulkRowSerpLocationName, fallbackSeoContentBrief, mergePaaQuestionsIntoAiAnalysis } from "./bulk-row-research-enrichment-helpers";
+import { bulkRowSerpLocationName, mergePaaQuestionsIntoAiAnalysis } from "./bulk-row-research-enrichment-helpers";
 
 export { bulkRowSerpLocationName };
 export type { BulkRowResearchEnrichmentResult };
@@ -161,8 +158,7 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
     modifierExternalLinks = [];
 
     const persistModifierLinksFile = (links: ModifierExternalLink[]) => {
-      // BulkFileManager.generateFileName has no modifier_external_links case; it falls through to this default name.
-      const modifierLinksFileName = `file-${timestamp}.txt`;
+      const modifierLinksFileName = `modifier-external-links-${timestamp}.json`;
       const modifierLinksFile: BulkGeneratedFile = {
         id: BulkFileManager.createFileId(rowIndex, "modifier-external-links", timestamp),
         rowIndex,
@@ -221,15 +217,17 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
       serpSite?.siteUrl?.replace(/\/+$/, '') ||
       connectedSite?.siteUrl?.replace(/\/+$/, '') ||
       'https://example.com';
-    const serpSlug = serpKeyword
-      ? await generateSEOSlug(
-          enrichedRow.title || row.title || serpKeyword,
-          serpKeyword,
-          entityForLocalTemplate,
-          options.openRouterApiKey || null,
-        )
-      : '';
     destinationPageUrl = enrichedRow.destination_url?.trim() || row.destination_url?.trim() || "";
+    // Sheet destination URL is canonical for Import; only invent a slug when the sheet has none.
+    const serpSlug =
+      !destinationPageUrl && serpKeyword
+        ? await generateSEOSlug(
+            enrichedRow.title || row.title || serpKeyword,
+            serpKeyword,
+            entityForLocalTemplate,
+            options.openRouterApiKey || null,
+          )
+        : "";
     const serpPageUrl =
       destinationPageUrl ||
       (serpBaseUrl && serpSlug ? `${serpBaseUrl}/${serpSlug}` : serpBaseUrl);
@@ -242,7 +240,7 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
         : entityPlace
       : cityLabel;
 
-    options.onProgress?.(rowIndex, 0, 'Running SERP + LLM audit (before checklist)...');
+    options.onProgress?.(rowIndex, 0, "Building research brief...");
     const serpKeywordNorm = serpKeyword.trim().toLowerCase();
     const workflowSerpOutputs =
       options.workflowSerpResearch?.getOutputs?.()
@@ -274,124 +272,37 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
       serpStoredFile = cachedWorkflowBrief.storedFile;
       options.onProgress?.(rowIndex, 0, "SERP brief loaded from workflow RAG");
     } else {
-      options.onProgress?.(rowIndex, 0, "SERP brief + external links (parallel)...");
+      options.onProgress?.(rowIndex, 0, "Research brief + external links (parallel)...");
       const waveKeyword = serpKeyword || enrichedRow.title || "window treatments";
-      const wavePromise = fetchSeoContentBriefWave({
+      const briefPromise = fetchSeoContentBriefWave({
         keyword: waveKeyword,
         pageUrl: serpPageUrl,
         site: serpSite,
-        location: serpLocation || undefined,
-        geoHint: enrichedRow.title?.trim() || row.title?.trim(),
+        location: serpLocation,
+        geoHint: enrichedRow.title || row.title,
         prefetchedSerpMcpJson: paaRawResponse,
         callbacks: {
           onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
         },
-      }).catch((e) => {
-        logger.warn("[Bulk Auto-Generate] SERP + LLM wave failed (non-fatal):", e);
-        return { brief: fallbackSeoContentBrief({ waveKeyword, serpPageUrl, serpBaseUrl, serpLocation }), storedFile: null as string | null };
       });
       const [modifierLinks, wave] = await Promise.all([
         runModifierLinkResearch(),
-        wavePromise,
+        briefPromise,
       ]);
       modifierExternalLinks = modifierLinks;
       serpLlmBrief = wave.brief;
       serpStoredFile = wave.storedFile;
     }
 
-    llmOkCount = serpLlmBrief.llmAudit?.platforms.filter((p) => p.status === "ok").length ?? 0;
-    options.onProgress?.(rowIndex, 0, `Brief merged (${llmOkCount}/4 LLM platforms)`);
+    llmOkCount = 0;
+    options.onProgress?.(rowIndex, 0, "Research brief ready");
 
     const swotText = swotTextFromResearchFields({
       promptModifier: enrichedRow.prompt_modifier,
       seoResearch: enrichedRow.seo_research,
     });
-    const companyName = (serpSite?.name || connectedSite?.name || "Client").trim();
-    const pageExcerptFromImport = importedSections
-      ?.map((s) => `${s.h2}\n${s.body}`)
-      .join("\n\n");
 
-    const runTopicFanoutTask = async () => {
-      try {
-        return await runTopicResearchFanout({
-          brief: serpLlmBrief,
-          keyword: serpKeyword,
-          title: enrichedRow.title,
-          companyName,
-          location: serpLocation || undefined,
-          site: serpSite,
-          swotText,
-          pageExcerpt: pageExcerptFromImport || enrichedRow.imported_preamble_html?.trim(),
-          onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
-          forceRefresh: options.forceFreshTopicFanout === true,
-        });
-      } catch (e) {
-        if (e instanceof Error && /^Fact checking/i.test(e.message)) {
-          throw e;
-        }
-        logger.warn("[Bulk Auto-Generate] Topic research fan-out failed (non-fatal):", e);
-        return serpLlmBrief;
-      }
-    };
-
-    const runAuthorityClassifyTask = async () => {
-      options.onProgress?.(rowIndex, 0, "Classifying LLM audit authority links…");
-      try {
-        return await resolveLlmAuditAuthorityLinksForChecklist({
-          brief: serpLlmBrief,
-          siteUrl: serpSite?.siteUrl ?? connectedSite?.siteUrl,
-          companyName,
-          location: serpLocation || undefined,
-          siteId: serpSite?.id ?? connectedSite?.id,
-          onClassifierJsonFailure: (detail) => {
-            const artifactBody = JSON.stringify(
-              {
-                error: detail.error,
-                repairSteps: detail.repairSteps,
-                rawLlmOutput: detail.rawText,
-              },
-              null,
-              2,
-            );
-            const failureFile: BulkGeneratedFile = {
-              id: BulkFileManager.createFileId(rowIndex, "llm-audit-classifier-raw", timestamp),
-              rowIndex,
-              // BulkFileManager.generateFileName has no llm_audit_classifier_raw case; it falls through to this default name.
-              fileName: `file-${timestamp}.txt`,
-              content: artifactBody,
-              mimeType: "application/json",
-              status: "error",
-              timestamp,
-              rowData: enrichedRow,
-            };
-            fileManager.addFile(failureFile);
-            generatedFiles.push(failureFile);
-            logger.warn("[Bulk] LLM audit authority classifier JSON failed; continuing row:", detail.error);
-          },
-        });
-      } catch (e) {
-        logger.warn("[Bulk Auto-Generate] Authority links classification failed (non-fatal):", e);
-        return [] as LlmAuditAuthorityLinkLike[];
-      }
-    };
-
-    const [fanoutBrief, classifiedAuthorityLinks] = await Promise.all([
-      runTopicFanoutTask(),
-      runAuthorityClassifyTask(),
-    ]);
-    serpLlmBrief = fanoutBrief;
-    if (!serpLlmBrief.queryFanout?.factCheck) {
-      serpLlmBrief = await runResearchFactCheck({
-        brief: serpLlmBrief,
-        site: serpSite,
-        keyword: serpKeyword,
-        title: enrichedRow.title,
-        pageExcerpt: pageExcerptFromImport || enrichedRow.imported_preamble_html?.trim(),
-        swotText,
-        onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
-      });
-    }
-    llmAuditAuthorityLinks = classifiedAuthorityLinks;
+    llmAuditAuthorityLinks = [];
     firstPartyAuthorityBlock = firstPartyAuthorityBlockFromBrief(serpLlmBrief, swotText);
     rowExplicitExternalPairs = buildRowExplicitExternalAllowlist({
       modifierExternalLinks,

@@ -52,10 +52,12 @@ export function managerTabFromPathname(pathname: string): string {
   return TAB_ID_SET.has(first) ? first : "dashboard";
 }
 
-/** Route path for a tab. Generator needs its section; vertical-benchmarks lives inside generator. */
+/** Route path for a tab. Generator needs its section; retired SEO tabs land on Creator. */
 export function managerTabPath(tabId: string, generatorSection?: string): string {
-  if (tabId === "vertical-benchmarks") return "/generator/bulk-prompt";
-  if (tabId === "generator") return `/generator/${generatorSection || "bulk-prompt"}`;
+  if (tabId === "vertical-benchmarks" || tabId === "sitemap-optimizer") {
+    return "/generator/creator-studio";
+  }
+  if (tabId === "generator") return `/generator/${generatorSection || "creator-studio"}`;
   if (TAB_ID_SET.has(tabId)) return `/${tabId}`;
   return "/dashboard";
 }
@@ -72,8 +74,18 @@ export function legacyHashToPath(rawHash: string): string | null {
     return "/dashboard";
   }
   if (body === "local-grid" || body === "local-dominator") return "/local-dominator";
-  if (body === "vertical-benchmarks" || body === "generator/vertical-benchmarks") {
-    return "/generator/bulk-prompt";
+  if (
+    body === "vertical-benchmarks" ||
+    body === "generator/vertical-benchmarks" ||
+    body === "sitemap-optimizer" ||
+    body === "generator/flow" ||
+    body === "generator/bulk-press-release" ||
+    body === "generator/bulk-prompt" ||
+    body === "generator/bulk-csv" ||
+    body === "generator/bulk-blog-import" ||
+    body === "generator/research"
+  ) {
+    return "/generator/creator-studio";
   }
   const chatMessage = /^m(\d+)$/.exec(body);
   if (chatMessage) return `/chat?message=${chatMessage[1]}`;

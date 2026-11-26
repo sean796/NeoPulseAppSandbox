@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { forceAllTitleCase } from "../title-rules";
 import {
   applyCanonicalKeywordPunctuation,
   applyTitleCaseEveryWord,
@@ -63,5 +64,22 @@ describe("resolveWritingKeyword", () => {
 
   it("returns override when provided with Title Case applied", () => {
     expect(resolveWritingKeyword("dental xray safety", "custom keyword")).toBe("Custom Keyword");
+  });
+});
+
+describe("forceAllTitleCase", () => {
+  it("capitalizes every word while respecting acronyms, hyphens, possessives, and CamelCase brands", () => {
+    expect(forceAllTitleCase("In-House Blind Repair at the Edmonton Showroom")).toBe(
+      "In-House Blind Repair At The Edmonton Showroom",
+    );
+    expect(forceAllTitleCase("PowerView automation for edmonton's hvac and uv glare")).toBe(
+      "PowerView Automation For Edmonton's HVAC And UV Glare",
+    );
+    expect(forceAllTitleCase("does blind magic carry alta blinds in edmonton nw")).toBe(
+      "Does Blind Magic Carry ALTA Blinds In Edmonton NW",
+    );
+    expect(forceAllTitleCase("seo guide for QuickBooks and iPhone users")).toBe(
+      "SEO Guide For QuickBooks And iPhone Users",
+    );
   });
 });

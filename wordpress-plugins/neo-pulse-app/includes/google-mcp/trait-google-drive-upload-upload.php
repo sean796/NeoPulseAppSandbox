@@ -22,11 +22,15 @@ trait Neo_Pulse_App_Google_Drive_Upload_Trait_Upload {
 		string $content
 	): array {
 		$boundary = 'neo_pulse_' . wp_generate_password( 16, false, false );
+		$part_type = $upload_mime;
+		if ( stripos( $upload_mime, 'image/' ) !== 0 && stripos( $upload_mime, 'application/octet' ) !== 0 ) {
+			$part_type .= '; charset=UTF-8';
+		}
 		$payload  = '--' . $boundary . "\r\n";
 		$payload .= "Content-Type: application/json; charset=UTF-8\r\n\r\n";
 		$payload .= wp_json_encode( $metadata ) . "\r\n";
 		$payload .= '--' . $boundary . "\r\n";
-		$payload .= 'Content-Type: ' . $upload_mime . '; charset=UTF-8' . "\r\n\r\n";
+		$payload .= 'Content-Type: ' . $part_type . "\r\n\r\n";
 		$payload .= $content . "\r\n";
 		$payload .= '--' . $boundary . '--';
 

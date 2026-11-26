@@ -13,8 +13,39 @@ const STORAGE_KEY = "neo-pulse-workspace-tasks-v1";
 
 let nextId = 1;
 const tasks = new Map<string, WorkspaceTask>();
-const controllers = new Map<string, AbortController>();
 const listeners = new Set<Listener>();
+
+type LiveWindow = Window & {
+  __neoPulseOptimizeAllRunId?: number;
+  __neoPulseOptimizeAllBusyClear?: () => void;
+};
+
+type ControllerHost = typeof globalThis & {
+  __neoPulseWorkspaceTaskControllers?: Map<string, AbortController>;
+};
+
+/** Survive Vite reload of this module so Cancel still reaches the in-flight run. */
+function controllers(): Map<string, AbortController> {
+  const host = globalThis as ControllerHost;
+  if (!host.__neoPulseWorkspaceTaskControllers) {
+    host.__neoPulseWorkspaceTaskControllers = new Map();
+  }
+  return host.__neoPulseWorkspaceTaskControllers;
+}
+
+function stopLiveAutoSeo(): void {
+  if (typeof window === "undefined") return;
+  const live = window as LiveWindow;
+  live.__neoPulseOptimizeAllRunId = (live.__neoPulseOptimizeAllRunId ?? 0) + 1;
+  const clearBusy = live.__neoPulseOptimizeAllBusyClear;
+  live.__neoPulseOptimizeAllBusyClear = undefined;
+  if (typeof clearBusy !== "function") return;
+  try {
+    clearBusy();
+  } catch {
+    /* chrome already unmounted */
+  }
+}
 /** Stable snapshot for useSyncExternalStore (must be referentially equal until emit). */
 let snapshot: WorkspaceTask[] = [];
 
@@ -171,7 +202,7 @@ export async function startWorkspaceTask(input: StartWorkspaceTaskInput): Promis
   if (!input.run) return task;
 
   const controller = new AbortController();
-  controllers.set(task.id, controller);
+  controllers().set(task.id, controller);
 
   const ctx: WorkspaceTaskRunContext = {
     taskId: task.id,
@@ -209,7 +240,7 @@ export async function startWorkspaceTask(input: StartWorkspaceTaskInput): Promis
         errorMessage: message || "Task failed",
       });
     } finally {
-      controllers.delete(task.id);
+      controllers().delete(task.id);
     }
   })();
 
@@ -217,12 +248,13 @@ export async function startWorkspaceTask(input: StartWorkspaceTaskInput): Promis
 }
 
 export function cancelWorkspaceTask(taskId: string): void {
-  const controller = controllers.get(taskId);
+  const current = tasks.get(taskId);
+  if (current?.kind === "auto_seo") stopLiveAutoSeo();
+  const controller = controllers().get(taskId);
   if (controller) {
     controller.abort();
-    controllers.delete(taskId);
+    controllers().delete(taskId);
   }
-  const current = tasks.get(taskId);
   if (current && !isWorkspaceTaskTerminal(current.status)) {
     patchWorkspaceTask(taskId, {
       status: "cancelled",
@@ -256,8 +288,10 @@ export function latestTerminalWorkspaceTask(): WorkspaceTask | undefined {
 
 /** Explicit user clear only. Never call on mount or refresh. */
 export function clearAllWorkspaceTasks(): void {
-  for (const controller of controllers.values()) controller.abort();
-  controllers.clear();
+  const stopAutoSeo = Array.from(tasks.values()).some((task) => task.kind === "auto_seo");
+  if (stopAutoSeo) stopLiveAutoSeo();
+  for (const controller of controllers().values()) controller.abort();
+  controllers().clear();
   tasks.clear();
   nextId = 1;
   emit();

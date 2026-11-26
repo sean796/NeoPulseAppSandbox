@@ -46,7 +46,10 @@ const PROFILE_SKILL_KINDS = new Set([
   "money_page_internal_links",
   "editorial_content_audit",
   "fact_checker",
+  "html_proof",
+  "originality_authority",
   "cannibalization_audit",
+  "nap_contact_link_check",
   "semrush_safe_fix",
 ]);
 

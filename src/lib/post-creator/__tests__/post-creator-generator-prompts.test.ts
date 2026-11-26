@@ -179,6 +179,16 @@ describe("post-creator-generator-prompts", () => {
     expect(parsed.some((i) => i.includes("[TABLE]"))).toBe(true);
   });
 
+  it("does not force a comparison table onto a how-to checklist", () => {
+    const raw = [
+      "1. How to Clean Roller Shades [STRUCTURE]: 2 paragraphs. [LIST]: number the steps.",
+      "2. Tools You Need [STRUCTURE]: 1 paragraph.",
+    ].join("\n");
+    const parsed = parseBlogTemplateChecklist(raw);
+    expect(parsed.some((item) => item.includes("[TABLE]"))).toBe(false);
+    expect(parsed.some((item) => item.includes("[LIST]: bullet"))).toBe(true);
+  });
+
   it("exports keyword analysis prompt shape", () => {
     expect(buildKeywordAnalysisSystemPrompt()).toContain("JSON");
     expect(buildKeywordAnalysisSystemPrompt()).toContain("buyer-decision");

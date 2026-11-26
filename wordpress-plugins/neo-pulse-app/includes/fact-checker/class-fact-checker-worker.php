@@ -129,12 +129,20 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 	 * @return array<int,array<string,mixed>>|WP_Error
 	 */
 	public static function check_page( array $page, array $macro ) {
+		$quotes = self::extract_quotes( $page );
+		if ( is_wp_error( $quotes ) ) {
+			return $quotes;
+		}
+		if ( count( $quotes ) === 0 ) {
+			return array();
+		}
+
 		$model  = self::WEB_MODEL;
 		$system = self::system_prompt();
 		if ( is_wp_error( $system ) ) {
 			return $system;
 		}
-		$user = self::user_prompt( $page, $macro );
+		$user = self::user_prompt_saved_quotes( $page, $macro, $quotes );
 		$raw  = self::openrouter_json( $model, $system, $user );
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
@@ -572,46 +580,14 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 	}
 
 	/**
-	 * Repo skills/fact-checker directory (wordpress-plugins/neo-pulse-app → repo root).
-	 */
-	private static function skill_dir(): string {
-		$plugin = rtrim( (string) NEO_PULSE_APP_PLUGIN_DIR, '/\\' );
-		$repo   = dirname( $plugin, 2 );
-		return $repo . DIRECTORY_SEPARATOR . 'skills' . DIRECTORY_SEPARATOR . 'fact-checker';
-	}
-
-	/**
 	 * @return string|WP_Error
 	 */
 	private static function read_skill_markdown( string $relative ) {
-		$base = self::skill_dir();
-		$path = $base . DIRECTORY_SEPARATOR . str_replace( array( '/', '\\' ), DIRECTORY_SEPARATOR, $relative );
-		if ( ! is_readable( $path ) ) {
-			return new WP_Error(
-				'neo-pulse_fact_checker_skill',
-				'Fact Checker skill file missing or unreadable: ' . $relative
-			);
-		}
-		$raw = file_get_contents( $path );
-		if ( ! is_string( $raw ) || trim( $raw ) === '' ) {
-			return new WP_Error(
-				'neo-pulse_fact_checker_skill',
-				'Fact Checker skill file is empty: ' . $relative
-			);
-		}
-		return self::strip_skill_frontmatter( $raw );
-	}
-
-	private static function strip_skill_frontmatter( string $md ): string {
-		$text = ltrim( $md, "\xEF\xBB\xBF" );
-		if ( strpos( $text, '---' ) !== 0 ) {
-			return trim( $text );
-		}
-		$end = strpos( $text, "\n---", 3 );
-		if ( $end === false ) {
-			return trim( $text );
-		}
-		return trim( substr( $text, $end + 4 ) );
+		return Neo_Pulse_App_Skill_Markdown::read(
+			'fact-checker',
+			$relative,
+			'neo-pulse_fact_checker_skill'
+		);
 	}
 
 	/**
@@ -629,6 +605,7 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 			return $rules;
 		}
 		$contract = 'PROPERTY SKILLS / AUTO MODE (sheet rows, do not edit the site):'
+			. "\nValidate SAVED QUOTES only. The research model already extracted them. You do not receive the page body. Do not invent extra quotes."
 			. "\nReturn one complete JSON object and nothing else: "
 			. '{"aiseo":{"score":0},"claims":[{"quote":"...","product":"...","category":"product_spec|operating_system|materials|energy|safety|warranty|pricing|compatibility|durability|installation|lifespan|cleaning_maintenance|climate|business_services|none","verdict":"supported|partially_supported|contradicted|no_product_claim","sourceTitle":"...","sourceUrl":"https://...","sourceType":"manufacturer|manual|government|independent|industry|","qualification":"...","suggestedWording":"...","evidence":"...","severity":"critical|major|moderate|minor|"}]}.'
 			. "\nFollow the Fact Checker skill and fact-check-rules above exactly. Never invent URLs. Omit claims with no competitive-neutral sourceUrl.";
@@ -639,17 +616,67 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 	}
 
 	/**
+	 * Research model: save material quotes from the page. No web search.
+	 *
 	 * @param array<string,mixed> $page
-	 * @param array<string,mixed> $macro
+	 * @return array<int,string>|WP_Error
 	 */
-	private static function user_prompt( array $page, array $macro ): string {
+	private static function extract_quotes( array $page ) {
 		$text = (string) ( $page['text'] ?? '' );
 		if ( strlen( $text ) > 24000 ) {
 			$text = substr( $text, 0, 24000 );
 		}
-		return "Follow the Fact Checker skill and fact-check-rules in the system prompt. Ground claims with web search. End every web search query with LATEST_YEAR. Prefer manufacturer docs for MACRO_LOCATION.country.\n\n"
-			. "MACRO_LOCATION JSON:\n" . wp_json_encode( $macro ) . "\n\n"
-			. "PAGE JSON:\n" . wp_json_encode(
+		if ( trim( $text ) === '' ) {
+			return array();
+		}
+		$model  = class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' )
+			? Neo_Pulse_App_Openrouter_Agent_Models::resolve( Neo_Pulse_App_Openrouter_Agent_Models::CATEGORY_RESEARCH )
+			: 'deepseek/deepseek-v4.1-flash';
+		$system = 'You extract material product and service claims from one page. Return JSON only: {"quotes":["..."]}. At most eight quotes. Each quote is an exact substring of the page text. Keep only specs, prices, safety, energy, warranty, lifespan, and named products. Skip lifestyle, NAP, streets, phones, and thin marketing lines. No sources. No rewrites. No verdicts. Empty quotes array when nothing material.';
+		$user   = "Page title: " . trim( (string) ( $page['title'] ?? '' ) ) . "\n\nPAGE TEXT:\n" . $text . "\n\nReturn {\"quotes\":[...]} with at most eight exact substrings.";
+		$raw    = self::openrouter_json( $model, $system, $user, true );
+		if ( is_wp_error( $raw ) ) {
+			return $raw;
+		}
+		$quotes_raw = isset( $raw['quotes'] ) && is_array( $raw['quotes'] ) ? $raw['quotes'] : array();
+		$out        = array();
+		$seen       = array();
+		foreach ( $quotes_raw as $q ) {
+			$quote = trim( (string) $q );
+			if ( $quote === '' || isset( $seen[ $quote ] ) ) {
+				continue;
+			}
+			if ( strpos( $text, $quote ) === false ) {
+				continue;
+			}
+			$seen[ $quote ] = true;
+			$out[]          = $quote;
+			if ( count( $out ) >= 8 ) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Online user prompt: saved quotes only. Never the page body.
+	 *
+	 * @param array<string,mixed> $page
+	 * @param array<string,mixed> $macro
+	 * @param array<int,string>   $quotes
+	 */
+	private static function user_prompt_saved_quotes( array $page, array $macro, array $quotes ): string {
+		$lines = array(
+			'Follow the Fact Checker skill and fact-check-rules in the system prompt.',
+			'Validate only the SAVED QUOTES below. Do not invent extra quotes. You do not have the page body.',
+			'Ground every quote with web search. Competitive-neutral sources only.',
+			'End every web search query with LATEST_YEAR. Prefer manufacturer docs for MACRO_LOCATION.country.',
+			'',
+			'MACRO_LOCATION JSON:',
+			wp_json_encode( $macro ),
+			'',
+			'PAGE JSON:',
+			wp_json_encode(
 				array(
 					'id'     => (int) ( $page['id'] ?? 0 ),
 					'url'    => (string) ( $page['url'] ?? '' ),
@@ -658,15 +685,25 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 					'type'   => (string) ( $page['type'] ?? '' ),
 					'meta'   => (string) ( $page['meta'] ?? '' ),
 				)
-			) . "\n\n"
-			. "PAGE TEXT:\n" . $text . "\n\n"
-			. 'Extract material factual claims. Match each to competitive-neutral evidence that supports the exact wording. Every claim and every suggested wording needs an external sourceUrl. Omit claims with no linkable source. Return JSON with claims and aiseo.score only.';
+			),
+			'',
+			'SAVED QUOTES:',
+		);
+		$i = 1;
+		foreach ( $quotes as $quote ) {
+			$lines[] = $i . '. ' . $quote;
+			$i++;
+		}
+		$lines[] = '';
+		$lines[] = 'Match each saved quote to competitive-neutral evidence. Every claim and every suggested wording needs an external sourceUrl. Omit claims with no linkable source. Return JSON with claims and aiseo.score only.';
+		return implode( "\n", $lines );
 	}
 
 	/**
+	 * @param bool $allow_temperature Research extract may set temperature 0.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	private static function openrouter_json( string $model, string $system, string $user ) {
+	private static function openrouter_json( string $model, string $system, string $user, bool $allow_temperature = false ) {
 		$api_key = class_exists( 'Neo_Pulse_App_Secrets' ) ? Neo_Pulse_App_Secrets::openrouter_api_key() : '';
 		if ( $api_key === '' ) {
 			return new WP_Error( 'neo-pulse_openrouter', 'OpenRouter API key is not configured on the server' );
@@ -677,9 +714,9 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 				'Authorization' => 'Bearer ' . $api_key,
 				'Content-Type'  => 'application/json',
 			);
-		$max_tokens   = 200000;
+		$max_tokens   = $allow_temperature ? 2048 : 200000;
 		$prompt_chars = strlen( $system ) + strlen( $user );
-		// gpt-6-sol does not accept temperature; omit it.
+		// gpt-6-sol does not accept temperature; omit it on the online call.
 		$payload = array(
 			'model'           => $model,
 			'max_tokens'      => $max_tokens,
@@ -699,6 +736,9 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 				'exclude' => true,
 			),
 		);
+		if ( $allow_temperature ) {
+			$payload['temperature'] = 0;
+		}
 		self::note_api(
 			array(
 				'kind'        => 'llm_call',

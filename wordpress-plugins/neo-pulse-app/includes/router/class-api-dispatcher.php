@@ -316,8 +316,24 @@ class Neo_Pulse_App_Api_Dispatcher {
 			Neo_Pulse_App_Fact_Checker_Route::dispatch_http( substr( $route, strlen( 'fact-checker/' ) ), $method, $body );
 			return;
 		}
+		if ( str_starts_with( $route, 'html-proof/' ) ) {
+			Neo_Pulse_App_Html_Proof_Route::dispatch_http( substr( $route, strlen( 'html-proof/' ) ), $method, $body );
+			return;
+		}
+		if ( str_starts_with( $route, 'originality-authority/' ) ) {
+			Neo_Pulse_App_Originality_Authority_Route::dispatch_http( substr( $route, strlen( 'originality-authority/' ) ), $method, $body );
+			return;
+		}
 		if ( str_starts_with( $route, 'cannibalization-audit/' ) ) {
 			Neo_Pulse_App_Cannibalization_Audit_Route::dispatch_http( substr( $route, strlen( 'cannibalization-audit/' ) ), $method, $body );
+			return;
+		}
+		if ( str_starts_with( $route, 'blog-ideas/' ) ) {
+			Neo_Pulse_App_Blog_Ideas_Non_Cannibal_Route::dispatch_http( substr( $route, strlen( 'blog-ideas/' ) ), $method, $body );
+			return;
+		}
+		if ( str_starts_with( $route, 'nap-contact-link-check/' ) ) {
+			Neo_Pulse_App_Nap_Contact_Link_Check_Route::dispatch_http( substr( $route, strlen( 'nap-contact-link-check/' ) ), $method, $body );
 			return;
 		}
 		if ( str_starts_with( $route, 'google-seo-updates/' ) || $route === 'google-seo-updates' ) {
@@ -328,6 +344,11 @@ class Neo_Pulse_App_Api_Dispatcher {
 		if ( str_starts_with( $route, 'window-treatments-vertical/' ) || $route === 'window-treatments-vertical' ) {
 			$wt_route = $route === 'window-treatments-vertical' ? '' : substr( $route, strlen( 'window-treatments-vertical/' ) );
 			Neo_Pulse_App_Window_Treatments_Vertical_Route::dispatch_http( $wt_route, $method, $body );
+			return;
+		}
+		if ( str_starts_with( $route, 'blog-table-usage/' ) || $route === 'blog-table-usage' ) {
+			$table_route = $route === 'blog-table-usage' ? '' : substr( $route, strlen( 'blog-table-usage/' ) );
+			Neo_Pulse_App_Blog_Table_Usage_Route::dispatch_http( $table_route, $method, $body );
 			return;
 		}
 

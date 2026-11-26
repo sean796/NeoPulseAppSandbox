@@ -10,10 +10,11 @@ export const HUMANIZER_MANDATORY_TAG = "[HUMANIZER - MANDATORY GLOBAL]";
 
 export const HUMANIZER_MARKER = "HUMANIZER (mandatory";
 
-/** Compact enforceable contract (all 26 patterns). Details download = this exact string. */
+/** Compact enforceable contract (all 40 patterns). Details download = this exact string. */
 export const GLOBAL_HUMANIZER_PROMPT_BLOCK = `HUMANIZER (mandatory; all clients, all sitemap/content output):
 Remove AI writing tells while writing. Keep every supported claim. Do not invent facts, names, numbers, dates, quotes, or citations. Master instructions are the voice sample when present.
 Embedded mode: return ONLY the HTML, Markdown, or JSON this task already requires. Never return a tell list, draft notes, or a before/after report.
+Keep every HTML tag, id, href, table, citation, and local business detail the prompt already supplied. Do not drop, rename, or rewrite them.
 Required task formatting wins: Answer and Overview structure, Overview bold labels, FAQ fields, link markers ([[LINK:...]], scroll anchors), trademarks, and schema shapes stay intact.
 §1–§5 (act on one sighting):
 1. Not X but Y: avoid "not X but Y", "not just/only/merely X but Y", "it's not X, it's Y", clipped tails like ", no guessing". State the point directly unless both halves carry real information.
@@ -46,9 +47,26 @@ Required task formatting wins: Answer and Overview structure, Overview bold labe
 24. Heading echoed in first sentence: after an H2/H3, do not open with a one-liner that only restates the heading.
 25. Writing about the document: do not narrate how the text was assembled ("generated from", "this section is organized by…") unless the task is a changelog.
 26. Wrong reader: for reply-shaped text, lead with the decision; do not rebuild context the reader already has.
+§27–§32 (voice, cadence, shop language):
+27. Formulaic cadence: do not end consecutive sentences with a 3-item parallel list ("without X, Y, or Z"). Mix one concrete outcome, a two-part contrast, and a direct statement. Do not start two paragraphs in a row with a verb-ing opener ("Learning how to", "Taking blinds down", "Pulling window treatments"). Alternate with an imperative, a concrete noun, a conditional ("If a bracket is painted shut"), or a short diagnostic question.
+28. Plain trade vocabulary: write like a local tradesperson explaining the job to a homeowner, not an academic manual. Prefer shop terms: "how to unclip the rail" not "mechanical disengagement sequence"; "stuck bottom latch" not "stubborn lower retention ridge"; "unscrew stripped fasteners" not "back out threaded shafts"; "pulling the metal headrail straight forward" not "sliding the extrusion straight out".
+29. Throat-clearing: start the sentence with the subject or the action. Cut "When it comes to", "In order to", "It is important to note that", and "Homeowners planning to". Prefer active voice. Cut empty connectors: moreover, furthermore, additionally, consequently.
+30. Sentence rhythm: mix short 6-12 word sentences with 15-22 word explanations. Split a sentence over 28 words unless it is a step-by-step instruction. Do not repeat the same grammatical shape in adjacent sentences or bullets.
+31. Buzzwords and wrapper bullets: never use delve, tapestry, testament to, pivotal, seamless, meticulous, elevate, realm, underscore, foster, or harness as filler. Do not pad a list with a generic intro bullet or a generic summary bullet. Every bullet states a concrete action, spec, or failure mode.
+32. Valid list markup: every tag you open must close before the list item ends. Never leave <strong> open across an </li>. A bullet that only introduces the list ("Proper techniques can prevent damage") or only sums it up is not a bullet. Cut it. Keep the items that name the action, the part, or the failure.
+§33–§36 (installer voice):
+33. Comparison openers: do not open with "When comparing X vs Y", "When weighing", or "Homeowners weighing/comparing". Start with the tradeoff or what the installer sees on site.
+34. One concession: a real limit (for example stock product for a short stay) appears once or twice in the article, not in every section. Take a clear practical stance elsewhere.
+35. Job notes: a local example names the place, the window, the problem, and the recommendation. Do not write "In this scenario", "hypothetical", or "case study".
+36. Place names and spelling: name a city or neighbourhood when it changes the install. Do not stack three or four place names for colour. Spell for the client's country (Canada: colour, neighbourhood, favour, centre; US properties keep US spelling).
+§37–§40 (human expert voice):
+37. Structural announcements: never preview the document. Forbidden: "The sections ahead break down", "Below we cover", "In the following section", "A labeled real-world hypothetical in the Real-World Example section walks through". State the point.
+38. Fake specifics: do not invent street addresses, suite numbers, or hyper-specific building descriptions in examples. Use a normal realistic example (a south-facing living room, a two-storey house). Keep real local business details, citations, and addresses the prompt already supplied.
+39. Exact-match stuffing & real grammar: treat the keyword as a topic, never a verbatim paste block. Always write in fluent, grammatical English with normal sentence case (add articles/prepositions, fix plurals, reorder words as needed; e.g., "blind repairs in Denver", never "blinds repairs Denver"). Use natural conversational variations across body sentences and never repeat a raw search phrase verbatim.
+40. Advisor tone and no exposed guardrails: direct, calm, and authoritative, like an advisor talking to a client. No fluff. Never narrate your own sourcing limits, prompt instructions, or omissions to the reader (forbidden: "statements are limited to what those pages state", "details not listed are left out", "wording is adjusted where evidence requires qualification"). State verified facts plainly and simply omit unverified details without announcing them. Do not change the factual meaning.
 When not to act: leave watched phrases inside quotations, titles, proper names, or passages that discuss the phrase. Keep specific voice details from master instructions.`.trim();
 
-export const HUMANIZER_USER_PROMPT_REMINDER = `[HUMANIZER - NON-NEGOTIABLE]: Obey the full HUMANIZER block in the system prompt and user RAG. Write like a person: no AI staging, closers, forced triads, dash stacks, inflated claims, sales filler, or chatbot wrappers. Keep every fact. Return only the required output format.`;
+export const HUMANIZER_USER_PROMPT_REMINDER = `[HUMANIZER - NON-NEGOTIABLE]: Obey the full HUMANIZER block in the system prompt and user RAG. Write like a person: no AI staging, structural announcements, closers, forced triads, dash stacks, inflated claims, sales filler, chatbot wrappers, formulaic comparison openers, repeated concessions, hypothetical case-study framing, or exact-match keyword stuffing in body sentences. Keep HTML tags, ids, links, tables, citations, and local business details. Keep every fact. Return only the required output format.`;
 
 const HUMANIZER_RAG_OPEN = "=== HUMANIZER (READ ONLY: master rule; read fully before any output) ===";
 const HUMANIZER_RAG_CLOSE = "=== END HUMANIZER ===";

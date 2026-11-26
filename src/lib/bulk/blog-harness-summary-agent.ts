@@ -16,7 +16,7 @@ export function buildBlogHarnessSummaryAgent(): AgentConfig {
     step: 1,
     title: BLOG_HARNESS_SUMMARY_TITLE,
     description:
-      "Google AI Overview opener: 1-2 SEO lead paragraphs (second sentence announces the labeled real-world hypothetical when connected-site), then contextual scroll-link <ul> including mandatory **Real-World Example** bullet to the [ILLUSTRATIVE] body H2. Never boilerplate \"see below\".",
+      "Google AI Overview opener: 1-2 SEO lead paragraphs (second sentence names the job, the constraint, and the recommendation in plain language; do not announce a labeled hypothetical), then contextual scroll-link <ul> including mandatory **Real-World Example** bullet to the [ILLUSTRATIVE] body H2. Never boilerplate \"see below\".",
     features: [],
     headingLevel: 1,
   };

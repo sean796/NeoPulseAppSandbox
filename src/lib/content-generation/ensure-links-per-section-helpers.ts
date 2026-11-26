@@ -168,15 +168,10 @@ function anchorPhraseCandidatesFromTitle(title: string): string[] {
     .filter(Boolean);
   if (words.length === 0) return [];
 
-  const stop = new Set(["the", "a", "an", "for", "and", "or", "to", "of", "in", "on", "at", "your", "our"]);
   const candidates: string[] = [];
   for (let len = Math.min(4, words.length); len >= 2; len--) {
-    candidates.push(words.slice(0, len).join(" "));
-  }
-  if (words.length === 1) candidates.push(words[0]!);
-  for (const word of words) {
-    if (word.length >= 4 && !stop.has(word.toLowerCase())) {
-      candidates.push(word);
+    for (let start = 0; start <= words.length - len; start++) {
+      candidates.push(words.slice(start, start + len).join(" "));
     }
   }
   return [...new Set(candidates.map((p) => p.trim()).filter(Boolean))];
@@ -186,6 +181,13 @@ function weaveLinkIntoParagraphInner(inner: string, href: string, title: string)
   for (const phrase of anchorPhraseCandidatesFromTitle(title)) {
     const hit = findPhraseOutsideTags(inner, phrase);
     if (!hit) continue;
+    // Never split a multi-word capitalized brand/product phrase (e.g. "Hunter" before "Douglas").
+    const afterHit = inner.slice(hit.start + hit.length);
+    if (/^\s+[A-Z][a-zA-Z0-9®™]+/.test(afterHit)) {
+      const actualWords = inner.slice(hit.start, hit.start + hit.length).trim().split(/\s+/);
+      const lastWord = actualWords[actualWords.length - 1] ?? "";
+      if (/^[A-Z]/.test(lastWord)) continue;
+    }
     const actual = inner.slice(hit.start, hit.start + hit.length);
     return (
       inner.slice(0, hit.start) +

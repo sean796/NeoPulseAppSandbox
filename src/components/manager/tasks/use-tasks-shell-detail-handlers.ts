@@ -10,6 +10,7 @@ import {
   updateTask,
   uploadTaskFile,
 } from "@/lib/tasks-api";
+import { cancelAgentRunsForTask } from "@/lib/agent-runs/cancel-agent-runs-for-task";
 import { isAutomationProject } from "@/lib/task-automation-templates";
 import type {
   TaskFile,
@@ -115,6 +116,7 @@ export function useTasksShellDetailHandlers({
       const deletedTaskIds = new Set(
         tasks.filter((t) => t.sectionId === sectionId).map((t) => t.id),
       );
+      await Promise.all([...deletedTaskIds].map((id) => cancelAgentRunsForTask(teamId, id)));
       const result = await deleteProjectSection(teamId, activeProjectId, sectionId);
       if (result.ok) {
         setSectionsInView((prev) => prev.filter((s) => s.id !== sectionId));
@@ -192,6 +194,7 @@ export function useTasksShellDetailHandlers({
   const handleDeleteTaskById = useCallback(
     async (taskId: number) => {
       if (!teamId) return;
+      await cancelAgentRunsForTask(teamId, taskId);
       const result = await deleteTask(teamId, taskId);
       if (result.ok) {
         removeTaskFromView(taskId);

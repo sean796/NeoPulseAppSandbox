@@ -13,7 +13,12 @@ import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-ge
 const SCOPE_STORAGE_KEY = "neo-pulse-agent-run-optimizer-scope";
 
 function isStoredGeneratorSection(value: unknown): value is BlogGeneratorSectionId {
-  return value === "opt" || value === "bulk-csv" || value === "bulk-prompt";
+  return (
+    value === "opt" ||
+    value === "bulk-csv" ||
+    value === "bulk-prompt" ||
+    value === "creator-studio"
+  );
 }
 
 export type AgentRunOptimizerScope = {
@@ -67,9 +72,12 @@ export function readStoredScope(): AgentRunOptimizerScope | null {
         generatorSection:
           parsed.generatorSection === "report"
             ? "opt"
-            : isStoredGeneratorSection(parsed.generatorSection)
-              ? parsed.generatorSection
-              : "opt",
+            : parsed.generatorSection === "bulk-prompt" ||
+                parsed.generatorSection === "bulk-csv"
+              ? "creator-studio"
+              : isStoredGeneratorSection(parsed.generatorSection)
+                ? parsed.generatorSection
+                : "opt",
       };
     }
   } catch {

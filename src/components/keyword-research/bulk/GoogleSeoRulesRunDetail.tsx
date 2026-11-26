@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import {
+  buildGoogleSeoOverviewText,
   buildGoogleSeoRulesDownloadText,
-  fetchGoogleSeoLivePrompt,
+  fetchGoogleSeoArchive,
 } from "@/lib/google-seo-updates/google-seo-live-prompt";
 import { notify } from "@/lib/app-notifications";
 import { NOTIFY_CSV_DOWNLOADED } from "@/lib/notify-messages";
 import { Button } from "@/ui";
 
-function downloadGoogleSeoRulesTxt(livePrompt: string) {
-  const content = buildGoogleSeoRulesDownloadText(livePrompt);
+function downloadGoogleSeoRulesTxt(overview: string) {
+  const content = buildGoogleSeoRulesDownloadText(overview);
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -24,34 +25,19 @@ function downloadGoogleSeoRulesTxt(livePrompt: string) {
 
 /** Standing Google SEO rules (always visible under Humanizer). */
 export function GoogleSeoRulesRunDetail() {
-  const [livePrompt, setLivePrompt] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [overview, setOverview] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    void fetchGoogleSeoLivePrompt()
-      .then((payload) => {
-        if (!cancelled) {
-          setLivePrompt(payload.livePrompt);
-          setLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLivePrompt("");
-          setLoaded(true);
-        }
-      });
+    void fetchGoogleSeoArchive().then((state) => {
+      if (!cancelled) setOverview(buildGoogleSeoOverviewText(state.entries));
+    });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const label = !loaded
-    ? "Google SEO Rules"
-    : livePrompt.trim()
-      ? "Google SEO Rules"
-      : "No Google SEO rules yet.";
+  const label = "Google SEO Rules";
 
   return (
     <div className="flex h-8 items-center gap-2 px-2.5 sm:px-3">
@@ -64,7 +50,7 @@ export function GoogleSeoRulesRunDetail() {
           type="button"
           title="Download google-seo-rules.txt"
           aria-label="Download Google SEO rules"
-          onClick={() => downloadGoogleSeoRulesTxt(livePrompt)}
+          onClick={() => downloadGoogleSeoRulesTxt(overview)}
         ></Button>
       </div>
     </div>

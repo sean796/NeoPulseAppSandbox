@@ -49,6 +49,16 @@ describe("headingTitleToHarnessAnchorId", () => {
       "safety-first-key-tips",
     );
   });
+
+  it("cuts long titles at the last hyphen inside 96 characters", () => {
+    const long =
+      "A Whole Home Motorized Shade Upgrade Without Installation Surprises For Edmonton Homes And Surrounding Communities";
+    const id = headingTitleToHarnessAnchorId(long);
+    expect(id.length).toBeLessThanOrEqual(96);
+    expect(id).not.toMatch(/surpri$/);
+    expect(id.endsWith("-")).toBe(false);
+    expect(id).toContain("upgrade");
+  });
 });
 
 describe("buildHarnessSectionAnchorMap", () => {

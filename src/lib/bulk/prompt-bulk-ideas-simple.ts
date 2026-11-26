@@ -1,12 +1,15 @@
+import { BLOG_TABLE_USAGE_MARKER } from "@/lib/blog-table-usage/blog-table-usage-marker";
 import type { CSVRow } from "@/lib/bulk-auto-generate";
 import { GEMINI_FLASH_MODEL } from "@/lib/global-agent-models";
 import type { BulkSitemapScopeTag } from "@/lib/bulk/bulk-sitemap-mode";
+import type { BlogIdeasNonCannibalIdea } from "@/lib/bulk/blog-ideas-non-cannibal-api";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import type { PromptBulkKwConnectedSiteContext } from "@/lib/bulk/prompt-bulk-kw-research-agent";
 import { appendUniversalContentRulesToSystemPrompt } from "@/lib/content-word-blocklist";
 import { GLOBAL_BLOCKED_TOPIC_PROMPT_BLOCK } from "@/lib/content-topic-blocklist";
 import { BENCHMARK_SITE_INVENTORY_CANNIBALIZATION } from "@/lib/vertical-benchmark/vertical-benchmark-inventory-cannibal";
+import { forceAllTitleCase } from "@/lib/prompt-builders/title-rules";
 import { logger } from "@/lib/logger";
 
 const PROMPT_IDEAS_GSC_IN_USER = 500;
@@ -23,8 +26,9 @@ const INVENTORY_EXCLUSION = `SITE_INVENTORY_JSON (mandatory read before any idea
 - Prefer net-new gaps that fit the user topic and do not compete with any published URL.
 - Output the full requested count in one response. Every row must be distinct from inventory and from every other row in your batch.`;
 
-function buildPromptBulkIdeasSystemPrompt(): string {
+export function buildPromptBulkIdeasSystemPrompt(): string {
   const base = `You draft blog post ideas for human approval. No SERP fetch. Output keyword, title, meta_description, and slug per idea in one pass.
+${BLOG_TABLE_USAGE_MARKER}
 
 Rules:
 - Return exactly the requested count.
@@ -32,10 +36,14 @@ Rules:
 - title: complete headline, Title Case, readable and specific.
 - meta_description: one sentence, 120–155 characters, contains the keyword, no brand name, no quotes.
 - slug: lowercase URL slug for the title, words joined by hyphens, 3–6 words, ascii letters/digits/hyphens only, contains the keyword words, no stop words like "the", "a", "and", no dates, no brand name.
+- search_intent: one of "informational", "commercial", "comparison", or "local" matching the primary search intent for the query.
+- primary_entities: 2–4 concrete topical entities (materials, methods, standards, or sub-concepts — never the brand name) that establish semantic completeness for AI search engines (AEO/GEO).
+- Topic cluster cohesion: when count > 1, structure the batch as complementary non-cannibalizing spokes (distinct intents/angles) that naturally cross-link without overlapping target keywords.
 - When a topic is given, every idea must fit that topic without re-covering inventory topics.
 - When a slot already has a keyword, keep that keyword and write a title for it.
 - When CONNECTED_SITE is present, SITE_INVENTORY_JSON in the user message is mandatory input. Read the entire object before writing ideas.
-- GSC_TOP_500 in the user message is optional context; inventory exclusion always wins over GSC.
+- GSC_TOP_500 in the user message is optional secondary context; inventory exclusion and PROMPTWATCH_OPPORTUNITIES always win over GSC.
+- When PROMPTWATCH_OPPORTUNITIES is present in the user message, prioritize net-new ideas that directly answer those tracked AI prompts — starting with negative/neutral sentiment prompts (< 65) to lift PromptWatch sentiment score through transparent, objective buyer guidance (cost drivers, honest tradeoffs, warranty/service clarity), followed by zero/low visibility and low content-coverage prompts.
 - Read CONNECTED_SITE for context only. NEVER use, mention, or include the business name, company name, or brand name in any blog title or keyword. Blog titles must be strictly editorial, educational, topical, or informational for general readers searching Google (e.g. 'How to Choose the Right Living Room Window Blinds', NOT 'Transform Your Home with [Brand]'). Never write self-promotional brand headlines or reviews of the business.
 - Do not explain your work. Do not use chain-of-thought. The assistant message must be the JSON object only.
 
@@ -48,7 +56,7 @@ ${POSTS_SCOPE_IDEAS_HINT}
 ${GLOBAL_BLOCKED_TOPIC_PROMPT_BLOCK}
 
 JSON contract (mandatory, last): output one object only. Double-quoted keys. No markdown fences. No extra keys. Exact shape:
-{"ideas":[{"keyword":"...","title":"...","meta_description":"...","slug":"..."}]}`;
+{"ideas":[{"keyword":"...","title":"...","meta_description":"...","slug":"...","search_intent":"informational","primary_entities":["...","..."]}]}`;
 
   return appendUniversalContentRulesToSystemPrompt(base);
 }
@@ -79,12 +87,29 @@ export function buildPromptBulkIdeasResponseFormat(count: number): {
             items: {
               type: "object",
               additionalProperties: false,
-              required: ["keyword", "title", "meta_description", "slug"],
+              required: [
+                "keyword",
+                "title",
+                "meta_description",
+                "slug",
+                "search_intent",
+                "primary_entities",
+              ],
               properties: {
                 keyword: { type: "string", minLength: 1 },
                 title: { type: "string", minLength: 1 },
                 meta_description: { type: "string", minLength: 1 },
                 slug: { type: "string", minLength: 1 },
+                search_intent: {
+                  type: "string",
+                  enum: ["informational", "commercial", "comparison", "local"],
+                },
+                primary_entities: {
+                  type: "array",
+                  minItems: 2,
+                  maxItems: 4,
+                  items: { type: "string", minLength: 1 },
+                },
               },
             },
           },
@@ -100,11 +125,52 @@ type IdeasPayload = {
     title?: unknown;
     meta_description?: unknown;
     slug?: unknown;
+    search_intent?: unknown;
+    primary_entities?: unknown;
   }>;
 };
 
 function cleanField(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+}
+
+/** Map Neo MCP non-cannibal ideas onto CSV rows. Notes become Modifier. */
+export function mapNonCannibalIdeasToRows(args: {
+  ideas: BlogIdeasNonCannibalIdea[];
+  slotKeywords?: string[];
+  slotModifiers?: string[];
+  brandName?: string;
+}): CSVRow[] {
+  const rows: CSVRow[] = [];
+  for (let i = 0; i < args.ideas.length; i++) {
+    const item = args.ideas[i]!;
+    const slotKw = args.slotKeywords?.[i]?.trim() || "";
+    let keyword = slotKw || cleanField(item.keyword);
+    let title = forceAllTitleCase(cleanField(item.title));
+    if (args.brandName) {
+      title = forceAllTitleCase(stripBrandFromBlogTitle(title, args.brandName));
+      keyword = stripBrandFromBlogTitle(keyword, args.brandName);
+    }
+    const meta_description = cleanField(item.meta_description);
+    const target_slug = cleanField(item.slug);
+    const notes = cleanField(item.notes);
+    if (!keyword || !title || !meta_description || !target_slug || !notes) {
+      throw new Error(
+        `Ideas row ${i + 1} is missing keyword, title, meta_description, slug, or notes.`,
+      );
+    }
+    const existingMod = args.slotModifiers?.[i]?.trim() || "";
+    const modifier = existingMod ? `${existingMod}. ${notes}` : notes;
+    rows.push({
+      keyword,
+      title,
+      keyword_focus: keyword,
+      meta_description,
+      target_slug,
+      modifier,
+    });
+  }
+  return rows;
 }
 
 function payloadFromResponse(
@@ -132,6 +198,19 @@ function payloadFromResponse(
   }
 }
 
+export type PromptWatchIdeaOpportunity = {
+  prompt: string;
+  type?: string;
+  intent?: string | null;
+  sentiment?: number | null;
+  sentimentLabel?: string | null;
+  visibility?: number | null;
+  coverage?: number | null;
+  volume?: number | null;
+  priorityReason?: string;
+  missingTopics?: string[];
+};
+
 export function buildPromptBulkIdeasUserPayload(args: {
   count: number;
   topicLine: string;
@@ -140,6 +219,7 @@ export function buildPromptBulkIdeasUserPayload(args: {
   siteInventoryJson?: string;
   gscKeywords?: string[];
   contentScope?: BulkSitemapScopeTag[];
+  promptWatchPrompts?: PromptWatchIdeaOpportunity[];
 }): string {
   const userPayload: Record<string, unknown> = {
     count: args.count,
@@ -157,6 +237,9 @@ export function buildPromptBulkIdeasUserPayload(args: {
   }
   if (args.gscKeywords?.length) {
     userPayload.GSC_TOP_500 = args.gscKeywords.slice(0, PROMPT_IDEAS_GSC_IN_USER);
+  }
+  if (args.promptWatchPrompts?.length) {
+    userPayload.PROMPTWATCH_OPPORTUNITIES = args.promptWatchPrompts.slice(0, 30);
   }
   return JSON.stringify(userPayload);
 }
@@ -256,7 +339,17 @@ export async function generateSimplePromptIdeas(args: {
       throw new Error(`Ideas row ${i + 1} is missing keyword, title, meta_description, or slug.`);
     }
     const row: CSVRow = { keyword, title, keyword_focus: keyword, meta_description, target_slug };
-    const mod = slots[i]?.modifier;
+    const intent = cleanField(item.search_intent);
+    const entities = Array.isArray(item.primary_entities)
+      ? item.primary_entities.map((e) => cleanField(e)).filter(Boolean)
+      : [];
+    const aiseoNotes = [
+      intent ? `Search intent: ${intent}` : "",
+      entities.length > 0 ? `Key entities: ${entities.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(". ");
+    const mod = [slots[i]?.modifier?.trim(), aiseoNotes].filter(Boolean).join(". ");
     if (mod) row.modifier = mod;
     rows.push(row);
   }

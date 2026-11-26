@@ -1,5 +1,15 @@
-import { ensureHarnessListItemBoldLabels } from "@/lib/overview/overview-bullet-bold-labels";
+import { z } from "zod";
+import { fixDuplicateBoldColons } from "@/lib/overview/overview-bullet-bold-labels";
+import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
+import { deduplicateInternalLinksInHtml } from "@/lib/content-generation/sanitizer/link-rules-dedupe";
+import {
+  DANGLING_SENTENCE_END_RE,
+  isCellTextBlankOrPunctuationOnly,
+} from "@/lib/content-generation/table-cell-fill";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
+import { parseModelJson } from "@/lib/model-json";
+import { getBlogModel } from "@/lib/optimization-settings-storage";
+import { logger } from "@/lib/logger";
 
 const BOLD_MARKDOWN_RE = /\*\*[^*]+\*\*/;
 const MARKDOWN_H2_LINE_RE = /(?:^|\n)##\s+/m;
@@ -9,6 +19,88 @@ export type HarnessHtmlMarkdownLeakKind =
   | "asterisk_bold"
   | "markdown_h2_line"
   | "paragraph_markdown_bullet";
+
+export type HarnessHtmlContentDefect = {
+  kind:
+    | "empty_or_punctuation_cell"
+    | "ragged_table"
+    | "dangling_sentence"
+    | "incomplete_recommendation"
+    | "empty_label_bullet"
+    | "invalid_json_ld"
+    | "broken_nap_link"
+    | "generic_single_word_anchor"
+    | "template_or_code_leak"
+    | "raw_markdown_leak"
+    | "empty_block";
+  snippet: string;
+};
+
+const GENERIC_SINGLE_WORD_ANCHOR_RE =
+  /<a\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>\s*(window|windows|service|services|repair|repairs|cellular|shade|shades|blind|blinds|product|products|option|options|page|post|link|click|here|more)\s*<\/a>/gi;
+
+const TEMPLATE_OR_CODE_LEAK_RE =
+  /\[\[(?:LINK|EXTERNAL|SCROLL):[^\]]*\]\]|\{\{[^}]+\}\}|HARNESSPH\d+END|\[(?:CITY|STATE|BRAND|INSERT[^\]]*)\]|\[object Object\]/i;
+const RAW_PIPE_TABLE_ROW_RE = /(?:^|\n)\s*\|[^|\n]+\|[^|\n]+\|\s*(?:\n|$)/;
+const BROKEN_NAP_STRAY_CHAR_RE = /data-nap-link="1"[^>]*>[\s\S]*?<\/a>[A-Z]\b/i;
+const DUPLICATE_NAP_LINK_RE = /data-nap-link="1"[^>]*>[\s\S]*?<\/a>\s*#?\s*<a\b[^>]*data-nap-link="1"/i;
+
+function isLabelOnlyBullet(liInnerHtml: string): boolean {
+  const withoutLeadingBold = liInnerHtml
+    .trim()
+    .replace(/^<(strong|b)\b[^>]*>[\s\S]*?<\/\1>\s*:?\s*/i, "");
+  if (withoutLeadingBold === liInnerHtml.trim()) return false;
+  return isCellTextBlankOrPunctuationOnly(withoutLeadingBold);
+}
+
+/** Validate every JSON-LD <script> block; rebuild broken FAQPage JSON-LD from the rendered FAQ table or strip invalid JSON. */
+export function repairInvalidFaqJsonLd(html: string): string {
+  const src = html ?? "";
+  if (!src.includes("application/ld+json")) return src;
+  return src.replace(
+    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+    (full, body: string) => {
+      try {
+        const parsed = JSON.parse(body.trim());
+        if (parsed && typeof parsed === "object") {
+          if (parsed["@type"] === "FAQPage" && (!Array.isArray(parsed.mainEntity) || parsed.mainEntity.length === 0)) {
+            // Fall through to rebuild from rendered FAQ table below.
+          } else {
+            return full;
+          }
+        }
+      } catch {
+        // Invalid JSON — rebuild if FAQPage, else drop corrupted script.
+      }
+      if (!/FAQPage/i.test(body)) return "";
+      const faqMatch = src.match(/<div\b[^>]*class=["'][^"']*flo-faq[^"']*["'][^>]*>[\s\S]*?<\/div>/i);
+      const tableSource = faqMatch ? faqMatch[0] : src;
+      const rows = Array.from(
+        tableSource.matchAll(/<tr\b[^>]*>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi),
+      )
+        .map((m) => ({
+          question: plainHtmlText(m[1] ?? ""),
+          answer: plainHtmlText(m[2] ?? ""),
+        }))
+        .filter((e) => e.question.length > 0 && e.answer.length > 0);
+      if (rows.length === 0) return "";
+      const rebuilt = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: rows.map((r) => ({
+          "@type": "Question",
+          name: r.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: r.answer,
+          },
+        })),
+      };
+      const safeJson = JSON.stringify(rebuilt).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+      return `<script type="application/ld+json">${safeJson}</script>`;
+    },
+  );
+}
 
 export function detectHarnessHtmlMarkdownLeaks(html: string): HarnessHtmlMarkdownLeakKind[] {
   const src = html ?? "";
@@ -32,93 +124,572 @@ function repairMarkdownBoldInParagraphs(html: string): string {
   });
 }
 
+function plainHtmlText(html: string): string {
+  return html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+}
+
+function endsSentence(text: string): boolean {
+  return /[.!?]["']?\s*$/.test(text);
+}
+
+/** `window</a>s` → `windows</a>`. The extra letters belong inside the anchor. */
+export function repairSplitAnchorWords(html: string): string {
+  const src = html ?? "";
+  if (!src) return src;
+  return src.replace(
+    />([^<]*[A-Za-z])<\/a>([a-z]{1,6})(?![A-Za-z])/g,
+    (_full, inner: string, suffix: string) => `>${inner}${suffix}</a>`,
+  );
+}
+
+/**
+ * Pull trailing capitalized brand/product word(s) back into an anchor when they match the href slug.
+ * Example: `<a href=".../hunter-douglas/">Hunter</a> Douglas` -> `<a href=".../hunter-douglas/">Hunter Douglas</a>`.
+ */
+export function repairSplitBrandAnchors(html: string): string {
+  const src = html ?? "";
+  if (!src || !src.includes("<a")) return src;
+  return src.replace(
+    /(<a\b[^>]*href=["']([^"']+)["'][^>]*>)([^<]+)<\/a>(\s+[A-Z][A-Za-z0-9®™'-]+(?:\s+[A-Z][A-Za-z0-9®™'-]+)?)/g,
+    (full, openTag: string, href: string, anchorText: string, trailing: string) => {
+      if (/data-nap-link="1"/i.test(openTag)) return full;
+      const hrefLower = href.toLowerCase();
+      const trailingWords = trailing.trim().split(/\s+/);
+      let pullCount = 0;
+      for (const word of trailingWords) {
+        const clean = word.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (clean.length >= 3 && hrefLower.includes(clean)) {
+          pullCount += 1;
+        } else {
+          break;
+        }
+      }
+      if (pullCount === 0) return full;
+      const pulled = trailingWords.slice(0, pullCount).join(" ");
+      const rest = trailingWords.slice(pullCount).join(" ");
+      return `${openTag}${anchorText} ${pulled}</a>${rest ? ` ${rest}` : ""}`;
+    },
+  );
+}
+
+/** Strip unnecessary trailing periods on `<th>` headers and short 1-3 word non-sentence `<td>` label cells. */
+export function stripTrailingPeriodsOnShortTableLabels(html: string): string {
+  const src = html ?? "";
+  if (!src.includes("<th") && !src.includes("<td")) return src;
+  let out = src.replace(/<th(\b[^>]*)>([\s\S]*?)<\/th>/gi, (full, attrs: string, inner: string) => {
+    const plain = plainHtmlText(inner);
+    if (!plain || !plain.endsWith(".") || plain.endsWith("...")) return full;
+    if (plain.split(/\s+/).length > 6) return full;
+    return `<th${attrs}>${inner.replace(/\.\s*$/, "")}</th>`;
+  });
+  out = out.replace(/<td(\b[^>]*)>([\s\S]*?)<\/td>/gi, (full, attrs: string, inner: string) => {
+    const plain = plainHtmlText(inner);
+    if (!plain || plain.length <= 1 || !plain.endsWith(".") || plain.endsWith("...")) return full;
+    const words = plain.replace(/\.$/, "").trim().split(/\s+/).filter(Boolean);
+    if (words.length < 1 || words.length > 3) return full;
+    // Keep abbreviations (e.g. "Inc.", "St.", "vs.") or cells with internal punctuation.
+    if (/[!?]/.test(plain) || /\b(?:inc|ltd|corp|st|vs|etc|approx)\.?$/i.test(plain)) return full;
+    // Only strip when inner has no nested block elements and ends cleanly with a plain period.
+    if (!/[A-Za-z0-9)]\.\s*$/.test(inner)) return full;
+    return `<td${attrs}>${inner.replace(/\.\s*$/, "")}</td>`;
+  });
+  return out;
+}
+
+/** Remove empty inline, anchor, heading, and list tags left behind by link or claim stripping. */
+export function stripEmptyInlineAndHeadingTags(html: string): string {
+  let out = html ?? "";
+  if (!out.trim()) return out;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const before = out;
+    out = out.replace(/<(strong|b|em|i|span|a)\b[^>]*>(?:\s|&nbsp;)*<\/\1>/gi, "");
+    out = out.replace(/<(p|li|h[2-6])\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>/gi, "");
+    if (out === before) break;
+  }
+  return out;
+}
+
+/** Fix stray punctuation artifacts (double periods outside ellipses, spaces before punctuation, double colons). */
+export function fixStrayPunctuationArtifacts(html: string): string {
+  let out = html ?? "";
+  if (!out.trim()) return out;
+  // Operate only on text outside HTML tags and JSON-LD <script> blocks.
+  const scriptBlocks: string[] = [];
+  out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (m) => {
+    scriptBlocks.push(m);
+    return `__JSONLD_KEEP_${scriptBlocks.length - 1}__`;
+  });
+  out = out.replace(/(^|>)([^<]+)(?=<|$)/g, (_m, lead: string, text: string) => {
+    let t = text;
+    t = t.replace(/&#0*39;|&#x0*27;|&apos;/gi, "'");
+    t = t.replace(/(?<!\.)\.\.(?!\.)/g, ".");
+    t = t.replace(/,,+/g, ",");
+    t = t.replace(/::+/g, ":");
+    t = t.replace(/([A-Za-z0-9)])\s+([,.;:!?])(?=\s|$)/g, "$1$2");
+    t = t.replace(/[ \t]{2,}/g, " ");
+    return `${lead}${t}`;
+  });
+  for (let i = 0; i < scriptBlocks.length; i += 1) {
+    out = out.replace(`__JSONLD_KEEP_${i}__`, scriptBlocks[i]!);
+  }
+  return out;
+}
+
+/** Normalize spacing between block elements, unwrap `<p><script>...</script></p>`, and trim stray leading/trailing whitespace inside tags. */
+export function normalizeHarnessHtmlSpacing(html: string): string {
+  let out = html ?? "";
+  if (!out.trim()) return out;
+  out = out.replace(/<p\b[^>]*>\s*(<script\b[^>]*>[\s\S]*?<\/script>)\s*<\/p>/gi, "$1");
+  out = stripEmptyInlineAndHeadingTags(out);
+  out = out.replace(/<(p|li|td|th|h[1-6])(\b[^>]*)>[ \t]+/gi, "<$1$2>");
+  out = out.replace(/[ \t]+<\/(p|li|td|th|h[1-6])>/gi, "</$1>");
+  out = out.replace(/(?:<br\s*\/?>\s*){2,}/gi, "<br>");
+  out = out.replace(/(<\/(?:p|h[1-6]|ul|ol|table|blockquote|div)>)\s*\n?\s*(<(?:p|h[1-6]|ul|ol|table|blockquote|div)\b)/gi, "$1\n$2");
+  out = out.replace(/\n{3,}/g, "\n\n");
+  return out.trim();
+}
+
+/**
+ * Scan final HTML for real content defects that require meaningful LLM repair:
+ * - Empty or punctuation-only `<td>` / `<th>` cells (e.g. `<td>.</td>`, `<td>-</td>`)
+ * - Ragged HTML tables (0 data rows or `<td>` count mismatch vs `<thead>` `<th>` count)
+ * - Truncated/dangling sentences ending on articles/prepositions/conjunctions (e.g. `"starts with a."`)
+ * - Unresolved template/placeholder/code leaks (`[[LINK:...]]`, `{{...}}`, `[CITY]`, `HARNESSPH0END`, `[object Object]`)
+ * - Surviving raw markdown (`**bold**`, `## Heading`, raw pipe tables)
+ */
+export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentDefect[] {
+  const src = html ?? "";
+  if (!src.trim()) return [];
+  const defects: HarnessHtmlContentDefect[] = [];
+  const withoutScripts = src.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+
+  const cellRe = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = cellRe.exec(withoutScripts)) !== null) {
+    const inner = m[0].replace(/^<(?:td|th)\b[^>]*>/i, "").replace(/<\/(?:td|th)>$/i, "");
+    if (isCellTextBlankOrPunctuationOnly(inner)) {
+      defects.push({ kind: "empty_or_punctuation_cell", snippet: m[0] });
+    }
+  }
+
+  const tableRe = /<table\b[^>]*>[\s\S]*?<\/table>/gi;
+  while ((m = tableRe.exec(withoutScripts)) !== null) {
+    const tableHtml = m[0];
+    const thMatches = tableHtml.match(/<thead\b[^>]*>[\s\S]*?<\/thead>/i)?.[0]?.match(/<th\b/gi);
+    const headerCols = thMatches?.length ?? 0;
+    const bodyHtml = tableHtml.match(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/i)?.[0] ?? tableHtml;
+    const bodyRows = bodyHtml.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
+    const dataRows = bodyRows.filter((r) => /<td\b/i.test(r));
+    if (dataRows.length === 0) {
+      defects.push({ kind: "ragged_table", snippet: tableHtml.slice(0, 240) });
+    } else if (headerCols > 0) {
+      for (const row of dataRows) {
+        const tdCount = (row.match(/<td\b/gi) ?? []).length;
+        if (tdCount !== headerCols) {
+          defects.push({ kind: "ragged_table", snippet: row.slice(0, 240) });
+        }
+      }
+    }
+  }
+
+  const blockRe = /<(p|li|td)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  while ((m = blockRe.exec(withoutScripts)) !== null) {
+    const tag = m[1]!.toLowerCase();
+    const inner = m[2] ?? "";
+    const plain = plainHtmlText(inner);
+    if (!plain) continue;
+    if (tag === "li" && isLabelOnlyBullet(inner)) {
+      defects.push({ kind: "empty_label_bullet", snippet: m[0] });
+    }
+    if (DANGLING_SENTENCE_END_RE.test(plain)) {
+      defects.push({ kind: "dangling_sentence", snippet: m[0] });
+    } else if (tag === "p" && plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain)) {
+      defects.push({ kind: "dangling_sentence", snippet: m[0] });
+    }
+    if (TEMPLATE_OR_CODE_LEAK_RE.test(plain)) {
+      defects.push({ kind: "template_or_code_leak", snippet: m[0] });
+    }
+  }
+
+  const scriptRe = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  while ((m = scriptRe.exec(src)) !== null) {
+    try {
+      const parsed = JSON.parse((m[1] ?? "").trim());
+      if (parsed?.["@type"] === "FAQPage" && (!Array.isArray(parsed.mainEntity) || parsed.mainEntity.length === 0)) {
+        defects.push({ kind: "invalid_json_ld", snippet: m[0].slice(0, 200) });
+      }
+    } catch {
+      defects.push({ kind: "invalid_json_ld", snippet: m[0].slice(0, 200) });
+    }
+  }
+
+  const brokenNap = withoutScripts.match(BROKEN_NAP_STRAY_CHAR_RE) ?? withoutScripts.match(DUPLICATE_NAP_LINK_RE);
+  if (brokenNap) {
+    defects.push({ kind: "broken_nap_link", snippet: brokenNap[0].slice(0, 240) });
+  }
+
+  GENERIC_SINGLE_WORD_ANCHOR_RE.lastIndex = 0;
+  let anchorMatch: RegExpExecArray | null;
+  while ((anchorMatch = GENERIC_SINGLE_WORD_ANCHOR_RE.exec(withoutScripts)) !== null) {
+    if (/data-nap-link="1"/i.test(anchorMatch[0])) continue;
+    defects.push({ kind: "generic_single_word_anchor", snippet: anchorMatch[0].slice(0, 200) });
+  }
+
+  // Flag unfinished Recommendation blocks (<h3>Recommendation: ...</h3> followed by a stub <p> of < 12 words or no <p>).
+  const recRe = /<h3\b[^>]*>\s*Recommendation\b[\s\S]*?<\/h3>\s*(?:(<p\b[^>]*>[\s\S]*?<\/p>))?/gi;
+  while ((m = recRe.exec(withoutScripts)) !== null) {
+    const pHtml = m[1] ?? "";
+    const pWords = plainHtmlText(pHtml).split(/\s+/).filter(Boolean).length;
+    if (pWords < 12) {
+      defects.push({ kind: "incomplete_recommendation", snippet: m[0].slice(0, 260) });
+    }
+  }
+
+  if (
+    BOLD_MARKDOWN_RE.test(withoutScripts) ||
+    MARKDOWN_H2_LINE_RE.test(withoutScripts) ||
+    RAW_PIPE_TABLE_ROW_RE.test(withoutScripts)
+  ) {
+    defects.push({ kind: "raw_markdown_leak", snippet: withoutScripts.slice(0, 200) });
+  }
+
+  return defects;
+}
+
+/**
+ * A loose fragment after a block is either the rest of a cut-off paragraph or a repeat of one.
+ * Cut-off paragraphs get the missing tail appended. A repeat of a finished paragraph is the broken copy.
+ */
+export function removeOrphanDuplicateHtmlFragments(html: string): string {
+  const src = html ?? "";
+  if (!src.trim()) return src;
+  const re =
+    /(<\/(?:p|ul|ol|h[1-6]|table|div)>)\s*((?:(?!<(?:p|ul|ol|h[1-6]|table|div|li)\b)[\s\S])+?)(?=<(?:p|ul|ol|h[1-6]|table|div|li)\b)/gi;
+  let out = "";
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(src)) !== null) {
+    const close = match[1] ?? "";
+    const stray = match[2] ?? "";
+    const text = plainHtmlText(stray);
+    out += src.slice(last, match.index);
+    const paragraphOpen = out.toLowerCase().lastIndexOf("<p");
+    const paragraphPlain =
+      paragraphOpen >= 0 ? plainHtmlText(out.slice(paragraphOpen)) : "";
+    const cutOffParagraph = /^<\/p>$/i.test(close) && paragraphPlain && !endsSentence(paragraphPlain);
+    if (text.length >= 20 && cutOffParagraph) {
+      const body = stray.replace(/<\/p>\s*$/i, "").replace(/^\s+/, "");
+      const gap = body.startsWith("<") || /\s$/.test(out) ? " " : "";
+      out += `${gap}${body}</p>`;
+    } else if (text.length >= 40 && plainHtmlText(out).includes(text.slice(0, 80))) {
+      out += close;
+    } else {
+      out += match[0];
+    }
+    last = match.index + match[0].length;
+  }
+  out += src.slice(last);
+  return out;
+}
+
 export function repairHarnessHtmlMarkdownLeaks(html: string): string {
   const src = html ?? "";
   if (!src.trim()) return src;
-  let out = ensureHarnessListItemBoldLabels(src);
-  out = repairMarkdownBoldInParagraphs(out);
+  let out = repairMarkdownBoldInParagraphs(src);
   if (BOLD_MARKDOWN_RE.test(out)) {
     out = convertMarkdownBoldSpansInText(out);
   }
   return out;
 }
 
-function stripHtmlCodeFence(raw: string): string {
-  let s = raw.trim();
-  const fence = s.match(/^```(?:html)?\s*\n?([\s\S]*?)\n?```$/i);
-  if (fence) s = fence[1]!.trim();
-  return s;
+/** Stage A: Deterministic HTML proof & mechanical cleanup (no LLM call). */
+export function runDeterministicHarnessHtmlCleanup(html: string): string {
+  const initial = (html ?? "").trim();
+  if (!initial) return html ?? "";
+  let out = reviewBlogHtmlBeforeUpload(initial).html;
+  out = repairHarnessHtmlMarkdownLeaks(out);
+  out = removeOrphanDuplicateHtmlFragments(out);
+  out = repairSplitAnchorWords(out);
+  out = repairSplitBrandAnchors(out);
+  out = fixDuplicateBoldColons(out);
+  out = stripTrailingPeriodsOnShortTableLabels(out);
+  out = stripEmptyInlineAndHeadingTags(out);
+  out = fixStrayPunctuationArtifacts(out);
+  out = deduplicateInternalLinksInHtml(out);
+  out = repairInvalidFaqJsonLd(out);
+  out = normalizeHarnessHtmlSpacing(out);
+  return out;
 }
 
-const QC_SYSTEM_PROMPT = `Quality control — HTML format only.
-You receive harness blog HTML that still contains markdown leaks.
-Fix formatting only: convert **bold** to <strong>, markdown ## headings to <h2>/<h3>, and markdown - bullets in paragraphs to proper <ul><li> with <strong>Label</strong>: when labeled.
-Do not change wording, facts, link URLs, link anchor text, heading text, or section order.
-Return the full corrected HTML only. No preamble, no code fences.`;
+/**
+ * Stage C: Final deterministic safety net when defects still survive Stage B LLM repair.
+ * Guarantees we never ship empty/punctuation-only table rows, empty tables, template leaks, or broken dangling sentences.
+ */
+export function applyFinalHtmlDefectSafetyNet(html: string): string {
+  let out = html ?? "";
+  if (!out.trim()) return out;
 
-async function openRouterFormatFix(args: {
-  html: string;
-  leaks: HarnessHtmlMarkdownLeakKind[];
-  apiKey: string;
-  model?: string;
-  signal?: AbortSignal;
-}): Promise<string> {
-  const leakList = args.leaks.join(", ");
-  const { content } = await postOpenRouterAppChat({
-    apiKey: args.apiKey,
-    model: args.model,
-    messages: [
-      { role: "system", content: QC_SYSTEM_PROMPT },
-      {
-        role: "user",
-        content: `Markdown leaks detected: ${leakList}\n\nFix this HTML:\n\n${args.html}`,
-      },
-    ],
-    temperature: 0.1,
-    maxTokens: 16000,
-    signal: args.signal,
+  // 1. Strip unresolved template/placeholder/code leaks.
+  out = out.replace(/HARNESSPH\d+END/g, "");
+  out = out.replace(/\{\{[^}]+\}\}/g, "");
+  out = out.replace(/\[(?:CITY|STATE|BRAND|INSERT[^\]]*)\]/gi, "");
+  out = out.replace(/\[object Object\]/g, "");
+
+  // 2. Drop any <tr> whose <td> cells are all blank/punctuation-only, or any <table> left with 0 valid data rows.
+  out = out.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (tableHtml) => {
+    const cleanedTable = tableHtml.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi, (rowHtml) => {
+      if (!/<td\b/i.test(rowHtml)) return rowHtml;
+      const tdInners = Array.from(rowHtml.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)).map((m) => m[1] ?? "");
+      if (tdInners.length === 0) return "";
+      const allBlank = tdInners.every((inner) => isCellTextBlankOrPunctuationOnly(inner));
+      if (allBlank) return "";
+      const anyBlank = tdInners.some((inner) => isCellTextBlankOrPunctuationOnly(inner));
+      return anyBlank ? "" : rowHtml;
+    });
+    const remainingDataRows = (cleanedTable.match(/<tr\b[^>]*>[\s\S]*?<td\b[\s\S]*?<\/tr>/gi) ?? []).length;
+    return remainingDataRows === 0 ? "" : cleanedTable;
   });
-  const fixed = stripHtmlCodeFence(content);
-  if (!fixed.trim()) {
-    throw new Error("Harness HTML quality control: OpenRouter returned empty HTML");
+
+  // 3. Drop any unfixable label-only <li> (e.g. <li><strong>Best for winter:</strong></li>).
+  out = out.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (full, inner: string) =>
+    isLabelOnlyBullet(inner) ? "" : full,
+  );
+
+  // 4. Trim unfixable dangling or comma-ended trailing sentence from <p> blocks (preserve prior intact sentences).
+  out = out.replace(/<p(\b[^>]*)>([\s\S]*?)<\/p>/gi, (full, attrs: string, inner: string) => {
+    const plain = plainHtmlText(inner);
+    const isBroken =
+      !plain ||
+      DANGLING_SENTENCE_END_RE.test(plain) ||
+      (plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain));
+    if (!isBroken) return full;
+    const sentences = inner.split(/(?<=[.!?]["']?)\s+(?=[A-Z<])/);
+    if (sentences.length > 1) {
+      const kept = sentences.slice(0, -1).join(" ").trim();
+      const keptPlain = plainHtmlText(kept);
+      if (kept && !DANGLING_SENTENCE_END_RE.test(keptPlain) && !/[,;:\-]\s*$/.test(keptPlain)) {
+        return `<p${attrs}>${kept}</p>`;
+      }
+    }
+    return "";
+  });
+
+  // 5. Rebuild or strip any remaining invalid JSON-LD block.
+  out = repairInvalidFaqJsonLd(out);
+
+  return runDeterministicHarnessHtmlCleanup(out);
+}
+
+const HtmlRepairEditsSchema = z.object({
+  edits: z.array(
+    z.object({
+      brokenHtml: z.string().min(4),
+      fixedHtml: z.string().min(4),
+    }),
+  ),
+});
+
+const HTML_REPAIR_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["edits"],
+  properties: {
+    edits: {
+      type: "array",
+      maxItems: 20,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["brokenHtml", "fixedHtml"],
+        properties: {
+          brokenHtml: { type: "string" },
+          fixedHtml: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
+
+export type AuditInternalLinkTarget = {
+  url: string;
+  title?: string;
+};
+
+export type ExtractedInternalLinkForAudit = {
+  anchor: string;
+  href: string;
+  path: string;
+};
+
+function normalizeHost(rawUrl: string): string {
+  try {
+    return new URL(rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`).hostname
+      .replace(/^www\./i, "")
+      .toLowerCase();
+  } catch {
+    return "";
   }
-  return fixed;
+}
+
+/**
+ * Extract all internal `<a href="...">anchor</a>` pairs from article HTML for topical-relevance auditing.
+ * Skips NAP links (`data-nap-link="1"`), external fact sources (`data-fact-source="1"`), hashes, tel:, and mailto:.
+ */
+export function extractInternalLinksForAudit(
+  html: string,
+  siteUrl?: string,
+): ExtractedInternalLinkForAudit[] {
+  const src = (html ?? "").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  if (!src.includes("<a")) return [];
+  const targetHost = siteUrl ? normalizeHost(siteUrl) : "";
+  const results: ExtractedInternalLinkForAudit[] = [];
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const attrs = m[1] ?? "";
+    if (/data-nap-link="1"/i.test(attrs) || /data-fact-source="1"/i.test(attrs)) continue;
+    const hrefMatch = attrs.match(/\bhref=["']([^"']+)["']/i);
+    const href = (hrefMatch?.[1] ?? "").trim();
+    if (!href || href.startsWith("#") || /^(?:mailto|tel|javascript):/i.test(href)) continue;
+    const anchor = plainHtmlText(m[2] ?? "");
+    if (!anchor) continue;
+    if (href.startsWith("/")) {
+      results.push({ anchor, href, path: href });
+      continue;
+    }
+    try {
+      const parsed = new URL(href);
+      const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+      if (targetHost && host !== targetHost) continue;
+      results.push({ anchor, href, path: `${parsed.pathname}${parsed.search}` || "/" });
+    } catch {
+      // skip malformed href
+    }
+  }
+  return results;
 }
 
 export type RunHarnessHtmlQualityControlArgs = {
   html: string;
   apiKey?: string;
   model?: string;
+  siteId?: string | null;
+  /** Site origin (e.g. https://neodigital.ca) used to identify internal links for topical relevance auditing. */
+  siteUrl?: string;
+  /** Optional verified site URLs so the AISEO editor can repoint mismatched internal links to relevant destinations. */
+  validInternalLinks?: AuditInternalLinkTarget[];
+  /** Default true when apiKey is present: always run 1 full surgical HTML & editorial audit pass. */
+  alwaysRunEditorialAudit?: boolean;
   signal?: AbortSignal;
 };
 
 /**
- * Quality control: deterministic markdown leak repair, optional one OpenRouter format pass, then fail if leaks remain.
+ * 3-stage pre-upload & live-audit HTML Proof & Content Repair gate:
+ * - Stage A: deterministic mechanical proof (split brands, dedupe links, bold colons, short table labels, empty tags, spacing, &#39;).
+ * - Stage B: unconditional 1-pass Full HTML & Editorial Proofreader Audit (when apiKey is present), plus 1 retry pass if structural defects remain.
+ * - Stage C: final deterministic safety net so no unfixable empty cell, ragged table, template leak, or dangling sentence ships.
+ * Never rejects the article.
  */
 export async function runHarnessHtmlQualityControl(
   args: RunHarnessHtmlQualityControlArgs,
 ): Promise<string> {
   const initial = (args.html ?? "").trim();
-  if (!initial) {
-    throw new Error("Harness HTML quality control: empty HTML");
+  if (!initial) return args.html ?? "";
+
+  let out = runDeterministicHarnessHtmlCleanup(initial);
+  let defects = scanHarnessHtmlContentDefects(out);
+  const runFullAudit = Boolean(args.apiKey?.trim()) && args.alwaysRunEditorialAudit !== false;
+  if (defects.length === 0 && !runFullAudit) {
+    return out;
   }
 
-  let html = repairHarnessHtmlMarkdownLeaks(initial);
-  let leaks = detectHarnessHtmlMarkdownLeaks(html);
-  if (leaks.length === 0) return html;
-
-  const key = args.apiKey?.trim();
-  if (key) {
-    html = repairHarnessHtmlMarkdownLeaks(
-      await openRouterFormatFix({ html, leaks, apiKey: key, model: args.model, signal: args.signal }),
-    );
-    leaks = detectHarnessHtmlMarkdownLeaks(html);
+  if (args.apiKey?.trim()) {
+    for (let pass = 1; pass <= 2; pass += 1) {
+      if (pass === 2 && defects.length === 0) break;
+      try {
+        const defectList =
+          defects.length > 0
+            ? defects
+                .slice(0, 10)
+                .map((d, i) => `${i + 1}. [${d.kind}] ${d.snippet}`)
+                .join("\n")
+            : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, unfinished real-world examples or recommendations, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
+        const internalLinks = extractInternalLinksForAudit(out, args.siteUrl);
+        const internalLinkList =
+          internalLinks.length > 0
+            ? internalLinks
+                .slice(0, 35)
+                .map((l, i) => `${i + 1}. "${l.anchor}" -> ${l.path} (${l.href})`)
+                .join("\n")
+            : "(None found)";
+        const validTargetPool = (args.validInternalLinks ?? [])
+          .filter((t) => t?.url?.trim())
+          .slice(0, 60)
+          .map((t) => {
+            const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
+            return `- ${t.url.trim()}${label}`;
+          })
+          .join("\n");
+        const { content } = await postOpenRouterAppChat({
+          apiKey: args.apiKey.trim(),
+          model: args.model?.trim() || getBlogModel(args.siteId ?? undefined),
+          siteId: args.siteId ?? undefined,
+          temperature: 0.2,
+          maxTokens: 4096,
+          signal: args.signal,
+          system: [
+            "You are a senior AISEO/GEO and HTML editor auditing and fixing a finished WordPress article to publication-ready quality.",
+            "Audit the ENTIRE article HTML (plus any pre-flagged items and the full internal links list) and surgically fix EVERY real AISEO/GEO or HTML defect:",
+            "(1) Incomplete/stub sentences or unfinished real-world examples/recommendations (e.g. '<p>Brand recommends.</p>', truncated thoughts, comma-ended paragraphs — complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article);",
+            "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive keyword stuffing or consecutive-section repetition that adds no new information, and hollow 'we see/we recommend' filler without concrete diagnostic reasoning;",
+            "(3) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page (e.g. 'structured data implementation' -> '/blog/website-analytics-explained/', 'SEO content' -> '/blog/free-seo-audit/', 'Yoast SEO' -> '/blog/wordpress-features/', 'SEO analytics reports' -> '/blog/seo-cost/', 'user engagement' -> '/blog/website-audit-fix-errors/'), EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a href=\"...\">anchor text</a> back to plain text 'anchor text'. Never keep forced or off-topic internal links just to hit a link count. Also fix split brand/product anchors ('<a>Hunter</a> Douglas' -> '<a>Hunter Douglas</a>'), generic single-word anchors ('<a>window</a>', '<a>repair</a>' -> descriptive 2-4 word phrase matching the href), broken/duplicated NAP links, or stray characters after </a>;",
+            "(4) HTML & structural defects: empty or punctuation-only <td> cells ('<td>.</td>'), ragged tables, redundant summary <table> blocks placed immediately above <h3> subsections that repeat the exact same points (drop the redundant summary table and keep the detailed <h3> sections), empty label bullets ('<li><strong>Label:</strong></li>'), invalid JSON-LD, exposed AI editorial guardrails ('statements are limited to...', 'left out'), or raw markdown/template leaks;",
+            "(5) Unlinked self-references & citation accuracy: reword any plain-text self-reference like 'Checking our guide on...' or 'review our price list...' when there is no <a> tag on it, link any plain-text source under Research & Fact-Checking if that exact source URL was already linked earlier in the article (never invent a new URL), ensure Research & Fact-Checking prose matches the actual linked sources below it, and ensure H2 id attributes align with their heading text.",
+            "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs, prices, specs, or facts not supported by the article or the verified URL list. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
+          ].join(" "),
+          user: [
+            `PRE-FLAGGED DEFECTS (Pass ${pass}/2):\n${defectList}`,
+            `INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE (anchor -> destination):\n${internalLinkList}`,
+            validTargetPool
+              ? `VERIFIED SITE URLS AVAILABLE FOR REPOINTING (use ONLY these if repointing a mismatched internal link; otherwise unwrap the off-topic <a> to plain text):\n${validTargetPool}`
+              : "",
+            `ARTICLE HTML:\n${out.slice(0, 24000)}`,
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+          responseFormat: {
+            type: "json_schema",
+            json_schema: {
+              name: "harness_html_defect_repairs",
+              strict: false,
+              schema: HTML_REPAIR_JSON_SCHEMA,
+            },
+          },
+        });
+        const parsed = parseModelJson(content, HtmlRepairEditsSchema, "harness html defect repairs");
+        let appliedAny = false;
+        for (const edit of parsed.edits) {
+          const broken = edit.brokenHtml.trim();
+          const fixed = edit.fixedHtml.trim();
+          if (!broken || !fixed || broken === fixed) continue;
+          if (!out.includes(broken)) continue;
+          out = out.replace(broken, fixed);
+          appliedAny = true;
+        }
+        out = runDeterministicHarnessHtmlCleanup(out);
+        defects = scanHarnessHtmlContentDefects(out);
+        if (!appliedAny || defects.length === 0) break;
+      } catch (err) {
+        if (args.signal?.aborted) throw err;
+        logger.warn(`[Harness HTML QC] Full audit pass ${pass} skipped (non-fatal):`, err);
+        break;
+      }
+    }
   }
 
-  if (leaks.length > 0) {
-    throw new Error(
-      `Harness HTML quality control failed: markdown leaks remain (${leaks.join(", ")}). Fix list labels to use <strong>Label</strong>: not **Label**:.`,
-    );
+  if (defects.length > 0) {
+    out = applyFinalHtmlDefectSafetyNet(out);
   }
-  return html;
+
+  return out;
 }

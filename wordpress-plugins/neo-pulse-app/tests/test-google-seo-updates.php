@@ -163,10 +163,9 @@ $injected = Neo_Pulse_App_Google_Seo_Updates_Inject::maybe_inject(
 		),
 	)
 );
-// Without a stored livePrompt in this temp data dir, inject should leave messages alone.
 check(
-	'inject skips when livePrompt empty',
-	strpos( (string) $injected[1]['content'], 'GOOGLE SEO RULES' ) === false
+	'inject adds google seo block before archive write',
+	strpos( (string) $injected[1]['content'], 'GOOGLE SEO RULES' ) !== false
 );
 
 Neo_Pulse_App_Skills_Library_Store::write_google_seo_archive(
@@ -189,6 +188,10 @@ check(
 	strpos( (string) $injected2[1]['content'], 'GOOGLE SEO RULES' ) !== false
 );
 check(
+	'inject uses stored livePrompt',
+	strpos( (string) $injected2[1]['content'], 'Lead with the answer.' ) !== false
+);
+check(
 	'inject adds system obey line',
 	strpos( (string) $injected2[0]['content'], 'GOOGLE SEO RULES' ) !== false
 );
@@ -202,6 +205,45 @@ $no_bl = Neo_Pulse_App_Google_Seo_Updates_Inject::maybe_inject(
 check(
 	'inject adds google seo block when blacklist is absent',
 	strpos( (string) $no_bl[1]['content'], 'GOOGLE SEO RULES' ) !== false
+);
+
+$multimodal = array(
+	array( 'role' => 'system', 'content' => 'You generate images.' ),
+	array(
+		'role'    => 'user',
+		'content' => array(
+			array( 'type' => 'text', 'text' => 'Draw a featured image of roller shades.' ),
+		),
+	),
+);
+$mm_out = Neo_Pulse_App_Google_Seo_Updates_Inject::maybe_inject( $multimodal );
+check(
+	'inject leaves multimodal user content untouched',
+	is_array( $mm_out[1]['content'] ) && $mm_out[1]['content'] === $multimodal[1]['content']
+);
+check(
+	'inject does not rewrite multimodal system prompt',
+	$mm_out[0]['content'] === $multimodal[0]['content']
+);
+
+require_once dirname( __DIR__ ) . '/includes/openrouter/class-openrouter-chat-completion-route.php';
+check(
+	'route treats modalities image as image generation',
+	Neo_Pulse_App_Openrouter_Chat_Completion_Route::is_image_generation_request(
+		array( 'modalities' => array( 'text', 'image' ) )
+	)
+);
+check(
+	'route treats image_config as image generation',
+	Neo_Pulse_App_Openrouter_Chat_Completion_Route::is_image_generation_request(
+		array( 'image_config' => array( 'aspect_ratio' => '16:9' ) )
+	)
+);
+check(
+	'route does not treat plain chat as image generation',
+	! Neo_Pulse_App_Openrouter_Chat_Completion_Route::is_image_generation_request(
+		array( 'model' => 'google/gemini-4-neon' )
+	)
 );
 
 if ( count( $failures ) > 0 ) {

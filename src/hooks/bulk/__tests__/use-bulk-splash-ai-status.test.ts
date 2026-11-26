@@ -3,8 +3,10 @@ import {
   defaultSplashStatusForStep,
   FACT_CHECKER_SPLASH_STATUS,
   FACT_CHECKING_SPLASH_STATUS,
+  NAP_AUDIT_SPLASH_STATUS,
   isFactCheckerSplashStep,
   isFactCheckingSplashStep,
+  isNapAuditSplashStep,
 } from "../use-bulk-splash-ai-status";
 
 describe("defaultSplashStatusForStep", () => {
@@ -23,10 +25,39 @@ describe("defaultSplashStatusForStep", () => {
   });
 
   it("keeps the Fact checker label and factchecker graphic exact", () => {
-    expect(isFactCheckerSplashStep("Fact checker")).toBe(true);
-    expect(defaultSplashStatusForStep("Fact checker")).toEqual(FACT_CHECKER_SPLASH_STATUS);
-    expect(defaultSplashStatusForStep("Fact checker").status).toBe("Fact checker");
-    expect(defaultSplashStatusForStep("Fact checker").visual).toBe("factchecker");
+    expect(isFactCheckerSplashStep("Facts, originality, and authority checker")).toBe(true);
+    expect(defaultSplashStatusForStep("Facts, originality, and authority checker")).toEqual(
+      FACT_CHECKER_SPLASH_STATUS,
+    );
+    expect(defaultSplashStatusForStep("Facts, originality, and authority checker").status).toBe(
+      "Facts, originality, and authority checker",
+    );
+    expect(defaultSplashStatusForStep("Facts, originality, and authority checker").visual).toBe(
+      "factchecker",
+    );
+  });
+
+  it("maps Reviewing content to the same Fact checker graphic", () => {
+    const step = "Facts, originality, and authority checker: Reviewing content";
+    expect(isFactCheckerSplashStep(step)).toBe(true);
+    expect(defaultSplashStatusForStep(step)).toEqual({
+      status: "Reviewing content",
+      visual: "factchecker",
+    });
+  });
+
+  it("keeps the NAP audit label and napaudit graphic exact", () => {
+    expect(isNapAuditSplashStep("NAP audit")).toBe(true);
+    expect(defaultSplashStatusForStep("NAP audit")).toEqual(NAP_AUDIT_SPLASH_STATUS);
+    expect(defaultSplashStatusForStep("NAP audit").status).toBe("NAP audit");
+    expect(defaultSplashStatusForStep("NAP audit").visual).toBe("napaudit");
+  });
+
+  it("maps Reviewing HTML to the publish splash", () => {
+    expect(defaultSplashStatusForStep("Reviewing HTML")).toEqual({
+      status: "Reviewing HTML",
+      visual: "publish",
+    });
   });
 
   it("does not treat content checklist or CSV steps as blog idea curation", () => {

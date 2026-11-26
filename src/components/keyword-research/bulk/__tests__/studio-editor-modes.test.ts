@@ -7,36 +7,37 @@ import {
 } from "../studio-editor-modes";
 
 describe("studio-editor-modes", () => {
-  it("lists Import Studio under Blog Ideas and has no CSV Studio entry", () => {
+  it("lists Creator Studio only in the header mode options", () => {
     const ids = STUDIO_EDITOR_MODE_OPTIONS.map((o) => o.id);
-    expect(ids).toEqual([
-      "prompt",
-      "blog-import",
-      "vertical-benchmarks",
-      "press-release",
-    ]);
-    expect(STUDIO_EDITOR_MODE_OPTIONS.find((o) => o.id === "blog-import")?.label).toBe(
-      "Import Studio",
+    expect(ids).toEqual(["creator"]);
+    expect(STUDIO_EDITOR_MODE_OPTIONS.find((o) => o.id === "creator")?.label).toBe(
+      "Creator Studio",
     );
     expect(ids.includes("csv" as never)).toBe(false);
+    expect(ids.includes("prompt" as never)).toBe(false);
+    expect(ids.includes("blog-import" as never)).toBe(false);
+    expect(ids.includes("vertical-benchmarks" as never)).toBe(false);
+    expect(ids.includes("press-release" as never)).toBe(false);
     for (const id of ids) {
       expect(isStudioEditorModeId(id)).toBe(true);
     }
+    expect(isStudioEditorModeId("press-release")).toBe(true);
     expect(isStudioEditorModeId("csv")).toBe(false);
-    expect(isStudioEditorModeId("research-citation")).toBe(false);
+    expect(isStudioEditorModeId("prompt")).toBe(false);
+    expect(isStudioEditorModeId("blog-import")).toBe(false);
+    expect(isStudioEditorModeId("vertical-benchmarks")).toBe(false);
   });
 
-  it("maps studio modes to BlogGeneratorSectionId", () => {
-    expect(blogGeneratorSectionForStudioMode("prompt")).toBe("bulk-prompt");
-    expect(blogGeneratorSectionForStudioMode("blog-import")).toBe("bulk-prompt");
-    expect(blogGeneratorSectionForStudioMode("vertical-benchmarks")).toBe("bulk-prompt");
-    expect(blogGeneratorSectionForStudioMode("press-release")).toBe("bulk-press-release");
+  it("maps studio modes to Creator Studio section", () => {
+    expect(blogGeneratorSectionForStudioMode("creator")).toBe("creator-studio");
+    expect(blogGeneratorSectionForStudioMode("press-release")).toBe("creator-studio");
   });
 
-  it("resolves initial studio editor mode from activeSection", () => {
+  it("resolves initial studio editor mode from storage and activeSection", () => {
     expect(readStoredStudioEditorMode("bulk-press-release")).toBe("press-release");
-    expect(readStoredStudioEditorMode("bulk-csv")).toBe("blog-import");
-    expect(readStoredStudioEditorMode("bulk-blog-import")).toBe("blog-import");
-    expect(readStoredStudioEditorMode("bulk-prompt")).toBe("prompt");
+    expect(readStoredStudioEditorMode("bulk-csv")).toBe("creator");
+    expect(readStoredStudioEditorMode("bulk-blog-import")).toBe("creator");
+    expect(readStoredStudioEditorMode("bulk-prompt")).toBe("creator");
+    expect(readStoredStudioEditorMode("creator-studio")).toBe("creator");
   });
 });

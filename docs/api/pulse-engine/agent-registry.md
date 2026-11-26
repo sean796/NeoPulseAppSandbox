@@ -1,5 +1,5 @@
 ---
-title: Pulse Agent Registry (49 Agents)
+title: Pulse Agent Registry (57 Agents)
 slug: pulse-engine/agent-registry
 section: Pulse Engine
 order: 30
@@ -66,3 +66,12 @@ Complete catalog of every registered agent in `PULSE_AGENT_REGISTRY` (`src/lib/a
 | `workflow.agentmail.intake-classifier` | `blog-generator` | `research` | AgentMail Inbound Blog Request Classifier | Classifies inbound AgentMail messages and attachments into blog creation requests, draft sources, and context briefs. | `src/lib/agentmail/agentmail-email-intake.ts` |
 | `workflow.drive.folder-disambiguator` | `reporting` | `research` | Google Drive Folder Disambiguation Agent | Selects the matching client and purpose Google Drive destination folder from multiple candidate folders. | `src/lib/google-drive/disambiguate-drive-folder.ts` |
 | `reporting.automation.email-intro` | `reporting` | `report` | Automation Email Intro & Meeting Notes Agent | Generates executive email intro copy, metric highlights, talking points, and client Q&A from completed automation deliverables. | `src/lib/automation-email-intro.ts` |
+| `content.posts.gap-check` | `blog-generator` | `blog` | Posts Content Gap Check | Counts next-month published and scheduled blog posts for one site, and when short of the site blog quota starts Blog Ideas (GSC) until WordPress upload finishes. | `skills/posts-content-gap-check/SKILL.md` |
+| `content.entities.gap-check` | `entity-sap` | `research` | Entities Content Gap Check | Counts next-month published and scheduled service-area pages for one site, and when short of the site SAP quota runs the locations grid, builds the entity CSV, and creates the missing pages. | `skills/entities-content-gap-check/SKILL.md` |
+| `content.internal-links.money-pages` | `aiseo` | `blog` | Money Page Internal Links | Loads GSC-ranked page-sitemap money pages, plans top-down AISEO links from those money pages to supporting blogs and related money pages, applies via Neo MCP, and emails sean@neodigital.ca a follow-up report. | `skills/money-page-internal-links/SKILL.md` |
+| `content.editorial.audit` | `reporting` | `research` | Editorial Content Audit | Reads every blog post and service-area page on one Integrations property, writes the errors into one Google Sheet, and emails sean@neodigital.ca. | `skills/editorial-content-audit/SKILL.md` |
+| `content.product.fact-check` | `reporting` | `research` | Fact Checker | Reads every blog post and service-area page on one Integrations property, grounds product and service claims with an OpenRouter web model, writes claim rows into one Google Sheet named fact-checker, and emails sean@neodigital.ca. | `skills/fact-checker/SKILL.md` |
+| `content.blog.cannibalization-audit` | `aiseo` | `research` | Cannibalization Audit | Asks that site's Neo MCP which published /blog/ posts should redirect and which one URL each group keeps, writes one Pulse Redirect sheet, and emails sean@neodigital.ca. Suggests only. | `skills/cannibalization-audit/SKILL.md` |
+| `seo.google.updates` | `system` | `research` | Google SEO Updates | Searches official Google Search Central sources every Monday and on Generate, appends one dated archive entry, and rewrites the standing livePrompt injected on content actions. Profile agnostic. | `skills/google-seo-updates/SKILL.md` |
+| `vertical.window-treatments.guide` | `aiseo` | `blog` | Window Treatments Vertical | Standing Hunter Douglas dealer rules for blinds clients. Injected on content runs for Window treatments clients plus Tailored Interiors and Interiors by Laura. Skills Library only. | `skills/window-treatments-vertical/SKILL.md` |
+| `content.blog.table-usage` | `aiseo` | `blog` | Blog Table Usage | Standing table rules for every blog post. Injected on content runs and blog idea generation. A table is used only when the article type needs a comparison. Skills Library only. | `skills/blog-table-usage/SKILL.md` |

@@ -3,6 +3,7 @@ import { callOpenRouterChatCompletion } from '@/lib/competitor-research/competit
 import { parseModelJson } from '@/lib/model-json';
 import { getResearchModel } from '@/lib/optimization-settings-storage';
 import type { CSVRow } from './bulk-csv-parser-rows';
+import { forceAllTitleCase } from '@/lib/prompt-builders/title-rules';
 
 export type { CSVRow, ImportedSectionRow, ModifierLinkRow } from './bulk-csv-parser-rows';
 export {
@@ -66,7 +67,7 @@ export async function parseCSV(
   const rows: CSVRow[] = parsed.rows
     .filter((r) => r.keyword.trim() && r.title.trim())
     .map((r) => {
-      const row: CSVRow = { keyword: r.keyword, title: r.title };
+      const row: CSVRow = { keyword: r.keyword, title: forceAllTitleCase(r.title) };
       if (r.entity != null) row.entity = r.entity;
       if (r.modifier != null) row.modifier = r.modifier;
       if (r.featuredImage != null) row.featuredImage = r.featuredImage;

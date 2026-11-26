@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import type { CSVRow } from './bulk-csv-parser-rows';
+import { forceAllTitleCase } from '@/lib/prompt-builders/title-rules';
 
 /**
  * Parse a list string (comma or newline-separated) into an array
@@ -51,20 +52,9 @@ function pickSitemapTypeFromRow(row: Record<string, unknown>): "post" | "entity"
   return undefined;
 }
 
+/** A bulk row is a post only when it has a keyword or a title. Blank sheet rows and stray cells are not posts. */
 function csvRowHasAnyField(row: CSVRow): boolean {
-  return Boolean(
-    row.keyword?.trim() ||
-      row.title?.trim() ||
-      row.entity?.trim() ||
-      row.meta_description?.trim() ||
-      row.modifier?.trim() ||
-      row.featuredImage?.trim() ||
-      row.wikipedia_url?.trim() ||
-      row.wikipedia_title?.trim() ||
-      row.target_slug?.trim() ||
-      row.publish_date_gmt?.trim() ||
-      row.sitemap_type,
-  );
+  return Boolean(row.keyword?.trim() || row.title?.trim());
 }
 
 function papaRecordToCsvRow(record: Record<string, unknown>): CSVRow | null {
@@ -75,7 +65,7 @@ function papaRecordToCsvRow(record: Record<string, unknown>): CSVRow | null {
     "focuskeyword",
     "focus_keyword",
   ]);
-  const title = pickStringFieldFromRow(record, ["title"]);
+  const title = forceAllTitleCase(pickStringFieldFromRow(record, ["title"]));
   const entity = pickStringFieldFromRow(record, ["entity", "location", "servicearea", "service_area"]);
   const meta_description = pickStringFieldFromRow(record, [
     "meta_description",

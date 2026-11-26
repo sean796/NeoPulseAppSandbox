@@ -17,7 +17,25 @@ export type HarnessSectionAnchorEntry = {
   isIllustrative?: boolean;
 };
 
-const MAX_ANCHOR_LEN = 64;
+const MAX_ANCHOR_LEN = 96;
+
+/** Cut at the last hyphen inside maxLen so ids do not end mid-word. */
+export function truncateAnchorAtWordBoundary(id: string, maxLen: number): string {
+  const raw = (id ?? "").trim();
+  if (!raw) return "section";
+  if (raw.length <= maxLen) return raw;
+  let cut = raw.slice(0, maxLen);
+  const lastHyphen = cut.lastIndexOf("-");
+  if (lastHyphen > 0) {
+    cut = cut.slice(0, lastHyphen);
+  }
+  while (cut.endsWith("-")) cut = cut.slice(0, -1);
+  if (!cut) {
+    cut = raw.slice(0, maxLen);
+    while (cut.endsWith("-")) cut = cut.slice(0, -1);
+  }
+  return cut || "section";
+}
 
 /**
  * Deterministic URL-safe id from an H2 title (lowercase, hyphenated, a-z0-9-).
@@ -56,10 +74,7 @@ export function headingTitleToHarnessAnchorId(title: string): string {
     }
   }
   while (out.endsWith("-")) out = out.slice(0, -1);
-  if (out.length > MAX_ANCHOR_LEN) {
-    out = out.slice(0, MAX_ANCHOR_LEN);
-    while (out.endsWith("-")) out = out.slice(0, -1);
-  }
+  out = truncateAnchorAtWordBoundary(out || "section", MAX_ANCHOR_LEN);
   return out || "section";
 }
 
@@ -87,7 +102,7 @@ export function buildHarnessSectionAnchorMap(
     while (used.has(anchorId)) {
       const suffix = `-${n}`;
       const room = Math.max(1, MAX_ANCHOR_LEN - suffix.length);
-      anchorId = `${base.slice(0, room)}${suffix}`;
+      anchorId = `${truncateAnchorAtWordBoundary(base, room)}${suffix}`;
       n += 1;
     }
     used.add(anchorId);

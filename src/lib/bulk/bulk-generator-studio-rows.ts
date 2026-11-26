@@ -54,7 +54,8 @@ export function resolveBulkGeneratorStudioTargetCount(input: {
   minEmptySlotCount: number;
   hasGeneratedChecklist: boolean;
 }): number {
-  if (input.variant === "prompt" && !input.hasGeneratedChecklist) {
+  // Prompt: Articles in batch always drives list length (extra empty Idea slots appear).
+  if (input.variant === "prompt") {
     return Math.max(input.numberOfBlogs, input.sourceRowCount);
   }
   if (input.sourceRowCount > 0) {

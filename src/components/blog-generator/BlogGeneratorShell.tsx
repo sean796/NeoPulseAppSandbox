@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BulkBlogGenerationTab } from "@/components/keyword-research/BulkBlogGenerationTab";
-import { FlowGeneratorSection } from "@/components/generator/FlowGeneratorSection";
 import type { GeneratorFreeFlowBindings } from "@/components/generator/generator-free-flow-bindings";
 import { ContentOptimizerTabContent } from "@/components/content-optimizer/ContentOptimizerTabContent";
 import { setRuntimeDataForSeoApiKey } from "@/lib/integration-api-keys-runtime";
 import { loadDataForSEOApiKey } from "@/lib/api";
 import {
+  coerceBlogGeneratorSectionId,
   type BlogGeneratorSectionId,
   readStoredBlogGeneratorSection,
   registerBlogGeneratorSectionListener,
@@ -34,21 +34,20 @@ export const BlogGeneratorShell: React.FC<BlogGeneratorShellProps> = ({
   temperature,
   maxTokens,
   topP,
-  freeFlowBindings,
-  onResetBlueprint,
 }) => {
   const [section, setSectionState] = useState<BlogGeneratorSectionId>(() =>
-    readStoredBlogGeneratorSection(),
+    coerceBlogGeneratorSectionId(readStoredBlogGeneratorSection()),
   );
 
   const setSection = useCallback((id: BlogGeneratorSectionId) => {
-    setSectionState(id);
-    writeStoredBlogGeneratorSection(id);
+    const next = coerceBlogGeneratorSectionId(id);
+    setSectionState(next);
+    writeStoredBlogGeneratorSection(next);
   }, []);
 
   useEffect(() => {
     const onExternalSection = (id: BlogGeneratorSectionId) => {
-      setSectionState(id);
+      setSectionState(coerceBlogGeneratorSectionId(id));
     };
     registerBlogGeneratorSectionListener(onExternalSection);
     return () => unregisterBlogGeneratorSectionListener(onExternalSection);
@@ -90,28 +89,9 @@ export const BlogGeneratorShell: React.FC<BlogGeneratorShellProps> = ({
     );
   }
 
-  if (section === "flow") {
-    if (!freeFlowBindings) return null;
-    return (
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
-        <FlowGeneratorSection
-          activeSection={section}
-          onSectionChange={setSection}
-          bindings={freeFlowBindings}
-          onResetBlueprint={onResetBlueprint}
-        />
-      </div>
-    );
-  }
-
-  const variant =
-    section === "bulk-press-release"
-      ? "press-release"
-      : "prompt";
-
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
-      <BulkBlogGenerationTab variant={variant} {...sharedTabProps} />
+      <BulkBlogGenerationTab variant="prompt" {...sharedTabProps} />
     </div>
   );
 };

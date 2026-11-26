@@ -205,7 +205,24 @@ export function stripLeadingAnswerSection(html: string): string {
     }
     if (!removed) break;
   }
-  return src.replace(/<p\b[^>]*\bid\s*=\s*(["'])answer\1[^>]*>[\s\S]*?<\/p>/gi, "").trim();
+  return stripAnswerParagraphs(src);
+}
+
+const ANSWER_PARAGRAPH_RE = /<p\b[^>]*\bid\s*=\s*(["'])answer\1[^>]*>[\s\S]*?<\/p>/gi;
+
+/** Remove every `<p id="answer">` so later sections cannot repeat the opening answer. */
+export function stripAnswerParagraphs(html: string): string {
+  return (html ?? "").replace(ANSWER_PARAGRAPH_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** One opening answer. Later copies of `<p id="answer">` are removed. */
+export function keepFirstAnswerParagraph(html: string): string {
+  let seen = false;
+  return (html ?? "").replace(ANSWER_PARAGRAPH_RE, (match) => {
+    if (seen) return "";
+    seen = true;
+    return match;
+  });
 }
 
 export function isOverviewHeadingTitle(title: string): boolean {
@@ -469,7 +486,10 @@ export function extractOverviewSectionHtml(html: string): string {
     const { start, end } = overviewBlockBounds(src, openAt);
     return src.slice(start, end).trim();
   }
-  return "";
+  const wrapped = src.match(
+    /<div\b[^>]*class=["']flo-overview["'][^>]*>[\s\S]*?<\/div>/i,
+  );
+  return wrapped?.[0]?.trim() ?? "";
 }
 
 function firstAnswerBlockStartAt(html: string): number {
