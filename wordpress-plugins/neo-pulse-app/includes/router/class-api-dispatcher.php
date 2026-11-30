@@ -125,6 +125,8 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'GET', 'organic-dashboard/white-label/accounts' ),
 			array( 'GET', 'organic-dashboard/white-label/v1/*' ),
 			array( 'POST', 'organic-dashboard/white-label/mcp' ),
+			array( 'GET', 'organic-dashboard/white-label/mcp' ),
+			array( 'DELETE', 'organic-dashboard/white-label/mcp' ),
 			array( 'GET', 'manager-wordpress-properties/client-logo/*' ),
 			array( 'GET', 'gmb/callback' ),
 			array( 'GET', 'google-ads/callback' ),
@@ -636,7 +638,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 		header( 'Access-Control-Allow-Origin: ' . $origin );
 		header( 'Vary: Origin' );
 		header( 'Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS' );
-		header( 'Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-DataForSEO-Api-Key' );
+		header( 'Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, X-Requested-With, X-DataForSEO-Api-Key, Mcp-Session-Id, MCP-Protocol-Version' );
 		header( 'Access-Control-Allow-Credentials: true' );
 	}
 }

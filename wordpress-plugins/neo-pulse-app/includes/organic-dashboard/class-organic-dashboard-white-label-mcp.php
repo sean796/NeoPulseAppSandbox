@@ -14,8 +14,15 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 	private const SERVER_VERSION   = '1.0.0';
 
 	public static function dispatch_http( string $method, array $body ): void {
+		$auth = Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api::require_read_api_key();
+		if ( $auth !== null ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( $auth['body'], $auth['statusCode'] );
+			return;
+		}
+
 		$method = strtoupper( $method );
 		if ( $method !== 'POST' ) {
+			header( 'Allow: POST' );
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'    => false,
@@ -23,12 +30,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 				),
 				405
 			);
-			return;
-		}
-
-		$auth = Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api::require_read_api_key();
-		if ( $auth !== null ) {
-			Neo_Pulse_App_Api_Dispatcher::send_json( $auth['body'], $auth['statusCode'] );
 			return;
 		}
 
