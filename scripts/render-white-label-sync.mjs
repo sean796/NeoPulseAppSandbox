@@ -77,6 +77,7 @@ async function backfillSiteSource(siteId, source) {
   }
 
   let guard = 0;
+  let lastChunkKey = "";
   while (guard++ < 200) {
     const suggest = await syncOnce(siteId, source, "backfill");
     if (suggest.status === "suggest") {
@@ -88,6 +89,11 @@ async function backfillSiteSource(siteId, source) {
       if (!chunk?.startDate || !chunk?.endDate) {
         throw new Error(`suggest missing nextChunk for ${siteId}/${source}`);
       }
+      const chunkKey = `${chunk.startDate}|${chunk.endDate}`;
+      if (chunkKey === lastChunkKey) {
+        throw new Error(`backfill stuck repeating ${chunkKey} for ${siteId}/${source}`);
+      }
+      lastChunkKey = chunkKey;
       const res = await syncOnce(siteId, source, "backfill", chunk);
       console.log(
         `  ${source}: ${chunk.startDate}..${chunk.endDate} -> ${res.status} rows=${res.rows ?? 0}${
