@@ -5,6 +5,7 @@
  * Usage:
  *   node scripts/render-white-label-sync.mjs --mode=daily
  *   node scripts/render-white-label-sync.mjs --mode=backfill
+ *   node scripts/render-white-label-sync.mjs --mode=prune-queries
  *
  * Env:
  *   NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY (required)
@@ -26,8 +27,8 @@ if (!KEY) {
   console.error("NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY is required");
   process.exit(1);
 }
-if (!["daily", "backfill"].includes(MODE)) {
-  console.error("--mode must be daily or backfill");
+if (!["daily", "backfill", "prune-queries"].includes(MODE)) {
+  console.error("--mode must be daily, backfill, or prune-queries");
   process.exit(1);
 }
 
@@ -144,7 +145,10 @@ async function main() {
   for (const site of sites) {
     const siteId = site.siteId;
     console.log(`\n${site.name || site.slug || siteId}`);
-    if (MODE === "daily") {
+    if (MODE === "prune-queries") {
+      const res = await hub("prune-queries", { method: "POST", body: { siteId, keep: 50 } });
+      console.log(`  prune-queries: deleted=${res.deleted ?? 0} days=${res.days ?? 0}`);
+    } else if (MODE === "daily") {
       await dailySite(siteId);
     } else {
       for (const source of SOURCES) {

@@ -342,7 +342,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 		global $wpdb;
 		$qt   = self::table( 'gsc_queries_daily' );
 		$args = array( $site_id, $start, $end );
-		$sql  = "SELECT query_hash, MAX(query) AS query, SUM(clicks) AS clicks, SUM(impressions) AS impressions, SUM(position_sum) AS position_sum FROM {$qt} WHERE site_id = %s AND report_date BETWEEN %s AND %s";
+		$sql  = "SELECT query_hash, MAX(query) AS query, SUM(clicks) AS clicks, SUM(impressions) AS impressions, SUM(position_sum) AS position_sum FROM {$qt} WHERE site_id = %s AND report_date BETWEEN %s AND %s AND clicks > 0";
 		if ( ! empty( $hashes ) ) {
 			$sql .= ' AND query_hash IN (' . implode( ',', array_fill( 0, count( $hashes ), '%s' ) ) . ')';
 			$args = array_merge( $args, $hashes );

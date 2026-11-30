@@ -23,6 +23,8 @@ class Neo_Pulse_App_White_Label_Sync_Endpoint {
 			$result = self::handle_sync( $body );
 		} elseif ( $subpath === 'sync-status' && $method === 'GET' ) {
 			$result = self::handle_sync_status();
+		} elseif ( $subpath === 'prune-queries' && $method === 'POST' ) {
+			$result = self::handle_prune_queries( $body );
 		} else {
 			$result = array(
 				'statusCode' => 404,
@@ -82,6 +84,35 @@ class Neo_Pulse_App_White_Label_Sync_Endpoint {
 			'body'       => array_merge(
 				array( 'siteId' => $site_id, 'source' => $source, 'mode' => $mode ),
 				$result
+			),
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $body {siteId, keep?}
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function handle_prune_queries( array $body ): array {
+		$site_id = trim( (string) ( $body['siteId'] ?? '' ) );
+		if ( $site_id === '' ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => array( 'ok' => false, 'error' => 'siteId is required.' ),
+			);
+		}
+		$keep = isset( $body['keep'] ) ? (int) $body['keep'] : Neo_Pulse_App_White_Label_Store::GSC_QUERIES_PER_DAY;
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 300 );
+		}
+		$result = Neo_Pulse_App_White_Label_Store::prune_gsc_queries_for_site( $site_id, $keep );
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'      => true,
+				'siteId'  => $site_id,
+				'keep'    => max( 1, $keep ),
+				'deleted' => (int) $result['deleted'],
+				'days'    => (int) $result['days'],
 			),
 		);
 	}

@@ -195,20 +195,24 @@ class Neo_Pulse_App_White_Label_Store {
 		);
 	}
 
+	/** Max query rows retained per site/day (enough for top-25 range aggregates). */
+	public const GSC_QUERIES_PER_DAY = 50;
+
 	/**
 	 * @param array<int,array{date:string,query:string,clicks:int,impressions:int,position:float}> $queries
 	 */
 	public static function upsert_gsc_query_days( string $site_id, array $queries ): int {
-		$rows = array();
+		$by_date = array();
 		foreach ( $queries as $q ) {
 			$text = mb_substr( trim( (string) ( $q['query'] ?? '' ) ), 0, 512 );
 			if ( $text === '' ) {
 				continue;
 			}
-			$impr   = (int) ( $q['impressions'] ?? 0 );
-			$rows[] = array(
+			$date = (string) $q['date'];
+			$impr = (int) ( $q['impressions'] ?? 0 );
+			$by_date[ $date ][] = array(
 				'site_id'      => $site_id,
-				'report_date'  => (string) $q['date'],
+				'report_date'  => $date,
 				'query_hash'   => md5( $text ),
 				'query'        => $text,
 				'clicks'       => (int) ( $q['clicks'] ?? 0 ),
@@ -216,10 +220,59 @@ class Neo_Pulse_App_White_Label_Store {
 				'position_sum' => (float) ( $q['position'] ?? 0 ) * $impr,
 			);
 		}
+		$rows = array();
+		foreach ( $by_date as $list ) {
+			usort(
+				$list,
+				static function ( $a, $b ) {
+					$c = ( (int) $b['clicks'] ) <=> ( (int) $a['clicks'] );
+					return 0 !== $c ? $c : ( ( (int) $b['impressions'] ) <=> ( (int) $a['impressions'] ) );
+				}
+			);
+			foreach ( array_slice( $list, 0, self::GSC_QUERIES_PER_DAY ) as $row ) {
+				$rows[] = $row;
+			}
+		}
 		return self::upsert(
 			'gsc_queries_daily',
 			array( 'site_id' => '%s', 'report_date' => '%s', 'query_hash' => '%s', 'query' => '%s', 'clicks' => '%d', 'impressions' => '%d', 'position_sum' => '%f' ),
 			$rows
+		);
+	}
+
+	/**
+	 * Drop excess per-day query rows so long-range GROUP BY stays fast.
+	 *
+	 * @return array{deleted:int,days:int}
+	 */
+	public static function prune_gsc_queries_for_site( string $site_id, int $keep = self::GSC_QUERIES_PER_DAY ): array {
+		global $wpdb;
+		$t     = self::table( 'gsc_queries_daily' );
+		$keep  = max( 1, $keep );
+		$dates = $wpdb->get_col(
+			$wpdb->prepare( "SELECT DISTINCT report_date FROM {$t} WHERE site_id = %s ORDER BY report_date ASC", $site_id )
+		);
+		$deleted = 0;
+		foreach ( (array) $dates as $date ) {
+			$ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT id FROM {$t} WHERE site_id = %s AND report_date = %s ORDER BY clicks DESC, impressions DESC, id ASC LIMIT 100000 OFFSET %d",
+					$site_id,
+					$date,
+					$keep
+				)
+			);
+			if ( empty( $ids ) ) {
+				continue;
+			}
+			foreach ( array_chunk( array_map( 'intval', $ids ), 500 ) as $chunk ) {
+				$in       = implode( ',', $chunk );
+				$deleted += (int) $wpdb->query( "DELETE FROM {$t} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+		}
+		return array(
+			'deleted' => $deleted,
+			'days'    => count( (array) $dates ),
 		);
 	}
 
