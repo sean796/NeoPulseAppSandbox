@@ -8,7 +8,8 @@ import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/W
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
-import { WhiteLabelDateRangePopover } from "@/components/white-label-report/WhiteLabelDateRangePopover";
+import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga4ReportingDateRangePopover";
+import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
 import {
   DEFAULT_WHITE_LABEL_THEME,
   resolveWhiteLabelTheme,
@@ -30,7 +31,24 @@ import type {
   WhiteLabelAccountsOverview,
   WhiteLabelClientReport,
 } from "@/lib/white-label-report/white-label-report-types";
+import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { cn } from "@/lib/utils";
+
+function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
+  return {
+    primaryPreset: "custom",
+    compareBaseline: "previous_period",
+    compareEnabled: true,
+    compareRangeDraft: buildGa4ReportingRanges({
+      primaryPreset: "custom",
+      primaryCustom: { startDate, endDate },
+      compareEnabled: true,
+      compareBaseline: "previous_period",
+      compareCustom: { startDate: "", endDate: "" },
+      reference: new Date(`${endDate}T12:00:00`),
+    }),
+  };
+}
 
 /** Incomplete current-day metrics are excluded; end date is always yesterday (UTC). */
 function yesterdayUtc(): string {
@@ -84,8 +102,11 @@ export default function WhiteLabelReportPage({
   const initialStart = rawStart > initialEnd ? initialEnd : rawStart;
   const maxEndDate = yesterdayUtc();
 
-  const [appliedStart, setAppliedStart] = useState(initialStart);
-  const [appliedEnd, setAppliedEnd] = useState(initialEnd);
+  const [dateHarness, setDateHarness] = useState<Ga4ReportingDateHarness>(() =>
+    harnessFromPrimaryRange(initialStart, initialEnd),
+  );
+  const appliedStart = dateHarness.compareRangeDraft.primary.startDate;
+  const appliedEnd = dateHarness.compareRangeDraft.primary.endDate;
 
   const [clientReport, setClientReport] = useState<WhiteLabelClientReport | null>(() =>
     !isAccounts && token
@@ -144,12 +165,19 @@ export default function WhiteLabelReportPage({
     return `${path}?${params.toString()}`;
   }, [appliedEnd, appliedStart, clientReport?.agencyUrl, isAccounts, token]);
 
-  const applyDates = useCallback(
-    (range: { startDate: string; endDate: string }) => {
-      const nextEnd = clampEndDate(range.endDate);
-      const nextStart = range.startDate > nextEnd ? nextEnd : range.startDate;
-      setAppliedStart(nextStart);
-      setAppliedEnd(nextEnd);
+  const applyDateHarness = useCallback(
+    (nextHarness: Ga4ReportingDateHarness) => {
+      const nextEnd = clampEndDate(nextHarness.compareRangeDraft.primary.endDate);
+      const rawStart = nextHarness.compareRangeDraft.primary.startDate;
+      const nextStart = rawStart > nextEnd ? nextEnd : rawStart;
+      const clampedHarness: Ga4ReportingDateHarness = {
+        ...nextHarness,
+        compareRangeDraft: {
+          ...nextHarness.compareRangeDraft,
+          primary: { startDate: nextStart, endDate: nextEnd },
+        },
+      };
+      setDateHarness(clampedHarness);
       const next = new URLSearchParams(searchParams);
       next.set("startDate", nextStart);
       next.set("endDate", nextEnd);
@@ -226,11 +254,22 @@ export default function WhiteLabelReportPage({
             setClientReport(null);
             return;
           }
-          if (result.period?.endDate && result.period.endDate !== appliedEnd) {
-            setAppliedEnd(result.period.endDate);
-          }
-          if (result.period?.startDate && result.period.startDate !== appliedStart) {
-            setAppliedStart(result.period.startDate);
+          if (
+            result.period?.startDate &&
+            result.period?.endDate &&
+            (result.period.startDate !== appliedStart || result.period.endDate !== appliedEnd)
+          ) {
+            setDateHarness((prev) => ({
+              ...prev,
+              primaryPreset: "custom",
+              compareRangeDraft: {
+                ...prev.compareRangeDraft,
+                primary: {
+                  startDate: result.period.startDate,
+                  endDate: clampEndDate(result.period.endDate),
+                },
+              },
+            }));
           }
           setClientReport(result);
           setAccountsOverview(null);
@@ -308,12 +347,11 @@ export default function WhiteLabelReportPage({
               </h1>
             </div>
 
-            <WhiteLabelDateRangePopover
-              startDate={appliedStart}
-              endDate={appliedEnd}
-              maxEndDate={maxEndDate}
-              disabled={loading}
-              onApply={applyDates}
+            <Ga4ReportingDateRangePopover
+              busy={loading}
+              value={dateHarness}
+              onApply={applyDateHarness}
+              todayYmdMax={maxEndDate}
             />
           </div>
 

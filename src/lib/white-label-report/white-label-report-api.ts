@@ -155,6 +155,7 @@ export async function issueWhiteLabelShareLink(args: {
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const SESSION_PREFIX = "wl-report-cache:v1:";
 
 type CacheEntry<T> = { data: T; expiresAt: number };
 
@@ -193,6 +194,44 @@ function accountsCacheKey(args: {
   return [args.token, args.startDate ?? "", args.endDate ?? ""].join("|");
 }
 
+function readSessionCache<T>(key: string): CacheEntry<T> | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CacheEntry<T>;
+    if (!parsed?.data || typeof parsed.expiresAt !== "number") return null;
+    if (Date.now() > parsed.expiresAt) {
+      sessionStorage.removeItem(SESSION_PREFIX + key);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache<T>(key: string, entry: CacheEntry<T>): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(SESSION_PREFIX + key, JSON.stringify(entry));
+  } catch {
+    // quota / private mode: memory cache still works
+  }
+}
+
+function rememberClientReport(key: string, data: WhiteLabelClientReport): void {
+  const entry = { data, expiresAt: Date.now() + CACHE_TTL_MS };
+  clientReportCache.set(key, entry);
+  writeSessionCache(key, entry);
+}
+
+function rememberAccountsOverview(key: string, data: WhiteLabelAccountsOverview): void {
+  const entry = { data, expiresAt: Date.now() + CACHE_TTL_MS };
+  accountsOverviewCache.set(key, entry);
+  writeSessionCache(key, entry);
+}
+
 export function getCachedWhiteLabelClientReport(args: {
   token: string;
   clientSlug: string;
@@ -200,13 +239,19 @@ export function getCachedWhiteLabelClientReport(args: {
   startDate?: string;
   endDate?: string;
 }): WhiteLabelClientReport | null {
-  const entry = clientReportCache.get(clientCacheKey(args));
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    clientReportCache.delete(clientCacheKey(args));
-    return null;
+  const key = clientCacheKey(args);
+  const entry = clientReportCache.get(key);
+  if (entry) {
+    if (Date.now() > entry.expiresAt) {
+      clientReportCache.delete(key);
+    } else {
+      return entry.data;
+    }
   }
-  return entry.data;
+  const session = readSessionCache<WhiteLabelClientReport>(key);
+  if (!session) return null;
+  clientReportCache.set(key, session);
+  return session.data;
 }
 
 export function getCachedWhiteLabelAccountsOverview(args: {
@@ -214,13 +259,19 @@ export function getCachedWhiteLabelAccountsOverview(args: {
   startDate?: string;
   endDate?: string;
 }): WhiteLabelAccountsOverview | null {
-  const entry = accountsOverviewCache.get(accountsCacheKey(args));
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    accountsOverviewCache.delete(accountsCacheKey(args));
-    return null;
+  const key = accountsCacheKey(args);
+  const entry = accountsOverviewCache.get(key);
+  if (entry) {
+    if (Date.now() > entry.expiresAt) {
+      accountsOverviewCache.delete(key);
+    } else {
+      return entry.data;
+    }
   }
-  return entry.data;
+  const session = readSessionCache<WhiteLabelAccountsOverview>(key);
+  if (!session) return null;
+  accountsOverviewCache.set(key, session);
+  return session.data;
 }
 
 export async function fetchWhiteLabelClientReport(args: {
@@ -247,10 +298,7 @@ export async function fetchWhiteLabelClientReport(args: {
   );
   const parsed = await parseJson<WhiteLabelClientReport>(response);
   if (isWhiteLabelOk(parsed)) {
-    clientReportCache.set(clientCacheKey(args), {
-      data: parsed,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    });
+    rememberClientReport(clientCacheKey(args), parsed);
   }
   return parsed;
 }
@@ -305,10 +353,7 @@ export async function fetchWhiteLabelAccountsOverview(args: {
   );
   const parsed = await parseJson<WhiteLabelAccountsOverview>(response);
   if (isWhiteLabelOk(parsed)) {
-    accountsOverviewCache.set(accountsCacheKey(args), {
-      data: parsed,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    });
+    rememberAccountsOverview(accountsCacheKey(args), parsed);
   }
   return parsed;
 }
