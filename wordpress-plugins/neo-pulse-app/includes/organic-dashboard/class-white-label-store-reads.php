@@ -82,13 +82,8 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			);
 		}
 
-		global $wpdb;
-		$qt    = self::table( 'gsc_queries_daily' );
-		$terms = (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT COUNT(DISTINCT query_hash) FROM {$qt} WHERE site_id = %s AND report_date BETWEEN %s AND %s", $site_id, $start, $end )
-		);
-		$top   = self::query_aggregate( $site_id, $start, $end, 25, array() );
-		$prev  = array();
+		$top  = self::query_aggregate( $site_id, $start, $end, 25, array() );
+		$prev = array();
 		if ( ! empty( $top ) ) {
 			[ $p_start, $p_end ] = self::prior_window( $start, $end );
 			$prev                = self::query_aggregate( $site_id, $p_start, $p_end, 0, array_keys( $top ) );
@@ -124,7 +119,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 						'ctr'              => $impr > 0 ? $clicks / $impr : 0.0,
 						'avgPosition'      => $impr > 0 ? $pos / $impr : 0.0,
 						'pagesCount'       => 0,
-						'searchTermsCount' => $terms,
+						'searchTermsCount' => count( $keywords ),
 					),
 					'topKeywords'   => $keywords,
 				),

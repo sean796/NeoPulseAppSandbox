@@ -11,7 +11,7 @@ class Neo_Pulse_App_White_Label_Store {
 
 	use Neo_Pulse_App_White_Label_Store_Reads;
 
-	public const SCHEMA_OPTION = 'neo_pulse_wl_warehouse_schema_v1';
+	public const SCHEMA_OPTION = 'neo_pulse_wl_warehouse_schema_v2';
 
 	private const PW_SENTIMENT_TYPES = array(
 		'sentiment_organic' => array( 'ORGANIC', 'Organic' ),
@@ -70,7 +70,8 @@ class Neo_Pulse_App_White_Label_Store {
 				impressions int(11) NOT NULL DEFAULT 0,
 				position_sum double NOT NULL DEFAULT 0,
 				PRIMARY KEY  (id),
-				UNIQUE KEY site_date_query (site_id, report_date, query_hash)
+				UNIQUE KEY site_date_query (site_id, report_date, query_hash),
+				KEY site_date (site_id, report_date)
 			) {$c};"
 		);
 		dbDelta(
