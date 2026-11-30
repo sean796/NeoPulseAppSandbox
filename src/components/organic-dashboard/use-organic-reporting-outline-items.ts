@@ -62,6 +62,21 @@ export function useOrganicReportingOutlineItems(reportContent: OrganicClientRepo
       });
     }
 
+    if (reportContent.showPromptwatchSection && reportContent.promptwatchSummary) {
+      items.push({
+        id: "outline-ai-search-visibility",
+        title: formatOwnerReportHeading("AI Search Visibility"),
+        subtitle: "/ai-search-visibility",
+        anchorId: "export-section-ai-search-visibility",
+        isReady: true,
+        downloadFile: {
+          name: "ai-search-visibility.json",
+          content: JSON.stringify(reportContent.promptwatchSummary, null, 2),
+          mimeType: "application/json;charset=utf-8",
+        },
+      });
+    }
+
     if (reportContent.showPerformanceSection) {
       items.push({
         id: "outline-performance",

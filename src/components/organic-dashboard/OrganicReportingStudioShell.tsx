@@ -49,6 +49,10 @@ export function OrganicReportingStudioShell({
   onRefresh,
   onShareLink,
   shareCopied,
+  onWhiteLabelShare,
+  whiteLabelShareCopied,
+  whiteLabelShareBusy = false,
+  whiteLabelShareError = null,
   onDownloadMarkdown,
   onDownloadPdf,
   downloadPdfBusy,
@@ -304,6 +308,29 @@ export function OrganicReportingStudioShell({
                     <Link2 className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden />
                     {shareCopied ? "Copied" : "Share link"}
                   </Button>
+
+                  <span className="inline-flex min-w-[10.5rem]">
+                    <Button
+                      variant="quiet"
+                      type="button"
+                      onClick={onWhiteLabelShare}
+                      disabled={whiteLabelShareBusy}
+                      title={
+                        whiteLabelShareError
+                          ? `White Label Share · ${whiteLabelShareError}`
+                          : "Live White Label Share link"
+                      }
+                    >
+                      <Link2 className="mr-1.5 h-4 w-4 text-muted-foreground" aria-hidden />
+                      {whiteLabelShareBusy
+                        ? "Creating…"
+                        : whiteLabelShareError
+                          ? "Failed"
+                          : whiteLabelShareCopied
+                            ? "Copied"
+                            : "White Label Share"}
+                    </Button>
+                  </span>
 
                   <Button
                     variant="quiet"

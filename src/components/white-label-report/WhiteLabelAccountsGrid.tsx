@@ -1,0 +1,182 @@
+import { useCallback } from "react";
+import { Link } from "react-router-dom";
+import type {
+  WhiteLabelAccountCard,
+  WhiteLabelAccountsOverview,
+} from "@/lib/white-label-report/white-label-report-types";
+import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
+import {
+  WL_KPI_CARD,
+  WL_KPI_CARD_STYLE,
+  WL_KPI_LABEL,
+  WL_KPI_VALUE,
+  WL_PANEL,
+  WL_UNAVAILABLE,
+} from "@/components/white-label-report/white-label-report-theme";
+import {
+  useWhiteLabelPaginatedList,
+  WhiteLabelSectionHeading,
+  WhiteLabelTableToolbar,
+} from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import { cn } from "@/lib/utils";
+import {
+  buildWhiteLabelClientPath,
+  preloadWhiteLabelClientReport,
+  WHITE_LABEL_TOKEN_PARAM,
+} from "@/lib/white-label-report/white-label-report-api";
+
+function formatPct(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "-";
+  return `${formatCanadianNumber(value, 1)}%`;
+}
+
+function KpiCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div
+      className={cn(WL_KPI_CARD, "flex min-h-[92px] flex-col justify-between p-3.5")}
+      style={WL_KPI_CARD_STYLE}
+    >
+      <p className={WL_KPI_LABEL}>{label}</p>
+      <p className={WL_KPI_VALUE}>{value}</p>
+    </div>
+  );
+}
+
+export function WhiteLabelAccountsGrid({
+  overview,
+  agencyToken,
+  startDate,
+  endDate,
+}: {
+  overview: WhiteLabelAccountsOverview;
+  agencyToken: string;
+  startDate: string;
+  endDate: string;
+}) {
+  const matchAccount = useCallback(
+    (card: WhiteLabelAccountCard, q: string) =>
+      card.site.name.toLowerCase().includes(q) ||
+      card.site.siteUrl.toLowerCase().includes(q),
+    [],
+  );
+  const accountsPager = useWhiteLabelPaginatedList(overview.accounts, matchAccount, 25);
+
+  return (
+    <section className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <KpiCard
+          label="Accounts"
+          value={formatCanadianNumber(overview.summary.accountCount, 0)}
+        />
+        <KpiCard
+          label="Avg AI Visibility"
+          value={formatPct(overview.summary.avgVisibilityPct)}
+        />
+        <KpiCard
+          label="Total Organic + GBP Leads"
+          value={formatCanadianNumber(overview.summary.totalOrganicLeads, 0)}
+        />
+      </div>
+
+      <div className="space-y-2.5">
+        <WhiteLabelSectionHeading title="Accounts" />
+        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+          <WhiteLabelTableToolbar
+            query={accountsPager.query}
+            onQueryChange={accountsPager.setQuery}
+            searchPlaceholder="Filter accounts..."
+            pageSize={accountsPager.pageSize}
+            onPageSizeChange={accountsPager.setPageSize}
+            page={accountsPager.page}
+            totalPages={accountsPager.totalPages}
+            startIdx={accountsPager.startIdx}
+            endIdx={accountsPager.endIdx}
+            totalFiltered={accountsPager.totalFiltered}
+            onPageChange={accountsPager.setPage}
+          />
+
+          {accountsPager.pageRows.length === 0 ? (
+            <div className={WL_UNAVAILABLE}>No accounts match this filter.</div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {accountsPager.pageRows.map((card) => {
+                const cardToken = card.clientToken || agencyToken;
+                const href = `${buildWhiteLabelClientPath(card.site.slug)}?${new URLSearchParams({
+                  [WHITE_LABEL_TOKEN_PARAM]: cardToken,
+                  startDate,
+                  endDate,
+                }).toString()}`;
+                const preload = () => {
+                  preloadWhiteLabelClientReport({
+                    token: cardToken,
+                    clientSlug: card.site.slug,
+                    startDate,
+                    endDate,
+                  });
+                };
+                return (
+                  <Link
+                    key={card.site.id}
+                    to={href}
+                    onMouseEnter={preload}
+                    onFocus={preload}
+                    className={cn(WL_KPI_CARD, "block p-3.5 transition-colors hover:bg-zinc-50")}
+                    style={WL_KPI_CARD_STYLE}
+                  >
+                    <div className="mb-2.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-bold text-[var(--wl-ink)]">
+                          {card.site.name}
+                        </p>
+                        <p className="truncate text-base text-[var(--wl-muted)]">
+                          {card.site.siteUrl}
+                        </p>
+                      </div>
+                      {card.site.clientLogoUrl ? (
+                        <img
+                          src={card.site.clientLogoUrl}
+                          alt=""
+                          width={32}
+                          height={32}
+                          className="h-8 w-8 shrink-0 object-contain"
+                        />
+                      ) : null}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-base">
+                      <div>
+                        <p className="text-[var(--wl-muted)]">Visibility</p>
+                        <p className="font-semibold tabular-nums text-[var(--wl-ink)]">
+                          {formatPct(card.visibilityPct)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[var(--wl-muted)]">Sentiment</p>
+                        <p className="font-semibold tabular-nums text-[var(--wl-ink)]">
+                          {card.sentimentScore != null
+                            ? formatCanadianNumber(card.sentimentScore, 0)
+                            : "-"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[var(--wl-muted)]">Organic leads</p>
+                        <p className="font-semibold tabular-nums text-[var(--wl-ink)]">
+                          {formatCanadianNumber(card.organicLeads, 0)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[var(--wl-muted)]">GBP leads</p>
+                        <p className="font-semibold tabular-nums text-[var(--wl-ink)]">
+                          {formatCanadianNumber(card.gbpLeads, 0)}
+                        </p>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

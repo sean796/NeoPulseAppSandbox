@@ -131,7 +131,17 @@ export function buildOrganicReportingHighlightsSnapshot(
 
   const reportStructure =
     viewModel.reportStructure === "period_progress" || !showCompare ? "period_progress" : "compare";
-  const googleAdsTotalsRaw = buildGoogleAdsSnapshotTotals(viewModel, showCompare);
+  // Google Ads is intentionally omitted from the Organic Performance Report overview.
+  const googleAdsTotalsRaw: OrganicReportingHighlightsSnapshot["googleAdsTotals"] = null;
+  const aiVisibility: OrganicReportingHighlightsSnapshot["aiVisibility"] =
+    viewModel.hasPromptwatch && viewModel.promptwatchSummary
+      ? {
+          sentimentScore: viewModel.promptwatchSummary.sentimentScoreLabel,
+          mentionRate: viewModel.promptwatchSummary.mentionRateLabel,
+          websiteCitations: viewModel.promptwatchSummary.websiteCitationsLabel,
+          topPrompts: viewModel.promptwatchSummary.topPrompts.slice(0, 3).map((p) => p.prompt),
+        }
+      : null;
 
   if (reportStructure === "period_progress") {
     const topQueriesPeriod: OrganicReportingHighlightsSnapshotPeriodQuery[] = viewModel.gscQueries
@@ -178,21 +188,14 @@ export function buildOrganicReportingHighlightsSnapshot(
       periodTotals: {
         ga4: ga4Rows.map((row) => ({ label: row.label, value: row.later })),
         gsc: gscTotals ? gscTotals.map((row) => ({ label: row.label, value: row.later })) : null,
-        googleAds: googleAdsTotalsRaw
-          ? googleAdsTotalsRaw.map((row) => ({ label: row.label, value: row.later }))
-          : null,
+        googleAds: null,
       },
       monthlyProgression,
-      googleAdsTotals: googleAdsTotalsRaw
-        ? googleAdsTotalsRaw.map((row) => ({
-            ...row,
-            earlier: "n/a",
-            changePercent: null,
-          }))
-        : null,
-      googleAdsBudgetCaption: viewModel.googleAdsBudgetPacing?.caption ?? null,
+      googleAdsTotals: null,
+      googleAdsBudgetCaption: null,
       leadsTotals: null,
       leadsRoiHeadline: null,
+      aiVisibility,
     };
   }
 
@@ -219,12 +222,13 @@ export function buildOrganicReportingHighlightsSnapshot(
     ga4Rows,
     gscTotals,
     topQueries,
-    googleAdsTotals: googleAdsTotalsRaw,
-    googleAdsBudgetCaption: viewModel.googleAdsBudgetPacing?.caption ?? null,
+    googleAdsTotals: null,
+    googleAdsBudgetCaption: null,
     semrushBrandedTotals,
     localGrid: localGridBlock,
     leadsTotals: null,
     leadsRoiHeadline: null,
+    aiVisibility,
   };
 }
 

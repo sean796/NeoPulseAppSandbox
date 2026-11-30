@@ -92,4 +92,10 @@ export type OrganicReportingHighlightsSnapshot = {
   localGrid?: LocalGridReportingSnapshot | null;
   leadsTotals?: Array<{ label: string; value: string }> | null;
   leadsRoiHeadline?: string | null;
+  aiVisibility?: {
+    sentimentScore: string;
+    mentionRate: string;
+    websiteCitations: string;
+    topPrompts: string[];
+  } | null;
 };

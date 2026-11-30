@@ -11,6 +11,29 @@ vi.mock("@/lib/openrouter-api-key-resolve", () => ({
   resolveOpenRouterApiKeyForHarness: vi.fn(async () => "test-key"),
 }));
 
+vi.mock("@/lib/content-generation/dfs-google-search-evidence", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/content-generation/dfs-google-search-evidence")>();
+  return {
+    ...actual,
+    fetchDfsGoogleSearchSnippets: vi.fn(async ({ query }: { query: string }) => ({
+      query,
+      items: [
+        {
+          rank: 1,
+          title: "Hunter Douglas",
+          url: "https://www.hunterdouglas.com/bay-windows",
+          domain: "hunterdouglas.com",
+          description: "Manufacturer specification for bay window shades.",
+        },
+      ],
+      paa: [],
+      featuredSnippet: null,
+      urls: ["https://www.hunterdouglas.com/bay-windows"],
+      formattedBlock: `QUERY: ${query}\nORGANIC_RESULTS:\n- [1] Hunter Douglas (https://www.hunterdouglas.com/bay-windows) — Manufacturer specification for bay window shades.`,
+    })),
+  };
+});
+
 import {
   FACT_CHECKER_STEP_LABEL,
   NAP_AUDIT_STEP_LABEL,

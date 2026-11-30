@@ -26,11 +26,12 @@ import {
 } from "@/lib/content-word-blocklist";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
+import { fetchDfsGoogleSearchSnippets } from "@/lib/content-generation/dfs-google-search-evidence";
 import { LLM_AUDIT_QFO_QUERY_CONCURRENCY } from "@/lib/overview/overview-research-batch-constants";
 
-export const LLM_AUDIT_OPENROUTER_MODEL = "openai/gpt-4o-mini:online";
+export const LLM_AUDIT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
 
-export const LLM_AUDIT_OPENROUTER_LABEL = "OpenRouter web audit";
+export const LLM_AUDIT_OPENROUTER_LABEL = "DFS Google Search + OpenRouter audit";
 
 /** Prevent Research All rows from hanging indefinitely on OpenRouter web search. */
 export const LLM_AUDIT_OPENROUTER_TIMEOUT_MS = 120_000;
@@ -99,10 +100,24 @@ export async function fetchLlmAuditOpenRouter(
 
   try {
     const apiKey = await resolveOpenRouterApiKeyForHarness();
+    const dfsSearch = await fetchDfsGoogleSearchSnippets({
+      query: keyword,
+      site: input.site,
+      location,
+      maxResults: 8,
+    });
     const system = appendUniversalContentRulesToSystemPrompt(LLM_AUDIT_SYSTEM_MESSAGE);
-    const userRaw =
+    const baseUserRaw =
       input.userPrompt?.trim() ||
       buildLlmAuditUserPromptFull({ keyword, location, platformLabel });
+    const userRaw = dfsSearch.formattedBlock
+      ? [
+          baseUserRaw,
+          "",
+          "LIVE GOOGLE SEARCH RESULTS (DataForSEO SERP — ground your answer in these verified results and cite only URLs listed below):",
+          dfsSearch.formattedBlock,
+        ].join("\n")
+      : baseUserRaw;
     const user =
       injectBlacklistRagIntoMessages([
         { role: "system", content: system },
@@ -120,10 +135,19 @@ export async function fetchLlmAuditOpenRouter(
     });
 
     const responseText = content.trim();
-    const annotations = annotationsFromOpenRouterRaw(raw);
+    const rawAnnotations = annotationsFromOpenRouterRaw(raw);
+    const dfsAnnotations = dfsSearch.items.map((item) => ({
+      title: item.title,
+      url: item.url,
+    }));
+    const annotations = rawAnnotations.length > 0 ? rawAnnotations : dfsAnnotations;
     const annotationUrls = annotations.map((a) => a.url).filter(Boolean) as string[];
-    const liveLinks = dedupeLlmAuditUrls([...annotationUrls, ...urlsFromLlmAuditText(responseText)]);
-    const webSearchUsed = annotations.length > 0 || liveLinks.length > 0 || Boolean(responseText);
+    const liveLinks = dedupeLlmAuditUrls([
+      ...annotationUrls,
+      ...dfsSearch.urls,
+      ...urlsFromLlmAuditText(responseText),
+    ]);
+    const webSearchUsed = dfsSearch.items.length > 0 || annotations.length > 0 || liveLinks.length > 0;
 
     if (!responseText) {
       return {

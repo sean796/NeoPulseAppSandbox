@@ -12,6 +12,7 @@ import {
 import { resolveLocalGridNarrativeForReport } from "@/lib/organic-dashboard/local-grid-report-narrative";
 import type { LocalGridClientReportSection } from "@/lib/organic-dashboard/local-grid-client-report";
 import type { OrganicDashboardViewModel } from "@/lib/organic-dashboard/organic-dashboard-view-model";
+import type { OrganicPromptwatchSummary } from "@/lib/organic-dashboard/organic-dashboard-promptwatch";
 import {
   buildGoogleAdsReportAccountCard,
 } from "@/lib/organic-dashboard/organic-dashboard-google-ads";
@@ -119,9 +120,13 @@ export type OrganicClientReportContent = {
   seoLeadsDeckRows: DeckSummaryRow[];
   showSeoLeadsSection: boolean;
   seoLeadsLoadError: string | null;
+  leadsNarrative: string[];
   gmbLeadsDeckRows: DeckSummaryRow[];
   showGmbLeadsSection: boolean;
   gmbLeadsLoadError: string | null;
+  promptwatchSummary: OrganicPromptwatchSummary | null;
+  showPromptwatchSection: boolean;
+  promptwatchNarrative: string[];
   showSemrushSection: boolean;
   showKeywordSection: boolean;
   showHighlightsSection: boolean;
@@ -325,7 +330,7 @@ export function buildOrganicClientReportContent(input: OrganicClientReportDeckIn
 
   const clientHighlights = sanitizeHighlightsForClientReport(normalized, {
     siteName,
-    hasGoogleAds,
+    hasGoogleAds: false,
     hasSemrush: showSemrushSection,
     hasLocalGrid: showLocalGridSection,
   });
@@ -361,6 +366,34 @@ export function buildOrganicClientReportContent(input: OrganicClientReportDeckIn
       : null;
 
   const periodLine = formatClientReportPeriodLine(showCompare, comparePeriodLabel, primaryPeriodLabel);
+
+  const brandName = normalizeClientReportText(siteName.trim() || "Your business");
+  const combinedLeadCount =
+    (viewModel.ndusLeadsSummary?.leads ?? 0) + (viewModel.gmbLeadsSummary?.leads ?? 0);
+  const leadsNarrative: string[] =
+    combinedLeadCount > 0
+      ? [
+          `${brandName} generated ${combinedLeadCount} tracked unpaid leads this period across Google search and your Google Business Profile. Separating leads by source shows how both your website SEO and local map presence convert shoppers into real inquiries.`,
+        ]
+      : [];
+
+  const pw = viewModel.promptwatchSummary;
+  const promptwatchNarrative: string[] = pw
+    ? [
+        [
+          pw.sentimentScore != null
+            ? `${brandName} holds a ${pw.sentimentScoreLabel} AI Brand Sentiment score across tracked answers on platforms like ChatGPT, Perplexity, and Google AI.`
+            : `${brandName} is actively appearing in AI-generated answers across platforms like ChatGPT, Perplexity, and Google AI.`,
+          pw.totalResponses > 0 && pw.mentionRatePct != null
+            ? `Your business was recommended in ${pw.totalMentions} of ${pw.totalResponses} tracked buyer answers (${Math.round(pw.mentionRatePct)}%) with ${pw.websiteCitationsLabel} direct website citations.`
+            : pw.websiteCitations > 0
+              ? `AI engines cited your website ${pw.websiteCitationsLabel} times as a trusted source.`
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      ]
+    : [];
 
   return {
     siteName,
@@ -400,9 +433,13 @@ export function buildOrganicClientReportContent(input: OrganicClientReportDeckIn
     seoLeadsDeckRows,
     showSeoLeadsSection: viewModel.hasNdusLeads && seoLeadsDeckRows.length > 0,
     seoLeadsLoadError: viewModel.ndusLeadsLoadError,
+    leadsNarrative,
     gmbLeadsDeckRows,
     showGmbLeadsSection: viewModel.hasGmbLeads && gmbLeadsDeckRows.length > 0,
     gmbLeadsLoadError: viewModel.gmbLeadsLoadError,
+    promptwatchSummary: viewModel.promptwatchSummary,
+    showPromptwatchSection: viewModel.hasPromptwatch && viewModel.promptwatchSummary != null,
+    promptwatchNarrative,
     showSemrushSection,
     showKeywordSection: false,
     showHighlightsSection: highlightStats.length > 0 || opportunities.length > 0,

@@ -234,6 +234,11 @@ class Neo_Pulse_App_Loader {
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-semrush.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-ndus-leads.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-promptwatch.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-promptwatch-weekly.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-read-api.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-mcp.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-bundle.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-reporting-highlights.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-client-report-share.php';

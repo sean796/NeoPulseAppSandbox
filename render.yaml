@@ -18,6 +18,11 @@ services:
         value: https://pulse-host-wp-hub.onrender.com/api/mcp
       - key: NEO_PULSE_RENDER_API_BASE
         value: https://pulse-host-wp-hub.onrender.com/api/mcp
+      # Optional White Label AISEO portal custom domain (point CNAME at neo-pulse-static).
+      - key: VITE_WHITE_LABEL_PUBLIC_ORIGIN
+        sync: false
+      - key: VITE_WHITE_LABEL_CUSTOM_HOST
+        sync: false
 
   - type: web
     name: neo-pulse-worker
@@ -140,6 +145,19 @@ services:
         sync: false
       - key: NEO_PULSE_APP_SEMRUSH_API_KEY
         sync: false
+      # Org master key. Hub lists PromptWatch projects and matches each client by site host.
+      - key: NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY
+        sync: false
+      # Read-only White Label report REST + MCP bearer key (fellow-dev handoff).
+      - key: NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY
+        sync: false
+      # NDUS agency leads hub credentials (neodigital.ca).
+      - key: NEO_PULSE_APP_NDUS_LEADS_URL
+        value: https://neodigital.ca/wp-json/neo-updates/v1/leads/report
+      - key: NEO_PULSE_APP_NDUS_LEADS_USER
+        sync: false
+      - key: NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD
+        sync: false
       - key: NEO_PULSE_APP_GSC_SERVICE_ACCOUNT_JSON
         sync: false
       - key: NEO_PULSE_APP_GA_SERVICE_ACCOUNT_JSON
@@ -171,6 +189,11 @@ services:
       - key: NEO_PULSE_APP_CHEKKIT_WEBHOOK_TOKEN
         sync: false
       - key: NEO_PULSE_APP_SESSION_SECRET
+        sync: false
+      # Optional Ads white-label base URL for AISEO tab deep links (e.g. https://ads.example.com).
+      - key: NEO_PULSE_WHITE_LABEL_ADS_BASE_URL
+        sync: false
+      - key: NEO_PULSE_WHITE_LABEL_PUBLIC_ORIGIN
         sync: false
       - key: NEO_PULSE_APP_SETUP_KEY
         sync: false

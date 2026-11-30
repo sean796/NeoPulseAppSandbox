@@ -145,6 +145,22 @@ trait Neo_Pulse_App_Ga_Api_Trait_Organic_Dashboard_Fast {
 
 		$include_acquisition_monthly = ! empty( $body['includeOrganicTrafficAcquisitionMonthly'] )
 			|| ! empty( $body['includeOrganicUsersMonthly'] );
+		$include_acquisition_daily   = ! empty( $body['includeOrganicTrafficAcquisitionDaily'] );
+		if ( $include_acquisition_daily ) {
+			$requests['ta_daily'] = array_merge(
+				$base,
+				array(
+					'dateRanges' => array( $current ),
+					'dimensions' => array( array( 'name' => 'date' ) ),
+					'metrics'    => $ta_metrics,
+					'orderBys'   => array(
+						array(
+							'dimension' => array( 'dimensionName' => 'date' ),
+						),
+					),
+				)
+			);
+		}
 		if ( $include_acquisition_monthly ) {
 			$requests['ta_monthly'] = array_merge(
 				$base,
@@ -259,6 +275,22 @@ trait Neo_Pulse_App_Ga_Api_Trait_Organic_Dashboard_Fast {
 		);
 		$result['organicAcquisition']          = $organic_acquisition;
 		$result['organicTrafficAcquisition'] = $organic_acquisition;
+
+		if ( $include_acquisition_daily && isset( $reports['ta_daily'] ) ) {
+			$daily_raw = self::parse_ga_dimension_metric_rows( $reports['ta_daily'], 'date' );
+			$daily     = array();
+			foreach ( $daily_raw as $row ) {
+				$raw_date = (string) $row['key'];
+				$iso_date = preg_match( '/^(\d{4})(\d{2})(\d{2})$/', $raw_date, $dm )
+					? $dm[1] . '-' . $dm[2] . '-' . $dm[3]
+					: $raw_date;
+				$daily[]  = array_merge(
+					array( 'date' => $iso_date ),
+					self::normalize_organic_acquisition_metrics_row( $row['metrics'] )
+				);
+			}
+			$result['organicTrafficAcquisitionDaily'] = $daily;
+		}
 
 		if ( $include_acquisition_monthly ) {
 			$months_raw = self::parse_ga_dimension_metric_rows( $reports['ta_monthly'], 'yearMonth' );

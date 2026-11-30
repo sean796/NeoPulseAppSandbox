@@ -9,15 +9,20 @@ function normalizeHeaderKey(key: string): string {
   return key.trim().toLowerCase().replace(/\s+/g, "");
 }
 
-/** First matching non-empty cell for any normalized header alias (Papa header keys vary). */
+/** First matching non-empty cell in alias priority order (Papa header keys vary). */
 function pickStringFieldFromRow(row: Record<string, unknown>, normKeys: string[]): string {
+  const normalizedValues = new Map<string, string>();
   for (const key of Object.keys(row)) {
     const norm = normalizeHeaderKey(key);
-    if (!normKeys.includes(norm)) continue;
+    if (normalizedValues.has(norm)) continue;
     const v = row[key];
     if (v == null) continue;
     const s = String(v).trim();
-    if (s) return s;
+    if (s) normalizedValues.set(norm, s);
+  }
+  for (const alias of normKeys) {
+    const val = normalizedValues.get(alias);
+    if (val) return val;
   }
   return "";
 }
@@ -65,7 +70,22 @@ function papaRecordToCsvRow(record: Record<string, unknown>): CSVRow | null {
     "focuskeyword",
     "focus_keyword",
   ]);
-  const title = forceAllTitleCase(pickStringFieldFromRow(record, ["title"]));
+  const rawTitle =
+    pickStringFieldFromRow(record, [
+      "title",
+      "post_title",
+      "posttitle",
+      "article_title",
+      "articletitle",
+      "blog_title",
+      "blogtitle",
+      "headline",
+      "h1",
+      "prompt",
+      "question",
+      "topic",
+    ]) || keyword;
+  const title = forceAllTitleCase(rawTitle);
   const entity = pickStringFieldFromRow(record, ["entity", "location", "servicearea", "service_area"]);
   const meta_description = pickStringFieldFromRow(record, [
     "meta_description",

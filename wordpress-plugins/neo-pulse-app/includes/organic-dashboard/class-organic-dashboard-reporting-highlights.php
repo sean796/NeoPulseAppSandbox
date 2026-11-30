@@ -541,7 +541,7 @@ class Neo_Pulse_App_Organic_Dashboard_Reporting_Highlights {
 					$common,
 					self::pick_snapshot_fields(
 						$snapshot,
-						array( 'ga4Rows', 'gscTotals', 'googleAdsTotals', 'periodTotals', 'semrushBrandedTotals', 'localGrid' )
+						array( 'ga4Rows', 'gscTotals', 'googleAdsTotals', 'periodTotals', 'semrushBrandedTotals', 'localGrid', 'aiVisibility' )
 					)
 				),
 			),
@@ -820,6 +820,7 @@ class Neo_Pulse_App_Organic_Dashboard_Reporting_Highlights {
 		if ( $has_grid ) {
 			$line .= ' When localGrid exists, highlight how well the business shows up in local Google Maps results.';
 		}
+		$line .= ' When aiVisibility is in the snapshot, include a plain-English takeaway on how positively AI search engines (like ChatGPT and Google AI) talk about the business (sentiment), mention the brand, and cite the website.';
 		return $line;
 	}
 

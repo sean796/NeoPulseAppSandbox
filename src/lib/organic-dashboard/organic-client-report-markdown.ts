@@ -200,7 +200,8 @@ export function serializeOrganicClientReportMarkdown(content: OrganicClientRepor
     seoLeadsLoadError,
     showGmbLeadsSection,
     gmbLeadsDeckRows,
-    gmbLeadsLoadError,
+    showPromptwatchSection,
+    promptwatchSummary,
     showPerformanceSection,
     showSemrushSection,
     showKeywordSection,
@@ -247,6 +248,39 @@ export function serializeOrganicClientReportMarkdown(content: OrganicClientRepor
         metricRowsMarkdown(combinedLeadsRows, showCompare, comparePeriodLabel, primaryPeriodLabel),
         "",
       );
+    }
+  }
+
+  if (showPromptwatchSection && promptwatchSummary && promptwatchSummary.scorecardRows.length > 0) {
+    blocks.push("## AI Search Visibility", "", "| AI Visibility Metric | Result |", "| --- | --- |");
+    for (const row of promptwatchSummary.scorecardRows) {
+      blocks.push(`| ${mdEscapeCell(row.label)} | ${mdEscapeCell(row.value)} |`);
+    }
+    blocks.push("");
+    if ((promptwatchSummary.brandedPrompts?.length ?? 0) > 0) {
+      blocks.push("### Branded Buyer Questions", "");
+      for (const row of promptwatchSummary.brandedPrompts) {
+        blocks.push(`- ${row.prompt} (**${row.visibilityLabel}**)`);
+      }
+      blocks.push("");
+    }
+    if ((promptwatchSummary.nonBrandedPrompts?.length ?? 0) > 0) {
+      blocks.push("### Non-Branded Buyer Questions", "");
+      for (const row of promptwatchSummary.nonBrandedPrompts) {
+        blocks.push(`- ${row.prompt} (**${row.visibilityLabel}**)`);
+      }
+      blocks.push("");
+    }
+    if (
+      (promptwatchSummary.brandedPrompts?.length ?? 0) === 0 &&
+      (promptwatchSummary.nonBrandedPrompts?.length ?? 0) === 0 &&
+      promptwatchSummary.topPrompts.length > 0
+    ) {
+      blocks.push("### Top Buyer Questions Recommending Your Business", "");
+      for (const row of promptwatchSummary.topPrompts) {
+        blocks.push(`- ${row.prompt} (**${row.visibilityLabel}**)`);
+      }
+      blocks.push("");
     }
   }
 

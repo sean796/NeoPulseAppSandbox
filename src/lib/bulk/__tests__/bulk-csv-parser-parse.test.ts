@@ -9,7 +9,7 @@ vi.mock("@/lib/optimization-settings-storage", () => ({
 }));
 
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
-import { parseCSV } from "@/lib/bulk/bulk-csv-parser";
+import { parseCSV, parseCsvStaticText } from "@/lib/bulk/bulk-csv-parser";
 
 const mockCall = vi.mocked(callOpenRouterChatCompletion);
 
@@ -123,5 +123,53 @@ describe("parseCSV model JSON parsing", () => {
     await expect(parseCSV(csvFile(), "test-key", "test-model")).rejects.toThrow(
       "OpenRouter returned no bulk rows",
     );
+  });
+});
+
+describe("parseCsvStaticText title resolution", () => {
+  it("uses the prompt column as the row title when no title column exists", () => {
+    const csv = [
+      'prompt,topics,type,intent,keyword,canada_monthly_searches',
+      '"How do I use Google Search Console to find the searches that bring people to my site?","SEO","organic","informational","google search console",90500',
+      '"What are Google AI Overviews and how do they change SEO?","AISEO, SEO","organic","informational","ai overviews",14800',
+    ].join("\n");
+
+    const rows = parseCsvStaticText(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual({
+      keyword: "google search console",
+      title: "How Do I Use Google Search Console To Find The Searches That Bring People To My Site?",
+    });
+    expect(rows[1]).toEqual({
+      keyword: "ai overviews",
+      title: "What Are Google AI Overviews And How Do They Change SEO?",
+    });
+  });
+
+  it("prefers an explicit title column over prompt even when prompt appears earlier", () => {
+    const csv = [
+      "prompt,title,keyword,target_slug",
+      '"Prompt question?","Explicit Sheet Title","google search console","custom-slug"',
+    ].join("\n");
+
+    const rows = parseCsvStaticText(csv);
+    expect(rows).toEqual([
+      {
+        keyword: "google search console",
+        title: "Explicit Sheet Title",
+        target_slug: "custom-slug",
+      },
+    ]);
+  });
+
+  it("falls back to Title Cased keyword when neither title nor prompt column exists", () => {
+    const csv = ["keyword", "google business profile"].join("\n");
+    const rows = parseCsvStaticText(csv);
+    expect(rows).toEqual([
+      {
+        keyword: "google business profile",
+        title: "Google Business Profile",
+      },
+    ]);
   });
 });

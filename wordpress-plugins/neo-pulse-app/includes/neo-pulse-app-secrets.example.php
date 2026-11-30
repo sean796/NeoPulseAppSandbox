@@ -19,6 +19,12 @@ if ( ! defined( 'NEO_PULSE_APP_DATAFORSEO_PASSWORD' ) ) {
 if ( ! defined( 'NEO_PULSE_APP_SEMRUSH_API_KEY' ) ) {
 	define( 'NEO_PULSE_APP_SEMRUSH_API_KEY', '' );
 }
+if ( ! defined( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY' ) ) {
+	define( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY', '' );
+}
+if ( ! defined( 'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY' ) ) {
+	define( 'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY', '' );
+}
 if ( ! defined( 'NEO_PULSE_APP_OPENROUTER_API_KEY' ) ) {
 	define( 'NEO_PULSE_APP_OPENROUTER_API_KEY', '' );
 }

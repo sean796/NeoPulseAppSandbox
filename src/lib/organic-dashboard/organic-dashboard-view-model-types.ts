@@ -8,6 +8,7 @@ import type {
   OrganicNdusLeadsSummary,
   OrganicNdusLeadsTableRow,
 } from "@/lib/organic-dashboard/organic-dashboard-ndus-leads";
+import type { OrganicPromptwatchSummary } from "@/lib/organic-dashboard/organic-dashboard-promptwatch";
 import type { OrganicPeriodProgressTables } from "@/lib/organic-dashboard/organic-dashboard-period-progress";
 
 export type OrganicGa4TableRow = {
@@ -125,6 +126,8 @@ export type OrganicDashboardViewModel = {
   gmbLeadsSummary: OrganicNdusLeadsSummary | null;
   gmbLeadsLoadError: string | null;
   hasGmbLeads: boolean;
+  promptwatchSummary: OrganicPromptwatchSummary | null;
+  hasPromptwatch: boolean;
 };
 
 export type OrganicDashboardViewModelOptions = {

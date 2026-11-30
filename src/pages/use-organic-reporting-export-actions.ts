@@ -20,6 +20,10 @@ import {
 import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-types";
 import { publishOrganicClientReportDeckAndBuildShareUrl } from "@/lib/organic-dashboard/organic-client-report-deck-publish";
 import { downloadOrganicClientReportPdf } from "@/lib/organic-dashboard/organic-client-report-print";
+import {
+  issueWhiteLabelShareLink,
+  isWhiteLabelOk,
+} from "@/lib/white-label-report/white-label-report-api";
 import type {
   OrganicDashboardBundleResponse,
   OrganicDashboardFetchParams,
@@ -56,9 +60,13 @@ export function useOrganicReportingExportActions(args: UseOrganicReportingExport
     preparedOn, clientLogoUrl, logoBoxTheme, primaryLocalGridScan,
   } = args;
   const [shareCopied, setShareCopied] = useState(false);
+  const [whiteLabelShareCopied, setWhiteLabelShareCopied] = useState(false);
+  const [whiteLabelShareBusy, setWhiteLabelShareBusy] = useState(false);
+  const [whiteLabelShareError, setWhiteLabelShareError] = useState<string | null>(null);
   const [downloadPdfBusy, setDownloadPdfBusy] = useState(false);
   const [clientReportBusy, setClientReportBusy] = useState(false);
   const clientReportOpenLock = useRef(false);
+  const whiteLabelShareLock = useRef(false);
   const bundleQuery = { data: args.bundleData };
   const localGridScansQuery = { data: args.localGridScansData };
   const resolveReadyHighlights = useCallback(async () => {
@@ -182,6 +190,49 @@ export function useOrganicReportingExportActions(args: UseOrganicReportingExport
     localGridScansQuery.data,
   ]);
 
+  const handleWhiteLabelShare = useCallback(async () => {
+    if (whiteLabelShareLock.current || whiteLabelShareBusy) return;
+    whiteLabelShareLock.current = true;
+    setWhiteLabelShareBusy(true);
+    setWhiteLabelShareError(null);
+    setWhiteLabelShareCopied(false);
+    try {
+      const result = await issueWhiteLabelShareLink({
+        siteId: site.id,
+        startDate: fetchParams?.startDate,
+        endDate: fetchParams?.endDate,
+      });
+      if (!isWhiteLabelOk(result)) {
+        const message = result.error || "White Label Share failed.";
+        setWhiteLabelShareError(message);
+        reportError(`White Label Share · ${message}`);
+        return;
+      }
+      await navigator.clipboard.writeText(result.shareUrl);
+      const opened = window.open(result.shareUrl, "_blank");
+      if (!opened) {
+        // Popup blocked: keep the copied URL; surface a clear status on the button.
+        setWhiteLabelShareError("Link copied. Paste it in a new tab (popup blocked).");
+      }
+      setWhiteLabelShareCopied(true);
+      window.setTimeout(() => setWhiteLabelShareCopied(false), 2000);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not create White Label Share link.";
+      setWhiteLabelShareError(message);
+      reportError(`White Label Share · ${message}`);
+      setWhiteLabelShareCopied(false);
+    } finally {
+      whiteLabelShareLock.current = false;
+      setWhiteLabelShareBusy(false);
+    }
+  }, [
+    fetchParams?.endDate,
+    fetchParams?.startDate,
+    reportError,
+    site.id,
+    whiteLabelShareBusy,
+  ]);
+
   const handleDownloadPdf = useCallback(async () => {
     if (downloadPdfBusy) return;
     if (!viewModel || !reportExportReady) {
@@ -233,5 +284,15 @@ export function useOrganicReportingExportActions(args: UseOrganicReportingExport
   ]);
 
 
-  return { shareCopied, downloadPdfBusy, clientReportBusy, handleShareLink, handleDownloadPdf };
+  return {
+    shareCopied,
+    whiteLabelShareCopied,
+    whiteLabelShareBusy,
+    whiteLabelShareError,
+    downloadPdfBusy,
+    clientReportBusy,
+    handleShareLink,
+    handleWhiteLabelShare,
+    handleDownloadPdf,
+  };
 }

@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Organic_Dashboard_Bundle {
 
 	/** @var list<string> */
-	private const FETCH_PARTS = array( 'ga4', 'gsc', 'semrush', 'googleAds', 'ndusLeads' );
+	private const FETCH_PARTS = array( 'ga4', 'gsc', 'semrush', 'googleAds', 'ndusLeads', 'promptwatch' );
 
 	/**
 	 * @param array<string,mixed> $body
@@ -83,19 +83,21 @@ class Neo_Pulse_App_Organic_Dashboard_Bundle {
 		$stub = self::partial_request_stub();
 
 		$sources = array(
-			'ga4'       => 'skipped',
-			'gsc'       => 'skipped',
-			'semrush'   => 'skipped',
-			'googleAds' => 'skipped',
-			'ndusLeads' => 'skipped',
+			'ga4'         => 'skipped',
+			'gsc'         => 'skipped',
+			'semrush'     => 'skipped',
+			'googleAds'   => 'skipped',
+			'ndusLeads'   => 'skipped',
+			'promptwatch' => 'skipped',
 		);
 
-		$ga4_payload        = $stub;
-		$gsc_payload        = $stub;
-		$semrush_payload    = $stub;
-		$google_ads_payload = $stub;
-		$ndus_leads_payload = $stub;
-		$gsc_property       = null;
+		$ga4_payload         = $stub;
+		$gsc_payload         = $stub;
+		$semrush_payload     = $stub;
+		$google_ads_payload  = $stub;
+		$ndus_leads_payload  = $stub;
+		$promptwatch_payload = $stub;
+		$gsc_property        = null;
 
 		if ( $part === 'ga4' ) {
 			$ga4_result     = self::resolve_ga4_source( $context );
@@ -118,20 +120,25 @@ class Neo_Pulse_App_Organic_Dashboard_Bundle {
 			$ndus_result          = Neo_Pulse_App_Organic_Dashboard_Ndus_Leads::resolve( $context );
 			$ndus_leads_payload   = $ndus_result['payload'];
 			$sources['ndusLeads'] = $ndus_result['status'];
+		} elseif ( $part === 'promptwatch' ) {
+			$pw_result              = Neo_Pulse_App_Organic_Dashboard_Promptwatch::resolve( $context );
+			$promptwatch_payload    = $pw_result['payload'];
+			$sources['promptwatch'] = $pw_result['status'];
 		}
 
 		return array(
 			'statusCode' => 200,
 			'body'       => array(
-				'success'   => true,
-				'meta'      => self::build_response_meta( $context, $gsc_property ),
-				'ga4'       => $ga4_payload,
-				'gsc'       => $gsc_payload,
-				'semrush'   => $semrush_payload,
-				'googleAds' => $google_ads_payload,
-				'ndusLeads' => $ndus_leads_payload,
-				'sources'   => $sources,
-				'part'      => $part,
+				'success'     => true,
+				'meta'        => self::build_response_meta( $context, $gsc_property ),
+				'ga4'         => $ga4_payload,
+				'gsc'         => $gsc_payload,
+				'semrush'     => $semrush_payload,
+				'googleAds'   => $google_ads_payload,
+				'ndusLeads'   => $ndus_leads_payload,
+				'promptwatch' => $promptwatch_payload,
+				'sources'     => $sources,
+				'part'        => $part,
 			),
 		);
 	}

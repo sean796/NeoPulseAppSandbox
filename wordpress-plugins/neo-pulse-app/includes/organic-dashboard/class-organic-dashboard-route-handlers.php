@@ -58,6 +58,35 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			return;
 		}
 
+		if ( $subpath === 'white-label/issue-link' && $method === 'POST' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::issue_link( $body );
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
+		if ( $subpath === 'white-label/client' && $method === 'GET' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::fetch_client();
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
+		if ( $subpath === 'white-label/accounts' && $method === 'GET' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::fetch_accounts();
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
+		if ( $subpath === 'white-label/mcp' ) {
+			Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp::dispatch_http( $method, $body );
+			return;
+		}
+
+		if ( str_starts_with( $subpath, 'white-label/v1/' ) ) {
+			$read_sub = substr( $subpath, strlen( 'white-label/' ) );
+			Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api::dispatch_http( $read_sub, $method );
+			return;
+		}
+
 		if ( str_starts_with( $subpath, 'local-grid/' ) ) {
 		$grid_action = substr( $subpath, strlen( 'local-grid/' ) );
 			if ( $grid_action === 'resolve-business' && $method === 'POST' ) {

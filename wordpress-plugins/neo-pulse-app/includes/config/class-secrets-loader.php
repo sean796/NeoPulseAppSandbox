@@ -216,6 +216,33 @@ class Neo_Pulse_App_Secrets {
 		return self::env_string( 'SEMRUSH_API_KEY', 'NEO_PULSE_APP_SEMRUSH_API_KEY', 'NEO_PULSE_WP_SEMRUSH_API_KEY' );
 	}
 
+	/** Org (or project) PromptWatch API key from wp secrets / env. */
+	public static function promptwatch_org_api_key(): string {
+		if ( defined( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY' ) && NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY !== '' ) {
+			return trim( (string) NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY );
+		}
+		return self::env_string(
+			'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY',
+			'PROMPTWATCH_ORG_API_KEY',
+			'VITE_PROMPTWATCH_API_KEY',
+			'PROMPTWATCH_API_KEY'
+		);
+	}
+
+	/**
+	 * Dedicated read-only API key for White Label report REST + MCP access.
+	 * Never grants write / admin / session capabilities.
+	 */
+	public static function white_label_read_api_key(): string {
+		if ( defined( 'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY' ) && NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY !== '' ) {
+			return trim( (string) NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY );
+		}
+		return self::env_string(
+			'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY',
+			'WHITE_LABEL_READ_API_KEY'
+		);
+	}
+
 	private static function semrush_api_key_from_manager_settings(): string {
 		$mgr = Neo_Pulse_App_Json_File_Store::read( Neo_Pulse_App_Data_Paths::manager_settings_path() );
 		if ( ! is_array( $mgr ) || empty( $mgr['snapshot']['keys']['semrush-api-key'] ) ) {

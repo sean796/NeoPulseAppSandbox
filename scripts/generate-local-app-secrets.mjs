@@ -160,6 +160,44 @@ function main() {
     .join(ROOT, "scripts", "research", "browser-automation", "run-session.mjs")
     .replace(/\\/g, "/");
   const residentialProxyEnvFile = path.join(ROOT, ".env.residential-proxy").replace(/\\/g, "/");
+  const ndusLeadsUrl =
+    pick(dotenv, "NEO_PULSE_APP_NDUS_LEADS_URL", "NDUS_LEADS_URL") ||
+    "https://neodigital.ca/wp-json/neo-updates/v1/leads/report";
+  let ndusLeadsUser = pick(dotenv, "NEO_PULSE_APP_NDUS_LEADS_USER", "NDUS_LEADS_USER");
+  let ndusLeadsPass = pick(
+    dotenv,
+    "NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD",
+    "NDUS_LEADS_APP_PASSWORD",
+  );
+  if (!ndusLeadsUser || !ndusLeadsPass) {
+    const seedPath = path.join(
+      ROOT,
+      "src",
+      "components",
+      "integrations",
+      "default-properties-seed.json",
+    );
+    if (fs.existsSync(seedPath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(seedPath, "utf8"));
+        const list = Array.isArray(raw) ? raw : raw.sites || raw.properties || [];
+        const hubHost = new URL(ndusLeadsUrl).hostname.replace(/^www\./i, "").toLowerCase();
+        const match = list.find((s) => {
+          try {
+            return new URL(String(s.siteUrl || "")).hostname.replace(/^www\./i, "").toLowerCase() === hubHost;
+          } catch {
+            return false;
+          }
+        });
+        if (match) {
+          if (!ndusLeadsUser && typeof match.username === "string") ndusLeadsUser = match.username.trim();
+          if (!ndusLeadsPass && typeof match.appPassword === "string") ndusLeadsPass = match.appPassword.trim();
+        }
+      } catch {
+        // Ignore unreadable seed file.
+      }
+    }
+  }
   const lines = [
     "<?php",
     "/**",
@@ -184,6 +222,21 @@ function main() {
     "}",
     `if ( ! defined( 'NEO_PULSE_APP_SEMRUSH_API_KEY' ) ) {`,
     `\tdefine( 'NEO_PULSE_APP_SEMRUSH_API_KEY', ${phpString(pick(dotenv, "NEO_PULSE_APP_SEMRUSH_API_KEY", "SEMRUSH_API_KEY"))} );`,
+    "}",
+    `if ( ! defined( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY' ) ) {`,
+    `\tdefine( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY', ${phpString(pick(dotenv, "NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY", "PROMPTWATCH_ORG_API_KEY", "VITE_PROMPTWATCH_API_KEY", "PROMPTWATCH_API_KEY"))} );`,
+    `}`,
+    `if ( ! defined( 'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY' ) ) {`,
+    `\tdefine( 'NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY', ${phpString(pick(dotenv, "NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY", "WHITE_LABEL_READ_API_KEY"))} );`,
+    "}",
+    `if ( ! defined( 'NEO_PULSE_APP_NDUS_LEADS_URL' ) ) {`,
+    `\tdefine( 'NEO_PULSE_APP_NDUS_LEADS_URL', ${phpString(ndusLeadsUrl)} );`,
+    "}",
+    `if ( ! defined( 'NEO_PULSE_APP_NDUS_LEADS_USER' ) ) {`,
+    `\tdefine( 'NEO_PULSE_APP_NDUS_LEADS_USER', ${phpString(ndusLeadsUser)} );`,
+    "}",
+    `if ( ! defined( 'NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD' ) ) {`,
+    `\tdefine( 'NEO_PULSE_APP_NDUS_LEADS_APP_PASSWORD', ${phpString(ndusLeadsPass)} );`,
     "}",
     `if ( ! defined( 'NEO_PULSE_APP_OPENROUTER_API_KEY' ) ) {`,
     `\tdefine( 'NEO_PULSE_APP_OPENROUTER_API_KEY', ${phpString(openRouterKey)} );`,

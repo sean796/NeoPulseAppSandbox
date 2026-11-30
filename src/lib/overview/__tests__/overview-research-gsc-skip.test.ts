@@ -44,12 +44,13 @@ describe("overview research GSC data gate", () => {
 });
 
 describe("overview research OpenRouter LLM audit model", () => {
-  it("uses a valid OpenRouter model slug with web search options", () => {
+  it("uses DataForSEO Google Search with a normal (non-:online) OpenRouter model", () => {
     const src = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), "../../llm-audit/llm-audit-openrouter.ts"),
       "utf8",
     );
-    expect(src).toContain('"openai/gpt-4o-mini:online"');
+    expect(src).toContain('"openai/gpt-4o-mini"');
+    expect(src).not.toContain(":online");
     expect(src).not.toContain("gpt-4o-mini-search-preview");
     expect(src).not.toContain("webSearchOptions");
   });

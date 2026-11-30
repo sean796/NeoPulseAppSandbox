@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { TooltipProvider } from "@/ui";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useParams } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -19,8 +19,10 @@ const SUBPATH_TABS = new Set(["dashboard", "generator", "pulse-host", "api"]);
 import HuddlePopupPage from "./pages/HuddlePopupPage";
 import OrganicDashboardPage from "./pages/OrganicDashboardPage";
 import OrganicClientReportPreviewPage from "./pages/OrganicClientReportPreviewPage";
+import WhiteLabelReportPage from "./pages/WhiteLabelReportPage";
 import HostingManagerPage from "./pages/manager/HostingManagerPage";
 import CareerApplyPage from "./pages/CareerApplyPage";
+import { isWhiteLabelCustomHost } from "@/lib/white-label-report/white-label-report-api";
 import { WordPressSitesProvider } from "@/hooks/use-wordpress-sites";
 import { SitesHydrate } from "@/components/integrations/SitesHydrate";
 import { ActiveWordPressSiteProvider } from "@/contexts/ActiveWordPressSiteProvider";
@@ -50,8 +52,40 @@ if (typeof window !== 'undefined') {
   });
 }
 
-const App = () => {
+const WHITE_LABEL_RESERVED = new Set([
+  "login",
+  "register",
+  "apply",
+  "huddle",
+  "dashboard",
+  "sites",
+  "manager",
+  "white-label",
+  "pulse-forge",
+]);
+
+function WhiteLabelCustomHostClientRoute({ reserved }: { reserved: Set<string> }) {
+  const { clientSlug } = useParams<{ clientSlug?: string }>();
+  const slug = (clientSlug || "").trim().toLowerCase();
+  if (!slug || reserved.has(slug)) {
     return (
+      <div className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden">
+        <NotFound />
+      </div>
+    );
+  }
+  return (
+    <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+      <WhiteLabelReportPage />
+    </div>
+  );
+}
+
+const App = () => {
+  const customWhiteLabelHost =
+    typeof window !== "undefined" && isWhiteLabelCustomHost(window.location.hostname);
+
+  return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
@@ -115,25 +149,6 @@ const App = () => {
                         }
                       />
                       <Route
-                        path="/"
-                        element={
-                          <ProtectedRoute>
-                            <div className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden">
-                              <Index />
-                            </div>
-                          </ProtectedRoute>
-                        }
-                      >
-                        <Route index element={null} />
-                        {MANAGER_TAB_ROUTES.map((tab) => (
-                          <Route
-                            key={tab.id}
-                            path={SUBPATH_TABS.has(tab.id) ? `${tab.segment}/*` : tab.segment}
-                            element={null}
-                          />
-                        ))}
-                      </Route>
-                      <Route
                         path="/sites/:siteId/organic/client-report"
                         element={
                           <div className="fixed inset-0 z-50 min-h-dvh overflow-auto bg-[#f4f4f5]">
@@ -161,6 +176,60 @@ const App = () => {
                           </ProtectedRoute>
                         }
                       />
+                      <Route
+                        path="/white-label"
+                        element={
+                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                            <WhiteLabelReportPage forceAccounts />
+                          </div>
+                        }
+                      />
+                      <Route
+                        path="/white-label/:clientSlug"
+                        element={
+                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                            <WhiteLabelReportPage />
+                          </div>
+                        }
+                      />
+                      {customWhiteLabelHost ? (
+                        <>
+                          <Route
+                            path="/"
+                            element={
+                              <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                                <WhiteLabelReportPage forceAccounts />
+                              </div>
+                            }
+                          />
+                          <Route
+                            path="/:clientSlug"
+                            element={
+                              <WhiteLabelCustomHostClientRoute reserved={WHITE_LABEL_RESERVED} />
+                            }
+                          />
+                        </>
+                      ) : (
+                        <Route
+                          path="/"
+                          element={
+                            <ProtectedRoute>
+                              <div className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden">
+                                <Index />
+                              </div>
+                            </ProtectedRoute>
+                          }
+                        >
+                          <Route index element={null} />
+                          {MANAGER_TAB_ROUTES.map((tab) => (
+                            <Route
+                              key={tab.id}
+                              path={SUBPATH_TABS.has(tab.id) ? `${tab.segment}/*` : tab.segment}
+                              element={null}
+                            />
+                          ))}
+                        </Route>
+                      )}
                       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                       <Route
                         path="*"
@@ -184,7 +253,7 @@ const App = () => {
         </TooltipProvider>
       </QueryClientProvider>
     </ErrorBoundary>
-    );
+  );
 };
 
 export default App;

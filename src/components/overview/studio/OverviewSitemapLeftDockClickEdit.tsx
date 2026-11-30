@@ -72,17 +72,26 @@ export function OverviewSitemapLeftDockClickEdit({
   }
 
   return (
-    <button
-      type="button"
-      disabled={disabled}
+    <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
       aria-label={`${ariaLabel}. Click to edit`}
       className={cn(
-        "flex h-8 w-full min-w-0 items-center gap-2 rounded-none px-0 text-left text-base",
-        "hover:text-primary disabled:cursor-default",
+        "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-none px-0 text-left text-base",
+        disabled ? "cursor-default" : "hover:text-primary",
       )}
       onClick={(e) => {
         e.stopPropagation();
         if (!disabled) setEditing(true);
+      }}
+      onKeyDown={(e) => {
+        if (disabled) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          setEditing(true);
+        }
       }}
     >
       <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -97,6 +106,6 @@ export function OverviewSitemapLeftDockClickEdit({
       {!display ? (
         <span className="shrink-0 text-base font-semibold text-zinc-500">Click to edit</span>
       ) : null}
-    </button>
+    </div>
   );
 }

@@ -15,6 +15,10 @@ import {
   formatNdusLeadsLoadError,
   readOrganicNdusLeadsPayload,
 } from "@/lib/organic-dashboard/organic-dashboard-ndus-leads";
+import {
+  buildPromptwatchSummary,
+  readOrganicPromptwatchPayload,
+} from "@/lib/organic-dashboard/organic-dashboard-promptwatch";
 import { isOrganicSkippedBlock } from "@/lib/organic-dashboard/organic-dashboard-types";
 import { formatComparePeriodLabel } from "@/lib/reporting/reporting-date-presets";
 import {
@@ -132,6 +136,12 @@ export function buildOrganicDashboardViewModel(
   const gmbLeadsLoadError: string | null = null;
   const hasGmbLeads = !!gmbLeadsSummary;
 
+  const promptwatchRead = readOrganicPromptwatchPayload(data?.promptwatch);
+  const promptwatchSummary = promptwatchRead.ok
+    ? buildPromptwatchSummary(promptwatchRead.data)
+    : null;
+  const hasPromptwatch = !!promptwatchSummary;
+
   const periodTotalColumnLabel =
     options?.periodTotalColumnLabel ??
     (periodLabels.primary !== "Current period" ? periodLabels.primary : "Total");
@@ -175,6 +185,8 @@ export function buildOrganicDashboardViewModel(
     gmbLeadsSummary,
     gmbLeadsLoadError,
     hasGmbLeads,
+    promptwatchSummary,
+    hasPromptwatch,
   };
   const periodProgressTables = buildOrganicPeriodProgressTables(
     ga4,
@@ -243,6 +255,10 @@ export function normalizeOrganicDashboardViewModelForDeck(raw: unknown): Organic
     gmbLeadsLoadError:
       r.gmbLeadsLoadError !== undefined ? r.gmbLeadsLoadError : defaults.gmbLeadsLoadError,
     hasGmbLeads: typeof r.hasGmbLeads === "boolean" ? r.hasGmbLeads : defaults.hasGmbLeads,
+    promptwatchSummary:
+      r.promptwatchSummary !== undefined ? r.promptwatchSummary : defaults.promptwatchSummary,
+    hasPromptwatch:
+      typeof r.hasPromptwatch === "boolean" ? r.hasPromptwatch : defaults.hasPromptwatch,
     reportStructure:
       r.reportStructure === "period_progress" || r.reportStructure === "compare"
         ? r.reportStructure

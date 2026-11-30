@@ -17,6 +17,25 @@ vi.mock("@/lib/openrouter-app-api", () => ({
   postOpenRouterAppChat: vi.fn(),
 }));
 
+vi.mock("@/lib/content-generation/dfs-google-search-evidence", () => ({
+  fetchDfsGoogleSearchSnippets: vi.fn(async ({ query }: { query: string }) => ({
+    query,
+    items: [
+      {
+        rank: 1,
+        title: "Solar Guide",
+        url: "https://example.com/solar",
+        domain: "example.com",
+        description: "Winter snow load affects panel tilt.",
+      },
+    ],
+    paa: [],
+    featuredSnippet: null,
+    urls: ["https://example.com/solar"],
+    formattedBlock: `QUERY: ${query}\nORGANIC_RESULTS:\n- [1] Solar Guide (https://example.com/solar) — Winter snow load affects panel tilt.`,
+  })),
+}));
+
 vi.mock("@/lib/content-optimization/topic-research-fanout", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/content-optimization/topic-research-fanout")>();
   return {

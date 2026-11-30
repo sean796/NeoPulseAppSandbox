@@ -120,20 +120,20 @@ Never stop the post: rewrite rejected edits, or omit the claim.`;
   ].join("\n");
 }
 
-/** Online user prompt: saved quotes only. Never the article body. */
+/** Fact-checker user prompt: saved quotes + live DataForSEO Google Search evidence. Never the article body. */
 export function buildProductFactCheckerClaimsUser(args: {
   quotes: string[];
   macro: { name: string; siteUrl: string; city: string; state: string; country: string };
   keyword?: string;
   title?: string;
   rejection?: string;
+  searchEvidence?: string;
 }): string {
   const quotes = args.quotes.map((q) => String(q ?? "").trim()).filter(Boolean);
   const lines = [
     "Follow the Fact Checker skill and fact-check-rules in the system prompt.",
     "Validate only the SAVED QUOTES below. Do not invent extra quotes. You do not have the article body.",
-    "Ground every quote with web search. Competitive-neutral sources only.",
-    "End every web search query with LATEST_YEAR from the system prompt.",
+    "Ground every quote using ONLY the LIVE GOOGLE SEARCH EVIDENCE (DataForSEO SERP) below. Competitive-neutral sources only. Never invent URLs or cite URLs not present in the search evidence.",
     "Every saved quote must be in edits. unhandledQuotes must be [].",
     "Each quote must occur exactly once when applied. If a sentence is repeated, extend it with unique neighboring words and return one edit per copy.",
     "",
@@ -144,6 +144,13 @@ export function buildProductFactCheckerClaimsUser(args: {
     "SAVED QUOTES:",
     ...quotes.map((q, i) => `${i + 1}. ${q}`),
   ];
+  if (args.searchEvidence?.trim()) {
+    lines.push(
+      "",
+      "LIVE GOOGLE SEARCH EVIDENCE (DataForSEO SERP — cite ONLY verified http(s) URLs listed below):",
+      args.searchEvidence.trim(),
+    );
+  }
   if (args.rejection?.trim()) {
     lines.push(
       "",

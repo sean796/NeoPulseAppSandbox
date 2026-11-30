@@ -67,6 +67,106 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 		return self::resolve_remote( $request, $body );
 	}
 
+	/**
+	 * Resolve NDUS SEO leads for multiple sites in parallel via curl_multi.
+	 *
+	 * @param array<string,array<string,mixed>> $contexts Keyed by site_id.
+	 * @return array<string,array{status:string,payload:array<string,mixed>}>
+	 */
+	public static function resolve_batch( array $contexts ): array {
+		$results = array();
+		if ( empty( $contexts ) ) {
+			return $results;
+		}
+		if ( self::can_resolve_in_process() || ! function_exists( 'curl_multi_init' ) || ! function_exists( 'curl_init' ) ) {
+			foreach ( $contexts as $key => $ctx ) {
+				$results[ $key ] = self::resolve( $ctx );
+			}
+			return $results;
+		}
+
+		$url  = Neo_Pulse_App_Secrets::ndus_leads_report_url();
+		$user = Neo_Pulse_App_Secrets::ndus_leads_user();
+		$pass = Neo_Pulse_App_Secrets::ndus_leads_app_password();
+		if ( $url === '' || $user === '' || $pass === '' ) {
+			foreach ( $contexts as $key => $ctx ) {
+				$results[ $key ] = self::resolve( $ctx );
+			}
+			return $results;
+		}
+
+		$auth_header = 'Basic ' . base64_encode( $user . ':' . $pass );
+		$mh          = curl_multi_init();
+		$handles     = array();
+
+		foreach ( $contexts as $key => $ctx ) {
+			$site_url = (string) ( $ctx['site_url'] ?? '' );
+			$primary  = is_array( $ctx['primary'] ?? null ) ? $ctx['primary'] : array();
+			$from     = (string) ( $primary['startDate'] ?? '' );
+			$to       = (string) ( $primary['endDate'] ?? '' );
+			if ( $site_url === '' || $from === '' || $to === '' ) {
+				$results[ $key ] = self::resolve( $ctx );
+				continue;
+			}
+			$ch = curl_init( $url );
+			curl_setopt_array(
+				$ch,
+				array(
+					CURLOPT_POST           => true,
+					CURLOPT_POSTFIELDS     => wp_json_encode(
+						array(
+							'siteUrl' => $site_url,
+							'from'    => $from,
+							'to'      => $to,
+						)
+					),
+					CURLOPT_RETURNTRANSFER => true,
+					CURLOPT_TIMEOUT        => 20,
+					CURLOPT_HTTPHEADER     => array(
+						'Content-Type: application/json',
+						'Authorization: ' . $auth_header,
+					),
+				)
+			);
+			curl_multi_add_handle( $mh, $ch );
+			$handles[ $key ] = $ch;
+		}
+
+		$running = null;
+		do {
+			$status = curl_multi_exec( $mh, $running );
+			if ( $running && CURLM_OK === $status ) {
+				curl_multi_select( $mh, 0.2 );
+			}
+		} while ( $running > 0 && CURLM_OK === $status );
+
+		foreach ( $handles as $key => $ch ) {
+			$raw  = curl_multi_getcontent( $ch );
+			$code = (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+			curl_multi_remove_handle( $mh, $ch );
+			curl_close( $ch );
+			$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+			if ( $code >= 200 && $code < 300 && is_array( $data ) && ! empty( $data['success'] ) && empty( $data['skipped'] ) ) {
+				$results[ $key ] = array(
+					'status'  => 'ok',
+					'payload' => self::filter_organic_payload( $data ),
+				);
+			} else {
+				$results[ $key ] = array(
+					'status'  => 'skipped',
+					'payload' => array(
+						'skipped' => true,
+						'reason'  => is_array( $data ) && ! empty( $data['reason'] ) ? (string) $data['reason'] : 'ndus_unavailable',
+						'error'   => is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'SEO leads unavailable.',
+					),
+				);
+			}
+		}
+		curl_multi_close( $mh );
+
+		return $results;
+	}
+
 	private static function can_resolve_in_process(): bool {
 		return function_exists( 'ndus_leads_rows' )
 			&& function_exists( 'ndus_sites' )
@@ -236,8 +336,49 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 
 		return array(
 			'status'  => 'ok',
-			'payload' => $data,
+			'payload' => self::filter_organic_payload( $data ),
 		);
+	}
+
+	/**
+	 * Keep only allowed organic SEO + GBP sources (`google_organic`, `google_business`) so
+	 * totals and breakdowns match exactly with zero direct/referral/paid bleed.
+	 *
+	 * @param array<string,mixed> $data
+	 * @return array<string,mixed>
+	 */
+	private static function filter_organic_payload( array $data ): array {
+		foreach ( array( 'primary', 'compare' ) as $slot ) {
+			if ( ! isset( $data[ $slot ] ) || ! is_array( $data[ $slot ] ) ) {
+				continue;
+			}
+			$period    = $data[ $slot ];
+			$by_source = is_array( $period['by_source'] ?? null ) ? $period['by_source'] : array();
+			$kept      = array();
+			$total     = 0;
+			foreach ( self::ORGANIC_SEO_SOURCES as $allowed_key ) {
+				$n = isset( $by_source[ $allowed_key ] ) ? (int) $by_source[ $allowed_key ] : 0;
+				if ( $n > 0 ) {
+					$kept[ $allowed_key ] = $n;
+					$total               += $n;
+				}
+			}
+			$had_other = false;
+			foreach ( $by_source as $k => $v ) {
+				if ( (int) $v > 0 && ! in_array( (string) $k, self::ORGANIC_SEO_SOURCES, true ) ) {
+					$had_other = true;
+					break;
+				}
+			}
+			$period['leads']     = $total;
+			$period['by_source'] = $kept;
+			if ( $had_other ) {
+				// Remote by_form aggregates across non-organic sources too; omit when mixed so totals never diverge.
+				$period['by_form'] = array();
+			}
+			$data[ $slot ] = $period;
+		}
+		return $data;
 	}
 
 	/**

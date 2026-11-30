@@ -21,7 +21,7 @@ vi.mock("@/lib/llm-audit/dataforseo-llm-responses-live", async (importOriginal) 
 
 vi.mock("@/lib/llm-audit/llm-audit-openrouter", () => ({
   fetchLlmAuditOpenRouter: vi.fn(),
-  LLM_AUDIT_OPENROUTER_MODEL: "openai/gpt-4o-mini:online",
+  LLM_AUDIT_OPENROUTER_MODEL: "openai/gpt-4o-mini",
   LLM_AUDIT_OPENROUTER_TIMEOUT_MS: 120_000,
 }));
 import { cityStateFromNapAddress, resolveSiteLocationLabel, webSearchCountryIsoFromLocation } from "@/lib/llm-audit/resolve-site-location-label";
@@ -240,7 +240,7 @@ describe("fetchLlmAuditParallel", () => {
         {
           platform: "chat_gpt",
           label: "OpenRouter web audit",
-          model_name: "openai/gpt-4o-mini:online",
+          model_name: "openai/gpt-4o-mini",
           status: "ok",
           responseText: "Fallback audit fact.",
         },

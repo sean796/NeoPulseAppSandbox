@@ -207,6 +207,16 @@ const OWNER_SECTION_HEADING_MAP: Record<string, OwnerReportCopyEntry> = {
     tooltip:
       "Results from your paid Google Ads campaigns, including customer inquiries, cost per lead, and ad spend.",
   },
+  "leads": {
+    label: "Leads",
+    tooltip:
+      "Customer inquiries and form submissions generated from unpaid Google search and your Google Business Profile.",
+  },
+  "ai search visibility": {
+    label: "AI Search Visibility",
+    tooltip:
+      "How positively AI assistants like ChatGPT, Perplexity, and Google AI describe your business, recommend you for buyer questions, and cite your website.",
+  },
   "seo leads": {
     label: "Organic Website Leads",
     tooltip: "Website form submissions from Google organic search for the selected period.",
@@ -223,6 +233,16 @@ const OWNER_SECTION_HEADING_MAP: Record<string, OwnerReportCopyEntry> = {
 };
 
 const OWNER_METRIC_LABEL_MAP: Record<string, OwnerReportCopyEntry> = {
+  "leads": {
+    label: "Leads",
+    tooltip:
+      "Customer inquiries and form submissions generated from unpaid Google search and your Google Business Profile.",
+  },
+  "ai search visibility": {
+    label: "AI Search Visibility",
+    tooltip:
+      "How positively AI assistants like ChatGPT, Perplexity, and Google AI describe your business, recommend you for buyer questions, and cite your website.",
+  },
   "seo leads": {
     label: "Organic Website Leads",
     tooltip: "Form submissions from Google organic search for the selected period.",

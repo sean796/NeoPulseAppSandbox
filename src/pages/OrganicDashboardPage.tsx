@@ -379,8 +379,17 @@ export function OrganicReportingPanel({ site, inAppTab = false }: OrganicReporti
     });
   }, [handlePatchSite, site.id]);
 
-  const { shareCopied, downloadPdfBusy, clientReportBusy, handleShareLink, handleDownloadPdf } =
-    useOrganicReportingExportActions({
+  const {
+    shareCopied,
+    whiteLabelShareCopied,
+    whiteLabelShareBusy,
+    whiteLabelShareError,
+    downloadPdfBusy,
+    clientReportBusy,
+    handleShareLink,
+    handleWhiteLabelShare,
+    handleDownloadPdf,
+  } = useOrganicReportingExportActions({
       site, mergedHighlights, localGridSnapshot, viewModel, fetchParams, showCompare,
       siteDisplayName, sitePublicUrl, googleAdsCustomerId, queryClient,
       reportExportReady, reportError, shareState,
@@ -395,14 +404,27 @@ export function OrganicReportingPanel({ site, inAppTab = false }: OrganicReporti
   }, [reportContent]);
 
   const studioBusy =
+    !reportingIdsReady ||
     performanceLoading ||
     highlightsPending ||
     bundleQuery.isFetching ||
     highlightsQuery.isFetching ||
+    localGridScansQuery.isPending ||
+    localGridScansQuery.isFetching ||
+    localGridNarrativeLoading ||
     downloadPdfBusy ||
     clientReportBusy;
 
-  const splashVisible = performanceLoading;
+  // Keep splash up until metrics, leads, AI highlights, and local map scans are all ready (zero post-splash CLS).
+  const splashVisible =
+    !reportingIdsReady ||
+    performanceLoading ||
+    bundleQuery.isFetching ||
+    localGridScansQuery.isPending ||
+    localGridScansQuery.isFetching ||
+    highlightsPending ||
+    highlightsQuery.isFetching ||
+    localGridNarrativeLoading;
 
   const reportIdleMessage = useMemo(() => {
     if (reportContent || splashVisible) return null;
@@ -436,11 +458,14 @@ export function OrganicReportingPanel({ site, inAppTab = false }: OrganicReporti
   ]);
 
   const activeStatusText = useMemo(() => {
-    if (performanceLoading || bundleQuery.isFetching) {
-      return "Loading GA4, Search Console, Semrush & Google Ads metrics";
+    if (!reportingIdsReady || performanceLoading || bundleQuery.isFetching) {
+      return "Loading GA4, Search Console, Semrush & Leads metrics";
     }
     if (highlightsPending || highlightsQuery.isFetching) {
       return "Generating AI overview, keyword narrative & SEO opportunities";
+    }
+    if (localGridScansQuery.isPending || localGridScansQuery.isFetching || localGridNarrativeLoading) {
+      return "Loading local map visibility";
     }
     if (downloadPdfBusy) {
       return "Preparing PDF report download";
@@ -448,14 +473,26 @@ export function OrganicReportingPanel({ site, inAppTab = false }: OrganicReporti
     if (clientReportBusy) {
       return "Publishing client report link";
     }
+    if (whiteLabelShareBusy) {
+      return "Creating White Label Share link";
+    }
+    if (whiteLabelShareError) {
+      return `White Label Share · ${whiteLabelShareError}`;
+    }
     return "";
   }, [
+    reportingIdsReady,
     performanceLoading,
     bundleQuery.isFetching,
     highlightsPending,
     highlightsQuery.isFetching,
+    localGridScansQuery.isPending,
+    localGridScansQuery.isFetching,
+    localGridNarrativeLoading,
     downloadPdfBusy,
     clientReportBusy,
+    whiteLabelShareBusy,
+    whiteLabelShareError,
   ]);
 
   const reportingSplashStatus = useMemo(
@@ -487,10 +524,14 @@ export function OrganicReportingPanel({ site, inAppTab = false }: OrganicReporti
       onRefresh={handleRefresh}
       onShareLink={() => void handleShareLink()}
       shareCopied={shareCopied}
+      onWhiteLabelShare={() => void handleWhiteLabelShare()}
+      whiteLabelShareCopied={whiteLabelShareCopied}
+      whiteLabelShareBusy={whiteLabelShareBusy}
+      whiteLabelShareError={whiteLabelShareError}
       onDownloadMarkdown={handleDownloadMarkdown}
       onDownloadPdf={() => void handleDownloadPdf()}
       downloadPdfBusy={downloadPdfBusy}
-      exportDisabled={!reportExportReady}
+      exportDisabled={!reportExportReady || splashVisible}
       clientLogoBoxTheme={logoBoxTheme}
       onToggleLogoBoxTheme={handleToggleLogoBoxTheme}
       reportIdleMessage={reportIdleMessage}

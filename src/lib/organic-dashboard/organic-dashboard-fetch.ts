@@ -11,7 +11,7 @@ import { isOrganicSkippedBlock } from "@/lib/organic-dashboard/organic-dashboard
 
 const ORGANIC_DASHBOARD_CLIENT_TIMEOUT_MS = 120_000;
 
-type OrganicDashboardPart = "ga4" | "gsc" | "semrush" | "googleAds" | "ndusLeads";
+type OrganicDashboardPart = "ga4" | "gsc" | "semrush" | "googleAds" | "ndusLeads" | "promptwatch";
 
 export class OrganicDashboardFetchPartUnsupportedError extends Error {
   readonly code = "ORGANIC_FETCH_PART_UNSUPPORTED";
@@ -94,6 +94,16 @@ export function mergeOrganicDashboardBundleParts(
     return undefined;
   };
 
+  const promptwatchPick = (): OrganicDashboardBundleResponse["promptwatch"] => {
+    for (const part of parts) {
+      const block = part.promptwatch;
+      if (block !== undefined && !isPartialRequestStub(block)) {
+        return block;
+      }
+    }
+    return undefined;
+  };
+
   const googleAdsSource = (): OrganicDashboardSourceStatus | undefined => {
     for (const part of parts) {
       const status = part.sources?.googleAds;
@@ -126,6 +136,22 @@ export function mergeOrganicDashboardBundleParts(
     return undefined;
   };
 
+  const promptwatchSource = (): OrganicDashboardSourceStatus | undefined => {
+    for (const part of parts) {
+      const status = part.sources?.promptwatch;
+      if (status && status !== "skipped") {
+        return status;
+      }
+    }
+    for (const part of parts) {
+      const status = part.sources?.promptwatch;
+      if (status) {
+        return status;
+      }
+    }
+    return undefined;
+  };
+
   return {
     success: true,
     meta,
@@ -134,12 +160,14 @@ export function mergeOrganicDashboardBundleParts(
     semrush: pick("semrush"),
     googleAds: googleAdsPick(),
     ndusLeads: ndusLeadsPick(),
+    promptwatch: promptwatchPick(),
     sources: {
       ga4: sourceFromParts("ga4") ?? "skipped",
       gsc: sourceFromParts("gsc") ?? "skipped",
       semrush: sourceFromParts("semrush") ?? "skipped",
       googleAds: googleAdsSource() ?? "skipped",
       ndusLeads: ndusLeadsSource() ?? "skipped",
+      promptwatch: promptwatchSource() ?? "skipped",
     },
   };
 }
@@ -210,6 +238,7 @@ const ORGANIC_DASHBOARD_PARTS: OrganicDashboardPart[] = [
   "semrush",
   "googleAds",
   "ndusLeads",
+  "promptwatch",
 ];
 
 /** One failed part must not blank the whole report; merge a skipped/error stub instead. */
@@ -227,6 +256,7 @@ function organicDashboardPartFailureStub(
     semrush: "skipped",
     googleAds: "skipped",
     ndusLeads: "skipped",
+    promptwatch: "skipped",
   };
   sources[part] = "error";
   return {

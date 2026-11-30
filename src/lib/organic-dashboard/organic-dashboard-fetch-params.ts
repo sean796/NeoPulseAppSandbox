@@ -119,6 +119,8 @@ export function buildOrganicDashboardFetchParams(
     ? ((defaultPropertiesSeed as { sites: Array<{ siteUrl?: string; username?: string; appPassword?: string }> }).sites)
     : [];
   const ndusHubSite = getStoredSites().find(isNdusHubWithCreds) ?? seedSites.find(isNdusHubWithCreds);
+  // Strictly per-site PromptWatch key only (never fall back to a global key that could leak across clients).
+  const promptWatchApiKey = site.promptWatchApiKey?.trim() || "";
   return {
     siteUrl,
     ga4PropertyId,
@@ -136,5 +138,6 @@ export function buildOrganicDashboardFetchParams(
           ndusLeadsAppPassword: ndusHubSite.appPassword.trim(),
         }
       : {}),
+    ...(promptWatchApiKey ? { promptWatchApiKey } : {}),
   };
 }

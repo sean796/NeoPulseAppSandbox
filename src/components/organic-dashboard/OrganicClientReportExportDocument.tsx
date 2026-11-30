@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { OrganicClientReportCover } from "@/components/organic-dashboard/OrganicClientReportCover";
 import { OrganicClientReportGoogleAdsAccountPanel } from "@/components/organic-dashboard/OrganicClientReportGoogleAdsAccountPanel";
 import { OrganicClientReportLocalGridSection } from "@/components/organic-dashboard/OrganicClientReportLocalGridSection";
+import { OrganicClientReportPromptwatchSection } from "@/components/organic-dashboard/OrganicClientReportPromptwatchSection";
 import { ExportOpportunityCard } from "@/components/organic-dashboard/OrganicClientReportOpportunitySection";
 import { OrganicPeriodProgressTable } from "@/components/organic-dashboard/OrganicPeriodProgressTable";
 import {
@@ -67,8 +68,11 @@ export function OrganicClientReportExportDocument({
     googleAdsLoadError,
     seoLeadsDeckRows,
     seoLeadsLoadError,
+    leadsNarrative,
     gmbLeadsDeckRows,
-    gmbLeadsLoadError,
+    promptwatchSummary,
+    showPromptwatchSection,
+    promptwatchNarrative,
     periodProgressTables,
     clientLogoUrl,
     clientLogoBoxTheme,
@@ -127,6 +131,7 @@ export function OrganicClientReportExportDocument({
   if (showHighlightsSection) totalPages += 1;
   if (showLocalGridSection) totalPages += 1;
   if (showSeoLeadsSection || showGmbLeadsSection) totalPages += 1;
+  if (showPromptwatchSection) totalPages += 1;
   if (showGoogleAdsSection) totalPages += 1;
 
   return (
@@ -161,7 +166,11 @@ export function OrganicClientReportExportDocument({
         </section>
 
         {showSeoLeadsSection || showGmbLeadsSection ? (
-          <ExportSection title="Leads" pdfExport={pdfExport}>
+          <ExportSection
+            title="Leads"
+            narrative={leadsNarrative}
+            pdfExport={pdfExport}
+          >
             {seoLeadsLoadError && !showGmbLeadsSection ? (
               <p className={EXPORT_BODY_MUTED_CLASS}>{seoLeadsLoadError}</p>
             ) : null}
@@ -175,6 +184,19 @@ export function OrganicClientReportExportDocument({
                 valueColumnLabel="Amount"
               />
             ) : null}
+          </ExportSection>
+        ) : null}
+
+        {showPromptwatchSection && promptwatchSummary ? (
+          <ExportSection
+            title="AI Search Visibility"
+            narrative={promptwatchNarrative}
+            pdfExport={pdfExport}
+          >
+            <OrganicClientReportPromptwatchSection
+              summary={promptwatchSummary}
+              pdfExport={pdfExport}
+            />
           </ExportSection>
         ) : null}
 

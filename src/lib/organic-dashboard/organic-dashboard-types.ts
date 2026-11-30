@@ -149,6 +149,48 @@ export type OrganicDashboardNdusLeadsPayload =
   | OrganicDashboardNdusLeadsSuccess
   | OrganicDashboardSkippedBlock;
 
+export type OrganicDashboardPromptwatchPrompt = {
+  prompt: string;
+  visibility: number;
+  volume?: number;
+  intent?: string;
+};
+
+export type OrganicDashboardPromptwatchCompetitor = {
+  name: string;
+  mentions: number;
+  sharePct: number;
+};
+
+export type OrganicDashboardPromptwatchSuccess = {
+  success: true;
+  projectId?: string;
+  projectName?: string;
+  sentimentScore?: number | null;
+  visibilityScore?: number | null;
+  brandedVisibilityPct?: number | null;
+  brandedPromptCount?: number;
+  nonBrandedVisibilityPct?: number | null;
+  nonBrandedPromptCount?: number;
+  totalResponses?: number;
+  totalMentions?: number;
+  mentionRatePct?: number | null;
+  websiteCitations?: number;
+  sentiment?: {
+    positive: number;
+    neutral: number;
+    negative: number;
+  } | null;
+  topPrompts?: OrganicDashboardPromptwatchPrompt[];
+  brandedPrompts?: OrganicDashboardPromptwatchPrompt[];
+  nonBrandedPrompts?: OrganicDashboardPromptwatchPrompt[];
+  competitors?: OrganicDashboardPromptwatchCompetitor[];
+};
+
+export type OrganicDashboardPromptwatchPayload =
+  | OrganicDashboardPromptwatchSuccess
+  | OrganicDashboardSkippedBlock;
+
 export type OrganicDashboardSemrushStats = {
   success?: boolean;
   database?: string;
@@ -184,6 +226,7 @@ export type OrganicDashboardBundleResponse = {
   semrush?: OrganicDashboardSemrushStats | OrganicDashboardSkippedBlock;
   googleAds?: OrganicDashboardGoogleAdsPayload;
   ndusLeads?: OrganicDashboardNdusLeadsPayload;
+  promptwatch?: OrganicDashboardPromptwatchPayload;
   sources?: {
     ga4: OrganicDashboardSourceStatus;
     gsc: OrganicDashboardSourceStatus;
@@ -191,6 +234,7 @@ export type OrganicDashboardBundleResponse = {
     semrush?: OrganicDashboardSourceStatus;
     googleAds?: OrganicDashboardSourceStatus;
     ndusLeads?: OrganicDashboardSourceStatus;
+    promptwatch?: OrganicDashboardSourceStatus;
   };
 };
 
@@ -210,6 +254,8 @@ export type OrganicDashboardFetchParams = {
   /** Optional fallback credentials from the connected neodigital.ca site in Integrations (local dev). */
   ndusLeadsUser?: string;
   ndusLeadsAppPassword?: string;
+  /** Optional per-site PromptWatch API key from Integrations. */
+  promptWatchApiKey?: string;
 };
 
 export function isOrganicSkippedBlock(

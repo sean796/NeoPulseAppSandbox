@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, RefreshCw, Search, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, Search, Sparkles } from "lucide-react";
 
 import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
 import {
@@ -401,6 +401,12 @@ export function OverviewSitemapLeftDock({
               const importRawChecked = Boolean(
                 displayIndex >= 0 && bulkGeneratorDock?.rowImportRaw?.[displayIndex],
               );
+              const isEditableGeneratorRow =
+                !isPlaceholderRow &&
+                !isTitleUrlOptimizing &&
+                isBulkGeneratorDock &&
+                Boolean(bulkGeneratorDock?.onDisplayRowChange) &&
+                displayIndex >= 0;
 
               return (
                 <li
@@ -411,7 +417,8 @@ export function OverviewSitemapLeftDock({
                     else rowRefs.current.delete(rowKey);
                   }}
                   className={cn(
-                    "group flex items-center gap-2.5 border-b border-white/15 px-3.5 py-1.5 transition-colors",
+                    "group flex items-stretch gap-2.5 border-b border-white/15 transition-colors",
+                    isEditableGeneratorRow ? "pl-3.5 pr-0 py-0" : "items-center px-3.5 py-1.5",
                     isBusy
                       ? cn(
                           "border-l-2 border-semantic-analysis bg-semantic-analysis/25",
@@ -471,6 +478,81 @@ export function OverviewSitemapLeftDock({
                       canGenerate={Boolean(bulkGeneratorDock?.canGenerateIdeas)}
                       onGenerate={bulkGeneratorDock?.onGenerateIdeas}
                     />
+                  ) : isEditableGeneratorRow ? (
+                    <>
+                      <div
+                        className="flex min-h-[4.25rem] min-w-0 flex-1 flex-col justify-center gap-1 py-1.5 text-left"
+                        onClick={stopDockFieldBubble}
+                        onKeyDown={stopDockFieldBubble}
+                        onPointerDown={stopDockFieldBubble}
+                      >
+                        <OverviewSitemapLeftDockClickEdit
+                          kind="title"
+                          value={row.title?.trim() || row.aiTitle?.trim() || ""}
+                          disabled={bulkWorkspaceBusy || isBusy}
+                          ariaLabel={`Title for ${displayTitle}`}
+                          onChange={(value) => {
+                            bulkGeneratorDock!.onDisplayRowChange?.(displayIndex, {
+                              title: value,
+                            });
+                          }}
+                        />
+                        <OverviewSitemapLeftDockClickEdit
+                          kind="url"
+                          value={dockSlugFromPathLabel(pathLabel)}
+                          disabled={bulkWorkspaceBusy || isBusy}
+                          ariaLabel={`URL for ${displayTitle}`}
+                          onChange={(value) => {
+                            const slug = dockSlugFromPathLabel(value);
+                            bulkGeneratorDock!.onDisplayRowChange?.(displayIndex, {
+                              target_slug: slug || undefined,
+                            });
+                          }}
+                        />
+                      </div>
+                      {showImportRawSwitch ? (
+                        <div
+                          className="flex w-14 shrink-0 items-center justify-end pr-1"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
+                          <SwitchField
+                            label="Raw"
+                            title="On: format and upload as-is. Off: Pulse rewrites and expands from this source."
+                            checked={importRawChecked}
+                            disabled={bulkWorkspaceBusy}
+                            onCheckedChange={(checked) => {
+                              if (displayIndex < 0) return;
+                              bulkGeneratorDock!.onDisplayRowChange?.(displayIndex, {
+                                import_raw: checked,
+                              });
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`Open ${displayTitle}`}
+                        title={`Select ${displayTitle}`}
+                        aria-pressed={isActive}
+                        onClick={(e) => {
+                          if (e.shiftKey) {
+                            e.preventDefault();
+                            c.toggleSelectedUrlKey(row.url, true, pageKeys);
+                            return;
+                          }
+                          onSelectUrl(row.url);
+                        }}
+                        className={cn(
+                          "flex w-9 shrink-0 self-stretch items-center justify-center border-l border-white/10 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary",
+                          isActive
+                            ? "bg-zinc-800 text-primary hover:bg-zinc-700"
+                            : "bg-zinc-900/90 text-zinc-400 hover:bg-zinc-800 hover:text-white",
+                        )}
+                      >
+                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                      </button>
+                    </>
                   ) : (
                     <RowButton
                       onClick={(e) => {
@@ -484,39 +566,6 @@ export function OverviewSitemapLeftDock({
                     >
                       {isTitleUrlOptimizing ? (
                         <BulkStudioTitleUrlOptimizingBlock />
-                      ) : isBulkGeneratorDock &&
-                        bulkGeneratorDock?.onDisplayRowChange &&
-                        displayIndex >= 0 ? (
-                        <div
-                          className="flex min-h-[4.25rem] min-w-0 flex-1 flex-col gap-1 text-left"
-                          onClick={stopDockFieldBubble}
-                          onKeyDown={stopDockFieldBubble}
-                          onPointerDown={stopDockFieldBubble}
-                        >
-                          <OverviewSitemapLeftDockClickEdit
-                            kind="title"
-                            value={row.title?.trim() || row.aiTitle?.trim() || ""}
-                            disabled={bulkWorkspaceBusy || isBusy}
-                            ariaLabel={`Title for ${displayTitle}`}
-                            onChange={(value) => {
-                              bulkGeneratorDock.onDisplayRowChange?.(displayIndex, {
-                                title: value,
-                              });
-                            }}
-                          />
-                          <OverviewSitemapLeftDockClickEdit
-                            kind="url"
-                            value={dockSlugFromPathLabel(pathLabel)}
-                            disabled={bulkWorkspaceBusy || isBusy}
-                            ariaLabel={`URL for ${displayTitle}`}
-                            onChange={(value) => {
-                              const slug = dockSlugFromPathLabel(value);
-                              bulkGeneratorDock.onDisplayRowChange?.(displayIndex, {
-                                target_slug: slug || undefined,
-                              });
-                            }}
-                          />
-                        </div>
                       ) : (
                         <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left [animation:creatorIdeaIn_0.45s_ease]">
                           <div className="flex w-full items-center justify-between gap-2">
@@ -551,7 +600,7 @@ export function OverviewSitemapLeftDock({
                     </RowButton>
                   )}
 
-                  {showImportRawSwitch ? (
+                  {showImportRawSwitch && !isEditableGeneratorRow ? (
                     <div
                       className="flex w-14 shrink-0 items-start justify-end pt-1"
                       onClick={(e) => e.stopPropagation()}

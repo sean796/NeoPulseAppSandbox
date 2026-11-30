@@ -1,0 +1,346 @@
+import { backendApiUrl } from "@/lib/wordpress-api/connection";
+import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
+import { clientReportSitePathSegmentFromDisplayName } from "@/lib/organic-dashboard/organic-client-report-site-path";
+import type {
+  WhiteLabelAccountsOverview,
+  WhiteLabelApiError,
+  WhiteLabelClientReport,
+  WhiteLabelIssueLinkResult,
+} from "@/lib/white-label-report/white-label-report-types";
+
+/** Query key for the signed white-label share token (avoid single-letter `k`). */
+export const WHITE_LABEL_TOKEN_PARAM = "wlk";
+
+export function readWhiteLabelCustomHost(): string {
+  const raw =
+    typeof import.meta.env !== "undefined" && typeof import.meta.env.VITE_WHITE_LABEL_CUSTOM_HOST === "string"
+      ? import.meta.env.VITE_WHITE_LABEL_CUSTOM_HOST.trim().toLowerCase()
+      : "";
+  return raw.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+}
+
+export function isWhiteLabelCustomHost(hostname?: string): boolean {
+  const configured = readWhiteLabelCustomHost();
+  if (!configured) return false;
+  const host = (hostname ?? (typeof window !== "undefined" ? window.location.hostname : "")).toLowerCase();
+  return host !== "" && host === configured;
+}
+
+export function readWhiteLabelPublicOrigin(): string {
+  const raw =
+    typeof import.meta.env !== "undefined" && typeof import.meta.env.VITE_WHITE_LABEL_PUBLIC_ORIGIN === "string"
+      ? import.meta.env.VITE_WHITE_LABEL_PUBLIC_ORIGIN.trim()
+      : "";
+  if (raw) return raw.replace(/\/+$/, "");
+  if (typeof window !== "undefined" && window.location?.origin) return window.location.origin;
+  return "https://neo-pulse-static.onrender.com";
+}
+
+export function buildWhiteLabelClientPath(clientSlug: string): string {
+  const slug = clientSlug.trim().toLowerCase() || "client";
+  if (isWhiteLabelCustomHost()) {
+    return `/${encodeURIComponent(slug)}`;
+  }
+  return `/white-label/${encodeURIComponent(slug)}`;
+}
+
+export function buildWhiteLabelAccountsPath(): string {
+  if (isWhiteLabelCustomHost()) return "/";
+  return "/white-label";
+}
+
+export function buildWhiteLabelClientShareUrl(args: {
+  siteDisplayName: string;
+  token: string;
+  startDate?: string;
+  endDate?: string;
+  adsUrl?: string | null;
+  origin?: string;
+}): string {
+  const slug = clientReportSitePathSegmentFromDisplayName(args.siteDisplayName);
+  const origin = (args.origin ?? readWhiteLabelPublicOrigin()).replace(/\/+$/, "");
+  const path = isWhiteLabelCustomHost(new URL(origin).hostname)
+    ? `/${encodeURIComponent(slug)}`
+    : `/white-label/${encodeURIComponent(slug)}`;
+  const params = new URLSearchParams();
+  params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  if (args.startDate) params.set("startDate", args.startDate);
+  if (args.endDate) params.set("endDate", args.endDate);
+  if (args.adsUrl?.trim()) params.set("adsUrl", args.adsUrl.trim());
+  return `${origin}${path}?${params.toString()}`;
+}
+
+export function buildWhiteLabelAccountsShareUrl(args: {
+  agencyToken: string;
+  startDate?: string;
+  endDate?: string;
+  origin?: string;
+}): string {
+  const origin = (args.origin ?? readWhiteLabelPublicOrigin()).replace(/\/+$/, "");
+  const path = isWhiteLabelCustomHost(new URL(origin).hostname)
+    ? "/"
+    : "/white-label";
+  const params = new URLSearchParams();
+  params.set(WHITE_LABEL_TOKEN_PARAM, args.agencyToken);
+  if (args.startDate) params.set("startDate", args.startDate);
+  if (args.endDate) params.set("endDate", args.endDate);
+  return `${origin}${path}?${params.toString()}`;
+}
+
+export function readWhiteLabelTokenFromSearch(search: string): string {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return (
+    params.get(WHITE_LABEL_TOKEN_PARAM)?.trim() ||
+    params.get("k")?.trim() ||
+    params.get("token")?.trim() ||
+    ""
+  );
+}
+
+async function parseJson<T>(response: Response): Promise<T | WhiteLabelApiError> {
+  const data = (await response.json().catch(() => ({}))) as T | WhiteLabelApiError;
+  if (!response.ok) {
+    const err = data as WhiteLabelApiError;
+    return {
+      ok: false,
+      error:
+        typeof err.error === "string" && err.error.trim()
+          ? err.error.trim()
+          : `White Label HTTP ${response.status}`,
+    };
+  }
+  return data;
+}
+
+export async function issueWhiteLabelShareLink(args: {
+  siteId: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelIssueLinkResult | WhiteLabelApiError> {
+  const response = await fetch(backendApiUrl("/organic-dashboard/white-label/issue-link"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      siteId: args.siteId,
+      startDate: args.startDate,
+      endDate: args.endDate,
+    }),
+  });
+  const parsed = await parseJson<WhiteLabelIssueLinkResult>(response);
+  if (!isWhiteLabelOk(parsed)) return parsed;
+
+  // Always compose the public URL in the browser so local Vite keeps host + token intact.
+  const origin = readWhiteLabelPublicOrigin();
+  const shareUrl = buildWhiteLabelClientShareUrl({
+    siteDisplayName: parsed.siteName || parsed.clientSlug,
+    token: parsed.token,
+    startDate: args.startDate,
+    endDate: args.endDate,
+    adsUrl: parsed.adsUrl,
+    origin,
+  });
+  const accountsUrl = buildWhiteLabelAccountsShareUrl({
+    agencyToken: parsed.agencyToken,
+    startDate: args.startDate,
+    endDate: args.endDate,
+    origin,
+  });
+
+  return {
+    ...parsed,
+    shareUrl,
+    accountsUrl,
+  };
+}
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+type CacheEntry<T> = { data: T; expiresAt: number };
+
+const clientReportCache = new Map<string, CacheEntry<WhiteLabelClientReport>>();
+const clientReportInflight = new Map<
+  string,
+  Promise<WhiteLabelClientReport | WhiteLabelApiError>
+>();
+const accountsOverviewCache = new Map<string, CacheEntry<WhiteLabelAccountsOverview>>();
+const accountsOverviewInflight = new Map<
+  string,
+  Promise<WhiteLabelAccountsOverview | WhiteLabelApiError>
+>();
+
+function clientCacheKey(args: {
+  token: string;
+  clientSlug: string;
+  siteId?: string;
+  startDate?: string;
+  endDate?: string;
+}): string {
+  return [
+    args.token,
+    args.clientSlug.trim().toLowerCase(),
+    args.siteId ?? "",
+    args.startDate ?? "",
+    args.endDate ?? "",
+  ].join("|");
+}
+
+function accountsCacheKey(args: {
+  token: string;
+  startDate?: string;
+  endDate?: string;
+}): string {
+  return [args.token, args.startDate ?? "", args.endDate ?? ""].join("|");
+}
+
+export function getCachedWhiteLabelClientReport(args: {
+  token: string;
+  clientSlug: string;
+  siteId?: string;
+  startDate?: string;
+  endDate?: string;
+}): WhiteLabelClientReport | null {
+  const entry = clientReportCache.get(clientCacheKey(args));
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    clientReportCache.delete(clientCacheKey(args));
+    return null;
+  }
+  return entry.data;
+}
+
+export function getCachedWhiteLabelAccountsOverview(args: {
+  token: string;
+  startDate?: string;
+  endDate?: string;
+}): WhiteLabelAccountsOverview | null {
+  const entry = accountsOverviewCache.get(accountsCacheKey(args));
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    accountsOverviewCache.delete(accountsCacheKey(args));
+    return null;
+  }
+  return entry.data;
+}
+
+export async function fetchWhiteLabelClientReport(args: {
+  token: string;
+  clientSlug: string;
+  siteId?: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelClientReport | WhiteLabelApiError> {
+  const params = new URLSearchParams();
+  params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  params.set("clientSlug", args.clientSlug);
+  if (args.siteId) params.set("siteId", args.siteId);
+  if (args.startDate) params.set("startDate", args.startDate);
+  if (args.endDate) params.set("endDate", args.endDate);
+  const response = await fetch(
+    backendApiUrl(`/organic-dashboard/white-label/client?${params.toString()}`),
+    {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "application/json", "X-White-Label-Token": args.token },
+    },
+  );
+  const parsed = await parseJson<WhiteLabelClientReport>(response);
+  if (isWhiteLabelOk(parsed)) {
+    clientReportCache.set(clientCacheKey(args), {
+      data: parsed,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+  }
+  return parsed;
+}
+
+export function loadWhiteLabelClientReport(args: {
+  token: string;
+  clientSlug: string;
+  siteId?: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelClientReport | WhiteLabelApiError> {
+  const cached = getCachedWhiteLabelClientReport(args);
+  if (cached) return Promise.resolve(cached);
+  const key = clientCacheKey(args);
+  const existing = clientReportInflight.get(key);
+  if (existing) return existing;
+  const req = fetchWhiteLabelClientReport(args).finally(() => {
+    clientReportInflight.delete(key);
+  });
+  clientReportInflight.set(key, req);
+  return req;
+}
+
+export function preloadWhiteLabelClientReport(args: {
+  token: string;
+  clientSlug: string;
+  siteId?: string;
+  startDate?: string;
+  endDate?: string;
+}): void {
+  if (!args.token || !args.clientSlug) return;
+  void loadWhiteLabelClientReport(args).catch(() => {});
+}
+
+export async function fetchWhiteLabelAccountsOverview(args: {
+  token: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelAccountsOverview | WhiteLabelApiError> {
+  const params = new URLSearchParams();
+  params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  if (args.startDate) params.set("startDate", args.startDate);
+  if (args.endDate) params.set("endDate", args.endDate);
+  const response = await fetch(
+    backendApiUrl(`/organic-dashboard/white-label/accounts?${params.toString()}`),
+    {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "application/json", "X-White-Label-Token": args.token },
+    },
+  );
+  const parsed = await parseJson<WhiteLabelAccountsOverview>(response);
+  if (isWhiteLabelOk(parsed)) {
+    accountsOverviewCache.set(accountsCacheKey(args), {
+      data: parsed,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+  }
+  return parsed;
+}
+
+export function loadWhiteLabelAccountsOverview(args: {
+  token: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelAccountsOverview | WhiteLabelApiError> {
+  const cached = getCachedWhiteLabelAccountsOverview(args);
+  if (cached) return Promise.resolve(cached);
+  const key = accountsCacheKey(args);
+  const existing = accountsOverviewInflight.get(key);
+  if (existing) return existing;
+  const req = fetchWhiteLabelAccountsOverview(args).finally(() => {
+    accountsOverviewInflight.delete(key);
+  });
+  accountsOverviewInflight.set(key, req);
+  return req;
+}
+
+export function preloadWhiteLabelAccountsOverview(args: {
+  token: string;
+  startDate?: string;
+  endDate?: string;
+}): void {
+  if (!args.token) return;
+  void loadWhiteLabelAccountsOverview(args).catch(() => {});
+}
+
+export function isWhiteLabelOk<T extends { ok: true }>(
+  value: T | WhiteLabelApiError,
+): value is T {
+  return Boolean(value && (value as { ok?: boolean }).ok === true);
+}

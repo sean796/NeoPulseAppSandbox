@@ -72,6 +72,10 @@ export type OrganicReportingStudioShellProps = {
   onRefresh: () => void;
   onShareLink: () => void;
   shareCopied: boolean;
+  onWhiteLabelShare: () => void;
+  whiteLabelShareCopied: boolean;
+  whiteLabelShareBusy?: boolean;
+  whiteLabelShareError?: string | null;
   onDownloadMarkdown: () => void;
   onDownloadPdf: () => void;
   downloadPdfBusy: boolean;
