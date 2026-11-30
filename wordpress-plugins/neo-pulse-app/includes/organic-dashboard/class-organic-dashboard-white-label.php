@@ -356,7 +356,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( $site_id === '' ) {
 				continue;
 			}
-			$summary_cache = 'neo_pulse_wl_card_v6_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
+			$summary_cache = 'neo_pulse_wl_card_v7_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
 			$cached        = function_exists( 'get_transient' ) ? get_transient( $summary_cache ) : false;
 			if ( is_array( $cached ) ) {
 				$cached_cards[ $site_id ] = $cached;
@@ -386,7 +386,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				continue;
 			}
 			$context       = $uncached_contexts[ $site_id ];
-			$summary_cache = 'neo_pulse_wl_card_v6_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
+			$summary_cache = 'neo_pulse_wl_card_v7_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
 			$pw_summary    = Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::resolve_summary( $context );
 			$ndus          = $ndus_batch[ $site_id ] ?? array( 'status' => 'skipped', 'payload' => array( 'skipped' => true ) );
 			$leads         = 0;
@@ -411,7 +411,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				$card['clientToken'] = self::sign_token( $site_id );
 				$card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
 			}
-			if ( function_exists( 'set_transient' ) ) {
+			if ( function_exists( 'set_transient' ) && ( $ndus['status'] ?? '' ) === 'ok' ) {
 				// Cache full portal card shape so portal and Read API share one transient.
 				$cache_card = $card;
 				$cache_card['clientToken'] = self::sign_token( $site_id );

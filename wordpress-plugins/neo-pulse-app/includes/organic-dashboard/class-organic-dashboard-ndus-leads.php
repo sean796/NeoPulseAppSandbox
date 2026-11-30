@@ -96,7 +96,7 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 		}
 
 		$auth_header = 'Basic ' . base64_encode( $user . ':' . $pass );
-		$chunks      = array_chunk( $contexts, 6, true );
+		$chunks      = array_chunk( $contexts, 3, true );
 
 		foreach ( $chunks as $chunk ) {
 			$mh      = curl_multi_init();

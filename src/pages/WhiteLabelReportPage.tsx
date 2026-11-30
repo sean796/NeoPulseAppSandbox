@@ -8,11 +8,11 @@ import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/W
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
+import { WhiteLabelDateRangePopover } from "@/components/white-label-report/WhiteLabelDateRangePopover";
 import {
   DEFAULT_WHITE_LABEL_THEME,
   resolveWhiteLabelTheme,
   whiteLabelThemeCssVars,
-  WL_INPUT,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
@@ -84,8 +84,6 @@ export default function WhiteLabelReportPage({
   const initialStart = rawStart > initialEnd ? initialEnd : rawStart;
   const maxEndDate = yesterdayUtc();
 
-  const [startDate, setStartDate] = useState(initialStart);
-  const [endDate, setEndDate] = useState(initialEnd);
   const [appliedStart, setAppliedStart] = useState(initialStart);
   const [appliedEnd, setAppliedEnd] = useState(initialEnd);
 
@@ -146,19 +144,20 @@ export default function WhiteLabelReportPage({
     return `${path}?${params.toString()}`;
   }, [appliedEnd, appliedStart, clientReport?.agencyUrl, isAccounts, token]);
 
-  const applyDates = useCallback(() => {
-    const nextEnd = clampEndDate(endDate);
-    const nextStart = startDate > nextEnd ? nextEnd : startDate;
-    setStartDate(nextStart);
-    setEndDate(nextEnd);
-    setAppliedStart(nextStart);
-    setAppliedEnd(nextEnd);
-    const next = new URLSearchParams(searchParams);
-    next.set("startDate", nextStart);
-    next.set("endDate", nextEnd);
-    if (token) next.set(WHITE_LABEL_TOKEN_PARAM, token);
-    setSearchParams(next, { replace: true });
-  }, [endDate, searchParams, setSearchParams, startDate, token]);
+  const applyDates = useCallback(
+    (range: { startDate: string; endDate: string }) => {
+      const nextEnd = clampEndDate(range.endDate);
+      const nextStart = range.startDate > nextEnd ? nextEnd : range.startDate;
+      setAppliedStart(nextStart);
+      setAppliedEnd(nextEnd);
+      const next = new URLSearchParams(searchParams);
+      next.set("startDate", nextStart);
+      next.set("endDate", nextEnd);
+      if (token) next.set(WHITE_LABEL_TOKEN_PARAM, token);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams, token],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -229,11 +228,9 @@ export default function WhiteLabelReportPage({
           }
           if (result.period?.endDate && result.period.endDate !== appliedEnd) {
             setAppliedEnd(result.period.endDate);
-            setEndDate(result.period.endDate);
           }
           if (result.period?.startDate && result.period.startDate !== appliedStart) {
             setAppliedStart(result.period.startDate);
-            setStartDate(result.period.startDate);
           }
           setClientReport(result);
           setAccountsOverview(null);
@@ -311,35 +308,13 @@ export default function WhiteLabelReportPage({
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
-                aria-label="Start date"
-                value={startDate}
-                max={maxEndDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className={cn(WL_INPUT, "w-[9.75rem] tabular-nums")}
-              />
-              <span className="text-[var(--wl-muted)]" aria-hidden>
-                -
-              </span>
-              <input
-                type="date"
-                aria-label="End date"
-                value={endDate}
-                max={maxEndDate}
-                onChange={(e) => setEndDate(clampEndDate(e.target.value))}
-                className={cn(WL_INPUT, "w-[9.75rem] tabular-nums")}
-              />
-              <button
-                type="button"
-                onClick={applyDates}
-                className="h-8 rounded-[var(--wl-radius)] px-3.5 text-base font-semibold text-black hover:opacity-90"
-                style={{ backgroundColor: "var(--wl-accent)" }}
-              >
-                Apply
-              </button>
-            </div>
+            <WhiteLabelDateRangePopover
+              startDate={appliedStart}
+              endDate={appliedEnd}
+              maxEndDate={maxEndDate}
+              disabled={loading}
+              onApply={applyDates}
+            />
           </div>
 
           <p className="text-base tabular-nums text-[var(--wl-muted)]">
