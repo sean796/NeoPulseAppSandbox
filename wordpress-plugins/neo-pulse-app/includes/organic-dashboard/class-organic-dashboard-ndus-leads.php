@@ -96,73 +96,77 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 		}
 
 		$auth_header = 'Basic ' . base64_encode( $user . ':' . $pass );
-		$mh          = curl_multi_init();
-		$handles     = array();
+		$chunks      = array_chunk( $contexts, 6, true );
 
-		foreach ( $contexts as $key => $ctx ) {
-			$site_url = (string) ( $ctx['site_url'] ?? '' );
-			$primary  = is_array( $ctx['primary'] ?? null ) ? $ctx['primary'] : array();
-			$from     = (string) ( $primary['startDate'] ?? '' );
-			$to       = (string) ( $primary['endDate'] ?? '' );
-			if ( $site_url === '' || $from === '' || $to === '' ) {
-				$results[ $key ] = self::resolve( $ctx );
-				continue;
-			}
-			$ch = curl_init( $url );
-			curl_setopt_array(
-				$ch,
-				array(
-					CURLOPT_POST           => true,
-					CURLOPT_POSTFIELDS     => wp_json_encode(
-						array(
-							'siteUrl' => $site_url,
-							'from'    => $from,
-							'to'      => $to,
-						)
-					),
-					CURLOPT_RETURNTRANSFER => true,
-					CURLOPT_TIMEOUT        => 20,
-					CURLOPT_HTTPHEADER     => array(
-						'Content-Type: application/json',
-						'Authorization: ' . $auth_header,
-					),
-				)
-			);
-			curl_multi_add_handle( $mh, $ch );
-			$handles[ $key ] = $ch;
-		}
+		foreach ( $chunks as $chunk ) {
+			$mh      = curl_multi_init();
+			$handles = array();
 
-		$running = null;
-		do {
-			$status = curl_multi_exec( $mh, $running );
-			if ( $running && CURLM_OK === $status ) {
-				curl_multi_select( $mh, 0.2 );
-			}
-		} while ( $running > 0 && CURLM_OK === $status );
-
-		foreach ( $handles as $key => $ch ) {
-			$raw  = curl_multi_getcontent( $ch );
-			$code = (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE );
-			curl_multi_remove_handle( $mh, $ch );
-			curl_close( $ch );
-			$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
-			if ( $code >= 200 && $code < 300 && is_array( $data ) && ! empty( $data['success'] ) && empty( $data['skipped'] ) ) {
-				$results[ $key ] = array(
-					'status'  => 'ok',
-					'payload' => self::filter_organic_payload( $data ),
+			foreach ( $chunk as $key => $ctx ) {
+				$site_url = (string) ( $ctx['site_url'] ?? '' );
+				$primary  = is_array( $ctx['primary'] ?? null ) ? $ctx['primary'] : array();
+				$from     = (string) ( $primary['startDate'] ?? '' );
+				$to       = (string) ( $primary['endDate'] ?? '' );
+				if ( $site_url === '' || $from === '' || $to === '' ) {
+					$results[ $key ] = self::resolve( $ctx );
+					continue;
+				}
+				$ch = curl_init( $url );
+				curl_setopt_array(
+					$ch,
+					array(
+						CURLOPT_POST           => true,
+						CURLOPT_POSTFIELDS     => wp_json_encode(
+							array(
+								'siteUrl' => $site_url,
+								'from'    => $from,
+								'to'      => $to,
+							)
+						),
+						CURLOPT_RETURNTRANSFER => true,
+						CURLOPT_TIMEOUT        => 20,
+						CURLOPT_HTTPHEADER     => array(
+							'Content-Type: application/json',
+							'Authorization: ' . $auth_header,
+						),
+					)
 				);
-			} else {
-				$results[ $key ] = array(
-					'status'  => 'skipped',
-					'payload' => array(
-						'skipped' => true,
-						'reason'  => is_array( $data ) && ! empty( $data['reason'] ) ? (string) $data['reason'] : 'ndus_unavailable',
-						'error'   => is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'SEO leads unavailable.',
-					),
-				);
+				curl_multi_add_handle( $mh, $ch );
+				$handles[ $key ] = $ch;
 			}
+
+			$running = null;
+			do {
+				$status = curl_multi_exec( $mh, $running );
+				if ( $running && CURLM_OK === $status ) {
+					curl_multi_select( $mh, 0.2 );
+				}
+			} while ( $running > 0 && CURLM_OK === $status );
+
+			foreach ( $handles as $key => $ch ) {
+				$raw  = curl_multi_getcontent( $ch );
+				$code = (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+				curl_multi_remove_handle( $mh, $ch );
+				curl_close( $ch );
+				$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+				if ( $code >= 200 && $code < 300 && is_array( $data ) && ! empty( $data['success'] ) && empty( $data['skipped'] ) ) {
+					$results[ $key ] = array(
+						'status'  => 'ok',
+						'payload' => self::filter_organic_payload( $data ),
+					);
+				} else {
+					$results[ $key ] = array(
+						'status'  => 'skipped',
+						'payload' => array(
+							'skipped' => true,
+							'reason'  => is_array( $data ) && ! empty( $data['reason'] ) ? (string) $data['reason'] : 'ndus_unavailable',
+							'error'   => is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'SEO leads unavailable.',
+						),
+					);
+				}
+			}
+			curl_multi_close( $mh );
 		}
-		curl_multi_close( $mh );
 
 		return $results;
 	}
