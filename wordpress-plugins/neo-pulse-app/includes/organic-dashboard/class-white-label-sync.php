@@ -82,11 +82,13 @@ class Neo_Pulse_App_White_Label_Sync {
 			$res = array( 'status' => 'error', 'rows' => 0, 'message' => $e->getMessage() );
 		}
 
-		$ok         = $res['status'] === 'ok';
-		$covered    = $ok || ( $res['status'] === 'empty' && $mode === 'backfill' );
+		$ok      = $res['status'] === 'ok';
+		// Advance backfill windows for empty/skipped (no data to store) so suggest moves past the horizon.
+		$covered = $ok
+			|| ( $mode === 'backfill' && in_array( (string) $res['status'], array( 'empty', 'skipped' ), true ) );
 		$log_min    = $covered && $source !== 'promptwatch_snapshot' ? $start : null;
 		$log_max    = $ok && $source !== 'promptwatch_snapshot' ? $end : null;
-		$synced_end = $ok ? $end : null;
+		$synced_end = ( $ok || ( $mode === 'backfill' && (string) $res['status'] === 'skipped' ) ) ? $end : null;
 		Neo_Pulse_App_White_Label_Store::set_sync_log( $site_id, $source, $res['status'], (string) ( $res['message'] ?? '' ), $synced_end, $log_min, $log_max );
 
 		return array_merge(
