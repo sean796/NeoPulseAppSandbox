@@ -38,7 +38,7 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 		$site_host  = strtolower( (string) wp_parse_url( (string) ( $context['site_url'] ?? '' ), PHP_URL_HOST ) );
 		$site_host  = (string) preg_replace( '/^www\./i', '', $site_host );
 
-		$cache_key = 'neo_pulse_pw_weekly_v6_' . substr( md5( $site_host . '|' . $project_id . '|' . $start_date . '|' . $end_date ), 0, 16 );
+		$cache_key = 'neo_pulse_pw_weekly_v7_' . substr( md5( $site_host . '|' . $project_id . '|' . $start_date . '|' . $end_date ), 0, 16 );
 		if ( function_exists( 'get_transient' ) ) {
 			$cached = get_transient( $cache_key );
 			if ( is_array( $cached ) && ! empty( $cached['success'] ) ) {
@@ -208,8 +208,8 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 			'trackedPrompts'        => $prompts,
 		);
 
-		$has_data = ( $visibility_pct !== null || $sentiment_score !== null || ! empty( $top_brands ) || ! empty( $prompts ) );
-		if ( $has_data && function_exists( 'set_transient' ) ) {
+		$core_ok = ( $mcp['visibility'] !== null && $mcp['brand_visibility'] !== null && $mcp['sentiment'] !== null );
+		if ( $core_ok && function_exists( 'set_transient' ) ) {
 			set_transient( $cache_key, $payload, self::CACHE_TTL );
 		}
 
@@ -220,29 +220,135 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 	}
 
 	/**
-	 * Compact summary card for the all-accounts grid.
+	 * Compact summary card for one site (lightweight 2-call fetch, reuses full cache when warm).
 	 *
 	 * @param array<string,mixed> $context
 	 * @return array{status:string,payload:array<string,mixed>}
 	 */
 	public static function resolve_summary( array $context ): array {
-		$full = self::resolve( $context );
-		if ( ( $full['status'] ?? '' ) !== 'ok' || empty( $full['payload']['success'] ) ) {
-			return $full;
-		}
-		$p = $full['payload'];
-		return array(
-			'status'  => 'ok',
+		$batch = self::resolve_summaries_batch( array( 'single' => $context ) );
+		return $batch['single'] ?? array(
+			'status'  => 'skipped',
 			'payload' => array(
-				'success'         => true,
-				'visibilityPct'   => $p['visibilityPct'] ?? null,
-				'visibilityDelta' => $p['visibilityDelta'] ?? null,
-				'shareOfVoicePct' => $p['shareOfVoicePct'] ?? null,
-				'avgPosition'     => $p['avgPosition'] ?? null,
-				'sentimentScore'  => $p['sentimentScore'] ?? null,
-				'visibilitySeries'=> is_array( $p['visibilitySeries'] ?? null ) ? array_slice( $p['visibilitySeries'], -14 ) : array(),
+				'skipped' => true,
+				'reason'  => 'promptwatch_unavailable',
 			),
 		);
+	}
+
+	/**
+	 * Lightweight batched summary cards for all-accounts overview (2 MCP calls per matched site in one paced batch).
+	 *
+	 * @param array<string,array<string,mixed>> $contexts Map of site_id => context.
+	 * @return array<string,array{status:string,payload:array<string,mixed>}>
+	 */
+	public static function resolve_summaries_batch( array $contexts ): array {
+		$results     = array();
+		$to_fetch    = array();
+		$calls_by_key = array();
+		$meta_by_id  = array();
+
+		foreach ( $contexts as $site_id => $context ) {
+			$resolved = Neo_Pulse_App_Organic_Dashboard_Promptwatch::resolve_project_and_key( $context );
+			if ( empty( $resolved['ok'] ) ) {
+				$results[ $site_id ] = array(
+					'status'  => (string) ( $resolved['status'] ?? 'skipped' ),
+					'payload' => is_array( $resolved['payload'] ?? null ) ? $resolved['payload'] : array(
+						'skipped' => true,
+						'reason'  => 'promptwatch_unavailable',
+					),
+				);
+				continue;
+			}
+
+			$api_key    = (string) $resolved['apiKey'];
+			$project_id = (string) $resolved['projectId'];
+			$primary    = is_array( $context['primary'] ?? null ) ? $context['primary'] : array();
+			$start_date = trim( (string) ( $primary['startDate'] ?? '' ) );
+			$end_date   = trim( (string) ( $primary['endDate'] ?? '' ) );
+			$site_host  = strtolower( (string) wp_parse_url( (string) ( $context['site_url'] ?? '' ), PHP_URL_HOST ) );
+			$site_host  = (string) preg_replace( '/^www\./i', '', $site_host );
+			$hash       = substr( md5( $site_host . '|' . $project_id . '|' . $start_date . '|' . $end_date ), 0, 16 );
+
+			if ( function_exists( 'get_transient' ) ) {
+				$full_cached = get_transient( 'neo_pulse_pw_weekly_v7_' . $hash );
+				if ( is_array( $full_cached ) && ! empty( $full_cached['success'] ) ) {
+					$results[ $site_id ] = array(
+						'status'  => 'ok',
+						'payload' => array(
+							'success'          => true,
+							'visibilityPct'    => $full_cached['visibilityPct'] ?? null,
+							'visibilityDelta'  => $full_cached['visibilityDelta'] ?? null,
+							'shareOfVoicePct'  => $full_cached['shareOfVoicePct'] ?? null,
+							'avgPosition'      => $full_cached['avgPosition'] ?? null,
+							'sentimentScore'   => $full_cached['sentimentScore'] ?? null,
+							'visibilitySeries' => is_array( $full_cached['visibilitySeries'] ?? null ) ? array_slice( $full_cached['visibilitySeries'], -14 ) : array(),
+						),
+					);
+					continue;
+				}
+				$sum_cached = get_transient( 'neo_pulse_pw_summary_v1_' . $hash );
+				if ( is_array( $sum_cached ) && ! empty( $sum_cached['success'] ) ) {
+					$results[ $site_id ] = array(
+						'status'  => 'ok',
+						'payload' => $sum_cached,
+					);
+					continue;
+				}
+			}
+
+			$date_args = array( 'projectId' => $project_id, 'range' => 'day' );
+			if ( $start_date !== '' ) {
+				$date_args['startDate'] = $start_date;
+			}
+			if ( $end_date !== '' ) {
+				$date_args['endDate'] = $end_date;
+			}
+
+			$calls_by_key[ $api_key ][ $site_id . ':vis' ]  = array( 'name' => 'getVisibilityTimeSeries', 'arguments' => $date_args );
+			$calls_by_key[ $api_key ][ $site_id . ':sent' ] = array( 'name' => 'getSentimentTimeSeries', 'arguments' => $date_args );
+			$meta_by_id[ $site_id ] = array(
+				'apiKey'    => $api_key,
+				'cacheKey'  => 'neo_pulse_pw_summary_v1_' . $hash,
+			);
+			$to_fetch[] = $site_id;
+		}
+
+		$mcp_by_key = array();
+		foreach ( $calls_by_key as $api_key => $calls ) {
+			$mcp_by_key[ $api_key ] = Neo_Pulse_App_Organic_Dashboard_Promptwatch::mcp_tools_batch( $api_key, $calls );
+		}
+
+		foreach ( $to_fetch as $site_id ) {
+			$meta       = $meta_by_id[ $site_id ];
+			$mcp        = $mcp_by_key[ $meta['apiKey'] ] ?? array();
+			$vis_raw    = $mcp[ $site_id . ':vis' ] ?? null;
+			$sent_raw   = $mcp[ $site_id . ':sent' ] ?? null;
+			$vis_series = self::series_points( $vis_raw );
+			$vis_pct    = self::avg_series( $vis_series );
+			$sent_score = self::avg_series( self::series_points( $sent_raw ) );
+
+			$payload = array(
+				'success'          => true,
+				'visibilityPct'    => $vis_pct,
+				'visibilityDelta'  => null,
+				'shareOfVoicePct'  => null,
+				'avgPosition'      => null,
+				'sentimentScore'   => $sent_score,
+				'visibilitySeries' => array_slice( $vis_series, -14 ),
+			);
+
+			if ( $vis_raw !== null && $sent_raw !== null && function_exists( 'set_transient' ) ) {
+				set_transient( $meta['cacheKey'], $payload, self::CACHE_TTL );
+			}
+
+			$results[ $site_id ] = array(
+				'status'  => ( $vis_raw !== null || $sent_raw !== null ) ? 'ok' : 'error',
+				'payload' => $payload,
+			);
+		}
+
+		return $results;
 	}
 
 	/**

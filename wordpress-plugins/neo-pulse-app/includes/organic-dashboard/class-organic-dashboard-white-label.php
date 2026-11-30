@@ -245,7 +245,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		$section_key = implode( ',', array_keys( $want ) );
-		$cache_key   = 'neo_pulse_wl_client_v11_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] . '|' . $section_key . '|' . ( $include_agency_url ? '1' : '0' ) ), 0, 16 );
+		$cache_key   = 'neo_pulse_wl_client_v12_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] . '|' . $section_key . '|' . ( $include_agency_url ? '1' : '0' ) ), 0, 16 );
 		if ( function_exists( 'get_transient' ) ) {
 			$cached = get_transient( $cache_key );
 			if ( is_array( $cached ) && ! empty( $cached['ok'] ) ) {
@@ -288,7 +288,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			$body['agencyUrl'] = self::public_origin() . '/white-label?wlk=' . rawurlencode( self::sign_token( self::AGENCY_SUBJECT ) );
 		}
 
-		if ( function_exists( 'set_transient' ) ) {
+		$pw_cacheable   = empty( $want['promptwatch'] ) || ( $sources['promptwatch'] ?? '' ) === 'skipped' || ( ( $sources['promptwatch'] ?? '' ) === 'ok' && ( $body['promptwatch']['visibilityPct'] ?? null ) !== null && ( $body['promptwatch']['sentimentScore'] ?? null ) !== null );
+		$ndus_cacheable = empty( $want['ndusLeads'] ) || ( $sources['ndusLeads'] ?? '' ) === 'ok';
+		if ( $pw_cacheable && $ndus_cacheable && function_exists( 'set_transient' ) ) {
 			set_transient( $cache_key, $body, self::CACHE_TTL );
 		}
 
@@ -356,7 +358,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( $site_id === '' ) {
 				continue;
 			}
-			$summary_cache = 'neo_pulse_wl_card_v7_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
+			$summary_cache = 'neo_pulse_wl_card_v8_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
 			$cached        = function_exists( 'get_transient' ) ? get_transient( $summary_cache ) : false;
 			if ( is_array( $cached ) ) {
 				$cached_cards[ $site_id ] = $cached;
@@ -367,6 +369,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
 		$ndus_batch = ! empty( $uncached_contexts )
 			? Neo_Pulse_App_Organic_Dashboard_Ndus_Leads::resolve_batch( $uncached_contexts )
+			: array();
+		$pw_batch   = ! empty( $uncached_contexts )
+			? Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::resolve_summaries_batch( $uncached_contexts )
 			: array();
 
 		foreach ( $sites as $site ) {
@@ -385,9 +390,8 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				$cards[] = $card;
 				continue;
 			}
-			$context       = $uncached_contexts[ $site_id ];
-			$summary_cache = 'neo_pulse_wl_card_v7_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
-			$pw_summary    = Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::resolve_summary( $context );
+			$summary_cache = 'neo_pulse_wl_card_v8_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
+			$pw_summary    = $pw_batch[ $site_id ] ?? array( 'status' => 'skipped', 'payload' => array( 'skipped' => true ) );
 			$ndus          = $ndus_batch[ $site_id ] ?? array( 'status' => 'skipped', 'payload' => array( 'skipped' => true ) );
 			$leads         = 0;
 			$gbp_leads     = 0;
@@ -411,7 +415,8 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				$card['clientToken'] = self::sign_token( $site_id );
 				$card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
 			}
-			if ( function_exists( 'set_transient' ) && ( $ndus['status'] ?? '' ) === 'ok' ) {
+			$pw_card_ok = ( $pw_summary['status'] ?? '' ) === 'skipped' || ( ( $pw_summary['status'] ?? '' ) === 'ok' && ( $pw['visibilityPct'] ?? null ) !== null && ( $pw['sentimentScore'] ?? null ) !== null );
+			if ( function_exists( 'set_transient' ) && ( $ndus['status'] ?? '' ) === 'ok' && $pw_card_ok ) {
 				// Cache full portal card shape so portal and Read API share one transient.
 				$cache_card = $card;
 				$cache_card['clientToken'] = self::sign_token( $site_id );

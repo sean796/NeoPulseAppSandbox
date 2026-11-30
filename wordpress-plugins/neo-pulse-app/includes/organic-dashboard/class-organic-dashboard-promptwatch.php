@@ -333,7 +333,7 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch {
 			return $results;
 		}
 
-		$waves = array_chunk( $calls, 6, true );
+		$waves = array_chunk( $calls, 4, true );
 		$total = count( $waves );
 		$id    = 1;
 
