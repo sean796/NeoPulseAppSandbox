@@ -243,6 +243,20 @@ class Neo_Pulse_App_Secrets {
 		);
 	}
 
+	/**
+	 * Sync-only API key for White Label warehouse backfill / midnight rollover.
+	 * Never grants read portal tokens or session capabilities.
+	 */
+	public static function white_label_sync_key(): string {
+		if ( defined( 'NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY' ) && NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY !== '' ) {
+			return trim( (string) NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY );
+		}
+		return self::env_string(
+			'NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY',
+			'WHITE_LABEL_SYNC_KEY'
+		);
+	}
+
 	private static function semrush_api_key_from_manager_settings(): string {
 		$mgr = Neo_Pulse_App_Json_File_Store::read( Neo_Pulse_App_Data_Paths::manager_settings_path() );
 		if ( ! is_array( $mgr ) || empty( $mgr['snapshot']['keys']['semrush-api-key'] ) ) {

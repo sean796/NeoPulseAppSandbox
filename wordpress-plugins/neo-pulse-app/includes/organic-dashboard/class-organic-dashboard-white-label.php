@@ -10,7 +10,6 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
 	private const AGENCY_SUBJECT = 'agency-overview';
-	private const CACHE_TTL      = 600;
 
 	/**
 	 * Issue a live white-label share URL for one Integrations site (requires session).
@@ -227,71 +226,34 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @return array<string,mixed>
 	 */
 	public static function resolve_client_payload( array $site, array $dates, array $sections, bool $include_agency_url = false ): array {
-		$site_id   = trim( (string) ( $site['id'] ?? '' ) );
-		$want      = array();
-		foreach ( $sections as $section ) {
-			$key = trim( (string) $section );
-			if ( in_array( $key, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ), true ) ) {
-				$want[ $key ] = true;
-			}
-		}
+		$site_id = trim( (string) ( $site['id'] ?? '' ) );
+		$readers = array(
+			'promptwatch' => 'promptwatch_payload',
+			'ndusLeads'   => 'ndus_payload',
+			'ga4'         => 'ga4_payload',
+			'gsc'         => 'gsc_payload',
+		);
+		$want    = array_values( array_intersect( array_keys( $readers ), array_map( 'trim', array_map( 'strval', $sections ) ) ) );
 		if ( empty( $want ) ) {
-			$want = array(
-				'promptwatch' => true,
-				'ndusLeads'   => true,
-				'ga4'         => true,
-				'gsc'         => true,
-			);
+			$want = array_keys( $readers );
 		}
 
-		$section_key = implode( ',', array_keys( $want ) );
-		$cache_key   = 'neo_pulse_wl_client_v12_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] . '|' . $section_key . '|' . ( $include_agency_url ? '1' : '0' ) ), 0, 16 );
-		if ( function_exists( 'get_transient' ) ) {
-			$cached = get_transient( $cache_key );
-			if ( is_array( $cached ) && ! empty( $cached['ok'] ) ) {
-				return $cached;
-			}
-		}
-
-		$context = self::build_site_context( $site, $dates );
 		$sources = array();
 		$body    = array(
 			'ok'     => true,
 			'site'   => self::public_site_meta( $site ),
 			'period' => $dates,
 		);
-
-		if ( ! empty( $want['promptwatch'] ) ) {
-			$pw                     = Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::resolve( $context );
-			$body['promptwatch']    = $pw['payload'];
-			$sources['promptwatch'] = $pw['status'];
-		}
-		if ( ! empty( $want['ndusLeads'] ) ) {
-			$ndus                  = Neo_Pulse_App_Organic_Dashboard_Ndus_Leads::resolve( $context );
-			$body['ndusLeads']     = $ndus['payload'];
-			$sources['ndusLeads']  = $ndus['status'];
-		}
-		if ( ! empty( $want['ga4'] ) ) {
-			$ga4              = self::resolve_ga4( $context );
-			$body['ga4']      = $ga4['payload'];
-			$sources['ga4']   = $ga4['status'];
-		}
-		if ( ! empty( $want['gsc'] ) ) {
-			$gsc            = self::resolve_gsc( $context );
-			$body['gsc']    = $gsc['payload'];
-			$sources['gsc'] = $gsc['status'];
+		foreach ( $want as $key ) {
+			$res             = call_user_func( array( 'Neo_Pulse_App_White_Label_Store', $readers[ $key ] ), $site_id, $dates['startDate'], $dates['endDate'] );
+			$body[ $key ]    = $res['payload'];
+			$sources[ $key ] = $res['status'];
 		}
 
 		$body['sources']   = $sources;
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
 			$body['agencyUrl'] = self::public_origin() . '/white-label?wlk=' . rawurlencode( self::sign_token( self::AGENCY_SUBJECT ) );
-		}
-
-		$pw_cacheable   = empty( $want['promptwatch'] ) || ( $sources['promptwatch'] ?? '' ) === 'skipped' || ( ( $sources['promptwatch'] ?? '' ) === 'ok' && ( $body['promptwatch']['visibilityPct'] ?? null ) !== null && ( $body['promptwatch']['sentimentScore'] ?? null ) !== null );
-		$ndus_cacheable = empty( $want['ndusLeads'] ) || ( $sources['ndusLeads'] ?? '' ) === 'ok';
-		if ( $pw_cacheable && $ndus_cacheable && function_exists( 'set_transient' ) ) {
-			set_transient( $cache_key, $body, self::CACHE_TTL );
 		}
 
 		return $body;
@@ -348,8 +310,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			);
 		}
 
-		$uncached_contexts = array();
-		$cached_cards      = array();
 		foreach ( $sites as $site ) {
 			if ( ! is_array( $site ) ) {
 				continue;
@@ -358,70 +318,13 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( $site_id === '' ) {
 				continue;
 			}
-			$summary_cache = 'neo_pulse_wl_card_v8_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
-			$cached        = function_exists( 'get_transient' ) ? get_transient( $summary_cache ) : false;
-			if ( is_array( $cached ) ) {
-				$cached_cards[ $site_id ] = $cached;
-			} else {
-				$uncached_contexts[ $site_id ] = self::build_site_context( $site, $dates );
-			}
-		}
-
-		$ndus_batch = ! empty( $uncached_contexts )
-			? Neo_Pulse_App_Organic_Dashboard_Ndus_Leads::resolve_batch( $uncached_contexts )
-			: array();
-		$pw_batch   = ! empty( $uncached_contexts )
-			? Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::resolve_summaries_batch( $uncached_contexts )
-			: array();
-
-		foreach ( $sites as $site ) {
-			if ( ! is_array( $site ) ) {
-				continue;
-			}
-			$site_id = trim( (string) ( $site['id'] ?? '' ) );
-			if ( $site_id === '' ) {
-				continue;
-			}
-			if ( isset( $cached_cards[ $site_id ] ) ) {
-				$card = $cached_cards[ $site_id ];
-				if ( ! $include_share_tokens ) {
-					unset( $card['clientToken'], $card['clientUrl'] );
-				}
-				$cards[] = $card;
-				continue;
-			}
-			$summary_cache = 'neo_pulse_wl_card_v8_' . substr( md5( $site_id . '|' . $dates['startDate'] . '|' . $dates['endDate'] ), 0, 16 );
-			$pw_summary    = $pw_batch[ $site_id ] ?? array( 'status' => 'skipped', 'payload' => array( 'skipped' => true ) );
-			$ndus          = $ndus_batch[ $site_id ] ?? array( 'status' => 'skipped', 'payload' => array( 'skipped' => true ) );
-			$leads         = 0;
-			$gbp_leads     = 0;
-			if ( ! empty( $ndus['payload']['success'] ) && is_array( $ndus['payload']['primary'] ?? null ) ) {
-				$by        = is_array( $ndus['payload']['primary']['by_source'] ?? null ) ? $ndus['payload']['primary']['by_source'] : array();
-				$leads     = (int) ( $by['google_organic'] ?? 0 );
-				$gbp_leads = (int) ( $by['google_business'] ?? 0 );
-			}
-			$pw   = is_array( $pw_summary['payload'] ?? null ) ? $pw_summary['payload'] : array();
-			$card = array(
-				'site'            => self::public_site_meta( $site ),
-				'visibilityPct'   => $pw['visibilityPct'] ?? null,
-				'visibilityDelta' => $pw['visibilityDelta'] ?? null,
-				'shareOfVoicePct' => $pw['shareOfVoicePct'] ?? null,
-				'sentimentScore'  => $pw['sentimentScore'] ?? null,
-				'organicLeads'    => $leads,
-				'gbpLeads'        => $gbp_leads,
-				'sparkline'       => is_array( $pw['visibilitySeries'] ?? null ) ? $pw['visibilitySeries'] : array(),
+			$card = array_merge(
+				array( 'site' => self::public_site_meta( $site ) ),
+				Neo_Pulse_App_White_Label_Store::account_summary( $site_id, $dates['startDate'], $dates['endDate'] )
 			);
 			if ( $include_share_tokens ) {
 				$card['clientToken'] = self::sign_token( $site_id );
 				$card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
-			}
-			$pw_card_ok = ( $pw_summary['status'] ?? '' ) === 'skipped' || ( ( $pw_summary['status'] ?? '' ) === 'ok' && ( $pw['visibilityPct'] ?? null ) !== null && ( $pw['sentimentScore'] ?? null ) !== null );
-			if ( function_exists( 'set_transient' ) && ( $ndus['status'] ?? '' ) === 'ok' && $pw_card_ok ) {
-				// Cache full portal card shape so portal and Read API share one transient.
-				$cache_card = $card;
-				$cache_card['clientToken'] = self::sign_token( $site_id );
-				$cache_card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
-				set_transient( $summary_cache, $cache_card, self::CACHE_TTL );
 			}
 			$cards[] = $card;
 		}
@@ -502,117 +405,46 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	}
 
 	/**
-	 * GA4 Traffic Acquisition: Organic Search channel only.
+	 * Portfolio sites for the warehouse sync and status endpoints.
 	 *
-	 * @param array<string,mixed> $context
-	 * @return array{status:string,payload:array<string,mixed>}
+	 * @return array<int,array<string,mixed>>
 	 */
-	private static function resolve_ga4( array $context ): array {
-		$property_id = trim( (string) ( $context['ga4_property_id'] ?? '' ) );
-		$primary     = is_array( $context['primary'] ?? null ) ? $context['primary'] : array();
-		if ( $property_id === '' ) {
-			return array(
-				'status'  => 'skipped',
-				'payload' => array(
-					'skipped' => true,
-					'reason'  => 'missing_ga4_property_id',
-					'error'   => 'GA4 property ID is required for organic traffic acquisition.',
-				),
-			);
-		}
-		$result = Neo_Pulse_App_Ga_Api::report_data(
-			array(
-				'propertyId'                              => $property_id,
-				'startDate'                               => (string) ( $primary['startDate'] ?? '' ),
-				'endDate'                                 => (string) ( $primary['endDate'] ?? '' ),
-				'includeCompare'                          => false,
-				'organicDashboardFastPath'                => true,
-				'includeOrganicTrafficAcquisitionDaily'   => true,
-				'includeOrganicTrafficAcquisitionMonthly' => false,
-			)
-		);
-		$status = (int) ( $result['statusCode'] ?? 500 );
-		$body_r = is_array( $result['body'] ?? null ) ? $result['body'] : array();
-		if ( 200 === $status && ! empty( $body_r['success'] ) ) {
-			$acq     = is_array( $body_r['organicTrafficAcquisition']['current'] ?? null )
-				? $body_r['organicTrafficAcquisition']['current']
-				: array();
-			$daily   = is_array( $body_r['organicTrafficAcquisitionDaily'] ?? null )
-				? $body_r['organicTrafficAcquisitionDaily']
-				: array();
-			return array(
-				'status'  => 'ok',
-				'payload' => array(
-					'success'    => true,
-					'propertyId' => (string) ( $body_r['propertyId'] ?? $property_id ),
-					'channel'    => 'Organic Search',
-					'totals'     => array(
-						'sessions'                  => (int) ( $acq['sessions'] ?? 0 ),
-						'engagedSessions'           => (int) ( $acq['engagedSessions'] ?? 0 ),
-						'engagementRate'            => (float) ( $acq['engagementRate'] ?? 0 ),
-						'averageSessionDurationSec' => (int) ( $acq['averageSessionDurationSec'] ?? 0 ),
-						'eventsPerSession'          => (float) ( $acq['eventsPerSession'] ?? 0 ),
-						'eventCount'                => (int) ( $acq['eventCount'] ?? 0 ),
-						'keyEvents'                 => (int) ( $acq['keyEvents'] ?? 0 ),
-					),
-					'daily'      => $daily,
-				),
-			);
-		}
-		return array(
-			'status'  => 'error',
-			'payload' => array(
-				'skipped' => true,
-				'reason'  => 'ga4_error',
-				'error'   => (string) ( $body_r['error'] ?? 'GA4 organic traffic acquisition fetch failed' ),
-			),
-		);
+	public static function list_portfolio_sites(): array {
+		return self::all_sites();
 	}
 
 	/**
-	 * @param array<string,mixed> $context
-	 * @return array{status:string,payload:array<string,mixed>}
+	 * @param array<string,mixed> $site
+	 * @return array{id:string,name:string,siteUrl:string,slug:string,clientLogoUrl:?string}
 	 */
-	private static function resolve_gsc( array $context ): array {
-		$site_url = (string) ( $context['site_url'] ?? '' );
-		$primary  = is_array( $context['primary'] ?? null ) ? $context['primary'] : array();
-		if ( $site_url === '' ) {
-			return array(
-				'status'  => 'skipped',
-				'payload' => array(
-					'skipped' => true,
-					'reason'  => 'missing_site_url',
-					'error'   => 'Site URL is required for Search Console.',
-				),
-			);
-		}
-		$gsc_body = array(
-			'siteUrl'           => $site_url,
-			'startDate'         => $primary['startDate'] ?? '',
-			'endDate'           => $primary['endDate'] ?? '',
-			'compareStartDate'  => '',
-			'compareEndDate'    => '',
-			'includeCompare'    => false,
-			'includePagesCount' => false,
-			'includeTimeseries' => true,
-		);
-		$result = Neo_Pulse_App_Gsc_Performance::fetch_performance_stats( $gsc_body );
-		$status = (int) ( $result['statusCode'] ?? 500 );
-		$body_r = is_array( $result['body'] ?? null ) ? $result['body'] : array();
-		if ( 200 === $status && ! empty( $body_r['success'] ) ) {
-			return array(
-				'status'  => 'ok',
-				'payload' => $body_r,
-			);
-		}
-		return array(
-			'status'  => 'error',
-			'payload' => array(
-				'skipped' => true,
-				'reason'  => ! empty( $body_r['errorType'] ) ? (string) $body_r['errorType'] : 'gsc_error',
-				'error'   => (string) ( $body_r['error'] ?? 'GSC performance fetch failed' ),
-			),
-		);
+	public static function site_public_meta( array $site ): array {
+		return self::public_site_meta( $site );
+	}
+
+	/** @param array<string,mixed> $site */
+	public static function site_client_slug( array $site ): string {
+		return self::client_slug_from_site( $site );
+	}
+
+	public static function make_share_token( string $subject ): string {
+		return self::sign_token( $subject );
+	}
+
+	public static function agency_token_subject(): string {
+		return self::AGENCY_SUBJECT;
+	}
+
+	public static function portal_public_origin(): string {
+		return self::public_origin();
+	}
+
+	/**
+	 * @param array<string,mixed> $site
+	 * @param array{startDate:string,endDate:string} $dates
+	 * @return array<string,mixed>
+	 */
+	public static function build_context_for_site( array $site, array $dates ): array {
+		return self::build_site_context( $site, $dates );
 	}
 
 	/**

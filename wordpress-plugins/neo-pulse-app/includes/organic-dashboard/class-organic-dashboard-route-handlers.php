@@ -81,6 +81,11 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			return;
 		}
 
+		if ( $subpath === 'white-label/sync' || $subpath === 'white-label/sync-status' ) {
+			Neo_Pulse_App_White_Label_Sync_Endpoint::dispatch_http( substr( $subpath, strlen( 'white-label/' ) ), $method, $body );
+			return;
+		}
+
 		if ( str_starts_with( $subpath, 'white-label/v1/' ) ) {
 			$read_sub = substr( $subpath, strlen( 'white-label/' ) );
 			Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api::dispatch_http( $read_sub, $method );

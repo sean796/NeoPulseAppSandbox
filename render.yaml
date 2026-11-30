@@ -151,6 +151,9 @@ services:
       # Read-only White Label report REST + MCP bearer key (fellow-dev handoff).
       - key: NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY
         sync: false
+      # Sync-only White Label warehouse key (backfill + midnight cron). Not the read key.
+      - key: NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY
+        sync: false
       # NDUS agency leads hub credentials (neodigital.ca).
       - key: NEO_PULSE_APP_NDUS_LEADS_URL
         value: https://neodigital.ca/wp-json/neo-updates/v1/leads/report
@@ -237,3 +240,20 @@ services:
         value: wordpress
       - key: MARIADB_DATABASE
         value: wordpress
+
+  # Midnight UTC+15m White Label warehouse trailing-day sync (GSC lag window).
+  - type: cron
+    name: pulse-white-label-nightly-sync
+    runtime: node
+    repo: https://github.com/neodigitalca/Google-Ads
+    branch: main
+    region: ohio
+    plan: starter
+    schedule: "15 0 * * *"
+    buildCommand: npm ci --omit=dev
+    startCommand: node scripts/render-white-label-sync.mjs --mode=daily
+    envVars:
+      - key: NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY
+        sync: false
+      - key: NEO_PULSE_WL_HUB_BASE
+        value: https://pulse-host-wp-hub.onrender.com

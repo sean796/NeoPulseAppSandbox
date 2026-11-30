@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Neo Digital NDUS Leads Report
  * Description: Agency read API for SEO leads (Organic Performance Report). Uses NDUS lead tables.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -31,13 +31,14 @@ add_action(
 );
 
 /**
- * Organic Website Leads source keys (Google search only).
+ * Organic Website Leads source keys (Google search + Google Business Profile).
  *
  * @return list<string>
  */
 function ndus_mu_organic_seo_sources() {
 	return array(
 		'google_organic',
+		'google_business',
 	);
 }
 
@@ -298,6 +299,7 @@ function ndus_mu_rest_leads_report( WP_REST_Request $request ) {
 
 	$primary_rows = ndus_leads_rows( $from, $to, $id );
 	$primary      = ndus_mu_aggregate_leads( $primary_rows );
+	$labels       = function_exists( 'ndus_lead_sources' ) ? ndus_lead_sources() : array();
 
 	$payload = array(
 		'success'     => true,
@@ -306,7 +308,7 @@ function ndus_mu_rest_leads_report( WP_REST_Request $request ) {
 		'siteUrl'     => (string) ( $site['site'] ?? $site_url ),
 		'organicOnly' => true,
 		'primary'     => ndus_mu_period_payload( $primary ),
-		'labels'      => function_exists( 'ndus_lead_sources' ) ? ndus_lead_sources() : array(),
+		'labels'      => $labels,
 		'from'        => $from,
 		'to'          => $to,
 	);
@@ -320,7 +322,59 @@ function ndus_mu_rest_leads_report( WP_REST_Request $request ) {
 		$payload['compareTo']   = $c_to;
 	}
 
+	if ( ! empty( $body['includeDaily'] ) ) {
+		$payload['daily'] = ndus_mu_daily_rows( $primary_rows );
+	}
+
 	$response = new WP_REST_Response( $payload, 200 );
 	$response->header( 'Cache-Control', 'no-store, private' );
 	return $response;
+}
+
+/**
+ * Flatten NDUS day rows into organic/GBP daily warehouse rows.
+ *
+ * @param array<int,array<string,mixed>> $rows NDUS day rows.
+ * @return list<array{date:string,organicLeads:int,gbpLeads:int,spam:int,by_form:array<string,int>}>
+ */
+function ndus_mu_daily_rows( array $rows ) {
+	$out = array();
+	foreach ( $rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$date = trim( (string) ( $row['date'] ?? $row['day'] ?? '' ) );
+		if ( strlen( $date ) > 10 ) {
+			$date = substr( $date, 0, 10 );
+		}
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			continue;
+		}
+		$by_source = is_array( $row['by_source'] ?? null ) ? $row['by_source'] : array();
+		$organic   = isset( $by_source['google_organic'] ) ? (int) $by_source['google_organic'] : 0;
+		$gbp       = isset( $by_source['google_business'] ) ? (int) $by_source['google_business'] : 0;
+		$by_form   = array();
+		if ( ( $organic + $gbp ) > 0 && is_array( $row['by_form'] ?? null ) ) {
+			foreach ( $row['by_form'] as $form => $n ) {
+				$n = (int) $n;
+				if ( $n > 0 ) {
+					$by_form[ (string) $form ] = $n;
+				}
+			}
+		}
+		$out[] = array(
+			'date'         => $date,
+			'organicLeads' => $organic,
+			'gbpLeads'     => $gbp,
+			'spam'         => (int) ( $row['spam'] ?? 0 ),
+			'by_form'      => $by_form,
+		);
+	}
+	usort(
+		$out,
+		static function ( $a, $b ) {
+			return strcmp( $a['date'], $b['date'] );
+		}
+	);
+	return $out;
 }

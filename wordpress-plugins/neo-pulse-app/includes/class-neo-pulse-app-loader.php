@@ -12,6 +12,7 @@ class Neo_Pulse_App_Loader {
 	public static function init(): void {
 		self::includes();
 		Neo_Pulse_App_Data_Migration::maybe_migrate();
+		add_action( 'init', array( 'Neo_Pulse_App_White_Label_Store', 'maybe_install_tables' ) );
 		Neo_Pulse_App_Gmb_Oauth::maybe_migrate_legacy_config();
 		Neo_Pulse_App_Api_Dispatcher::init();
 		Neo_Pulse_App_Webhook_Dispatcher::init();
@@ -50,6 +51,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Task_Execution_Store::install_tables();
 		Neo_Pulse_App_Agent_Runs_Store::install_tables();
 		Neo_Pulse_App_Support_Store::install_tables();
+		Neo_Pulse_App_White_Label_Store::install_tables();
 		if ( class_exists( 'Neo_Pulse_App_Chat_Flo' ) ) {
 			Neo_Pulse_App_Chat_Flo::ensure_global_user();
 			Neo_Pulse_App_Chat_Flo::ensure_all_teams();
@@ -237,6 +239,10 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-promptwatch.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-promptwatch-weekly.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-white-label-store-reads.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-white-label-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-white-label-sync.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-white-label-sync-endpoint.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-read-api.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-mcp.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-bundle.php';

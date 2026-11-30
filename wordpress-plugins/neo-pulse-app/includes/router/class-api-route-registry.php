@@ -32,6 +32,8 @@ class Neo_Pulse_App_Api_Route_Registry {
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/v1/accounts' ),
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/v1/client' ),
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/mcp' ),
+			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/sync' ),
+			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/sync-status' ),
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/local-grid/workspace' ),
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/local-grid/workspace' ),
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/local-grid/resolve-business' ),

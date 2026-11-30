@@ -58,6 +58,9 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 			$request['compareFrom'] = (string) ( $compare['startDate'] ?? '' );
 			$request['compareTo']   = (string) ( $compare['endDate'] ?? '' );
 		}
+		if ( ! empty( $context['include_daily'] ) ) {
+			$request['includeDaily'] = true;
+		}
 
 		if ( self::can_resolve_in_process() ) {
 			return self::resolve_in_process( $request );
@@ -213,7 +216,8 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 		$site  = isset( $sites[ $id ] ) && is_array( $sites[ $id ] ) ? $sites[ $id ] : array();
 		$name  = function_exists( 'ndus_site_name' ) ? ndus_site_name( $site ) : (string) ( $site['site'] ?? $id );
 
-		$primary = self::aggregate_leads( ndus_leads_rows( $from, $to, $id ) );
+		$primary_rows = ndus_leads_rows( $from, $to, $id );
+		$primary      = self::aggregate_leads( $primary_rows );
 
 		$payload = array(
 			'success'     => true,
@@ -234,11 +238,52 @@ class Neo_Pulse_App_Organic_Dashboard_Ndus_Leads {
 			$payload['compareFrom'] = $c_from;
 			$payload['compareTo']   = $c_to;
 		}
+		if ( ! empty( $request['includeDaily'] ) ) {
+			$payload['daily'] = self::daily_rows( $primary_rows );
+		}
 
 		return array(
 			'status'  => 'ok',
 			'payload' => $payload,
 		);
+	}
+
+	/**
+	 * Daily organic/GBP rows, same shape as the MU plugin `includeDaily` response.
+	 *
+	 * @param array<int,array<string,mixed>> $rows NDUS day rows.
+	 * @return list<array{date:string,organicLeads:int,gbpLeads:int,spam:int,by_form:array<string,int>}>
+	 */
+	private static function daily_rows( array $rows ): array {
+		$out = array();
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$date = substr( trim( (string) ( $row['date'] ?? $row['day'] ?? '' ) ), 0, 10 );
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				continue;
+			}
+			$by_source = is_array( $row['by_source'] ?? null ) ? $row['by_source'] : array();
+			$organic   = (int) ( $by_source['google_organic'] ?? 0 );
+			$gbp       = (int) ( $by_source['google_business'] ?? 0 );
+			$by_form   = array();
+			if ( ( $organic + $gbp ) > 0 && is_array( $row['by_form'] ?? null ) ) {
+				foreach ( $row['by_form'] as $form => $n ) {
+					if ( (int) $n > 0 ) {
+						$by_form[ (string) $form ] = (int) $n;
+					}
+				}
+			}
+			$out[] = array(
+				'date'         => $date,
+				'organicLeads' => $organic,
+				'gbpLeads'     => $gbp,
+				'spam'         => (int) ( $row['spam'] ?? 0 ),
+				'by_form'      => $by_form,
+			);
+		}
+		return $out;
 	}
 
 	/**

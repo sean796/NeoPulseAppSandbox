@@ -742,6 +742,42 @@ class Neo_Pulse_App_Gsc_Performance {
 		return $points;
 	}
 
+	/**
+	 * Per-day query rows (Search Console date + query dimensions, top rows by GSC order, max 25000).
+	 *
+	 * @return array<int,array{date:string,query:string,clicks:int,impressions:int,position:float}>
+	 */
+	public static function query_daily_for_range( string $property, string $start, string $end ): array {
+		$res = Neo_Pulse_App_Gsc_Service_Account::search_analytics_query(
+			$property,
+			array(
+				'startDate'  => $start,
+				'endDate'    => $end,
+				'dimensions' => array( 'date', 'query' ),
+				'rowLimit'   => 25000,
+			)
+		);
+		if ( is_wp_error( $res ) || empty( $res['rows'] ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $res['rows'] as $row ) {
+			$date  = (string) ( $row['keys'][0] ?? '' );
+			$query = (string) ( $row['keys'][1] ?? '' );
+			if ( $date === '' || $query === '' ) {
+				continue;
+			}
+			$out[] = array(
+				'date'        => $date,
+				'query'       => $query,
+				'clicks'      => (int) ( $row['clicks'] ?? 0 ),
+				'impressions' => (int) ( $row['impressions'] ?? 0 ),
+				'position'    => (float) ( $row['position'] ?? 0 ),
+			);
+		}
+		return $out;
+	}
+
 	private static function gsc_page_matches_target( string $gsc_page, string $target ): bool {
 		$norm = static function ( $url ) {
 			$parts = wp_parse_url( trim( (string) $url ) );
