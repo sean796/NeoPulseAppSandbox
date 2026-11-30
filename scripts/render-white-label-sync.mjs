@@ -31,7 +31,7 @@ if (!["daily", "backfill"].includes(MODE)) {
   process.exit(1);
 }
 
-async function hub(path, { method = "GET", body } = {}) {
+async function hub(path, { method = "GET", body } = {}, attempt = 1) {
   const res = await fetch(`${HUB}/api/organic-dashboard/white-label/${path}`, {
     method,
     headers: {
@@ -46,6 +46,12 @@ async function hub(path, { method = "GET", body } = {}) {
   try {
     json = JSON.parse(text);
   } catch {
+    // Render gateway HTML during deploy/timeout: one logged retry, then fail.
+    if (attempt === 1 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+      console.warn(`  hub ${method} ${path} HTTP ${res.status} (non-JSON); waiting 20s then one retry`);
+      await sleep(20000);
+      return hub(path, { method, body }, 2);
+    }
     throw new Error(`${method} ${path} HTTP ${res.status}: ${text.slice(0, 400)}`);
   }
   if (!res.ok) {
