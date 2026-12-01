@@ -29,6 +29,19 @@ type ImportMode = "inbox" | "meetings" | "paste";
 
 const ALL_INBOX_ID = "__all_inbox__";
 
+const SIDEBAR_SKELETON_WIDTHS = [
+  { title: "w-4/5", sub: "w-1/2" },
+  { title: "w-3/4", sub: "w-2/5" },
+  { title: "w-11/12", sub: "w-3/5" },
+  { title: "w-2/3", sub: "w-1/2" },
+  { title: "w-5/6", sub: "w-2/5" },
+  { title: "w-3/4", sub: "w-1/2" },
+  { title: "w-4/5", sub: "w-3/5" },
+  { title: "w-2/3", sub: "w-2/5" },
+  { title: "w-5/6", sub: "w-1/2" },
+  { title: "w-3/4", sub: "w-2/5" },
+] as const;
+
 const MONOCHROME_CHECKBOX_CLASS =
   "mt-0.5 border-white/30 data-[state=checked]:border-white data-[state=checked]:bg-white data-[state=checked]:text-black";
 
@@ -297,6 +310,7 @@ export function TasksImportMeetingDialog({
     setExtracting(false);
     setHasExtracted(false);
     setError(null);
+    setMessages([]);
     setItems([]);
     setActiveMessageId("");
     setStatusLine(scope === "inbox" ? "Scanning inbox…" : "Loading meeting notes…");
@@ -562,15 +576,6 @@ export function TasksImportMeetingDialog({
       </div>
 
       <div className="relative grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        {isGmailMode && loadingEmails && messages.length === 0 ? (
-          <div className="absolute inset-0 z-10 flex min-h-0 flex-col bg-black">
-            <MeetingImportSplash
-              statusText={statusLine}
-              ariaLabel={mode === "inbox" ? "Scanning inbox" : "Loading Gemini meeting notes"}
-            />
-          </div>
-        ) : null}
-
         <div className="flex min-h-0 flex-col border-b border-white/10 bg-black lg:border-b-0 lg:border-r">
           {isGmailMode ? (
             !status?.connected && !loadingEmails ? (
@@ -592,7 +597,29 @@ export function TasksImportMeetingDialog({
             ) : (
               <>
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  {messages.length === 0 && !loadingEmails ? (
+                  {loadingEmails && messages.length === 0 ? (
+                    <ul aria-label={mode === "inbox" ? "Loading inbox emails" : "Loading meeting notes"}>
+                      {SIDEBAR_SKELETON_WIDTHS.map((row, idx) => (
+                        <li
+                          key={idx}
+                          className="border-b border-white/10 border-l-2 border-l-transparent bg-black px-3.5 py-3"
+                        >
+                          <span
+                            className={cn(
+                              "dock-count-sheen block h-3.5 rounded-sm bg-zinc-800",
+                              row.title,
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "dock-count-sheen mt-2 block h-2.5 rounded-sm bg-zinc-800/80",
+                              row.sub,
+                            )}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : messages.length === 0 ? (
                     <p className="px-4 py-4 text-base text-zinc-400">
                       {mode === "inbox" ? "No recent inbox emails found." : "No Gemini meeting notes found."}
                     </p>
@@ -728,7 +755,7 @@ export function TasksImportMeetingDialog({
             ) : (
               <MeetingImportSplash
                 statusText={
-                  extracting || creating
+                  loadingEmails || extracting || creating
                     ? statusLine
                     : mode === "inbox"
                       ? "Scanning your inbox for tasks"

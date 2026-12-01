@@ -819,12 +819,14 @@ All colors MUST be HSL.
   }
 }
 
-.properties-dock .dock-count-sheen {
+.properties-dock .dock-count-sheen,
+.dock-count-sheen {
   position: relative;
   overflow: hidden;
 }
 
-.properties-dock .dock-count-sheen::after {
+.properties-dock .dock-count-sheen::after,
+.dock-count-sheen::after {
   content: "";
   position: absolute;
   top: 0;
