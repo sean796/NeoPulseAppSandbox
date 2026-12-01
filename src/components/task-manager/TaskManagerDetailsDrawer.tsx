@@ -19,6 +19,10 @@ type TaskManagerDetailsDrawerProps = {
   task: WorkspaceTask;
   siteLabel: string;
   onOpenStudio: () => void;
+  onMarkComplete: () => void;
+  isMarkingComplete?: boolean;
+  markCompleteError?: string;
+  markCompleteDisabled?: boolean;
 };
 
 function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLogTimelineRow[] {
@@ -93,11 +97,15 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
   return rows;
 }
 
-/** Agents-style drawer: current post + inline Studio button, then progress log. */
+/** Agents-style drawer: current post + Studio / Mark Complete actions, then progress log. */
 export function TaskManagerDetailsDrawer({
   task,
   siteLabel,
   onOpenStudio,
+  onMarkComplete,
+  isMarkingComplete = false,
+  markCompleteError,
+  markCompleteDisabled = false,
 }: TaskManagerDetailsDrawerProps) {
   const isRunning = task.status === "running";
   const showError = Boolean(task.errorMessage?.trim()) && task.status === "error";
@@ -105,6 +113,14 @@ export function TaskManagerDetailsDrawer({
   const rows = timelineRowsForTask(task, siteLabel);
   const currentUrl = task.currentUrl?.trim() || "";
   const currentLabel = task.currentTitle?.trim() || currentUrl;
+  const markLabel =
+    task.status === "done"
+      ? isMarkingComplete
+        ? "Syncing…"
+        : "Synced complete"
+      : isMarkingComplete
+        ? "Marking…"
+        : "Mark complete";
 
   return (
     <div className={CONTENT_OPTIMIZER_MULTI_SITE_ROW_STACK_CLASS}>
@@ -112,14 +128,18 @@ export function TaskManagerDetailsDrawer({
         <WorkspaceDetailsLiveMessage message={task.errorMessage!.trim()} stripeIndex={stripeIndex++} />
       ) : null}
 
-      {currentUrl ? (
-        <div
-          className={cn(
-            contentOptimizerRowStripeClass(stripeIndex++, { isActiveOptimize: isRunning }),
-            isRunning && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
-          )}
-        >
-          <div className="flex min-h-[2.75rem] w-full flex-row items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
+      {markCompleteError ? (
+        <WorkspaceDetailsLiveMessage message={markCompleteError} stripeIndex={stripeIndex++} />
+      ) : null}
+
+      <div
+        className={cn(
+          contentOptimizerRowStripeClass(stripeIndex++, { isActiveOptimize: isRunning }),
+          isRunning && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
+        )}
+      >
+        <div className="flex min-h-[2.75rem] w-full flex-row items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
+          {currentUrl ? (
             <a
               href={currentUrl}
               target="_blank"
@@ -135,19 +155,39 @@ export function TaskManagerDetailsDrawer({
             >
               {currentLabel}
             </a>
+          ) : (
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate text-base font-semibold",
+                isRunning ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS : "text-foreground",
+              )}
+            >
+              {task.title}
+            </span>
+          )}
+          <Button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenStudio();
+            }}
+          >
+            Open studio
+          </Button>
+          <div className="min-w-[8.5rem] shrink-0">
             <Button
               type="button"
-              className="shrink-0"
+              disabled={isMarkingComplete || markCompleteDisabled}
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenStudio();
+                onMarkComplete();
               }}
             >
-              Open studio
+              {markLabel}
             </Button>
           </div>
         </div>
-      ) : null}
+      </div>
 
       <div className={contentOptimizerRowStripeClass(stripeIndex++)}>
         <div className="border-0 py-1 px-2.5 sm:px-3">

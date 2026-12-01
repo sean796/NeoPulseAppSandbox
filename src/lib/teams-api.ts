@@ -394,6 +394,10 @@ export async function sendTeamMail(
     to: string;
     subject: string;
     message: string;
+    html?: string;
+    cc?: string;
+    bcc?: string;
+    replyTo?: string;
     attachments?: Array<{ fileName: string; mime: string; content: string }>;
   },
 ): Promise<{ ok: boolean; error?: string; transport?: string }> {
@@ -405,6 +409,10 @@ export async function sendTeamMail(
         content: file.content,
       }))
       .filter((file) => file.fileName && file.content);
+    const html = String(input.html ?? "").trim();
+    const cc = String(input.cc ?? "").trim();
+    const bcc = String(input.bcc ?? "").trim();
+    const replyTo = String(input.replyTo ?? "").trim();
     const res = await api(`/teams/${teamId}/mail/send`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -412,6 +420,10 @@ export async function sendTeamMail(
         to: input.to.trim(),
         subject: input.subject.trim(),
         message: input.message,
+        ...(html ? { html } : {}),
+        ...(cc ? { cc } : {}),
+        ...(bcc ? { bcc } : {}),
+        ...(replyTo ? { replyTo } : {}),
         ...(attachments.length > 0 ? { attachments } : {}),
       }),
     });

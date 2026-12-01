@@ -429,6 +429,7 @@ export default function WhiteLabelReportPage({
                 ndusLeads={clientReport.ndusLeads}
                 ga4={clientReport.ga4}
                 gsc={clientReport.gsc}
+                period={clientReport.period}
               />
             )}
           </div>

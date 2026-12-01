@@ -40,6 +40,9 @@ type UseTasksShellDetailHandlersParams = {
   setSelectedSubtasks: Dispatch<SetStateAction<TeamTask[]>>;
   setSelectedTaskId: Dispatch<SetStateAction<number | null>>;
   setUploading: Dispatch<SetStateAction<boolean>>;
+  setBulkDeleting: Dispatch<SetStateAction<boolean>>;
+  setCheckedTaskIds: Dispatch<SetStateAction<Set<number>>>;
+  clearChecked: () => void;
   updateProjectBundle: (projectId: number, patch: Partial<TaskProjectBundle>) => void;
   refreshProjectBundle: (projectId: number) => Promise<void>;
   setSectionsInView: (
@@ -68,6 +71,9 @@ export function useTasksShellDetailHandlers({
   setSelectedSubtasks,
   setSelectedTaskId,
   setUploading,
+  setBulkDeleting,
+  setCheckedTaskIds,
+  clearChecked,
   updateProjectBundle,
   refreshProjectBundle,
   setSectionsInView,
@@ -192,8 +198,8 @@ export function useTasksShellDetailHandlers({
   );
 
   const handleDeleteTaskById = useCallback(
-    async (taskId: number) => {
-      if (!teamId) return;
+    async (taskId: number): Promise<boolean> => {
+      if (!teamId) return false;
       await cancelAgentRunsForTask(teamId, taskId);
       const result = await deleteTask(teamId, taskId);
       if (result.ok) {
@@ -201,14 +207,16 @@ export function useTasksShellDetailHandlers({
         if (selectedTaskId === taskId) {
           setSelectedTaskId(null);
         }
+        return true;
       }
+      return false;
     },
     [removeTaskFromView, selectedTaskId, setSelectedTaskId, teamId],
   );
 
   const handleDeleteAutomationOrTask = useCallback(
-    async (taskId: number) => {
-      if (!teamId) return;
+    async (taskId: number): Promise<boolean> => {
+      if (!teamId) return false;
       const task =
         tasks.find((t) => t.id === taskId) ??
         (activeProjectId != null
@@ -218,10 +226,10 @@ export function useTasksShellDetailHandlers({
         const project = taskProjects.find((p) => p.id === task.projectId);
         if (project && isAutomationProject(project, projectBundles[project.id]?.tasks, members)) {
           await handleDeleteProject(task.projectId);
-          return;
+          return true;
         }
       }
-      await handleDeleteTaskById(taskId);
+      return handleDeleteTaskById(taskId);
     },
     [
       activeProjectId,
@@ -250,6 +258,26 @@ export function useTasksShellDetailHandlers({
     selectedTaskId,
   ]);
 
+  const handleBulkDeleteTasks = useCallback(
+    async (ids: number[]) => {
+      if (!teamId || ids.length === 0) return;
+      setBulkDeleting(true);
+      try {
+        for (let i = 0; i < ids.length; i += 1) {
+          const ok = await handleDeleteAutomationOrTask(ids[i]);
+          if (!ok) {
+            setCheckedTaskIds(new Set(ids.slice(i)));
+            return;
+          }
+        }
+        clearChecked();
+      } finally {
+        setBulkDeleting(false);
+      }
+    },
+    [clearChecked, handleDeleteAutomationOrTask, setBulkDeleting, setCheckedTaskIds, teamId],
+  );
+
   return {
     handleCreateSection,
     handleUpdateSection,
@@ -260,5 +288,6 @@ export function useTasksShellDetailHandlers({
     handleUpdateTask,
     handleDeleteAutomationOrTask,
     handleDeleteTask,
+    handleBulkDeleteTasks,
   };
 }

@@ -13,8 +13,13 @@ import type {
   WhiteLabelGa4Payload,
   WhiteLabelGscPayload,
   WhiteLabelNdusLeadsPayload,
+  WhiteLabelPeriod,
 } from "@/lib/white-label-report/white-label-report-types";
 import { WhiteLabelGa4OrganicSection } from "@/components/white-label-report/WhiteLabelGa4OrganicSection";
+import {
+  WhiteLabelMonthlySummaryTable,
+  type WhiteLabelMonthlySummaryColumn,
+} from "@/components/white-label-report/WhiteLabelMonthlySummaryTable";
 import {
   formatCanadianCompactNumber,
   formatCanadianNumber,
@@ -40,6 +45,11 @@ import {
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import {
+  buildGscMonthlyRows,
+  sumGscMonthlyRows,
+  type WhiteLabelGscMonthRow,
+} from "@/lib/white-label-report/white-label-monthly-summary";
 import { cn } from "@/lib/utils";
 
 type SourceRow = {
@@ -149,14 +159,52 @@ function StaticKpiTile({ label, value }: { label: string; value: string }) {
   );
 }
 
+const GSC_MONTHLY_COLUMNS: WhiteLabelMonthlySummaryColumn<WhiteLabelGscMonthRow>[] = [
+  {
+    key: "month",
+    label: "Month",
+    align: "left",
+    format: (row) => row.label,
+  },
+  {
+    key: "clicks",
+    label: "Clicks",
+    align: "right",
+    format: (row) => formatCanadianNumber(row.clicks, 0),
+  },
+  {
+    key: "impressions",
+    label: "Impressions",
+    align: "right",
+    format: (row) => formatCanadianNumber(row.impressions, 0),
+  },
+  {
+    key: "ctr",
+    label: "CTR",
+    align: "right",
+    format: (row) => `${formatCanadianNumber(row.ctr * 100, 2)}%`,
+  },
+  {
+    key: "avgPosition",
+    label: "Avg Position",
+    align: "right",
+    format: (row) =>
+      row.impressions > 0 || row.clicks > 0
+        ? formatCanadianNumber(row.avgPosition, 1)
+        : "-",
+  },
+];
+
 export function WhiteLabelLeadsAndGscSection({
   ndusLeads,
   ga4,
   gsc,
+  period,
 }: {
   ndusLeads: WhiteLabelNdusLeadsPayload;
   ga4: WhiteLabelGa4Payload;
   gsc: WhiteLabelGscPayload;
+  period: WhiteLabelPeriod;
 }) {
   const [activeMetrics, setActiveMetrics] = useState<GscMetricKey[]>(["clicks"]);
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
@@ -229,6 +277,29 @@ export function WhiteLabelLeadsAndGscSection({
       })),
     [gsc.timeseries],
   );
+
+  const gscMonthlyRows = useMemo(
+    () => buildGscMonthlyRows(period, gsc.timeseries),
+    [gsc.timeseries, period],
+  );
+  const gscMonthlyTotal = useMemo(() => {
+    const sum = sumGscMonthlyRows(gscMonthlyRows);
+    return {
+      key: "total",
+      year: 0,
+      monthIndex: 0,
+      label: "Total",
+      monthStart: period.startDate,
+      monthEnd: period.endDate,
+      coveredStart: period.startDate,
+      coveredEnd: period.endDate,
+      coveredDays: 0,
+      totalDays: 0,
+      isPartial: false,
+      completionPct: 100,
+      ...sum,
+    } satisfies WhiteLabelGscMonthRow;
+  }, [gscMonthlyRows, period.endDate, period.startDate]);
 
   const sortedQueries = useMemo(() => {
     const list = [...(gsc.stats?.topKeywords ?? [])];
@@ -372,7 +443,7 @@ export function WhiteLabelLeadsAndGscSection({
         )}
       </div>
 
-      <WhiteLabelGa4OrganicSection ga4={ga4} />
+      <WhiteLabelGa4OrganicSection ga4={ga4} period={period} />
 
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Google Search Console" />
@@ -521,6 +592,14 @@ export function WhiteLabelLeadsAndGscSection({
                 </div>
               </div>
             </div>
+
+            {gscMonthlyRows.length > 1 ? (
+              <WhiteLabelMonthlySummaryTable
+                rows={gscMonthlyRows}
+                columns={GSC_MONTHLY_COLUMNS}
+                totalRow={gscMonthlyTotal}
+              />
+            ) : null}
 
             <div className="space-y-2.5">
               <WhiteLabelSectionHeading title="Top Queries" />

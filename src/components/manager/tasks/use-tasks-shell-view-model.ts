@@ -55,11 +55,13 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [checkedTaskIds, setCheckedTaskIds] = useState<Set<number>>(() => new Set());
   const [selectedNotes, setSelectedNotes] = useState<TaskNote[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<TaskFile[]>([]);
   const [selectedSubtasks, setSelectedSubtasks] = useState<TeamTask[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
@@ -204,6 +206,44 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     return list;
   }, [tasks, filterMode, searchQuery, sortMode]);
 
+  const clearChecked = useCallback(() => {
+    setCheckedTaskIds(new Set());
+  }, []);
+
+  const toggleCheckedTask = useCallback((taskId: number) => {
+    setCheckedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAllVisible = useCallback(() => {
+    setCheckedTaskIds((prev) => {
+      const visibleIds = displayTasks.map((t) => t.id);
+      if (visibleIds.length === 0) return prev;
+      const allSelected = visibleIds.every((id) => prev.has(id));
+      if (allSelected) {
+        const next = new Set(prev);
+        for (const id of visibleIds) next.delete(id);
+        return next;
+      }
+      const next = new Set(prev);
+      for (const id of visibleIds) next.add(id);
+      return next;
+    });
+  }, [displayTasks]);
+
+  useEffect(() => {
+    setCheckedTaskIds(new Set());
+  }, [navMode, activeProjectId, filterMode, searchQuery, sortMode]);
+
+  const allVisibleChecked =
+    displayTasks.length > 0 && displayTasks.every((t) => checkedTaskIds.has(t.id));
+  const someVisibleChecked =
+    !allVisibleChecked && displayTasks.some((t) => checkedTaskIds.has(t.id));
+
   return {
     activeTeam,
     members,
@@ -238,6 +278,13 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setActiveProjectId,
     selectedTaskId,
     setSelectedTaskId,
+    checkedTaskIds,
+    setCheckedTaskIds,
+    clearChecked,
+    toggleCheckedTask,
+    toggleSelectAllVisible,
+    allVisibleChecked,
+    someVisibleChecked,
     selectedNotes,
     setSelectedNotes,
     selectedFiles,
@@ -248,6 +295,8 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setSaving,
     uploading,
     setUploading,
+    bulkDeleting,
+    setBulkDeleting,
     projectDialogOpen,
     setProjectDialogOpen,
     taskDialogOpen,

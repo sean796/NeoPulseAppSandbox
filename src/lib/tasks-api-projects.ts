@@ -135,6 +135,12 @@ export async function fetchMyTasks(
   return { tasks: data.tasks ?? [], completedToday: data.completedToday ?? 0 };
 }
 
+export async function fetchAllTeamTasks(teamId: number): Promise<TeamTask[]> {
+  const res = await api(`/teams/${teamId}/tasks/all`);
+  const data = (await res.json()) as { ok?: boolean; tasks?: TeamTask[] };
+  return data.tasks ?? [];
+}
+
 export async function fetchPulseAssignedTasks(teamId: number): Promise<TeamContextPulseTask[]> {
   const res = await api(`/teams/${teamId}/tasks/pulse-assigned`);
   const data = await readJson<{ ok?: boolean; tasks?: TeamContextPulseTask[] }>(res);

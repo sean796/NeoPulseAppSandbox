@@ -10,7 +10,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { WhiteLabelGa4Payload } from "@/lib/white-label-report/white-label-report-types";
+import type {
+  WhiteLabelGa4Payload,
+  WhiteLabelPeriod,
+} from "@/lib/white-label-report/white-label-report-types";
 import {
   formatCanadianCompactNumber,
   formatCanadianNumber,
@@ -26,6 +29,16 @@ import {
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import { WhiteLabelSectionHeading } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import {
+  WhiteLabelMonthlySummaryTable,
+  type WhiteLabelMonthlySummaryColumn,
+} from "@/components/white-label-report/WhiteLabelMonthlySummaryTable";
+import {
+  buildGa4MonthlyRows,
+  formatDurationMmSs,
+  sumGa4MonthlyRows,
+  type WhiteLabelGa4MonthRow,
+} from "@/lib/white-label-report/white-label-monthly-summary";
 import { cn } from "@/lib/utils";
 
 type Ga4MetricKey = "sessions" | "engagedSessions" | "engagementRate" | "avgDuration";
@@ -55,8 +68,8 @@ const GA4_METRIC_META: Record<
   avgDuration: {
     label: "Avg Session Duration",
     color: "#2563eb",
-    format: (v) => formatDuration(v),
-    axisFormat: (v) => formatDuration(v),
+    format: (v) => formatDurationMmSs(v),
+    axisFormat: (v) => formatDurationMmSs(v),
   },
 };
 
@@ -66,13 +79,6 @@ const GA4_METRIC_ORDER: Ga4MetricKey[] = [
   "engagementRate",
   "avgDuration",
 ];
-
-function formatDuration(seconds: number): string {
-  const sec = Math.max(0, Math.round(seconds));
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
 
 const CHART_AXIS_W = 56;
 const CHART_MARGIN = { top: 8, right: CHART_AXIS_W, left: 8, bottom: 4 } as const;
@@ -124,7 +130,46 @@ function ToggleKpiTile({
   );
 }
 
-export function WhiteLabelGa4OrganicSection({ ga4 }: { ga4: WhiteLabelGa4Payload }) {
+const GA4_MONTHLY_COLUMNS: WhiteLabelMonthlySummaryColumn<WhiteLabelGa4MonthRow>[] = [
+  {
+    key: "month",
+    label: "Month",
+    align: "left",
+    format: (row) => row.label,
+  },
+  {
+    key: "sessions",
+    label: "Organic Sessions",
+    align: "right",
+    format: (row) => formatCanadianNumber(row.sessions, 0),
+  },
+  {
+    key: "engagedSessions",
+    label: "Engaged Sessions",
+    align: "right",
+    format: (row) => formatCanadianNumber(row.engagedSessions, 0),
+  },
+  {
+    key: "engagementRate",
+    label: "Engagement Rate",
+    align: "right",
+    format: (row) => `${formatCanadianNumber(row.engagementRate * 100, 1)}%`,
+  },
+  {
+    key: "avgDuration",
+    label: "Avg Session Duration",
+    align: "right",
+    format: (row) => formatDurationMmSs(row.averageSessionDurationSec),
+  },
+];
+
+export function WhiteLabelGa4OrganicSection({
+  ga4,
+  period,
+}: {
+  ga4: WhiteLabelGa4Payload;
+  period: WhiteLabelPeriod;
+}) {
   const [activeMetrics, setActiveMetrics] = useState<Ga4MetricKey[]>(["sessions"]);
 
   const toggleMetric = useCallback((key: Ga4MetricKey) => {
@@ -149,6 +194,29 @@ export function WhiteLabelGa4OrganicSection({ ga4 }: { ga4: WhiteLabelGa4Payload
       })),
     [ga4.daily],
   );
+
+  const monthlyRows = useMemo(
+    () => buildGa4MonthlyRows(period, ga4.daily),
+    [ga4.daily, period],
+  );
+  const monthlyTotal = useMemo(() => {
+    const sum = sumGa4MonthlyRows(monthlyRows);
+    return {
+      key: "total",
+      year: 0,
+      monthIndex: 0,
+      label: "Total",
+      monthStart: period.startDate,
+      monthEnd: period.endDate,
+      coveredStart: period.startDate,
+      coveredEnd: period.endDate,
+      coveredDays: 0,
+      totalDays: 0,
+      isPartial: false,
+      completionPct: 100,
+      ...sum,
+    } satisfies WhiteLabelGa4MonthRow;
+  }, [monthlyRows, period.endDate, period.startDate]);
 
   const leftAxisKey = activeMetrics[0];
   const rightAxisKey = activeMetrics[1] ?? null;
@@ -336,6 +404,14 @@ export function WhiteLabelGa4OrganicSection({ ga4 }: { ga4: WhiteLabelGa4Payload
           </div>
         </div>
       </div>
+
+      {monthlyRows.length > 1 ? (
+        <WhiteLabelMonthlySummaryTable
+          rows={monthlyRows}
+          columns={GA4_MONTHLY_COLUMNS}
+          totalRow={monthlyTotal}
+        />
+      ) : null}
     </div>
   );
 }

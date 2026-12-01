@@ -66,6 +66,16 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			return;
 		}
 
+		if ( $sub === 'all' && $method === 'GET' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json(
+				array(
+					'ok'    => true,
+					'tasks' => Neo_Pulse_App_Tasks_Store::list_all_team_tasks( $team_id ),
+				)
+			);
+			return;
+		}
+
 		if ( $sub === 'pulse-assigned' && $method === 'GET' ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(

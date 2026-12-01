@@ -72,6 +72,39 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 	}
 
 	/**
+	 * All top-level tasks across non-archived projects for the team.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function list_all_team_tasks( int $team_id ): array {
+		global $wpdb;
+		$table    = $wpdb->prefix . 'neo_pulse_team_tasks';
+		$projects = $wpdb->prefix . 'neo_pulse_team_task_projects';
+		$rows     = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.* FROM {$table} t
+				INNER JOIN {$projects} p ON p.id = t.project_id AND p.team_id = t.team_id
+				WHERE t.team_id = %d AND t.parent_task_id = 0 AND p.archived_at IS NULL
+				ORDER BY t.completed_at DESC, t.updated_at DESC, t.id DESC",
+				$team_id
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $rows as $row ) {
+			$formatted = self::format_task( $row );
+			if ( ! $formatted ) {
+				continue;
+			}
+			$out[] = $formatted;
+		}
+		return $out;
+	}
+
+	/**
 	 * Tasks assigned to the Pulse AI bot user (read-only context for Assist).
 	 *
 	 * @return array<int,array<string,mixed>>

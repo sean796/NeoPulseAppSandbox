@@ -238,8 +238,23 @@ class Neo_Pulse_App_Teams_Route_Handlers {
 			$to          = isset( $body['to'] ) ? (string) $body['to'] : '';
 			$subject     = isset( $body['subject'] ) ? (string) $body['subject'] : '';
 			$message     = isset( $body['message'] ) ? (string) $body['message'] : '';
+			$html        = isset( $body['html'] ) ? (string) $body['html'] : '';
+			$cc          = isset( $body['cc'] ) ? (string) $body['cc'] : '';
+			$bcc         = isset( $body['bcc'] ) ? (string) $body['bcc'] : '';
+			$reply_to    = isset( $body['replyTo'] ) ? (string) $body['replyTo'] : '';
 			$attachments = Neo_Pulse_App_Mail::normalize_attachments( $body['attachments'] ?? null );
-			$result      = Neo_Pulse_App_Mail::send( $to, $subject, $message, $attachments );
+			$result      = Neo_Pulse_App_Mail::send(
+				$to,
+				$subject,
+				$message,
+				$attachments,
+				array(
+					'html'    => $html,
+					'cc'      => $cc,
+					'bcc'     => $bcc,
+					'replyTo' => $reply_to,
+				)
+			);
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result, ! empty( $result['ok'] ) ? 200 : 502 );
 			return;
 		}

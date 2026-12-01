@@ -403,6 +403,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "src/lib/automation-email-intro.ts",
   },
   {
+    id: "reporting.tasks.weekly-summary-email",
+    label: "Weekly Task Summary Email Writer",
+    category: "report",
+    domain: "reporting",
+    reason:
+      "Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft.",
+    sourceModule: "src/lib/task-summary-email/task-summary-email-agent.ts",
+  },
+  {
     id: "workflow.agentmail.intake-classifier",
     label: "AgentMail Inbound Blog Request Classifier",
     category: "research",

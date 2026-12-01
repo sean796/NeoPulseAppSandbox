@@ -4,15 +4,17 @@ import { resolveTaskExecuteSiteId } from "@/lib/agent-runs-types";
 import { resolveEffectiveExecutionKind } from "@/lib/task-automation-ui";
 import { TasksNavSidebar } from "@/components/manager/tasks/TasksNavSidebar";
 import { TasksContextHeader } from "@/components/manager/tasks/TasksContextHeader";
-import { TasksListView } from "@/components/manager/tasks/TasksListView";
+import { TasksListStudio } from "@/components/manager/tasks/TasksListStudio";
 import { TasksBoardView } from "@/components/manager/tasks/TasksBoardView";
 import { TasksCalendarView } from "@/components/manager/tasks/TasksCalendarView";
 import { TasksFilesView } from "@/components/manager/tasks/TasksFilesView";
+import { TaskSummaryEmailStudio } from "@/components/manager/tasks/summary/TaskSummaryEmailStudio";
 import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
 import { NewProjectDialog } from "@/components/manager/tasks/NewProjectDialog";
 import { NewTaskDialog } from "@/components/manager/tasks/NewTaskDialog";
 import { AddSectionDialog } from "@/components/manager/tasks/AddSectionDialog";
 import { taskHasPulseAssignee } from "@/lib/tasks-filter";
+import type { TaskStatus } from "@/lib/tasks-types";
 import type { TasksShellProps } from "@/components/manager/tasks/tasks-shell-types";
 import { useTasksShellViewModel } from "@/components/manager/tasks/use-tasks-shell-view-model";
 import { useTasksShellTaskHandlers } from "@/components/manager/tasks/use-tasks-shell-task-handlers";
@@ -53,6 +55,13 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     setActiveProjectId,
     selectedTaskId,
     setSelectedTaskId,
+    checkedTaskIds,
+    setCheckedTaskIds,
+    clearChecked,
+    toggleCheckedTask,
+    toggleSelectAllVisible,
+    allVisibleChecked,
+    someVisibleChecked,
     selectedNotes,
     setSelectedNotes,
     selectedFiles,
@@ -63,6 +72,8 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     setSaving,
     uploading,
     setUploading,
+    bulkDeleting,
+    setBulkDeleting,
     projectDialogOpen,
     setProjectDialogOpen,
     taskDialogOpen,
@@ -134,7 +145,6 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     handleDeleteProject,
     handleCreateTask,
     handleInlineAddTask,
-    handleMoveTask,
   } = useTasksShellProjectHandlers({
     teamId,
     userId,
@@ -168,6 +178,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     handleUpdateTask,
     handleDeleteAutomationOrTask,
     handleDeleteTask,
+    handleBulkDeleteTasks,
   } = useTasksShellDetailHandlers({
     teamId,
     activeProjectId,
@@ -186,6 +197,9 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     setSelectedSubtasks,
     setSelectedTaskId,
     setUploading,
+    setBulkDeleting,
+    setCheckedTaskIds,
+    clearChecked,
     updateProjectBundle,
     refreshProjectBundle,
     setSectionsInView,
@@ -202,7 +216,63 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     );
   }
 
+  const detailShared = {
+    task: selectedTask,
+    notes: selectedNotes,
+    files: selectedFiles,
+    subtasks: selectedSubtasks,
+    tags: taskTags,
+    members,
+    mentionMembers: humanMembers,
+    siteOptions,
+    memberNames,
+    teamId,
+    saving,
+    uploading,
+    isAutomationContext: selectedTaskAutomationContext,
+    automationProject: selectedTaskProject,
+    onMarkDone: () => {
+      if (selectedTask) void handleStatusChange(selectedTask.id, "done");
+    },
+    onUpdate: queueTaskPatch,
+    onAddNote: (body: string, ids: number[]) => void handleAddNote(body, ids),
+    onUploadFile: (file: File) => void handleUploadFile(file),
+    onAddSubtask: (title: string) => void handleAddSubtask(title),
+    onToggleSubtask: (id: number, status: TaskStatus) => void handleStatusChange(id, status),
+    onDelete: () => void handleDeleteTask(),
+    onExecuteAutomationTask: handleAfterAutomationExecute,
+    onExecuteWithAgent:
+      selectedTaskForExecute && taskHasPulseAssignee(selectedTaskForExecute, members)
+        ? async () => {
+            if (!taskCanExecuteWithAgent(selectedTaskForExecute, members)) return;
+            const result = await startRunFromTask(
+              {
+                ...selectedTaskForExecute,
+                executionKind: resolveEffectiveExecutionKind(selectedTaskForExecute),
+              },
+              { openSidebar: false },
+            );
+            void result;
+          }
+        : undefined,
+    executeWithAgentDisabledReason:
+      selectedTaskForExecute && taskHasPulseAssignee(selectedTaskForExecute, members)
+        ? !taskCanExecuteWithAgent(selectedTaskForExecute, members, activeWordPressSiteId)
+          ? !isClientAgnosticExecutionKind(
+              selectedTaskForExecute.executionKind,
+              selectedTaskForExecute.executionPayload,
+            )
+              && !resolveTaskExecuteSiteId(selectedTaskForExecute, activeWordPressSiteId)
+            ? "Set a client on the project."
+            : "Complete execution settings."
+          : null
+        : null,
+  };
+
   const mainView = (() => {
+    if (viewMode === "summary") {
+      return <TaskSummaryEmailStudio />;
+    }
     if (viewMode === "board") {
       return (
         <TasksBoardView
@@ -230,42 +300,47 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
       );
     }
     return (
-      <TasksListView
-        sections={sections}
-        tasks={displayTasks}
-        tags={taskTags}
-        filterMode={filterMode}
-        selectedTaskId={selectedTaskId}
-        memberNames={memberNames}
-        members={members}
-        siteOptions={siteOptions}
-        myTasksMode={navMode === "my"}
-        automationMode={navMode === "my"}
-        scheduleColumnLabel={navMode === "my" ? "Trigger" : "Repeat"}
-        showExecuteAction={navMode === "my"}
-        canExecuteTask={canExecuteTask}
-        automationProjectForTask={automationProjectForTask}
-        teamId={teamId}
-        onSelectTask={setSelectedTaskId}
-        onStatusChange={(id, status) => void handleStatusChange(id, status)}
-        onAddTask={(sectionId, title) => void handleInlineAddTask(sectionId, title)}
-        onMoveTask={(taskId, sectionId) => void handleMoveTask(taskId, sectionId)}
-        onEditSection={(sectionId) => {
-          const section = sections.find((s) => s.id === sectionId) ?? null;
-          setEditingSection(section);
-          setSectionDialogOpen(true);
+      <TasksListStudio
+        dock={{
+          sections,
+          tasks: displayTasks,
+          filterMode,
+          selectedTaskId,
+          checkedTaskIds,
+          allVisibleChecked,
+          someVisibleChecked,
+          members,
+          siteOptions,
+          myTasksMode: navMode === "my",
+          automationMode: navMode === "my",
+          showExecuteAction: navMode === "my",
+          canExecuteTask,
+          automationProjectForTask,
+          teamId,
+          onSelectTask: setSelectedTaskId,
+          onToggleChecked: toggleCheckedTask,
+          onToggleSelectAll: toggleSelectAllVisible,
+          onStatusChange: (id, status) => void handleStatusChange(id, status),
+          onAddTask: (sectionId, title) => void handleInlineAddTask(sectionId, title),
+          onEditSection: (sectionId) => {
+            const section = sections.find((s) => s.id === sectionId) ?? null;
+            setEditingSection(section);
+            setSectionDialogOpen(true);
+          },
+          onDeleteSection: (sectionId) => void handleDeleteSection(sectionId),
+          onEditTask: (taskId) => {
+            const task = tasks.find((t) => t.id === taskId) ?? null;
+            setEditingTask(task);
+            setTaskDialogOpen(true);
+          },
+          onExecuteTask: () => handleAfterAutomationExecute(),
         }}
-        onDeleteSection={(sectionId) => void handleDeleteSection(sectionId)}
-        onEditTask={(taskId) => {
-          const task = tasks.find((t) => t.id === taskId) ?? null;
-          setEditingTask(task);
-          setTaskDialogOpen(true);
-        }}
-        onDeleteTask={(taskId) => void handleDeleteAutomationOrTask(taskId)}
-        onExecuteTask={() => handleAfterAutomationExecute()}
+        detail={detailShared}
       />
     );
   })();
+
+  const showDialogDetail = viewMode !== "list" && viewMode !== "summary";
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden bg-black">
@@ -276,11 +351,13 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         onSelectMyTasks={() => {
           setNavMode("my");
           setSelectedTaskId(null);
+          clearChecked();
         }}
         onSelectProject={(id) => {
           setNavMode("project");
           setActiveProjectId(id);
           setSelectedTaskId(null);
+          clearChecked();
         }}
         onNewProject={() => {
           setEditingProject(null);
@@ -314,65 +391,19 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
             setSectionDialogOpen(true);
           }}
           showAddSection={navMode === "project" && viewMode === "list" && !sectionDialogOpen && !creatingSection}
+          checkedCount={checkedTaskIds.size}
+          bulkDeleting={bulkDeleting}
+          onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
         />
         <div className="min-h-0 flex-1 overflow-hidden">{mainView}</div>
       </div>
-      <TaskDetailPane
-        open={selectedTask != null}
-        task={selectedTask}
-        notes={selectedNotes}
-        files={selectedFiles}
-        subtasks={selectedSubtasks}
-        tags={taskTags}
-        members={members}
-        mentionMembers={humanMembers}
-        siteOptions={siteOptions}
-        memberNames={memberNames}
-        teamId={teamId}
-        saving={saving}
-        uploading={uploading}
-        isAutomationContext={selectedTaskAutomationContext}
-        automationProject={selectedTaskProject}
-        onClose={() => setSelectedTaskId(null)}
-        onMarkDone={() => {
-          if (selectedTask) void handleStatusChange(selectedTask.id, "done");
-        }}
-        onUpdate={queueTaskPatch}
-        onAddNote={(body, ids) => void handleAddNote(body, ids)}
-        onUploadFile={(file) => void handleUploadFile(file)}
-        onAddSubtask={(title) => void handleAddSubtask(title)}
-        onToggleSubtask={(id, status) => void handleStatusChange(id, status)}
-        onDelete={() => void handleDeleteTask()}
-        onExecuteAutomationTask={handleAfterAutomationExecute}
-        onExecuteWithAgent={
-          selectedTaskForExecute && taskHasPulseAssignee(selectedTaskForExecute, members)
-            ? async () => {
-                if (!taskCanExecuteWithAgent(selectedTaskForExecute, members)) return;
-                const result = await startRunFromTask(
-                  {
-                    ...selectedTaskForExecute,
-                    executionKind: resolveEffectiveExecutionKind(selectedTaskForExecute),
-                  },
-                  { openSidebar: false },
-                );
-                void result;
-              }
-            : undefined
-        }
-        executeWithAgentDisabledReason={
-          selectedTaskForExecute && taskHasPulseAssignee(selectedTaskForExecute, members)
-            ? !taskCanExecuteWithAgent(selectedTaskForExecute, members, activeWordPressSiteId)
-              ? !isClientAgnosticExecutionKind(
-                  selectedTaskForExecute.executionKind,
-                  selectedTaskForExecute.executionPayload,
-                )
-                  && !resolveTaskExecuteSiteId(selectedTaskForExecute, activeWordPressSiteId)
-                ? "Set a client on the project."
-                : "Complete execution settings."
-              : null
-            : null
-        }
-      />
+      {showDialogDetail ? (
+        <TaskDetailPane
+          open={selectedTask != null}
+          onClose={() => setSelectedTaskId(null)}
+          {...detailShared}
+        />
+      ) : null}
       <NewProjectDialog
         open={projectDialogOpen}
         onOpenChange={(open) => {

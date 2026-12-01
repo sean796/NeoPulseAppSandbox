@@ -10,6 +10,7 @@ export {
   deleteProjectSection,
   fetchProjectTasks,
   fetchMyTasks,
+  fetchAllTeamTasks,
   fetchPulseAssignedTasks,
   fetchCalendarAutomationTasks,
   searchTasks,

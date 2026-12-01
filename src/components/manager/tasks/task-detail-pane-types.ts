@@ -14,8 +14,23 @@ import type { TaskTriggerConfig } from "@/lib/task-trigger-types";
 import type { TeamMember } from "@/lib/teams-types";
 import type { WordPressSiteOption } from "@/components/manager/tasks/NewTaskDialog";
 
-export type TaskDetailPaneProps = {
-  open: boolean;
+export type TaskDetailUpdatePatch = {
+  keyword?: string;
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
+  assigneeIds?: number[];
+  dueDate?: string;
+  dueTime?: string;
+  tagIds?: string[];
+  recurrenceRule?: TaskRecurrenceRule;
+  scheduleMode?: TaskScheduleMode;
+  triggerConfig?: TaskTriggerConfig;
+  executionKind?: TaskExecutionKind;
+  executionPayload?: TaskExecutionPayload;
+};
+
+export type TaskDetailMainPaneProps = {
   task: TeamTask | null;
   notes: TaskNote[];
   files: TaskFile[];
@@ -29,23 +44,9 @@ export type TaskDetailPaneProps = {
   uploading: boolean;
   isAutomationContext?: boolean;
   automationProject?: Pick<TaskProject, "keyword" | "sourceTemplateKeyword"> | null;
-  onClose: () => void;
+  onClose?: () => void;
   onMarkDone: () => void;
-  onUpdate: (patch: {
-    keyword?: string;
-    title?: string;
-    description?: string;
-    status?: TaskStatus;
-    assigneeIds?: number[];
-    dueDate?: string;
-    dueTime?: string;
-    tagIds?: string[];
-    recurrenceRule?: TaskRecurrenceRule;
-    scheduleMode?: TaskScheduleMode;
-    triggerConfig?: TaskTriggerConfig;
-    executionKind?: TaskExecutionKind;
-    executionPayload?: TaskExecutionPayload;
-  }) => void;
+  onUpdate: (patch: TaskDetailUpdatePatch) => void;
   mentionMembers: TeamMember[];
   onAddNote: (body: string, mentionUserIds: number[]) => void;
   onUploadFile: (file: File) => void;
@@ -55,6 +56,12 @@ export type TaskDetailPaneProps = {
   onExecuteAutomationTask?: () => void;
   onExecuteWithAgent?: () => void;
   executeWithAgentDisabledReason?: string | null;
+  emptyMessage?: string;
+};
+
+export type TaskDetailPaneProps = TaskDetailMainPaneProps & {
+  open: boolean;
+  onClose: () => void;
 };
 
 export type AutomationTab = "details" | "trigger" | "schedule" | "agent" | "activity";

@@ -27,6 +27,10 @@ export type WorkspaceTask = {
   agentRunId?: number;
   /** Where to put the user when they click the task. */
   restore?: WorkspaceTaskRestore;
+  /** Epoch ms when marked complete (manual or auto). */
+  completedAt?: number;
+  /** Manager -> Tasks row id synced from Mark Complete. */
+  syncedTeamTaskId?: number;
 };
 
 export type WorkspaceTaskPatch = Partial<
@@ -44,6 +48,8 @@ export type WorkspaceTaskPatch = Partial<
     | "siteId"
     | "agentRunId"
     | "restore"
+    | "completedAt"
+    | "syncedTeamTaskId"
   >
 >;
 

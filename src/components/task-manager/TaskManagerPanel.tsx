@@ -1,11 +1,14 @@
 import type { MouseEvent } from "react";
-import { useMemo, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Check, ChevronDown, X } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTaskManager } from "@/contexts/task-manager-context";
+import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { AgentRunsHeaderSiteFilter } from "@/components/agent-runs/AgentRunsHeaderSiteFilter";
 import { AGENT_RUNS_ALL_SITES_ID } from "@/lib/agent-runs/agent-runs-site-filter";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
+import { syncWorkspaceTaskComplete } from "@/lib/task-manager/sync-workspace-task-complete";
 import {
   isWorkspaceTaskTerminal,
   type WorkspaceTask,
@@ -24,9 +27,9 @@ import {
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import "@/components/agent-runs/agent-runs-theme.css";
 
-/** Chevron first (left), then lead, status, dismiss X. */
+/** Chevron, lead, status, mark complete, dismiss X. Fixed slots = zero CLS. */
 const TASK_CARD_ROW_CLASS =
-  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_1.75rem]";
+  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_1.75rem_1.75rem]";
 
 /** Exact same fixed slot as Agents bucket select: zero CLS Tasks ↔ Agents. */
 const KIND_SELECT_SLOT = taskKindSelectSlotProps();
@@ -72,9 +75,13 @@ function taskStatusLines(task: WorkspaceTask): string[] {
 export function TaskManagerPanel() {
   const { tasks, dismissTask, openTask } = useTaskManager();
   const { sites } = useWordPressSites();
+  const { activeTeam, refreshTasksWorkspace } = useTeam();
+  const { user } = useAuth();
   const [siteFilter, setSiteFilter] = useState(AGENT_RUNS_ALL_SITES_ID);
   const [kindFilter, setKindFilter] = useState(KIND_ALL);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [completingId, setCompletingId] = useState<string | null>(null);
+  const [completeErrorById, setCompleteErrorById] = useState<Record<string, string>>({});
 
   const siteNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -83,6 +90,37 @@ export function TaskManagerPanel() {
     }
     return map;
   }, [sites]);
+
+  const handleMarkComplete = useCallback(
+    async (taskId: string) => {
+      if (!activeTeam?.id || completingId) return;
+      setCompletingId(taskId);
+      setCompleteErrorById((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+      try {
+        const result = await syncWorkspaceTaskComplete({
+          teamId: activeTeam.id,
+          taskId,
+          assigneeUserId: user?.id,
+          siteNameById,
+        });
+        if (!result.ok) {
+          setCompleteErrorById((prev) => ({
+            ...prev,
+            [taskId]: result.error ?? "Could not mark complete.",
+          }));
+          return;
+        }
+        void refreshTasksWorkspace();
+      } finally {
+        setCompletingId(null);
+      }
+    },
+    [activeTeam?.id, completingId, refreshTasksWorkspace, siteNameById, user?.id],
+  );
 
   const siteFilterOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -207,17 +245,23 @@ export function TaskManagerPanel() {
                           }
                         }}
                       >
-                        <Button
-                          size="icon"
-                          icon={ChevronDown}
-                          variant="quiet"
-                          className={cn("agent-runs-card__chevron", expanded && "rotate-180")}
-                          aria-label={expanded ? "Collapse details" : "Expand details"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggle();
-                          }}
-                        />
+                        <span
+                          className={cn(
+                            "agent-runs-card__chevron inline-flex",
+                            expanded && "rotate-180",
+                          )}
+                        >
+                          <Button
+                            size="icon"
+                            icon={ChevronDown}
+                            variant="quiet"
+                            aria-label={expanded ? "Collapse details" : "Expand details"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggle();
+                            }}
+                          />
+                        </span>
                         <div className="agent-runs-card__lead">
                           <div className="agent-runs-card__title">{task.title}</div>
                           <span className="agent-runs-card__hint flex flex-col gap-0.5" aria-live="polite">
@@ -235,6 +279,26 @@ export function TaskManagerPanel() {
                         <span className="agent-runs-card__status-end">
                           <span className={statusClass(task.status)}>{STATUS_LABELS[task.status]}</span>
                         </span>
+                        <Button
+                          size="icon"
+                          icon={Check}
+                          variant="quiet"
+                          pressed={task.status === "done"}
+                          disabled={completingId === task.id || !activeTeam?.id}
+                          aria-label={
+                            task.status === "done"
+                              ? `Sync completed task ${task.title}`
+                              : `Mark complete ${task.title}`
+                          }
+                          title={
+                            completeErrorById[task.id] ??
+                            (task.status === "done" ? "Synced complete" : "Mark complete")
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleMarkComplete(task.id);
+                          }}
+                        />
                         <Button
                           size="icon"
                           icon={X}
@@ -262,6 +326,10 @@ export function TaskManagerPanel() {
                             task={task}
                             siteLabel={siteLabel}
                             onOpenStudio={() => openTask(task.id)}
+                            onMarkComplete={() => void handleMarkComplete(task.id)}
+                            isMarkingComplete={completingId === task.id}
+                            markCompleteError={completeErrorById[task.id]}
+                            markCompleteDisabled={!activeTeam?.id}
                           />
                         </div>
                       </div>

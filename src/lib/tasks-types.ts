@@ -305,7 +305,7 @@ export type TaskExecution = {
 
 export type TaskPayloadKind = "project" | "task" | "note" | "file" | "template" | "section" | "tag";
 
-export type TasksViewMode = "list" | "board" | "calendar" | "files";
+export type TasksViewMode = "list" | "board" | "calendar" | "files" | "summary";
 
 export type TasksNavMode = "my" | "project";
 
