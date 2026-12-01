@@ -10,6 +10,7 @@ import {
   openRouterChatCompletionUrl,
   postOpenRouterAppChat,
 } from "@/lib/openrouter-app-api";
+import { resolveOpenRouterSiteId } from "@/lib/openrouter-app-api-helpers";
 import { getOpenRouterApiKeyForApp } from "@/lib/openrouter-api-key-resolve";
 import {
   clampOpenRouterMaxTokens,
@@ -105,12 +106,13 @@ export async function streamOpenRouterChatCompletionCore({
 
   const acc = { fullContent: "", lastFinishReason: null as string | null };
   let response: Response | undefined;
+  const resolvedSiteId = resolveOpenRouterSiteId(siteId);
   for (let attempt = 1; attempt <= 3; attempt++) {
     response = await fetch(openRouterChatCompletionUrl(), {
       method: 'POST',
       credentials: 'include',
       cache: 'no-store',
-      headers: openRouterAppApiHeaders(resolvedKey),
+      headers: openRouterAppApiHeaders(resolvedKey, siteId),
       body: JSON.stringify({
         model,
         messages,
@@ -119,7 +121,7 @@ export async function streamOpenRouterChatCompletionCore({
         topP,
         reasoning: { effort: "low" },
         stream: true,
-        ...(typeof siteId === "string" && siteId.trim() ? { siteId: siteId.trim() } : {}),
+        ...(resolvedSiteId ? { siteId: resolvedSiteId } : {}),
       }),
       signal,
     });

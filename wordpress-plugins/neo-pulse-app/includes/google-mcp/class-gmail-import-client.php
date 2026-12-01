@@ -1,0 +1,350 @@
+<?php
+/**
+ * Server-side Gmail Gemini meeting-notes scanner + linked Google Doc transcript export.
+ *
+ * @package Neo_Pulse_App
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Neo_Pulse_App_Gmail_Import_Client {
+
+	const GMAIL_LIST_URL    = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+	const GMAIL_MESSAGE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/';
+	const DRIVE_EXPORT_URL  = 'https://www.googleapis.com/drive/v3/files/';
+	const MAX_SCAN          = 15;
+	const MAX_TRANSCRIPT    = 120000;
+	const DEFAULT_QUERY     = 'newer_than:30d (from:notes-noreply@google.com OR subject:"Notes:" OR subject:"Gemini" OR subject:"Meeting notes" OR subject:"Notes by Gemini")';
+
+	/**
+	 * @param array<string,mixed> $body
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function scan( array $body ): array {
+		$access = Neo_Pulse_App_Gmail_Import_Oauth::get_valid_access_token();
+		if ( is_wp_error( $access ) ) {
+			return array(
+				'statusCode' => 401,
+				'body'       => array( 'ok' => false, 'error' => $access->get_error_message() ),
+			);
+		}
+		$max = isset( $body['maxResults'] ) ? (int) $body['maxResults'] : 10;
+		if ( $max < 1 ) {
+			$max = 10;
+		}
+		if ( $max > self::MAX_SCAN ) {
+			$max = self::MAX_SCAN;
+		}
+		$query = isset( $body['query'] ) ? trim( (string) $body['query'] ) : '';
+		if ( $query === '' ) {
+			$query = self::DEFAULT_QUERY;
+		}
+		$url = add_query_arg(
+			array(
+				'q'          => $query,
+				'maxResults' => $max,
+			),
+			self::GMAIL_LIST_URL
+		);
+		$list = self::google_get( $url, (string) $access );
+		if ( is_wp_error( $list ) ) {
+			return array(
+				'statusCode' => 502,
+				'body'       => array( 'ok' => false, 'error' => $list->get_error_message() ),
+			);
+		}
+		$messages = isset( $list['messages'] ) && is_array( $list['messages'] ) ? $list['messages'] : array();
+		$items    = array();
+		foreach ( $messages as $row ) {
+			$id = isset( $row['id'] ) ? trim( (string) $row['id'] ) : '';
+			if ( $id === '' ) {
+				continue;
+			}
+			$meta = self::fetch_message_headers( $id, (string) $access );
+			if ( is_wp_error( $meta ) ) {
+				continue;
+			}
+			$items[] = $meta;
+		}
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'       => true,
+				'query'    => $query,
+				'messages' => $items,
+				'count'    => count( $items ),
+			),
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function read( array $body ): array {
+		$access = Neo_Pulse_App_Gmail_Import_Oauth::get_valid_access_token();
+		if ( is_wp_error( $access ) ) {
+			return array(
+				'statusCode' => 401,
+				'body'       => array( 'ok' => false, 'error' => $access->get_error_message() ),
+			);
+		}
+		$message_id = isset( $body['messageId'] ) ? preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $body['messageId'] ) : '';
+		if ( $message_id === '' ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => array( 'ok' => false, 'error' => 'messageId is required.' ),
+			);
+		}
+		$full = self::google_get( self::GMAIL_MESSAGE_URL . rawurlencode( $message_id ) . '?format=full', (string) $access );
+		if ( is_wp_error( $full ) ) {
+			return array(
+				'statusCode' => 502,
+				'body'       => array( 'ok' => false, 'error' => $full->get_error_message() ),
+			);
+		}
+		$headers = self::headers_map( isset( $full['payload']['headers'] ) && is_array( $full['payload']['headers'] ) ? $full['payload']['headers'] : array() );
+		$subject = isset( $headers['subject'] ) ? (string) $headers['subject'] : '';
+		$from    = isset( $headers['from'] ) ? (string) $headers['from'] : '';
+		$date    = isset( $headers['date'] ) ? (string) $headers['date'] : '';
+		$body_text = self::extract_body_text( isset( $full['payload'] ) && is_array( $full['payload'] ) ? $full['payload'] : array() );
+		$snippet   = isset( $full['snippet'] ) ? (string) $full['snippet'] : '';
+		$doc_ids   = self::extract_google_doc_ids( $body_text . "\n" . $snippet );
+		$transcripts = array();
+		foreach ( $doc_ids as $doc_id ) {
+			$exported = self::export_google_doc( $doc_id, (string) $access );
+			if ( is_wp_error( $exported ) ) {
+				$transcripts[] = array(
+					'docId'   => $doc_id,
+					'ok'      => false,
+					'error'   => $exported->get_error_message(),
+					'content' => '',
+				);
+				continue;
+			}
+			$transcripts[] = array(
+				'docId'   => $doc_id,
+				'ok'      => true,
+				'error'   => '',
+				'content' => $exported,
+			);
+		}
+		$combined = self::build_combined_text( $subject, $from, $date, $body_text, $transcripts );
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'           => true,
+				'messageId'    => $message_id,
+				'subject'      => $subject,
+				'from'         => $from,
+				'date'         => $date,
+				'emailBody'    => $body_text,
+				'docIds'       => $doc_ids,
+				'transcripts'  => $transcripts,
+				'combinedText' => $combined,
+				'charCount'    => strlen( $combined ),
+			),
+		);
+	}
+
+	/**
+	 * @return array{id:string,threadId:string,subject:string,from:string,date:string,snippet:string}|WP_Error
+	 */
+	private static function fetch_message_headers( string $message_id, string $access_token ) {
+		$url  = self::GMAIL_MESSAGE_URL . rawurlencode( $message_id ) . '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date';
+		$data = self::google_get( $url, $access_token );
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		$headers = self::headers_map( isset( $data['payload']['headers'] ) && is_array( $data['payload']['headers'] ) ? $data['payload']['headers'] : array() );
+		return array(
+			'id'       => $message_id,
+			'threadId' => isset( $data['threadId'] ) ? (string) $data['threadId'] : '',
+			'subject'  => isset( $headers['subject'] ) ? (string) $headers['subject'] : '',
+			'from'     => isset( $headers['from'] ) ? (string) $headers['from'] : '',
+			'date'     => isset( $headers['date'] ) ? (string) $headers['date'] : '',
+			'snippet'  => isset( $data['snippet'] ) ? (string) $data['snippet'] : '',
+		);
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $headers
+	 * @return array<string,string>
+	 */
+	private static function headers_map( array $headers ): array {
+		$out = array();
+		foreach ( $headers as $row ) {
+			$name  = isset( $row['name'] ) ? strtolower( trim( (string) $row['name'] ) ) : '';
+			$value = isset( $row['value'] ) ? trim( (string) $row['value'] ) : '';
+			if ( $name === '' ) {
+				continue;
+			}
+			$out[ $name ] = $value;
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,mixed> $payload
+	 */
+	private static function extract_body_text( array $payload ): string {
+		$plain = self::collect_parts( $payload, 'text/plain' );
+		if ( $plain !== '' ) {
+			return $plain;
+		}
+		$html = self::collect_parts( $payload, 'text/html' );
+		if ( $html === '' ) {
+			return '';
+		}
+		$text = wp_strip_all_tags( html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		$text = preg_replace( "/[ \t]+/", ' ', $text );
+		$text = preg_replace( "/\n{3,}/", "\n\n", (string) $text );
+		return trim( (string) $text );
+	}
+
+	/**
+	 * @param array<string,mixed> $payload
+	 */
+	private static function collect_parts( array $payload, string $mime ): string {
+		$chunks = array();
+		self::walk_parts( $payload, $mime, $chunks );
+		return trim( implode( "\n\n", $chunks ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $part
+	 * @param array<int,string>   $chunks
+	 */
+	private static function walk_parts( array $part, string $mime, array &$chunks ): void {
+		$part_mime = isset( $part['mimeType'] ) ? strtolower( trim( (string) $part['mimeType'] ) ) : '';
+		if ( $part_mime === strtolower( $mime ) && ! empty( $part['body']['data'] ) ) {
+			$decoded = self::decode_base64url( (string) $part['body']['data'] );
+			if ( $decoded !== '' ) {
+				$chunks[] = $decoded;
+			}
+		}
+		if ( empty( $part['parts'] ) || ! is_array( $part['parts'] ) ) {
+			return;
+		}
+		foreach ( $part['parts'] as $child ) {
+			if ( is_array( $child ) ) {
+				self::walk_parts( $child, $mime, $chunks );
+			}
+		}
+	}
+
+	private static function decode_base64url( string $data ): string {
+		$normalized = strtr( $data, '-_', '+/' );
+		$pad        = strlen( $normalized ) % 4;
+		if ( $pad > 0 ) {
+			$normalized .= str_repeat( '=', 4 - $pad );
+		}
+		$decoded = base64_decode( $normalized, true );
+		return is_string( $decoded ) ? $decoded : '';
+	}
+
+	/**
+	 * @return array<int,string>
+	 */
+	private static function extract_google_doc_ids( string $text ): array {
+		$ids = array();
+		if ( preg_match_all( '#docs\.google\.com/document/d/([a-zA-Z0-9_-]+)#', $text, $matches ) ) {
+			foreach ( $matches[1] as $id ) {
+				$id = trim( (string) $id );
+				if ( $id !== '' ) {
+					$ids[ $id ] = $id;
+				}
+			}
+		}
+		return array_values( $ids );
+	}
+
+	/**
+	 * @return string|WP_Error
+	 */
+	private static function export_google_doc( string $doc_id, string $access_token ) {
+		$url      = self::DRIVE_EXPORT_URL . rawurlencode( $doc_id ) . '/export?mimeType=' . rawurlencode( 'text/plain' );
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 45,
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $access_token,
+				),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = (string) wp_remote_retrieve_body( $response );
+		if ( $code < 200 || $code >= 300 ) {
+			$json = json_decode( $body, true );
+			$msg  = is_array( $json ) && ! empty( $json['error']['message'] )
+				? (string) $json['error']['message']
+				: 'Could not export Google Doc ' . $doc_id . ' (HTTP ' . $code . ').';
+			return new WP_Error( 'neo_pulse_gmail_import_doc', $msg );
+		}
+		$text = trim( $body );
+		if ( strlen( $text ) > self::MAX_TRANSCRIPT ) {
+			$text = substr( $text, 0, self::MAX_TRANSCRIPT ) . "\n\n[Transcript truncated at " . self::MAX_TRANSCRIPT . " characters.]";
+		}
+		return $text;
+	}
+
+	/**
+	 * @param array<int,array{docId:string,ok:bool,error:string,content:string}> $transcripts
+	 */
+	private static function build_combined_text( string $subject, string $from, string $date, string $email_body, array $transcripts ): string {
+		$parts   = array();
+		$parts[] = 'Meeting notes email';
+		$parts[] = 'Subject: ' . $subject;
+		$parts[] = 'From: ' . $from;
+		$parts[] = 'Date: ' . $date;
+		$parts[] = '';
+		$parts[] = '=== Email body / Gemini notes ===';
+		$parts[] = $email_body;
+		foreach ( $transcripts as $row ) {
+			$parts[] = '';
+			$parts[] = '=== Linked Google Doc ' . $row['docId'] . ' ===';
+			if ( empty( $row['ok'] ) ) {
+				$parts[] = '[Could not export: ' . (string) $row['error'] . ']';
+				continue;
+			}
+			$parts[] = (string) $row['content'];
+		}
+		$combined = trim( implode( "\n", $parts ) );
+		if ( strlen( $combined ) <= self::MAX_TRANSCRIPT + 20000 ) {
+			return $combined;
+		}
+		// Keep email/summary first; truncate only the tail.
+		return substr( $combined, 0, self::MAX_TRANSCRIPT + 20000 ) . "\n\n[Combined packet truncated.]";
+	}
+
+	/**
+	 * @return array<string,mixed>|WP_Error
+	 */
+	private static function google_get( string $url, string $access_token ) {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 30,
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $access_token,
+				),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $data ) ) {
+			$msg = is_array( $data ) && ! empty( $data['error']['message'] )
+				? (string) $data['error']['message']
+				: 'Google API request failed (HTTP ' . $code . ').';
+			return new WP_Error( 'neo_pulse_gmail_import_api', $msg );
+		}
+		return $data;
+	}
+}

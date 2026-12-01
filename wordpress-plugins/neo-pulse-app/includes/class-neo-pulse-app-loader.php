@@ -104,6 +104,7 @@ class Neo_Pulse_App_Loader {
 	private static function includes(): void {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/config/class-secrets-loader.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/config/class-openrouter-attribution.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/config/class-site-openrouter-keys.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-data-paths.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-data-migration.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-github-seo-data.php';
@@ -278,6 +279,8 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-google-drive-settings.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-google-drive-upload.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-google-mcp-route-handlers.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-gmail-import-oauth.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-gmail-import-client.php';
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/overview/class-overview-fetch-meta.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/overview/class-overview-meta-ai.php';
@@ -419,6 +422,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/ollama/class-ollama-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-agent-models.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-models-catalog-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-site-keys-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-chat-completion-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/maps/class-entity-maps-image.php';
 

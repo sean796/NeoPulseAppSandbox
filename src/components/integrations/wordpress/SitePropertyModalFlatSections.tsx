@@ -24,6 +24,7 @@ import {
 import { BenchmarkCategoryTagField } from "./BenchmarkCategoryTagField";
 import { PropertyClientLogoFields } from "./PropertyClientLogoFields";
 import { WpEngineHostingFields } from "./WpEngineHostingFields";
+import { SiteOpenRouterKeyField } from "./SiteOpenRouterKeyField";
 import {
   ProfileAdditionalLocationsEditor,
   ProfileCountrySearchSelect,
@@ -282,6 +283,7 @@ export function SitePropertyModalFlatSections(props: SitePropertySectionsProps) 
           />
         </TaskFormFlatField>
         <WpEngineHostingFields site={serviceAreaSite} onPatchSite={onPatchSite} />
+        <SiteOpenRouterKeyField siteId={patchSiteId || serviceAreaSite?.id || ""} />
       </TaskFormFlatGrid>
       <div className="mt-1 flex flex-wrap items-center gap-2 px-1">
         <ActionButton

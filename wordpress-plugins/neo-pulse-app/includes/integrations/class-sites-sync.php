@@ -37,7 +37,7 @@ class Neo_Pulse_App_Sites_Sync {
 	 * @param array<string,mixed>              $opts  activeSiteId optional.
 	 * @return array{ok:bool,count:int}
 	 */
-	private const SECRET_FIELDS = array( 'appPassword', 'pluginAccessToken', 'slackIncomingWebhookUrl' );
+	private const SECRET_FIELDS = array( 'appPassword', 'pluginAccessToken', 'slackIncomingWebhookUrl', 'openRouterApiKey' );
 
 	/**
 	 * Site credential rows from the server-only sites value.

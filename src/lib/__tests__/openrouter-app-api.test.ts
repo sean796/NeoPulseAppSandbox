@@ -4,6 +4,10 @@ import {
   openRouterPromptText,
   postOpenRouterAppChat,
 } from "@/lib/openrouter-app-api";
+import {
+  openRouterAppApiHeaders,
+  resolveOpenRouterSiteId,
+} from "@/lib/openrouter-app-api-helpers";
 import { beginPromptTrace, endPromptTrace } from "@/lib/openrouter-prompt-trace";
 
 describe("openRouterPromptText", () => {
@@ -55,6 +59,72 @@ describe("buildOpenRouterAppChatRequestBody", () => {
     }) as Record<string, unknown>;
     expect(body.model).toBe("openai/gpt-5");
     expect(body.models).toBeUndefined();
+  });
+
+  it("includes explicit siteId and omits explicit null", () => {
+    const withSite = buildOpenRouterAppChatRequestBody({
+      model: "test/model",
+      messages: [{ role: "user", content: "hello" }],
+      siteId: "wp-1791924906059-1",
+    }) as Record<string, unknown>;
+    expect(withSite.siteId).toBe("wp-1791924906059-1");
+
+    const unscoped = buildOpenRouterAppChatRequestBody({
+      model: "test/model",
+      messages: [{ role: "user", content: "hello" }],
+      siteId: null,
+    }) as Record<string, unknown>;
+    expect(unscoped.siteId).toBeUndefined();
+  });
+});
+
+describe("resolveOpenRouterSiteId", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("uses explicit siteId and treats null as unscoped", () => {
+    expect(resolveOpenRouterSiteId("wp-1")).toBe("wp-1");
+    expect(resolveOpenRouterSiteId(null)).toBeNull();
+  });
+
+  it("does not attach active site on global chat route", () => {
+    vi.stubGlobal("window", {
+      location: { pathname: "/chat" },
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => "wp-active",
+    });
+    expect(resolveOpenRouterSiteId(undefined)).toBeNull();
+  });
+
+  it("attaches active site on non-global routes when siteId is omitted", () => {
+    vi.stubGlobal("window", {
+      location: { pathname: "/overview" },
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => "wp-active",
+    });
+    expect(resolveOpenRouterSiteId(undefined)).toBe("wp-active");
+  });
+});
+
+describe("openRouterAppApiHeaders site scoping", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sets X-Neo-Pulse-Site-Id for explicit siteId", () => {
+    vi.stubGlobal("window", { location: { pathname: "/chat" } });
+    const headers = openRouterAppApiHeaders(undefined, "wp-1791924906059-1");
+    expect(headers.get("X-Neo-Pulse-Site-Id")).toBe("wp-1791924906059-1");
+  });
+
+  it("omits X-Neo-Pulse-Site-Id when siteId is null", () => {
+    vi.stubGlobal("window", { location: { pathname: "/overview" } });
+    vi.stubGlobal("localStorage", { getItem: () => "wp-active" });
+    const headers = openRouterAppApiHeaders(undefined, null);
+    expect(headers.get("X-Neo-Pulse-Site-Id")).toBeNull();
   });
 });
 

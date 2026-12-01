@@ -160,6 +160,7 @@ class Neo_Pulse_App_Cannibalization_Audit_Runner {
 		}
 		@set_time_limit( 900 );
 
+		Neo_Pulse_App_Openrouter_Attribution::push_site( $site );
 		try {
 			if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
 				return array( 'ok' => true, 'runId' => $run_id, 'cancelled' => true );
@@ -259,6 +260,7 @@ class Neo_Pulse_App_Cannibalization_Audit_Runner {
 				'email'         => $email,
 			);
 		} finally {
+			Neo_Pulse_App_Openrouter_Attribution::pop_site();
 			delete_transient( $lock );
 		}
 	}

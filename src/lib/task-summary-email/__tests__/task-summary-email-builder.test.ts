@@ -61,7 +61,9 @@ function sampleDraft(): TaskSummaryEmailDraft {
   const draft = emptyTaskSummaryDraft("2026-04-22", "2026-04-28", "Apr 22, 2026 – Apr 28, 2026");
   draft.subject = "Neo Digital Weekly · test";
   draft.executiveHeadline = "Steady week across Blind Spot";
-  draft.executiveSummary = "Completed content work and kept reporting in hand.";
+  draft.executiveSummary = [
+    makeListItem("Blind Spot completed content work and kept reporting in hand.", "e1"),
+  ];
   draft.rollupLine = "3 completed · 2 in hand";
   draft.lookingAtNext = [makeListItem("Finish Blind Spot FAQ rewrite", "n1")];
   draft.waitingOnYou = [makeListItem("Approve Custom Shades of London draft", "w1")];
@@ -105,12 +107,19 @@ describe("task summary email builder", () => {
     expect(html).toContain("#0a0a0a");
     expect(html).toContain("#141416");
     expect(html).toContain("Blind Spot");
-    expect(html).toContain("#22c55e");
     expect(html).toContain("In hand");
     expect(html).toContain("Done this week");
+    expect(html).toContain("FAQ rewrite");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Neo Digital Changelog");
     expect(html).toContain("Pulse Tasks Gallery ships");
+    expect(html).toContain("color:#84bd00;line-height:1.55;\">•</td>");
+    expect(html).not.toContain("Content and local pages");
+    expect(html).not.toContain("Keep FAQ live this week.");
+    expect(html).not.toContain("2 posts optimized");
+    expect(html).not.toContain("UPDATE");
+    expect(html).toContain("color-scheme:dark");
+    expect(html).toContain("scrollbar-color: hsl(78 100% 37% / 0.85) hsl(0 0% 8% / 0.95)");
     expect(html).not.toContain("—");
   });
 
@@ -136,9 +145,23 @@ describe("task summary email builder", () => {
     const parts = buildTaskSummaryEmailParts(sampleDraft());
     expect(parts.subject).toBe("Neo Digital Weekly · test");
     expect(parts.text).toContain("EXECUTIVE SUMMARY");
+    expect(parts.text).toContain("- Blind Spot completed content work");
     expect(parts.text).toContain("Blind Spot · Improving");
     expect(parts.text).toContain("NEO DIGITAL CHANGELOG");
     expect(buildTaskSummaryEmailText(sampleDraft())).toContain("Done this week:");
+  });
+
+  it("renders executive summary as divider bullets not a paragraph", () => {
+    const draft = sampleDraft();
+    draft.executiveSummary = [
+      makeListItem("Blind Spot completed content work and kept reporting in hand.", "e1"),
+      makeListItem("Neo Pulse shipped the white-label report hub for partner AISEO reporting.", "e2"),
+    ];
+    const html = buildTaskSummaryEmailHtml(draft);
+    expect(html).toContain("border-bottom:1px solid #27272a");
+    expect(html).toContain("Blind Spot completed content work");
+    expect(html).toContain("white-label report hub");
+    expect(html).not.toMatch(/Executive summary[\s\S]*<p[\s>]/i);
   });
 });
 
@@ -253,5 +276,31 @@ describe("task summary email sources", () => {
     const draft = buildBaselineTaskSummaryDraft({ packet });
     expect(draft.rollupLine).toBe("1 completed · 2 in hand");
     expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Optimized Blog Posts For BM");
+  });
+
+  it("includes task description context on site cards and renders bold lead-in", () => {
+    const packet = buildTaskSummaryPacketFromSelection({
+      selectedTasks: [
+        {
+          id: "manager-127",
+          source: "manager",
+          title: "Blog optimization",
+          description: "Reworked and optimized the client's blog posts using the new Pulse optimization flow.",
+          status: "done",
+          siteId: "wp-1791924906059-1",
+          siteName: "Blind Magic",
+          completedAt: "2026-12-01",
+          dueDate: "2026-12-01",
+        },
+      ],
+      rangeStartIso: "2026-11-25",
+      rangeEndIso: "2026-12-01",
+    });
+    const draft = buildBaselineTaskSummaryDraft({ packet });
+    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe(
+      "Blog optimization: Reworked and optimized the client's blog posts using the new Pulse optimization flow.",
+    );
+    const html = buildTaskSummaryEmailHtml(draft);
+    expect(html).toContain(">Blog optimization:</strong> Reworked and optimized");
   });
 });

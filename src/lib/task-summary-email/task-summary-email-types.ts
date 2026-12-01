@@ -84,7 +84,8 @@ export type TaskSummaryEmailDraft = {
   rangeStartIso: string;
   rangeEndIso: string;
   executiveHeadline: string;
-  executiveSummary: string;
+  /** One bullet per completed site / SEO outcome. */
+  executiveSummary: TaskSummaryListItem[];
   rollupLine: string;
   lookingAtNext: TaskSummaryListItem[];
   waitingOnYou: TaskSummaryListItem[];
@@ -92,6 +93,8 @@ export type TaskSummaryEmailDraft = {
   acrossAllAccounts: TaskSummaryListItem[];
   changelogEntries: TaskSummaryChangelogEntry[];
   footerText: string;
+  /** When set, send/preview use this full HTML instead of rebuilding from sections. */
+  htmlOverride: string;
   sectionOrder: TaskSummarySectionId[];
   sectionEnabled: Record<TaskSummarySectionId, boolean>;
   delivery: TaskSummaryDeliveryDefaults;
@@ -144,7 +147,7 @@ export function emptyTaskSummaryDraft(
     rangeStartIso,
     rangeEndIso,
     executiveHeadline: "",
-    executiveSummary: "",
+    executiveSummary: [],
     rollupLine: "",
     lookingAtNext: [],
     waitingOnYou: [],
@@ -152,6 +155,7 @@ export function emptyTaskSummaryDraft(
     acrossAllAccounts: [],
     changelogEntries: [],
     footerText: "Sent from Neo Pulse · Manager → Tasks",
+    htmlOverride: "",
     sectionOrder: [...TASK_SUMMARY_SECTION_ORDER],
     sectionEnabled: {
       executive: true,
@@ -193,8 +197,35 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "changelog", ...sectionOrder.slice(footerIdx)];
     else sectionOrder = [...sectionOrder, "changelog"];
   }
+  const subjectRaw = (draft.subject ?? "").trim();
+  const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Neo Digital Weekly";
+  const subject = subjectHead.split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || "Neo Digital Weekly";
+  const rawSummary = (draft as { executiveSummary?: unknown }).executiveSummary;
+  let executiveSummary: TaskSummaryListItem[] = [];
+  if (Array.isArray(rawSummary)) {
+    executiveSummary = rawSummary
+      .map((row, index) => {
+        if (typeof row === "string") return makeListItem(row, `exec-mig-${index}`);
+        if (row && typeof row === "object" && "text" in row) {
+          const item = row as Partial<TaskSummaryListItem>;
+          return {
+            id: String(item.id ?? `exec-mig-${index}`),
+            text: String(item.text ?? "").trim(),
+            enabled: item.enabled !== false,
+          };
+        }
+        return null;
+      })
+      .filter((row): row is TaskSummaryListItem => Boolean(row && row.text));
+  } else if (typeof rawSummary === "string" && rawSummary.trim()) {
+    executiveSummary = [makeListItem(rawSummary.trim(), "exec-mig-0")];
+  }
   return {
     ...draft,
+    subject,
+    reportHeading: "Neo Digital Weekly",
+    executiveSummary,
+    htmlOverride: typeof draft.htmlOverride === "string" ? draft.htmlOverride : "",
     changelogEntries: Array.isArray(draft.changelogEntries) ? draft.changelogEntries : [],
     sectionOrder,
     sectionEnabled,

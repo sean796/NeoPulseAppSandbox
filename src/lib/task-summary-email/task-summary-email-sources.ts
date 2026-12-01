@@ -257,6 +257,14 @@ export function buildTaskSummaryPacketFromSelection(args: {
   });
 }
 
+function formatTaskLine(task: TaskSummarySourceTask): string {
+  const title = task.title.trim();
+  const context = (task.description || task.stepSummary || "").replace(/\s+/g, " ").trim();
+  if (!context || context.toLowerCase() === title.toLowerCase()) return title;
+  const lead = title.endsWith(":") ? title : `${title}:`;
+  return `${lead} ${context}`;
+}
+
 function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSummarySiteCard {
   return {
     id: `site-${group.siteId || "none"}`,
@@ -269,10 +277,10 @@ function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSum
     metricLines: [],
     callout: "",
     inHand: group.activeInHand.map((task) =>
-      makeListItem(task.title, `inhand-${task.id}`),
+      makeListItem(formatTaskLine(task), `inhand-${task.id}`),
     ),
     doneThisWeek: group.completedInPeriod.map((task) =>
-      makeListItem(task.title, `done-${task.id}`),
+      makeListItem(formatTaskLine(task), `done-${task.id}`),
     ),
   };
 }
@@ -290,7 +298,7 @@ export function buildBaselineTaskSummaryDraft(args: {
     args.delivery,
   );
 
-  draft.subject = `Neo Digital Weekly · ${packet.dateRangeLabel}`;
+  draft.subject = "Neo Digital Weekly";
   draft.reportHeading = "Neo Digital Weekly";
   draft.rollupLine = `${packet.completedInPeriod.length} completed · ${packet.activeInHand.length} in hand`;
   draft.executiveHeadline =
@@ -299,8 +307,15 @@ export function buildBaselineTaskSummaryDraft(args: {
       : "No tasks in this date range yet";
   draft.executiveSummary =
     packet.completedInPeriod.length + packet.activeInHand.length > 0
-      ? `Completed ${packet.completedInPeriod.length} and holding ${packet.activeInHand.length} across ${packet.bySite.length} site${packet.bySite.length === 1 ? "" : "s"}.`
-      : "Add completed or in-progress work, then auto-generate.";
+      ? packet.bySite
+          .filter((site) => site.completedInPeriod.length > 0)
+          .map((site) =>
+            makeListItem(
+              `${site.siteName}: ${site.completedInPeriod.length} completed.`,
+              `exec-base-${site.siteId}`,
+            ),
+          )
+      : [makeListItem("Add completed or in-progress work, then auto-generate.", "exec-empty")];
 
   draft.lookingAtNext = packet.activeInHand
     .slice(0, 8)
@@ -309,10 +324,10 @@ export function buildBaselineTaskSummaryDraft(args: {
   draft.siteCards = packet.bySite.map(cardFromSite);
   draft.acrossAllAccounts = [
     ...packet.crossAccount.activeInHand.map((task) =>
-      makeListItem(`In hand: ${task.title}`, `x-in-${task.id}`),
+      makeListItem(`In hand: ${formatTaskLine(task)}`, `x-in-${task.id}`),
     ),
     ...packet.crossAccount.completedInPeriod.map((task) =>
-      makeListItem(`Done: ${task.title}`, `x-done-${task.id}`),
+      makeListItem(`Done: ${formatTaskLine(task)}`, `x-done-${task.id}`),
     ),
   ];
 

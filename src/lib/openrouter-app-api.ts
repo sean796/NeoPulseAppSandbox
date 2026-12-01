@@ -45,7 +45,7 @@ export async function getOpenRouterModelsCatalog(apiKey?: string): Promise<{
     method: "GET",
     credentials: "include",
     cache: "no-store",
-    headers: openRouterAppApiHeaders(apiKey),
+    headers: openRouterAppApiHeaders(apiKey, null),
   });
 
   const data = (await response.json()) as {
@@ -124,7 +124,7 @@ export async function postOpenRouterAppChat(args: {
       credentials: "include",
       cache: "no-store",
       signal: args.signal,
-      headers: openRouterAppApiHeaders(),
+      headers: openRouterAppApiHeaders(undefined, args.siteId),
       body: payloadStr,
     });
         // Rate-limit Retry-After or backoff
@@ -300,7 +300,7 @@ export async function streamOpenRouterAppChat(args: {
     credentials: "include",
     cache: "no-store",
     signal: args.signal,
-    headers: openRouterAppApiHeaders(),
+    headers: openRouterAppApiHeaders(undefined, args.siteId),
     body: JSON.stringify(requestBody),
   });
   log("response headers", { status: response.status, contentType: response.headers.get("content-type"), ms: Date.now() - startedAt });
@@ -409,6 +409,7 @@ export async function postOpenRouterAppChatFetch(init: RequestInit): Promise<Ope
     toolChoice?: unknown;
     webSearchOptions?: Record<string, unknown>;
     web_search_options?: Record<string, unknown>;
+    siteId?: string | null;
   };
   try {
     const result = await postOpenRouterAppChat({
@@ -425,6 +426,7 @@ export async function postOpenRouterAppChatFetch(init: RequestInit): Promise<Ope
       tools: parsed.tools,
       toolChoice: parsed.toolChoice ?? parsed.tool_choice,
       webSearchOptions: parsed.webSearchOptions ?? parsed.web_search_options,
+      siteId: Object.prototype.hasOwnProperty.call(parsed, "siteId") ? parsed.siteId : undefined,
       signal: init.signal ?? undefined,
     });
     const raw =

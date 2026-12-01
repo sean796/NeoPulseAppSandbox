@@ -205,7 +205,20 @@ class Neo_Pulse_App_Api_Dispatcher {
 		}
 
 		$body = self::read_json_body();
+		Neo_Pulse_App_Openrouter_Attribution::push_site(
+			Neo_Pulse_App_Openrouter_Attribution::resolve_site_from_request( $body )
+		);
+		try {
+			self::dispatch_routed( $route, $method, $body );
+		} finally {
+			Neo_Pulse_App_Openrouter_Attribution::pop_site();
+		}
+	}
 
+	/**
+	 * @param array<string,mixed> $body
+	 */
+	private static function dispatch_routed( string $route, string $method, array $body ): void {
 		if ( preg_match( '#^wordpress/(bulk-update-overview-seo|get-site-inventory-bulk|get-site-post-inventory)#', $route ) ) {
 			@set_time_limit( 300 );
 		}
@@ -247,6 +260,11 @@ class Neo_Pulse_App_Api_Dispatcher {
 
 		if ( 0 === strpos( $route, 'google-mcp/' ) ) {
 			Neo_Pulse_App_Google_Mcp_Route_Handlers::dispatch_http( substr( $route, 11 ), $method, $body );
+			return;
+		}
+
+		if ( 0 === strpos( $route, 'tasks/meeting-import/' ) ) {
+			Neo_Pulse_App_Gmail_Import_Oauth::dispatch_http( substr( $route, strlen( 'tasks/meeting-import/' ) ), $method, $body );
 			return;
 		}
 

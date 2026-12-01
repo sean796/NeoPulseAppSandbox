@@ -19,6 +19,7 @@ import {
   TasksGalleryDialog,
   type TasksGallerySubmitPayload,
 } from "@/components/manager/tasks/TasksGalleryDialog";
+import { TasksImportMeetingDialog } from "@/components/manager/tasks/TasksImportMeetingDialog";
 import { AddSectionDialog } from "@/components/manager/tasks/AddSectionDialog";
 import {
   CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS,
@@ -35,9 +36,12 @@ import { cn } from "@/lib/utils";
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   const [galleryDialogOpen, setGalleryDialogOpen] = React.useState(false);
+  const [importDialogOpen, setImportDialogOpen] = React.useState(false);
   const [taskPrefill, setTaskPrefill] = React.useState<Partial<TaskFormPayload> | null>(null);
+  const [summaryToolbar, setSummaryToolbar] = React.useState<React.ReactNode>(null);
   const galleryRemainderRef = React.useRef<Partial<TaskFormPayload>[]>([]);
   const reopenGalleryTaskRef = React.useRef(false);
+  const didRefreshOnMountRef = React.useRef(false);
 
   const {
     activeTeam,
@@ -125,6 +129,13 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     canExecuteTask,
     displayTasks,
   } = useTasksShellViewModel();
+
+  React.useEffect(() => {
+    if (didRefreshOnMountRef.current) return;
+    if (!activeTeam?.id) return;
+    didRefreshOnMountRef.current = true;
+    void refreshTasksWorkspace();
+  }, [activeTeam?.id, refreshTasksWorkspace]);
 
   const {
     patchTaskInView,
@@ -288,7 +299,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
 
   const mainView = (() => {
     if (viewMode === "summary") {
-      return <TaskSummaryEmailStudio />;
+      return <TaskSummaryEmailStudio onToolbarChange={setSummaryToolbar} />;
     }
     if (viewMode === "board") {
       return (
@@ -333,7 +344,10 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     >
       <TasksContextHeader
         viewMode={viewMode}
-        onViewModeChange={setViewMode}
+        onViewModeChange={(next) => {
+          setSelectedTaskId(null);
+          setViewMode(next);
+        }}
         onAddSection={() => {
           setEditingSection(null);
           setSectionDialogOpen(true);
@@ -341,6 +355,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         showAddSection={
           navMode === "project" && viewMode === "list" && !sectionDialogOpen && !creatingSection
         }
+        rightActions={viewMode === "summary" ? summaryToolbar : undefined}
       />
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-black">
         {showTasksDock ? (
@@ -399,6 +414,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
               setTaskDialogOpen(true);
             }}
             onOpenGalleryClick={() => setGalleryDialogOpen(true)}
+            onOpenImportClick={() => setImportDialogOpen(true)}
             onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
             onSelectTask={setSelectedTaskId}
             onToggleChecked={toggleCheckedTask}
@@ -510,6 +526,25 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
           setTaskPrefill(first);
           setGalleryDialogOpen(false);
           setTaskDialogOpen(true);
+          return true;
+        }}
+      />
+      <TasksImportMeetingDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        sites={siteOptions}
+        members={members}
+        existingOpenTaskTitles={tasks
+          .filter((task) => task.status !== "done")
+          .map((task) => task.title.trim())
+          .filter(Boolean)}
+        defaultAssigneeId={userId > 0 ? userId : null}
+        onCreateTasks={async (payloads) => {
+          for (const payload of payloads) {
+            const ok = await handleCreateTask(payload);
+            if (!ok) return false;
+          }
+          await refreshTasksWorkspace();
           return true;
         }}
       />

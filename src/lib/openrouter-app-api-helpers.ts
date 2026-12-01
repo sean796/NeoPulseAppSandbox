@@ -8,6 +8,54 @@ import type {
   OpenRouterAppResponseFormat,
 } from "./openrouter-app-api-types";
 
+/** Matches ACTIVE_WP_SITE_STORAGE_KEY in active-wordpress-site-context. */
+const ACTIVE_WP_SITE_STORAGE_KEY = "neo-pulse-active-wp-site-id";
+
+/** Routes that must stay on the workspace OpenRouter key (no active-site attribution). */
+const OPENROUTER_GLOBAL_PATH_PREFIXES = [
+  "/careers",
+  "/changelog",
+  "/chat",
+  "/vertical-benchmarks",
+  "/settings",
+] as const;
+
+function isOpenRouterGlobalPath(pathname: string): boolean {
+  return OPENROUTER_GLOBAL_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function readActiveWpSiteId(): string {
+  if (typeof window === "undefined" || typeof localStorage === "undefined") {
+    return "";
+  }
+  try {
+    return (localStorage.getItem(ACTIVE_WP_SITE_STORAGE_KEY) ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Resolve site id for OpenRouter attribution.
+ * - explicit string: use it
+ * - explicit null: unscoped (workspace key)
+ * - undefined: active site on non-global routes; otherwise unscoped
+ */
+export function resolveOpenRouterSiteId(siteId?: string | null): string | null {
+  if (siteId === null) return null;
+  if (typeof siteId === "string") {
+    const trimmed = siteId.trim();
+    return trimmed !== "" ? trimmed : null;
+  }
+  if (typeof window === "undefined") return null;
+  const pathname = window.location?.pathname ?? "";
+  if (isOpenRouterGlobalPath(pathname)) return null;
+  const active = readActiveWpSiteId();
+  return active !== "" ? active : null;
+}
+
 export function openRouterChatCompletionUrl(): string {
   return backendApiUrl("/openrouter/chat-completion");
 }
@@ -88,7 +136,10 @@ export function openRouterAssistantTextFromMessage(message: unknown): string {
   return "";
 }
 
-export function openRouterAppApiHeaders(_apiKey?: string): Headers {
+export function openRouterAppApiHeaders(
+  _apiKey?: string,
+  siteId?: string | null,
+): Headers {
   // Wave 0: no key leaves the browser. Session Bearer only; the server
   // resolves its own OpenRouter key. The apiKey argument is accepted and
   // ignored so existing callers keep compiling.
@@ -97,6 +148,10 @@ export function openRouterAppApiHeaders(_apiKey?: string): Headers {
   const token = getSessionToken();
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
+  }
+  const resolvedSiteId = resolveOpenRouterSiteId(siteId);
+  if (resolvedSiteId) {
+    headers.set("X-Neo-Pulse-Site-Id", resolvedSiteId);
   }
   return headers;
 }
@@ -154,7 +209,7 @@ export function buildOpenRouterAppChatRequestBody(args: {
 
   // One model per call. No silent fallback: if the requested model fails,
   // the call fails visibly and the prompt trace shows what was requested.
-  const siteId = typeof args.siteId === "string" ? args.siteId.trim() : "";
+  const siteId = resolveOpenRouterSiteId(args.siteId);
   const base: Record<string, unknown> = {
     model: effectiveModel,
     temperature: args.temperature,

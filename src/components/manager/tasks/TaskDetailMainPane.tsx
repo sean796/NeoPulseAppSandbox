@@ -20,18 +20,10 @@ import {
 } from "@/lib/task-trigger-types";
 import { taskHasPulseAssignee } from "@/lib/tasks-filter";
 import { Button, Field, TextareaField } from "@/ui";
-import {
-  AUTOMATION_CALENDAR_TABS,
-  AUTOMATION_TRIGGER_TABS,
-  REGULAR_TABS,
-  type AutomationTab,
-  type DetailTab,
-  type RegularTab,
-  type TaskDetailMainPaneProps,
-} from "@/components/manager/tasks/task-detail-pane-types";
-import { TaskDetailTabBar } from "@/components/manager/tasks/TaskDetailTabBar";
+import type { TaskDetailMainPaneProps } from "@/components/manager/tasks/task-detail-pane-types";
 import { TaskDetailAutomationSchedulePanel } from "@/components/manager/tasks/TaskDetailAutomationSchedulePanel";
 import { TaskDetailActivityPanel } from "@/components/manager/tasks/TaskDetailActivityPanel";
+import { NeoPulseSplashMark } from "@/components/overview/studio/NeoPulseSplashMark";
 
 export function TaskDetailMainPane({
   task,
@@ -64,7 +56,6 @@ export function TaskDetailMainPane({
   const [localTitle, setLocalTitle] = useState("");
   const [localKeyword, setLocalKeyword] = useState("");
   const [localDescription, setLocalDescription] = useState("");
-  const [activeTab, setActiveTab] = useState<DetailTab>("details");
 
   const taskId = task?.id;
   const taskTitle = task?.title;
@@ -75,7 +66,6 @@ export function TaskDetailMainPane({
     setLocalTitle(taskTitle ?? "");
     setLocalKeyword(taskKeyword ?? "");
     setLocalDescription(taskDescription ?? "");
-    setActiveTab("details");
   }, [taskId, taskTitle, taskKeyword, taskDescription]);
 
   const flushFields = useCallback(() => {
@@ -89,8 +79,12 @@ export function TaskDetailMainPane({
 
   if (!task) {
     return (
-      <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-black px-6">
-        <p className="text-base text-muted-foreground">{emptyMessage}</p>
+      <div
+        className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-black select-none"
+        role="status"
+        aria-label={emptyMessage || "Tasks studio"}
+      >
+        <NeoPulseSplashMark size="splash" />
       </div>
     );
   }
@@ -111,11 +105,6 @@ export function TaskDetailMainPane({
     task,
     project: automationProject,
   });
-  const tabs = isAutomationContext
-    ? usesTriggerUi
-      ? AUTOMATION_TRIGGER_TABS
-      : AUTOMATION_CALENDAR_TABS
-    : REGULAR_TABS;
 
   const detailsPanel = (
     <div className="flex flex-col gap-2">
@@ -299,33 +288,6 @@ export function TaskDetailMainPane({
     />
   );
 
-  const tabPanel = (() => {
-    if (isAutomationContext) {
-      switch (activeTab as AutomationTab) {
-        case "trigger":
-          return triggerPanel;
-        case "schedule":
-          return automationSchedulePanel;
-        case "agent":
-          return agentPanel;
-        case "activity":
-          return activityPanel;
-        default:
-          return detailsPanel;
-      }
-    }
-    switch (activeTab as RegularTab) {
-      case "schedule":
-        return schedulePanel;
-      case "people":
-        return peoplePanel;
-      case "activity":
-        return activityPanel;
-      default:
-        return detailsPanel;
-    }
-  })();
-
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/10 bg-black px-3">
@@ -348,12 +310,22 @@ export function TaskDetailMainPane({
         </p>
       ) : null}
 
-      <div className="shrink-0 px-3">
-        <TaskDetailTabBar tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
-      </div>
-
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
-        <div className="mx-auto w-full max-w-3xl">{tabPanel}</div>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+          {detailsPanel}
+          {isAutomationContext ? (
+            <>
+              {usesTriggerUi ? triggerPanel : automationSchedulePanel}
+              {agentPanel}
+            </>
+          ) : (
+            <>
+              {schedulePanel}
+              {peoplePanel}
+            </>
+          )}
+          {activityPanel}
+        </div>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black px-3 py-3">

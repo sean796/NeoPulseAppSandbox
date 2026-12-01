@@ -37,8 +37,8 @@ function enabledItems(items: TaskSummaryListItem[]): TaskSummaryListItem[] {
 
 function formatLeadInHtml(raw: string): string {
   const text = raw.trim();
-  const colonIdx = text.indexOf(":");
-  if (colonIdx > 0 && colonIdx <= 48 && colonIdx < text.length - 1) {
+  const colonIdx = text.indexOf(": ");
+  if (colonIdx > 0 && colonIdx <= 100 && colonIdx < text.length - 2) {
     const lead = text.slice(0, colonIdx + 1);
     const rest = text.slice(colonIdx + 1);
     return `<strong style="color:${TASK_SUMMARY_TEXT};font-weight:700;">${escapeHtml(lead)}</strong>${escapeHtml(rest)}`;
@@ -46,26 +46,40 @@ function formatLeadInHtml(raw: string): string {
   return escapeHtml(text);
 }
 
-function bulletListHtml(items: TaskSummaryListItem[], boldLeadIn = false): string {
+const DIVIDER = `border-bottom:1px solid #27272a;`;
+
+/** Stacked bullets with hairline dividers (Gmail-safe tables). */
+function dividerListHtml(
+  items: TaskSummaryListItem[],
+  opts?: { boldLeadIn?: boolean; numbered?: boolean },
+): string {
   const rows = enabledItems(items);
   if (rows.length === 0) return "";
-  return `<ul style="margin:0;padding:0 0 0 18px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${rows
-    .map(
-      (item) =>
-        `<li style="margin:0 0 8px 0;">${boldLeadIn ? formatLeadInHtml(item.text) : escapeHtml(item.text.trim())}</li>`,
-    )
-    .join("")}</ul>`;
+  const boldLeadIn = opts?.boldLeadIn === true;
+  const numbered = opts?.numbered === true;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0;border-collapse:collapse;">${rows
+    .map((item, index) => {
+      const isLast = index === rows.length - 1;
+      const body = boldLeadIn
+        ? formatLeadInHtml(item.text)
+        : escapeHtml(item.text.trim());
+      const marker = numbered
+        ? `<td style="width:28px;vertical-align:top;padding:12px 8px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">${index + 1}.</td>`
+        : `<td style="width:16px;vertical-align:top;padding:12px 8px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">•</td>`;
+      return `<tr>
+  ${marker}
+  <td style="vertical-align:top;padding:12px 0;${isLast ? "" : DIVIDER}font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;">${body}</td>
+</tr>`;
+    })
+    .join("")}</table>`;
+}
+
+function bulletListHtml(items: TaskSummaryListItem[], boldLeadIn = false): string {
+  return dividerListHtml(items, { boldLeadIn });
 }
 
 function numberedListHtml(items: TaskSummaryListItem[]): string {
-  const rows = enabledItems(items);
-  if (rows.length === 0) return "";
-  return `<ol style="margin:0;padding:0 0 0 20px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${rows
-    .map(
-      (item) =>
-        `<li style="margin:0 0 8px 0;">${escapeHtml(item.text.trim())}</li>`,
-    )
-    .join("")}</ol>`;
+  return dividerListHtml(items, { numbered: true });
 }
 
 function bulletListText(items: TaskSummaryListItem[], indent = "  "): string {
@@ -89,13 +103,13 @@ function sectionHeading(label: string, color = TASK_SUMMARY_MUTED): string {
 
 function renderExecutive(draft: TaskSummaryEmailDraft): string {
   const headline = draft.executiveHeadline.trim();
-  const body = draft.executiveSummary.trim();
+  const bullets = bulletListHtml(draft.executiveSummary);
   const rollup = draft.rollupLine.trim();
-  if (!headline && !body && !rollup) return "";
+  if (!headline && !bullets && !rollup) return "";
   return cardShell(
     `${sectionHeading("Executive summary")}
 ${headline ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 10px 0;line-height:1.3;">${escapeHtml(headline)}</div>` : ""}
-${body ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;margin:0 0 10px 0;">${escapeHtml(body)}</div>` : ""}
+${bullets ? `<div style="margin:0 0 10px 0;">${bullets}</div>` : ""}
 ${rollup ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_MUTED};line-height:1.45;margin:0;">${escapeHtml(rollup)}</div>` : ""}`,
   );
 }
@@ -117,52 +131,16 @@ function renderListSection(
 
 function renderSiteCard(card: TaskSummarySiteCard): string {
   if (!card.enabled) return "";
-  const tone = toneMeta(card.tone);
-  const metrics = card.metricLines
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map(
-      (line) =>
-        `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_TEXT};margin:0 0 4px 0;">${escapeHtml(line)}</div>`,
-    )
-    .join("");
-  const callout = card.callout.trim();
-  const inHand = bulletListHtml(card.inHand);
-  const done = bulletListHtml(card.doneThisWeek);
-  const status = card.statusLabel.trim() || tone.label;
-  const subtitle = card.subtitle.trim();
-
-  const columns: string[] = [];
-  if (inHand) {
-    columns.push(
-      `<td width="50%" valign="top" style="padding:0 8px 0 0;">${sectionHeading("In hand")}${inHand}</td>`,
-    );
-  }
-  if (done) {
-    columns.push(
-      `<td width="50%" valign="top" style="padding:0 0 0 8px;">${sectionHeading("Done this week")}${done}</td>`,
-    );
-  }
+  const inHand = dividerListHtml(card.inHand, { boldLeadIn: true });
+  const done = dividerListHtml(card.doneThisWeek, { boldLeadIn: true });
+  const blocks: string[] = [];
+  if (inHand) blocks.push(`${sectionHeading("In hand")}${inHand}`);
+  if (done) blocks.push(`${sectionHeading("Done this week")}${done}`);
+  if (blocks.length === 0) return "";
 
   return cardShell(
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-  <tr>
-    <td style="padding:0 0 6px 0;">
-      <span style="display:inline-block;width:12px;height:12px;border-radius:999px;background:${tone.dot};margin-right:8px;vertical-align:middle;"></span>
-      <span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:${TASK_SUMMARY_TEXT};vertical-align:middle;">${escapeHtml(card.siteName)}</span>
-      <span style="display:inline-block;margin-left:10px;color:${tone.dot};font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;vertical-align:middle;">${escapeHtml(status)}</span>
-    </td>
-  </tr>
-</table>
-${subtitle ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_MUTED};margin:0 0 10px 0;">${escapeHtml(subtitle)}</div>` : ""}
-${metrics}
-${callout ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_TEXT};background:#0a0a0a;padding:10px 12px;margin:10px 0 0 0;border-radius:4px;">${escapeHtml(callout)}</div>` : ""}
-${
-  columns.length > 0
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0 0;"><tr>${columns.join("")}</tr></table>`
-    : ""
-}`,
-    tone.border,
+    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 12px 0;line-height:1.25;">${escapeHtml(card.siteName)}</div>
+${blocks.join(`<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>`)}`,
   );
 }
 
@@ -272,21 +250,46 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
     if (section === "footer") parts.push(renderFooter(draft));
   }
 
-  const heading = draft.reportHeading.trim() || "Neo Digital Weekly";
-  const range = draft.dateRangeLabel.trim();
-
   return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<html style="color-scheme:dark;">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<style>
+  html, body {
+    color-scheme: dark;
+    background: ${TASK_SUMMARY_SHELL_BG};
+    scrollbar-width: auto;
+    scrollbar-color: hsl(78 100% 37% / 0.85) hsl(0 0% 8% / 0.95);
+  }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { width: 18px; height: 18px; }
+  html::-webkit-scrollbar-track, body::-webkit-scrollbar-track {
+    background: hsl(0 0% 8% / 0.95);
+    border-radius: 10px;
+    border: 1px solid hsl(0 0% 22% / 0.6);
+  }
+  html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+    background-color: hsl(78 100% 37% / 0.75);
+    border-radius: 10px;
+    border: 3px solid hsl(0 0% 8% / 0.95);
+  }
+  html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(78 100% 37% / 0.95);
+  }
+  html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner {
+    background: hsl(0 0% 8% / 0.95);
+  }
+</style>
+</head>
 <body style="margin:0;padding:0;background:${TASK_SUMMARY_SHELL_BG};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${TASK_SUMMARY_SHELL_BG};">
     <tr>
-      <td align="center" style="padding:24px 12px;">
+      <td align="center" style="padding:16px 12px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;margin:0 auto;">
           <tr>
-            <td style="padding:0 0 18px 0;text-align:left;">
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:700;color:${TASK_SUMMARY_TEXT};line-height:1.2;">${escapeHtml(heading)}</div>
-              ${range ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_MUTED};margin-top:6px;">${escapeHtml(range)}</div>` : ""}
+            <td style="padding:0 0 12px 0;text-align:left;">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:${TASK_SUMMARY_TEXT};line-height:1.2;">Neo Digital Weekly</div>
             </td>
           </tr>
           <tr>
@@ -302,17 +305,16 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
 
 export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string {
   const lines: string[] = [];
-  const heading = draft.reportHeading.trim() || "Neo Digital Weekly";
-  lines.push(heading);
-  if (draft.dateRangeLabel.trim()) lines.push(draft.dateRangeLabel.trim());
+  lines.push("Neo Digital Weekly");
   lines.push("");
 
   for (const section of orderedEnabledSections(draft)) {
     if (section === "executive") {
-      if (draft.executiveHeadline.trim() || draft.executiveSummary.trim() || draft.rollupLine.trim()) {
+      const execBullets = bulletListText(draft.executiveSummary);
+      if (draft.executiveHeadline.trim() || execBullets || draft.rollupLine.trim()) {
         lines.push("EXECUTIVE SUMMARY");
         if (draft.executiveHeadline.trim()) lines.push(draft.executiveHeadline.trim());
-        if (draft.executiveSummary.trim()) lines.push(draft.executiveSummary.trim());
+        if (execBullets) lines.push(execBullets);
         if (draft.rollupLine.trim()) lines.push(draft.rollupLine.trim());
         lines.push("");
       }
@@ -338,11 +340,6 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
         if (!card.enabled) continue;
         const tone = toneMeta(card.tone);
         lines.push(`${card.siteName} · ${card.statusLabel.trim() || tone.label}`);
-        if (card.subtitle.trim()) lines.push(card.subtitle.trim());
-        for (const metric of card.metricLines.map((m) => m.trim()).filter(Boolean)) {
-          lines.push(`  ${metric}`);
-        }
-        if (card.callout.trim()) lines.push(`  Note: ${card.callout.trim()}`);
         const inHand = bulletListText(card.inHand, "    ");
         if (inHand) {
           lines.push("  In hand:");
@@ -396,9 +393,10 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
 }
 
 export function buildTaskSummaryEmailParts(draft: TaskSummaryEmailDraft): TaskSummaryEmailParts {
+  const override = draft.htmlOverride?.trim() ?? "";
   return {
     subject: draft.subject.trim() || "Neo Digital Weekly",
-    html: buildTaskSummaryEmailHtml(draft),
+    html: override || buildTaskSummaryEmailHtml(draft),
     text: buildTaskSummaryEmailText(draft),
   };
 }

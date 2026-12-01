@@ -232,6 +232,15 @@ class Neo_Pulse_App_Originality_Authority_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function tick( int $team_id, int $run_id, string $site_id, array $site, string $to ): array {
+		Neo_Pulse_App_Openrouter_Attribution::push_site( $site );
+		try {
+			return self::tick_with_site( $team_id, $run_id, $site_id, $site, $to );
+		} finally {
+			Neo_Pulse_App_Openrouter_Attribution::pop_site();
+		}
+	}
+
+	private static function tick_with_site( int $team_id, int $run_id, string $site_id, array $site, string $to ): array {
 		if ( Neo_Pulse_App_Agent_Runs_Store::is_cancelled( $team_id, $run_id ) ) {
 			return self::cancelled_result( $run_id );
 		}

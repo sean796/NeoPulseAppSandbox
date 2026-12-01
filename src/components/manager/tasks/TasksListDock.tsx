@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ChevronDown, LayoutGrid, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, Import, LayoutGrid, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDueDateTimeShort } from "@/lib/tasks-filter";
 import type {
@@ -65,6 +65,7 @@ export type TasksListDockProps = {
   onAddSection?: () => void;
   onAddTaskClick?: () => void;
   onOpenGalleryClick?: () => void;
+  onOpenImportClick?: () => void;
   onBulkDelete?: () => void;
   onSelectTask: (taskId: number) => void;
   onToggleChecked: (taskId: number) => void;
@@ -304,6 +305,7 @@ export function TasksListDock({
   onAddSection,
   onAddTaskClick,
   onOpenGalleryClick,
+  onOpenImportClick,
   onBulkDelete,
   onSelectTask,
   onToggleChecked,
@@ -406,6 +408,13 @@ export function TasksListDock({
             icon={LayoutGrid}
             aria-label="Tasks gallery"
             onClick={() => onOpenGalleryClick?.()}
+          />
+          <Button
+            variant="tool"
+            size="icon"
+            icon={Import}
+            aria-label="Import meeting notes"
+            onClick={() => onOpenImportClick?.()}
           />
           <Button
             variant="tool"

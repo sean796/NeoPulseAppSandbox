@@ -35,6 +35,7 @@ export const NEO_PULSE_APP_DISPATCHER_MARKERS = [
   "Neo_Pulse_App_Ga_Route_Handlers::dispatch_http",
   "Neo_Pulse_App_Gmb_Route_Handlers::dispatch_http",
   "Neo_Pulse_App_Google_Ads_Route_Handlers::dispatch_http",
+  "Neo_Pulse_App_Gmail_Import_Oauth::dispatch_http",
   "Neo_Pulse_App_Dataforseo_Route_Handlers::dispatch_http",
   "Neo_Pulse_App_Semrush_Route_Handlers::dispatch_http",
   "Neo_Pulse_App_Semrush_Safe_Fix_Route::dispatch_http",

@@ -134,7 +134,12 @@ class Neo_Pulse_App_Money_Page_Internal_Links_Runner {
 		@set_time_limit( 900 );
 
 		try {
-			return self::run_sequence( $team_id, $run_id, $site_id, $site, $to );
+			return Neo_Pulse_App_Openrouter_Attribution::with_site(
+				$site,
+				static function () use ( $team_id, $run_id, $site_id, $site, $to ) {
+					return self::run_sequence( $team_id, $run_id, $site_id, $site, $to );
+				}
+			);
 		} finally {
 			delete_transient( $lock );
 		}

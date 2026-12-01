@@ -21,6 +21,10 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 				return;
 			}
 		}
+		if ( $subpath === 'site-keys' ) {
+			Neo_Pulse_App_Openrouter_Site_Keys_Route::dispatch_http( $method, $body );
+			return;
+		}
 		if ( $subpath === 'chat-completion' && $method === 'POST' ) {
 			self::chat_completion( $body );
 			return;
@@ -162,6 +166,7 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 		} elseif ( isset( $body['web_search_options'] ) && is_array( $body['web_search_options'] ) ) {
 			$payload['web_search_options'] = $body['web_search_options'];
 		}
+		$payload = Neo_Pulse_App_Openrouter_Attribution::with_external_user( $payload );
 
 		if ( ! empty( $payload['stream'] ) ) {
 			self::stream_openrouter( $payload, $resolved );

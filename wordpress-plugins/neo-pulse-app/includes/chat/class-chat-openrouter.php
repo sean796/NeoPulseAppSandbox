@@ -57,11 +57,13 @@ class Neo_Pulse_App_Chat_Openrouter {
 				'timeout' => 120,
 				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
 				'body'    => wp_json_encode(
-					array(
-						'model'       => $model,
-						'messages'    => $messages,
-						'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.5,
-						'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 8192,
+					Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+						array(
+							'model'       => $model,
+							'messages'    => $messages,
+							'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.5,
+							'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 8192,
+						)
 					)
 				),
 			)
@@ -110,13 +112,15 @@ class Neo_Pulse_App_Chat_Openrouter {
 				'timeout' => 120,
 				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
 				'body'    => wp_json_encode(
-					array(
-						'model'           => $model,
-						'messages'        => $messages,
-						'temperature'     => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.2,
-						'max_tokens'      => $max_tokens,
-						'response_format' => $response_format,
-						'reasoning'       => $reasoning,
+					Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+						array(
+							'model'           => $model,
+							'messages'        => $messages,
+							'temperature'     => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.2,
+							'max_tokens'      => $max_tokens,
+							'response_format' => $response_format,
+							'reasoning'       => $reasoning,
+						)
 					)
 				),
 			)
@@ -205,13 +209,15 @@ class Neo_Pulse_App_Chat_Openrouter {
 				? $opts['reasoning']
 				: array( 'effort' => 'none', 'exclude' => true );
 			$body = wp_json_encode(
-				array(
-					'model'           => $model,
-					'messages'        => $messages,
-					'temperature'     => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.2,
-					'max_tokens'      => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 4096,
-					'response_format' => $response_format,
-					'reasoning'       => $reasoning,
+				Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+					array(
+						'model'           => $model,
+						'messages'        => $messages,
+						'temperature'     => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.2,
+						'max_tokens'      => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 4096,
+						'response_format' => $response_format,
+						'reasoning'       => $reasoning,
+					)
 				)
 			);
 			$ch = curl_init( self::CHAT_URL );
@@ -369,11 +375,13 @@ class Neo_Pulse_App_Chat_Openrouter {
 				? trim( $opts['model'] )
 				: self::DEFAULT_MODEL;
 			$body     = wp_json_encode(
-				array(
-					'model'       => $model,
-					'messages'    => $messages,
-					'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.5,
-					'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 8192,
+				Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+					array(
+						'model'       => $model,
+						'messages'    => $messages,
+						'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.5,
+						'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 8192,
+					)
 				)
 			);
 			$ch           = curl_init( self::CHAT_URL );
@@ -712,11 +720,13 @@ class Neo_Pulse_App_Chat_Openrouter {
 				'timeout' => 90,
 				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
 				'body'    => wp_json_encode(
-					array(
-						'model'       => $model,
-						'messages'    => $messages,
-						'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.4,
-						'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 1024,
+					Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+						array(
+							'model'       => $model,
+							'messages'    => $messages,
+							'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.4,
+							'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 1024,
+						)
 					)
 				),
 			)

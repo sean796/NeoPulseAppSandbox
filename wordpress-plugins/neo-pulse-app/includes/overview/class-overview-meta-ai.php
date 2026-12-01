@@ -27,6 +27,23 @@ class Neo_Pulse_App_Overview_Meta_Ai {
 	 * @return array<string,mixed>
 	 */
 	public static function run_optimize_meta_ai( array $params ): array {
+		$wp_pre = isset( $params['wordpress'] ) && is_array( $params['wordpress'] ) ? $params['wordpress'] : null;
+		$site   = is_array( $wp_pre ) && ! empty( $wp_pre['siteUrl'] )
+			? Neo_Pulse_App_Openrouter_Attribution::find_site_by_url( (string) $wp_pre['siteUrl'] )
+			: null;
+		return Neo_Pulse_App_Openrouter_Attribution::with_site(
+			$site,
+			static function () use ( $params ) {
+				return self::run_optimize_meta_ai_scoped( $params );
+			}
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $params
+	 * @return array<string,mixed>
+	 */
+	private static function run_optimize_meta_ai_scoped( array $params ): array {
 		$url = trim( (string) ( $params['url'] ?? '' ) );
 		if ( $url === '' ) {
 			throw new Exception( 'url is required' );
@@ -255,14 +272,16 @@ class Neo_Pulse_App_Overview_Meta_Ai {
 				'timeout' => 120,
 				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
 				'body'    => wp_json_encode(
-					array(
-						'model'       => $model,
-						'messages'    => array(
-							array( 'role' => 'system', 'content' => $system ),
-							array( 'role' => 'user', 'content' => $user ),
-						),
-						'temperature' => 0.7,
-						'max_tokens'  => 4000,
+					Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+						array(
+							'model'       => $model,
+							'messages'    => array(
+								array( 'role' => 'system', 'content' => $system ),
+								array( 'role' => 'user', 'content' => $user ),
+							),
+							'temperature' => 0.7,
+							'max_tokens'  => 4000,
+						)
 					)
 				),
 			)

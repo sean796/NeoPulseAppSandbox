@@ -456,6 +456,20 @@ class Neo_Pulse_App_Semrush_Safe_Fix_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function run_one_site( array $site, array $opts ): array {
+		return Neo_Pulse_App_Openrouter_Attribution::with_site(
+			$site,
+			static function () use ( $site, $opts ) {
+				return self::run_one_site_scoped( $site, $opts );
+			}
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $site Site row.
+	 * @param array{source:string,teamId:int,userId:int,runId?:int} $opts Options.
+	 * @return array<string,mixed>
+	 */
+	private static function run_one_site_scoped( array $site, array $opts ): array {
 		$team_id = (int) $opts['teamId'];
 		$user_id = (int) $opts['userId'];
 		$source  = (string) $opts['source'];

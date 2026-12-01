@@ -179,20 +179,24 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		}
 		$results = array();
 		foreach ( $resolved['sites'] as $site ) {
-			$started = self::start(
-				array(
-					'source' => (string) $resolved['source'],
-					'siteId' => (string) ( $site['id'] ?? '' ),
-					'teamId' => (int) $resolved['teamId'],
-					'userId' => (int) $resolved['userId'],
-					'site'   => $site,
-				)
+			$results[] = Neo_Pulse_App_Openrouter_Attribution::with_site(
+				$site,
+				static function () use ( $resolved, $site ) {
+					$started = self::start(
+						array(
+							'source' => (string) $resolved['source'],
+							'siteId' => (string) ( $site['id'] ?? '' ),
+							'teamId' => (int) $resolved['teamId'],
+							'userId' => (int) $resolved['userId'],
+							'site'   => $site,
+						)
+					);
+					if ( empty( $started['ok'] ) ) {
+						return $started;
+					}
+					return self::finish( $started );
+				}
 			);
-			if ( empty( $started['ok'] ) ) {
-				$results[] = $started;
-				continue;
-			}
-			$results[] = self::finish( $started );
 		}
 		$ok = true;
 		foreach ( $results as $row ) {

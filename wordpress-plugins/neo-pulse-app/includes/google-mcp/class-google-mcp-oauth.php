@@ -21,6 +21,10 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 				return $override;
 			}
 		}
+		$from_env = getenv( 'NEO_PULSE_APP_GOOGLE_MCP_REDIRECT_URI' );
+		if ( is_string( $from_env ) && trim( $from_env ) !== '' ) {
+			return trim( $from_env );
+		}
 		return home_url( '/api/google-mcp/callback' );
 	}
 
@@ -34,6 +38,10 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 			if ( $override !== '' ) {
 				return $override;
 			}
+		}
+		$from_env = getenv( 'NEO_PULSE_APP_FRONTEND_URL' );
+		if ( is_string( $from_env ) && trim( $from_env ) !== '' ) {
+			return trim( $from_env );
 		}
 		return Neo_Pulse_App_Gmb_Oauth::frontend_url();
 	}
@@ -97,6 +105,9 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 	 * @param array<string,mixed> $query
 	 */
 	public static function handle_callback( array $query ): void {
+		if ( class_exists( 'Neo_Pulse_App_Gmail_Import_Oauth' ) && Neo_Pulse_App_Gmail_Import_Oauth::maybe_handle_callback( $query ) ) {
+			return;
+		}
 		if ( ! self::is_configured() ) {
 			self::finish_oauth_flow( false, 'Google OAuth not configured. Enter Client ID and Client Secret in Settings, then Test and save.' );
 			return;
@@ -267,7 +278,14 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 			: 'drive=error&message=' . rawurlencode( $message );
 		$target   = rtrim( $frontend, '/' ) . '/?' . $params . '#settings';
 		if ( self::wants_html_oauth_completion_page() ) {
-			self::render_oauth_completion_page( $success, $message, $target );
+			self::render_oauth_completion_page_public(
+				$success,
+				$message,
+				$target,
+				self::origin_from_url( $frontend ),
+				$success ? 'google-drive-oauth-complete' : 'google-drive-oauth-error',
+				$success ? 'Google Drive connected' : 'Google Drive connection failed'
+			);
 			return;
 		}
 		wp_redirect( $target, 302 );
@@ -281,21 +299,32 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 		return is_string( $_SERVER['HTTP_ACCEPT'] ) && stripos( (string) $_SERVER['HTTP_ACCEPT'], 'text/html' ) !== false;
 	}
 
-	private static function render_oauth_completion_page( bool $success, string $message, string $target ): void {
+	/**
+	 * Shared OAuth popup completion page. Posts to the SPA origin (not the hub origin)
+	 * so cross-origin Render popups (neo-pulse-static <-> pulse-host-wp-hub) complete.
+	 */
+	public static function render_oauth_completion_page_public(
+		bool $success,
+		string $message,
+		string $target,
+		string $post_message_origin,
+		string $message_type,
+		string $title
+	): void {
 		if ( ! headers_sent() ) {
 			status_header( $success ? 200 : 400 );
 			header( 'Content-Type: text/html; charset=utf-8' );
 			header( 'Cache-Control: no-store' );
 		}
-		$title   = $success ? 'Google Drive connected' : 'Google Drive connection failed';
 		$payload = wp_json_encode(
 			array(
-				'type'    => $success ? 'google-drive-oauth-complete' : 'google-drive-oauth-error',
+				'type'    => $message_type,
 				'message' => $message,
 			)
 		);
 		$safe_message = esc_html( $message );
 		$safe_target  = esc_url( $target );
+		$safe_origin  = wp_json_encode( $post_message_origin !== '' ? $post_message_origin : '*' );
 		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
 		echo '<title>' . esc_html( $title ) . '</title>';
 		echo '<style>body{margin:0;background:#09090b;color:#fff;font:1rem/1.5 Lato,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}';
@@ -303,14 +332,23 @@ class Neo_Pulse_App_Google_Mcp_Oauth {
 		echo '<div class="panel"><h1 style="margin:0 0 12px;font-size:1rem">' . esc_html( $title ) . '</h1>';
 		echo '<p class="' . ( $success ? 'ok' : 'err' ) . '" style="margin:0 0 16px">' . $safe_message . '</p>';
 		if ( ! $success ) {
-			echo '<p style="margin:0 0 16px">Update Client Secret in Settings → Google Drive → Test and save, then click Connect again.</p>';
+			echo '<p style="margin:0 0 16px">Close this window and try connecting again from Neo Pulse.</p>';
 		} else {
-			echo '<p style="margin:0 0 16px">You can close this window and run Test connection in Settings.</p>';
+			echo '<p style="margin:0 0 16px">You can close this window and continue in Neo Pulse.</p>';
 		}
-		echo '<p style="margin:0"><a href="' . $safe_target . '">Return to Settings</a></p></div>';
-		echo '<script>(function(){var payload=' . $payload . ';try{if(window.opener&&!window.opener.closed){window.opener.postMessage(payload,window.location.origin);}}catch(e){}setTimeout(function(){try{window.close()}catch(e2){}},' . ( $success ? '1500' : '8000' ) . ');})();</script>';
+		echo '<p style="margin:0"><a href="' . $safe_target . '">Return to Neo Pulse</a></p></div>';
+		echo '<script>(function(){var payload=' . $payload . ';var targetOrigin=' . $safe_origin . ';try{if(window.opener&&!window.opener.closed){window.opener.postMessage(payload,targetOrigin);}}catch(e){}setTimeout(function(){try{window.close()}catch(e2){}},' . ( $success ? '1500' : '8000' ) . ');})();</script>';
 		echo '</body></html>';
 		exit;
+	}
+
+	private static function origin_from_url( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$port = isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '';
+		return strtolower( (string) $parts['scheme'] ) . '://' . strtolower( (string) $parts['host'] ) . $port;
 	}
 
 	/**

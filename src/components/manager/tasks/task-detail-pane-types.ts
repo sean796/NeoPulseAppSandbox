@@ -64,37 +64,6 @@ export type TaskDetailPaneProps = TaskDetailMainPaneProps & {
   onClose: () => void;
 };
 
-export type AutomationTab = "details" | "trigger" | "schedule" | "agent" | "activity";
-export type RegularTab = "details" | "schedule" | "people" | "activity";
-export type DetailTab = AutomationTab | RegularTab;
-
-export const AUTOMATION_TRIGGER_TABS: { id: AutomationTab; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "trigger", label: "Trigger" },
-  { id: "agent", label: "Agent" },
-  { id: "activity", label: "Activity" },
-];
-
-export const AUTOMATION_CALENDAR_TABS: { id: AutomationTab; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "schedule", label: "Schedule" },
-  { id: "agent", label: "Agent" },
-  { id: "activity", label: "Activity" },
-];
-
-export const REGULAR_TABS: { id: RegularTab; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "schedule", label: "Schedule" },
-  { id: "people", label: "People" },
-  { id: "activity", label: "Activity" },
-];
-
-export type TaskDetailTabBarProps = {
-  tabs: { id: DetailTab; label: string }[];
-  activeTab: DetailTab;
-  onChange: (tab: DetailTab) => void;
-};
-
 export type TaskDetailAutomationSchedulePanelProps = {
   task: TeamTask;
   executionKind: string;

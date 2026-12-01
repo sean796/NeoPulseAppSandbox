@@ -288,6 +288,20 @@ class Neo_Pulse_App_Secrets {
 	}
 
 	public static function openrouter_api_key(): string {
+		if ( class_exists( 'Neo_Pulse_App_Openrouter_Attribution' ) && class_exists( 'Neo_Pulse_App_Site_Openrouter_Keys' ) ) {
+			$site = Neo_Pulse_App_Openrouter_Attribution::current_site();
+			if ( is_array( $site ) ) {
+				$site_key = trim( Neo_Pulse_App_Site_Openrouter_Keys::api_key_for_site( $site ) );
+				if ( $site_key !== '' && ! self::openrouter_key_is_invalid( $site_key ) ) {
+					return $site_key;
+				}
+			}
+		}
+		return self::workspace_openrouter_api_key();
+	}
+
+	/** Shared agency / Pulse 2026 key (ignores per-site context). */
+	public static function workspace_openrouter_api_key(): string {
 		if ( defined( 'NEO_PULSE_APP_OPENROUTER_API_KEY' ) && NEO_PULSE_APP_OPENROUTER_API_KEY !== '' ) {
 			$app = trim( (string) NEO_PULSE_APP_OPENROUTER_API_KEY );
 			if ( ! self::openrouter_key_is_invalid( $app ) ) {

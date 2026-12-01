@@ -295,15 +295,13 @@ export function NewTaskDialog({
       }
     >
       <TaskFormPanel title="Task">
-        {sites.length > 0 ? (
-          <TaskFormInfieldSelect
-            label="Client"
-            value={wordpressSiteId}
-            onChange={setWordpressSiteId}
-            disabled={saving}
-            options={sites.map((site) => ({ value: site.id, label: site.name }))}
-          />
-        ) : null}
+        <TaskFormInfieldSelect
+          label="Client"
+          value={wordpressSiteId}
+          onChange={setWordpressSiteId}
+          disabled={saving}
+          options={sites.map((site) => ({ value: site.id, label: site.name }))}
+        />
         <TaskFormFieldGrid>
           <Field placeholder="Keyword" value={keyword} onChange={(e) => setKeyword(e.target.value)} disabled={saving} />
           <Field placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />

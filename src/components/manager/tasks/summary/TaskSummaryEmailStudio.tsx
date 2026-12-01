@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail, Sparkles } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
@@ -8,15 +7,26 @@ import { TaskSummaryTasksDock } from "@/components/manager/tasks/summary/TaskSum
 import { loadApiKey } from "@/lib/api";
 import { dismissWorkspaceTask, listWorkspaceTasks } from "@/lib/task-manager/runtime-store";
 import { fetchChangelogArchive } from "@/lib/changelog/changelog-api";
+import { fetchGoogleSeoArchive } from "@/lib/google-seo-updates/google-seo-live-prompt";
 import { generateTaskSummaryEmailDraft } from "@/lib/task-summary-email/task-summary-email-agent";
-import { buildTaskSummaryEmailParts } from "@/lib/task-summary-email/task-summary-email-builder";
+import {
+  buildTaskSummaryEmailHtml,
+  buildTaskSummaryEmailParts,
+} from "@/lib/task-summary-email/task-summary-email-builder";
 import { selectChangelogEntriesForSummary } from "@/lib/task-summary-email/task-summary-email-changelog";
 import {
-  buildBaselineTaskSummaryDraft,
+  buildGoogleSeoNewsletterPromptContext,
+  selectLatestGoogleSeoEntryForSummary,
+} from "@/lib/task-summary-email/task-summary-email-seo-updates";
+import {
   buildTaskSummaryPacketFromSelection,
   defaultSummaryRange,
   mergeSummarySourceTasks,
 } from "@/lib/task-summary-email/task-summary-email-sources";
+import {
+  buildTaskClientOptions,
+  NEO_PULSE_DEV_SITE_ID,
+} from "@/lib/tasks-client-options";
 import {
   emptyTaskSummaryDraft,
   loadDeliveryDefaults,
@@ -31,6 +41,8 @@ import { deleteTask, fetchAllTeamTasks } from "@/lib/tasks-api";
 import { sendTeamMail } from "@/lib/teams-api";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
 import { Button } from "@/ui";
+import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
+import { TaskSummaryReportCanvas } from "@/components/manager/tasks/summary/TaskSummaryReportCanvas";
 import { cn } from "@/lib/utils";
 
 function isValidEmail(value: string): boolean {
@@ -58,35 +70,6 @@ function validateAddressField(label: string, raw: string, required: boolean): st
   return null;
 }
 
-function applySelectionToDraft(
-  prev: TaskSummaryEmailDraft,
-  selectedTasks: TaskSummarySourceTask[],
-): TaskSummaryEmailDraft {
-  const packet = buildTaskSummaryPacketFromSelection({
-    selectedTasks,
-    rangeStartIso: prev.rangeStartIso,
-    rangeEndIso: prev.rangeEndIso,
-  });
-  const next = buildBaselineTaskSummaryDraft({
-    packet,
-    delivery: prev.delivery,
-  });
-  return normalizeTaskSummaryDraft({
-    ...next,
-    subject: prev.subject || next.subject,
-    reportHeading: prev.reportHeading || next.reportHeading,
-    dateRangeLabel: prev.dateRangeLabel || next.dateRangeLabel,
-    delivery: prev.delivery,
-    sectionOrder: prev.sectionOrder,
-    sectionEnabled: prev.sectionEnabled,
-    waitingOnYou: prev.waitingOnYou,
-    changelogEntries: prev.changelogEntries,
-    footerText: prev.footerText || next.footerText,
-    executiveHeadline: prev.executiveHeadline || next.executiveHeadline,
-    executiveSummary: prev.executiveSummary || next.executiveSummary,
-  });
-}
-
 async function loadChangelogForDraft(
   rangeStartIso: string,
   rangeEndIso: string,
@@ -95,7 +78,21 @@ async function loadChangelogForDraft(
   return selectChangelogEntriesForSummary(archive.entries ?? [], rangeStartIso, rangeEndIso);
 }
 
-export function TaskSummaryEmailStudio(): React.ReactElement {
+async function loadSeoNewsletterForDraft(): Promise<string | null> {
+  const archive = await fetchGoogleSeoArchive();
+  const entry = selectLatestGoogleSeoEntryForSummary(archive.entries ?? []);
+  if (!entry) return null;
+  const contextJson = buildGoogleSeoNewsletterPromptContext(entry).trim();
+  return contextJson || null;
+}
+
+export type TaskSummaryEmailStudioProps = {
+  onToolbarChange?: (toolbar: React.ReactNode | null) => void;
+};
+
+export function TaskSummaryEmailStudio({
+  onToolbarChange,
+}: TaskSummaryEmailStudioProps = {}): React.ReactElement {
   const { user } = useAuth();
   const { activeTeam, members, refreshTasksWorkspace } = useTeam();
   const { sites } = useWordPressSites();
@@ -106,17 +103,12 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
     for (const site of sites) {
       map.set(site.id, wordpressSiteMenuDisplayName(site));
     }
+    for (const opt of buildTaskClientOptions(sites)) {
+      if (!map.has(opt.id)) map.set(opt.id, opt.name);
+      else if (opt.id === NEO_PULSE_DEV_SITE_ID) map.set(opt.id, opt.name);
+    }
     return map;
   }, [sites]);
-
-  const siteOptions = useMemo(
-    () =>
-      sites.map((site) => ({
-        id: site.id,
-        name: wordpressSiteMenuDisplayName(site),
-      })),
-    [sites],
-  );
 
   const [draft, setDraft] = useState<TaskSummaryEmailDraft>(() => {
     const range = defaultSummaryRange();
@@ -127,12 +119,14 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
       { replyTo: user?.email ?? "" },
     );
   });
-  const [statusLine, setStatusLine] = useState("Ready");
+  const [, setStatusLine] = useState("Ready");
   const [busy, setBusy] = useState<"idle" | "generate" | "send" | "load" | "delete">("idle");
   const [hydrated, setHydrated] = useState(false);
   const [sourceTasks, setSourceTasks] = useState<TaskSummarySourceTask[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(() => new Set());
   const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [splashOn, setSplashOn] = useState(true);
+  const autoSummarizedRef = useRef(false);
 
   useEffect(() => {
     if (!teamId || hydrated) return;
@@ -246,11 +240,6 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
     void handleRefreshTasks();
   }, [handleRefreshTasks, hydrated, tasksLoaded, teamId]);
 
-  useEffect(() => {
-    if (!tasksLoaded) return;
-    setDraft((prev) => applySelectionToDraft(prev, selectedTasks));
-  }, [selectedTasks, tasksLoaded]);
-
   const handleToggleTask = useCallback((taskId: string) => {
     setSelectedTaskIds((prev) => {
       const next = new Set(prev);
@@ -351,28 +340,38 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
         rangeStartIso: draft.rangeStartIso,
         rangeEndIso: draft.rangeEndIso,
       });
-      const [next, changelogEntries] = await Promise.all([
-        generateTaskSummaryEmailDraft({
-          packet,
-          apiKey,
-          delivery: draft.delivery,
-        }),
-        loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(() => [] as TaskSummaryEmailDraft["changelogEntries"]),
+      const [seoNewsletterJson, changelogEntries] = await Promise.all([
+        loadSeoNewsletterForDraft().catch(() => null),
+        loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
+          () => [] as TaskSummaryEmailDraft["changelogEntries"],
+        ),
       ]);
-      setDraft((prev) =>
-        normalizeTaskSummaryDraft({
+      const next = await generateTaskSummaryEmailDraft({
+        packet,
+        apiKey,
+        delivery: draft.delivery,
+        seoUpdateNewsletterJson: seoNewsletterJson ?? undefined,
+      });
+      setDraft((prev) => {
+        const merged = normalizeTaskSummaryDraft({
           ...next,
           delivery: prev.delivery,
           sectionOrder: prev.sectionOrder,
           sectionEnabled: prev.sectionEnabled,
           rangeStartIso: prev.rangeStartIso,
           rangeEndIso: prev.rangeEndIso,
+          reportHeading: "Neo Digital Weekly",
           dateRangeLabel: prev.dateRangeLabel || next.dateRangeLabel,
           waitingOnYou: next.waitingOnYou.length > 0 ? next.waitingOnYou : prev.waitingOnYou,
           changelogEntries:
             changelogEntries.length > 0 ? changelogEntries : prev.changelogEntries,
-        }),
-      );
+          htmlOverride: "",
+        });
+        return {
+          ...merged,
+          htmlOverride: buildTaskSummaryEmailHtml(merged),
+        };
+      });
       setStatusLine(
         `Generated · ${packet.completedInPeriod.length} done · ${packet.activeInHand.length} in hand`,
       );
@@ -382,15 +381,6 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
       setBusy("idle");
     }
   }, [busy, draft.delivery, draft.rangeEndIso, draft.rangeStartIso, selectedTasks, teamId]);
-
-  const handleCopyHtml = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(emailParts.html);
-      setStatusLine("HTML copied");
-    } catch {
-      setStatusLine("Could not copy HTML.");
-    }
-  }, [emailParts.html]);
 
   const handleSend = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
@@ -443,8 +433,35 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
     }
   }, [busy, draft.delivery, emailParts, teamId]);
 
+  useEffect(() => {
+    if (!tasksLoaded || autoSummarizedRef.current || busy !== "idle") return;
+    autoSummarizedRef.current = true;
+    if (selectedTasks.length === 0) {
+      setSplashOn(false);
+      return;
+    }
+    void handleGenerate().finally(() => setSplashOn(false));
+  }, [busy, handleGenerate, selectedTasks, tasksLoaded]);
+
+  useEffect(() => {
+    if (!onToolbarChange) return;
+    onToolbarChange(
+      <div className="flex min-w-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="run"
+          disabled={busy !== "idle" || !teamId}
+          onClick={() => void handleSend()}
+        >
+          {busy === "send" ? "Sending…" : "Send"}
+        </Button>
+      </div>,
+    );
+    return () => onToolbarChange(null);
+  }, [busy, handleSend, onToolbarChange, teamId]);
+
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-black font-sans text-base">
+    <div className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-black font-sans text-base">
       <TaskSummaryTasksDock
         tasks={sourceTasks}
         selectedTaskIds={selectedTaskIds}
@@ -457,63 +474,28 @@ export function TaskSummaryEmailStudio(): React.ReactElement {
         onRefresh={() => void handleRefreshTasks()}
       />
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-        <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/10 px-3">
-          <Mail className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-base tabular-nums text-muted-foreground">
-            {statusLine}
-          </span>
-          <Button
-            type="button"
-            variant="quiet"
-            disabled={busy !== "idle"}
-            onClick={() => void handleCopyHtml()}
-          >
-            Copy HTML
-          </Button>
-          <Button
-            type="button"
-            variant="tool"
-            icon={Sparkles}
-            disabled={busy !== "idle" || !teamId}
-            onClick={() => void handleGenerate()}
-          >
-            {busy === "generate" ? "Summarizing…" : "Summarize"}
-          </Button>
-          <Button
-            type="button"
-            variant="run"
-            disabled={busy !== "idle" || !teamId}
-            onClick={() => void handleSend()}
-          >
-            {busy === "send" ? "Sending…" : "Send"}
-          </Button>
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", splashOn ? "invisible" : "")}>
+          <TaskSummaryReportCanvas draft={draft} onChange={setDraft} />
         </div>
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-3">
-          <iframe
-            title="Summary email preview"
-            className={cn("h-full w-full border-0 bg-[#0a0a0a]")}
-            srcDoc={emailParts.html}
-          />
-        </div>
+        <ContentOptimizerSplashOverlay
+          visible={splashOn}
+          statusText="Writing the weekly summary"
+          statusVisual="writing"
+          ariaLabel="Writing the weekly summary"
+        />
       </main>
 
       <aside
         aria-label="Summary email settings"
         className="flex w-[24rem] shrink-0 flex-col overflow-hidden border-l border-white/10 bg-black"
       >
-        <div className="flex h-11 shrink-0 items-center border-b border-white/10 px-3">
-          <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-white">Email</h2>
-        </div>
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <TaskSummaryEmailDock
-            draft={draft}
-            members={members}
-            siteOptions={siteOptions}
-            onChange={setDraft}
-            onSaveDeliveryDefaults={handleSaveDeliveryDefaults}
-          />
-        </div>
+        <TaskSummaryEmailDock
+          draft={draft}
+          members={members}
+          onChange={setDraft}
+          onSaveDeliveryDefaults={handleSaveDeliveryDefaults}
+        />
       </aside>
     </div>
   );

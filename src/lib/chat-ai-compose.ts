@@ -67,6 +67,7 @@ export async function transformChatHtml(
         temperature: 0.3,
         max_tokens: 2048,
         response_format: { type: "json_object" },
+        siteId: null,
       }),
       signal,
     });

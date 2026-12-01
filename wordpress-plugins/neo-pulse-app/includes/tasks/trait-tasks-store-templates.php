@@ -284,6 +284,20 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Templates {
 		return trim( (string) ( $project['wordpressSiteId'] ?? '' ) );
 	}
 
+	/**
+	 * Prefer a task-level client override so Edit task can retarget without moving the whole project.
+	 *
+	 * @param array<string,mixed> $payload
+	 * @param array<string,mixed>|null $project
+	 */
+	private static function task_wordpress_site_id( array $payload, ?array $project ): string {
+		$from_task = trim( (string) ( $payload['wordpressSiteId'] ?? '' ) );
+		if ( $from_task !== '' ) {
+			return $from_task;
+		}
+		return self::project_wordpress_site_id( $project );
+	}
+
 	public static function apply_client_to_task_title( string $title, string $client_name ): string {
 		$title       = trim( $title );
 		$client_name = trim( $client_name );

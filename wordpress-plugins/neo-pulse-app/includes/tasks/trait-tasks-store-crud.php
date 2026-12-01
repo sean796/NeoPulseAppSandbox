@@ -110,6 +110,9 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		if ( isset( $body['triggerConfig'] ) && is_array( $body['triggerConfig'] ) ) {
 			$payload['triggerConfig'] = self::sanitize_trigger_config( $body['triggerConfig'] );
 		}
+		if ( array_key_exists( 'wordpressSiteId', $body ) ) {
+			$payload['wordpressSiteId'] = sanitize_text_field( (string) $body['wordpressSiteId'] );
+		}
 
 		$project = self::get_project( $team_id, $project_id );
 		$payload = self::merge_automation_pulse_assignee_into_payload( $team_id, $payload, $project );
@@ -219,6 +222,9 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 				}
 			}
 			$payload['tagIds'] = $tag_ids;
+		}
+		if ( array_key_exists( 'wordpressSiteId', $body ) ) {
+			$payload['wordpressSiteId'] = sanitize_text_field( (string) $body['wordpressSiteId'] );
 		}
 		if ( isset( $body['sectionId'] ) ) {
 			$section_id = (int) $body['sectionId'];
@@ -441,7 +447,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			'assigneeIds'  => is_array( $payload['assigneeIds'] ?? null ) ? array_map( 'intval', $payload['assigneeIds'] ) : array(),
 			'tagIds'          => is_array( $payload['tagIds'] ?? null ) ? array_map( 'strval', $payload['tagIds'] ) : array(),
 			'projectTitle'    => is_array( $project ) ? (string) ( $project['title'] ?? '' ) : '',
-			'wordpressSiteId' => self::project_wordpress_site_id( $project ),
+			'wordpressSiteId' => self::task_wordpress_site_id( $payload, $project ),
 			'recurrenceRule'  => self::sanitize_recurrence_rule( $payload['recurrenceRule'] ?? 'none' ),
 			'scheduleMode'    => self::sanitize_schedule_mode( $payload['scheduleMode'] ?? 'calendar' ),
 			'triggerConfig'   => is_array( $payload['triggerConfig'] ?? null )

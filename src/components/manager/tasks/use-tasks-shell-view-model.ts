@@ -9,6 +9,7 @@ import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { filterTasks, filterTasksByQuery, sortTasks } from "@/lib/tasks-filter";
 import { isAutomationProject, isProjectBundleNavMode } from "@/lib/task-automation-templates";
+import { buildTaskClientOptions } from "@/lib/tasks-client-options";
 import type {
   TaskFile,
   TaskNote,
@@ -50,7 +51,7 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
 
   const [navMode, setNavMode] = useState<TasksNavMode>("my");
   const [viewMode, setViewMode] = useState<TasksViewMode>("list");
-  const [filterMode, setFilterMode] = useState<TasksFilterMode>("incomplete");
+  const [filterMode, setFilterMode] = useState<TasksFilterMode>("all");
   const [sortMode, setSortMode] = useState<TasksSortMode>("dueDate");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
@@ -99,13 +100,7 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
 
   const humanMembers = useMemo(() => members.filter((m) => !m.isBot), [members]);
 
-  const siteOptions = useMemo(
-    () =>
-      wpSites
-        .filter((s) => s.enabled !== false)
-        .map((s) => ({ id: s.id, name: s.name.trim() || s.siteUrl })),
-    [wpSites],
-  );
+  const siteOptions = useMemo(() => buildTaskClientOptions(wpSites), [wpSites]);
 
   const memberNames = useMemo(() => {
     const map = new Map<number, string>();

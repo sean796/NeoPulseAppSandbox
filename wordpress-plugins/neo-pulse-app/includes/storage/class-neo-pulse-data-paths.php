@@ -132,6 +132,11 @@ class Neo_Pulse_App_Data_Paths {
 		return self::root() . '/sites-secrets.json';
 	}
 
+	/** Server-only per-site OpenRouter API keys (never returned to the browser). */
+	public static function site_openrouter_keys_path(): string {
+		return self::root() . '/site-openrouter-keys.json';
+	}
+
 	public static function manager_settings_path(): string {
 		return self::root() . '/manager-settings.json';
 	}

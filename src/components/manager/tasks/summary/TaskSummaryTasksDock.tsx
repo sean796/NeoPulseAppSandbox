@@ -78,8 +78,20 @@ export function TaskSummaryTasksDock({
       aria-label="Summary tasks"
       className="flex h-full min-h-0 w-[22rem] shrink-0 flex-col overflow-hidden border-r border-white/10 bg-black font-sans text-base text-white"
     >
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-white">Tasks</h2>
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/10 px-2.5">
+        <div className="relative flex min-w-0 flex-1 items-center">
+          <Search
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
+            aria-hidden
+          />
+          <Field
+            size="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${tasks.length} tasks…`}
+            aria-label="Search summary tasks"
+          />
+        </div>
         <span className="shrink-0 tabular-nums text-muted-foreground">
           {selectedTaskIds.size}/{tasks.length}
         </span>
@@ -94,23 +106,14 @@ export function TaskSummaryTasksDock({
         />
       </div>
 
-      <div className="shrink-0 border-b border-white/10 px-2.5 py-2">
-        <div className="relative flex w-full items-center">
-          <Search
-            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
-            aria-hidden
-          />
-          <Field
-            size="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${tasks.length} tasks…`}
-            aria-label="Search summary tasks"
-          />
-        </div>
-      </div>
-
-      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/10 bg-zinc-950/80 px-2.5">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/10 px-2.5">
+        <Checkbox
+          checked={allVisibleChecked ? true : someVisibleChecked ? "indeterminate" : false}
+          onCheckedChange={() => onToggleSelectAllVisible(visibleTasks.map((task) => task.id))}
+          disabled={visibleTasks.length === 0 || deleting}
+          aria-label={allVisibleChecked ? "Deselect visible tasks" : "Select visible tasks"}
+          className={DASHBOARD_LIST_CHECKBOX_CLASS}
+        />
         {(
           [
             { id: "all", label: "All" },
@@ -127,25 +130,13 @@ export function TaskSummaryTasksDock({
             {opt.label}
           </Button>
         ))}
-      </div>
-
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Checkbox
-            checked={allVisibleChecked ? true : someVisibleChecked ? "indeterminate" : false}
-            onCheckedChange={() => onToggleSelectAllVisible(visibleTasks.map((task) => task.id))}
-            disabled={visibleTasks.length === 0 || deleting}
-            aria-label={allVisibleChecked ? "Deselect visible tasks" : "Select visible tasks"}
-            className={DASHBOARD_LIST_CHECKBOX_CLASS}
-          />
-          <span className="min-w-0 flex-1 truncate tabular-nums text-muted-foreground">
-            {loading
-              ? "Loading…"
-              : selectedVisibleCount > 0
-                ? `${selectedVisibleCount} selected`
-                : `${visibleTasks.length} items`}
-          </span>
-        </div>
+        <span className="min-w-0 flex-1 truncate tabular-nums text-muted-foreground">
+          {loading
+            ? "Loading…"
+            : selectedVisibleCount > 0
+              ? `${selectedVisibleCount} selected`
+              : `${visibleTasks.length} items`}
+        </span>
         <Button
           type="button"
           size="icon"
@@ -163,7 +154,7 @@ export function TaskSummaryTasksDock({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="neo-pulse-manager-tab-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {visibleTasks.length === 0 ? (
           <div className="px-3 py-4 text-muted-foreground">
             {loading ? "Loading tasks…" : "No tasks match this filter."}
