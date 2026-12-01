@@ -35,8 +35,7 @@ import { useTasksShellDetailHandlers } from "@/components/manager/tasks/use-task
 import { cn } from "@/lib/utils";
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
-  const [galleryDialogOpen, setGalleryDialogOpen] = React.useState(false);
-  const [importDialogOpen, setImportDialogOpen] = React.useState(false);
+  const [studioToolPane, setStudioToolPane] = React.useState<"none" | "gallery" | "import">("none");
   const [taskPrefill, setTaskPrefill] = React.useState<Partial<TaskFormPayload> | null>(null);
   const [summaryToolbar, setSummaryToolbar] = React.useState<React.ReactNode>(null);
   const galleryRemainderRef = React.useRef<Partial<TaskFormPayload>[]>([]);
@@ -301,6 +300,61 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     if (viewMode === "summary") {
       return <TaskSummaryEmailStudio onToolbarChange={setSummaryToolbar} />;
     }
+    if (studioToolPane === "gallery") {
+      return (
+        <TasksGalleryDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setStudioToolPane("none");
+          }}
+          sites={siteOptions}
+          defaultSiteId={activeWordPressSiteId}
+          onSubmit={async (payload: TasksGallerySubmitPayload) => {
+            const drafts: Partial<TaskFormPayload>[] = payload.items.map((item) => ({
+              keyword: item.keyword,
+              title: item.title,
+              description: item.description,
+              status: payload.status,
+              dueDate: payload.dueDate || undefined,
+              wordpressSiteId: payload.siteId,
+            }));
+            const [first, ...rest] = drafts;
+            if (!first) return false;
+            galleryRemainderRef.current = rest;
+            setEditingTask(null);
+            setTaskPrefill(first);
+            setStudioToolPane("none");
+            setTaskDialogOpen(true);
+            return true;
+          }}
+        />
+      );
+    }
+    if (studioToolPane === "import") {
+      return (
+        <TasksImportMeetingDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setStudioToolPane("none");
+          }}
+          sites={siteOptions}
+          members={members}
+          existingOpenTaskTitles={tasks
+            .filter((task) => task.status !== "done")
+            .map((task) => task.title.trim())
+            .filter(Boolean)}
+          defaultAssigneeId={userId > 0 ? userId : null}
+          onCreateTasks={async (payloads) => {
+            for (const payload of payloads) {
+              const ok = await handleCreateTask(payload);
+              if (!ok) return false;
+            }
+            await refreshTasksWorkspace();
+            return true;
+          }}
+        />
+      );
+    }
     if (viewMode === "board") {
       return (
         <TasksBoardView
@@ -330,7 +384,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     return <TaskDetailMainPane {...detailShared} />;
   })();
 
-  const showDialogDetail = viewMode !== "list" && viewMode !== "summary";
+  const showDialogDetail = viewMode !== "list" && viewMode !== "summary" && studioToolPane === "none";
 
   const showTasksDock = viewMode !== "summary";
 
@@ -346,6 +400,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         viewMode={viewMode}
         onViewModeChange={(next) => {
           setSelectedTaskId(null);
+          setStudioToolPane("none");
           setViewMode(next);
         }}
         onAddSection={() => {
@@ -383,12 +438,14 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
             onSelectMyTasks={() => {
               setNavMode("my");
               setSelectedTaskId(null);
+              setStudioToolPane("none");
               clearChecked();
             }}
             onSelectProject={(id) => {
               setNavMode("project");
               setActiveProjectId(id);
               setSelectedTaskId(null);
+              setStudioToolPane("none");
               clearChecked();
             }}
             onNewProject={() => {
@@ -413,10 +470,20 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
               galleryRemainderRef.current = [];
               setTaskDialogOpen(true);
             }}
-            onOpenGalleryClick={() => setGalleryDialogOpen(true)}
-            onOpenImportClick={() => setImportDialogOpen(true)}
+            onOpenGalleryClick={() => {
+              setSelectedTaskId(null);
+              setStudioToolPane((curr) => (curr === "gallery" ? "none" : "gallery"));
+            }}
+            onOpenImportClick={() => {
+              setSelectedTaskId(null);
+              setStudioToolPane((curr) => (curr === "import" ? "none" : "import"));
+            }}
+            activeToolPane={studioToolPane}
             onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
-            onSelectTask={setSelectedTaskId}
+            onSelectTask={(taskId) => {
+              setStudioToolPane("none");
+              setSelectedTaskId(taskId);
+            }}
             onToggleChecked={toggleCheckedTask}
             onToggleSelectAll={toggleSelectAllVisible}
             onAddTask={(sectionId, title) => void handleInlineAddTask(sectionId, title)}
@@ -504,49 +571,6 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
           return true;
         }}
         onUpdate={handleUpdateTask}
-      />
-      <TasksGalleryDialog
-        open={galleryDialogOpen}
-        onOpenChange={setGalleryDialogOpen}
-        sites={siteOptions}
-        defaultSiteId={activeWordPressSiteId}
-        onSubmit={async (payload: TasksGallerySubmitPayload) => {
-          const drafts: Partial<TaskFormPayload>[] = payload.items.map((item) => ({
-            keyword: item.keyword,
-            title: item.title,
-            description: item.description,
-            status: payload.status,
-            dueDate: payload.dueDate || undefined,
-            wordpressSiteId: payload.siteId,
-          }));
-          const [first, ...rest] = drafts;
-          if (!first) return false;
-          galleryRemainderRef.current = rest;
-          setEditingTask(null);
-          setTaskPrefill(first);
-          setGalleryDialogOpen(false);
-          setTaskDialogOpen(true);
-          return true;
-        }}
-      />
-      <TasksImportMeetingDialog
-        open={importDialogOpen}
-        onOpenChange={setImportDialogOpen}
-        sites={siteOptions}
-        members={members}
-        existingOpenTaskTitles={tasks
-          .filter((task) => task.status !== "done")
-          .map((task) => task.title.trim())
-          .filter(Boolean)}
-        defaultAssigneeId={userId > 0 ? userId : null}
-        onCreateTasks={async (payloads) => {
-          for (const payload of payloads) {
-            const ok = await handleCreateTask(payload);
-            if (!ok) return false;
-          }
-          await refreshTasksWorkspace();
-          return true;
-        }}
       />
       <AddSectionDialog
         open={sectionDialogOpen}

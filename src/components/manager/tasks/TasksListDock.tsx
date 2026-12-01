@@ -66,6 +66,7 @@ export type TasksListDockProps = {
   onAddTaskClick?: () => void;
   onOpenGalleryClick?: () => void;
   onOpenImportClick?: () => void;
+  activeToolPane?: "none" | "gallery" | "import";
   onBulkDelete?: () => void;
   onSelectTask: (taskId: number) => void;
   onToggleChecked: (taskId: number) => void;
@@ -306,6 +307,7 @@ export function TasksListDock({
   onAddTaskClick,
   onOpenGalleryClick,
   onOpenImportClick,
+  activeToolPane = "none",
   onBulkDelete,
   onSelectTask,
   onToggleChecked,
@@ -407,6 +409,8 @@ export function TasksListDock({
             size="icon"
             icon={LayoutGrid}
             aria-label="Tasks gallery"
+            aria-pressed={activeToolPane === "gallery"}
+            className={activeToolPane === "gallery" ? "text-primary" : undefined}
             onClick={() => onOpenGalleryClick?.()}
           />
           <Button
@@ -414,6 +418,8 @@ export function TasksListDock({
             size="icon"
             icon={Import}
             aria-label="Import meeting notes"
+            aria-pressed={activeToolPane === "import"}
+            className={activeToolPane === "import" ? "text-primary" : undefined}
             onClick={() => onOpenImportClick?.()}
           />
           <Button

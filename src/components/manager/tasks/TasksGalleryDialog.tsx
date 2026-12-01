@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { LayoutGrid, Search } from "lucide-react";
 import {
   TaskFormFieldGrid,
   TaskFormInfieldSelect,
@@ -14,7 +14,7 @@ import {
   type TaskGalleryItem,
 } from "@/lib/task-gallery-catalog";
 import { TASK_STATUS_LABELS, TASK_STATUSES, type TaskStatus } from "@/lib/tasks-types";
-import { Button, DialogShell, Field } from "@/ui";
+import { Button, Field } from "@/ui";
 import { cn } from "@/lib/utils";
 
 export type TasksGallerySubmitPayload = {
@@ -107,16 +107,21 @@ export function TasksGalleryDialog({
     onOpenChange(false);
   }, [dueDate, onOpenChange, onSubmit, selectedIds, siteId, status]);
 
+  if (!open) return <></>;
+
   return (
-    <DialogShell
-      open={open}
-      onOpenChange={onOpenChange}
-      size="xl"
-      title="Tasks gallery"
-      actions={
-        <>
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <LayoutGrid className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <h2 className="truncate text-base font-semibold text-white">Tasks gallery</h2>
+        </div>
+        <p className="min-w-0 flex-1 truncate text-center text-base tabular-nums text-muted-foreground">
+          {selectedCount} selected
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
           <Button type="button" variant="tool" disabled={saving} onClick={() => onOpenChange(false)}>
-            Cancel
+            Close
           </Button>
           <Button
             type="button"
@@ -130,10 +135,10 @@ export function TasksGalleryDialog({
                 ? `Fill new task${selectedCount === 1 ? "" : `s (${selectedCount})`}`
                 : "Fill new task"}
           </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3 overflow-x-hidden">
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-4">
         <TaskFormFieldGrid>
           <TaskFormInfieldSelect
             label="Client"
@@ -159,7 +164,7 @@ export function TasksGalleryDialog({
           />
         </TaskFormFieldGrid>
 
-        <div className="relative flex w-full items-center">
+        <div className="relative flex w-full shrink-0 items-center">
           <Search
             className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
             aria-hidden
@@ -174,7 +179,7 @@ export function TasksGalleryDialog({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant={category === "all" ? "tool" : "quiet"}
@@ -194,13 +199,10 @@ export function TasksGalleryDialog({
               {TASK_GALLERY_CATEGORY_LABELS[id]}
             </Button>
           ))}
-          <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-            {selectedCount} selected
-          </span>
         </div>
 
-        <div className="max-h-[52vh] overflow-y-auto overflow-x-hidden">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {visibleItems.map((item) => {
               const selected = selectedIds.has(item.id);
               return (
@@ -229,8 +231,8 @@ export function TasksGalleryDialog({
           ) : null}
         </div>
 
-        <p className="h-6 text-base text-ui-danger">{error}</p>
+        <p className="h-6 shrink-0 text-base text-ui-danger">{error}</p>
       </div>
-    </DialogShell>
+    </div>
   );
 }

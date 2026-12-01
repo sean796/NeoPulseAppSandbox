@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail } from "lucide-react";
+import { Import } from "lucide-react";
 import {
   TaskFormFieldGrid,
   TaskFormInfieldSelect,
@@ -24,7 +24,7 @@ import {
 import { TASK_STATUS_LABELS, TASK_STATUSES, type TaskStatus } from "@/lib/tasks-types";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
-import { Button, DialogShell, Field, TextareaField } from "@/ui";
+import { Button, Field, TextareaField } from "@/ui";
 
 type ImportMode = "scan" | "paste";
 
@@ -331,20 +331,21 @@ export function TasksImportMeetingDialog({
 
   const busy = statusLoading || connecting || scanning || reading || extracting || creating;
 
+  if (!open) return <></>;
+
   return (
-    <DialogShell
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && creating) return;
-        if (!next) reset();
-        onOpenChange(next);
-      }}
-      size="xl"
-      title="Import meeting notes"
-      actions={
-        <>
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Import className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <h2 className="truncate text-base font-semibold text-white">Import meeting notes</h2>
+        </div>
+        <p className="min-w-0 flex-1 truncate text-center text-base tabular-nums text-muted-foreground">
+          {statusLine}
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
           <Button type="button" variant="tool" disabled={creating} onClick={() => onOpenChange(false)}>
-            Cancel
+            Close
           </Button>
           <Button
             type="button"
@@ -356,15 +357,10 @@ export function TasksImportMeetingDialog({
               ? `Creating ${createProgress.done} / ${createProgress.total}`
               : `Create ${selectedCount} task${selectedCount === 1 ? "" : "s"}`}
           </Button>
-        </>
-      }
-    >
-      <div className="flex max-h-[70vh] flex-col gap-3 overflow-hidden">
-        <div className="flex h-8 shrink-0 items-center gap-2">
-          <Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="min-w-0 flex-1 truncate text-base tabular-nums text-muted-foreground">{statusLine}</p>
         </div>
+      </div>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 py-4">
         <div className="flex shrink-0 gap-1">
           <Button
             type="button"
@@ -405,7 +401,7 @@ export function TasksImportMeetingDialog({
                 </Button>
               )}
             </div>
-            {status?.redirectUri ? (
+            {!status?.connected && status?.redirectUri ? (
               <p className="truncate text-base text-muted-foreground tabular-nums">{status.redirectUri}</p>
             ) : null}
             {messages.length > 0 ? (
@@ -420,14 +416,16 @@ export function TasksImportMeetingDialog({
                     label: `${row.subject || "(no subject)"} · ${row.date || "unknown date"}`,
                   }))}
                 />
-                <Button
-                  type="button"
-                  variant="run"
-                  disabled={busy || !selectedMessageId}
-                  onClick={() => void handleReadAndExtract()}
-                >
-                  {reading || extracting ? "Extracting…" : "Extract tasks"}
-                </Button>
+                <div>
+                  <Button
+                    type="button"
+                    variant="run"
+                    disabled={busy || !selectedMessageId}
+                    onClick={() => void handleReadAndExtract()}
+                  >
+                    {reading || extracting ? "Extracting…" : "Extract tasks"}
+                  </Button>
+                </div>
               </div>
             ) : null}
           </TaskFormPanel>
@@ -441,18 +439,20 @@ export function TasksImportMeetingDialog({
               disabled={busy}
               className="min-h-[12rem] bg-zinc-900"
             />
-            <Button
-              type="button"
-              variant="run"
-              disabled={busy || !pasteText.trim()}
-              onClick={() => void handlePasteExtract()}
-            >
-              {extracting ? "Extracting…" : "Extract tasks"}
-            </Button>
+            <div>
+              <Button
+                type="button"
+                variant="run"
+                disabled={busy || !pasteText.trim()}
+                onClick={() => void handlePasteExtract()}
+              >
+                {extracting ? "Extracting…" : "Extract tasks"}
+              </Button>
+            </div>
           </TaskFormPanel>
         )}
 
-        {error ? <p className="shrink-0 text-base text-red-400">{error}</p> : null}
+        <p className="h-6 shrink-0 text-base text-red-400">{error ?? ""}</p>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {items.length === 0 ? (
@@ -546,6 +546,6 @@ export function TasksImportMeetingDialog({
           )}
         </div>
       </div>
-    </DialogShell>
+    </div>
   );
 }
