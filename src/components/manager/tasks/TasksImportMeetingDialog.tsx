@@ -5,6 +5,7 @@ import { loadApiKey } from "@/lib/api";
 import {
   extractTasksFromMeetingNotes,
   type MeetingImportChecklistItem,
+  type MeetingImportSourceKind,
 } from "@/lib/task-meeting-import/meeting-import-agent";
 import {
   disconnectGmailImport,
@@ -15,15 +16,21 @@ import {
   waitForGmailImportOauthMessage,
   type GmailImportStatus,
   type GmailMeetingMessage,
+  type GmailScanScope,
 } from "@/lib/task-meeting-import/meeting-import-api";
 import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
 import { MeetingImportSplash } from "@/components/manager/tasks/MeetingImportSplash";
-import { Button, TextareaField } from "@/ui";
+import { Button, Checkbox, TextareaField } from "@/ui";
 import { cn } from "@/lib/utils";
 
-type ImportMode = "gmail" | "paste";
+type ImportMode = "inbox" | "meetings" | "paste";
+
+const ALL_INBOX_ID = "__all_inbox__";
+
+const MONOCHROME_CHECKBOX_CLASS =
+  "mt-0.5 border-white/30 data-[state=checked]:border-white data-[state=checked]:bg-white data-[state=checked]:text-black";
 
 export type TasksImportMeetingDialogProps = {
   open: boolean;
@@ -63,7 +70,28 @@ function cleanMeetingTitle(subject: string): string {
   const trimmed = subject.trim();
   const match = trimmed.match(/^Notes:\s*[“"](.+?)[”"]/i);
   if (match && match[1]?.trim()) return match[1].trim();
-  return trimmed.replace(/^Notes:\s*/i, "").trim() || "(Untitled meeting)";
+  return trimmed.replace(/^Notes:\s*/i, "").trim() || "(Untitled)";
+}
+
+function cleanSenderName(from: string): string {
+  const trimmed = from.trim();
+  const match = trimmed.match(/^"?([^"<]+?)"?\s*</);
+  if (match && match[1]?.trim()) return match[1].trim();
+  return trimmed.replace(/[<>]/g, "").trim();
+}
+
+function buildInboxDigestText(messages: GmailMeetingMessage[]): string {
+  return messages
+    .map((m, idx) =>
+      [
+        `--- EMAIL ${idx + 1} ---`,
+        `From: ${m.from}`,
+        `Subject: ${m.subject}`,
+        `Date: ${m.date}`,
+        `Body:\n${(m.body || m.snippet || "").trim()}`,
+      ].join("\n"),
+    )
+    .join("\n\n");
 }
 
 export function TasksImportMeetingDialog({
@@ -75,7 +103,7 @@ export function TasksImportMeetingDialog({
   defaultAssigneeId = null,
   onCreateTasks,
 }: TasksImportMeetingDialogProps): React.ReactElement {
-  const [mode, setMode] = useState<ImportMode>("gmail");
+  const [mode, setMode] = useState<ImportMode>("inbox");
   const [status, setStatus] = useState<GmailImportStatus | null>(null);
   const [loadingEmails, setLoadingEmails] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -90,8 +118,9 @@ export function TasksImportMeetingDialog({
     date: "",
   });
   const [items, setItems] = useState<MeetingImportChecklistItem[]>([]);
+  const [hasExtracted, setHasExtracted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusLine, setStatusLine] = useState("Loading Gmail…");
+  const [statusLine, setStatusLine] = useState("Scanning inbox…");
   const requestSeqRef = useRef(0);
 
   const humanMembers = useMemo(
@@ -120,14 +149,15 @@ export function TasksImportMeetingDialog({
 
   const reset = useCallback(() => {
     requestSeqRef.current += 1;
-    setMode("gmail");
+    setMode("inbox");
     setMessages([]);
     setActiveMessageId("");
     setPasteText("");
     setSourceMeta({ subject: "", date: "" });
     setItems([]);
+    setHasExtracted(false);
     setError(null);
-    setStatusLine("Loading Gmail…");
+    setStatusLine("Scanning inbox…");
     setConnecting(false);
     setLoadingEmails(false);
     setExtracting(false);
@@ -135,98 +165,24 @@ export function TasksImportMeetingDialog({
     setCreateProgress({ done: 0, total: 0 });
   }, []);
 
-  const selectEmailRef = useRef<(row: GmailMeetingMessage) => Promise<void>>(async () => {});
-
-  const loadGmailAndNotes = useCallback(async () => {
-    const loadSeq = requestSeqRef.current + 1;
-    requestSeqRef.current = loadSeq;
-    setLoadingEmails(true);
-    setError(null);
-    setStatusLine("Loading meeting notes…");
-    try {
-      const next = await fetchGmailImportStatus();
-      if (requestSeqRef.current !== loadSeq) return;
-      setStatus(next);
-      if (!next.connected) {
-        setMessages([]);
-        setStatusLine(next.error || "Connect sean@neodigital.ca");
-        return;
-      }
-      const rows = await scanGmailMeetingNotes({ maxResults: 15 });
-      if (requestSeqRef.current !== loadSeq) return;
-      setMessages(rows);
-      if (rows.length > 0) {
-        setLoadingEmails(false);
-        void selectEmailRef.current(rows[0]!);
-      } else {
-        setStatusLine("No Gemini meeting notes found");
-      }
-    } catch (err) {
-      if (requestSeqRef.current !== loadSeq) return;
-      const message = err instanceof Error ? err.message : "Could not load Gmail meeting notes.";
-      setError(message);
-      setStatusLine(message);
-    } finally {
-      if (requestSeqRef.current === loadSeq) {
-        setLoadingEmails(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    reset();
-    void loadGmailAndNotes();
-    return () => {
-      requestSeqRef.current += 1;
-    };
-  }, [loadGmailAndNotes, open, reset]);
-
-  const handleConnect = useCallback(async () => {
-    setConnecting(true);
-    setError(null);
-    setStatusLine("Connecting Gmail…");
-    try {
-      const { popupBlocked } = await openGmailImportAuthorize();
-      if (popupBlocked) {
-        throw new Error("Popup blocked. Allow popups for Neo Pulse and try again.");
-      }
-      const result = await waitForGmailImportOauthMessage();
-      if (!result.ok) {
-        throw new Error(result.message);
-      }
-      await loadGmailAndNotes();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Gmail connect failed.";
-      setError(message);
-      setStatusLine(message);
-    } finally {
-      setConnecting(false);
-    }
-  }, [loadGmailAndNotes]);
-
-  const handleDisconnect = useCallback(async () => {
-    setError(null);
-    try {
-      await disconnectGmailImport();
-      setMessages([]);
-      setActiveMessageId("");
-      setItems([]);
-      await loadGmailAndNotes();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Disconnect failed.";
-      setError(message);
-    }
-  }, [loadGmailAndNotes]);
-
   const runExtract = useCallback(
-    async (sourceText: string, meetingSubject: string, meetingDate: string, seq: number) => {
-      setStatusLine("Extracting tasks…");
+    async (
+      sourceText: string,
+      sourceKind: MeetingImportSourceKind,
+      meetingSubject: string,
+      meetingDate: string,
+      seq: number,
+    ) => {
+      setStatusLine(
+        sourceKind === "inbox" ? "Finding tasks for Sean…" : "Extracting tasks…",
+      );
       const apiKey = loadApiKey()?.trim() ?? "";
       const result = await extractTasksFromMeetingNotes({
         apiKey: apiKey || undefined,
         input: {
           sourceText,
+          sourceKind,
+          ownerEmail: status?.email || "sean@neodigital.ca",
           clients: sites,
           members: humanMembers.map((m) => ({
             id: m.userId,
@@ -246,31 +202,73 @@ export function TasksImportMeetingDialog({
         assigneeId: item.assigneeId ?? defaultAssigneeId ?? null,
       }));
       setItems(normalized);
+      setHasExtracted(true);
       setStatusLine(
-        result.meetingTitle
-          ? `${normalized.length} tasks from ${result.meetingTitle}`
-          : `${normalized.length} tasks ready`,
+        normalized.length === 0
+          ? "No tasks found for Sean"
+          : sourceKind === "inbox"
+            ? `${normalized.length} task${normalized.length === 1 ? "" : "s"} from inbox`
+            : `${normalized.length} task${normalized.length === 1 ? "" : "s"} ready`,
       );
     },
-    [defaultAssigneeId, existingOpenTaskTitles, humanMembers, sites],
+    [defaultAssigneeId, existingOpenTaskTitles, humanMembers, sites, status?.email],
+  );
+
+  const runInboxDigest = useCallback(
+    async (rows: GmailMeetingMessage[]) => {
+      const seq = requestSeqRef.current + 1;
+      requestSeqRef.current = seq;
+      setActiveMessageId(ALL_INBOX_ID);
+      setExtracting(true);
+      setHasExtracted(false);
+      setError(null);
+      setItems([]);
+      setSourceMeta({
+        subject: `Inbox action items (${rows.length} recent emails)`,
+        date: "",
+      });
+      try {
+        const combined = buildInboxDigestText(rows);
+        await runExtract(combined, "inbox", "Recent inbox emails", todayIso(), seq);
+      } catch (err) {
+        if (requestSeqRef.current !== seq) return;
+        const message = err instanceof Error ? err.message : "Could not scan inbox for tasks.";
+        setError(message);
+        setStatusLine(message);
+        setItems([]);
+      } finally {
+        if (requestSeqRef.current === seq) {
+          setExtracting(false);
+        }
+      }
+    },
+    [runExtract],
   );
 
   const handleSelectEmail = useCallback(
-    async (row: GmailMeetingMessage) => {
+    async (row: GmailMeetingMessage, scopeKind: MeetingImportSourceKind) => {
       const seq = requestSeqRef.current + 1;
       requestSeqRef.current = seq;
       setActiveMessageId(row.id);
       setExtracting(true);
+      setHasExtracted(false);
       setError(null);
       setItems([]);
-      setSourceMeta({ subject: cleanMeetingTitle(row.subject), date: row.date });
-      setStatusLine("Reading notes and transcript…");
+      const displaySubject =
+        scopeKind === "meeting" ? cleanMeetingTitle(row.subject) : row.subject || "(No subject)";
+      setSourceMeta({ subject: displaySubject, date: row.date });
+      setStatusLine(
+        scopeKind === "meeting" ? "Reading notes and transcript…" : "Reading email…",
+      );
       try {
         const read = await readGmailMeetingNotes(row.id);
         if (requestSeqRef.current !== seq) return;
-        const label = cleanMeetingTitle(read.subject || row.subject);
+        const label =
+          scopeKind === "meeting"
+            ? cleanMeetingTitle(read.subject || row.subject)
+            : read.subject || row.subject || "(No subject)";
         setSourceMeta({ subject: label, date: read.date || row.date });
-        await runExtract(read.combinedText, label, read.date || row.date, seq);
+        await runExtract(read.combinedText, scopeKind, label, read.date || row.date, seq);
       } catch (err) {
         if (requestSeqRef.current !== seq) return;
         const message = err instanceof Error ? err.message : "Could not extract tasks.";
@@ -285,7 +283,128 @@ export function TasksImportMeetingDialog({
     },
     [runExtract],
   );
-  selectEmailRef.current = handleSelectEmail;
+
+  const autoRunRef = useRef({
+    runInboxDigest,
+    handleSelectEmail,
+  });
+  autoRunRef.current = { runInboxDigest, handleSelectEmail };
+
+  const loadScope = useCallback(async (scope: GmailScanScope) => {
+    const loadSeq = requestSeqRef.current + 1;
+    requestSeqRef.current = loadSeq;
+    setLoadingEmails(true);
+    setExtracting(false);
+    setHasExtracted(false);
+    setError(null);
+    setItems([]);
+    setActiveMessageId("");
+    setStatusLine(scope === "inbox" ? "Scanning inbox…" : "Loading meeting notes…");
+    try {
+      const next = await fetchGmailImportStatus();
+      if (requestSeqRef.current !== loadSeq) return;
+      setStatus(next);
+      if (!next.connected) {
+        setMessages([]);
+        setStatusLine(next.error || "Connect sean@neodigital.ca");
+        return;
+      }
+      const rows = await scanGmailMeetingNotes({
+        scope,
+        includeBodies: scope === "inbox",
+        maxResults: scope === "inbox" ? 10 : 15,
+      });
+      if (requestSeqRef.current !== loadSeq) return;
+      setMessages(rows);
+      setLoadingEmails(false);
+      if (rows.length === 0) {
+        setHasExtracted(true);
+        setStatusLine(
+          scope === "inbox" ? "No recent inbox emails found" : "No Gemini meeting notes found",
+        );
+        return;
+      }
+      if (scope === "inbox") {
+        void autoRunRef.current.runInboxDigest(rows);
+      } else {
+        void autoRunRef.current.handleSelectEmail(rows[0]!, "meeting");
+      }
+    } catch (err) {
+      if (requestSeqRef.current !== loadSeq) return;
+      const message = err instanceof Error ? err.message : "Could not load Gmail.";
+      setError(message);
+      setStatusLine(message);
+    } finally {
+      if (requestSeqRef.current === loadSeq) {
+        setLoadingEmails(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    reset();
+    void loadScope("inbox");
+    return () => {
+      requestSeqRef.current += 1;
+    };
+  }, [loadScope, open, reset]);
+
+  const handleModeSwitch = useCallback(
+    (nextMode: ImportMode) => {
+      if (nextMode === mode || creating) return;
+      setMode(nextMode);
+      setError(null);
+      if (nextMode === "inbox" || nextMode === "meetings") {
+        void loadScope(nextMode);
+      } else {
+        requestSeqRef.current += 1;
+        setExtracting(false);
+        setLoadingEmails(false);
+        setItems([]);
+        setHasExtracted(false);
+        setStatusLine("Paste notes or email thread");
+      }
+    },
+    [creating, loadScope, mode],
+  );
+
+  const handleConnect = useCallback(async () => {
+    setConnecting(true);
+    setError(null);
+    setStatusLine("Connecting Gmail…");
+    try {
+      const { popupBlocked } = await openGmailImportAuthorize();
+      if (popupBlocked) {
+        throw new Error("Popup blocked. Allow popups for Neo Pulse and try again.");
+      }
+      const result = await waitForGmailImportOauthMessage();
+      if (!result.ok) {
+        throw new Error(result.message);
+      }
+      await loadScope(mode === "meetings" ? "meetings" : "inbox");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gmail connect failed.";
+      setError(message);
+      setStatusLine(message);
+    } finally {
+      setConnecting(false);
+    }
+  }, [loadScope, mode]);
+
+  const handleDisconnect = useCallback(async () => {
+    setError(null);
+    try {
+      await disconnectGmailImport();
+      setMessages([]);
+      setActiveMessageId("");
+      setItems([]);
+      await loadScope(mode === "meetings" ? "meetings" : "inbox");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Disconnect failed.";
+      setError(message);
+    }
+  }, [loadScope, mode]);
 
   const handlePasteExtract = useCallback(async () => {
     const text = pasteText.trim();
@@ -296,11 +415,12 @@ export function TasksImportMeetingDialog({
     const seq = requestSeqRef.current + 1;
     requestSeqRef.current = seq;
     setExtracting(true);
+    setHasExtracted(false);
     setError(null);
     setItems([]);
-    setSourceMeta({ subject: "Pasted thread", date: todayIso() });
+    setSourceMeta({ subject: "Pasted notes", date: todayIso() });
     try {
-      await runExtract(text, "Pasted thread", todayIso(), seq);
+      await runExtract(text, "paste", "Pasted notes", todayIso(), seq);
     } catch (err) {
       if (requestSeqRef.current !== seq) return;
       const message = err instanceof Error ? err.message : "Task extraction failed.";
@@ -338,7 +458,7 @@ export function TasksImportMeetingDialog({
     setCreateProgress({ done: 0, total: selected.length });
     setStatusLine(`Creating 0 / ${selected.length}…`);
     const payloads: TaskFormPayload[] = selected.map((item) => ({
-      keyword: keywordFromTitle(item.title) || "meeting-import",
+      keyword: keywordFromTitle(item.title) || "email-import",
       title: item.title.trim(),
       description: item.description.trim(),
       status: item.status,
@@ -373,6 +493,7 @@ export function TasksImportMeetingDialog({
   }, [defaultAssigneeId, items, onCreateTasks, onOpenChange]);
 
   const busy = loadingEmails || connecting || extracting || creating;
+  const isGmailMode = mode === "inbox" || mode === "meetings";
 
   if (!open) return <></>;
 
@@ -380,44 +501,48 @@ export function TasksImportMeetingDialog({
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black px-3">
         <div className="flex shrink-0 items-center gap-2">
-          <Import className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <Import className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
           <h2 className="whitespace-nowrap text-base font-semibold text-white">Import</h2>
-          <div className="ml-2 flex items-center gap-1">
-            <Button
-              type="button"
-              variant={mode === "gmail" ? "tool" : "quiet"}
-              disabled={creating}
-              className={mode === "gmail" ? "text-primary" : undefined}
-              onClick={() => setMode("gmail")}
-            >
-              Gmail
-            </Button>
-            <Button
-              type="button"
-              variant={mode === "paste" ? "tool" : "quiet"}
-              disabled={creating}
-              className={mode === "paste" ? "text-primary" : undefined}
-              onClick={() => setMode("paste")}
-            >
-              Paste
-            </Button>
+          <div className="ml-2 flex items-center gap-0.5 bg-zinc-900 p-0.5">
+            {(
+              [
+                { id: "inbox", label: "Inbox" },
+                { id: "meetings", label: "Meetings" },
+                { id: "paste", label: "Paste" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={creating}
+                onClick={() => handleModeSwitch(tab.id)}
+                className={cn(
+                  "h-7 px-2.5 text-base font-medium transition-colors",
+                  mode === tab.id
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-white",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <p className="min-w-0 flex-1 truncate text-center text-base tabular-nums text-muted-foreground">
+        <p className="min-w-0 flex-1 truncate text-center text-base tabular-nums text-zinc-400">
           {statusLine}
         </p>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {mode === "gmail" && status?.connected ? (
+          {isGmailMode && status?.connected ? (
             <Button
               type="button"
               variant="tool"
               size="icon"
               icon={RefreshCw}
-              aria-label="Refresh emails"
+              aria-label="Refresh Gmail"
               disabled={busy}
-              onClick={() => void loadGmailAndNotes()}
+              onClick={() => void loadScope(mode)}
             />
           ) : null}
           <Button type="button" variant="tool" disabled={creating} onClick={() => onOpenChange(false)}>
@@ -437,16 +562,17 @@ export function TasksImportMeetingDialog({
       </div>
 
       <div className="relative grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        {mode === "gmail" && loadingEmails && messages.length === 0 ? (
+        {isGmailMode && loadingEmails && messages.length === 0 ? (
           <div className="absolute inset-0 z-10 flex min-h-0 flex-col bg-black">
             <MeetingImportSplash
               statusText={statusLine}
-              ariaLabel="Loading Gemini meeting notes"
+              ariaLabel={mode === "inbox" ? "Scanning inbox" : "Loading Gemini meeting notes"}
             />
           </div>
         ) : null}
+
         <div className="flex min-h-0 flex-col border-b border-white/10 bg-black lg:border-b-0 lg:border-r">
-          {mode === "gmail" ? (
+          {isGmailMode ? (
             !status?.connected && !loadingEmails ? (
               <div className="flex flex-col gap-3 p-4">
                 <Button
@@ -458,50 +584,96 @@ export function TasksImportMeetingDialog({
                   {connecting ? "Connecting…" : "Connect sean@neodigital.ca"}
                 </Button>
                 {status?.redirectUri ? (
-                  <p className="break-all text-base text-muted-foreground tabular-nums">
+                  <p className="break-all text-base tabular-nums text-zinc-400">
                     {status.redirectUri}
                   </p>
                 ) : null}
               </div>
             ) : (
               <>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                  {loadingEmails && messages.length === 0 ? (
-                    <p className="px-2 py-3 text-base text-muted-foreground">Loading meetings…</p>
-                  ) : messages.length === 0 ? (
-                    <p className="px-2 py-3 text-base text-muted-foreground">
-                      No Gemini meeting notes found.
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {messages.length === 0 && !loadingEmails ? (
+                    <p className="px-4 py-4 text-base text-zinc-400">
+                      {mode === "inbox" ? "No recent inbox emails found." : "No Gemini meeting notes found."}
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-1">
-                      {messages.map((row) => {
-                        const active = row.id === activeMessageId;
-                        return (
+                    <ul>
+                      {mode === "inbox" && messages.length > 0 ? (
+                        <li
+                          className={cn(
+                            "border-b border-white/10 transition-colors",
+                            activeMessageId === ALL_INBOX_ID
+                              ? "border-l-2 border-l-white bg-zinc-900/90"
+                              : "border-l-2 border-l-transparent bg-black hover:bg-zinc-900/50",
+                          )}
+                        >
                           <button
-                            key={row.id}
                             type="button"
                             disabled={creating}
-                            onClick={() => void handleSelectEmail(row)}
-                            className={cn(
-                              "w-full bg-zinc-900 px-3 py-2.5 text-left transition-colors",
-                              active ? "ring-1 ring-primary" : "hover:bg-zinc-800",
-                            )}
+                            onClick={() => void runInboxDigest(messages)}
+                            className="w-full px-3.5 py-2.5 text-left"
                           >
-                            <div className="truncate text-base font-semibold text-white">
-                              {cleanMeetingTitle(row.subject)}
+                            <div className="truncate text-base font-medium text-white">
+                              All inbox
                             </div>
-                            <div className="mt-0.5 truncate text-base tabular-nums text-muted-foreground">
-                              {shortEmailDate(row.date)}
+                            <div className="mt-0.5 truncate text-base tabular-nums text-zinc-400">
+                              {messages.length} recent emails
                             </div>
                           </button>
+                        </li>
+                      ) : null}
+                      {messages.map((row) => {
+                        const active = row.id === activeMessageId;
+                        const primary =
+                          mode === "meetings"
+                            ? cleanMeetingTitle(row.subject)
+                            : row.subject || "(No subject)";
+                        const secondary =
+                          mode === "meetings"
+                            ? shortEmailDate(row.date)
+                            : `${cleanSenderName(row.from)} · ${shortEmailDate(row.date)}`;
+                        return (
+                          <li
+                            key={row.id}
+                            className={cn(
+                              "border-b border-white/10 transition-colors",
+                              active
+                                ? "border-l-2 border-l-white bg-zinc-900/90"
+                                : "border-l-2 border-l-transparent bg-black hover:bg-zinc-900/50",
+                            )}
+                          >
+                            <button
+                              type="button"
+                              disabled={creating}
+                              onClick={() =>
+                                void handleSelectEmail(
+                                  row,
+                                  mode === "meetings" ? "meeting" : "inbox",
+                                )
+                              }
+                              className="w-full px-3.5 py-2.5 text-left"
+                            >
+                              <div
+                                className={cn(
+                                  "truncate text-base font-medium",
+                                  active ? "text-white" : "text-zinc-200",
+                                )}
+                              >
+                                {primary}
+                              </div>
+                              <div className="mt-0.5 truncate text-base tabular-nums text-zinc-400">
+                                {secondary}
+                              </div>
+                            </button>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   )}
                 </div>
                 {status?.connected ? (
-                  <div className="flex h-10 shrink-0 items-center justify-between border-t border-white/10 px-3">
-                    <span className="truncate text-base text-muted-foreground">
+                  <div className="flex h-10 shrink-0 items-center justify-between border-t border-white/10 px-3.5">
+                    <span className="truncate text-base text-zinc-400">
                       {status.email || "sean@neodigital.ca"}
                     </span>
                     <Button
@@ -519,7 +691,7 @@ export function TasksImportMeetingDialog({
           ) : (
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
               <TextareaField
-                placeholder="Paste Gemini notes, email thread, or transcript"
+                placeholder="Paste email thread, meeting notes, or transcript"
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 rows={12}
@@ -544,74 +716,102 @@ export function TasksImportMeetingDialog({
               <MeetingImportSplash statusText={statusLine} ariaLabel={statusLine} />
             </div>
           ) : null}
-          {error ? <p className="shrink-0 px-4 pt-3 text-base text-red-400">{error}</p> : null}
+          {error ? <p className="shrink-0 px-5 pt-3 text-base text-red-400">{error}</p> : null}
           {items.length === 0 ? (
-            <MeetingImportSplash
-              statusText={
-                extracting || creating
-                  ? statusLine
-                  : mode === "gmail"
-                    ? "Click a meeting on the left to build tasks"
-                    : "Paste meeting notes to build tasks"
-              }
-              ariaLabel={
-                extracting || creating
-                  ? statusLine
-                  : mode === "gmail"
-                    ? "Click a meeting on the left"
-                    : "Paste meeting notes"
-              }
-            />
+            hasExtracted && !extracting && !creating ? (
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+                <p className="text-base font-medium text-white">No action items found</p>
+                <p className="text-base text-zinc-400">
+                  Nothing here requires action from {status?.email || "sean@neodigital.ca"}.
+                </p>
+              </div>
+            ) : (
+              <MeetingImportSplash
+                statusText={
+                  extracting || creating
+                    ? statusLine
+                    : mode === "inbox"
+                      ? "Scanning your inbox for tasks"
+                      : mode === "meetings"
+                        ? "Select a meeting to build tasks"
+                        : "Paste notes on the left to build tasks"
+                }
+                ariaLabel={statusLine}
+              />
+            )
           ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 pb-1">
-                  <p className="min-w-0 truncate text-base text-muted-foreground">
-                    {sourceMeta.subject}
-                    {sourceMeta.date ? ` · ${shortEmailDate(sourceMeta.date)}` : ""}
-                  </p>
-                  <Button type="button" variant="quiet" disabled={creating} onClick={toggleAll}>
-                    {allSelected ? "Clear all" : "Select all"}
-                  </Button>
-                </div>
+            <>
+              <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black px-5">
+                <p className="min-w-0 truncate text-base text-zinc-400">
+                  <span className="font-medium text-zinc-200">{sourceMeta.subject}</span>
+                  {sourceMeta.date ? ` · ${shortEmailDate(sourceMeta.date)}` : ""}
+                </p>
+                <Button type="button" variant="quiet" disabled={creating} onClick={toggleAll}>
+                  {allSelected ? "Clear all" : "Select all"}
+                </Button>
+              </div>
+              <ul className="min-h-0 flex-1 overflow-y-auto">
                 {items.map((item) => {
                   const clientLabel = siteNameById.get(item.clientSiteId) || "Neo Pulse";
                   const assigneeLabel =
                     item.assigneeId != null ? memberNameById.get(item.assigneeId) : undefined;
-                  const meta = [clientLabel, assigneeLabel, item.dueDate || undefined]
-                    .filter(Boolean)
-                    .join(" · ");
                   return (
-                    <button
+                    <li
                       key={item.localId}
-                      type="button"
-                      disabled={creating}
-                      onClick={() => toggleItem(item.localId)}
-                      aria-pressed={item.selected}
+                      onClick={() => {
+                        if (!creating) toggleItem(item.localId);
+                      }}
                       className={cn(
-                        "flex w-full items-start gap-3 bg-zinc-900 px-3 py-2.5 text-left transition-colors hover:bg-zinc-800",
-                        item.selected ? "ring-1 ring-primary" : "opacity-60",
+                        "flex cursor-pointer items-start gap-3.5 border-b border-white/10 px-5 py-4 transition-colors",
+                        item.selected
+                          ? "bg-zinc-950/80 hover:bg-zinc-900/70"
+                          : "bg-black opacity-45 hover:bg-zinc-950/60 hover:opacity-75",
                       )}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={item.selected}
-                        readOnly
-                        tabIndex={-1}
-                        className="mt-1 h-4 w-4 shrink-0 accent-emerald-500"
+                        onCheckedChange={() => {
+                          if (!creating) toggleItem(item.localId);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Select ${item.title}`}
+                        className={MONOCHROME_CHECKBOX_CLASS}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="text-base font-semibold text-white">{item.title}</div>
+                        <div className="text-base font-medium leading-snug text-white">
+                          {item.title}
+                        </div>
                         {item.description ? (
-                          <div className="mt-0.5 text-base text-zinc-300">{item.description}</div>
+                          <p className="mt-1 text-base leading-relaxed text-zinc-400">
+                            {item.description}
+                          </p>
                         ) : null}
-                        <div className="mt-1 text-base text-muted-foreground">{meta}</div>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-base">
+                          <span className="bg-zinc-900 px-2 py-0.5 text-zinc-300">
+                            {clientLabel}
+                          </span>
+                          {assigneeLabel ? (
+                            <span className="bg-zinc-900 px-2 py-0.5 text-zinc-400">
+                              {assigneeLabel}
+                            </span>
+                          ) : null}
+                          {item.sourceLabel ? (
+                            <span className="bg-zinc-900 px-2 py-0.5 text-zinc-400">
+                              {item.sourceLabel}
+                            </span>
+                          ) : null}
+                          {item.dueDate ? (
+                            <span className="bg-zinc-900 px-2 py-0.5 tabular-nums text-zinc-400">
+                              {item.dueDate}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    </button>
+                    </li>
                   );
                 })}
-              </div>
-            </div>
+              </ul>
+            </>
           )}
         </div>
       </div>

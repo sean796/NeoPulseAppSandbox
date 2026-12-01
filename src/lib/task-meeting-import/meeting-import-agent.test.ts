@@ -37,13 +37,12 @@ describe("meeting-import-agent", () => {
     expect(parsed.tasks[0]?.title).toBe("Ship meeting import");
   });
 
-  it("rejects empty task lists", () => {
-    expect(() =>
-      MeetingTaskImportResponseSchema.parse({
-        meetingTitle: "Empty",
-        tasks: [],
-      }),
-    ).toThrow();
+  it("allows empty task lists when emails have no action items", () => {
+    const parsed = MeetingTaskImportResponseSchema.parse({
+      meetingTitle: "FYI only",
+      tasks: [],
+    });
+    expect(parsed.tasks).toEqual([]);
   });
 
   it("resolves client ids and names against the roster", () => {
@@ -71,6 +70,7 @@ describe("meeting-import-agent", () => {
             dueDate: "2026-12-08",
             assigneeId: 7,
             status: "todo",
+            sourceLabel: "KWB: Blog Edits",
           },
           {
             title: "Invented client work",
@@ -79,6 +79,7 @@ describe("meeting-import-agent", () => {
             dueDate: "",
             assigneeId: 55,
             status: "todo",
+            sourceLabel: "",
           },
         ],
       },

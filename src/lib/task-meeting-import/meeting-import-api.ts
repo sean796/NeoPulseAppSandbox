@@ -17,6 +17,8 @@ export type GmailImportStatus = {
   error?: string;
 };
 
+export type GmailScanScope = "inbox" | "meetings";
+
 export type GmailMeetingMessage = {
   id: string;
   threadId: string;
@@ -24,6 +26,7 @@ export type GmailMeetingMessage = {
   from: string;
   date: string;
   snippet: string;
+  body?: string;
 };
 
 export type GmailMeetingReadResult = {
@@ -154,13 +157,17 @@ export function waitForGmailImportOauthMessage(timeoutMs = 120_000): Promise<{
 }
 
 export async function scanGmailMeetingNotes(args?: {
+  scope?: GmailScanScope;
+  includeBodies?: boolean;
   maxResults?: number;
   query?: string;
 }): Promise<GmailMeetingMessage[]> {
   const res = await meetingApi("/tasks/meeting-import/gmail/scan", {
     method: "POST",
     body: JSON.stringify({
-      maxResults: args?.maxResults ?? 10,
+      scope: args?.scope ?? "meetings",
+      includeBodies: Boolean(args?.includeBodies),
+      maxResults: args?.maxResults ?? (args?.scope === "inbox" ? 10 : 15),
       query: args?.query?.trim() || undefined,
     }),
   });

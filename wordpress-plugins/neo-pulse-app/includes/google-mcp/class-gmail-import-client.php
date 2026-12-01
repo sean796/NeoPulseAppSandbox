@@ -14,8 +14,10 @@ class Neo_Pulse_App_Gmail_Import_Client {
 	const DRIVE_EXPORT_URL    = 'https://www.googleapis.com/drive/v3/files/';
 	const GEMINI_NOTES_SENDER = 'gemini-notes@google.com';
 	const MAX_SCAN            = 15;
+	const MAX_INBOX_BODY      = 2500;
 	const MAX_TRANSCRIPT      = 120000;
-	const DEFAULT_QUERY       = 'from:gemini-notes@google.com';
+	const MEETINGS_QUERY      = 'from:gemini-notes@google.com';
+	const INBOX_QUERY         = 'in:inbox -category:promotions -category:social -category:updates -from:noreply -from:no-reply -from:agentmail.to -from:gemini-notes@google.com -from:mailer-daemon -subject:"Password Reset" -subject:"Invitation:"';
 
 	/**
 	 * @param array<string,mixed> $body
@@ -29,16 +31,22 @@ class Neo_Pulse_App_Gmail_Import_Client {
 				'body'       => array( 'ok' => false, 'error' => $access->get_error_message() ),
 			);
 		}
-		$max = isset( $body['maxResults'] ) ? (int) $body['maxResults'] : 10;
+		$scope = isset( $body['scope'] ) ? strtolower( trim( (string) $body['scope'] ) ) : 'meetings';
+		if ( $scope !== 'inbox' && $scope !== 'meetings' ) {
+			$scope = 'meetings';
+		}
+		$include_bodies = ! empty( $body['includeBodies'] );
+		$default_max    = $scope === 'inbox' ? 10 : 15;
+		$max            = isset( $body['maxResults'] ) ? (int) $body['maxResults'] : $default_max;
 		if ( $max < 1 ) {
-			$max = 10;
+			$max = $default_max;
 		}
 		if ( $max > self::MAX_SCAN ) {
 			$max = self::MAX_SCAN;
 		}
 		$query = isset( $body['query'] ) ? trim( (string) $body['query'] ) : '';
 		if ( $query === '' ) {
-			$query = self::DEFAULT_QUERY;
+			$query = $scope === 'inbox' ? self::INBOX_QUERY : self::MEETINGS_QUERY;
 		}
 		$url = add_query_arg(
 			array(
@@ -61,12 +69,21 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			if ( $id === '' ) {
 				continue;
 			}
-			$meta = self::fetch_message_headers( $id, (string) $access );
+			$meta = $include_bodies
+				? self::fetch_message_with_body( $id, (string) $access )
+				: self::fetch_message_headers( $id, (string) $access );
 			if ( is_wp_error( $meta ) ) {
 				continue;
 			}
-			if ( stripos( (string) $meta['from'], self::GEMINI_NOTES_SENDER ) === false ) {
-				continue;
+			$from_lower = strtolower( (string) $meta['from'] );
+			if ( $scope === 'meetings' ) {
+				if ( strpos( $from_lower, self::GEMINI_NOTES_SENDER ) === false ) {
+					continue;
+				}
+			} else {
+				if ( self::is_automated_inbox_noise( $from_lower, (string) $meta['subject'] ) ) {
+					continue;
+				}
 			}
 			$items[] = $meta;
 		}
@@ -74,6 +91,7 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			'statusCode' => 200,
 			'body'       => array(
 				'ok'       => true,
+				'scope'    => $scope,
 				'query'    => $query,
 				'messages' => $items,
 				'count'    => count( $items ),
@@ -171,6 +189,54 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			'date'     => isset( $headers['date'] ) ? (string) $headers['date'] : '',
 			'snippet'  => isset( $data['snippet'] ) ? (string) $data['snippet'] : '',
 		);
+	}
+
+	/**
+	 * @return array{id:string,threadId:string,subject:string,from:string,date:string,snippet:string,body:string}|WP_Error
+	 */
+	private static function fetch_message_with_body( string $message_id, string $access_token ) {
+		$url  = self::GMAIL_MESSAGE_URL . rawurlencode( $message_id ) . '?format=full';
+		$data = self::google_get( $url, $access_token );
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		$payload = isset( $data['payload'] ) && is_array( $data['payload'] ) ? $data['payload'] : array();
+		$headers = self::headers_map( isset( $payload['headers'] ) && is_array( $payload['headers'] ) ? $payload['headers'] : array() );
+		$body    = self::extract_body_text( $payload );
+		if ( strlen( $body ) > self::MAX_INBOX_BODY ) {
+			$body = substr( $body, 0, self::MAX_INBOX_BODY ) . "\n[truncated]";
+		}
+		return array(
+			'id'       => $message_id,
+			'threadId' => isset( $data['threadId'] ) ? (string) $data['threadId'] : '',
+			'subject'  => isset( $headers['subject'] ) ? (string) $headers['subject'] : '',
+			'from'     => isset( $headers['from'] ) ? (string) $headers['from'] : '',
+			'date'     => isset( $headers['date'] ) ? (string) $headers['date'] : '',
+			'snippet'  => isset( $data['snippet'] ) ? (string) $data['snippet'] : '',
+			'body'     => $body,
+		);
+	}
+
+	private static function is_automated_inbox_noise( string $from_lower, string $subject ): bool {
+		$blocked_senders = array(
+			'gemini-notes@google.com',
+			'noreply',
+			'no-reply',
+			'agentmail.to',
+			'mailer-daemon',
+			'calendar-notification@google.com',
+			'notifications@',
+		);
+		foreach ( $blocked_senders as $needle ) {
+			if ( strpos( $from_lower, $needle ) !== false ) {
+				return true;
+			}
+		}
+		$subject_lower = strtolower( trim( $subject ) );
+		if ( strpos( $subject_lower, 'password reset' ) !== false || strpos( $subject_lower, 'invitation:' ) === 0 ) {
+			return true;
+		}
+		return false;
 	}
 
 	/**

@@ -14,11 +14,12 @@ export const MeetingTaskDraftSchema = z.object({
   dueDate: z.string().default(""),
   assigneeId: z.number().int().nullable().default(null),
   status: z.enum(["todo", "in_progress", "blocked", "done"]).default("todo"),
+  sourceLabel: z.string().default(""),
 });
 
 export const MeetingTaskImportResponseSchema = z.object({
   meetingTitle: z.string().default(""),
-  tasks: z.array(MeetingTaskDraftSchema).min(1),
+  tasks: z.array(MeetingTaskDraftSchema),
 });
 
 export type MeetingTaskDraft = z.infer<typeof MeetingTaskDraftSchema>;
@@ -27,8 +28,12 @@ export type MeetingTaskImportResponse = z.infer<typeof MeetingTaskImportResponse
 export type MeetingImportClientOption = { id: string; name: string };
 export type MeetingImportMemberOption = { id: number; name: string; email?: string };
 
+export type MeetingImportSourceKind = "inbox" | "meeting" | "paste";
+
 export type MeetingImportExtractInput = {
   sourceText: string;
+  sourceKind?: MeetingImportSourceKind;
+  ownerEmail?: string;
   clients: MeetingImportClientOption[];
   members: MeetingImportMemberOption[];
   existingOpenTaskTitles: string[];
@@ -50,11 +55,10 @@ const MEETING_IMPORT_JSON_SCHEMA = {
     meetingTitle: { type: "string" },
     tasks: {
       type: "array",
-      minItems: 1,
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "description", "clientSiteId", "dueDate", "assigneeId", "status"],
+        required: ["title", "description", "clientSiteId", "dueDate", "assigneeId", "status", "sourceLabel"],
         properties: {
           title: { type: "string", minLength: 1, maxLength: 160 },
           description: { type: "string" },
@@ -62,6 +66,7 @@ const MEETING_IMPORT_JSON_SCHEMA = {
           dueDate: { type: "string" },
           assigneeId: { type: ["integer", "null"] },
           status: { type: "string", enum: ["todo", "in_progress", "blocked", "done"] },
+          sourceLabel: { type: "string" },
         },
       },
     },
@@ -122,6 +127,7 @@ export function mapImportResponseToChecklist(
     dueDate: (task.dueDate ?? "").trim(),
     assigneeId: resolveImportedAssigneeId(task.assigneeId, members),
     status: (task.status ?? "todo") as TaskStatus,
+    sourceLabel: (task.sourceLabel ?? "").trim(),
     localId: `import-${index + 1}-${task.title.trim().slice(0, 24).replace(/\s+/g, "-").toLowerCase()}`,
     selected: true,
   }));
@@ -129,33 +135,35 @@ export function mapImportResponseToChecklist(
 
 export const meetingTaskImportAgent = createPulseAgent({
   id: "tasks.meeting-import.extract",
-  label: "Meeting Notes Task Extractor",
+  label: "Email & Meeting Task Extractor",
   category: "report",
   domain: "tasks",
-  reason: "Extracts concrete actionable Manager Tasks from Gemini meeting notes and email transcripts.",
+  reason: "Extracts concrete actionable Manager Tasks that Sean needs to do from Gmail inbox emails and Gemini meeting transcripts.",
   temperature: 0.2,
   responseFormat: MEETING_IMPORT_RESPONSE_FORMAT,
   inputSchema: AgentInputSchema,
   outputSchema: MeetingTaskImportResponseSchema,
   buildSystemPrompt: () =>
     [
-      "ROLE: You extract concrete actionable tasks from meeting notes, Gemini summaries, suggested next steps, and transcripts.",
+      "ROLE: You extract concrete, actionable tasks that the mailbox owner (Sean, sean@neodigital.ca) needs to do from incoming Gmail emails, meeting notes, and transcripts.",
       "Return one JSON object only with keys meetingTitle and tasks.",
       "TASK RULES (mandatory):",
-      "- Extract only concrete, actionable work items a person can do. Skip chatter, opinions, and already-done items.",
-      "- Merge duplicate mentions across Summary, Suggested next steps, and Transcript into one task.",
-      "- title: short imperative (max 160 chars). description: enough context to act without the transcript.",
-      `- clientSiteId: must be an id from the provided client roster, or empty string when general. Use ${NEO_PULSE_DEV_SITE_ID} for ${NEO_PULSE_DEV_SITE_NAME} / internal tooling / Pulse product work. Use Blind Spot brand for shutterspot.com. Never invent client ids or names.`,
-      "- assigneeId: must be a numeric id from the provided team members, or null when unclear.",
+      "- Focus on things Sean (ownerEmail) actually needs to do: client requests, blog edits, approvals, replies, deliverables, technical fixes, and action items assigned to Sean.",
+      "- Skip pure FYI emails, newsletters, calendar invites, password resets, automated status reports, chatter, opinions, already-completed items, and tasks owned solely by someone else.",
+      "- When sourceKind is inbox, scan every email in sourceText and merge duplicate mentions into one concrete task per real obligation. If nothing needs Sean's action, return an empty tasks array [].",
+      "- title: short imperative (max 160 chars). description: concise context to act immediately without reopening the email.",
+      "- sourceLabel: short source tag (sender or email subject when scanning inbox, empty string for a single meeting).",
+      `- clientSiteId: must be an id from the provided client roster, or empty string when general. Use ${NEO_PULSE_DEV_SITE_ID} for ${NEO_PULSE_DEV_SITE_NAME} / internal tooling / Pulse product work. Match client domains/names accurately (e.g. kwbllp.com -> KWB, shutterspot.com -> Blind Spot). Never invent client ids or names.`,
+      "- assigneeId: must be a numeric id from the provided team members (default to Sean's id when Sean owns the action), or null when unclear.",
       "- dueDate: YYYY-MM-DD when a date is clear. Resolve relative dates (Friday, next week) against today's ISO date. Empty string when unknown.",
-      "- status: todo unless the notes clearly say blocked or in progress.",
-      "- Skip tasks already covered by existing open task titles unless the notes clearly define new scope.",
-      "- Prefer fewer high-quality tasks over noisy lists. At least one task when any action item exists.",
+      "- status: todo unless the source clearly says blocked or in progress.",
+      "- Skip tasks already covered by existing open task titles unless new scope is requested.",
+      "- Prefer fewer high-signal tasks over noisy lists.",
       "No markdown. No em dashes. No invented metrics or clients.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
-      "Grounded meeting-import packet JSON:",
+      "Grounded email/meeting task-import packet JSON:",
       input.packetJson,
       "Extract the meetingTitle and tasks JSON now.",
     ].join("\n"),
@@ -168,10 +176,12 @@ export async function extractTasksFromMeetingNotes(args: {
 }): Promise<{ meetingTitle: string; items: MeetingImportChecklistItem[] }> {
   const text = args.input.sourceText.trim();
   if (!text) {
-    throw new Error("Paste meeting notes or load a Gemini email first.");
+    throw new Error("Paste notes or load Gmail first.");
   }
   const packet = {
     todayIso: args.input.todayIso,
+    sourceKind: args.input.sourceKind ?? "meeting",
+    ownerEmail: args.input.ownerEmail?.trim() || "sean@neodigital.ca",
     meetingSubject: args.input.meetingSubject?.trim() || "",
     meetingDate: args.input.meetingDate?.trim() || "",
     clients: args.input.clients,
@@ -191,9 +201,6 @@ export async function extractTasksFromMeetingNotes(args: {
       },
     );
     const items = mapImportResponseToChecklist(model, args.input.clients, args.input.members);
-    if (items.length === 0) {
-      throw new Error("No actionable tasks found in the notes.");
-    }
     return {
       meetingTitle: model.meetingTitle.trim(),
       items,
