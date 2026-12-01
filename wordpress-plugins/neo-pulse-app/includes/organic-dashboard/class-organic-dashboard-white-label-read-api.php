@@ -28,6 +28,12 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 			return;
 		}
 
+		if ( $subpath === 'v1/schema' && $method === 'GET' ) {
+			$result = self::schema();
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
 		if ( $subpath === 'v1/accounts' && $method === 'GET' ) {
 			$result = self::accounts();
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
@@ -108,12 +114,29 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 		return array(
 			'statusCode' => 200,
 			'body'       => array(
-				'ok'              => true,
-				'service'         => 'white-label-read-api',
-				'utcDate'         => gmdate( 'Y-m-d' ),
+				'ok'                 => true,
+				'service'            => 'white-label-read-api',
+				'utcDate'            => gmdate( 'Y-m-d' ),
 				'maxCompleteEndDate' => $dates['endDate'],
-				'portfolioCount'  => $count,
-				'fetchedAt'       => gmdate( 'c' ),
+				'portfolioCount'     => $count,
+				'fetchedAt'          => gmdate( 'c' ),
+			),
+		);
+	}
+
+	/**
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	private static function schema(): array {
+		$doc = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::full_schema_document();
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'      => true,
+				'$schema' => $doc['$schema'],
+				'title'   => $doc['title'],
+				'version' => $doc['version'],
+				'schemas' => $doc['schemas'],
 			),
 		);
 	}
@@ -122,14 +145,27 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 	 * @return array{statusCode:int,body:array<string,mixed>}
 	 */
 	private static function accounts(): array {
-		$start = isset( $_GET['startDate'] ) ? trim( (string) wp_unslash( $_GET['startDate'] ) ) : '';
-		$end   = isset( $_GET['endDate'] ) ? trim( (string) wp_unslash( $_GET['endDate'] ) ) : '';
-		$dates = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_dates( $start, $end );
+		$calendar = self::calendar_from_query();
+		if ( empty( $calendar['ok'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => $calendar,
+			);
+		}
 
 		$include_raw = isset( $_GET['includeMetrics'] ) ? trim( (string) wp_unslash( $_GET['includeMetrics'] ) ) : '1';
 		$include     = ! in_array( strtolower( $include_raw ), array( '0', 'false', 'no' ), true );
 
-		$body = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_accounts_payload( $dates, $include, false );
+		$dates = array(
+			'startDate' => $calendar['startDate'],
+			'endDate'   => $calendar['endDate'],
+		);
+		$meta  = array(
+			'preset'        => $calendar['preset'],
+			'comparePeriod' => $calendar['comparePeriod'],
+		);
+
+		$body = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_accounts_payload( $dates, $include, false, $meta );
 
 		return array(
 			'statusCode' => 200,
@@ -156,9 +192,22 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 			);
 		}
 
-		$start = isset( $_GET['startDate'] ) ? trim( (string) wp_unslash( $_GET['startDate'] ) ) : '';
-		$end   = isset( $_GET['endDate'] ) ? trim( (string) wp_unslash( $_GET['endDate'] ) ) : '';
-		$dates = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_dates( $start, $end );
+		$calendar = self::calendar_from_query();
+		if ( empty( $calendar['ok'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => $calendar,
+			);
+		}
+
+		$tab_raw = isset( $_GET['tab'] ) ? trim( (string) wp_unslash( $_GET['tab'] ) ) : '';
+		$tab_res = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::resolve_tab( $tab_raw !== '' ? $tab_raw : null );
+		if ( empty( $tab_res['ok'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => $tab_res,
+			);
+		}
 
 		$sections_raw = isset( $_GET['sections'] ) ? trim( (string) wp_unslash( $_GET['sections'] ) ) : '';
 		$sections     = self::parse_sections( $sections_raw );
@@ -171,15 +220,48 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 				),
 			);
 		}
-		if ( empty( $sections ) ) {
+
+		if ( $tab_raw !== '' ) {
+			$sections = $tab_res['sections'];
+		} elseif ( empty( $sections ) ) {
 			$sections = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' );
 		}
 
-		$body = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_client_payload( $site, $dates, $sections, false );
+		$dates = array(
+			'startDate' => $calendar['startDate'],
+			'endDate'   => $calendar['endDate'],
+		);
+		$meta  = array(
+			'preset'        => $calendar['preset'],
+			'comparePeriod' => $calendar['comparePeriod'],
+		);
+
+		$body = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_client_payload(
+			$site,
+			$dates,
+			$sections,
+			false,
+			$tab_res['tab'],
+			$meta
+		);
 
 		return array(
 			'statusCode' => 200,
 			'body'       => $body,
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function calendar_from_query(): array {
+		$preset = isset( $_GET['preset'] ) ? trim( (string) wp_unslash( $_GET['preset'] ) ) : '';
+		$start  = isset( $_GET['startDate'] ) ? trim( (string) wp_unslash( $_GET['startDate'] ) ) : '';
+		$end    = isset( $_GET['endDate'] ) ? trim( (string) wp_unslash( $_GET['endDate'] ) ) : '';
+		return Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::resolve_calendar(
+			$preset !== '' ? $preset : null,
+			$start !== '' ? $start : null,
+			$end !== '' ? $end : null
 		);
 	}
 
@@ -190,9 +272,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 		if ( $raw === '' ) {
 			return array();
 		}
-		$parts  = array_map( 'trim', explode( ',', $raw ) );
-		$allowed = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' );
-		$out    = array();
+		$parts   = array_map( 'trim', explode( ',', $raw ) );
+		$allowed = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::SECTIONS;
+		$out     = array();
 		foreach ( $parts as $part ) {
 			if ( in_array( $part, $allowed, true ) ) {
 				$out[] = $part;

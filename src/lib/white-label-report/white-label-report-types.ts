@@ -11,6 +11,36 @@ export type WhiteLabelPeriod = {
   endDate: string;
 };
 
+export type WhiteLabelReportTab = "ai" | "seo" | "all";
+
+export type WhiteLabelCalendarMonth = {
+  key: string;
+  year: number;
+  monthIndex: number;
+  label: string;
+  monthStart: string;
+  monthEnd: string;
+  coveredStart: string;
+  coveredEnd: string;
+  coveredDays: number;
+  totalDays: number;
+  isPartial: boolean;
+  completionPct: number;
+};
+
+export type WhiteLabelCalendarMeta = {
+  preset: string;
+  startDate: string;
+  endDate: string;
+  comparePeriod: WhiteLabelPeriod;
+  minDate: string | null;
+  maxDate: string | null;
+  bySource: Record<string, { minDate: string | null; maxDate: string | null }>;
+  spansMultipleMonths: boolean;
+  coveredMonths: WhiteLabelCalendarMonth[];
+  timezone: "UTC";
+};
+
 export type WhiteLabelSeriesPoint = {
   date: string;
   value: number;
@@ -103,6 +133,13 @@ export type WhiteLabelGscTimeseriesPoint = {
   avgPosition: number;
 };
 
+export type WhiteLabelGscMonthRow = WhiteLabelCalendarMonth & {
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  avgPosition: number;
+};
+
 export type WhiteLabelGscPayload = {
   success?: boolean;
   skipped?: true;
@@ -110,6 +147,7 @@ export type WhiteLabelGscPayload = {
   error?: string;
   property?: string;
   timeseries?: WhiteLabelGscTimeseriesPoint[];
+  monthly?: WhiteLabelGscMonthRow[];
   stats?: {
     currentPeriod: {
       startDate: string;
@@ -162,6 +200,13 @@ export type WhiteLabelGa4DailyPoint = WhiteLabelGa4OrganicMetrics & {
   date: string;
 };
 
+export type WhiteLabelGa4MonthRow = WhiteLabelCalendarMonth & {
+  sessions: number;
+  engagedSessions: number;
+  engagementRate: number;
+  averageSessionDurationSec: number;
+};
+
 export type WhiteLabelGa4Payload = {
   success?: true;
   skipped?: true;
@@ -171,12 +216,15 @@ export type WhiteLabelGa4Payload = {
   channel?: string;
   totals?: WhiteLabelGa4OrganicMetrics;
   daily?: WhiteLabelGa4DailyPoint[];
+  monthly?: WhiteLabelGa4MonthRow[];
 };
 
 export type WhiteLabelClientReport = {
   ok: true;
   site: WhiteLabelSiteMeta;
   period: WhiteLabelPeriod;
+  tab?: WhiteLabelReportTab;
+  calendar?: WhiteLabelCalendarMeta;
   promptwatch: WhiteLabelPromptwatchPayload;
   gsc: WhiteLabelGscPayload;
   ndusLeads: WhiteLabelNdusLeadsPayload;
@@ -207,6 +255,7 @@ export type WhiteLabelAccountCard = {
 export type WhiteLabelAccountsOverview = {
   ok: true;
   period: WhiteLabelPeriod;
+  calendar?: WhiteLabelCalendarMeta;
   summary: {
     accountCount: number;
     avgVisibilityPct: number | null;

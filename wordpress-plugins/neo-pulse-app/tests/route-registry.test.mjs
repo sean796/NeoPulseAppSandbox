@@ -73,7 +73,7 @@ describe("neo-pulse-app route registry", () => {
     );
     const publicEntries = publicBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
     const machineEntries = machineBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
-    expect(publicEntries.length).toBe(20);
+    expect(publicEntries.length).toBe(26);
     expect(machineEntries.length).toBe(3);
     for (const entry of [
       "'GET', 'auth/me'",
@@ -90,10 +90,18 @@ describe("neo-pulse-app route registry", () => {
       "'GET', 'organic-dashboard/client-report/open'",
       "'GET', 'organic-dashboard/white-label/client'",
       "'GET', 'organic-dashboard/white-label/accounts'",
+      "'GET', 'organic-dashboard/white-label/v1/*'",
+      "'POST', 'organic-dashboard/white-label/mcp'",
+      "'GET', 'organic-dashboard/white-label/mcp'",
+      "'POST', 'organic-dashboard/white-label/sync'",
+      "'GET', 'organic-dashboard/white-label/sync-status'",
+      "'POST', 'organic-dashboard/white-label/prune-queries'",
       "'GET', 'manager-wordpress-properties/client-logo/*'",
       "'GET', 'gmb/callback'",
       "'GET', 'google-ads/callback'",
       "'GET', 'google-mcp/callback'",
+      "'POST', 'careers/project-room/chat'",
+      "'POST', 'careers/submit'",
       "'POST', 'integrations/hub-data-export'",
       "'POST', 'integrations/hub-data-import'",
       "'POST', 'organic-dashboard/client-report/save'",

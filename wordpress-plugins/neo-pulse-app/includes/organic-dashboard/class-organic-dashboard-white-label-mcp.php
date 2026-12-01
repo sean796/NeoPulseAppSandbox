@@ -11,7 +11,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 
 	private const PROTOCOL_VERSION = '2024-11-05';
 	private const SERVER_NAME      = 'neo-pulse-white-label';
-	private const SERVER_VERSION   = '1.0.0';
+	private const SERVER_VERSION   = '1.1.0';
 
 	public static function dispatch_http( string $method, array $body ): void {
 		$auth = Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api::require_read_api_key();
@@ -92,100 +92,67 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 	 * @return list<array<string,mixed>>
 	 */
 	private static function tool_definitions(): array {
-		$client_props = array(
-			'clientSlug' => array(
-				'type'        => 'string',
-				'description' => 'Client slug (e.g. blind-magic, blinds-west).',
-			),
-			'siteId'     => array(
-				'type'        => 'string',
-				'description' => 'Integrations site UUID (optional alternative to clientSlug).',
-			),
-			'domain'     => array(
-				'type'        => 'string',
-				'description' => 'Site domain host (optional alternative to clientSlug).',
-			),
-			'startDate'  => array(
-				'type'        => 'string',
-				'description' => 'Inclusive start date YYYY-MM-DD (UTC). Defaults to endDate minus 6 days.',
-			),
-			'endDate'    => array(
-				'type'        => 'string',
-				'description' => 'Inclusive end date YYYY-MM-DD (UTC). Clamped to yesterday UTC.',
-			),
-		);
-
 		return array(
 			array(
-				'name'        => 'list_accounts',
-				'description' => 'List all White Label portfolio accounts with optional overview metrics.',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => array(
-						'startDate'      => $client_props['startDate'],
-						'endDate'        => $client_props['endDate'],
-						'includeMetrics' => array(
-							'type'        => 'boolean',
-							'description' => 'When false, return directory only (fast). Default true.',
-						),
-					),
-				),
+				'name'         => 'list_accounts',
+				'description'  => 'List all White Label portfolio accounts with optional overview metrics.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'list_accounts' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'list_accounts' ),
 			),
 			array(
-				'name'        => 'get_client_report',
-				'description' => 'Full White Label client report (PromptWatch, NDUS leads, GA4 organic, GSC).',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => array_merge(
-						$client_props,
-						array(
-							'sections' => array(
-								'type'        => 'array',
-								'items'       => array( 'type' => 'string' ),
-								'description' => 'Optional subset: promptwatch, ndusLeads, ga4, gsc.',
-							),
-						)
-					),
-				),
+				'name'         => 'get_client_report',
+				'description'  => 'Full White Label client report (PromptWatch, NDUS leads, GA4 organic, GSC). Use tab=ai|seo|all to mirror the portal tabs.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_report' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_report' ),
 			),
 			array(
-				'name'        => 'get_client_ai_visibility',
-				'description' => 'PromptWatch AI visibility block for one client.',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => $client_props,
-				),
+				'name'         => 'get_client_ai_tab',
+				'description'  => 'AI tab: PromptWatch visibility, share of voice, sentiment, cited URLs, and tracked prompts.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_ai_tab' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_ai_tab' ),
 			),
 			array(
-				'name'        => 'get_client_leads',
-				'description' => 'Organic and GBP leads (NDUS) for one client.',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => $client_props,
-				),
+				'name'         => 'get_client_seo_tab',
+				'description'  => 'SEO tab: organic/GBP leads, GA4 organic traffic (with monthly rollups), and Search Console.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_seo_tab' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_seo_tab' ),
 			),
 			array(
-				'name'        => 'get_client_ga4_organic',
-				'description' => 'GA4 Organic Search traffic acquisition for one client.',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => $client_props,
-				),
+				'name'         => 'get_client_ai_visibility',
+				'description'  => 'PromptWatch AI visibility block for one client (alias of AI tab section).',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_ai_visibility' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_ai_visibility' ),
 			),
 			array(
-				'name'        => 'get_client_gsc',
-				'description' => 'Google Search Console performance for one client.',
-				'inputSchema' => array(
-					'type'       => 'object',
-					'properties' => $client_props,
-				),
+				'name'         => 'get_client_leads',
+				'description'  => 'Organic and GBP leads (NDUS) for one client.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_leads' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_leads' ),
+			),
+			array(
+				'name'         => 'get_client_ga4_organic',
+				'description'  => 'GA4 Organic Search traffic acquisition for one client.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_ga4_organic' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_ga4_organic' ),
+			),
+			array(
+				'name'         => 'get_client_gsc',
+				'description'  => 'Google Search Console performance for one client.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_gsc' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_gsc' ),
+			),
+			array(
+				'name'         => 'get_report_schema',
+				'description'  => 'JSON Schema (Draft 2020-12) for calendar inputs and AI/SEO/full report outputs.',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_report_schema' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_report_schema' ),
 			),
 		);
 	}
 
 	/**
 	 * @param array<string,mixed> $params
-	 * @return array{content:list<array{type:string,text:string}>,isError?:bool}
+	 * @return array{content:list<array{type:string,text:string}>,structuredContent?:array<string,mixed>,isError?:bool}
 	 */
 	private static function call_tool( array $params ): array {
 		$name      = isset( $params['name'] ) ? trim( (string) $params['name'] ) : '';
@@ -196,47 +163,49 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 				$data = self::tool_list_accounts( $arguments );
 				break;
 			case 'get_client_report':
-				$data = self::tool_client_sections( $arguments, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ) );
+				$data = self::tool_client_sections( $arguments, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ), null );
+				break;
+			case 'get_client_ai_tab':
+				$data = self::tool_client_sections( $arguments, array( 'promptwatch' ), 'ai' );
+				break;
+			case 'get_client_seo_tab':
+				$data = self::tool_client_sections( $arguments, array( 'ndusLeads', 'ga4', 'gsc' ), 'seo' );
 				break;
 			case 'get_client_ai_visibility':
-				$data = self::tool_client_sections( $arguments, array( 'promptwatch' ) );
+				$data = self::tool_client_sections( $arguments, array( 'promptwatch' ), 'ai' );
 				break;
 			case 'get_client_leads':
-				$data = self::tool_client_sections( $arguments, array( 'ndusLeads' ) );
+				$data = self::tool_client_sections( $arguments, array( 'ndusLeads' ), 'seo' );
 				break;
 			case 'get_client_ga4_organic':
-				$data = self::tool_client_sections( $arguments, array( 'ga4' ) );
+				$data = self::tool_client_sections( $arguments, array( 'ga4' ), 'seo' );
 				break;
 			case 'get_client_gsc':
-				$data = self::tool_client_sections( $arguments, array( 'gsc' ) );
+				$data = self::tool_client_sections( $arguments, array( 'gsc' ), 'seo' );
+				break;
+			case 'get_report_schema':
+				$data = array(
+					'ok'      => true,
+					'schemas' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::full_schema_document()['schemas'],
+				);
 				break;
 			default:
-				return array(
-					'content' => array(
-						array(
-							'type' => 'text',
-							'text' => wp_json_encode(
-								array(
-									'ok'    => false,
-									'error' => 'Unknown tool: ' . $name,
-								),
-								JSON_UNESCAPED_SLASHES
-							),
-						),
-					),
-					'isError' => true,
+				$data = array(
+					'ok'    => false,
+					'error' => 'Unknown tool: ' . $name,
 				);
 		}
 
 		$is_error = empty( $data['ok'] );
 		return array(
-			'content' => array(
+			'content'           => array(
 				array(
 					'type' => 'text',
 					'text' => wp_json_encode( $data, JSON_UNESCAPED_SLASHES ),
 				),
 			),
-			'isError' => $is_error,
+			'structuredContent' => $data,
+			'isError'           => $is_error,
 		);
 	}
 
@@ -245,9 +214,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 	 * @return array<string,mixed>
 	 */
 	private static function tool_list_accounts( array $args ): array {
-		$start = isset( $args['startDate'] ) ? trim( (string) $args['startDate'] ) : '';
-		$end   = isset( $args['endDate'] ) ? trim( (string) $args['endDate'] ) : '';
-		$dates = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_dates( $start, $end );
+		$calendar = self::parse_calendar_args( $args );
+		if ( empty( $calendar['ok'] ) ) {
+			return $calendar;
+		}
 
 		$include = true;
 		if ( array_key_exists( 'includeMetrics', $args ) ) {
@@ -259,15 +229,25 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 			}
 		}
 
-		return Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_accounts_payload( $dates, $include, false );
+		$dates = array(
+			'startDate' => $calendar['startDate'],
+			'endDate'   => $calendar['endDate'],
+		);
+		$meta  = array(
+			'preset'        => $calendar['preset'],
+			'comparePeriod' => $calendar['comparePeriod'],
+		);
+
+		return Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_accounts_payload( $dates, $include, false, $meta );
 	}
 
 	/**
 	 * @param array<string,mixed> $args
 	 * @param list<string>        $default_sections
+	 * @param string|null         $forced_tab
 	 * @return array<string,mixed>
 	 */
-	private static function tool_client_sections( array $args, array $default_sections ): array {
+	private static function tool_client_sections( array $args, array $default_sections, ?string $forced_tab ): array {
 		$slug    = isset( $args['clientSlug'] ) ? trim( (string) $args['clientSlug'] ) : '';
 		$site_id = isset( $args['siteId'] ) ? trim( (string) $args['siteId'] ) : '';
 		$domain  = isset( $args['domain'] ) ? trim( (string) $args['domain'] ) : '';
@@ -280,25 +260,67 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 			);
 		}
 
-		$start = isset( $args['startDate'] ) ? trim( (string) $args['startDate'] ) : '';
-		$end   = isset( $args['endDate'] ) ? trim( (string) $args['endDate'] ) : '';
-		$dates = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_dates( $start, $end );
+		$calendar = self::parse_calendar_args( $args );
+		if ( empty( $calendar['ok'] ) ) {
+			return $calendar;
+		}
 
-		$sections = $default_sections;
-		if ( isset( $args['sections'] ) && is_array( $args['sections'] ) ) {
+		$tab = $forced_tab;
+		if ( $tab === null ) {
+			$tab_arg = isset( $args['tab'] ) ? trim( (string) $args['tab'] ) : '';
+			$tab_res = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::resolve_tab( $tab_arg !== '' ? $tab_arg : null );
+			if ( empty( $tab_res['ok'] ) ) {
+				return $tab_res;
+			}
+			$tab      = $tab_res['tab'];
+			$sections = $tab_arg !== '' ? $tab_res['sections'] : $default_sections;
+		} else {
+			$sections = $default_sections;
+		}
+
+		if ( $forced_tab === null && isset( $args['sections'] ) && is_array( $args['sections'] ) && ( ! isset( $args['tab'] ) || trim( (string) $args['tab'] ) === '' ) ) {
 			$parsed = array();
 			foreach ( $args['sections'] as $section ) {
 				$key = trim( (string) $section );
-				if ( in_array( $key, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ), true ) ) {
+				if ( in_array( $key, Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::SECTIONS, true ) ) {
 					$parsed[] = $key;
 				}
 			}
 			if ( ! empty( $parsed ) ) {
 				$sections = array_values( array_unique( $parsed ) );
+			} elseif ( isset( $args['sections'] ) && is_array( $args['sections'] ) && count( $args['sections'] ) > 0 ) {
+				return array(
+					'ok'    => false,
+					'error' => 'Invalid sections. Use promptwatch, ndusLeads, ga4, gsc.',
+				);
 			}
 		}
 
-		return Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_client_payload( $site, $dates, $sections, false );
+		$dates = array(
+			'startDate' => $calendar['startDate'],
+			'endDate'   => $calendar['endDate'],
+		);
+		$meta  = array(
+			'preset'        => $calendar['preset'],
+			'comparePeriod' => $calendar['comparePeriod'],
+		);
+
+		return Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_client_payload( $site, $dates, $sections, false, (string) $tab, $meta );
+	}
+
+	/**
+	 * @param array<string,mixed> $args
+	 * @return array<string,mixed>
+	 */
+	private static function parse_calendar_args( array $args ): array {
+		$preset = isset( $args['preset'] ) ? trim( (string) $args['preset'] ) : '';
+		$start  = isset( $args['startDate'] ) ? trim( (string) $args['startDate'] ) : '';
+		$end    = isset( $args['endDate'] ) ? trim( (string) $args['endDate'] ) : '';
+		return Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::resolve_calendar(
+			$preset !== '' ? $preset : null,
+			$start !== '' ? $start : null,
+			$end !== '' ? $end : null
+		);
 	}
 
 	/**
