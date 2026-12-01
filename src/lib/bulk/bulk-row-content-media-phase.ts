@@ -334,7 +334,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
       postsForInternalLinks,
       skipProductFactCheck: !siteForFactCheck,
       skipHtmlQualityControl: false,
-      alwaysRunEditorialAudit: options.updateTargetPostId == null,
+      alwaysRunEditorialAudit: true,
       keyword: bulkPrimaryKwResolved,
       articleTitle: bulkResolvedPostTitle,
       savedClaims: savedFactClaims,

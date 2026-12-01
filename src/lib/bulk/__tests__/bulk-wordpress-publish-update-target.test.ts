@@ -9,15 +9,21 @@ const {
   createWordPressPostMock,
   updateWordPressPostMock,
   updateOverviewSeoItemMock,
+  runHtmlProofMock,
 } = vi.hoisted(() => ({
   createWordPressPostMock: vi.fn(),
   updateWordPressPostMock: vi.fn(),
   updateOverviewSeoItemMock: vi.fn(),
+  runHtmlProofMock: vi.fn(async () => ({ ok: true, edited: false, postId: 5554 })),
 }));
 
 vi.mock("@/lib/wordpress-api", () => ({
   createWordPressPost: (...args: unknown[]) => createWordPressPostMock(...args),
   updateWordPressPost: (...args: unknown[]) => updateWordPressPostMock(...args),
+}));
+
+vi.mock("@/lib/html-proof/html-proof-api", () => ({
+  runHtmlProof: (...args: unknown[]) => runHtmlProofMock(...args),
 }));
 
 vi.mock("@/lib/wordpress-api/meta", () => ({
@@ -141,6 +147,8 @@ describe("publishBulkRowToWordPressSites updateTargetPostId contract", () => {
     createWordPressPostMock.mockReset();
     updateWordPressPostMock.mockReset();
     updateOverviewSeoItemMock.mockReset();
+    runHtmlProofMock.mockReset();
+    runHtmlProofMock.mockResolvedValue({ ok: true, edited: false, postId: 5554 });
   });
 
   it("updates in place, preserves CPT endpoint + slug, upgrades legacy FAQ table, and fires onRowPublished", async () => {
@@ -174,6 +182,14 @@ describe("publishBulkRowToWordPressSites updateTargetPostId contract", () => {
     expect(callArgs[13]).toBe("service-area");
 
     expect(updateOverviewSeoItemMock).toHaveBeenCalledTimes(1);
+    expect(runHtmlProofMock).toHaveBeenCalledTimes(1);
+    expect(runHtmlProofMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteId: site.id,
+        siteUrl: site.siteUrl,
+        postId: 5554,
+      }),
+    );
     expect(onRowPublished).toHaveBeenCalledTimes(1);
     expect(onRowPublished).toHaveBeenCalledWith(
       expect.objectContaining({

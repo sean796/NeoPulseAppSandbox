@@ -24,6 +24,42 @@ class Neo_Pulse_App_Html_Proof_Route {
 		$subpath = trim( $subpath, '/' );
 		if ( $subpath === 'run' && strtoupper( $method ) === 'POST' ) {
 			$site_id = trim( (string) ( $body['siteId'] ?? '' ) );
+			$post_id = (int) ( $body['postId'] ?? 0 );
+			$site    = array(
+				'id'          => $site_id,
+				'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
+				'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
+				'username'    => trim( (string) ( $body['username'] ?? '' ) ),
+				'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+				'locations'   => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
+				'napInfo'     => isset( $body['napInfo'] ) && is_array( $body['napInfo'] ) ? $body['napInfo'] : array(),
+			);
+
+			if ( $post_id > 0 ) {
+				@set_time_limit( 180 );
+				$proof = Neo_Pulse_App_Html_Proof_Worker::proof_one_post(
+					$site,
+					array(
+						'id'    => $post_id,
+						'title' => trim( (string) ( $body['title'] ?? '' ) ),
+						'url'   => trim( (string) ( $body['url'] ?? '' ) ),
+					)
+				);
+				if ( is_wp_error( $proof ) ) {
+					Neo_Pulse_App_Api_Dispatcher::send_json(
+						array(
+							'ok'     => false,
+							'postId' => $post_id,
+							'error'  => $proof->get_error_message(),
+						),
+						500
+					);
+					return;
+				}
+				Neo_Pulse_App_Api_Dispatcher::send_json( $proof, 200 );
+				return;
+			}
+
 			$team_id = (int) ( $body['teamId'] ?? 0 );
 			$to      = trim( (string) ( $body['to'] ?? '' ) );
 			$opts    = array(
@@ -32,15 +68,7 @@ class Neo_Pulse_App_Html_Proof_Route {
 				'teamId' => $team_id,
 				'userId' => (int) ( $user['id'] ?? 0 ),
 				'to'     => $to !== '' ? $to : Neo_Pulse_App_Html_Proof_Schedule::DEFAULT_TO,
-				'site'   => array(
-					'id'          => $site_id,
-					'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
-					'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'    => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword' => (string) ( $body['appPassword'] ?? '' ),
-					'locations'   => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
-					'napInfo'     => isset( $body['napInfo'] ) && is_array( $body['napInfo'] ) ? $body['napInfo'] : array(),
-				),
+				'site'   => $site,
 			);
 
 			$started = Neo_Pulse_App_Html_Proof_Runner::start( $opts );

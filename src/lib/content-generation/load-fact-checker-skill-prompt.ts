@@ -38,7 +38,8 @@ export function buildFactCheckerExtractSystemPrompt(): string {
   return [
     "You extract material product and service claims from one article section.",
     "Return JSON only: {\"quotes\":[\"...\"]}.",
-    "At most two quotes. Each quote is an exact substring of the section text.",
+    "At most two quotes. Each quote MUST be one complete standalone sentence copied exactly from the section text (starts at a sentence boundary and ends with . ! or ?).",
+    "Never quote a partial clause, mid-sentence fragment, or words that leave a dangling and/or/cause/with behind.",
     "Keep only specs, prices, safety, energy, warranty, lifespan, and named products.",
     "Skip lifestyle, NAP, streets, phones, and thin marketing lines.",
     "No sources. No rewrites. No verdicts. Empty quotes array when nothing material.",
@@ -53,7 +54,7 @@ export function buildFactCheckerExtractUserPrompt(sectionPlain: string, sectionT
     "SECTION TEXT:",
     sectionPlain.slice(0, 24000),
     "",
-    'Return {"quotes":[...]} with at most two exact substrings.',
+    'Return {"quotes":[...]} with at most two complete standalone sentences copied exactly from the section. Never partial clauses.',
   ].join("\n");
 }
 
@@ -99,7 +100,7 @@ Article edit mapping:
 - supported or partially_supported: non-empty plain-text replacement, a real http(s) sourceUrl, and a non-empty anchor phrase that appears verbatim in replacement.
 - partially_supported: the full qualification must appear inside replacement as natural prose (not only in the qualification field). If you cannot put that qualification in the replacement honestly, use verdict omit with empty replacement, sourceUrl, and anchor. Never return partially_supported with qualification only in the separate field.
 - contradicted: non-empty replacement only when a competitive-neutral source supports the corrected wording (same sourceUrl + anchor rules). Otherwise replacement "".
-- omit: the claim must leave the article because no competitive-neutral page exists. replacement "", sourceUrl "", anchor "". Do not use omit to dodge a missing link when a real source page exists.
+- omit: ONLY when the quote is an entire standalone sentence that must leave the article because no competitive-neutral page exists. replacement "", sourceUrl "", anchor "". If the unsourced claim sits inside a multi-part sentence, do NOT blank a clause: rewrite the whole sentence with a non-empty replacement (supported, partially_supported, contradicted, or improve). Forbidden: omit that leaves "and cause, so", "and before recommending", "here,.", "with, corroded", or any truncated thought. Do not use omit to dodge a missing link when a real source page exists.
 - improve: originality and authority only, and only when the sentence states no product or performance fact. replacement is a clearer sentence using knowledge already in the quote. sourceUrl "", anchor "". If the clearer sentence names a product, material, or performance fact, it is not improve: use supported or partially_supported and include the real sourceUrl and anchor. Cap improve edits at six. Leave good sentences alone.
 - TABLE CELLS: never delete the only text in a <td>. Omit and empty replacement are forbidden when the quote is table-cell text (comparison, pricing, installation, or FAQ answer). Write a non-empty qualified replacement that keeps the cell filled. State the limit in plain buyer language. Do not leave the cell blank.
 

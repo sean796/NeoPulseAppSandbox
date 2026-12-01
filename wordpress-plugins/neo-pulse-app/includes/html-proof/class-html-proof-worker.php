@@ -131,6 +131,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 		$next = self::fix_empty_description_cells( $next, $rows );
 		$next = self::strip_empty_list_items( $next, $rows );
 		$next = self::fix_image_tags( $next, $rows );
+		$next = self::ensure_flo_faq_wrapper( $next, $rows );
 		$next = self::strip_orphan_closers( $next, $rows );
 		$next = self::drop_identical_tables( $next, $rows );
 		$next = self::collapse_thrice_repeated_sentences( $next, $rows );
@@ -138,6 +139,42 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			'html' => $next,
 			'rows' => $rows,
 		);
+	}
+
+	/**
+	 * Wrap bare #faq + <details> blocks in <div class="flo-faq"> so accordion CSS applies.
+	 *
+	 * @param array<int,array<string,mixed>> $rows
+	 */
+	private static function ensure_flo_faq_wrapper( string $html, array &$rows ): string {
+		if (
+			! preg_match( '/<h2\b[^>]*\bid=["\']faq["\'][^>]*>/i', $html )
+			|| ! preg_match( '/<details\b/i', $html )
+			|| preg_match( '/class=["\'][^"\']*\bflo-faq\b/i', $html )
+		) {
+			return $html;
+		}
+		$wrapped = preg_replace(
+			'/(<h2\b[^>]*\bid=["\']faq["\'][^>]*>)/i',
+			'<div class="flo-faq">$1',
+			$html,
+			1
+		);
+		if ( ! is_string( $wrapped ) || $wrapped === $html ) {
+			return $html;
+		}
+		$open  = preg_match_all( '/<div\b/i', $wrapped );
+		$close = preg_match_all( '/<\/div\b/i', $wrapped );
+		if ( $open > $close ) {
+			$wrapped = rtrim( $wrapped ) . "\n</div>";
+		}
+		$rows[] = array(
+			'issue'  => 'html',
+			'action' => 'fixed',
+			'before' => 'Missing flo-faq wrapper around #faq details',
+			'after'  => 'Wrapped #faq details in <div class="flo-faq">',
+		);
+		return $wrapped;
 	}
 
 	/**
@@ -211,6 +248,40 @@ class Neo_Pulse_App_Html_Proof_Worker {
 				'before' => 'Orphan closers at end of page',
 				'quote'  => $orphan,
 			);
+		}
+		if ( preg_match_all( '/<(p|li|td)\b[^>]*>([\s\S]*?)<\/\1>/i', $html, $bmatches, PREG_SET_ORDER ) ) {
+			foreach ( $bmatches as $bm ) {
+				$plain = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) ( $bm[2] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ?? '' );
+				if ( $plain === '' ) {
+					continue;
+				}
+				if (
+					preg_match( '/\b(?:and|or|but|so|with|before|after|because|when|while|that|which|who)\s*,\s*(?:so|and|or|but|the|a|an|corroded|recommending)\b/iu', $plain )
+					|| preg_match( '/,\s*\./u', $plain )
+					|| preg_match( '/\b(?:and|or|but|so|with|before)\s+(?:before|after|so|to)\b/iu', $plain )
+				) {
+					$issues[] = array(
+						'type'   => 'truncated_sentence',
+						'before' => 'Truncated sentence or punctuation collision',
+						'quote'  => (string) ( $bm[0] ?? '' ),
+					);
+				}
+			}
+		}
+		if ( preg_match_all( '/<h2\b[^>]*>([\s\S]*?(?:cost|pricing|price|how much)[\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b|$)/iu', $html, $pmatches, PREG_SET_ORDER ) ) {
+			foreach ( $pmatches as $pm ) {
+				$section_plain = trim( wp_strip_all_tags( (string) ( $pm[2] ?? '' ) ) );
+				if ( strlen( $section_plain ) < 40 ) {
+					continue;
+				}
+				if ( ! preg_match( '/\$\s?\d|\b\d{2,4}\s*(?:-|to|–)\s*\$?\d{2,4}\b|\b(?:CAD|USD)\b/u', $section_plain ) ) {
+					$issues[] = array(
+						'type'   => 'unfulfilled_pricing_h2',
+						'before' => 'Pricing H2 has no concrete dollar ranges',
+						'quote'  => (string) ( $pm[0] ?? '' ),
+					);
+				}
+			}
 		}
 		return $issues;
 	}
@@ -350,7 +421,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 	 * @param array<string,mixed> $page
 	 * @return array{html:string,rows:array<int,array<string,mixed>>,changed:bool,needsModel:bool}|WP_Error
 	 */
-	public static function proof_page( array $page, bool $allow_model = true, array $site = array() ) {
+	public static function proof_page( array $page, bool $allow_model = true, array $site = array(), bool $always_audit = false ) {
 		$raw   = (string) ( $page['content'] ?? '' );
 		$title = (string) ( $page['title'] ?? '' );
 		$url   = (string) ( $page['url'] ?? '' );
@@ -398,6 +469,13 @@ class Neo_Pulse_App_Html_Proof_Worker {
 				}
 			}
 			$issues = self::scan_page( $html );
+			if ( count( $issues ) === 0 && $always_audit && $round === 0 ) {
+				$issues[] = array(
+					'type'   => 'aiseo_audit',
+					'before' => 'Full Senior AISEO & HTML post-publish audit',
+					'quote'  => '',
+				);
+			}
 			if ( count( $issues ) === 0 ) {
 				break;
 			}
@@ -463,6 +541,48 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			'rows'    => $rows,
 			'changed' => $html !== $raw,
 			'open'    => count( $open_issues ),
+		);
+	}
+
+	/**
+	 * Read, Senior AISEO proof, and write back a single published post via Neo MCP.
+	 *
+	 * @param array<string,mixed> $site
+	 * @param array<string,mixed> $post
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public static function proof_one_post( array $site, array $post ) {
+		$post_id = (int) ( $post['id'] ?? 0 );
+		if ( $post_id <= 0 ) {
+			return new WP_Error( 'neo-pulse_html_proof_post', 'postId is required' );
+		}
+		$content = self::read_post_content( $site, $post );
+		if ( is_wp_error( $content ) ) {
+			return $content;
+		}
+		$page = array(
+			'id'      => $post_id,
+			'title'   => (string) ( $post['title'] ?? '' ),
+			'url'     => (string) ( $post['url'] ?? '' ),
+			'content' => (string) $content,
+		);
+		$proof = self::proof_page( $page, true, $site, true );
+		if ( is_wp_error( $proof ) ) {
+			return $proof;
+		}
+		$edited = ! empty( $proof['changed'] );
+		if ( $edited ) {
+			$write = self::update_post_content( $site, $post, (string) ( $proof['html'] ?? '' ) );
+			if ( is_wp_error( $write ) ) {
+				return $write;
+			}
+		}
+		return array(
+			'ok'     => true,
+			'postId' => $post_id,
+			'edited' => $edited,
+			'open'   => (int) ( $proof['open'] ?? 0 ),
+			'rows'   => isset( $proof['rows'] ) && is_array( $proof['rows'] ) ? $proof['rows'] : array(),
 		);
 	}
 
@@ -1037,6 +1157,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			. "Images: add missing alt from the file name or caption; close unclosed img tags; do not invent a missing src URL.\n"
 			. "Duplicate later sections: rewrite only the later section. Never change the earlier section.\n"
 			. "FAQ and other gaps: fill only with text already on that page. Never put the question back into the answer cell.\n"
+			. "Senior AISEO/GEO audit: repair every truncated mid-sentence clause and punctuation collision (e.g. 'and cause, so', 'here,.', 'with, corroded'); add realistic local dollar ranges when a pricing H2 lacks figures; smooth repetitive exact-match keyword stuffing; rewrite synthetic prompt-question blockquotes into concrete local scenarios; strengthen thin Research & Fact-Checking E-E-A-T lines without inventing fake certifications or URLs. Return {\"pageId\":number,\"edits\":[]} if zero defects remain.\n"
 			. $rules;
 	}
 

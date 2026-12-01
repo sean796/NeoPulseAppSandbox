@@ -160,4 +160,32 @@ describe("overview-research-disclosure", () => {
     const urls = collectExternalSourceUrlsFromHtml(stripped, "https://blindmagic.com");
     expect(urls).toEqual(["https://energy.gov/guide"]);
   });
+
+  it("preserves <div class=\"flo-faq\"> and balanced divs when called twice in a row", () => {
+    const src = [
+      "<p>Intro</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>Question?</h3></summary><p>Answer.</p></details></div>',
+    ].join("\n");
+    const once = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "blinds repair",
+      author: "In the Shade",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://intheshadeflorida.com",
+    });
+    const twice = insertResearchAndFactCheckingDisclosure({
+      html: once,
+      topic: "blinds repair",
+      author: "In the Shade",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://intheshadeflorida.com",
+    });
+    expect(twice).toContain('<div class="flo-faq">');
+    expect((twice.match(/<div\b/gi) ?? []).length).toBe(
+      (twice.match(/<\/div\b/gi) ?? []).length,
+    );
+    expect(twice.indexOf(`id="${RESEARCH_DISCLOSURE_ANCHOR_ID}"`)).toBeLessThan(
+      twice.indexOf('<div class="flo-faq">'),
+    );
+  });
 });

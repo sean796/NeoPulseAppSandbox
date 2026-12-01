@@ -9,6 +9,9 @@ export type HtmlProofRunResult = {
   error?: string;
   runId?: number;
   runIds?: number[];
+  postId?: number;
+  edited?: boolean;
+  open?: number;
 };
 
 export async function runHtmlProof(opts: {
@@ -20,10 +23,15 @@ export async function runHtmlProof(opts: {
   teamId?: number;
   to?: string;
   site?: WordPressSite;
+  postId?: number;
+  title?: string;
+  url?: string;
 }): Promise<HtmlProofRunResult> {
   const site = opts.site;
   const started = performance.now();
-  logger.start(`POST /api/html-proof/run | ${opts.siteName ?? opts.siteId}`);
+  logger.start(
+    `POST /api/html-proof/run | ${opts.siteName ?? opts.siteId}${opts.postId ? ` #${opts.postId}` : ""}`,
+  );
   const res = await fetch(backendApiUrl("/html-proof/run"), {
     method: "POST",
     credentials: "include",
@@ -38,11 +46,12 @@ export async function runHtmlProof(opts: {
       to: opts.to,
       locations: site?.locations,
       napInfo: site?.napInfo,
+      ...(opts.postId ? { postId: opts.postId, title: opts.title ?? "", url: opts.url ?? "" } : {}),
     }),
   });
   const data = (await res.json().catch(() => ({}))) as HtmlProofRunResult;
   logger.success(
-    `POST /api/html-proof/run | ${res.status} | ${((performance.now() - started) / 1000).toFixed(1)}s | ${data.runId ?? data.error ?? ""}`,
+    `POST /api/html-proof/run | ${res.status} | ${((performance.now() - started) / 1000).toFixed(1)}s | ${data.postId ?? data.runId ?? data.error ?? ""}`,
   );
   const runId =
     typeof data.runId === "number" && data.runId > 0
@@ -52,7 +61,7 @@ export async function runHtmlProof(opts: {
         : undefined;
 
   if (res.ok || res.status === 202) {
-    return { ...data, ok: true, started: true, runId };
+    return { ...data, ok: true, started: !opts.postId, runId };
   }
 
   return {

@@ -41,9 +41,7 @@ describe("Auto SEO parallel speed and instant publish completion", () => {
     const contentPhaseSrc = readWorkspaceFile("src/lib/bulk/bulk-row-content-media-phase.ts");
     expect(contentPhaseSrc).toContain("if (prestartedFaqBundlePromise)");
     expect(contentPhaseSrc).toContain("if (prestartedMetaDescriptionPromise)");
-    expect(contentPhaseSrc).toContain(
-      "alwaysRunEditorialAudit: options.updateTargetPostId == null",
-    );
+    expect(contentPhaseSrc).toContain("alwaysRunEditorialAudit: true");
   });
 
   it("does not block WordPress publish return on runDecisionAuditTask", () => {

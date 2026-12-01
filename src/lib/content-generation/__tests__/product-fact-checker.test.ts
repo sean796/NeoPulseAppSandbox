@@ -391,4 +391,51 @@ describe("softFinishProductFactCheckEdits", () => {
     expect(out).not.toContain("500 hours");
     expect(out).toContain("Footer.");
   });
+
+  it("refuses partial-sentence clause omits so sentences are never truncated", () => {
+    const html = [
+      "<p>In Stuart, Florida, coastal salt air and June-to-September humidity frequently corrode metal brackets, stiffen headrails, and cause fabric mildew, so the visit determines whether parts replacement works.</p>",
+      "<p>At In the Shade, we unclip the headrail to inspect bracket depth, test lift-cord tension, and check clutch wear before recommending a hardware swap.</p>",
+      "<p>Homeowners dealing with frayed cords, corroded brackets, or stalled motorized rails should book a visit.</p>",
+    ].join("\n");
+    const out = softFinishProductFactCheckEdits(
+      html,
+      [
+        {
+          quote: "fabric mildew",
+          verdict: "omit",
+          replacement: "",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+        {
+          quote: "check clutch wear ",
+          verdict: "omit",
+          replacement: "",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+        {
+          quote: "frayed cords",
+          verdict: "omit",
+          replacement: "",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+      ],
+      "intheshadeflorida.com",
+    );
+    expect(out).toContain("and cause fabric mildew, so");
+    expect(out).toContain("and check clutch wear before recommending");
+    expect(out).toContain("dealing with frayed cords, corroded brackets");
+    expect(out).not.toContain("and cause, so");
+    expect(out).not.toContain("and before recommending");
+    expect(out).not.toContain("dealing with, corroded");
+  });
 });

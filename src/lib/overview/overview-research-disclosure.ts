@@ -5,7 +5,10 @@
 
 import { findH2OpenPositions } from "@/lib/overview/overview-blog-overview-prepend";
 import { plainTextFromH2InnerHtml } from "@/lib/overview/overview-blog-headers-extract";
-import { stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
+import {
+  findPrecedingFloFaqDivOpen,
+  stripTrailingFaqSection,
+} from "@/lib/overview/overview-blog-faq-append";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
 import { extractFactSourceMarkdownUrls } from "@/lib/content-generation/fact-source-markdown-link";
 
@@ -58,6 +61,11 @@ export function stripResearchDisclosureSection(html: string): string {
         end = pos;
         break;
       }
+    }
+    // Keep `<div class="flo-faq">` when it sits between disclosure and FAQ H2.
+    const floFaqOpen = findPrecedingFloFaqDivOpen(src, end);
+    if (floFaqOpen >= 0 && floFaqOpen > openAt) {
+      end = floFaqOpen;
     }
     return `${src.slice(0, openAt).trimEnd()}\n${src.slice(end).trimStart()}`.trim();
   }

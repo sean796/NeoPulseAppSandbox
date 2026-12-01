@@ -5,6 +5,7 @@ import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-befo
 import { deduplicateInternalLinksInHtml } from "@/lib/content-generation/sanitizer/link-rules-dedupe";
 import {
   DANGLING_SENTENCE_END_RE,
+  MID_SENTENCE_COLLISION_RE,
   isCellTextBlankOrPunctuationOnly,
 } from "@/lib/content-generation/table-cell-fill";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
@@ -34,7 +35,9 @@ export type HarnessHtmlContentDefect = {
     | "generic_single_word_anchor"
     | "template_or_code_leak"
     | "raw_markdown_leak"
-    | "empty_block";
+    | "empty_block"
+    | "orphan_div"
+    | "unfulfilled_pricing_h2";
   snippet: string;
 };
 
@@ -314,13 +317,35 @@ export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentD
     if (tag === "li" && isLabelOnlyBullet(inner)) {
       defects.push({ kind: "empty_label_bullet", snippet: m[0] });
     }
-    if (DANGLING_SENTENCE_END_RE.test(plain)) {
+    if (
+      DANGLING_SENTENCE_END_RE.test(plain) ||
+      MID_SENTENCE_COLLISION_RE.test(plain)
+    ) {
       defects.push({ kind: "dangling_sentence", snippet: m[0] });
     } else if (tag === "p" && plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain)) {
       defects.push({ kind: "dangling_sentence", snippet: m[0] });
     }
     if (TEMPLATE_OR_CODE_LEAK_RE.test(plain)) {
       defects.push({ kind: "template_or_code_leak", snippet: m[0] });
+    }
+  }
+
+  const openDivs = (withoutScripts.match(/<div\b/gi) ?? []).length;
+  const closeDivs = (withoutScripts.match(/<\/div\b/gi) ?? []).length;
+  if (closeDivs > openDivs) {
+    defects.push({
+      kind: "orphan_div",
+      snippet: withoutScripts.slice(Math.max(0, withoutScripts.length - 240)),
+    });
+  }
+
+  const pricingH2Re =
+    /<h2\b[^>]*>([\s\S]*?(?:cost|pricing|price|how much)[\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b|$)/gi;
+  while ((m = pricingH2Re.exec(withoutScripts)) !== null) {
+    const sectionPlain = plainHtmlText(m[2] ?? "");
+    if (sectionPlain.length < 40) continue;
+    if (!/\$\s?\d|\b\d{2,4}\s*(?:-|to|–)\s*\$?\d{2,4}\b|\b(?:CAD|USD)\b/i.test(sectionPlain)) {
+      defects.push({ kind: "unfulfilled_pricing_h2", snippet: m[0].slice(0, 280) });
     }
   }
 
@@ -653,12 +678,13 @@ export async function runHarnessHtmlQualityControl(
         system: [
           "You are a senior AISEO/GEO and HTML editor auditing and fixing a finished WordPress article to publication-ready quality.",
           "Audit the ENTIRE article HTML (plus any pre-flagged items and the full internal links list) and surgically fix EVERY real AISEO/GEO or HTML defect:",
-          "(1) Incomplete/stub sentences or unfinished real-world examples/recommendations (e.g. '<p>Brand recommends.</p>', truncated thoughts, comma-ended paragraphs — complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article);",
-          "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive keyword stuffing or consecutive-section repetition that adds no new information, and hollow 'we see/we recommend' filler without concrete diagnostic reasoning;",
-          "(3) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page (e.g. 'structured data implementation' -> '/blog/website-analytics-explained/', 'SEO content' -> '/blog/free-seo-audit/', 'Yoast SEO' -> '/blog/wordpress-features/', 'SEO analytics reports' -> '/blog/seo-cost/', 'user engagement' -> '/blog/website-audit-fix-errors/'), EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a href=\"...\">anchor text</a> back to plain text 'anchor text'. Never keep forced or off-topic internal links just to hit a link count. Also fix split brand/product anchors ('<a>Hunter</a> Douglas' -> '<a>Hunter Douglas</a>'), generic single-word anchors ('<a>window</a>', '<a>repair</a>' -> descriptive 2-4 word phrase matching the href), broken/duplicated NAP links, or stray characters after </a>;",
-          "(4) HTML & structural defects: empty or punctuation-only <td> cells ('<td>.</td>'), ragged tables, redundant summary <table> blocks placed immediately above <h3> subsections that repeat the exact same points (drop the redundant summary table and keep the detailed <h3> sections), empty label bullets ('<li><strong>Label:</strong></li>'), invalid JSON-LD, exposed AI editorial guardrails ('statements are limited to...', 'left out'), or raw markdown/template leaks;",
-          "(5) Unlinked self-references & citation accuracy: reword any plain-text self-reference like 'Checking our guide on...' or 'review our price list...' when there is no <a> tag on it, link any plain-text source under Research & Fact-Checking if that exact source URL was already linked earlier in the article (never invent a new URL), ensure Research & Fact-Checking prose matches the actual linked sources below it, and ensure H2 id attributes align with their heading text.",
-          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs, prices, specs, or facts not supported by the article or the verified URL list. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
+          "(1) Incomplete/stub/truncated sentences and mid-sentence collisions (e.g. 'and cause, so', 'and before recommending', 'here,.', 'complex,.', 'dealing with, corroded', '<p>Brand recommends.</p>', comma-ended paragraphs). Complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article;",
+          "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive exact-match keyword stuffing (same long focus phrase forced 2+ times into unnatural syntax), consecutive-section repetition that adds no new information, hollow 'we see/we recommend' filler without concrete diagnostic reasoning, and synthetic prompt-question blockquotes (rewrite into a genuine local before/after case with concrete outcomes already supported by the article);",
+          "(3) Unfulfilled pricing H2 promises: when an H2 mentions cost/pricing/how much but the section body has no concrete dollar ranges or service-call benchmarks, add realistic ranges grounded in what the article already implies (part type, motorization, trip/diagnosis) without inventing unsupported brand-specific MSRP;",
+          "(4) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page, EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a> back to plain text. Also fix split brand/product anchors, generic single-word anchors, broken/duplicated NAP links, or stray characters after </a>;",
+          "(5) HTML & structural defects: orphan closing </div> with no matching open (especially around FAQ), missing <div class=\"flo-faq\"> around <h2 id=\"faq\"> + <details>, empty or punctuation-only <td> cells, ragged tables, redundant summary tables above matching <h3> subsections, empty label bullets, invalid JSON-LD, exposed AI editorial guardrails, or raw markdown/template leaks;",
+          "(6) Research & Fact-Checking E-E-A-T: strengthen thin 'Written by X. Research reviewed: Month Year.' lines with concrete local credentials already supported by the article (years of coastal install/repair experience, manufacturer certification, service area) without inventing fake certifications;",
+          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, <div class=\"flo-faq\">...</div>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs or unsupported brand MSRP. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
         ].join(" "),
         user: [
           `PRE-FLAGGED DEFECTS:\n${defectList}`,

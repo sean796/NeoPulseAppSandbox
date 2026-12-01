@@ -44,6 +44,7 @@ import {
   resolveWordPressPostStatusForSchedule,
 } from "@/lib/wordpress-scheduler";
 import { createWordPressPost, updateWordPressPost } from "@/lib/wordpress-api";
+import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
 import { validateAndStripInvalidLinksFromContent } from "@/lib/wordpress-api/validate-internal-links";
 import {
   ensureBulkSiteFeaturedImageFromMaps,
@@ -601,6 +602,36 @@ export async function publishBulkRowToWordPressSites(
           contentForUpload = acfSync.contentForUpload;
         }
 
+        options.onProgress?.(
+          rowIndex,
+          0,
+          `Running Neo MCP Senior AISEO post-publish audit on ${site.name} (#${postResult.postId})...`,
+        );
+        const postProof = await runHtmlProof({
+          siteId: site.id,
+          siteName: site.name,
+          siteUrl: site.siteUrl,
+          username: site.username,
+          appPassword: site.appPassword,
+          site,
+          postId: postResult.postId,
+          title: postTitle,
+          url: postResult.link,
+        }).catch((proofErr: unknown) => ({
+          ok: false,
+          edited: false,
+          postId: postResult.postId,
+          error: proofErr instanceof Error ? proofErr.message : String(proofErr),
+        }));
+        const proofSummary = postProof.ok
+          ? postProof.edited
+            ? "Neo MCP audit repaired post"
+            : "Neo MCP audit clean"
+          : `Neo MCP audit warning: ${postProof.error || "failed"}`;
+        if (!postProof.ok) {
+          logger.warn(`[WordPress] Post-publish Neo MCP audit warning for #${postResult.postId}:`, postProof.error);
+        }
+
         addBulkWordPressPostArtifacts({
           site,
           siteIndex,
@@ -627,14 +658,14 @@ export async function publishBulkRowToWordPressSites(
         options.onProgress?.(
           rowIndex,
           0,
-          `WordPress post ${verb} on ${site.name}: ${postResult.link || postResult.postId} (ID ${postResult.postId})`,
+          `WordPress post ${verb} on ${site.name}: ${postResult.link || postResult.postId} (ID ${postResult.postId}, ${proofSummary})`,
         );
         options.onAppendHistory?.({
           ts: Date.now(),
           entityOrTitle: enrichedRow.entity?.trim() || enrichedRow.title || undefined,
           site: site.name,
           step: "upload",
-          message: `Post ${verb} on ${site.name}: ID ${postResult.postId}${acfUpdatedList?.length ? `, ACF updated: ${acfUpdatedList.join(", ")}` : ""}`,
+          message: `Post ${verb} on ${site.name}: ID ${postResult.postId}${acfUpdatedList?.length ? `, ACF updated: ${acfUpdatedList.join(", ")}` : ""} (${proofSummary})`,
           outcome: "ok",
           postId: postResult.postId,
           permalink: postResult.link,

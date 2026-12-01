@@ -28,7 +28,16 @@ class Neo_Pulse_Wp_Faq {
 		if ( ! ( $post instanceof WP_Post ) ) {
 			return;
 		}
-		if ( stripos( (string) $post->post_content, 'flo-faq' ) !== false ) {
+		$content = (string) $post->post_content;
+		if ( stripos( $content, 'flo-faq' ) !== false ) {
+			wp_enqueue_style( 'neo-pulse-faq' );
+			return;
+		}
+		// Bare harness FAQ accordion (missing wrapper) still needs styles.
+		if (
+			preg_match( '/<h2\b[^>]*\bid=["\']faq["\'][^>]*>/i', $content )
+			&& stripos( $content, '<details' ) !== false
+		) {
 			wp_enqueue_style( 'neo-pulse-faq' );
 		}
 	}

@@ -81,7 +81,7 @@ function openTagHasFloFaqClass(openTagLower: string): boolean {
 }
 
 /** Start index of `<div class="flo-faq">` immediately before the FAQ H2, or -1. */
-function findPrecedingFloFaqDivOpen(html: string, h2OpenAt: number): number {
+export function findPrecedingFloFaqDivOpen(html: string, h2OpenAt: number): number {
   const low = html.toLowerCase();
   let searchEnd = h2OpenAt;
   for (let guard = 0; guard < 8; guard += 1) {
@@ -206,11 +206,39 @@ function isUsableFaqPair(question: string, answer: string): boolean {
   return true;
 }
 
+/**
+ * Wrap a bare `#faq` / exact FAQ-title H2 + following details accordion in `.flo-faq`
+ * when the wrapper is missing (prevents orphan `</div>` and missing FAQ CSS).
+ */
+export function ensureFloFaqWrapper(html: string): string {
+  const src = html ?? "";
+  if (!src.trim()) return src;
+  if (new RegExp(`class=["'][^"']*\\b${FLO_FAQ_CLASS}\\b`, "i").test(src)) {
+    return src;
+  }
+  const positions = findH2OpenPositions(src);
+  for (let i = positions.length - 1; i >= 0; i -= 1) {
+    const openAt = positions[i]!;
+    const title = h2TitleAt(src, openAt);
+    const isHarnessFaq =
+      headingOpenHasFaqId(src, openAt) || isTrailingFaqReplaceHeading(title);
+    if (!isHarnessFaq) continue;
+    if (findPrecedingFloFaqDivOpen(src, openAt) >= 0) continue;
+    const start = faqBlockStartBeforeH2(src, openAt);
+    let endAt = faqSectionEndAt(src, openAt);
+    endAt = endAfterClosingDiv(src, endAt);
+    const block = src.slice(start, endAt).replace(/\s*<\/div>\s*$/i, "").trimEnd();
+    if (!/<details\b/i.test(block) && !/<table\b/i.test(block)) continue;
+    return `${src.slice(0, start)}<div class="${FLO_FAQ_CLASS}">\n${block}\n</div>${src.slice(endAt)}`;
+  }
+  return src;
+}
+
 /** Force FAQ accordion rows to stay expanded (`open`) Blind Magic style. */
 export function ensureOpenAccordionFaqDetails(html: string): string {
-  const src = html ?? "";
-  if (!src || !/<details\b/i.test(src)) return src;
-  return src.replace(
+  const wrapped = ensureFloFaqWrapper(html ?? "");
+  if (!wrapped || !/<details\b/i.test(wrapped)) return wrapped;
+  return wrapped.replace(
     /<details(?![^>]*\bopen\b)(\s[^>]*)?>\s*<summary>\s*<h3\b/gi,
     "<details open$1>\n<summary><h3",
   );
