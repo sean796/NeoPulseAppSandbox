@@ -462,7 +462,7 @@ class Neo_Pulse_App_Changelog_Newsletter_Runner {
 					array(
 						'model'           => $model,
 						'temperature'     => $temp,
-						'max_tokens'      => $max_tokens,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 						'messages'        => array(
 							array( 'role' => 'system', 'content' => $system ),

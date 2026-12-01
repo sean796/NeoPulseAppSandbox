@@ -19,6 +19,10 @@ import {
 } from "@/lib/overview/overview-row-scrape";
 import { fetchLiveWordPressPostBodyForRow } from "@/lib/overview/overview-aiseo-source-html";
 import { extractH2TextsFromHtml } from "@/lib/overview/overview-blog-headers-extract";
+import {
+  ensureOpenAccordionFaqDetails,
+  upgradeLegacyFloFaqTableHtml,
+} from "@/lib/overview/overview-blog-faq-append";
 import type { OverviewInventoryUrlMatch } from "@/lib/overview/overview-row-scrape";
 import type { WordPressSite } from "@/components/integrations/types";
 import type { OverviewBinding } from "@/hooks/overview/use-overview-wordpress-binding";
@@ -365,9 +369,12 @@ export function useOverviewTabScrapeWp({
           return;
         }
         if (liveBodyHtml?.trim()) {
-          patch.postContent = liveBodyHtml.trim();
-          patch.postContentOptimized = liveBodyHtml.trim();
-          const h2s = extractH2TextsFromHtml(liveBodyHtml);
+          const normalizedBody = ensureOpenAccordionFaqDetails(
+            upgradeLegacyFloFaqTableHtml(liveBodyHtml.trim()),
+          );
+          patch.postContent = normalizedBody;
+          patch.postContentOptimized = normalizedBody;
+          const h2s = extractH2TextsFromHtml(normalizedBody);
           if (h2s.length) patch.blogH2List = h2s;
           if (invMatchAfter?.row?.id) {
             mergeInventoryContentForSource(site, sitemapSource, [
@@ -376,7 +383,7 @@ export function useOverviewTabScrapeWp({
                 collection: invMatchAfter.subtype === "page" ? "pages" : "posts",
                 fields: {
                   ...(invMatchAfter.row.fields ?? {}),
-                  content: liveBodyHtml.trim(),
+                  content: normalizedBody,
                 } as typeof invMatchAfter.row.fields,
               },
             ]);

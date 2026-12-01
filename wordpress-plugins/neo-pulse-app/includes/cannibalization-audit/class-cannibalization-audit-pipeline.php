@@ -798,7 +798,7 @@ class Neo_Pulse_App_Cannibalization_Audit_Pipeline {
 		$payload = array(
 			'model'       => $model,
 			'temperature' => 0,
-			'max_tokens'  => 8192,
+			'max_tokens'  => 200000,
 			'reasoning'   => array(
 				'enabled' => false,
 				'exclude' => true,

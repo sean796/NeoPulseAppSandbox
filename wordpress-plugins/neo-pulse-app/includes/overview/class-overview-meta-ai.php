@@ -280,7 +280,7 @@ class Neo_Pulse_App_Overview_Meta_Ai {
 								array( 'role' => 'user', 'content' => $user ),
 							),
 							'temperature' => 0.7,
-							'max_tokens'  => 4000,
+							'max_tokens'  => 200000,
 						)
 					)
 				),

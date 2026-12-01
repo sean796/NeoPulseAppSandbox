@@ -1,6 +1,15 @@
 import { injectImportedLinksIntoChecklist } from "./blog-import-draft-links";
 import { loadApiKey } from "@/lib/api";
-import { buildPreBlogSeoResearchSkeleton } from "@/lib/content-generation/bulk-post-fields-seo-bundle";
+import {
+  buildPostMarkdownAcfSeoFaqBundle,
+  buildPreBlogSeoResearchSkeleton,
+  type PrecomputedAcfSeoBundle,
+} from "@/lib/content-generation/bulk-post-fields-seo-bundle";
+import { generateMetaDescription } from "@/lib/content-generation/content-generator";
+import { hasCsvFilledMeta } from "@/lib/bulk/prefilled-bulk-row-contract";
+import { buildSitesToPostFromPosting } from "@/lib/bulk/bulk-wordpress-link-prefetch";
+import { resolveRedirectCsvFromKeywordResearch } from "@/lib/bulk/bulk-keyword-research-artifacts";
+import { buildFocusedArticlePurpose } from "@/lib/content-generation/article-length-policy";
 import type { ImportedDraftLink } from "./blog-import-draft-links";
 import { injectEntityWikipediaIntoChecklist } from "./entity-wikipedia-prompt";
 import {
@@ -34,6 +43,7 @@ import { resolveBulkPrimaryKeyword } from "./bulk-primary-keyword";
 import { bulkRowSerpLocationName } from "./bulk-row-research-enrichment";
 import type { ExternalLinkPair } from "../content-generation/external-link-placeholders";
 import type { LlmAuditAuthorityLinkLike } from "./modifier-external-links";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 export type BulkRowChecklistBlueprintPhaseResult = {
   enrichedRow: CSVRow;
@@ -53,6 +63,9 @@ export type BulkRowChecklistBlueprintPhaseResult = {
   flowPurposeResolved: string;
   bulkPrimaryKwResolved: string;
   bulkResolvedPostTitle: string;
+  /** Pre-started in parallel with blueprint and link targets so FAQ and meta never wait until the end. */
+  prestartedFaqBundlePromise?: Promise<PrecomputedAcfSeoBundle | null>;
+  prestartedMetaDescriptionPromise?: Promise<string>;
 };
 
 export async function runBulkRowChecklistAndBlueprintPhase(input: {
@@ -167,7 +180,7 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
         apiKey: options.openRouterApiKey,
         model: pipelineResearchModel,
         temperature: options.temperature || 1.0,
-        maxTokens: Math.max(options.maxTokens || 0, 16000),
+        maxTokens: openRouterMaxOutputTokens(),
         topP: options.topP || 0.9,
         userPrompt: enrichedRow.prompt_modifier || enrichedRow.modifier, // Use prompt_modifier if available, fallback to modifier
         entity: entityForLocalTemplate,
@@ -316,6 +329,76 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
       }
     };
 
+    // Start FAQ + SEO meta right now in parallel with blueprint drafting and link targets
+    // so FAQ never waits until the end of the article.
+    const earlySiteBundleList = buildSitesToPostFromPosting(
+      options.wordPressPosting,
+      enrichedRow.entity,
+    );
+    const earlyPrimarySite = earlySiteBundleList[0]?.site;
+    const earlyOpenRouterKey = options.openRouterApiKey || loadApiKey();
+    const earlyPrimaryKw = prosePrimaryKeyword || keywordData.keyword;
+    const earlyTitle = (enrichedRow.title || row.title || earlyPrimaryKw).trim();
+    const earlyOutlineText = `Blog checklist outline:\n${pipelineChecklist.join("\n")}`;
+    const earlyFlowPurpose =
+      options.flowPurpose || buildFocusedArticlePurpose(earlyPrimaryKw);
+    const earlyCsvMeta = hasCsvFilledMeta(enrichedRow)
+      ? enrichedRow.meta_description!.trim()
+      : "";
+
+    const prestartedMetaDescriptionPromise: Promise<string> = earlyCsvMeta
+      ? Promise.resolve(earlyCsvMeta)
+      : generateMetaDescription(
+          `Blog post title: "${earlyTitle}". Primary keyword: "${earlyPrimaryKw}".`,
+          earlyPrimaryKw,
+          earlyOpenRouterKey,
+          serpSite?.id ?? connectedSite?.id,
+          earlyTitle,
+          false,
+        ).catch(() => "");
+
+    const earlyFaqBodyContext = [earlyOutlineText, earlyFlowPurpose, earlyTitle]
+      .filter(Boolean)
+      .join("\n\n");
+    const earlyPlaceholderUrl = earlyPrimarySite
+      ? `${String(earlyPrimarySite.siteUrl).replace(/\/$/, "")}/`
+      : "";
+    const prestartedFaqBundlePromise: Promise<PrecomputedAcfSeoBundle | null> =
+      options.wordPressPosting?.enabled &&
+      earlyPrimarySite &&
+      earlyFaqBodyContext.trim() &&
+      earlyPlaceholderUrl
+        ? (() => {
+            const earlyRankMeta = resolveRedirectCsvFromKeywordResearch(keywordData);
+            const earlySkeleton = buildPreBlogSeoResearchSkeleton({
+              keywordData: { ...keywordData, keyword: earlyPrimaryKw || keywordData.keyword },
+              enrichedRow,
+              semrushKeywordsContext,
+              semrushScatterContext,
+              flowTitle: earlyTitle,
+            });
+            return buildPostMarkdownAcfSeoFaqBundle({
+              preBlogSkeleton: earlySkeleton,
+              markdownContent: earlyFaqBodyContext,
+              enrichedRow,
+              keywordData,
+              blueprintTitle: earlyTitle,
+              excerpt: earlyCsvMeta || earlyRankMeta.metaDescription || "",
+              site: earlyPrimarySite,
+              postTitle: earlyTitle,
+              primaryKw: earlyPrimaryKw,
+              rankMeta: earlyRankMeta,
+              openRouterApiKey: earlyOpenRouterKey,
+              placeholderPostUrl: earlyPlaceholderUrl,
+              forceRegenerateFaq: Boolean(options.updateTargetPostId),
+              onProgress: (msg) => options.onProgress?.(rowIndex, 0, msg),
+            }).catch((e: unknown) => {
+              logger.warn("[Bulk] Prestarted parallel ACF/FAQ bundle failed:", e);
+              return null;
+            });
+          })()
+        : Promise.resolve(null);
+
     const [resolvedLinkTargetsPlan, blueprintDraft] = await Promise.all([
       runLinkTargetsTask(),
       runBulkRowBlueprintDraftPhase({
@@ -359,5 +442,7 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
     checklist,
     linkTargetsPlan,
     ...blueprintDraft,
+    prestartedFaqBundlePromise,
+    prestartedMetaDescriptionPromise,
   };
 }

@@ -161,6 +161,16 @@ export function PulseAssistSidebarShell({
     };
   }, []);
 
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const shouldInert = useDockedChrome ? false : !open;
+    if (shouldInert && el.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    el.inert = shouldInert;
+  }, [open, useDockedChrome]);
+
   const openPanel = (next: SidebarPanel) => {
     onPanelChange(next);
     onOpenChange(true);
@@ -176,7 +186,6 @@ export function PulseAssistSidebarShell({
         isResizing && "pulse-assist-root--resizing",
       )}
       style={{ "--fai-sidebar-width": `${width}px` } as CSSProperties}
-      aria-hidden={useDockedChrome ? false : !open}
     >
       {!open ? <MobileAssistCircle onOpen={() => openPanel("assist")} /> : null}
       {!open && !isMobile ? (

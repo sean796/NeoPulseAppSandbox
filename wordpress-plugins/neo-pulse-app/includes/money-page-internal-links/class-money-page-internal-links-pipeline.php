@@ -2134,7 +2134,7 @@ class Neo_Pulse_App_Money_Page_Internal_Links_Pipeline {
 					array(
 						'model'           => $model,
 						'temperature'     => 0.2,
-						'max_tokens'      => 2048,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 						'messages'        => array(
 							array(

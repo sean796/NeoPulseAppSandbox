@@ -8,7 +8,10 @@ import {
 import { elementorSectionHeadersFromCachedRow } from "@/lib/elementor-page-content/elementor-section-headers-from-cache";
 import { normalizeSectionProseHtml, prosePlainText } from "@/lib/elementor-page-content/extract-text-editor-prose";
 import { parseFaqEntries, serializeFaqEntriesPlain } from "@/lib/faq-entries";
-import { stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
+import {
+  appendFaqSectionToPostHtml,
+  stripTrailingFaqSection,
+} from "@/lib/overview/overview-blog-faq-append";
 import { extractAllSectionLinkRowsFromHtml } from "@/lib/overview/overview-blog-links-extract";
 import {
   extractAnswerSectionHtml,
@@ -377,7 +380,17 @@ export function useOverviewDocSectionBlocks({
           }
         : item,
     );
-    onUpdateRow(rowIndex, { faq: serializeFaqEntriesPlain(next) });
+    const updatedFaqHtml = bodyHtml.trim()
+      ? appendFaqSectionToPostHtml({
+          sourceHtml: bodyHtml,
+          entries: next,
+          introParagraph: "",
+        })?.html
+      : undefined;
+    onUpdateRow(rowIndex, {
+      faq: serializeFaqEntriesPlain(next),
+      ...(updatedFaqHtml ? { postContentOptimized: updatedFaqHtml } : {}),
+    });
   };
 
   const anyBusy = busy || rewritingPassageKey !== null;

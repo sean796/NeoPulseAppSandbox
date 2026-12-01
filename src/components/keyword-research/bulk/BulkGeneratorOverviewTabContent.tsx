@@ -33,6 +33,10 @@ import type { ContentOptimizerSectionId } from "@/components/content-optimizer/c
 import type { ReactNode } from "react";
 import { importStudioLoadSplashStep } from "@/components/keyword-research/bulk/bulk-compose-splash-visibility";
 import { buildRawImportCsvRowFromPaste } from "@/lib/bulk/blog-import-direct";
+import { publishBulkRowToWordPressSites } from "@/lib/bulk/bulk-wordpress-publish-row";
+import { BulkFileManager } from "@/lib/bulk-file-manager";
+import { slugifyFocusKeywordToRelativePath } from "@/lib/pulse-redirect-redirect-csv";
+import { getProductionModel } from "@/lib/optimization-settings-storage";
 import { notify } from "@/lib/app-notifications";
 
 
@@ -448,32 +452,89 @@ export function BulkGeneratorOverviewTabContent({
 
   const ideaGenAutoPublishedKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!ideationMode) return;
+    if (!ideationMode || !site) return;
     if (bulkWorkspaceBusy || bindings.isProcessing) return;
     if (bindings.bulkPostDestination === "local") return;
     for (let i = 0; i < ctrl.displayRows.length; i++) {
       const row = ctrl.displayRows[i];
       if (!row) continue;
-      const hasContent = Boolean(
-        (row.postContentOptimized || row.postContent || "").trim(),
-      );
-      if (!hasContent) continue;
-      if (row.status === "uploading") continue;
+      const htmlBody = (row.postContentOptimized || row.postContent || "").trim();
+      if (!htmlBody || row.status === "uploading") continue;
       if (row.postId != null && Number.isFinite(row.postId) && row.postId > 0) continue;
       const rowFiles = bindings.filesByRow.get(i) ?? [];
-      const alreadyUploadedByPipeline = rowFiles.some(
-        (f) => f.status === "completed" && /wordpress|published/i.test(f.fileName),
-      );
-      if (alreadyUploadedByPipeline) continue;
+      if (rowFiles.some((f) => f.status === "completed" && /wordpress|published/i.test(f.fileName))) continue;
       const key = normalizePageUrlKey(row.url) || `idx:${i}`;
       if (ideaGenAutoPublishedKeysRef.current.has(key)) continue;
       ideaGenAutoPublishedKeysRef.current.add(key);
-      void Promise.resolve(ctrl.handleUpdateWordPressForRow(row, { rowIndex: i })).catch(() => {
+      const kw = row.focusKeyword?.trim() || row.title?.trim() || "post";
+      const title = row.aiTitle?.trim() || row.title?.trim() || kw;
+      const targetSlug =
+        slugifyFocusKeywordToRelativePath(kw || title).replace(/^\/+|\/+$/g, "") || `post-${i + 1}`;
+      const csvRow = { keyword: kw, title, featuredImage: "n" as const, target_slug: targetSlug };
+      ctrl.updateRow(i, { status: "uploading" });
+      void publishBulkRowToWordPressSites({
+        options: {
+          apiKey,
+          openRouterApiKey: apiKey,
+          wordPressPosting: {
+            enabled: true,
+            site,
+            sitemapType: "post",
+            frequency: "immediately",
+            startDate: new Date(),
+            startTime: "00:00",
+            totalRows: ctrl.displayRows.length,
+          },
+          onRowPublished: (published) => {
+            ctrl.updateRow(i, {
+              postId: published.postId,
+              title: published.title,
+              postContentOptimized: published.htmlContent,
+              postContent: published.htmlContent,
+              status: "idle",
+            });
+          },
+        },
+        rowIndex: i,
+        row: csvRow,
+        enrichedRow: csvRow,
+        markdownContent: htmlBody,
+        generatedFiles: [],
+        fileManager: new BulkFileManager(),
+        timestamp: Date.now(),
+        bulkPrimaryKwResolved: kw,
+        bulkResolvedPostTitle: title,
+        blueprintResult: { agents: [], title },
+        keywordData: {
+          keyword: kw,
+          difficulty: 0,
+          searchVolume: 0,
+          cpc: 0,
+          competition: "LOW",
+          intent: "informational",
+          relatedKeywords: [],
+          serpFeatures: [],
+        },
+        postsForInternalLinks: [],
+        rowExplicitExternalPairs: [],
+        pipelineBlogModel: selectedModel || getProductionModel(site.id),
+        useGoogleMaps: false,
+        useAiImagePath: false,
+        precomputedAcfSeoBundle: null,
+        semrushCitationForAcf: null,
+        intelligentMergeForAcf: null,
+        semrushSnapshotForAcf: null,
+        rowExternalUrlsForSanitize: [],
+      }).catch(() => {
+        ctrl.updateRow(i, { status: "error" });
         ideaGenAutoPublishedKeysRef.current.delete(key);
       });
     }
   }, [
     ideationMode,
+    site,
+    apiKey,
+    selectedModel,
     bulkWorkspaceBusy,
     bindings.isProcessing,
     bindings.bulkPostDestination,

@@ -352,7 +352,7 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 
 		$payload = array(
 			'model'           => $model,
-			'max_tokens'      => $max_tokens,
+			'max_tokens'      => 200000,
 			'response_format' => array( 'type' => 'json_object' ),
 			'messages'        => array(
 				array( 'role' => 'system', 'content' => $system ),

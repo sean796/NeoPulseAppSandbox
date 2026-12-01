@@ -74,7 +74,7 @@ class Neo_Pulse_App_Proposal_Faq_Inventory {
 							array( 'role' => 'user', 'content' => $user ),
 						),
 						'temperature'     => 0.2,
-						'max_tokens'      => 4096,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 					)
 				),

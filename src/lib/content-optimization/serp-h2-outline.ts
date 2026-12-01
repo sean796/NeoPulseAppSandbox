@@ -3,6 +3,7 @@ import type { SeoContentBriefV1 } from "@/lib/overview-seo-content-brief";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { parseModelJson } from "@/lib/model-json";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 const SerpH2OutlineModelSchema = z.object({
   h2Titles: z.array(z.string()),
@@ -128,6 +129,13 @@ export async function deriveSerpH2Outline(input: {
           .map((q) => `- ${q}`)
           .join("\n")}`
       : "",
+    input.forbiddenLiveH2s?.length
+      ? `Forbidden live post H2 headings (do NOT reuse any of these verbatim; write fresh, sharper H2s):\n${input.forbiddenLiveH2s
+          .map((h) => h.trim())
+          .filter(Boolean)
+          .map((h) => `- ${h}`)
+          .join("\n")}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -141,7 +149,7 @@ export async function deriveSerpH2Outline(input: {
     model: input.model?.trim() || getResearchModel(input.siteId),
     system: SERP_H2_OUTLINE_SYSTEM,
     user,
-    maxTokens: 2048,
+    maxTokens: openRouterMaxOutputTokens(),
     temperature: 0.4,
     reasoning: { effort: "low" },
     responseFormat: {

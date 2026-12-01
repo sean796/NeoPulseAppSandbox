@@ -510,7 +510,7 @@ Never use the em dash character. Return ONLY valid JSON matching this exact sche
 						'model'           => $model,
 						'messages'        => $messages,
 						'temperature'     => $temperature,
-						'max_tokens'      => $max_tokens,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 					)
 				),

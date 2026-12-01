@@ -14,6 +14,7 @@ import { resolveOpenRouterSiteId } from "@/lib/openrouter-app-api-helpers";
 import { getOpenRouterApiKeyForApp } from "@/lib/openrouter-api-key-resolve";
 import {
   clampOpenRouterMaxTokens,
+  openRouterMaxOutputTokens,
   type OpenRouterChatMessage,
 } from "@/lib/openrouter-stream-token-limits";
 
@@ -75,7 +76,8 @@ export async function streamOpenRouterChatCompletionCore({
   onContentChunk,
   onFinishReason,
 }: StreamOpenRouterCoreParams): Promise<{ content: string; isGenerating: boolean; finishReason?: string }> {
-  const safeMaxTokens = clampOpenRouterMaxTokens(maxTokens);
+  const safeMaxTokens = openRouterMaxOutputTokens();
+  void maxTokens;
   const resolvedKey = (apiKey.trim() || getOpenRouterApiKeyForApp()).trim();
 
   if (typeof window !== "undefined") {

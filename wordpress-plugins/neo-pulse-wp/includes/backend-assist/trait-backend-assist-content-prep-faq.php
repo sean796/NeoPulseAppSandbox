@@ -214,18 +214,17 @@ trait Neo_Pulse_Wp_Backend_Assist_Pipeline_Content_Prep_Trait_Faq {
 	 * @param array<int, array{question: string, answer: string}> $entries
 	 */
 	public static function faq_entries_to_table_html( array $entries, string $heading = '' ): string {
-		$h2    = trim( $heading ) !== '' ? trim( $heading ) : 'Frequently Asked Questions';
-		$html  = '<h2>' . esc_html( $h2 ) . '</h2>' . "\n";
-		$html .= '<table><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody>';
+		$h2   = trim( $heading ) !== '' ? trim( $heading ) : 'FAQ';
+		$html = '<div class="flo-faq"><h2 id="faq">' . esc_html( $h2 ) . '</h2>';
 		foreach ( $entries as $entry ) {
 			$question = esc_html( (string) ( $entry['question'] ?? '' ) );
 			$answer   = esc_html( (string) ( $entry['answer'] ?? '' ) );
 			if ( $question === '' && $answer === '' ) {
 				continue;
 			}
-			$html .= '<tr><td>' . $question . '</td><td>' . $answer . '</td></tr>';
+			$html .= '<details open><summary><h3>' . $question . '</h3></summary><p>' . $answer . '</p></details>';
 		}
-		$html .= '</tbody></table>';
+		$html .= '</div>';
 		return $html;
 	}
 

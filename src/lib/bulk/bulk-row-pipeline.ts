@@ -355,7 +355,18 @@ export async function generateBlueprintAndContent(
       });
     };
 
-    await Promise.all([runWordPressPublishTask(), runDecisionAuditTask()]);
+    const isExistingPostUpdate =
+      options.updateTargetPostId != null && options.updateTargetPostId > 0;
+    if (isExistingPostUpdate) {
+      // Auto SEO / existing-post updates do not consume decision-qa JSON; never block post-publish completion on it.
+      await runWordPressPublishTask();
+    } else if (options.wordPressPosting?.enabled) {
+      // Never hold the UI publish splash open waiting on a background decision audit once WordPress succeeds.
+      void runDecisionAuditTask();
+      await runWordPressPublishTask();
+    } else {
+      await runDecisionAuditTask();
+    }
     return generatedFiles;
   } catch (error) {
     if (error instanceof Error) throw error;

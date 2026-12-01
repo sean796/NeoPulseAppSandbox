@@ -8,7 +8,10 @@ import {
   stripTrailingFaqSection,
   upgradeLegacyFloFaqTableHtml,
 } from "@/lib/overview/overview-blog-faq-append";
-import { normalizeFaqIntroPlainText } from "@/lib/overview/overview-blog-faq-intro-agent";
+import { uploadAiseoRowAfterWrite } from "@/lib/overview/overview-aiseo-row-upload";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 describe("buildFaqSectionHtml", () => {
   it("wraps H2 FAQ, intro, and semantic details/summary h3 blocks in flo-faq", () => {
@@ -112,14 +115,38 @@ describe("buildFaqSectionHtml", () => {
   });
 });
 
-describe("normalizeFaqIntroPlainText", () => {
-  it("strips HTML and wrapping quotes", () => {
-    expect(normalizeFaqIntroPlainText('  "Common questions about cost."  ')).toBe(
-      "Common questions about cost.",
+describe("uploadAiseoRowAfterWrite fail-fast contract", () => {
+  it("always includes explicit error when skipped due to empty URL or missing row", async () => {
+    const deps = {
+      site: { id: "s1", name: "Test", siteUrl: "https://example.com", username: "u", appPassword: "p", connectedAt: 0 },
+      rowsRef: { current: [] },
+      bindings: {},
+      batchKey: "s1-batch",
+      resolveBindings: async () => ({}),
+      getInventoryMatchForUrl: () => undefined,
+      setBulkOptimizationState: () => {},
+    };
+    const emptyUrl = await uploadAiseoRowAfterWrite(deps, { index: 0, url: "   ", html: "<p>x</p>" });
+    expect(emptyUrl.ok).toBe(false);
+    expect(emptyUrl.error).toBeTruthy();
+
+    const missingRow = await uploadAiseoRowAfterWrite(deps, {
+      index: 0,
+      url: "https://example.com/missing/",
+      html: "<p>x</p>",
+    });
+    expect(missingRow.ok).toBe(false);
+    expect(missingRow.error).toBeTruthy();
+  });
+
+  it("bulk-faq-in-context prompt targets open-accordion FAQ sections, never HTML tables", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(
+      join(here, "../../content-generation/bulk-faq-in-context.ts"),
+      "utf8",
     );
-    expect(normalizeFaqIntroPlainText("<p>Common questions about blinds.</p>")).toBe(
-      "Common questions about blinds.",
-    );
+    expect(src).toMatch(/open-accordion FAQ sections/);
+    expect(src).not.toMatch(/published HTML tables/i);
   });
 });
 
@@ -335,6 +362,7 @@ describe("upgradeLegacyFloFaqTableHtml", () => {
 
     const leaked = appendFaqSectionToPostHtml({
       sourceHtml: "<p>Body</p>",
+      introParagraph: "",
       entries: [
         {
           question: "How long do shades last in sunrooms?",

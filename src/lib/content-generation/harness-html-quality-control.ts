@@ -8,6 +8,7 @@ import {
   isCellTextBlankOrPunctuationOnly,
 } from "@/lib/content-generation/table-cell-fill";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import { parseModelJson } from "@/lib/model-json";
 import { getBlogModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
@@ -617,86 +618,80 @@ export async function runHarnessHtmlQualityControl(
   }
 
   if (args.apiKey?.trim()) {
-    for (let pass = 1; pass <= 2; pass += 1) {
-      if (pass === 2 && defects.length === 0) break;
-      try {
-        const defectList =
-          defects.length > 0
-            ? defects
-                .slice(0, 10)
-                .map((d, i) => `${i + 1}. [${d.kind}] ${d.snippet}`)
-                .join("\n")
-            : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, unfinished real-world examples or recommendations, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
-        const internalLinks = extractInternalLinksForAudit(out, args.siteUrl);
-        const internalLinkList =
-          internalLinks.length > 0
-            ? internalLinks
-                .slice(0, 35)
-                .map((l, i) => `${i + 1}. "${l.anchor}" -> ${l.path} (${l.href})`)
-                .join("\n")
-            : "(None found)";
-        const validTargetPool = (args.validInternalLinks ?? [])
-          .filter((t) => t?.url?.trim())
-          .slice(0, 60)
-          .map((t) => {
-            const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
-            return `- ${t.url.trim()}${label}`;
-          })
-          .join("\n");
-        const { content } = await postOpenRouterAppChat({
-          apiKey: args.apiKey.trim(),
-          model: args.model?.trim() || getBlogModel(args.siteId ?? undefined),
-          siteId: args.siteId ?? undefined,
-          temperature: 0.2,
-          maxTokens: 4096,
-          signal: args.signal,
-          system: [
-            "You are a senior AISEO/GEO and HTML editor auditing and fixing a finished WordPress article to publication-ready quality.",
-            "Audit the ENTIRE article HTML (plus any pre-flagged items and the full internal links list) and surgically fix EVERY real AISEO/GEO or HTML defect:",
-            "(1) Incomplete/stub sentences or unfinished real-world examples/recommendations (e.g. '<p>Brand recommends.</p>', truncated thoughts, comma-ended paragraphs — complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article);",
-            "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive keyword stuffing or consecutive-section repetition that adds no new information, and hollow 'we see/we recommend' filler without concrete diagnostic reasoning;",
-            "(3) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page (e.g. 'structured data implementation' -> '/blog/website-analytics-explained/', 'SEO content' -> '/blog/free-seo-audit/', 'Yoast SEO' -> '/blog/wordpress-features/', 'SEO analytics reports' -> '/blog/seo-cost/', 'user engagement' -> '/blog/website-audit-fix-errors/'), EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a href=\"...\">anchor text</a> back to plain text 'anchor text'. Never keep forced or off-topic internal links just to hit a link count. Also fix split brand/product anchors ('<a>Hunter</a> Douglas' -> '<a>Hunter Douglas</a>'), generic single-word anchors ('<a>window</a>', '<a>repair</a>' -> descriptive 2-4 word phrase matching the href), broken/duplicated NAP links, or stray characters after </a>;",
-            "(4) HTML & structural defects: empty or punctuation-only <td> cells ('<td>.</td>'), ragged tables, redundant summary <table> blocks placed immediately above <h3> subsections that repeat the exact same points (drop the redundant summary table and keep the detailed <h3> sections), empty label bullets ('<li><strong>Label:</strong></li>'), invalid JSON-LD, exposed AI editorial guardrails ('statements are limited to...', 'left out'), or raw markdown/template leaks;",
-            "(5) Unlinked self-references & citation accuracy: reword any plain-text self-reference like 'Checking our guide on...' or 'review our price list...' when there is no <a> tag on it, link any plain-text source under Research & Fact-Checking if that exact source URL was already linked earlier in the article (never invent a new URL), ensure Research & Fact-Checking prose matches the actual linked sources below it, and ensure H2 id attributes align with their heading text.",
-            "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs, prices, specs, or facts not supported by the article or the verified URL list. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
-          ].join(" "),
-          user: [
-            `PRE-FLAGGED DEFECTS (Pass ${pass}/2):\n${defectList}`,
-            `INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE (anchor -> destination):\n${internalLinkList}`,
-            validTargetPool
-              ? `VERIFIED SITE URLS AVAILABLE FOR REPOINTING (use ONLY these if repointing a mismatched internal link; otherwise unwrap the off-topic <a> to plain text):\n${validTargetPool}`
-              : "",
-            `ARTICLE HTML:\n${out.slice(0, 24000)}`,
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
-          responseFormat: {
-            type: "json_schema",
-            json_schema: {
-              name: "harness_html_defect_repairs",
-              strict: false,
-              schema: HTML_REPAIR_JSON_SCHEMA,
-            },
+    // Single pass max so HTML QC never triggers a second sequential full-article LLM wait.
+    try {
+      const defectList =
+        defects.length > 0
+          ? defects
+              .slice(0, 10)
+              .map((d, i) => `${i + 1}. [${d.kind}] ${d.snippet}`)
+              .join("\n")
+          : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, unfinished real-world examples or recommendations, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
+      const internalLinks = extractInternalLinksForAudit(out, args.siteUrl);
+      const internalLinkList =
+        internalLinks.length > 0
+          ? internalLinks
+              .slice(0, 35)
+              .map((l, i) => `${i + 1}. "${l.anchor}" -> ${l.path} (${l.href})`)
+              .join("\n")
+          : "(None found)";
+      const validTargetPool = (args.validInternalLinks ?? [])
+        .filter((t) => t?.url?.trim())
+        .slice(0, 60)
+        .map((t) => {
+          const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
+          return `- ${t.url.trim()}${label}`;
+        })
+        .join("\n");
+      const { content } = await postOpenRouterAppChat({
+        apiKey: args.apiKey.trim(),
+        model: args.model?.trim() || getBlogModel(args.siteId ?? undefined),
+        siteId: args.siteId ?? undefined,
+        temperature: 0.2,
+        maxTokens: openRouterMaxOutputTokens(),
+        signal: args.signal,
+        system: [
+          "You are a senior AISEO/GEO and HTML editor auditing and fixing a finished WordPress article to publication-ready quality.",
+          "Audit the ENTIRE article HTML (plus any pre-flagged items and the full internal links list) and surgically fix EVERY real AISEO/GEO or HTML defect:",
+          "(1) Incomplete/stub sentences or unfinished real-world examples/recommendations (e.g. '<p>Brand recommends.</p>', truncated thoughts, comma-ended paragraphs — complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article);",
+          "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive keyword stuffing or consecutive-section repetition that adds no new information, and hollow 'we see/we recommend' filler without concrete diagnostic reasoning;",
+          "(3) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page (e.g. 'structured data implementation' -> '/blog/website-analytics-explained/', 'SEO content' -> '/blog/free-seo-audit/', 'Yoast SEO' -> '/blog/wordpress-features/', 'SEO analytics reports' -> '/blog/seo-cost/', 'user engagement' -> '/blog/website-audit-fix-errors/'), EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a href=\"...\">anchor text</a> back to plain text 'anchor text'. Never keep forced or off-topic internal links just to hit a link count. Also fix split brand/product anchors ('<a>Hunter</a> Douglas' -> '<a>Hunter Douglas</a>'), generic single-word anchors ('<a>window</a>', '<a>repair</a>' -> descriptive 2-4 word phrase matching the href), broken/duplicated NAP links, or stray characters after </a>;",
+          "(4) HTML & structural defects: empty or punctuation-only <td> cells ('<td>.</td>'), ragged tables, redundant summary <table> blocks placed immediately above <h3> subsections that repeat the exact same points (drop the redundant summary table and keep the detailed <h3> sections), empty label bullets ('<li><strong>Label:</strong></li>'), invalid JSON-LD, exposed AI editorial guardrails ('statements are limited to...', 'left out'), or raw markdown/template leaks;",
+          "(5) Unlinked self-references & citation accuracy: reword any plain-text self-reference like 'Checking our guide on...' or 'review our price list...' when there is no <a> tag on it, link any plain-text source under Research & Fact-Checking if that exact source URL was already linked earlier in the article (never invent a new URL), ensure Research & Fact-Checking prose matches the actual linked sources below it, and ensure H2 id attributes align with their heading text.",
+          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs, prices, specs, or facts not supported by the article or the verified URL list. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
+        ].join(" "),
+        user: [
+          `PRE-FLAGGED DEFECTS:\n${defectList}`,
+          `INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE (anchor -> destination):\n${internalLinkList}`,
+          validTargetPool
+            ? `VERIFIED SITE URLS AVAILABLE FOR REPOINTING (use ONLY these if repointing a mismatched internal link; otherwise unwrap the off-topic <a> to plain text):\n${validTargetPool}`
+            : "",
+          `ARTICLE HTML:\n${out.slice(0, 24000)}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+        responseFormat: {
+          type: "json_schema",
+          json_schema: {
+            name: "harness_html_defect_repairs",
+            strict: false,
+            schema: HTML_REPAIR_JSON_SCHEMA,
           },
-        });
-        const parsed = parseModelJson(content, HtmlRepairEditsSchema, "harness html defect repairs");
-        let appliedAny = false;
-        for (const edit of parsed.edits) {
-          const broken = edit.brokenHtml.trim();
-          const fixed = edit.fixedHtml.trim();
-          if (!broken || !fixed || broken === fixed) continue;
-          if (!out.includes(broken)) continue;
-          out = out.replace(broken, fixed);
-          appliedAny = true;
-        }
-        out = runDeterministicHarnessHtmlCleanup(out);
-        defects = scanHarnessHtmlContentDefects(out);
-        if (!appliedAny || defects.length === 0) break;
-      } catch (err) {
-        if (args.signal?.aborted) throw err;
-        logger.warn(`[Harness HTML QC] Full audit pass ${pass} skipped (non-fatal):`, err);
-        break;
+        },
+      });
+      const parsed = parseModelJson(content, HtmlRepairEditsSchema, "harness html defect repairs");
+      for (const edit of parsed.edits) {
+        const broken = edit.brokenHtml.trim();
+        const fixed = edit.fixedHtml.trim();
+        if (!broken || !fixed || broken === fixed) continue;
+        if (!out.includes(broken)) continue;
+        out = out.replace(broken, fixed);
       }
+      out = runDeterministicHarnessHtmlCleanup(out);
+      defects = scanHarnessHtmlContentDefects(out);
+    } catch (err) {
+      if (args.signal?.aborted) throw err;
+      logger.warn("[Harness HTML QC] Full audit pass skipped (non-fatal):", err);
     }
   }
 

@@ -19,7 +19,11 @@ import {
 import { agentRunIsServerExecution } from "@/lib/agent-runs/agent-run-display";
 import { resolveAgentRunRecipeKey } from "@/lib/agent-runs/agent-run-navigation";
 import type { AgentRun, AgentRunStep } from "@/lib/agent-runs-types";
-import { uploadPostCreatorRowToWordPress } from "@/lib/post-creator/post-creator-wordpress-upload";
+import { publishBulkRowToWordPressSites } from "@/lib/bulk/bulk-wordpress-publish-row";
+import { BulkFileManager } from "@/lib/bulk-file-manager";
+import { slugifyFocusKeywordToRelativePath } from "@/lib/pulse-redirect-redirect-csv";
+import { updateWordPressPost } from "@/lib/wordpress-api";
+import { getProductionModel } from "@/lib/optimization-settings-storage";
 import { postCreatorRowStepKey } from "@/lib/agent-runs/agent-run-step-keys";
 import {
   resolveInternalLinkPlaceholdersInMarkdown,
@@ -354,16 +358,124 @@ export async function maybeUploadServerPostCreatorRows(
     }
 
     const destination = run.plan?.clientRunContract?.postDestination;
-    const upload = await uploadPostCreatorRowToWordPress({
-      site,
-      row,
+    const isDraftOnly = destination === "draft";
+    const openRouterApiKey = await resolveOpenRouterApiKeyForHarness();
+    const resolvedTitle = row.title?.trim() || row.keyword?.trim() || "Untitled";
+    const resolvedKeyword = row.keyword?.trim() || resolvedTitle;
+    const isEntityRow = Boolean(row.entity?.trim() && row.entity.trim() !== "N/A");
+    const targetSlug =
+      row.target_slug?.trim() ||
+      slugifyFocusKeywordToRelativePath(resolvedKeyword || resolvedTitle).replace(/^\/+|\/+$/g, "") ||
+      `post-${rowIndex + 1}`;
+    const enrichedRow: CSVRow = {
+      ...row,
+      keyword: resolvedKeyword,
+      title: resolvedTitle,
+      featuredImage: "n",
+      target_slug: targetSlug,
+      sitemap_type: isEntityRow ? "entity" : "post",
+    };
+
+    const fileManager = new BulkFileManager();
+    const generatedFiles: import("@/lib/bulk-file-manager").BulkGeneratedFile[] = [];
+    let publishedInfo: {
+      postId: number;
+      postUrl: string;
+      title: string;
+      seoResearchJson: string;
+      htmlContent: string;
+      excerpt: string;
+    } | null = null;
+
+    await publishBulkRowToWordPressSites({
+      options: {
+        apiKey: openRouterApiKey,
+        openRouterApiKey,
+        wordPressPosting: {
+          enabled: true,
+          site,
+          sitemapType: isEntityRow ? "entity" : "post",
+          frequency: "immediately",
+          startDate: new Date(),
+          startTime: "00:00",
+          totalRows: rowCount(run),
+          draftOnly: isDraftOnly,
+        },
+        onRowPublished: (published) => {
+          publishedInfo = {
+            postId: published.postId,
+            postUrl: published.link || `${site.siteUrl.replace(/\/$/, "")}/?p=${published.postId}`,
+            title: published.title,
+            seoResearchJson: published.seoResearchJson || JSON.stringify(keywordResearch ?? {}, null, 2),
+            htmlContent: published.htmlContent,
+            excerpt: published.excerpt,
+          };
+        },
+      },
+      rowIndex,
+      row: enrichedRow,
+      enrichedRow,
       markdownContent: markdownForUpload,
-      blueprintAgents,
-      wordPressPosts,
-      keywordResearch,
-      featuredImageId,
-      postDestination: destination === "draft" ? "draft" : "wordpress",
+      generatedFiles,
+      fileManager,
+      timestamp: Date.now(),
+      bulkPrimaryKwResolved: resolvedKeyword,
+      bulkResolvedPostTitle: resolvedTitle,
+      blueprintResult: { agents: blueprintAgents, title: resolvedTitle },
+      keywordData: {
+        keyword: resolvedKeyword,
+        difficulty: 0,
+        searchVolume: 0,
+        cpc: 0,
+        competition: "LOW",
+        intent: "informational",
+        relatedKeywords: [],
+        serpFeatures: [],
+      },
+      postsForInternalLinks: wordPressPosts,
+      rowExplicitExternalPairs: [],
+      pipelineBlogModel: getProductionModel(site.id),
+      useGoogleMaps: false,
+      useAiImagePath: false,
+      precomputedAcfSeoBundle: null,
+      semrushCitationForAcf: null,
+      intelligentMergeForAcf: null,
+      semrushSnapshotForAcf: null,
+      rowExternalUrlsForSanitize: [],
     });
+
+    if (!publishedInfo) {
+      throw new Error(`WordPress upload did not publish row ${rowIndex} on ${site.name}`);
+    }
+
+    if (featuredImageId != null && featuredImageId > 0) {
+      await updateWordPressPost(
+        site.siteUrl,
+        site.username,
+        site.appPassword,
+        publishedInfo.postId,
+        publishedInfo.title,
+        publishedInfo.htmlContent,
+        publishedInfo.excerpt,
+        isDraftOnly ? "draft" : "publish",
+        isEntityRow ? "service-area" : "post",
+        featuredImageId,
+      );
+    }
+
+    const wpArtifactFile = generatedFiles.find((f) => /wordpress-post-/i.test(f.fileName));
+    const wordpressArtifactJson =
+      wpArtifactFile?.content ??
+      JSON.stringify(
+        {
+          postId: publishedInfo.postId,
+          link: publishedInfo.postUrl,
+          title: publishedInfo.title,
+          status: isDraftOnly ? "draft" : "publish",
+        },
+        null,
+        2,
+      );
 
     const slugMatch = contentArtifact.name?.match(/^content-([^-]+(?:-[^-]+)*)-/);
     const slugPart = slugMatch?.[1] ?? "post";
@@ -374,20 +486,20 @@ export async function maybeUploadServerPostCreatorRows(
       stepKey: postCreatorRowStepKey(rowIndex, "upload"),
       name: `seo-research-${slugPart}-${tsPart}.json`,
       mime: "application/json",
-      content: upload.seoResearchJson,
+      content: publishedInfo.seoResearchJson,
     });
 
     await uploadAgentRunArtifact(teamId, run.id, {
       stepKey: postCreatorRowStepKey(rowIndex, "upload"),
       name: `wordpress-post-${slugPart}-${tsPart}.json`,
       mime: "application/json",
-      content: upload.wordpressArtifactJson,
+      content: wordpressArtifactJson,
     });
 
     const result = await completeServerPostCreatorRowUpload(teamId, run.id, rowIndex, {
-      url: upload.postUrl,
-      postId: upload.postId,
-      title: upload.title,
+      url: publishedInfo.postUrl,
+      postId: publishedInfo.postId,
+      title: publishedInfo.title,
     });
 
     return result.run ?? null;

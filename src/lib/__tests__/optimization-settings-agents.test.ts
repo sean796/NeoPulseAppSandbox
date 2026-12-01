@@ -24,7 +24,6 @@ import {
 } from "@/lib/global-agent-models";
 import { resolveModelForAgentCategory } from "@/lib/openrouter-agent-category-api";
 import { useOverviewAiOptimize } from "@/hooks/overview/use-overview-ai-optimize";
-import { generateFaqIntroParagraph } from "@/lib/overview/overview-blog-faq-intro-agent";
 import {
   generateAnswerSectionHtml,
   generateAndPrependOverviewHtml,
@@ -284,27 +283,13 @@ describe("optimization settings and global AI & Models switching across all AISE
       expect.objectContaining({ model: "google/gemini-4-argon" }),
     );
 
-    // 3. AISEO -> FAQs (optimizeFaq, optimizeFaqQuestion, optimizeFaqAnswer, generateFaqIntroParagraph)
+    // 3. AISEO -> FAQs (optimizeFaq)
     await api.optimizeFaq(
       "https://example.com/blinds",
       "custom window blinds",
       "",
     );
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
-    );
-
-    callOpenRouterChatCompletionMock.mockResolvedValueOnce({
-      content: "<p>Common questions about custom window blinds.</p>",
-    });
-    await generateFaqIntroParagraph({
-      apiKey: "sk-or-test-key",
-      model: getMetaModel(SITE),
-      focusKeyword: "custom window blinds",
-      pageTitle: "Custom Window Blinds",
-      entries: [{ question: "Q1?", answer: "A1." }],
-    });
-    expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ model: "google/gemini-4-argon" }),
     );
 

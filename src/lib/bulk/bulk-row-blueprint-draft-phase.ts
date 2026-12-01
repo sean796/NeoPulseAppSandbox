@@ -18,6 +18,7 @@ import type { ImageChecklistItem } from "../image-checklist-builder";
 import { generateImageChecklist } from "./bulk-image-generator";
 import type { KeywordData } from "../keyword-types";
 import { BulkFileManager, type BulkGeneratedFile } from "../bulk-file-manager";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import { rowUsesGoogleImageFeatured } from "../overview/overview-content-optimize-pipeline";
 import { emitEntitySapPipelineHarnessDone } from "@/lib/bulk/bulk-harness-progress";
 import {
@@ -142,7 +143,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     apiKey: options.openRouterApiKey,
     model: pipelineResearchModel,
     temperature: options.temperature || 1.0,
-    maxTokens: options.maxTokens || 4000,
+    maxTokens: openRouterMaxOutputTokens(),
     topP: options.topP || 0.9,
   };
 
@@ -168,7 +169,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     apiKey: options.openRouterApiKey,
     model: pipelineResearchModel,
     temperature: options.temperature || 1.0,
-    maxTokens: options.maxTokens || 8000,
+    maxTokens: openRouterMaxOutputTokens(),
     topP: options.topP || 0.9,
     connectedSite,
     entity: entityForLocalTemplate,

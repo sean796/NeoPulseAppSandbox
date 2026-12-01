@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Bookmark, BookmarkPlus, Image as ImageIcon, Trash2, Upload, X } from "lucide-react";
 import { WorkspacePill } from "@/components/shared/WorkspacePill";
 import { ImageColorInputField } from "@/components/generator/image/ImageColorInputField";
@@ -9,6 +10,17 @@ import { Button, Checkbox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, 
 import { RAIL_ITEMS, type ImageStudioDrawerProps } from "./ImageStudioTabContent-types";
 
 export function ImageStudioDrawer({ g, leftTab, setLeftTab, leftOpen, setLeftOpen, openPanelTab, fileInputRef, handleDrop, working, isSolo }: ImageStudioDrawerProps) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    if (!leftOpen && el.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    el.inert = !leftOpen;
+  }, [leftOpen]);
+
   return (
       <div className="relative flex h-full w-20 shrink-0 select-none text-base">
         <aside
@@ -32,9 +44,9 @@ export function ImageStudioDrawer({ g, leftTab, setLeftTab, leftOpen, setLeftOpe
         </aside>
 
         <div
+          ref={drawerRef}
           role="dialog"
           aria-modal="false"
-          aria-hidden={!leftOpen}
           aria-label="Image studio tools"
           className={cn(
             "absolute inset-y-0 left-0 z-40 flex w-[30rem] max-w-[88vw] flex-col bg-[hsl(0_0%_6%)] text-foreground shadow-[8px_0_32px_rgba(0,0,0,0.55)] transition-all duration-200 ease-out",

@@ -41,6 +41,4 @@ export {
   insertMediaLinkIntoSection,
 } from "@/lib/content-optimization/images-insert";
 
-export { generateAndUploadContent } from "@/lib/content-generation-upload";
 export { processGSCQueriesAndAnalyze } from "@/lib/gsc-query-processor";
-export type { OptimizationContext } from "@/lib/content-generation-upload";

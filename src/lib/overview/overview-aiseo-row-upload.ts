@@ -25,7 +25,7 @@ export async function uploadAiseoRowAfterWrite(
 ): Promise<OverviewAiseoRowWpUploadResult> {
   const url = params.url.trim();
   if (!url) {
-    return { ok: false, skipped: true, generatedFiles: [] };
+    return { ok: false, skipped: true, error: "Row URL missing. Upload skipped.", generatedFiles: [] };
   }
   applyAiseoHtmlToRowsRef(deps.rowsRef, url, params.html);
   const urlKey = normalizePageUrlKey(url);
@@ -35,7 +35,12 @@ export async function uploadAiseoRowAfterWrite(
     ) ??
     (params.index >= 0 ? deps.rowsRef.current[params.index] : undefined);
   if (!row) {
-    return { ok: false, skipped: true, generatedFiles: [] };
+    return {
+      ok: false,
+      skipped: true,
+      error: `Row not found in grid for ${url}. Upload skipped.`,
+      generatedFiles: [],
+    };
   }
 
   const extra = await deps.resolveBindings([url], deps.site, undefined, { inventoryOnly: true });

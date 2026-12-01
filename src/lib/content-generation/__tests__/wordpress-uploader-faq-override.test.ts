@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFAQSchemaScriptFromEntries } from "@/lib/content-generation/wordpress-uploader";
+import { buildFAQSchemaScriptFromEntries } from "@/lib/faq-entries";
 
 describe("FAQ schema override contract", () => {
   it("pre-built script from entries is usable as faqSchemaOverride", () => {

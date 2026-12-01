@@ -1,18 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildPostMarkdownAcfSeoFaqBundle } from "@/lib/content-generation/bulk-post-fields-seo-bundle";
 import {
-  applyOptimizeFaqToHarnessHtml,
-  buildPostMarkdownAcfSeoFaqBundle,
-} from "@/lib/content-generation/bulk-post-fields-seo-bundle";
-import { FLO_FAQ_CLASS } from "@/lib/overview/overview-blog-faq-append";
+  appendFaqSectionToPostHtml,
+  FLO_FAQ_CLASS,
+} from "@/lib/overview/overview-blog-faq-append";
 import type { WordPressSite } from "@/components/integrations/types";
 
 vi.mock("@/lib/content-generation/bulk-faq-in-context", () => ({
   generateBulkFaqEntriesInContext: vi.fn(),
   napLocationsFromSite: vi.fn(() => []),
-}));
-
-vi.mock("@/lib/overview/overview-blog-faq-intro-agent", () => ({
-  generateFaqIntroParagraph: vi.fn(async () => "Intro paragraph for FAQ section."),
 }));
 
 import { generateBulkFaqEntriesInContext } from "@/lib/content-generation/bulk-faq-in-context";
@@ -24,7 +20,7 @@ describe("buildPostMarkdownAcfSeoFaqBundle forceRegenerateFaq", () => {
     vi.mocked(generateBulkFaqEntriesInContext).mockReset();
   });
 
-  it("skips enrichedRow.faq when forceRegenerateFaq is true", async () => {
+  it("skips enrichedRow.faq when forceRegenerateFaq is true and emits open-accordion FAQ", async () => {
     vi.mocked(generateBulkFaqEntriesInContext).mockResolvedValue([
       { question: "Fresh Q1?", answer: "Fresh A1." },
       { question: "Fresh Q2?", answer: "Fresh A2." },
@@ -62,51 +58,15 @@ describe("buildPostMarkdownAcfSeoFaqBundle forceRegenerateFaq", () => {
     expect(generateBulkFaqEntriesInContext).toHaveBeenCalled();
     expect(bundle?.faqEntries?.[0]?.question).toBe("Fresh Q1?");
     expect(bundle?.faqForAcf).toContain("application/ld+json");
-  });
-});
 
-describe("applyOptimizeFaqToHarnessHtml", () => {
-  beforeEach(() => {
-    vi.mocked(generateBulkFaqEntriesInContext).mockReset();
-  });
-
-  it("appends flo-faq table and returns schema bundle", async () => {
-    vi.mocked(generateBulkFaqEntriesInContext).mockResolvedValue([
-      { question: "How much does solar cost?", answer: "It varies by system size." },
-      { question: "What is payback?", answer: "Depends on usage and export." },
-    ]);
-
-    const { html, faqBundle } = await applyOptimizeFaqToHarnessHtml({
-      htmlContent: "<h2>Answer</h2><p>Direct answer.</p>",
-      markdownContent: "## Answer\n\nDirect answer.",
-      site,
-      primaryKw: "solar panels edmonton",
-      postTitle: "Solar Panels Edmonton",
-      excerpt: "",
-      apiKey: "test-key",
-      postUrl: "https://example.com/solar-panels/",
+    const appended = appendFaqSectionToPostHtml({
+      sourceHtml: "<h2>Answer</h2><p>Direct answer.</p>",
+      entries: bundle?.faqEntries ?? [],
+      introParagraph: "",
     });
-
-    expect(html.toLowerCase()).toContain(`class="${FLO_FAQ_CLASS}"`);
-    expect(html).toContain("<details open>");
-    expect(html).toContain("<summary><h3>How much does solar cost?</h3></summary>");
-    expect(faqBundle?.faqForAcf).toContain("FAQPage");
-  });
-
-  it("throws when FAQ generation returns no entries", async () => {
-    vi.mocked(generateBulkFaqEntriesInContext).mockResolvedValue([]);
-
-    await expect(
-      applyOptimizeFaqToHarnessHtml({
-        htmlContent: "<p>Body</p>",
-        markdownContent: "Body",
-        site,
-        primaryKw: "solar",
-        postTitle: "Solar",
-        excerpt: "",
-        apiKey: "test-key",
-        postUrl: "https://example.com/solar/",
-      }),
-    ).rejects.toThrow(/no Q\/A pairs/);
+    expect(appended?.html.toLowerCase()).toContain(`class="${FLO_FAQ_CLASS}"`);
+    expect(appended?.html).toContain("<details open>");
+    expect(appended?.html).toContain("<summary><h3>Fresh Q1?</h3></summary>");
+    expect(appended?.html).not.toContain("<table");
   });
 });

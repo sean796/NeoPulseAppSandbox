@@ -20,60 +20,37 @@ import { parseOptimizedMetaFromSeoResearchJson } from '@/lib/bulk/bulk-row-post-
 import { buildOptimizedMetaFromKeywordResearch } from '@/lib/content-generation/apply-bulk-meta-from-seo-json';
 import { mergeSeoResearchWithMeta, buildAcfPayload } from '@/lib/content-generation/apply-meta-fields-payload';
 import { napLocationsFromSite } from '@/lib/content-generation/bulk-faq-in-context';
-import { buildFAQSchemaScriptFromEntries } from '@/lib/content-generation/wordpress-uploader';
 import {
   patchPostLinkInSeoResearchJson,
   resolveFaqEntriesForVisibleTable,
 } from '@/lib/content-generation/bulk-post-fields-seo-bundle';
-import { appendVisibleFaqTableWithIntro, FLO_FAQ_CLASS } from '@/lib/overview/overview-blog-faq-append';
+import {
+  appendFaqSectionToPostHtml,
+  ensureOpenAccordionFaqDetails,
+  FLO_FAQ_CLASS,
+  upgradeLegacyFloFaqTableHtml,
+} from '@/lib/overview/overview-blog-faq-append';
 import { updateWordPressPost } from '@/lib/wordpress-api';
 import { updateOverviewSeoItem } from '@/lib/wordpress-api/meta';
 import { NEO_PULSE_DEFAULT_FIELD_MAPPING } from '@/lib/content-generation/post-field-mapper';
-import { parseFaqEntries } from '@/lib/faq-entries';
+import { buildFAQSchemaScriptFromEntries, parseFaqEntries } from '@/lib/faq-entries';
 import { extractOriginFromSapTitle } from '@/lib/sap-origin-from-title';
 import { postFieldsOriginAppliesForRow } from '@/lib/post-fields-origin-applies';
 import { acfCompetitorAppliesForRow } from '@/lib/post-fields-competitor-applies';
 import { addBulkSeoResearchArtifact } from '@/lib/bulk/bulk-wordpress-publish-artifacts';
 import type { BulkFileManager } from '@/lib/bulk-file-manager';
-import { promoteFactSourceMarkdownLinks } from '@/lib/content-generation/fact-source-markdown-link';
 import { logger } from "@/lib/logger";
 
-
-export async function appendEarlyBulkFaqTable(args: {
+export type SyncBulkRowAcfResult = {
+  acfUpdatedList: string[] | undefined;
   contentForUpload: string;
-  precomputedAcfSeoBundle: PrecomputedAcfSeoBundle | null;
-  options: BulkProcessingOptions;
-  bulkPrimaryKw: string;
-  keywordData: KeywordData;
-  postTitle: string;
-  rowIndex: number;
-  site?: WordPressSite | null;
-}): Promise<string> {
-  const { precomputedAcfSeoBundle, options, rowIndex } = args;
-  let { contentForUpload } = args;
-  // Write-only stitch: FAQ HTML was built with the harness. Insert existing entries only.
-  // No model call (no intro LLM, no FAQ regeneration).
-  {
-    const earlyEntries = resolveFaqEntriesForVisibleTable(
-      precomputedAcfSeoBundle?.faqEntries
-    );
-    if (
-      earlyEntries.length &&
-      contentForUpload.trim() &&
-      !contentForUpload.toLowerCase().includes(`class="${FLO_FAQ_CLASS}"`)
-    ) {
-      options.onProgress?.(rowIndex, 0, 'Appending FAQ section to post body...');
-      const appendedEarly = await appendVisibleFaqTableWithIntro({
-        sourceHtml: contentForUpload,
-        entries: earlyEntries,
-      });
-      if (appendedEarly?.html) {
-        contentForUpload = appendedEarly.html;
-      }
-    }
-  }
-  return promoteFactSourceMarkdownLinks(contentForUpload);
-}
+  seoResearchJson: string;
+  faqForAcf: string;
+  faqEntries?: FaqEntry[];
+  seoTitle?: string;
+  metaDescription?: string;
+  focusKeyword?: string;
+};
 
 export async function syncBulkRowAcfForPost(args: {
   options: BulkProcessingOptions;
@@ -105,15 +82,21 @@ export async function syncBulkRowAcfForPost(args: {
   siteFeaturedImageId: number | undefined;
   siteIndex: number;
   blueprintResult: { title?: string };
-}): Promise<{ acfUpdatedList: string[] | undefined; contentForUpload: string }> {
-  const { options, rowIndex, enrichedRow, row, generatedFiles, fileManager, timestamp, bulkPrimaryKw, postTitle, keywordData, excerpt, rankMeta, precomputedAcfSeoBundle, semrushCitationForAcf, intelligentMergeForAcf, semrushSnapshotForAcf, semrushKeywordsContext, semrushScatterContext, site, sitemapType, entityEndpoint, postResult, contractDestination, slug, siteFeaturedImageId, siteIndex, blueprintResult } = args;
+  /** True when running in parallel with updateWordPressPost (body already stitched with FAQ). */
+  skipBodyFaqUpdate?: boolean;
+}): Promise<SyncBulkRowAcfResult> {
+  const { options, rowIndex, enrichedRow, row, generatedFiles, fileManager, timestamp, bulkPrimaryKw, postTitle, keywordData, excerpt, rankMeta, precomputedAcfSeoBundle, semrushCitationForAcf, intelligentMergeForAcf, semrushSnapshotForAcf, semrushKeywordsContext, semrushScatterContext, site, sitemapType, entityEndpoint, postResult, contractDestination, slug, siteFeaturedImageId, siteIndex, blueprintResult, skipBodyFaqUpdate } = args;
   let { contentForUpload } = args;
-            // Update ACF fields after successful post creation (discover field names like wordpress-uploader)
             const entity = enrichedRow.entity && enrichedRow.entity.trim() && enrichedRow.entity.trim() !== 'N/A'
               ? enrichedRow.entity.trim()
               : undefined;
             let acfUpdatedList: string[] | undefined;
-            const postTypeForAcf = sitemapType === 'entity' ? entityEndpoint : 'post';
+            const postTypeForAcf =
+              entityEndpoint === 'posts'
+                ? 'post'
+                : entityEndpoint === 'pages'
+                  ? 'page'
+                  : entityEndpoint;
 
             const postLink =
               contractDestination ||
@@ -131,6 +114,11 @@ export async function syncBulkRowAcfForPost(args: {
             );
 
             let seoResearchJson = '';
+            let faqForAcfOut = '';
+            let faqEntriesOut: FaqEntry[] | undefined;
+            let seoTitleOut: string | undefined;
+            let metaDescriptionOut: string | undefined;
+            let focusKeywordOut: string | undefined;
             try {
               const existingAcfFields: Record<string, unknown> = {};
               const fieldMapping = { ...NEO_PULSE_DEFAULT_FIELD_MAPPING };
@@ -248,15 +236,18 @@ export async function syncBulkRowAcfForPost(args: {
               const bodyHasFloFaq = contentForUpload
                 .toLowerCase()
                 .includes(`class="${FLO_FAQ_CLASS}"`);
-              if (!bodyHasFloFaq && visibleFaqEntries?.length && contentForUpload.trim()) {
+              if (!skipBodyFaqUpdate && !bodyHasFloFaq && visibleFaqEntries?.length && contentForUpload.trim()) {
                 options.onProgress?.(rowIndex, 0, 'Appending FAQ section to post body...');
-                const appended = await appendVisibleFaqTableWithIntro({
+                const appended = appendFaqSectionToPostHtml({
                   sourceHtml: contentForUpload,
                   entries: visibleFaqEntries,
+                  introParagraph: '',
                 });
                 if (appended?.html) {
-                  contentForUpload = appended.html;
-                  await updateWordPressPost(
+                  contentForUpload = ensureOpenAccordionFaqDetails(
+                    upgradeLegacyFloFaqTableHtml(appended.html),
+                  );
+                  const faqBodyRes = await updateWordPressPost(
                     site.siteUrl,
                     site.username,
                     site.appPassword,
@@ -272,8 +263,18 @@ export async function syncBulkRowAcfForPost(args: {
                     slug,
                     entityEndpoint
                   );
+                  if (!faqBodyRes?.success || faqBodyRes.contentSaveWarning?.trim()) {
+                    throw new Error(
+                      faqBodyRes?.contentSaveWarning?.trim() ||
+                        faqBodyRes?.error?.trim() ||
+                        `WordPress FAQ body update failed for post ${postResult.postId}`,
+                    );
+                  }
                 }
               }
+
+              faqForAcfOut = faqForAcf;
+              faqEntriesOut = visibleFaqEntries;
 
               const acfMetaFields: Record<string, string> = {};
               acfMetaFields[fieldNames.dateModifier] = new Date().toISOString().split('T')[0];
@@ -333,6 +334,15 @@ export async function syncBulkRowAcfForPost(args: {
               }
 
               const seoResearchJsonForDownload = seoResearchJson;
+              seoTitleOut = String(
+                acfWritePayload.seo_title || optimizedMetaForSync?.neo_pulse_seo_title || postTitle,
+              );
+              metaDescriptionOut = String(
+                acfWritePayload.meta_description ||
+                  optimizedMetaForSync?.neo_pulse_seo_description ||
+                  excerpt,
+              );
+              focusKeywordOut = String(acfWritePayload[fieldNames.keywordFocus] || bulkPrimaryKw);
 
               options.onProgress?.(
                 rowIndex,
@@ -349,8 +359,12 @@ export async function syncBulkRowAcfForPost(args: {
                     postId: postResult.postId,
                     postType: postTypeForAcf,
                     postTypeEndpoint: entityEndpoint,
-                    postTitle: acfWritePayload.seo_title || postTitle,
-                    postExcerpt: acfWritePayload.meta_description || excerpt,
+                    ...(skipBodyFaqUpdate
+                      ? {}
+                      : {
+                          postTitle: acfWritePayload.seo_title || postTitle,
+                          postExcerpt: acfWritePayload.meta_description || excerpt,
+                        }),
                     acf: acfWritePayload,
                   },
                 );
@@ -390,5 +404,14 @@ export async function syncBulkRowAcfForPost(args: {
               logger.warn(`[Bulk Upload] NEO Pulse SEO sync warning for post ${postResult.postId}:`, seoError);
               options.onProgress?.(rowIndex, 0, `NEO Pulse SEO sync warning: ${errMsg}`);
             }
-  return { acfUpdatedList, contentForUpload };
+  return {
+    acfUpdatedList,
+    contentForUpload,
+    seoResearchJson,
+    faqForAcf: faqForAcfOut,
+    faqEntries: faqEntriesOut,
+    seoTitle: seoTitleOut,
+    metaDescription: metaDescriptionOut,
+    focusKeyword: focusKeywordOut,
+  };
 }

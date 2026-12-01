@@ -15,6 +15,7 @@ import { getMetaModel } from "@/lib/optimization-settings-storage";
 import type { FaqEntry } from "@/lib/faq-entries";
 import { FAQ_CONVERSATIONAL_RULE } from "@/lib/content-generation/faq-heading-policy";
 import { COMPLETE_SENTENCE_STOP_RULE } from "@/lib/prompt-builders/complete-sentence-stop-rule";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 const BODY_MAX = 12000;
 const BRIEF_MAX = 24000;
@@ -37,7 +38,7 @@ export function buildNapSummaryFromSite(site: WordPressSite): string {
   return parts.join("\n").trim();
 }
 
-/** Same shape as wordpress-uploader for buildFAQSchemaScriptFromEntries. */
+/** Same shape as buildFAQSchemaScriptFromEntries in faq-entries.ts. */
 export function napLocationsFromSite(site: WordPressSite): Array<{ city: string; state: string }> {
   const raw = site.napInfo?.locations?.length ? site.napInfo.locations : site.locations;
   if (!raw?.length) return [];
@@ -132,8 +133,8 @@ ${COMPLETE_SENTENCE_STOP_RULE}
 ${sharedContext}`;
 
   const systemPrompt = hasBrief
-    ? `You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Use the SEO content brief as the main signal. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`
-    : `You write FAQ question-and-answer pairs for published HTML tables. Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Ground answers in the article body. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`;
+    ? `You write FAQ question-and-answer pairs for published open-accordion FAQ sections (<details open> with <h3> questions and <p> answers). Never refer to tables or "below". Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Use the SEO content brief as the main signal. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`
+    : `You write FAQ question-and-answer pairs for published open-accordion FAQ sections (<details open> with <h3> questions and <p> answers). Never refer to tables or "below". Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Ground answers in the article body. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`;
 
   try {
     const { parsed, content } = await callOpenRouterChatCompletion({
@@ -143,7 +144,7 @@ ${sharedContext}`;
       system: appendUniversalContentRulesToSystemPrompt(systemPrompt),
       user: prompt,
       temperature: 0.35,
-      maxTokens: 2800,
+      maxTokens: openRouterMaxOutputTokens(),
       responseFormat: bulkFaqPairsResponseFormat(pairCount),
     });
 

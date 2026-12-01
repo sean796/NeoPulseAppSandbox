@@ -8,6 +8,11 @@ import {
   openRouterAppApiHeaders,
   resolveOpenRouterSiteId,
 } from "@/lib/openrouter-app-api-helpers";
+import {
+  clampOpenRouterMaxTokens,
+  MAX_OUTPUT_TOKENS,
+  openRouterMaxOutputTokens,
+} from "@/lib/openrouter-stream-token-limits";
 import { beginPromptTrace, endPromptTrace } from "@/lib/openrouter-prompt-trace";
 
 describe("openRouterPromptText", () => {
@@ -18,7 +23,7 @@ describe("openRouterPromptText", () => {
 });
 
 describe("buildOpenRouterAppChatRequestBody", () => {
-  it("uses system and user when messages are omitted", () => {
+  it("uses system and user when messages are omitted and always maxes out maxTokens", () => {
     const body = buildOpenRouterAppChatRequestBody({
       model: "test/model",
       system: "sys",
@@ -28,6 +33,8 @@ describe("buildOpenRouterAppChatRequestBody", () => {
     expect(body.system).toBe("sys");
     expect(body.user).toBe("usr");
     expect(body.messages).toBeUndefined();
+    expect(body.maxTokens).toBe(MAX_OUTPUT_TOKENS);
+    expect(clampOpenRouterMaxTokens(512)).toBe(openRouterMaxOutputTokens());
   });
 
   it("prefers non-empty messages over empty system/user", () => {

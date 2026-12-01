@@ -63,24 +63,148 @@ export async function loadSerpResearchBriefFromOutputs(
   try {
     const text = await fetchAppApiText(ref.url);
     const parsed = JSON.parse(text) as SerpResearchBriefArtifactPayload;
-    if (!parsed?.focusKeyword?.trim()) return null;
+    const brief = normalizeSeoContentBrief(parsed);
+    if (!brief) return null;
     const storedFile =
       typeof parsed.serpStoredFile === "string" && parsed.serpStoredFile.trim()
         ? parsed.serpStoredFile.trim()
         : null;
-    return { brief: parsed, storedFile, sourceUrl: ref.url };
+    return { brief, storedFile, sourceUrl: ref.url };
   } catch {
     return null;
   }
+}
+
+function emptyDataforseo(): SeoContentBriefV1["dataforseo"] {
+  return {
+    seedKeyword: null,
+    organic: [],
+    peopleAlsoAsk: [],
+    peopleAlsoSearchPhrases: [],
+    relatedSearches: [],
+    refinementChips: [],
+    popularProducts: [],
+  };
+}
+
+function emptyGsc(pageUrl = ""): SeoContentBriefV1["gsc"] {
+  return { pageUrl, queries: [] };
+}
+
+function emptySemrush(): SeoContentBriefV1["semrush"] {
+  return {
+    urlOrganicKeywords: [],
+    phraseRelatedKeywords: [],
+    urlOrganicUrls: [],
+    phraseRelatedUrls: [],
+    phraseOrganicUrls: [],
+    externalSemrushUrls: [],
+  };
+}
+
+function pickFocusKeyword(raw: Record<string, unknown>): string {
+  const candidates = [
+    raw.focusKeyword,
+    raw.focus_keyword,
+    raw.primary_keyword,
+    raw.keyword_focus,
+    raw.keyword,
+    (raw.optimizedMeta as Record<string, unknown> | undefined)?.neo_pulse_seo_focus_keyword,
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function isSubstantiveObject(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  return Object.keys(value as object).length > 0;
+}
+
+/**
+ * Normalize WordPress-saved or Creator Studio seo_research JSON into SeoContentBriefV1.
+ * Accepts camelCase briefs and WP shapes with primary_keyword / optimizedMeta / title.
+ */
+export function normalizeSeoContentBrief(raw: unknown): SeoContentBriefV1 | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const focusKeyword = pickFocusKeyword(obj);
+  const hasNestedBrief =
+    isSubstantiveObject(obj.dataforseo) ||
+    isSubstantiveObject(obj.gsc) ||
+    isSubstantiveObject(obj.semrush) ||
+    isSubstantiveObject(obj.llmAudit) ||
+    isSubstantiveObject(obj.queryFanout) ||
+    isSubstantiveObject(obj.optimizedMeta) ||
+    Array.isArray(obj.faq_entries);
+  if (!focusKeyword && !hasNestedBrief && !String(obj.title ?? "").trim()) {
+    return null;
+  }
+
+  const pageUrl =
+    (typeof obj.pageUrl === "string" && obj.pageUrl.trim()) ||
+    (typeof obj.post_link === "string" && obj.post_link.trim()) ||
+    "";
+  const generatedAt =
+    (typeof obj.generatedAt === "string" && obj.generatedAt.trim()) ||
+    new Date().toISOString();
+  const dataforseo =
+    obj.dataforseo && typeof obj.dataforseo === "object"
+      ? ({ ...emptyDataforseo(), ...(obj.dataforseo as SeoContentBriefV1["dataforseo"]) } as SeoContentBriefV1["dataforseo"])
+      : emptyDataforseo();
+  if (!dataforseo.seedKeyword && focusKeyword) {
+    dataforseo.seedKeyword = focusKeyword;
+  }
+  const gsc =
+    obj.gsc && typeof obj.gsc === "object"
+      ? ({ ...emptyGsc(pageUrl), ...(obj.gsc as SeoContentBriefV1["gsc"]) } as SeoContentBriefV1["gsc"])
+      : emptyGsc(pageUrl);
+  const semrush =
+    obj.semrush && typeof obj.semrush === "object"
+      ? ({ ...emptySemrush(), ...(obj.semrush as SeoContentBriefV1["semrush"]) } as SeoContentBriefV1["semrush"])
+      : emptySemrush();
+
+  const brief: SeoContentBriefV1 = {
+    version: 1,
+    generatedAt,
+    focusKeyword: focusKeyword || String(obj.title ?? "").trim() || "topic",
+    pageUrl,
+    dataforseo,
+    gsc,
+    semrush,
+  };
+  if (obj.llmAudit && typeof obj.llmAudit === "object") {
+    brief.llmAudit = obj.llmAudit as SeoContentBriefV1["llmAudit"];
+  }
+  if (obj.queryFanout && typeof obj.queryFanout === "object") {
+    brief.queryFanout = obj.queryFanout as SeoContentBriefV1["queryFanout"];
+  }
+  if (Array.isArray(obj.firstPartyClaims)) {
+    brief.firstPartyClaims = obj.firstPartyClaims as SeoContentBriefV1["firstPartyClaims"];
+  }
+  return brief;
 }
 
 export function parseSeoContentBriefFromRow(row: { seo_research?: string }): SeoContentBriefV1 | null {
   const raw = row.seo_research?.trim();
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as SeoContentBriefV1;
-    return parsed?.focusKeyword?.trim() ? parsed : null;
+    const parsed = JSON.parse(raw) as unknown;
+    return normalizeSeoContentBrief(parsed);
   } catch {
+    // Substantive non-JSON markdown/text brief still counts as present research.
+    if (raw.length >= 40) {
+      return {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        focusKeyword: "topic",
+        pageUrl: "",
+        dataforseo: emptyDataforseo(),
+        gsc: emptyGsc(),
+        semrush: emptySemrush(),
+      };
+    }
     return null;
   }
 }

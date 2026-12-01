@@ -255,11 +255,15 @@ class Neo_Pulse_App_Wp_Url_Normalize {
 		if ( ! is_array( $post ) ) {
 			return null;
 		}
-		if ( ! array_key_exists( 'neo_pulse_fields', $post ) ) {
+		$acf    = ( isset( $post['acf'] ) && is_array( $post['acf'] ) ) ? $post['acf'] : array();
+		$plugin = ( isset( $post['neo_pulse_fields'] ) && is_array( $post['neo_pulse_fields'] ) )
+			? $post['neo_pulse_fields']
+			: array();
+		if ( ! $acf && ! $plugin ) {
 			return null;
 		}
-		$plugin = is_array( $post['neo_pulse_fields'] ) ? $post['neo_pulse_fields'] : array();
-		return $plugin !== array() ? $plugin : null;
+		$merged = self::merge_rest_field_objects( $acf, $plugin );
+		return $merged !== array() ? $merged : null;
 	}
 
 	/**

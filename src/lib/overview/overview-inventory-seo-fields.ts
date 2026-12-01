@@ -41,10 +41,30 @@ export function overviewExcerptMetaLine(row: SitePostInventoryRow): string {
  *
  * Meta description is the WordPress excerpt only.
  */
+function mergeInventoryAcfFields(row: SitePostInventoryRow): Record<string, unknown> {
+  const acf =
+    row.acf && typeof row.acf === "object" ? ({ ...(row.acf as Record<string, unknown>) } as Record<string, unknown>) : {};
+  const plugin =
+    row.neo_pulse_fields && typeof row.neo_pulse_fields === "object"
+      ? (row.neo_pulse_fields as Record<string, unknown>)
+      : {};
+  for (const [key, value] of Object.entries(plugin)) {
+    const pluginText =
+      typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+    const existing = acf[key];
+    const existingText =
+      typeof existing === "string" || typeof existing === "number" ? String(existing).trim() : "";
+    if (pluginText !== "" || existingText === "") {
+      acf[key] = value;
+    }
+  }
+  return acf;
+}
+
 export function downloadFieldsFromInventoryRow(row: SitePostInventoryRow): DownloadedSeoFields {
-  const acf = row.acf && typeof row.acf === "object" ? (row.acf as Record<string, unknown>) : {};
+  const acf = mergeInventoryAcfFields(row);
   const str = (k: string) => (typeof acf[k] === "string" ? (acf[k] as string) : "");
-  const acfFaq = str("faq");
+  const acfFaq = str("faq") || str("seo_faq");
   const acfDate = str("date_modifier") || str("seo_date_modifier");
   const postFieldsSeoResearch = getSeoResearchFromPostFields(acf).trim();
   const collection =

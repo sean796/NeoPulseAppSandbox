@@ -35,6 +35,15 @@ export function AgentRunsSidebarShell({ open, onOpenChange, children }: AgentRun
     };
   }, [open]);
 
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    if (!open && el.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    el.inert = !open;
+  }, [open]);
+
   return (
     <div
       className={cn(
@@ -43,7 +52,6 @@ export function AgentRunsSidebarShell({ open, onOpenChange, children }: AgentRun
         isResizing && "agent-runs-root--resizing",
       )}
       style={{ "--fai-sidebar-width": `${width}px` } as CSSProperties}
-      aria-hidden={!open}
     >
       <Button
         variant="quiet"

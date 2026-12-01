@@ -470,7 +470,7 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 					array(
 						'model'           => $model,
 						'temperature'     => 0.3,
-						'max_tokens'      => 512,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 						'messages'        => array(
 							array(

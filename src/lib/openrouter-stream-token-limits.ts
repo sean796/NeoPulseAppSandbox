@@ -9,11 +9,13 @@ export type OpenRouterChatMessage = {
   content: string;
 };
 
-export function clampOpenRouterMaxTokens(maxTokens: number): number {
-  return Math.max(1, Math.min(maxTokens, CONTEXT_LIMIT - RESERVED_FOR_INPUT, MAX_OUTPUT_TOKENS));
+/** Never throttle OpenRouter completions below MAX_OUTPUT_TOKENS. */
+export function clampOpenRouterMaxTokens(_maxTokens: number): number {
+  void _maxTokens;
+  return Math.min(CONTEXT_LIMIT - RESERVED_FOR_INPUT, MAX_OUTPUT_TOKENS);
 }
 
-/** Default when a caller does not pass maxTokens: max it out. */
+/** Always max out OpenRouter output tokens so reasoning and JSON never truncate. */
 export function openRouterMaxOutputTokens(): number {
-  return clampOpenRouterMaxTokens(MAX_OUTPUT_TOKENS);
+  return Math.min(CONTEXT_LIMIT - RESERVED_FOR_INPUT, MAX_OUTPUT_TOKENS);
 }

@@ -2,6 +2,7 @@ import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competit
 import { blogPlayLinkInventoryLabel } from "@/lib/bulk/bulk-generation-wp-inventory";
 import { INTERNAL_LINK_INTENT_ROUTING_RULE } from "@/lib/content-generation/internal-link-routing-rules";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 export const LINK_INTENT_MATCH_CONCURRENCY = 1;
 
@@ -169,7 +170,7 @@ export async function matchInternalLinkQueriesToCatalog(args: {
     model,
     system: SUGGEST_LINK_SYSTEM,
     user: `Match every query below to inventory numbers in one JSON reply.\n\nQueries:\n${queryBlock}\n\nAvailable pages:\n${list}`,
-    maxTokens: 4096,
+    maxTokens: openRouterMaxOutputTokens(),
     temperature: 0,
     signal: args.signal,
   });

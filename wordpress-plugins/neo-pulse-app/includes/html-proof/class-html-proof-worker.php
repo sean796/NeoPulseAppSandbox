@@ -1081,7 +1081,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 		$payload = array(
 			'model'           => $model,
 			'temperature'     => 0,
-			'max_tokens'      => 4096,
+			'max_tokens'      => 200000,
 			'response_format' => array( 'type' => 'json_object' ),
 			'messages'        => array(
 				array(

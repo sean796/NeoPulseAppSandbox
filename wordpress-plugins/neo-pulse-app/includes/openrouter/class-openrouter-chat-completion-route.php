@@ -126,7 +126,7 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			'model'       => $model,
 			'messages'    => $messages,
 			'temperature' => isset( $body['temperature'] ) ? (float) $body['temperature'] : 0.5,
-			'max_tokens'  => isset( $body['maxTokens'] ) ? (int) $body['maxTokens'] : ( isset( $body['max_tokens'] ) ? (int) $body['max_tokens'] : 200000 ),
+			'max_tokens'  => 200000,
 			'stream'      => ! empty( $body['stream'] ),
 		);
 		if ( isset( $body['models'] ) && is_array( $body['models'] ) && count( $body['models'] ) > 0 ) {
@@ -362,9 +362,6 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 				if ( is_array( $parsed ) ) {
 					$content = wp_json_encode( $parsed );
 				}
-			}
-			if ( $parsed === null && $content !== '' ) {
-				$parsed = array( 'text' => $content, 'content' => $content );
 			}
 		}
 		$finish = isset( $raw['choices'][0]['finish_reason'] ) ? (string) $raw['choices'][0]['finish_reason'] : '';

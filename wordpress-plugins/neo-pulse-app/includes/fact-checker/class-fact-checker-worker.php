@@ -714,7 +714,7 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 				'Authorization' => 'Bearer ' . $api_key,
 				'Content-Type'  => 'application/json',
 			);
-		$max_tokens   = $allow_temperature ? 2048 : 200000;
+		$max_tokens   = 200000;
 		$prompt_chars = strlen( $system ) + strlen( $user );
 		// gpt-6-sol does not accept temperature; omit it on the online call.
 		$payload = array(

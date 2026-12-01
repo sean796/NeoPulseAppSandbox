@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import { loadApiKey } from "@/lib/api";
 import { OptimizationFileManager } from "@/lib/optimization-file-manager";
+import { BulkFileManager } from "@/lib/bulk-file-manager";
 import { type WordPressSite } from "@/components/integrations/types";
 import {
   updateOptimizationProgress,
@@ -9,7 +10,6 @@ import {
 import {
   buildOptimizeSelectionsFromStoredBrief,
   mergeStoredSeoResearchBriefIntoContext,
-  parseSeoResearchBrief,
   type PageGscResultLike,
 } from "@/lib/content-optimization/seo-research-brief-for-optimize";
 import {
@@ -17,36 +17,35 @@ import {
   resolveOptimizeFocusKeyword,
 } from "@/lib/content-optimization/ensure-seo-research-brief-for-optimize";
 import { getMuteOptimizationToasts } from "./optimization-toast-mute";
-import { generateBlueprintFlow, generateAndUploadFlow } from "./blueprint-content-flow";
 import type {
   PendingOptimization,
   ResolvedTargetLike,
   WpExistingPostLike,
 } from "./use-optimization-state";
-import type { OptimizationContext } from "@/lib/content-generation-upload";
 import { markContentPrepHarnessSection } from "@/lib/overview/overview-content-prep-harness-run";
 import type { ContentPrepHarnessSetters } from "@/lib/overview/overview-content-prep-harness-run";
 import {
+  buildContentOptimizePipelineTitles,
   contentOptimizeHarnessSectionIndex,
   flushUrlGeneratedFilesToBulkState,
-  sanitizeHarnessArticleTitle,
 } from "@/lib/overview/overview-content-optimize-pipeline";
-import { extractChecklistItemTitle } from "@/lib/checklist-item-title";
 import type { AIDrivenACFContext } from "@/lib/content-generation/ai-driven-post-fields-reader";
 import { extractH2Titles } from "@/lib/content-optimization/optimize-output-verification";
 import { mergeOptimizerInstructions } from "@/lib/prompt-builders/system-user";
 import { isAgentRunBatchKey } from "@/lib/agent-runs/agent-run-batch-key";
-import { syncContentOptimizeHarnessBodySections } from "@/lib/overview/overview-content-prep-harness-run";
+import { generateBlueprintAndContent } from "@/lib/bulk/bulk-row-pipeline";
+import type { CSVRow } from "@/lib/bulk/bulk-csv-parser";
 import {
-  buildContinueOptimizationBlueprintPrep,
+  overviewDateModifierTodayIso,
+  restCollectionEndpointForSubtype,
+} from "@/lib/overview/overview-bulk-seo-payload";
+import { generateExtraTextForPage } from "@/lib/content-generation/page-extra-content-generator";
+import { updateOverviewSeoItem } from "@/lib/wordpress-api/meta";
+import {
   loadContinueOptimizationWordPressPosts,
   saveContinueOptimizationKeywordResearch,
 } from "./continue-optimization-try-body-prep";
-import {
-  completeContinueOptimizationAfterUpload,
-  markContinueOptimizationBlueprintHarness,
-  resolveContinueOptimizationLinkTargets,
-} from "./continue-optimization-try-body-finalize";
+import { completeContinueOptimizationAfterUpload } from "./continue-optimization-try-body-finalize";
 
 export interface ContinueOptimizationTryBodyInput {
   siteId: string;
@@ -63,7 +62,7 @@ export interface ContinueOptimizationTryBodyInput {
   clusterKeywords?: string[];
   secondaryKeywords?: string[];
   optimizationOptions: Record<string, unknown>;
-  inContentImageRequest: OptimizationContext["inContentImageRequest"];
+  inContentImageRequest?: unknown;
   acfFields: Record<string, unknown>;
   acfContext: unknown;
   pending: PendingOptimization;
@@ -81,10 +80,18 @@ export interface ContinueOptimizationTryBodyInput {
   setBulkOptimizationState: (prev: unknown) => unknown;
 }
 
+function slugFromUrlPath(url: string): string {
+  try {
+    const segs = new URL(url).pathname.split("/").filter(Boolean);
+    return segs[segs.length - 1] ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export async function runContinueOptimizationTryBody(input: ContinueOptimizationTryBodyInput): Promise<void> {
   const {
     siteId,
-    site,
     url,
     pending,
     setOptimizationProgress,
@@ -97,9 +104,16 @@ export async function runContinueOptimizationTryBody(input: ContinueOptimization
   }
 
   const report = bindRunProgressReporter(setOptimizationProgress, siteId);
-
   const batchKey = String((pending as { batchKey?: string }).batchKey ?? "").trim();
-  let contentPrepHarnessSetters: ContentPrepHarnessSetters | null = null;
+  const contentPrepHarnessSetters: ContentPrepHarnessSetters | null = batchKey
+    ? {
+        siteId,
+        batchKey,
+        setBulkOptimizationState,
+        setOptimizationProgress,
+      }
+    : null;
+
   const flushGeneratedFiles = () => {
     if (!batchKey) return;
     flushUrlGeneratedFilesToBulkState({
@@ -110,23 +124,14 @@ export async function runContinueOptimizationTryBody(input: ContinueOptimization
     });
   };
 
-  if (batchKey) {
-    contentPrepHarnessSetters = {
-      siteId,
-      batchKey,
-      setBulkOptimizationState,
-      setOptimizationProgress,
-    };
-  }
-
   try {
-  await runContinueOptimizationTryBodyInner({
-    ...input,
-    report,
-    contentPrepHarnessSetters,
-    openRouterApiKey,
-    flushGeneratedFiles,
-  });
+    await runContinueOptimizationTryBodyInner({
+      ...input,
+      report,
+      contentPrepHarnessSetters,
+      openRouterApiKey,
+      flushGeneratedFiles,
+    });
   } catch (err) {
     if (contentPrepHarnessSetters) {
       const errIndex = contentOptimizeHarnessSectionIndex("Blueprint");
@@ -136,12 +141,14 @@ export async function runContinueOptimizationTryBody(input: ContinueOptimization
   }
 }
 
-async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTryBodyInput & {
-  report: ReturnType<typeof bindRunProgressReporter>;
-  contentPrepHarnessSetters: ContentPrepHarnessSetters | null;
-  openRouterApiKey: string;
-  flushGeneratedFiles: () => void;
-}): Promise<void> {
+async function runContinueOptimizationTryBodyInner(
+  input: ContinueOptimizationTryBodyInput & {
+    report: ReturnType<typeof bindRunProgressReporter>;
+    contentPrepHarnessSetters: ContentPrepHarnessSetters | null;
+    openRouterApiKey: string;
+    flushGeneratedFiles: () => void;
+  },
+): Promise<void> {
   const {
     siteId,
     site,
@@ -152,16 +159,12 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
     resolved,
     existingTitle,
     existingContent,
-    existingExcerpt,
     selectedKeyword,
     clusterKeywords,
     secondaryKeywords,
-    optimizationOptions,
-    inContentImageRequest,
     acfFields,
     acfContext,
     pending,
-    pendingCleanedTitle,
     primaryKeyword,
     finalOptimizationOptions,
     optimizationStartTime,
@@ -170,10 +173,8 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
     setOptimizationFileManagers,
     setOptimizationProgress,
     setPendingOptimization,
-    setBulkOptimizationState,
     finalTitle,
     extractedEntity,
-    report,
     openRouterApiKey,
     contentPrepHarnessSetters,
     flushGeneratedFiles,
@@ -209,8 +210,7 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
     .filter(Boolean) as string[];
 
   const forceNewResearch =
-    (finalOptimizationOptions as { forceNewResearch?: boolean } | undefined)?.forceNewResearch ===
-    true;
+    (finalOptimizationOptions as { forceNewResearch?: boolean } | undefined)?.forceNewResearch === true;
 
   const ensured = await ensureSeoResearchBriefForOptimize({
     url,
@@ -237,17 +237,12 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
       ensured.acfContext?.promptModifier,
     ),
   };
-  let seoResearchRaw = ensured.seoResearchRaw;
+  const seoResearchRaw = ensured.seoResearchRaw;
 
   if (pending.acfFields && typeof pending.acfFields === "object") {
     Object.assign(pending.acfFields as Record<string, unknown>, workingAcfFields);
   }
   pending.acfContext = workingAcfContext;
-
-  const parsedBriefFromAcf = parseSeoResearchBrief(seoResearchRaw);
-  if (!parsedBriefFromAcf) {
-    logger.warn(`[Continue optimization] SERP research brief on ${url} is not valid research brief JSON — continuing with raw brief`);
-  }
 
   const resolvedPrimaryKeyword =
     resolveOptimizeFocusKeyword({
@@ -257,14 +252,6 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
       selectedKeywordQuery: selectedKeyword.query,
       pendingPrimaryKeyword: primaryKeyword,
     }) || primaryKeyword;
-
-  updateOptimizationProgress(
-    setOptimizationProgress,
-    siteId,
-    "plan",
-    0.1,
-    forceNewResearch ? "Using new live research…" : "Using saved research brief…",
-  );
 
   const {
     keywordData,
@@ -284,7 +271,6 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
     secondaryKeywords,
     sapEntity: extractedEntity !== "N/A" ? extractedEntity : undefined,
   });
-
 
   saveContinueOptimizationKeywordResearch({
     fileManager,
@@ -312,179 +298,197 @@ async function runContinueOptimizationTryBodyInner(input: ContinueOptimizationTr
       siteId,
     });
 
-  updateOptimizationProgress(setOptimizationProgress, siteId, "plan", 0.65, "Building blueprint…");
+  const targetPostId =
+    (typeof existingPost?.id === "number" && existingPost.id > 0 ? existingPost.id : undefined) ??
+    (typeof resolved?.id === "number" && resolved.id > 0 ? resolved.id : undefined);
+  const restEndpoint =
+    existingPost?.postTypeEndpoint?.trim() ||
+    resolved?.endpoint?.trim() ||
+    restCollectionEndpointForSubtype(resolved?.subtype || existingPost?.postType || "post");
+  const wpPostType =
+    restEndpoint === "posts" ? "post" : restEndpoint === "pages" ? "page" : restEndpoint;
 
-  const {
-    dfsArticleAuditBlock,
-    titleForBlueprint,
-    firstPartyAuthorityBlock,
-    llmAuditSummary,
-    seoResearchRaw: factCheckedResearchRaw,
-  } = await buildContinueOptimizationBlueprintPrep({
-    finalOptimizationOptions,
-    url,
-    pendingCleanedTitle,
-    finalTitle,
-    existingTitle,
-    primaryKeyword,
-    site,
-    parsedBriefFromAcf,
-    workingAcfContext,
-    acfFields,
-    seoResearchRaw,
-    fileManager,
-    contentPrepHarnessSetters,
-    flushGeneratedFiles,
-    onProgress: (message) =>
-      updateOptimizationProgress(setOptimizationProgress, siteId, "plan", 0.66, message),
-    sapEntity: extractedEntity !== "N/A" ? extractedEntity : undefined,
-  });
-  seoResearchRaw = factCheckedResearchRaw;
-  if (pending.acfFields && typeof pending.acfFields === "object") {
-    (pending.acfFields as Record<string, unknown>).seo_research = seoResearchRaw;
-  }
-  if (pending.acfContext) {
-    pending.acfContext = { ...pending.acfContext, seoResearch: seoResearchRaw };
-  }
-
-  updateOptimizationProgress(setOptimizationProgress, siteId, "plan", 0.68, "Building blueprint…");
-  const forbiddenLiveH2s = existingContent?.trim() ? extractH2Titles(existingContent) : undefined;
-  if (contentPrepHarnessSetters) {
-    markContentPrepHarnessSection(
-      url,
-      contentOptimizeHarnessSectionIndex("Checklist"),
-      "start",
+  // Narrow page-field-only path: generate seo_extra_text and save via updateOverviewSeoItem.
+  const isExtraTextOnly =
+    (finalOptimizationOptions as { seoExtraTextFieldOnly?: boolean } | undefined)
+      ?.seoExtraTextFieldOnly === true;
+  if (isExtraTextOnly) {
+    if (!targetPostId) {
+      throw new Error(`Missing WordPress post ID for seo_extra_text update on ${url}`);
+    }
+    updateOptimizationProgress(setOptimizationProgress, siteId, "write", 0.3, "Generating extra text…");
+    const extraText = await generateExtraTextForPage({
+      existingContent: String(existingContent ?? ""),
+      primaryKeyword: resolvedPrimaryKeyword,
+      secondaryKeywords: clusterKeywords || [],
+      pageUrl: url,
+      pageTitle: finalTitle || existingTitle,
+      wordPressRAGContext: String(existingContent ?? "").replace(/<[^>]*>/g, " ").trim().slice(0, 4500),
+      wordPressPosts,
+      site,
+      apiKey: openRouterApiKey,
+      siteId,
+    });
+    if (!extraText?.trim()) {
+      throw new Error(`Extra text generation returned empty content for ${url}`);
+    }
+    const pulseRes = await updateOverviewSeoItem(
+      site.siteUrl,
+      site.username,
+      site.appPassword,
+      {
+        postId: targetPostId,
+        postType: wpPostType,
+        postTypeEndpoint: restEndpoint,
+        acf: {
+          seo_extra_text: extraText,
+          date_modifier: overviewDateModifierTodayIso(),
+          ...(seoResearchRaw ? { seo_research: seoResearchRaw } : {}),
+        },
+      },
+    );
+    if (!pulseRes.ok) {
+      throw new Error(pulseRes.error || `Failed to save seo_extra_text for post ${targetPostId}`);
+    }
+    fileManager.addFile(
+      `seo-extra-text-${targetPostId}.html`,
+      extraText,
+      "text/html",
+    );
+    const pipelineTitles = buildContentOptimizePipelineTitles([]);
+    const { fileCount, timeString } = await completeContinueOptimizationAfterUpload({
       contentPrepHarnessSetters,
+      url,
+      contentHtmlIndex: pipelineTitles.indexOf("Post content"),
+      contentMdIndex: pipelineTitles.indexOf("Content Markdown"),
+      implReportIndex: pipelineTitles.indexOf("Implementation report"),
+      wpUploadIndex: pipelineTitles.indexOf("WordPress upload"),
+      pipelineTitlesForContent: pipelineTitles,
+      flushGeneratedFiles,
+      changes: { seoExtraTextUpdated: true, postId: targetPostId },
+      setPendingOptimization,
+      siteId,
+      setOptimizationFileManagers,
+      optimizationFileManagers,
+      fileManager,
+      optimizationStartTime,
+    });
+    if (!isAgentRunBatchKey(batchKey)) {
+      updateOptimizationProgress(
+        setOptimizationProgress,
+        siteId,
+        "done",
+        1,
+        `Optimization complete in ${timeString}. ${fileCount} files generated.`,
+      );
+    }
+    return;
+  }
+
+  // ONE TRUE PATH: every Content Optimizer blog/SAP run executes Creator Studio's generateBlueprintAndContent.
+  if (updateMode === "update" && !targetPostId) {
+    throw new Error(
+      `Could not resolve existing WordPress post ID for ${url}. Refusing to create a duplicate post.`,
     );
   }
-  const { blueprintResult, llmAuditAuthorityExternalPairs } = await generateBlueprintFlow(
-    finalKwList,
-    finalH2,
-    finalPaa,
-    finalLinks,
-    titleForBlueprint,
-    primaryKeyword,
+
+  const preservedSlug = slugFromUrlPath(url);
+  const forbiddenLiveH2s = existingContent?.trim() ? extractH2Titles(existingContent) : undefined;
+  const isEntityRun = extractedEntity !== "N/A";
+  const csvRow: CSVRow = {
+    keyword: resolvedPrimaryKeyword,
+    title: finalTitle || existingTitle || resolvedPrimaryKeyword,
+    featuredImage:
+      (finalOptimizationOptions as { optimizeFeaturedImage?: boolean })?.optimizeFeaturedImage === true
+        ? "y"
+        : "n",
+    sitemap_type: isEntityRun ? "entity" : "post",
+    ...(isEntityRun ? { entity: extractedEntity } : {}),
+    destination_url: url,
+    target_slug: preservedSlug,
+    keyword_focus: resolvedPrimaryKeyword,
+    date_modifier: overviewDateModifierTodayIso(),
+    ...(seoResearchRaw ? { seo_research: seoResearchRaw } : {}),
+    ...(workingAcfContext?.promptModifier ? { prompt_modifier: workingAcfContext.promptModifier } : {}),
+  };
+
+  const bulkFileManager = new BulkFileManager();
+  let publishedSummary: Record<string, unknown> | null = null;
+
+  updateOptimizationProgress(setOptimizationProgress, siteId, "write", 0.1, "Running Creator Studio pipeline…");
+  await generateBlueprintAndContent(
+    0,
+    csvRow,
     keywordData,
+    aiAnalysis,
+    [keywordData],
     paaRawResponse,
-    site,
-    fileManager,
-    siteId,
-    wordPressPosts,
-    wordPressPagesForOfferTable.length ? wordPressPagesForOfferTable : undefined,
-    url,
-    existingPost,
-    optimizationOptions?.hasEntity as boolean | undefined,
-    false,
-    setOptimizationProgress,
-    undefined,
-    dfsArticleAuditBlock || undefined,
-    llmAuditSummary,
-    firstPartyAuthorityBlock || undefined,
-    undefined,
-    seoResearchRaw,
-    forbiddenLiveH2s,
-    flushGeneratedFiles,
-    (pipelineChecklist) => {
-      if (!contentPrepHarnessSetters) return;
-      const bodyTitles = pipelineChecklist
-        .map((item) => extractChecklistItemTitle(item).trim())
-        .filter(Boolean);
-      if (!bodyTitles.length) return;
-      syncContentOptimizeHarnessBodySections(url, bodyTitles, contentPrepHarnessSetters);
-      flushGeneratedFiles();
+    {
+      apiKey: openRouterApiKey,
+      openRouterApiKey,
+      updateTargetPostId: updateMode === "update" ? targetPostId : undefined,
+      optimizePreserveSlug: preservedSlug,
+      forbiddenLiveH2s,
+      optionalPrompt: operatorInstructions || undefined,
+      useEntitySitemapTemplate: isEntityRun,
+      wordPressPagesForOfferTable: wordPressPagesForOfferTable.length
+        ? wordPressPagesForOfferTable
+        : undefined,
+      wordPressPosting: {
+        enabled: true,
+        site,
+        sitemapType: isEntityRun ? "entity" : "post",
+        frequency: "immediately",
+        startDate: new Date(),
+        startTime: "00:00",
+        totalRows: 1,
+        draftOnly: updateMode === "draft",
+        wordpressRestEndpoint: restEndpoint,
+      },
+      onProgress: (_rowIdx, _total, status) => {
+        updateOptimizationProgress(setOptimizationProgress, siteId, "write", 0.5, status);
+      },
+      onRowPublished: (published) => {
+        publishedSummary = {
+          postId: published.postId,
+          link: published.link,
+          title: published.title,
+          excerpt: published.excerpt,
+          acfUpdated: published.acfUpdated,
+        };
+      },
     },
-    (bodyHarnessTitles) => {
-      if (!contentPrepHarnessSetters || !bodyHarnessTitles.length) return;
-      syncContentOptimizeHarnessBodySections(url, bodyHarnessTitles, contentPrepHarnessSetters);
-    },
-  );
-
-  markContinueOptimizationBlueprintHarness({
-    blueprintResult,
-    url,
-    contentPrepHarnessSetters,
-    flushGeneratedFiles,
-  });
-
-  const {
-    linkTargetsPlan,
-    bodyTitlesForLinkPlan,
-    pipelineTitlesAfterBlueprint,
-  } = await resolveContinueOptimizationLinkTargets({
-    blueprintResult,
-    pendingLinkTargetsPlan: pending.linkTargetsPlan,
-    wordPressPosts,
-    url,
-    contentPrepHarnessSetters,
-    flushGeneratedFiles,
-    openRouterApiKey,
-    siteId,
-    primaryKeyword,
-    fileManager,
-  });
-
-  setOptimizationFileManagers((prev: Record<string, OptimizationFileManager>) => ({ ...prev, [siteId]: fileManager }));
-
-  updateOptimizationProgress(setOptimizationProgress, siteId, "write", 0, "Generating content and meta…");
-
-  const bodyTitlesForPipeline = bodyTitlesForLinkPlan;
-  const pipelineTitlesForContent = pipelineTitlesAfterBlueprint;
-  const contentHtmlIndex = pipelineTitlesForContent.indexOf("Post content");
-  const contentMdIndex = pipelineTitlesForContent.indexOf("Content Markdown");
-  const implReportIndex = pipelineTitlesForContent.indexOf("Implementation report");
-  const wpUploadIndex = pipelineTitlesForContent.indexOf("WordPress upload");
-
-  const { changes } = await generateAndUploadFlow(
-    blueprintResult,
-    existingTitle,
-    primaryKeyword,
-    site,
-    url,
-    updateMode,
-    existingPost,
-    resolved,
-    existingContent,
-    existingExcerpt,
-    selectedKeyword,
-    clusterKeywords,
-    wordPressPosts,
-    wordPressPagesForOfferTable.length ? wordPressPagesForOfferTable : undefined,
+    bulkFileManager,
+    [],
     "",
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    finalPaa,
-    { ...finalOptimizationOptions, optionalPrompt: operatorInstructions || undefined, llmAuditSummary, firstPartyAuthorityBlock, llmAuditAuthorityExternalPairs, linkTargetsPlan, gscResult, seoResearchRaw },
-    inContentImageRequest,
-    workingAcfFields,
-    workingAcfContext,
-    pending.acfFullPostSnapshot,
-    fileManager,
-    siteId,
-    setOptimizationProgress,
-    setBulkOptimizationState,
-    report,
-    contentPrepHarnessSetters && pipelineTitlesForContent.length
-      ? {
-          url,
-          pipelineTitles: pipelineTitlesForContent,
-          setters: contentPrepHarnessSetters,
-          flushGeneratedFiles,
-        }
-      : undefined,
+    { name: site.name, siteUrl: site.siteUrl },
+    wordPressPosts,
   );
 
+  for (const generated of bulkFileManager.getAllFiles()) {
+    fileManager.addFile(generated.fileName, generated.content, generated.mimeType);
+  }
+  setOptimizationFileManagers((prev: Record<string, OptimizationFileManager>) => ({
+    ...prev,
+    [siteId]: fileManager,
+  }));
+
+  if (!publishedSummary) {
+    logger.error(`[Continue optimization] Creator Studio did not publish ${url}`);
+    throw new Error(`WordPress publish did not complete for ${url}`);
+  }
+
+  const pipelineTitles = buildContentOptimizePipelineTitles([]);
   const { fileCount, timeString } = await completeContinueOptimizationAfterUpload({
     contentPrepHarnessSetters,
     url,
-    contentHtmlIndex,
-    contentMdIndex,
-    implReportIndex,
-    wpUploadIndex,
-    pipelineTitlesForContent,
+    contentHtmlIndex: pipelineTitles.indexOf("Post content"),
+    contentMdIndex: pipelineTitles.indexOf("Content Markdown"),
+    implReportIndex: pipelineTitles.indexOf("Implementation report"),
+    wpUploadIndex: pipelineTitles.indexOf("WordPress upload"),
+    pipelineTitlesForContent: pipelineTitles,
     flushGeneratedFiles,
-    changes,
+    changes: publishedSummary,
     setPendingOptimization,
     siteId,
     setOptimizationFileManagers,

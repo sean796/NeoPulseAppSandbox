@@ -131,11 +131,14 @@ export interface SitePostInventoryRow {
   id?: number;
   slug?: string;
   date_gmt?: string;
+  status?: string;
   url: string;
   /** WP featured_media attachment id when the post has a featured image. */
   featuredMediaId?: number;
-  /** Raw ACF object when fetched with includeRawPostFields (context=edit). */
+  /** Raw ACF object when fetched with includeRawPostFields (context=edit) or Neo MCP inventory. */
   acf?: Record<string, unknown>;
+  /** NEO Pulse plugin fields mirror when present on REST responses. */
+  neo_pulse_fields?: Record<string, unknown>;
   fields: {
     title: string;
     meta: string;
@@ -349,6 +352,7 @@ export interface WordPressPostMetaResult {
   excerpt?: string;
   link?: string;
   acf?: Record<string, unknown>;
+  fields?: Record<string, unknown>;
   error?: string;
 }
 

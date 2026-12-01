@@ -213,10 +213,7 @@ export function buildOpenRouterAppChatRequestBody(args: {
   const base: Record<string, unknown> = {
     model: effectiveModel,
     temperature: args.temperature,
-    maxTokens:
-      typeof args.maxTokens === "number" && Number.isFinite(args.maxTokens) && args.maxTokens > 0
-        ? args.maxTokens
-        : openRouterMaxOutputTokens(),
+    maxTokens: openRouterMaxOutputTokens(),
     topP: args.topP,
     stream: false,
     responseFormat: args.responseFormat,

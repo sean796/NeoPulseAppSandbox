@@ -431,30 +431,3 @@ export function appendFaqSectionToPostHtml(args: {
     faqSectionHtml,
   };
 }
-
-/**
- * Deterministic flo-faq open-accordion append for bulk / optimizer uploads.
- * No model call. Table cells are a direct copy of backend FAQ Q/A fields.
- */
-export async function appendVisibleFaqTableWithIntro(args: {
-  sourceHtml: string;
-  entries: FaqEntry[];
-  apiKey?: string;
-  model?: string;
-  focusKeyword?: string;
-  pageTitle?: string;
-}): Promise<AppendFaqResult | null> {
-  const usable = repairFaqEntriesFromSchema(args.entries ?? [])
-    .map((e) => ({
-      question: String(e.question ?? "").trim(),
-      answer: String(e.answer ?? "").trim(),
-    }))
-    .filter((e) => e.question.length > 0);
-  if (!usable.length) return null;
-
-  return appendFaqSectionToPostHtml({
-    sourceHtml: args.sourceHtml,
-    entries: usable,
-    introParagraph: "",
-  });
-}

@@ -3,6 +3,10 @@ import { FileText, Play, RefreshCw, Sparkles, Upload } from "lucide-react";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { OverviewDocSectionBlocks } from "@/components/overview/studio/OverviewDocSectionBlock";
 import { buildElementorPageHtml } from "@/lib/elementor-page-content/elementor-page-html";
+import {
+  ensureOpenAccordionFaqDetails,
+  upgradeLegacyFloFaqTableHtml,
+} from "@/lib/overview/overview-blog-faq-append";
 import { overviewStudioRowFromWarmInventory } from "@/lib/overview/overview-studio-row-inventory-merge";
 import { isOverviewRowOptimizationActive } from "@/components/overview/overview-tab/overview-bulk-run-helpers";
 import { metaDisplayTitle, bulkStudioRowPathLabel, bulkStudioRowPublicUrl, overviewRowUrlPathLabel, overviewTitlePrimarySegment } from "@/lib/overview/overview-tab-display";
@@ -56,11 +60,10 @@ function splashFromBatchStep(
   if (
     s === "Uploading to WordPress" ||
     s === "Publishing to WordPress" ||
-    s.toLowerCase().startsWith("published ") ||
     rowStatus === "uploading"
   ) {
     return {
-      text: s.toLowerCase().startsWith("published ") ? s : "Uploading to WordPress",
+      text: "Uploading to WordPress",
       visual: "publish",
     };
   }
@@ -158,7 +161,7 @@ export function OverviewVisualDocCanvas({
     if (isElementorRow && studioRow.elementorDataJson?.trim() && !liveHtml) {
       return buildElementorPageHtml(studioRow.elementorDataJson);
     }
-    return liveHtml;
+    return liveHtml ? ensureOpenAccordionFaqDetails(upgradeLegacyFloFaqTableHtml(liveHtml)) : "";
   }, [studioRow, isElementorRow]);
 
   const siteId = c.site?.id ?? "";
@@ -213,12 +216,6 @@ export function OverviewVisualDocCanvas({
     });
 
 
-  const bandBusy =
-    isBulkGeneratorStudio ? bulkWorkspaceBusy || busy || bulkTitleUrlOptimizing : busy;
-
-  // Keep splash up for the whole Auto SEO path, including WordPress upload.
-  // Cover committed article HTML until this post is completed in the batch.
-  // Scraping/Sync must not cover the open post with a splash.
   const rowPipelineActive = Boolean(
     row?.status &&
       row.status !== "idle" &&
@@ -249,6 +246,9 @@ export function OverviewVisualDocCanvas({
       rowInThisBatch &&
       rowNotFinished,
   );
+  const bandBusy = isBulkGeneratorStudio
+    ? bulkWorkspaceBusy || busy || bulkTitleUrlOptimizing
+    : busy && rowNotFinished;
 
   const rawTitleForSplash = hasRow && row ? metaDisplayTitle(row, c.wpTitlesByUrl) : "";
 

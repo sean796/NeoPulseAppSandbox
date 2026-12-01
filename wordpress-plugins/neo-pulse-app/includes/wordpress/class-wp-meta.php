@@ -55,6 +55,20 @@ class Neo_Pulse_App_Wp_Meta {
 		$post = $resp['body'];
 		$post_fields = Neo_Pulse_App_Wp_Url_Normalize::rest_post_fields_from_post( $post );
 		$post_fields = is_array( $post_fields ) ? $post_fields : array();
+		if ( empty( $post_fields['seo_research'] ) || empty( $post_fields['date_modifier'] ) ) {
+			$mcp_by_id = Neo_Pulse_App_Wp_Inventory_Neo_Mcp::read_posts_acf_fields(
+				$normalized,
+				$username,
+				$app_password,
+				array( $post_id )
+			);
+			if ( ! empty( $mcp_by_id[ $post_id ] ) && is_array( $mcp_by_id[ $post_id ] ) ) {
+				$post_fields = Neo_Pulse_App_Wp_Url_Normalize::merge_rest_field_objects(
+					$mcp_by_id[ $post_id ],
+					$post_fields
+				);
+			}
+		}
 
 		return array(
 			200,
@@ -63,6 +77,7 @@ class Neo_Pulse_App_Wp_Meta {
 				'postId'  => $post_id,
 				'meta'    => isset( $post['meta'] ) && is_array( $post['meta'] ) ? $post['meta'] : array(),
 				'fields'  => $post_fields,
+				'acf'     => $post_fields,
 				'title'   => Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $post['title'] ?? '' ),
 				'content' => Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $post['content'] ?? '' ),
 				'excerpt' => Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $post['excerpt'] ?? '' ),

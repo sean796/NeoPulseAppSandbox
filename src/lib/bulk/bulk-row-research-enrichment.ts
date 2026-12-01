@@ -250,17 +250,14 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
       ? await loadSerpResearchBriefFromOutputs(workflowSerpOutputs, serpKeyword).catch(() => null)
       : null;
 
-    const briefFromRowCache =
-      cachedRowBrief
-      && (
-        cachedRowBrief.focusKeyword.trim().toLowerCase() === serpKeywordNorm
-        || options.updateTargetPostId != null
-      );
+    // Any existing row brief (including WordPress-saved primary_keyword JSON) skips Live Audit / Perplexity.
+    const briefFromRowCache = Boolean(cachedRowBrief);
     const briefFromWorkflowCache =
       Boolean(
         cachedWorkflowBrief
         && cachedWorkflowBrief.brief.focusKeyword.trim().toLowerCase() === serpKeywordNorm,
       );
+    const existingRowSeoResearch = enrichedRow.seo_research?.trim() || "";
 
     if (briefFromRowCache) {
       modifierExternalLinks = await runModifierLinkResearch();
@@ -327,7 +324,10 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
 
     llmAuditSummaryPrompt = llmAuditGuidanceFromBrief(serpLlmBrief);
     dfsArticleAuditBlock = "";
-    serpLlmBriefJson = JSON.stringify(serpLlmBrief, null, 2);
+    // Keep richer WordPress-saved seo_research JSON when reusing a row brief; only rewrite after a fresh wave.
+    serpLlmBriefJson = briefFromRowCache && existingRowSeoResearch
+      ? existingRowSeoResearch
+      : JSON.stringify(serpLlmBrief, null, 2);
     enrichedRow = { ...enrichedRow, seo_research: serpLlmBriefJson };
 
     const seoBriefFileName = BulkFileManager.generateFileName(enrichedRow, 'seo_research_brief', timestamp);

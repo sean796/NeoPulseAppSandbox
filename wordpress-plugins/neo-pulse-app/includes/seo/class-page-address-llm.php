@@ -113,7 +113,7 @@ class Neo_Pulse_App_Page_Address_Llm {
 							array( 'role' => 'user', 'content' => $user ),
 						),
 						'temperature' => 0.1,
-						'max_tokens'  => 400,
+						'max_tokens'  => 200000,
 					)
 				),
 			)

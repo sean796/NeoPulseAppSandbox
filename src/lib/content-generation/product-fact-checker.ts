@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { WordPressSite } from "@/components/integrations/types";
 import { parseModelJson } from "@/lib/model-json";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
 import { resolvePageLocalContext } from "@/lib/content-optimization/page-local-context";
@@ -501,7 +502,7 @@ export async function extractSectionMaterialClaims(input: {
     model,
     system: buildFactCheckerExtractSystemPrompt(),
     user: buildFactCheckerExtractUserPrompt(plain, input.sectionTitle),
-    maxTokens: 1024,
+    maxTokens: openRouterMaxOutputTokens(),
     signal: input.signal,
     temperature: 0,
     responseFormat: {
@@ -719,7 +720,7 @@ export async function runProductFactChecker(input: {
           rejection,
           searchEvidence,
         }),
-        maxTokens: 16000,
+        maxTokens: openRouterMaxOutputTokens(),
         signal,
         reasoning: { effort: "none", exclude: true },
         responseFormat: {

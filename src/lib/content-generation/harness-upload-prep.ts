@@ -94,8 +94,11 @@ export type PrepareHarnessContentForUploadArgs = {
   site?: WordPressSite | null;
   /** Skip when optimize runs the checker after FAQ. */
   skipProductFactCheck?: boolean;
+  /** Skip LLM HTML QC here when caller runs the single final QC pass after FAQ + disclosure. */
+  skipHtmlQualityControl?: boolean;
   /** Quotes saved while harness sections were written. */
   savedClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
+  alwaysRunEditorialAudit?: boolean;
   onProgress?: (message: string) => void;
 };
 
@@ -228,6 +231,8 @@ export async function prepareHarnessContentForUpload(
     wordPressPosts,
     postsForInternalLinks,
     skipProductFactCheck: args.skipProductFactCheck,
+    skipHtmlQualityControl: args.skipHtmlQualityControl,
+    alwaysRunEditorialAudit: args.alwaysRunEditorialAudit,
     keyword: args.keyword,
     articleTitle: args.articleTitle,
     savedClaims: args.savedClaims,
@@ -250,6 +255,8 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   wordPressPosts?: HarnessUploadPrepWordPressPost[];
   postsForInternalLinks?: HarnessUploadPrepWordPressPost[];
   skipProductFactCheck?: boolean;
+  skipHtmlQualityControl?: boolean;
+  alwaysRunEditorialAudit?: boolean;
   keyword?: string;
   articleTitle?: string;
   savedClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
@@ -295,7 +302,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
     });
   }
 
-  if (isGeneratedContentHtml(htmlContent)) {
+  if (!args.skipHtmlQualityControl && isGeneratedContentHtml(htmlContent)) {
     const validInternalLinks = (args.postsForInternalLinks ?? args.wordPressPosts ?? [])
       .filter((p) => p.link?.trim())
       .map((p) => ({ url: p.link.trim(), title: p.title?.trim() || undefined }));
@@ -306,6 +313,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       siteId: args.site?.id ?? null,
       siteUrl: args.site?.siteUrl || args.siteUrl,
       validInternalLinks,
+      alwaysRunEditorialAudit: args.alwaysRunEditorialAudit,
       signal: args.signal,
     });
   }

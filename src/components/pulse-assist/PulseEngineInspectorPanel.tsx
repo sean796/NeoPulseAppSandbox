@@ -7,8 +7,9 @@ import {
   getStudioDocMetaInspectorBridge,
   subscribeStudioDocMetaInspectorBridge,
 } from "@/lib/overview/studio-doc-meta-bridge";
+import { downloadFieldsFromInventoryRow } from "@/lib/overview/overview-inventory-seo-fields";
 import { getWordPressPostContent } from "@/lib/wordpress-api/posts";
-import type { WordPressPostContent } from "@/lib/wordpress-api/types";
+import type { SitePostInventoryRow, WordPressPostContent } from "@/lib/wordpress-api/types";
 import { cn } from "@/lib/utils";
 import { Button, TextareaField } from "@/ui";
 
@@ -106,7 +107,52 @@ export function PulseEngineInspectorPanel() {
         );
     void request
       .then((result) => {
-        if (!cancelled) setFeaturedImageUrl(readFeaturedImageUrl(result.posts?.[0]));
+        if (cancelled) return;
+        const post = result.posts?.[0];
+        setFeaturedImageUrl(readFeaturedImageUrl(post));
+        const full = post?.fullData as Record<string, unknown> | undefined;
+        const acf = full?.acf && typeof full.acf === "object" ? (full.acf as Record<string, unknown>) : undefined;
+        const neoPulseFields =
+          full?.neo_pulse_fields && typeof full.neo_pulse_fields === "object"
+            ? (full.neo_pulse_fields as Record<string, unknown>)
+            : undefined;
+        if (!acf && !neoPulseFields) return;
+        const bridge = getStudioDocMetaInspectorBridge();
+        if (!bridge || bridge.row.url.trim() !== rowUrl) return;
+        const syntheticRow: SitePostInventoryRow = {
+          id: post?.id ?? bridge.row.postId ?? 0,
+          slug: post?.slug ?? slug,
+          date_gmt: post?.date_gmt ?? bridge.row.wpDateGmt ?? "",
+          url: rowUrl,
+          fields: {
+            title: post?.title || bridge.row.title || "",
+            meta: "",
+            keyword: "",
+            excerpt: post?.excerpt || "",
+          },
+          ...(acf ? { acf } : {}),
+          ...(neoPulseFields ? { neo_pulse_fields: neoPulseFields } : {}),
+        };
+        const downloaded = downloadFieldsFromInventoryRow(syntheticRow);
+        const patch: Partial<typeof bridge.row> = {};
+        if (!bridge.row.postId && post?.id) {
+          patch.postId = post.id;
+        }
+        if (!bridge.row.seoResearch?.trim() && downloaded.seoResearch?.trim()) {
+          patch.seoResearch = downloaded.seoResearch;
+        }
+        if (!bridge.row.dateModifier?.trim() && downloaded.dateModifier?.trim()) {
+          patch.dateModifier = downloaded.dateModifier;
+        }
+        if (!bridge.row.faq?.trim() && downloaded.faq?.trim()) {
+          patch.faq = downloaded.faq;
+        }
+        if (!bridge.row.focusKeyword?.trim() && downloaded.focusKeyword?.trim()) {
+          patch.focusKeyword = downloaded.focusKeyword;
+        }
+        if (Object.keys(patch).length > 0) {
+          bridge.onUpdateRow(bridge.rowIndex, patch);
+        }
       })
       .catch(() => {
         if (!cancelled) setFeaturedImageUrl(null);

@@ -3,6 +3,7 @@ import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competit
 import { parseModelJson } from "@/lib/model-json";
 import { getProductionModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 /** When false, harness uses one OpenRouter pass per section only — no length rewrite pass. */
 export const HARNESS_AI_LENGTH_RETRY = false;
@@ -104,7 +105,7 @@ Return JSON: {"compliant":boolean,"section_html":"..."}`;
       model: args.model?.trim() || getProductionModel(),
       system: isOverview ? OVERVIEW_SYSTEM : SYSTEM,
       user,
-      maxTokens: 2048,
+      maxTokens: openRouterMaxOutputTokens(),
       temperature: 0.25,
       responseFormat: { type: "json_object" },
       signal: args.signal,

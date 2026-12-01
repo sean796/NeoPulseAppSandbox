@@ -8,14 +8,15 @@ const tryBodyPath = join(
   "../continue-optimization-try-body.ts",
 );
 
-describe("continue-optimization-try-body one generate path", () => {
-  it("uses generateBlueprintFlow then generateAndUploadFlow for every row", () => {
+describe("continue-optimization-try-body single Creator Studio path", () => {
+  it("routes directly into generateBlueprintAndContent with updateTargetPostId", () => {
     const src = readFileSync(tryBodyPath, "utf8");
-    expect(src).toMatch(/generateBlueprintFlow/);
-    expect(src).toMatch(/generateAndUploadFlow/);
-    expect(src).not.toMatch(/runOptimizeViaBulkGenerate/);
-    expect(src).not.toMatch(/if \(isSapRun\)/);
-    expect(src).not.toMatch(/optimize-via-bulk-generate/);
+    expect(src).toMatch(/generateBlueprintAndContent/);
+    expect(src).toMatch(/updateTargetPostId/);
+    expect(src).not.toMatch(/generateBlueprintFlow/);
+    expect(src).not.toMatch(/generateAndUploadFlow/);
+    expect(src).not.toMatch(/blueprint-content-flow/);
+    expect(src).not.toMatch(/content-generation-upload/);
   });
 
   it("still ensures stored SEO research before generate", () => {

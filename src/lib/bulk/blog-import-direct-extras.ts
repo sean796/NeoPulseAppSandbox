@@ -30,7 +30,7 @@ import {
   stripLeadingOverviewSection,
 } from "@/lib/overview/overview-blog-overview-prepend";
 import {
-  appendVisibleFaqTableWithIntro,
+  appendFaqSectionToPostHtml,
   stripTrailingFaqSection,
 } from "@/lib/overview/overview-blog-faq-append";
 import { buildBlogImportKeywordResearchStub } from "@/lib/bulk/blog-import-parse";
@@ -225,16 +225,13 @@ export async function appendDirectFaqAndSchema(args: {
   if (!visibleFaqEntries.length) {
     throw new Error("Direct FAQ entries were empty");
   }
-  const appended = await appendVisibleFaqTableWithIntro({
+  const appended = appendFaqSectionToPostHtml({
     sourceHtml: html,
     entries: visibleFaqEntries,
-    apiKey: args.apiKey,
-    model: args.model,
-    focusKeyword: args.primaryKw,
-    pageTitle: args.postTitle,
+    introParagraph: "",
   });
   if (!appended?.html) {
-    throw new Error("Direct FAQ table was not appended");
+    throw new Error("Direct FAQ section was not appended");
   }
   return { html: appended.html, bundle };
 }

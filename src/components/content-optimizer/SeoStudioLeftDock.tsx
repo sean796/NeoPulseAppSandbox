@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileDown, Search, X } from "lucide-react";
 import { WorkspacePill } from "@/components/shared/WorkspacePill";
 import { PulseEngineInspectorPanel } from "@/components/pulse-assist/PulseEngineInspectorPanel";
@@ -17,8 +17,18 @@ const RAIL: Array<{ id: SeoStudioTab; label: string; icon: typeof Search }> = [
 export function SeoStudioLeftDock() {
   const [tab, setTab] = useState<SeoStudioTab>("seo");
   const [open, setOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const dock = useDetailsDock();
   const setStudioOpen = dock?.setStudioOpen;
+
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    if (!open && el.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    el.inert = !open;
+  }, [open]);
 
   useEffect(() => {
     setStudioOpen?.(open && tab === "details");
@@ -73,9 +83,9 @@ export function SeoStudioLeftDock() {
       </aside>
 
       <div
+        ref={drawerRef}
         role="dialog"
         aria-modal="false"
-        aria-hidden={!open}
         aria-label="SEO studio"
         className={cn(
           "absolute inset-y-0 left-0 z-40 flex w-[30rem] max-w-[88vw] flex-col bg-[hsl(0_0%_6%)] text-foreground shadow-[8px_0_32px_rgba(0,0,0,0.55)] transition-all duration-200 ease-out",

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { MAX_OUTPUT_TOKENS } from "@/lib/openrouter-stream-token-limits";
 import {
   formatSuggestLinkInventory,
   matchInternalLinkQueriesToCatalog,
@@ -114,7 +115,7 @@ describe("matchInternalLinkQueriesToCatalog", () => {
     expect(call.user).toContain("Highlighted text: \"Energy Efficiency\"");
     expect(call.user).toContain('[PAGE] "Hunter Douglas"');
     expect(call.user).toContain("Never return 0");
-    expect(call.maxTokens).toBe(4096);
+    expect(call.maxTokens).toBe(MAX_OUTPUT_TOKENS);
   });
 
   it("sends the query bucket so page slots rank PAGE rows", async () => {

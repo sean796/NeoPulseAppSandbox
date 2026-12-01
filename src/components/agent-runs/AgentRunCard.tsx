@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { isAgentRunResumable } from "@/lib/agent-runs/agent-run-checkpoint";
 import type { AgentRun, AgentRunStatus } from "@/lib/agent-runs-types";
@@ -54,6 +54,16 @@ export function AgentRunCard({
     hint ||
     (!hint && expanded && isServerRun && isActive && serverStatus ? serverStatus : null) ||
     "\u00a0";
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    if (!expanded && el.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    el.inert = !expanded;
+  }, [expanded]);
 
   const handleRowClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button, a")) return;
@@ -105,9 +115,9 @@ export function AgentRunCard({
       </div>
 
       <div
+        ref={drawerRef}
         id={drawerId}
         className={cn("agent-runs-card__drawer", !expanded && "agent-runs-card__drawer--collapsed")}
-        aria-hidden={!expanded}
       >
         <div className="agent-runs-card__drawer-inner">
           <AgentRunsDetailsDrawer

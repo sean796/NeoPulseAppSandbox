@@ -319,7 +319,13 @@ export function TaskManagerPanel() {
                           "agent-runs-card__drawer",
                           !expanded && "agent-runs-card__drawer--collapsed",
                         )}
-                        aria-hidden={!expanded}
+                        ref={(el) => {
+                          if (!el) return;
+                          if (!expanded && el.contains(document.activeElement)) {
+                            (document.activeElement as HTMLElement | null)?.blur();
+                          }
+                          el.inert = !expanded;
+                        }}
                       >
                         <div className="agent-runs-card__drawer-inner">
                           <TaskManagerDetailsDrawer

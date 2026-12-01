@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { getBlogModel } from "@/lib/optimization-settings-storage";
 import { appendMasterInstructionsToSystemPrompt, ensureMasterInstructionsInMemory } from "@/lib/master-instructions-storage";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
+import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
 /**
  * AI-driven function to generate a SEO-optimized meta description
@@ -132,7 +133,7 @@ Write ONLY one finished meta description line (about 120-150 characters). Plain 
           }
         ],
       temperature: 0.7,
-      maxTokens: 2048,
+      maxTokens: openRouterMaxOutputTokens(),
     });
 
     let excerpt = excerptRaw.trim();

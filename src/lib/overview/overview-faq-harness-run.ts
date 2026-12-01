@@ -29,11 +29,7 @@ import {
   scoreFaqSourceBody,
 } from "@/lib/overview/overview-faq-source-html";
 import type { OverviewSitemapSource } from "@/lib/overview/overview-sitemap-source";
-import { generateFaqIntroParagraph } from "@/lib/overview/overview-blog-faq-intro-agent";
 import { extractFaqFromPostHtml } from "@/lib/overview/overview-row-scrape";
-import { loadApiKey } from "@/lib/api";
-import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
-import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { mapOverviewAiCopyWithConcurrency } from "@/lib/overview/overview-ai-copy-concurrency";
 import { overviewBulkPageRanges } from "@/lib/overview/overview-bulk-page-size";
 import { initOverviewBulkHarnessPagination, setOverviewBulkHarnessPageState } from "@/lib/overview/overview-bulk-page-state";
@@ -325,20 +321,10 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
 
   let appended: ReturnType<typeof appendFaqSectionToPostHtml> = null;
   try {
-    // Wave 0: keyless. Empty key is fine; the server resolves its own.
-    const apiKey =
-      (loadApiKey() ?? "").trim() || (await resolveOpenRouterApiKeyForHarness());
-    const introParagraph = await generateFaqIntroParagraph({
-      apiKey,
-      model: getMetaModel(site.id),
-      focusKeyword: row.focusKeyword,
-      pageTitle: row.title,
-      entries: merged,
-    });
     appended = appendFaqSectionToPostHtml({
       sourceHtml,
       entries: merged,
-      introParagraph,
+      introParagraph: "",
     });
   } catch (err) {
     markFaqRowError(

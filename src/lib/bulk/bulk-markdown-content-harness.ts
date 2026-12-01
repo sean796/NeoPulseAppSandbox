@@ -15,7 +15,7 @@ import { resolveHarnessHttpReferer } from '@/lib/bulk/harness-openrouter-worker-
 import {
   assertStitchedHarnessArticle,
 } from '@/lib/bulk/harness-section-validate';
-import { runHarnessSectionIsolated } from '@/lib/bulk/harness-section-isolation';
+import { isSkippableFaqHarnessSection, runHarnessSectionIsolated } from '@/lib/bulk/harness-section-isolation';
 import { runHarnessHtmlQualityControl } from '@/lib/content-generation/harness-html-quality-control';
 import { findImportedSectionBody } from '@/lib/bulk/blog-import-parser';
 import {
@@ -175,8 +175,8 @@ export async function generateMarkdownContentHarnessed(
   }
 
   const { openRouterMaxOutputTokens } = await import("@/lib/openrouter-stream-token-limits");
-  const totalBudget =
-    options.maxTokens && options.maxTokens > 0 ? options.maxTokens : openRouterMaxOutputTokens();
+  const totalBudget = openRouterMaxOutputTokens();
+  const sectionMaxTokens = openRouterMaxOutputTokens();
   const httpReferer = resolveHarnessHttpReferer();
   const harnessFormat = isPressReleaseHarness ? ("markdown" as const) : ("html" as const);
 
@@ -249,7 +249,7 @@ export async function generateMarkdownContentHarnessed(
   );
   assertHarnessTokenBudgetPreflight(harnessTokenSlots, totalBudget, totalSections);
   const harnessTokenBySectionKey = new Map(
-    harnessTokenSlots.map((slot) => [slot.sectionKey, slot.maxTokens]),
+    harnessTokenSlots.map((slot) => [slot.sectionKey, sectionMaxTokens]),
   );
   const tokenBudgetTracker = createHarnessTokenBudgetTracker({
     totalBudget,
@@ -298,7 +298,7 @@ export async function generateMarkdownContentHarnessed(
     generateSingleSectionPrompt,
   });
 
-  if (options.sequentialHarnessSections !== false) {
+  if (options.sequentialHarnessSections === true) {
     const overviewInPageAnchorBlock = formatHarnessInPageAnchorBlock(bodyAnchors, { contextOnly: true });
     const answerMaxTokens = harnessTokenBySectionKey.get("Answer");
     if (answerMaxTokens == null) {
@@ -359,7 +359,14 @@ export async function generateMarkdownContentHarnessed(
       const agent = bodyAgents[bi]!;
       const o = bodyOutline[bi]!;
       const titleForCb = o.displayTitle;
-      const otherSectionTitles = bodyOutline.filter((_, j) => j !== bi).map((x) => x.displayTitle);
+      if (isSkippableFaqHarnessSection(titleForCb)) {
+        logger.info(`[Bulk Harness] Skipping FAQ-titled section "${titleForCb}" (appended as flo-faq later)`);
+        continue;
+      }
+      const otherSectionTitles = bodyOutline
+        .filter((_, j) => j !== bi)
+        .map((x) => x.displayTitle)
+        .filter((t) => !isSkippableFaqHarnessSection(t));
       const maxTokens = harnessTokenBySectionKey.get(titleForCb);
       if (maxTokens == null) {
         throw new Error(`Harness: missing token budget for section "${titleForCb}"`);
@@ -438,24 +445,33 @@ export async function generateMarkdownContentHarnessed(
           otherSectionTitles: bodyOutline.map((x) => x.displayTitle),
         }),
     }),
-    ...bodyAgents.map((agent, bi) => {
+    ...bodyAgents.flatMap((agent, bi) => {
       const titleForCb = bodyOutline[bi]!.displayTitle;
-      const otherSectionTitles = bodyOutline.filter((_, j) => j !== bi).map((x) => x.displayTitle);
+      if (isSkippableFaqHarnessSection(titleForCb)) {
+        logger.info(`[Bulk Harness] Skipping FAQ-titled section "${titleForCb}" (appended as flo-faq later)`);
+        return [];
+      }
+      const otherSectionTitles = bodyOutline
+        .filter((_, j) => j !== bi)
+        .map((x) => x.displayTitle)
+        .filter((t) => !isSkippableFaqHarnessSection(t));
       const maxTokens = harnessTokenBySectionKey.get(titleForCb);
       if (maxTokens == null) {
         throw new Error(`Harness: missing token budget for section "${titleForCb}"`);
       }
-      return runHarnessSectionIsolated({
-        title: titleForCb,
-        onProgress: sectionProgress,
-        run: () =>
-          runBlogHarnessSection(agent, bi + 2, titleForCb, {
-            maxTokens,
-            isOverviewSection: false,
-            publishedPlanIndex: bi + 2,
-            otherSectionTitles,
-          }),
-      });
+      return [
+        runHarnessSectionIsolated({
+          title: titleForCb,
+          onProgress: sectionProgress,
+          run: () =>
+            runBlogHarnessSection(agent, bi + 2, titleForCb, {
+              maxTokens,
+              isOverviewSection: false,
+              publishedPlanIndex: bi + 2,
+              otherSectionTitles,
+            }),
+        }),
+      ];
     }),
   ]);
 

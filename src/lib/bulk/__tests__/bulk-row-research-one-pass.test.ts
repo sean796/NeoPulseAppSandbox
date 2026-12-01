@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 const dir = dirname(fileURLToPath(import.meta.url));
 const enrichmentPath = join(dir, "../bulk-row-research-enrichment.ts");
 const contentMediaPath = join(dir, "../bulk-row-content-media-phase.ts");
+const contentImagePath = join(dir, "../bulk-row-content-image-phase.ts");
 const keywordAnalyzePath = join(dir, "../bulk-csv-keyword-analyze.ts");
 const batchPath = join(dir, "../bulk-batch-run-context.ts");
 const splashHookPath = join(dir, "../../../hooks/bulk/use-bulk-splash-ai-status.ts");
@@ -100,11 +101,12 @@ describe("bulk row research one brief pass", () => {
 
   it("uses the same OpenRouter key path for featured image as chat", () => {
     const contentMedia = readFileSync(contentMediaPath, "utf8");
+    const contentImage = readFileSync(contentImagePath, "utf8");
     expect(contentMedia).toMatch(/options\.openRouterApiKey \|\| loadApiKey\(\)/);
-    expect(contentMedia).toMatch(/DEFAULT_IMAGE_MODEL/);
+    expect(contentImage).toMatch(/DEFAULT_IMAGE_MODEL/);
     expect(contentMedia).toMatch(/runContentTask/);
     expect(contentMedia).toMatch(/runMetaAndFaqTask/);
-    expect(contentMedia).toMatch(/runImagePipeline/);
+    expect(contentImage).toMatch(/runBulkRowFeaturedImageTask/);
     expect(contentMedia).toMatch(/Promise\.all\(\[\s*runContentTask/);
   });
 

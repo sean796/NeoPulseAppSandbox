@@ -9,6 +9,69 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 
+	/** @var string[] */
+	const SEO_META_KEYS = array(
+		'seo_research',
+		'date_modifier',
+		'seo_date_modifier',
+		'keyword_focus',
+		'focus_keyword',
+		'neo_pulse_seo_focus_keyword',
+		'_neo_pulse_focus_keyword',
+		'rank_math_focus_keyword',
+		'faq',
+		'seo_faq',
+		'meta_description',
+		'seo_meta_description',
+		'neo_pulse_seo_description',
+		'rank_math_description',
+		'seo_title',
+		'neo_pulse_seo_title',
+		'rank_math_title',
+		'prompt_modifier',
+		'seo_prompt_modifier',
+		'origin',
+	);
+
+	/**
+	 * Read SEO/ACF post meta for specific post IDs in one Neo MCP PHP call.
+	 *
+	 * @param string $normalized Site origin.
+	 * @param string $username WP user.
+	 * @param string $app_password App password.
+	 * @param int[]  $post_ids Post IDs.
+	 * @return array<int,array<string,string>> Map of post_id => meta key/value pairs.
+	 */
+	public static function read_posts_acf_fields( $normalized, $username, $app_password, $post_ids ) {
+		$ids = array();
+		foreach ( (array) $post_ids as $id ) {
+			$n = (int) $id;
+			if ( $n > 0 ) {
+				$ids[] = $n;
+			}
+		}
+		$ids = array_values( array_unique( $ids ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$ids_js  = wp_json_encode( $ids );
+		$keys_js = wp_json_encode( self::SEO_META_KEYS );
+		$code    = 'return (function(){ $ids = ' . $ids_js . '; $keys = ' . $keys_js . '; update_meta_cache("post", $ids); $out = array(); foreach ($ids as $pid) { $acf = array(); foreach ($keys as $mk) { $val = get_post_meta($pid, $mk, true); if (is_string($val) && trim($val) !== "") { $acf[$mk] = $val; } elseif (is_numeric($val) && (string)$val !== "") { $acf[$mk] = (string)$val; } } if (!empty($acf)) { $out[(string)$pid] = $acf; } } return $out; })();';
+		$mcp     = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
+		$res     = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) || ! isset( $res['data'] ) || ! is_array( $res['data'] ) ) {
+			return array();
+		}
+		$mapped = array();
+		foreach ( $res['data'] as $pid => $fields ) {
+			$id_int = (int) $pid;
+			if ( $id_int > 0 && is_array( $fields ) && ! empty( $fields ) ) {
+				$mapped[ $id_int ] = $fields;
+			}
+		}
+		return $mapped;
+	}
+
 	/**
 	 * @param string $normalized Site origin.
 	 * @param string $username WP user.
@@ -42,7 +105,8 @@ class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 		$pt_js     = wp_json_encode( $post_type );
 		$st_js     = wp_json_encode( $status );
 		$want_js   = $want_body ? 'true' : 'false';
-		$code      = 'return (function(){ $q = new WP_Query(array("post_type"=>' . $pt_js . ',"post_status"=>' . $st_js . ',"posts_per_page"=>-1,"orderby"=>"date","order"=>"DESC","no_found_rows"=>true,"update_post_meta_cache"=>false,"update_post_term_cache"=>false)); $out = array(); foreach ($q->posts as $p) { $url = get_permalink($p); if (!$url) { continue; } $row = array("id"=>(int)$p->ID,"slug"=>(string)$p->post_name,"date_gmt"=>(string)$p->post_date_gmt,"url"=>(string)$url,"status"=>(string)$p->post_status,"title"=>(string)$p->post_title,"excerpt"=>(string)$p->post_excerpt,"featured_media"=>(int)get_post_thumbnail_id($p)); if (' . $want_js . ') { $row["content"] = (string)$p->post_content; } $out[] = $row; } return $out; })();';
+		$keys_js   = wp_json_encode( self::SEO_META_KEYS );
+		$code      = 'return (function(){ $q = new WP_Query(array("post_type"=>' . $pt_js . ',"post_status"=>' . $st_js . ',"posts_per_page"=>-1,"orderby"=>"date","order"=>"DESC","no_found_rows"=>true,"update_post_meta_cache"=>true,"update_post_term_cache"=>false)); $meta_keys = ' . $keys_js . '; $out = array(); foreach ($q->posts as $p) { $url = get_permalink($p); if (!$url) { continue; } $acf = array(); foreach ($meta_keys as $mk) { $val = get_post_meta($p->ID, $mk, true); if (is_string($val) && trim($val) !== "") { $acf[$mk] = $val; } elseif (is_numeric($val) && (string)$val !== "") { $acf[$mk] = (string)$val; } } $row = array("id"=>(int)$p->ID,"slug"=>(string)$p->post_name,"date_gmt"=>(string)$p->post_date_gmt,"url"=>(string)$url,"status"=>(string)$p->post_status,"title"=>(string)$p->post_title,"excerpt"=>(string)$p->post_excerpt,"featured_media"=>(int)get_post_thumbnail_id($p)); if (!empty($acf)) { $row["acf"] = $acf; } if (' . $want_js . ') { $row["content"] = (string)$p->post_content; } $out[] = $row; } return $out; })();';
 
 		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
 		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
@@ -97,11 +161,35 @@ class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 		if ( $url === '' ) {
 			return null;
 		}
+		$acf    = isset( $raw['acf'] ) && is_array( $raw['acf'] ) ? $raw['acf'] : array();
 		$title  = trim( wp_strip_all_tags( (string) ( $raw['title'] ?? '' ) ) );
+		$meta   = '';
+		foreach ( array( 'meta_description', 'seo_meta_description', 'neo_pulse_seo_description', 'rank_math_description' ) as $mk ) {
+			if ( ! empty( $acf[ $mk ] ) && is_string( $acf[ $mk ] ) ) {
+				$meta = trim( $acf[ $mk ] );
+				if ( $meta !== '' ) {
+					break;
+				}
+			}
+		}
+		$keyword = '';
+		foreach ( array( 'keyword_focus', 'neo_pulse_seo_focus_keyword', 'focus_keyword', '_neo_pulse_focus_keyword', 'rank_math_focus_keyword' ) as $kk ) {
+			if ( ! empty( $acf[ $kk ] ) && is_string( $acf[ $kk ] ) ) {
+				$text  = trim( $acf[ $kk ] );
+				$comma = strpos( $text, ',' );
+				if ( $comma !== false ) {
+					$text = trim( substr( $text, 0, $comma ) );
+				}
+				if ( $text !== '' ) {
+					$keyword = $text;
+					break;
+				}
+			}
+		}
 		$fields = array(
 			'title'   => $title,
-			'meta'    => '',
-			'keyword' => '',
+			'meta'    => $meta,
+			'keyword' => $keyword,
 		);
 		$excerpt = trim( wp_strip_all_tags( (string) ( $raw['excerpt'] ?? '' ) ) );
 		if ( $excerpt !== '' ) {
@@ -130,6 +218,9 @@ class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 		$fm = (int) ( $raw['featured_media'] ?? 0 );
 		if ( $fm > 0 ) {
 			$row['featuredMediaId'] = $fm;
+		}
+		if ( ! empty( $acf ) ) {
+			$row['acf'] = $acf;
 		}
 		unset( $rest_collection );
 		return $row;

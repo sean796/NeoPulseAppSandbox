@@ -37,7 +37,7 @@ class Neo_Pulse_App_Vertical_Benchmark_Openrouter {
 						'model'           => $model,
 						'messages'        => $messages,
 						'temperature'     => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.2,
-						'max_tokens'      => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 4096,
+						'max_tokens'      => 200000,
 						'response_format' => array( 'type' => 'json_object' ),
 					)
 				),

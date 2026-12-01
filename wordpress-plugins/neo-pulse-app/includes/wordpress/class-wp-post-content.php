@@ -91,6 +91,37 @@ class Neo_Pulse_App_Wp_Post_Content {
 			}
 		}
 
+		$ids_needing_acf = array();
+		foreach ( $posts as $p_item ) {
+			$pid  = isset( $p_item['id'] ) ? (int) $p_item['id'] : 0;
+			$full = isset( $p_item['fullData'] ) && is_array( $p_item['fullData'] ) ? $p_item['fullData'] : array();
+			$rest_fields = Neo_Pulse_App_Wp_Url_Normalize::rest_post_fields_from_post( $full );
+			if ( $pid > 0 && ( ! is_array( $rest_fields ) || empty( $rest_fields['seo_research'] ) ) ) {
+				$ids_needing_acf[] = $pid;
+			}
+		}
+		if ( $ids_needing_acf ) {
+			$mcp_by_id = Neo_Pulse_App_Wp_Inventory_Neo_Mcp::read_posts_acf_fields(
+				$normalized,
+				$username,
+				$app_password,
+				$ids_needing_acf
+			);
+			foreach ( $posts as &$p_item ) {
+				$pid = isset( $p_item['id'] ) ? (int) $p_item['id'] : 0;
+				if ( $pid > 0 && ! empty( $mcp_by_id[ $pid ] ) && isset( $p_item['fullData'] ) && is_array( $p_item['fullData'] ) ) {
+					$existing_acf = isset( $p_item['fullData']['acf'] ) && is_array( $p_item['fullData']['acf'] )
+						? $p_item['fullData']['acf']
+						: array();
+					$p_item['fullData']['acf'] = Neo_Pulse_App_Wp_Url_Normalize::merge_rest_field_objects(
+						$mcp_by_id[ $pid ],
+						$existing_acf
+					);
+				}
+			}
+			unset( $p_item );
+		}
+
 		$payload = array(
 			'count' => count( $posts ),
 			'posts' => $posts,
@@ -324,7 +355,8 @@ class Neo_Pulse_App_Wp_Post_Content {
 			array(
 				'timeout' => 25,
 				'params'  => array(
-					'_embed' => 'wp:featuredmedia',
+					'_embed'  => 'wp:featuredmedia',
+					'context' => 'edit',
 				),
 			)
 		);
@@ -351,7 +383,10 @@ class Neo_Pulse_App_Wp_Post_Content {
 				$app_password,
 				array(
 					'timeout' => 15,
-					'params'  => array( 'slug' => $slug ),
+					'params'  => array(
+						'slug'    => $slug,
+						'context' => 'edit',
+					),
 				)
 			);
 			if ( $resp['is_wp_error'] || (int) $resp['status'] !== 200 || ! is_array( $resp['body'] ) || ! $resp['body'] ) {

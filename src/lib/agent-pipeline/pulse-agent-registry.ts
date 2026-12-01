@@ -43,17 +43,9 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     label: "AISEO FAQ & Schema Writer",
     category: "meta",
     domain: "aiseo",
-    reason: "Generates conversational buyer Q&A pairs for ACF FAQ schema and appends the FAQ section with an intro paragraph.",
+    reason: "Generates conversational buyer Q&A pairs for ACF FAQ schema and appends the open-accordion FAQ section.",
     useMasterInstructions: true,
     sourceModule: "src/lib/overview/overview-faq-harness-run.ts",
-  },
-  {
-    id: "aiseo.meta.faq-intro",
-    label: "AISEO FAQ Intro Paragraph Agent",
-    category: "meta",
-    domain: "aiseo",
-    reason: "Writes a one-paragraph editorial lead-in before the appended FAQ H2 section.",
-    sourceModule: "src/lib/overview/overview-blog-faq-intro-agent.ts",
   },
   {
     id: "aiseo.research.keywords-content",

@@ -206,7 +206,7 @@ class Neo_Pulse_App_Gsc_Route_Handlers {
 			'model'       => $model,
 			'messages'    => $messages,
 			'temperature' => isset( $opts['temperature'] ) ? (float) $opts['temperature'] : 0.5,
-			'max_tokens'  => isset( $opts['maxTokens'] ) ? (int) $opts['maxTokens'] : 8192,
+			'max_tokens'  => 200000,
 			'stream'      => false,
 		);
 		if ( is_array( $response_format ) && $response_format !== array() ) {

@@ -60,9 +60,26 @@ export interface WordPressPostingOptions {
   gapDatesBySlot?: Date[];
   draftOnly?: boolean;
   publishDays?: number[];
-  /** wp/v2/posts vs pages for standard (non-entity) creates/updates. */
-  wordpressRestEndpoint?: 'posts' | 'pages';
+  /** wp/v2/posts, pages, or custom CPT endpoint (e.g. service-area, location). */
+  wordpressRestEndpoint?: string;
 }
+
+export type BulkRowPublishedPayload = {
+  rowIndex: number;
+  site: WordPressSite;
+  postId: number;
+  link?: string;
+  title: string;
+  excerpt: string;
+  htmlContent: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  focusKeyword?: string;
+  faqEntries?: import('@/lib/faq-entries').FaqEntry[];
+  faqSchemaJsonLd?: string;
+  seoResearchJson?: string;
+  acfUpdated?: string[];
+};
 
 export type BulkHarnessSectionPayload = {
   rowIndex: number;
@@ -112,6 +129,7 @@ export interface BulkProcessingOptions {
   >;
   onProgress?: (rowIndex: number, totalRows: number, status: string) => void;
   onRowComplete?: (rowIndex: number, files: BulkGeneratedFile[]) => void;
+  onRowPublished?: (payload: BulkRowPublishedPayload) => void;
   onError?: (rowIndex: number, error: Error) => void;
   onAppendHistory?: (entry: RunHistoryEntry) => void;
   onHarnessSection?: (payload: BulkHarnessSectionPayload) => void;

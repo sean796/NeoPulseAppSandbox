@@ -388,3 +388,41 @@ export function cleanFaqEntriesForDisplay(entries: FaqEntry[]): FaqEntry[] {
     }))
     .filter((e) => e.question.trim());
 }
+
+/**
+ * FAQ JSON-LD script from explicit Q/A pairs. Only entries with a real stored
+ * answer are emitted. Returns "" when no entry has a real answer, so callers
+ * omit FAQPage schema instead of publishing invented answers.
+ */
+export function buildFAQSchemaScriptFromEntries(
+  entries: FaqEntry[],
+  _primaryKeyword = "",
+  _entity?: string,
+  _siteUrl = "",
+  _napLocations?: Array<{ city: string; state: string }>
+): string {
+  const faqItems = entries
+    .map((entry) => {
+      const cleanQuestion = String(entry.question || "").trim();
+      const answerText = String(entry.answer || "").trim();
+      if (!cleanQuestion || !answerText) return null;
+      return {
+        "@type": "Question",
+        name: cleanQuestion,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: answerText,
+        },
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  if (!faqItems.length) return "";
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems,
+  };
+  return `<script type="application/ld+json">${JSON.stringify(faqSchema)}</script>`;
+}

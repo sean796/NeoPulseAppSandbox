@@ -103,7 +103,7 @@ export async function postOpenRouterAppChat(args: {
       )
     : String(requestBody.system ?? "").length + String(requestBody.user ?? "").length;
   logger.llm(
-    `[LLM] call -> ${effectiveModel} | prompt ${promptChars} chars | maxTokens ${args.maxTokens ?? "default"} | temp ${args.temperature ?? "default"}${args.responseFormat ? " | JSON output" : ""}`,
+    `[LLM] call -> ${effectiveModel} | prompt ${promptChars} chars | maxTokens ${requestBody.maxTokens ?? "default"} | temp ${args.temperature ?? "default"}${args.responseFormat ? " | JSON output" : ""}`,
   );
   const traceInputs = promptTraceInputs(args);
   const traceSchema = args.responseFormat?.type === "json_schema" ? args.responseFormat.json_schema.name : null;
@@ -278,7 +278,10 @@ export async function streamOpenRouterAppChat(args: {
   signal?: AbortSignal;
   onDelta: (delta: OpenRouterAppStreamDelta) => void;
 }): Promise<{ content: string; reasoning: string; finishReason?: string }> {
-  const requestBody = { ...buildOpenRouterAppChatRequestBody({ ...args }), stream: true };
+  const requestBody: Record<string, unknown> = {
+    ...buildOpenRouterAppChatRequestBody({ ...args }),
+    stream: true,
+  };
   const startedAt = Date.now();
   const acc = { content: "", reasoning: "", finishReason: undefined as string | undefined, lines: 0, servedModel: null as string | null };
   const traceInputs = promptTraceInputs(args);
@@ -293,8 +296,8 @@ export async function streamOpenRouterAppChat(args: {
       response,
     });
   const log = (event: string, data?: unknown) => logger.debug(`[video:openrouter-stream] ${event}`, data ?? "");
-  log("request sent", { model: args.model, maxTokens: args.maxTokens, messages: args.messages.length, reasoning: args.reasoning?.effort });
-  logger.llm(`[LLM] stream -> ${args.model} | ${args.messages.length} messages | maxTokens ${args.maxTokens ?? "default"}`);
+  log("request sent", { model: args.model, maxTokens: requestBody.maxTokens, messages: args.messages.length, reasoning: args.reasoning?.effort });
+  logger.llm(`[LLM] stream -> ${args.model} | ${args.messages.length} messages | maxTokens ${requestBody.maxTokens ?? "default"}`);
   const response = await fetch(openRouterChatCompletionUrl(), {
     method: "POST",
     credentials: "include",
