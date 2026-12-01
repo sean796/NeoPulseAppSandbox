@@ -119,6 +119,7 @@ export function TasksImportMeetingDialog({
   const allSelected = items.length > 0 && selectedCount === items.length;
 
   const reset = useCallback(() => {
+    requestSeqRef.current += 1;
     setMode("gmail");
     setMessages([]);
     setActiveMessageId("");
@@ -134,12 +135,17 @@ export function TasksImportMeetingDialog({
     setCreateProgress({ done: 0, total: 0 });
   }, []);
 
+  const selectEmailRef = useRef<(row: GmailMeetingMessage) => Promise<void>>(async () => {});
+
   const loadGmailAndNotes = useCallback(async () => {
+    const loadSeq = requestSeqRef.current + 1;
+    requestSeqRef.current = loadSeq;
     setLoadingEmails(true);
     setError(null);
     setStatusLine("Loading meeting notes…");
     try {
       const next = await fetchGmailImportStatus();
+      if (requestSeqRef.current !== loadSeq) return;
       setStatus(next);
       if (!next.connected) {
         setMessages([]);
@@ -147,18 +153,23 @@ export function TasksImportMeetingDialog({
         return;
       }
       const rows = await scanGmailMeetingNotes({ maxResults: 15 });
+      if (requestSeqRef.current !== loadSeq) return;
       setMessages(rows);
-      setStatusLine(
-        rows.length > 0
-          ? `${rows.length} Gemini meeting note${rows.length === 1 ? "" : "s"}`
-          : "No Gemini meeting notes found",
-      );
+      if (rows.length > 0) {
+        setLoadingEmails(false);
+        void selectEmailRef.current(rows[0]!);
+      } else {
+        setStatusLine("No Gemini meeting notes found");
+      }
     } catch (err) {
+      if (requestSeqRef.current !== loadSeq) return;
       const message = err instanceof Error ? err.message : "Could not load Gmail meeting notes.";
       setError(message);
       setStatusLine(message);
     } finally {
-      setLoadingEmails(false);
+      if (requestSeqRef.current === loadSeq) {
+        setLoadingEmails(false);
+      }
     }
   }, []);
 
@@ -166,6 +177,9 @@ export function TasksImportMeetingDialog({
     if (!open) return;
     reset();
     void loadGmailAndNotes();
+    return () => {
+      requestSeqRef.current += 1;
+    };
   }, [loadGmailAndNotes, open, reset]);
 
   const handleConnect = useCallback(async () => {
@@ -271,6 +285,7 @@ export function TasksImportMeetingDialog({
     },
     [runExtract],
   );
+  selectEmailRef.current = handleSelectEmail;
 
   const handlePasteExtract = useCallback(async () => {
     const text = pasteText.trim();
