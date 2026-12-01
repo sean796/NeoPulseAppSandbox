@@ -241,3 +241,32 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Semantic post-body .flo-faq <details>/<summary><h3> inline alignment */
+.flo-faq summary {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+	cursor: pointer;
+	list-style: none;
+}
+
+.flo-faq summary::-webkit-details-marker {
+	display: none;
+}
+
+.flo-faq summary::before {
+	content: "▸";
+	font-size: 0.9em;
+	transition: transform 0.2s ease;
+	flex-shrink: 0;
+}
+
+.flo-faq details[open] summary::before {
+	transform: rotate(90deg);
+}
+
+.flo-faq summary h3 {
+	margin: 0;
+	display: inline;
+}

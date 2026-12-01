@@ -99,6 +99,7 @@ export function collectExternalSourceUrlsFromHtml(
   const out: string[] = [];
   const push = (href: string) => {
     if (!href || out.length >= 12) return;
+    if (href.includes("\u2026") || href.endsWith("...") || /%e2%80%a6/i.test(href)) return;
     const key = normalizePageUrlKey(href);
     if (!key || seen.has(key)) return;
     const hrefHost = hostFromUrl(href);

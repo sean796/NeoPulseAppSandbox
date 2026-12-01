@@ -12,8 +12,25 @@ class Neo_Pulse_Wp_Faq {
 	public static function init(): void {
 		self::load_dependencies();
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_frontend_assets' ) );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_flo_faq_styles' ), 20 );
 		require_once NEO_PULSE_WP_PLUGIN_DIR . 'includes/faq/integrations/class-neo-pulse-wp-faq-elementor.php';
 		Neo_Pulse_Wp_Faq_Elementor::init();
+	}
+
+	/**
+	 * Enqueue FAQ styles automatically on singular views containing a .flo-faq block.
+	 */
+	public static function maybe_enqueue_flo_faq_styles(): void {
+		if ( ! is_singular() ) {
+			return;
+		}
+		$post = get_queried_object();
+		if ( ! ( $post instanceof WP_Post ) ) {
+			return;
+		}
+		if ( stripos( (string) $post->post_content, 'flo-faq' ) !== false ) {
+			wp_enqueue_style( 'neo-pulse-faq' );
+		}
 	}
 
 	private static function load_dependencies(): void {
