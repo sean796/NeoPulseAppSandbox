@@ -36,6 +36,7 @@ import { isApiTabPath } from "@/lib/api-docs/api-docs-route";
 import { isPulseHostPath } from "@/lib/hosting/pulse-host-route";
 import { propertySlugFromDashboardPath } from "@/lib/properties/property-dashboard-slug";
 import {
+  OVERVIEW_TASK_CLIENT_QUERY,
   parseOverviewClientNameFromSearch,
   resolveSiteIdByClientName,
 } from "@/lib/task-manager/overview-restore";
@@ -313,13 +314,38 @@ export function useIndexManagerNavigation({
   }, [syncAgentRunScopeFromPath]);
 
   // Task deep links: ?client=In%20the%20Shade switches the connected Integrations site by name.
+  // Consume the param after apply so it cannot fight the header site picker (flip-flop / stuck refresh).
   useEffect(() => {
     const clientName = parseOverviewClientNameFromSearch(location.search);
     if (!clientName) return;
     const siteId = resolveSiteIdByClientName(sites, clientName);
-    if (!siteId || siteId === activeWordPressSiteId) return;
-    setActiveWordPressSiteId(siteId);
-  }, [location.search, sites, activeWordPressSiteId, setActiveWordPressSiteId]);
+    if (!siteId) return;
+    if (siteId !== activeWordPressSiteId) {
+      setActiveWordPressSiteId(siteId);
+    }
+    const params = new URLSearchParams(
+      location.search.startsWith("?") ? location.search.slice(1) : location.search,
+    );
+    if (!params.has(OVERVIEW_TASK_CLIENT_QUERY)) return;
+    params.delete(OVERVIEW_TASK_CLIENT_QUERY);
+    const nextSearch = params.toString();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : "",
+        hash: location.hash,
+      },
+      { replace: true },
+    );
+  }, [
+    location.search,
+    location.pathname,
+    location.hash,
+    sites,
+    activeWordPressSiteId,
+    setActiveWordPressSiteId,
+    navigate,
+  ]);
 
   useEffect(() => {
     registerAgentRunOptimizerNavigation({
