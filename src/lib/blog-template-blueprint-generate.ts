@@ -350,7 +350,7 @@ The checklist items may contain explicit feature requirements in formats like:
 - "[ILLUSTRATIVE]: ...": Copy into that agent's features. Labeled hypothetical scenario; must include [BLOCKQUOTE] for the full worked example; ground in brief research when available.
 - "[RECOMMENDATION]: ...": Copy into that agent's features. SAP: include the four-column Local Recommendation table (Product | Best for | Budget | Reason). Blog: explicit site recommendation for whom and when.
 ${semrushPartsBlueprint.hasSemrushExactMode ? `- "[EXTERNAL_SEMRUSH]: href=<exact URL from Semrush URL list> | anchor=<exact phrase from Semrush anchor list>": When the Semrush URL and anchor blocks appear above, use this for third-party external citations only - href and anchor must be **copy-pasted** from those lists character-for-character; never invent or "imagine" a plausible third-party URL.` : ""}
-${isGSCReport ? `- "[FAQ]: 2-column Q&A table" - HTML table ONLY. Same format as all tables. Use <table><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody>...</tbody></table>. NEVER | Question | Answer | or |-|-|.` : `- **NO [FAQ] BODY SECTIONS**: FAQ is appended later as flo-faq. Do NOT add [FAQ] features or FAQ-style agent titles.`}
+${isGSCReport ? `- "[FAQ]: semantic <details open><summary><h3>Question</h3></summary><p>Answer</p></details> blocks" - NEVER use a <table> or | Question | Answer |.` : `- **NO [FAQ] BODY SECTIONS**: FAQ is appended later as flo-faq with semantic <details>/<summary><h3> blocks. Do NOT add [FAQ] features or FAQ-style agent titles.`}
 - "Note: User specified [requirement]" - Pay special attention to these requirements
 
 When you see these in checklist items, you MUST include them as features in the corresponding agent object.

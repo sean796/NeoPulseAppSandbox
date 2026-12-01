@@ -10,7 +10,7 @@ import {
 import { normalizeFaqIntroPlainText } from "@/lib/overview/overview-blog-faq-intro-agent";
 
 describe("buildFaqSectionHtml", () => {
-  it("wraps H2 FAQ, intro, and Question/Answer HTML table in flo-faq", () => {
+  it("wraps H2 FAQ, intro, and semantic details/summary h3 blocks in flo-faq", () => {
     const html = buildFaqSectionHtml(
       [
         { question: "What is X?", answer: "X is a product." },
@@ -22,13 +22,12 @@ describe("buildFaqSectionHtml", () => {
     expect(html).toContain(`</div>`);
     expect(html).toContain(`<h2 id="${HARNESS_FAQ_ANCHOR_ID}">FAQ</h2>`);
     expect(html).toContain("<p>Common questions about solar panels.</p>");
-    expect(html).toContain("<table");
-    expect(html).toContain("Question</th>");
-    expect(html).toContain("Answer</th>");
-    expect(html).toContain(">What is X?</td>");
-    expect(html).toContain(">X is a product.</td>");
-    expect(html).toContain(">How does Y work?</td>");
-    expect(html).toContain(">Y works simply.</td>");
+    expect(html).not.toContain("<table");
+    expect(html).toContain("<details open>");
+    expect(html).toContain("<summary><h3>What is X?</h3></summary>");
+    expect(html).toContain("<p>X is a product.</p>");
+    expect(html).toContain("<summary><h3>How does Y work?</h3></summary>");
+    expect(html).toContain("<p>Y works simply.</p>");
   });
 
   it("escapes HTML in question, answer, and intro", () => {
@@ -36,13 +35,13 @@ describe("buildFaqSectionHtml", () => {
       [{ question: "Is <script> bad?", answer: 'Use & "quotes".' }],
       'About <b>cost</b> & "price".',
     );
-    expect(html).toContain(">Is &lt;script&gt; bad?</td>");
-    expect(html).toContain(">Use &amp; &quot;quotes&quot;.</td>");
+    expect(html).toContain("<summary><h3>Is &lt;script&gt; bad?</h3></summary>");
+    expect(html).toContain("<p>Use &amp; &quot;quotes&quot;.</p>");
     expect(html).toContain("<p>About &lt;b&gt;cost&lt;/b&gt; &amp; &quot;price&quot;.</p>");
     expect(html).not.toContain("<script>");
   });
 
-  it("copies backend question and answer fields into table cells without Q:/A: stripping", () => {
+  it("copies backend question and answer fields into details/h3 blocks without Q:/A: stripping", () => {
     const longAnswer =
       "The primary goals of the 2026 Alberta physician privatization changes are to modernize funding models, improve patient access, and support practice sustainability across the province.";
     const html = buildFaqSectionHtml(
@@ -60,14 +59,14 @@ describe("buildFaqSectionHtml", () => {
       "Common questions about Alberta physician privatization.",
     );
     expect(html).toContain(
-      ">What are the main goals of the 2026 Alberta physician privatization changes?</td>",
+      "<summary><h3>What are the main goals of the 2026 Alberta physician privatization changes?</h3></summary>",
     );
-    expect(html).toContain(`>${longAnswer}</td>`);
+    expect(html).toContain(`<p>${longAnswer}</p>`);
     expect(html).toContain(
-      ">Physicians should monitor government announcements, review billing updates, and engage expert advisors before adjusting practice operations.</td>",
+      "<p>Physicians should monitor government announcements, review billing updates, and engage expert advisors before adjusting practice operations.</p>",
     );
-    expect(html).not.toContain(">The primary goals</td>");
-    expect(html).not.toContain(">Physicians</td>");
+    expect(html).not.toContain("<h3>The primary goals</h3>");
+    expect(html).not.toContain("<h3>Physicians</h3>");
   });
 
   it("does not render a blank answer", () => {
@@ -82,12 +81,12 @@ describe("buildFaqSectionHtml", () => {
     expect(html).toContain("Ask for yardage, labor, and lining as separate lines.");
   });
 
-  it("builds the FAQ table without an intro paragraph when intro is empty", () => {
+  it("builds the FAQ details blocks without an intro paragraph when intro is empty", () => {
     const html = buildFaqSectionHtml([{ question: "Ok?", answer: "Yes." }], "");
     expect(html).toContain(`class="${FLO_FAQ_CLASS}"`);
-    expect(html).toContain("<table");
-    expect(html).toContain(">Ok?</td>");
-    expect(html).toContain(">Yes.</td>");
+    expect(html).not.toContain("<table");
+    expect(html).toContain("<summary><h3>Ok?</h3></summary>");
+    expect(html).toContain("<p>Yes.</p>");
   });
 
   it("returns empty when questions are missing", () => {
@@ -233,7 +232,7 @@ describe("appendFaqSectionToPostHtml", () => {
     ).toBeNull();
   });
 
-  it("appends the FAQ table when intro is empty", () => {
+  it("appends the FAQ details blocks when intro is empty", () => {
     const appended = appendFaqSectionToPostHtml({
       sourceHtml: `<h2>Body</h2>`,
       entries: [{ question: "Q?", answer: "A." }],
@@ -242,9 +241,9 @@ describe("appendFaqSectionToPostHtml", () => {
     expect(appended).not.toBeNull();
     expect(appended!.html).toContain("Body");
     expect(appended!.html).toContain(`class="${FLO_FAQ_CLASS}"`);
-    expect(appended!.html).toContain("<table");
-    expect(appended!.html).toContain(">Q?</td>");
-    expect(appended!.html).toContain(">A.</td>");
+    expect(appended!.html).not.toContain("<table");
+    expect(appended!.html).toContain("<summary><h3>Q?</h3></summary>");
+    expect(appended!.html).toContain("<p>A.</p>");
   });
 });
 

@@ -36,7 +36,7 @@ export const SYSTEM_PROMPT_CORE = `You are a master AI/SEO content strategist an
 export { TABLE_NO_LINK_ONLY_COLUMN_RULE, TABLE_QUALIFIED_CLAIMS_RULE } from "@/lib/prompt-builders/table-prompt-rules";
 
 // --- Canonical Table Format ---
-export const TABLE_FORMAT = `ALL tables = HTML only. NEVER | col | or |---| or any pipe/hyphen markdown. Use <table><thead><tr><th>Col1</th><th>Col2</th></tr></thead><tbody><tr><td>A</td><td>B</td></tr></tbody></table>. FAQ table is THE SAME: <table><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody><tr><td>Q?</td><td>A.</td></tr></tbody></table>. No exceptions. Every <td> must contain visible text. Never leave a comparison, pricing, or FAQ cell empty. ${TABLE_NO_LINK_ONLY_COLUMN_RULE} ${TABLE_QUALIFIED_CLAIMS_RULE}`;
+export const TABLE_FORMAT = `ALL data tables = HTML only. NEVER | col | or |---| or any pipe/hyphen markdown. Use <table><thead><tr><th>Col1</th><th>Col2</th></tr></thead><tbody><tr><td>A</td><td>B</td></tr></tbody></table>. No exceptions. Every <td> must contain visible text. Never leave a comparison or pricing cell empty. Do NOT format FAQ as a <table>; FAQ uses semantic <details open><summary><h3>Question</h3></summary><p>Answer</p></details>. ${TABLE_NO_LINK_ONLY_COLUMN_RULE} ${TABLE_QUALIFIED_CLAIMS_RULE}`;
 
 export const TABLE_FORMAT_MARKDOWN = `ALL tables = Markdown only. Format: | Col1 | Col2 |, newline, | --- | --- |, newline, | A | B |. NEVER use HTML (<table>, <tr>, <td>). Same-site links as [[LINK:query|anchor]] inside substantive cells only. Never [text](https://...) or raw hrefs. ${TABLE_NO_LINK_ONLY_COLUMN_RULE} ${TABLE_QUALIFIED_CLAIMS_RULE}`;
 
@@ -177,7 +177,7 @@ ${COMPLETE_SENTENCE_STOP_RULE}`;
     if (useMarkdown) {
       return `Do NOT write an FAQ section in this body. FAQ is appended later as H2 "FAQ" + intro + Question/Answer table. Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
     }
-    return `Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + HTML Question/Answer table. Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
+    return `Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + semantic <details>/<summary><h3> FAQ blocks. Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
   }
 
   const isFirstAgent = agent.step === 1;

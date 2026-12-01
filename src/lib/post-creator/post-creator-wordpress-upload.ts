@@ -23,6 +23,8 @@ import {
   FLO_FAQ_CLASS,
   stripTrailingFaqSection,
 } from "@/lib/overview/overview-blog-faq-append";
+import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
+import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 import { generateSEOSlug } from "@/lib/seo-slug-generator";
 import { extractOriginFromSapTitle } from "@/lib/sap-origin-from-title";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
@@ -196,6 +198,13 @@ export async function uploadPostCreatorRowToWordPress(
     keyword: primaryKw,
     title: postTitle,
     onProgress,
+  });
+  htmlContent = promoteFactSourceMarkdownLinks(htmlContent);
+  htmlContent = insertResearchAndFactCheckingDisclosure({
+    html: htmlContent,
+    topic: primaryKw || postTitle || "this topic",
+    author: site.name?.trim() || "the author",
+    clientSiteUrl: site.siteUrl,
   });
   htmlContent = sanitizeContentForUpload(htmlContent, site.siteUrl, wordPressPosts);
 

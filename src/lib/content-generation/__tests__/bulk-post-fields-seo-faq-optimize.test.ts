@@ -88,8 +88,8 @@ describe("applyOptimizeFaqToHarnessHtml", () => {
     });
 
     expect(html.toLowerCase()).toContain(`class="${FLO_FAQ_CLASS}"`);
-    expect(html).toContain("Question</th>");
-    expect(html).toContain("How much does solar cost?");
+    expect(html).toContain("<details open>");
+    expect(html).toContain("<summary><h3>How much does solar cost?</h3></summary>");
     expect(faqBundle?.faqForAcf).toContain("FAQPage");
   });
 

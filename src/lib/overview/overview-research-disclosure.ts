@@ -154,8 +154,8 @@ export function buildResearchAndFactCheckingHtml(args: {
 
 /**
  * Place Research & Fact-Checking immediately before FAQ (or append when FAQ is absent).
- * Replaces any prior disclosure block. Omits the block when no external sources were linked
- * so we never publish a generic "we did research" section with zero supporting links.
+ * Replaces any prior disclosure block. Always emits author + review date, and lists all
+ * clickable external manufacturer/government citation links found anywhere in the post (including FAQ).
  */
 export function insertResearchAndFactCheckingDisclosure(args: {
   html: string;
@@ -181,11 +181,7 @@ export function insertResearchAndFactCheckingDisclosure(args: {
     now.toLocaleString("en-US", { month: "long", year: "numeric" });
   const sourceUrls =
     args.sourceUrls ??
-    collectExternalSourceUrlsFromHtml(withoutFaq, args.clientSiteUrl);
-
-  if (sourceUrls.length === 0) {
-    return withoutOld;
-  }
+    collectExternalSourceUrlsFromHtml(withoutOld, args.clientSiteUrl);
 
   const disclosure = buildResearchAndFactCheckingHtml({
     topic: args.topic,

@@ -20,6 +20,7 @@ import { auditAndRepairLiveWordPressPost } from '@/lib/content-generation/post-u
 import { sanitizeContentForUpload } from '@/lib/content-generation/content-sanitizer';
 import { ensureWhatWeOfferTablePageLinks } from '@/lib/content-generation/what-we-offer-table-page-links';
 import { stripTrailingFaqSection } from '@/lib/overview/overview-blog-faq-append';
+import { insertResearchAndFactCheckingDisclosure } from '@/lib/overview/overview-research-disclosure';
 import { buildSapSlugFromKeywordEntity } from '@/lib/sap-slug-from-keyword-entity';
 import {
   resolveEntityEndpointForRow,
@@ -298,6 +299,12 @@ export async function publishBulkRowToWordPressSites(
                 rowIndex,
                 site,
               });
+          contentForUpload = insertResearchAndFactCheckingDisclosure({
+            html: contentForUpload,
+            topic: bulkPrimaryKw?.trim() || postTitle?.trim() || "this topic",
+            author: site.name?.trim() || "the author",
+            clientSiteUrl: site.siteUrl,
+          });
           const auditInternalLinks = postsForInternalLinks
             .filter((p) => p.link?.trim())
             .map((p) => ({ url: p.link.trim(), title: p.title?.trim() || undefined }));

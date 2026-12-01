@@ -99,7 +99,7 @@ export const mapFeatureToInstruction = (
   if (featureIsExplicitFaqMarker(feature)) {
     return useMarkdown
       ? `[FAQ: Do NOT write an FAQ section in this body. FAQ is appended later as H2 "FAQ" + intro + Question/Answer table. Omit FAQ headings, tables, and Q/A pairs here.]`
-      : `[FAQ: Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + HTML Question/Answer table. Omit FAQ headings, tables, and Q/A pairs here.]`;
+      : `[FAQ: Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + semantic <details>/<summary><h3> FAQ blocks. Omit FAQ headings, tables, and Q/A pairs here.]`;
   }
   
   // 3. Link placeholders (harness internal links)

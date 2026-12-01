@@ -88,11 +88,13 @@ describe("buildFaqSectionHtml pastes repaired schema fields", () => {
       "Common questions about the 2026 Alberta physician privatization changes.",
     );
     expect(html).toContain(`class="${FLO_FAQ_CLASS}"`);
-    expect(html).toContain(">What are the 2026 Alberta Physician Privatization Changes?</td>");
+    expect(html).toContain(
+      "<summary><h3>What are the 2026 Alberta Physician Privatization Changes?</h3></summary>",
+    );
     expect(html).toContain("how physicians practice and manage their operations");
-    expect(html).not.toContain(">The changes</td>");
-    expect(html).not.toContain(">A: Physicians</td>");
-    expect(html).not.toContain(">how physicians practice");
+    expect(html).not.toContain("<h3>The changes</h3>");
+    expect(html).not.toContain("<h3>A: Physicians</h3>");
+    expect(html).not.toContain("<h3>how physicians practice");
   });
 });
 

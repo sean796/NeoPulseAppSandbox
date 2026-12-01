@@ -120,12 +120,30 @@ function extractFaqEntriesFromFloFaqTableHtml(html: string): string | undefined 
   if (faqStart === -1) return undefined;
 
   const slice = html.slice(faqStart);
+  const entries: Array<{ question: string; answer: string }> = [];
+
+  // 1) Semantic <details><summary><h3>Q</h3></summary><p>A</p></details>
+  if (/<details\b/i.test(slice)) {
+    const detailsRe = /<details\b[^>]*>([\s\S]*?)<\/details>/gi;
+    let dm: RegExpExecArray | null;
+    while ((dm = detailsRe.exec(slice)) !== null) {
+      const block = dm[1] ?? "";
+      const sumMatch = /<summary\b[^>]*>([\s\S]*?)<\/summary>/i.exec(block);
+      if (!sumMatch) continue;
+      const q = decodeHtmlEntitiesPlain(sumMatch[1] ?? "");
+      const rest = block.slice(sumMatch.index + sumMatch[0].length);
+      const a = decodeHtmlEntitiesPlain(rest);
+      if (q && a) entries.push({ question: q, answer: a });
+    }
+    if (entries.length > 0) return serializeFaqEntriesPlain(entries);
+  }
+
+  // 2) Legacy <table> FAQ
   const tableStart = slice.toLowerCase().indexOf("<table");
   if (tableStart === -1) return undefined;
   const tableEnd = slice.toLowerCase().indexOf("</table>", tableStart);
   const tableHtml = tableEnd === -1 ? slice.slice(tableStart) : slice.slice(tableStart, tableEnd);
 
-  const entries: Array<{ question: string; answer: string }> = [];
   let rowCursor = 0;
   const tableLow = tableHtml.toLowerCase();
   while (rowCursor < tableHtml.length) {

@@ -115,7 +115,7 @@ describe("overview-research-disclosure", () => {
     expect(out).not.toContain("Old disclosure");
   });
 
-  it("omits the disclosure block when no external sources were linked", () => {
+  it("still emits author and review date attribution when no external sources were linked", () => {
     const src = "<p>Intro</p><h2>Details</h2><p>Body copy.</p>";
     const out = insertResearchAndFactCheckingDisclosure({
       html: src,
@@ -124,8 +124,27 @@ describe("overview-research-disclosure", () => {
       reviewedLabel: "March 2026",
       sourceUrls: [],
     });
-    expect(out).not.toContain("research-and-fact-checking");
-    expect(out).not.toContain("Research &amp; Fact-Checking");
+    expect(out).toContain(`id="${RESEARCH_DISCLOSURE_ANCHOR_ID}"`);
+    expect(out).toContain("Written by Blind Magic. Research reviewed: March 2026.");
+    expect(out).not.toContain("Primary source");
+  });
+
+  it("collects external citation URLs from both body and FAQ sections", () => {
+    const src = [
+      "<p>Intro</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>How does it work?</h3></summary><p>See <a href="https://www.hunterdouglas.com/powerview" data-fact-source="1">Hunter Douglas</a>.</p></details></div>',
+    ].join("\n");
+    const out = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "motorized blinds",
+      author: "Blind Magic",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://blindmagic.com",
+    });
+    expect(out).toContain('href="https://www.hunterdouglas.com/powerview"');
+    expect(out.indexOf(`id="${RESEARCH_DISCLOSURE_ANCHOR_ID}"`)).toBeLessThan(
+      out.indexOf('class="flo-faq"'),
+    );
   });
 
   it("strips disclosure and skips client-host sources", () => {

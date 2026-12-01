@@ -74,15 +74,26 @@ export function repairInvalidFaqJsonLd(html: string): string {
       }
       if (!/FAQPage/i.test(body)) return "";
       const faqMatch = src.match(/<div\b[^>]*class=["'][^"']*flo-faq[^"']*["'][^>]*>[\s\S]*?<\/div>/i);
-      const tableSource = faqMatch ? faqMatch[0] : src;
-      const rows = Array.from(
-        tableSource.matchAll(/<tr\b[^>]*>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi),
+      const faqSource = faqMatch ? faqMatch[0] : src;
+      const detailsRows = Array.from(
+        faqSource.matchAll(/<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi),
       )
         .map((m) => ({
           question: plainHtmlText(m[1] ?? ""),
           answer: plainHtmlText(m[2] ?? ""),
         }))
         .filter((e) => e.question.length > 0 && e.answer.length > 0);
+      const rows =
+        detailsRows.length > 0
+          ? detailsRows
+          : Array.from(
+              faqSource.matchAll(/<tr\b[^>]*>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi),
+            )
+              .map((m) => ({
+                question: plainHtmlText(m[1] ?? ""),
+                answer: plainHtmlText(m[2] ?? ""),
+              }))
+              .filter((e) => e.question.length > 0 && e.answer.length > 0);
       if (rows.length === 0) return "";
       const rebuilt = {
         "@context": "https://schema.org",

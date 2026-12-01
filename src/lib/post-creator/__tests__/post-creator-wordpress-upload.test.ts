@@ -98,6 +98,10 @@ vi.mock("@/lib/markdown-to-html", () => ({
   generateExcerpt: vi.fn(() => "excerpt"),
 }));
 
+vi.mock("@/lib/content-generation/product-fact-checker", () => ({
+  runProductFactChecker: vi.fn(async ({ html }: { html: string }) => html),
+}));
+
 vi.mock("@/lib/openrouter-api-key-resolve", () => ({
   resolveOpenRouterApiKeyForHarness: vi.fn(async () => "test-key"),
 }));
@@ -134,6 +138,8 @@ describe("uploadPostCreatorRowToWordPress", () => {
 
     expect(createWordPressPost).toHaveBeenCalledTimes(1);
     const args = createWordPressPost.mock.calls[0] as unknown[];
+    expect(String(args[4])).toContain('id="research-and-fact-checking"');
+    expect(String(args[4])).toContain("Written by Example.");
     expect(args[11]).toBe("post");
     expect(args[12]).toBe("posts");
   });

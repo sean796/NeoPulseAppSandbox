@@ -28,10 +28,14 @@ describe("resolveFaqEntriesForVisibleTable", () => {
     );
     expect(html).toContain(`<div class="${FLO_FAQ_CLASS}">`);
     expect(html).toContain(`<h2 id="${HARNESS_FAQ_ANCHOR_ID}">FAQ</h2>`);
-    expect(html).toContain("Question</th>");
-    expect(html).toContain("Answer</th>");
-    expect(html).toContain("When will the BC PST expansion rules for businesses take effect?</td>");
-    expect(html).toContain("The BC PST expansion rules for businesses take effect in 2026.</td>");
+    expect(html).not.toContain("<table");
+    expect(html).toContain("<details open>");
+    expect(html).toContain(
+      "<summary><h3>When will the BC PST expansion rules for businesses take effect?</h3></summary>",
+    );
+    expect(html).toContain(
+      "<p>The BC PST expansion rules for businesses take effect in 2026.</p>",
+    );
   });
 
   it("returns empty when there are no backend entries (no schema fallback)", () => {
