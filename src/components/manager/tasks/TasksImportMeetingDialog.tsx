@@ -20,6 +20,7 @@ import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
+import { NeoPulseSplashMark } from "@/components/overview/studio/NeoPulseSplashMark";
 import { Button, TextareaField } from "@/ui";
 import { cn } from "@/lib/utils";
 
@@ -529,16 +530,16 @@ export function TasksImportMeetingDialog({
             ariaLabel={statusLine}
           />
           {error ? <p className="shrink-0 px-4 pt-3 text-base text-red-400">{error}</p> : null}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {items.length === 0 ? (
-              extracting ? null : (
-                <p className="text-base text-muted-foreground">
-                  {mode === "gmail"
-                    ? "Click a meeting on the left."
-                    : "Paste notes on the left and click Extract tasks."}
-                </p>
-              )
-            ) : (
+          {items.length === 0 ? (
+            <div
+              className="flex min-h-0 flex-1 flex-col items-center justify-center bg-black select-none"
+              role="status"
+              aria-label={mode === "gmail" ? "Click a meeting on the left" : "Paste meeting notes"}
+            >
+              <NeoPulseSplashMark size="splash" />
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 pb-1">
                   <p className="min-w-0 truncate text-base text-muted-foreground">
@@ -586,8 +587,8 @@ export function TasksImportMeetingDialog({
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
