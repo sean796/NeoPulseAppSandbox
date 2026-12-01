@@ -19,6 +19,7 @@ import {
 import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
+import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
 import { Button, TextareaField } from "@/ui";
 import { cn } from "@/lib/utils";
 
@@ -420,7 +421,13 @@ export function TasksImportMeetingDialog({
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="relative grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <ContentOptimizerSplashOverlay
+          visible={mode === "gmail" && loadingEmails && messages.length === 0}
+          statusText={statusLine}
+          statusVisual="research"
+          ariaLabel="Loading Gemini meeting notes"
+        />
         <div className="flex min-h-0 flex-col border-b border-white/10 bg-black lg:border-b-0 lg:border-r">
           {mode === "gmail" ? (
             !status?.connected && !loadingEmails ? (
@@ -514,17 +521,23 @@ export function TasksImportMeetingDialog({
           )}
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden bg-black">
+        <div className="relative flex min-h-0 flex-col overflow-hidden bg-black">
+          <ContentOptimizerSplashOverlay
+            visible={extracting || creating}
+            statusText={statusLine}
+            statusVisual={creating ? "publish" : "ideas"}
+            ariaLabel={statusLine}
+          />
           {error ? <p className="shrink-0 px-4 pt-3 text-base text-red-400">{error}</p> : null}
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {extracting ? (
-              <p className="text-base text-muted-foreground">Making tasks from meeting…</p>
-            ) : items.length === 0 ? (
-              <p className="text-base text-muted-foreground">
-                {mode === "gmail"
-                  ? "Click a meeting on the left."
-                  : "Paste notes on the left and click Extract tasks."}
-              </p>
+            {items.length === 0 ? (
+              extracting ? null : (
+                <p className="text-base text-muted-foreground">
+                  {mode === "gmail"
+                    ? "Click a meeting on the left."
+                    : "Paste notes on the left and click Extract tasks."}
+                </p>
+              )
             ) : (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 pb-1">
