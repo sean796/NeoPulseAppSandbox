@@ -23,7 +23,7 @@ import { Button, Field, TextareaField } from "@/ui";
 import type { TaskDetailMainPaneProps } from "@/components/manager/tasks/task-detail-pane-types";
 import { TaskDetailAutomationSchedulePanel } from "@/components/manager/tasks/TaskDetailAutomationSchedulePanel";
 import { TaskDetailActivityPanel } from "@/components/manager/tasks/TaskDetailActivityPanel";
-import { NeoPulseSplashMark } from "@/components/overview/studio/NeoPulseSplashMark";
+import { MeetingImportSplash } from "@/components/manager/tasks/MeetingImportSplash";
 
 export function TaskDetailMainPane({
   task,
@@ -79,13 +79,11 @@ export function TaskDetailMainPane({
 
   if (!task) {
     return (
-      <div
-        className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-black select-none"
-        role="status"
-        aria-label={emptyMessage || "Tasks studio"}
-      >
-        <NeoPulseSplashMark size="splash" />
-      </div>
+      <MeetingImportSplash
+        variant="tasks"
+        statusText={emptyMessage || "Select a task"}
+        ariaLabel={emptyMessage || "Tasks studio"}
+      />
     );
   }
 

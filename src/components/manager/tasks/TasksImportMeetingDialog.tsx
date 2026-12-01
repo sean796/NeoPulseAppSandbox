@@ -19,8 +19,7 @@ import {
 import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
-import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
-import { NeoPulseSplashMark } from "@/components/overview/studio/NeoPulseSplashMark";
+import { MeetingImportSplash } from "@/components/manager/tasks/MeetingImportSplash";
 import { Button, TextareaField } from "@/ui";
 import { cn } from "@/lib/utils";
 
@@ -423,12 +422,14 @@ export function TasksImportMeetingDialog({
       </div>
 
       <div className="relative grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <ContentOptimizerSplashOverlay
-          visible={mode === "gmail" && loadingEmails && messages.length === 0}
-          statusText={statusLine}
-          statusVisual="research"
-          ariaLabel="Loading Gemini meeting notes"
-        />
+        {mode === "gmail" && loadingEmails && messages.length === 0 ? (
+          <div className="absolute inset-0 z-10 flex min-h-0 flex-col bg-black">
+            <MeetingImportSplash
+              statusText={statusLine}
+              ariaLabel="Loading Gemini meeting notes"
+            />
+          </div>
+        ) : null}
         <div className="flex min-h-0 flex-col border-b border-white/10 bg-black lg:border-b-0 lg:border-r">
           {mode === "gmail" ? (
             !status?.connected && !loadingEmails ? (
@@ -523,21 +524,29 @@ export function TasksImportMeetingDialog({
         </div>
 
         <div className="relative flex min-h-0 flex-col overflow-hidden bg-black">
-          <ContentOptimizerSplashOverlay
-            visible={extracting || creating}
-            statusText={statusLine}
-            statusVisual={creating ? "publish" : "ideas"}
-            ariaLabel={statusLine}
-          />
+          {items.length > 0 && (extracting || creating) ? (
+            <div className="absolute inset-0 z-10 flex min-h-0 flex-col bg-black">
+              <MeetingImportSplash statusText={statusLine} ariaLabel={statusLine} />
+            </div>
+          ) : null}
           {error ? <p className="shrink-0 px-4 pt-3 text-base text-red-400">{error}</p> : null}
           {items.length === 0 ? (
-            <div
-              className="flex min-h-0 flex-1 flex-col items-center justify-center bg-black select-none"
-              role="status"
-              aria-label={mode === "gmail" ? "Click a meeting on the left" : "Paste meeting notes"}
-            >
-              <NeoPulseSplashMark size="splash" />
-            </div>
+            <MeetingImportSplash
+              statusText={
+                extracting || creating
+                  ? statusLine
+                  : mode === "gmail"
+                    ? "Click a meeting on the left to build tasks"
+                    : "Paste meeting notes to build tasks"
+              }
+              ariaLabel={
+                extracting || creating
+                  ? statusLine
+                  : mode === "gmail"
+                    ? "Click a meeting on the left"
+                    : "Paste meeting notes"
+              }
+            />
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <div className="flex flex-col gap-2">
