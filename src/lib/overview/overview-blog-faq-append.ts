@@ -1,5 +1,6 @@
 /**
- * Content Optimizer + bulk upload: append a visible FAQ H2 + Q&A table from schema entries.
+ * Content Optimizer + bulk upload: append a visible FAQ H2 + open accordion
+ * (`<details open><summary><h3>…</h3></summary><p>…</p></details>`) from schema entries.
  * Stages on the grid / post HTML; WordPress write happens via Upload.
  */
 
@@ -193,7 +194,29 @@ function buildEmbeddedFaqPageJsonLd(
   return `<script type="application/ld+json">${json}</script>`;
 }
 
-/** Build visible FAQ section HTML from backend Q/A entries + optional intro using semantic <details>/<summary><h3> markup. */
+/** Drop prompt-leak / stub FAQ pairs so they never ship as accordion rows. */
+function isUsableFaqPair(question: string, answer: string): boolean {
+  const q = question.trim();
+  const a = answer.trim();
+  if (!q || !a) return false;
+  if (!q.includes("?") && q.length < 12) return false;
+  const leak =
+    /finalizing faq|i'?ve completed the faq|format without additional markdown|without additional markdown or numbering|verifying that each question begins/i;
+  if (leak.test(q) || leak.test(a)) return false;
+  return true;
+}
+
+/** Force FAQ accordion rows to stay expanded (`open`) Blind Magic style. */
+export function ensureOpenAccordionFaqDetails(html: string): string {
+  const src = html ?? "";
+  if (!src || !/<details\b/i.test(src)) return src;
+  return src.replace(
+    /<details(?![^>]*\bopen\b)(\s[^>]*)?>\s*<summary>\s*<h3\b/gi,
+    "<details open$1>\n<summary><h3",
+  );
+}
+
+/** Build visible FAQ section HTML from backend Q/A entries + optional intro using open accordion markup. */
 export function buildFaqSectionHtml(
   entries: FaqEntry[],
   introParagraph: string,
@@ -206,7 +229,7 @@ export function buildFaqSectionHtml(
       question: String(e.question ?? "").trim(),
       answer: String(e.answer ?? "").trim(),
     }))
-    .filter((e) => e.question.length > 0 && e.answer.length > 0);
+    .filter((e) => isUsableFaqPair(e.question, e.answer));
   if (!cleaned.length) return "";
 
   const itemsHtml = cleaned
@@ -258,27 +281,31 @@ function decodeHtmlToPlainText(raw: string): string {
 }
 
 /**
- * Upgrade any legacy `.flo-faq` / `#faq` `<table>` FAQ block in place to semantic
- * `<details open><summary><h3>Question</h3></summary><p>Answer</p></details>` markup.
- * Preserves content before and after the FAQ block (e.g. Research & Fact-Checking) and leaves
- * non-FAQ body comparison tables untouched.
+ * Upgrade any legacy `.flo-faq` / `#faq` / exact FAQ-title `<table>` block in place to
+ * open accordion `<details open><summary><h3>Question</h3></summary><p>Answer</p></details>`.
+ * Exact FAQ titles convert even when more H2s follow (quote forms, etc.). Leaves non-FAQ
+ * body comparison tables untouched.
  */
 export function upgradeLegacyFloFaqTableHtml(html: string): string {
   const src = (html ?? "").trim();
-  if (!src || !/<table\b/i.test(src)) return html ?? "";
+  if (!src) return html ?? "";
+  if (!/<table\b/i.test(src)) {
+    return ensureOpenAccordionFaqDetails(html ?? "");
+  }
 
   const positions = findH2OpenPositions(src);
-  if (!positions.length) return html ?? "";
+  if (!positions.length) return ensureOpenAccordionFaqDetails(html ?? "");
 
   let out = src;
   for (let i = positions.length - 1; i >= 0; i -= 1) {
     const openAt = positions[i]!;
     const divStart = findPrecedingFloFaqDivOpen(out, openAt);
     const title = h2TitleAt(out, openAt);
+    // Exact FAQ / Frequently Asked Questions titles always count (not only the last H2).
     const isFaqBlock =
       divStart >= 0 ||
       headingOpenHasFaqId(out, openAt) ||
-      (i === positions.length - 1 && isTrailingFaqReplaceHeading(title));
+      isTrailingFaqReplaceHeading(title);
     if (!isFaqBlock) continue;
 
     const start = divStart >= 0 ? divStart : faqBlockStartBeforeH2(out, openAt);
@@ -320,12 +347,13 @@ export function upgradeLegacyFloFaqTableHtml(html: string): string {
     out = `${out.slice(0, start)}${rebuilt}${out.slice(endAt)}`;
   }
 
-  return out;
+  return ensureOpenAccordionFaqDetails(out);
 }
 
 /**
- * Remove previous FAQ blocks (flo-faq, h2#faq, trailing WordPress FAQ H2 + table) before re-append.
- * Mid-article FAQ-style headings are kept; only trailing FAQ sections at the end are removed.
+ * Remove previous FAQ blocks (flo-faq, h2#faq, exact FAQ / Frequently Asked Questions H2
+ * sections including legacy tables) before re-append. Mid-article question-style H2s that are
+ * not exact FAQ titles are kept.
  */
 export function stripTrailingFaqSection(html: string): string {
   let src = (html ?? "").trim();
@@ -339,28 +367,27 @@ export function stripTrailingFaqSection(html: string): string {
     for (let i = positions.length - 1; i >= 0; i -= 1) {
       const openAt = positions[i]!;
       const divStart = findPrecedingFloFaqDivOpen(src, openAt);
+      const title = h2TitleAt(src, openAt);
       const isHarnessFaq = headingOpenHasFaqId(src, openAt) || divStart >= 0;
-      if (!isHarnessFaq) continue;
-      const start = divStart >= 0 ? divStart : openAt;
+      const isExactFaqTitle = isTrailingFaqReplaceHeading(title);
+      if (!isHarnessFaq && !isExactFaqTitle) continue;
+      const start = divStart >= 0 ? divStart : faqBlockStartBeforeH2(src, openAt);
       const matchedDivEnd = divStart >= 0 ? findMatchingDivCloseEnd(src, divStart) : -1;
       let endAt = matchedDivEnd >= 0 ? matchedDivEnd : faqSectionEndAt(src, openAt);
       if (divStart >= 0 && matchedDivEnd < 0) {
         endAt = endAfterClosingDiv(src, endAt);
       }
+      // Mid-article exact FAQ prose (no table) stays; legacy table FAQs and trailing FAQ go.
+      if (!isHarnessFaq && isExactFaqTitle) {
+        const block = src.slice(start, endAt);
+        const isLast = i === positions.length - 1;
+        if (!isLast && !/<table\b/i.test(block)) continue;
+      }
       src = `${src.slice(0, start)}${src.slice(endAt)}`.trim();
       removed = true;
       break;
     }
-    if (removed) continue;
-
-    const lastOpen = positions[positions.length - 1]!;
-    const lastTitle = h2TitleAt(src, lastOpen);
-    const isTrailingFaqHeading =
-      isTrailingFaqReplaceHeading(lastTitle) || headingOpenHasFaqId(src, lastOpen);
-    if (!isTrailingFaqHeading) break;
-
-    const start = faqBlockStartBeforeH2(src, lastOpen);
-    src = src.slice(0, start).trim();
+    if (!removed) break;
   }
   return src;
 }
@@ -378,7 +405,7 @@ export type AppendFaqResult = {
 };
 
 /**
- * Strip existing FAQ section(s), then append a fresh FAQ table from schema entries.
+ * Strip existing FAQ section(s), then append a fresh open-accordion FAQ from schema entries.
  * Returns null when there is no body HTML or no usable FAQ entries.
  */
 export function appendFaqSectionToPostHtml(args: {
@@ -406,7 +433,7 @@ export function appendFaqSectionToPostHtml(args: {
 }
 
 /**
- * Deterministic flo-faq table append for bulk / optimizer uploads.
+ * Deterministic flo-faq open-accordion append for bulk / optimizer uploads.
  * No model call. Table cells are a direct copy of backend FAQ Q/A fields.
  */
 export async function appendVisibleFaqTableWithIntro(args: {

@@ -173,6 +173,20 @@ describe("stripTrailingFaqSection", () => {
     expect(out).not.toContain("flo-faq");
     expect(out).not.toContain(`id="faq"`);
   });
+
+  it("removes mid-body exact FAQ table sections before a later H2", () => {
+    const html = [
+      `<h2>Body</h2><p>x</p>`,
+      `<h2>FAQ</h2>`,
+      `<table><thead><tr><th>Question</th><th>Answer</th></tr></thead>`,
+      `<tbody><tr><td>Q1?</td><td>A1.</td></tr></tbody></table>`,
+      `<h2>Get a Free Quote!</h2><p>form</p>`,
+    ].join("");
+    const out = stripTrailingFaqSection(html);
+    expect(out).toContain("Get a Free Quote!");
+    expect(out).not.toContain("<th>Question</th>");
+    expect(out.toLowerCase()).not.toContain(">faq<");
+  });
 });
 
 describe("appendFaqSectionToPostHtml", () => {
@@ -294,5 +308,47 @@ describe("upgradeLegacyFloFaqTableHtml", () => {
 
     const alreadyModern = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>Q?</h3></summary><p>A.</p></details></div>`;
     expect(upgradeLegacyFloFaqTableHtml(alreadyModern)).toBe(alreadyModern);
+  });
+
+  it("upgrades exact FAQ table even when another H2 follows (quote form)", () => {
+    const html = [
+      `<p>Body copy.</p>`,
+      `<h2>FAQ</h2>`,
+      `<table><thead><tr><th>Question</th><th>Answer</th></tr></thead>`,
+      `<tbody><tr><td>Do Calgary winters crack faux wood blinds?</td><td>PVC cores stay stable through freeze-thaw cycles when installed correctly.</td></tr></tbody></table>`,
+      `<h2>Get a Free Quote!</h2>`,
+      `<p>Form goes here.</p>`,
+    ].join("");
+    const upgraded = upgradeLegacyFloFaqTableHtml(html);
+    expect(upgraded).not.toContain("<th>Question</th>");
+    expect(upgraded).toContain("<details open>");
+    expect(upgraded).toContain(
+      "<summary><h3>Do Calgary winters crack faux wood blinds?</h3></summary>",
+    );
+    expect(upgraded).toContain("<h2>Get a Free Quote!</h2>");
+  });
+
+  it("forces closed FAQ details open and drops prompt-leak FAQ pairs", () => {
+    const closed =
+      `<div class="flo-faq"><h2 id="faq">FAQ</h2><details><summary><h3>How long do shades last?</h3></summary><p>Usually 7 to 10 years with care.</p></details></div>`;
+    expect(upgradeLegacyFloFaqTableHtml(closed)).toContain("<details open>");
+
+    const leaked = appendFaqSectionToPostHtml({
+      sourceHtml: "<p>Body</p>",
+      entries: [
+        {
+          question: "How long do shades last in sunrooms?",
+          answer: "Quality cellular shades typically last seven to ten years with normal use.",
+        },
+        {
+          question: '" and "',
+          answer:
+            "format without additional markdown or numbering, and verifying that each question begins with a unique opening. **Finalizing FAQ Content** I've completed the FAQ",
+        },
+      ],
+    });
+    expect(leaked?.html).toContain("How long do shades last in sunrooms?");
+    expect(leaked?.html).not.toContain("Finalizing FAQ Content");
+    expect(leaked?.html).not.toContain('" and "');
   });
 });
