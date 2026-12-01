@@ -20,7 +20,7 @@ class Neo_Pulse_App_Gmail_Import_Client {
 	const MAX_INBOX_BODY      = 2500;
 	const MAX_TRANSCRIPT      = 120000;
 	const MEETINGS_QUERY      = 'from:gemini-notes@google.com to:sean@neodigital.ca "Sean"';
-	const INBOX_QUERY         = 'in:inbox to:sean@neodigital.ca -category:promotions -category:social -category:updates -from:noreply -from:no-reply -from:agentmail.to -from:gemini-notes@google.com -from:mailer-daemon -subject:"Accepted:" -subject:"Declined:" -subject:"Tentative:" -subject:"Updated invitation:" -subject:"Canceled event:" -subject:"Password Reset" -subject:"Invitation:"';
+	const INBOX_QUERY         = 'in:inbox to:sean@neodigital.ca -category:promotions -category:social -category:updates -from:noreply -from:no-reply -from:agentmail.to -from:gemini-notes@google.com -from:mailer-daemon -from:oddjobdigital.com -subject:"Neo Digital Weekly" -subject:"Accepted:" -subject:"Declined:" -subject:"Tentative:" -subject:"Updated invitation:" -subject:"Canceled event:" -subject:"Password Reset" -subject:"Invitation:"';
 
 	/**
 	 * @param array<string,mixed> $body
@@ -276,6 +276,8 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			'mailer-daemon',
 			'calendar-notification@google.com',
 			'notifications@',
+			'oddjobdigital.com',
+			'oddbot@',
 		);
 		foreach ( $blocked_senders as $needle ) {
 			if ( strpos( $from_lower, $needle ) !== false ) {
@@ -297,7 +299,10 @@ class Neo_Pulse_App_Gmail_Import_Client {
 				return true;
 			}
 		}
-		if ( strpos( $subject_lower, 'password reset' ) !== false ) {
+		if (
+			strpos( $subject_lower, 'password reset' ) !== false
+			|| strpos( $subject_lower, 'neo digital weekly' ) !== false
+		) {
 			return true;
 		}
 		return false;

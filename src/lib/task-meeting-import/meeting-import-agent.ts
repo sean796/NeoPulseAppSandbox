@@ -152,6 +152,7 @@ export const meetingTaskImportAgent = createPulseAgent({
       "  * SEO & AISEO: blogs, blog edits, content updates/optimization, service-area / local SEO pages, keywords, Search Console, Semrush, DataForSEO, PromptWatch, AI visibility/sentiment, schema, indexing, crawlability, SEO audits, SEO reporting and SEO data pipelines.",
       "  * Neo Pulse: Neo Pulse app features, bug fixes, Pulse operators/hiring, Pulse API/MCP/GitHub/reporting integrations and data storage.",
       "- STRICTLY EXCLUDE everything outside Sean's scope, even if forwarded to Sean or listed under 'Waiting on you':",
+      "  * Odd Job Digital (OJD / Colby / Luke / Neo Digital Weekly): Odd Job Digital handles PAID ADS (PPC/Meta). EXCLUDE all Odd Job Digital tasks, paid-ad reviews, ad budgets, ad search terms, campaign pacing, lead-tracking-for-ads, and anything meant for Odd Job Digital.",
       "  * WordPress development & form development: contact/booking forms, hidden fields, form webhooks, Elementor/page building, WordPress theme development or theme migrations, general website dev/design.",
       "  * Paid ads / PPC / Meta / social: Google Ads, Facebook/Instagram/Meta ads, Meta Business Manager, Instagram logins, ad assets, ad budgets, old ad agency access/offboarding.",
       "  * Accounting, billing, paying subscriptions, HR/admin, holiday parties, dinner bookings, scheduling, or work owned solely by Colby, Matt, or Bob.",
