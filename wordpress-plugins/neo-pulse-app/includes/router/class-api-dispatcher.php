@@ -130,6 +130,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'POST', 'organic-dashboard/white-label/sync' ),
 			array( 'GET', 'organic-dashboard/white-label/sync-status' ),
 			array( 'POST', 'organic-dashboard/white-label/prune-queries' ),
+			array( 'POST', 'organic-dashboard/white-label/wipe-reporting-data' ),
 			array( 'GET', 'manager-wordpress-properties/client-logo/*' ),
 			array( 'GET', 'gmb/callback' ),
 			array( 'GET', 'google-ads/callback' ),
