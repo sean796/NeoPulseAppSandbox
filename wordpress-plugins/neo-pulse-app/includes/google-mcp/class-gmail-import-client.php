@@ -14,7 +14,7 @@ class Neo_Pulse_App_Gmail_Import_Client {
 	const DRIVE_EXPORT_URL  = 'https://www.googleapis.com/drive/v3/files/';
 	const MAX_SCAN          = 15;
 	const MAX_TRANSCRIPT    = 120000;
-	const DEFAULT_QUERY     = 'newer_than:30d (from:notes-noreply@google.com OR subject:"Notes:" OR subject:"Gemini" OR subject:"Meeting notes" OR subject:"Notes by Gemini")';
+	const DEFAULT_QUERY     = 'newer_than:30d (from:notes-noreply@google.com OR from:gemini-notes@google.com OR from:meetings-noreply@google.com OR subject:"Notes:" OR subject:"Gemini" OR subject:"Meeting notes" OR subject:"Notes by Gemini")';
 
 	/**
 	 * @param array<string,mixed> $body
