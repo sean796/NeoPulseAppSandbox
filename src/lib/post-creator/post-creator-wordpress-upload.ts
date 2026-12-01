@@ -179,7 +179,7 @@ export async function uploadPostCreatorRowToWordPress(
     visibleFaqEntries.length &&
     !htmlContent.toLowerCase().includes(`class="${FLO_FAQ_CLASS}"`)
   ) {
-    onProgress?.("Appending FAQ table to post body...");
+    onProgress?.("Appending FAQ section to post body...");
     const appended = await appendVisibleFaqTableWithIntro({
       sourceHtml: htmlContent,
       entries: visibleFaqEntries,

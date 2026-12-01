@@ -333,9 +333,12 @@ export function dedupeStackedOverviewSections(html: string): string {
   }
   if (firstOverviewStart < 0) return src;
 
+  const prefix = src.slice(0, firstOverviewStart);
   const keptOverview = src.slice(firstOverviewStart, firstOverviewEnd);
-  const withoutAll = stripLeadingOverviewSection(src);
-  return enforceHarnessAnswerBeforeOverview(`${keptOverview}${withoutAll}`.trim());
+  const restWithoutOverview = stripLeadingOverviewSection(src.slice(firstOverviewEnd));
+  return enforceHarnessAnswerBeforeOverview(
+    `${prefix}${keptOverview}${restWithoutOverview}`.trim(),
+  );
 }
 
 /** Build a harness-shaped outline from body H2 titles (no Overview agent). */
@@ -530,6 +533,7 @@ export function enforceHarnessAnswerBeforeOverview(html: string): string {
   if (answerAt < 0 || overviewAt < 0 || answerAt < overviewAt) return src;
 
   const bodyOnly = stripLeadingOverviewSection(stripLeadingAnswerSection(src));
-  const pieces = [answerSection, overviewSection, bodyOnly].filter((part) => part.trim());
+  const cleanOverview = stripAnswerParagraphs(overviewSection);
+  const pieces = [answerSection, cleanOverview, bodyOnly].filter((part) => part.trim());
   return stitchHarnessSections(pieces);
 }

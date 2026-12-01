@@ -6,6 +6,7 @@ import {
   HARNESS_FAQ_ANCHOR_ID,
   resolveFaqSourceHtml,
   stripTrailingFaqSection,
+  upgradeLegacyFloFaqTableHtml,
 } from "@/lib/overview/overview-blog-faq-append";
 import { normalizeFaqIntroPlainText } from "@/lib/overview/overview-blog-faq-intro-agent";
 
@@ -257,5 +258,41 @@ describe("resolveFaqSourceHtml", () => {
     ).toBe("<p>raw</p>");
     expect(resolveFaqSourceHtml({ postContentOptimized: "<p>opt</p>" })).toBe("<p>opt</p>");
     expect(resolveFaqSourceHtml({})).toBe("");
+  });
+});
+
+describe("upgradeLegacyFloFaqTableHtml", () => {
+  it("converts legacy flo-faq table to details/summary h3, drops table intro, preserves comparison tables and trailing disclosure", () => {
+    const html = [
+      `<h2>Compare Options</h2>`,
+      `<table><thead><tr><th>Option</th><th>Best For</th></tr></thead><tbody><tr><td>Repair</td><td>Broken cords</td></tr></tbody></table>`,
+      `<div class="flo-faq"><h2 id="faq">FAQ</h2><p>Explore the table below to learn what to expect.</p><table style="width:100%;table-layout:auto;"><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody><tr><td>Why avoid glue?</td><td>Glue locks internal gears in Hunter Douglas&reg; headrails.</td></tr><tr><td>Repair or replace?</td><td>Replace warped slats over six years old.</td></tr></tbody></table></div>`,
+      `<section class="flo-research-disclosure"><h2>Research &amp; Fact-Checking</h2><p>Verified.</p></section>`,
+    ].join("\n");
+
+    const upgraded = upgradeLegacyFloFaqTableHtml(html);
+
+    // Body comparison table stays intact
+    expect(upgraded).toContain("<th>Option</th><th>Best For</th>");
+    // FAQ table is converted to semantic details/summary/h3
+    expect(upgraded).not.toContain("<th>Question</th>");
+    expect(upgraded).not.toContain("Explore the table below");
+    expect(upgraded).toContain(`<div class="${FLO_FAQ_CLASS}">`);
+    expect(upgraded).toContain("<details open>\n<summary><h3>Why avoid glue?</h3></summary>");
+    expect(upgraded).toContain("<p>Glue locks internal gears in Hunter Douglas® headrails.</p>");
+    expect(upgraded).toContain("<summary><h3>Repair or replace?</h3></summary>");
+    // Trailing Research & Fact-Checking section stays intact
+    expect(upgraded).toContain("flo-research-disclosure");
+  });
+
+  it("keeps non-table intro paragraphs and leaves modern details FAQs untouched", () => {
+    const withCleanIntro = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><p>Common questions about blind repair.</p><table><tbody><tr><td>How long?</td><td>Same week.</td></tr></tbody></table></div>`;
+    const upgraded = upgradeLegacyFloFaqTableHtml(withCleanIntro);
+    expect(upgraded).toContain("<p>Common questions about blind repair.</p>");
+    expect(upgraded).toContain("<summary><h3>How long?</h3></summary>");
+    expect(upgraded).not.toContain("<table");
+
+    const alreadyModern = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>Q?</h3></summary><p>A.</p></details></div>`;
+    expect(upgradeLegacyFloFaqTableHtml(alreadyModern)).toBe(alreadyModern);
   });
 });

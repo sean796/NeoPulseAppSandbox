@@ -1,5 +1,5 @@
 /**
- * OpenRouter agent: one short intro paragraph for the visible FAQ table section.
+ * OpenRouter agent: one short intro paragraph for the visible FAQ section.
  */
 
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
@@ -11,12 +11,12 @@ const SYSTEM = `You write a single short introductory paragraph for an FAQ secti
 
 Rules:
 - Output plain text only: one or two sentences. No HTML, markdown, headings, bullets, or labels.
-- Introduce the FAQ table that follows; do not answer the questions yourself.
+- Introduce the expandable FAQ section that follows; do not refer to it as a table and do not answer the questions yourself.
 - Weave the focus keyword naturally when provided.
 - Sound editorial and on-topic for the page title and questions.
 - Do not invent brand names, URLs, or facts not implied by the inputs.
 - Do not start with "FAQ" or "Frequently Asked Questions".
-- Do not repeat the article's main question or the glass-versus-frame explanation. One sentence is enough: the answers cover choosing insulating coverings and drafts that need more than shades.
+- Do not repeat the article's main answer. One concise sentence framing what the questions cover is enough.
 ${COMPLETE_SENTENCE_STOP_RULE}`;
 
 const REJECTED_SINGLE_WORD_INTROS = new Set(["for", "the", "faq", "a", "an"]);

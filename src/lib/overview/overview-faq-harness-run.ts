@@ -298,7 +298,7 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
       rowIndex,
       harnessSetters,
       updateRow,
-      !merged.length ? NOTIFY_FAQS_NOT_GENERATED : "FAQ table still has an empty answer cell",
+      !merged.length ? NOTIFY_FAQS_NOT_GENERATED : "FAQ section still has an empty answer",
     );
     return false;
   }

@@ -328,7 +328,7 @@ export async function applyOptimizeFaqToHarnessHtml(
   }
 
   if (!html.toLowerCase().includes(`class="${FLO_FAQ_CLASS}"`)) {
-    params.onProgress?.('Appending FAQ table to post body...');
+    params.onProgress?.('Appending FAQ section to post body...');
     const appended = await appendVisibleFaqTableWithIntro({
       sourceHtml: html,
       entries: visibleFaqEntries,
@@ -337,7 +337,7 @@ export async function applyOptimizeFaqToHarnessHtml(
       pageTitle: params.postTitle,
     });
     if (!appended?.html) {
-      throw new Error('FAQ table append failed for optimized content.');
+      throw new Error('FAQ section append failed for optimized content.');
     }
     html = appended.html;
   }

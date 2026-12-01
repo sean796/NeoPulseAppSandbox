@@ -16,6 +16,7 @@ import { resolveAiseoHarnessSourceHtml } from "@/lib/overview/overview-aiseo-sou
 import {
   appendFaqSectionToPostHtml,
   stripTrailingFaqSection,
+  upgradeLegacyFloFaqTableHtml,
 } from "@/lib/overview/overview-blog-faq-append";
 import { parseFaqEntries } from "@/lib/faq-entries";
 import { elementorSectionHeadersFromCachedRow } from "@/lib/elementor-page-content/elementor-section-headers-from-cache";
@@ -669,7 +670,9 @@ export function useOverviewTabAutoSeoOptimizeAll({
                   const curWithoutFaq = stripTrailingFaqSection(curHtml);
                   const existingFaqBlock =
                     curHtml.length > curWithoutFaq.length
-                      ? curHtml.slice(curWithoutFaq.length).trim()
+                      ? upgradeLegacyFloFaqTableHtml(
+                          curHtml.slice(curWithoutFaq.length).trim(),
+                        )
                       : "";
                   const bodyCore = stripTrailingFaqSection(nextFull);
                   const merged = existingFaqBlock
@@ -714,18 +717,20 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 ""
               ).trim();
               const currentWithoutFaq = stripTrailingFaqSection(currentHtml);
-              const latestFaqBlock =
+              const rawLatestFaqBlock =
                 currentHtml.length > currentWithoutFaq.length
                   ? currentHtml.slice(currentWithoutFaq.length).trim()
                   : bodyResult.trailingFaq;
+              const latestFaqBlock = upgradeLegacyFloFaqTableHtml(rawLatestFaqBlock);
               const bodyCore = stripTrailingFaqSection(bodyResult.html);
               const freshFaqEntries = parseFaqEntries(rowAfter?.faq);
               const faqIntroMatch = latestFaqBlock.match(
-                /<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(?:<table|<h3)/i,
+                /<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(?:<details|<table|<h3)/i,
               );
-              const faqIntroPlain = faqIntroMatch?.[1]
+              const rawFaqIntroPlain = faqIntroMatch?.[1]
                 ? faqIntroMatch[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
                 : "";
+              const faqIntroPlain = /\btable\b/i.test(rawFaqIntroPlain) ? "" : rawFaqIntroPlain;
               const stitchedFaq =
                 freshFaqEntries.length > 0
                   ? appendFaqSectionToPostHtml({

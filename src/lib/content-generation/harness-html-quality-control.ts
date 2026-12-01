@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fixDuplicateBoldColons } from "@/lib/overview/overview-bullet-bold-labels";
+import { upgradeLegacyFloFaqTableHtml } from "@/lib/overview/overview-blog-faq-append";
 import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
 import { deduplicateInternalLinksInHtml } from "@/lib/content-generation/sanitizer/link-rules-dedupe";
 import {
@@ -427,6 +428,7 @@ export function runDeterministicHarnessHtmlCleanup(html: string): string {
   out = stripEmptyInlineAndHeadingTags(out);
   out = fixStrayPunctuationArtifacts(out);
   out = deduplicateInternalLinksInHtml(out);
+  out = upgradeLegacyFloFaqTableHtml(out);
   out = repairInvalidFaqJsonLd(out);
   out = normalizeHarnessHtmlSpacing(out);
   return out;

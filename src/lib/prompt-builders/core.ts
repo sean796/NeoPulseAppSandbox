@@ -175,7 +175,7 @@ ${COMPLETE_SENTENCE_STOP_RULE}`;
 
   if (hasFAQFeature) {
     if (useMarkdown) {
-      return `Do NOT write an FAQ section in this body. FAQ is appended later as H2 "FAQ" + intro + Question/Answer table. Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
+      return `Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + semantic <details>/<summary><h3> FAQ blocks (never a <table>). Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
     }
     return `Do NOT write an FAQ section in this body. FAQ is appended later as flo-faq with H2 id="faq" "FAQ" + intro + semantic <details>/<summary><h3> FAQ blocks. Omit FAQ headings, tables, and Q/A pairs. Output nothing for this section.`;
   }

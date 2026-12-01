@@ -167,6 +167,21 @@ describe("stripLeadingOverviewSection", () => {
     expect(out).not.toContain("OLD");
     expect(out).toContain("Cost Factors");
   });
+
+  it("dedupeStackedOverviewSections does not duplicate lead p#answer before Overview", async () => {
+    const { dedupeStackedOverviewSections } = await import(
+      "@/lib/overview/overview-blog-overview-prepend"
+    );
+    const html = [
+      `<p id="answer">Direct answer paragraph once.</p>`,
+      `<h2 id="overview">Overview</h2><p>Lead</p><ul><li><strong>A</strong>: one</li></ul>`,
+      `<h2 id="body-1">Cost Factors</h2><p>Body</p>`,
+    ].join("\n");
+    const out = dedupeStackedOverviewSections(html);
+    expect(out.split(`id="answer"`).length - 1).toBe(1);
+    expect(out.indexOf(`id="answer"`)).toBeLessThan(out.indexOf(`id="overview"`));
+    expect(out).toContain("Cost Factors");
+  });
 });
 
 describe("extractOverviewSectionHtml", () => {
@@ -202,6 +217,13 @@ describe("enforceHarnessAnswerBeforeOverview", () => {
   it("is a no-op when Answer already precedes Overview", () => {
     const correct = `<h2 id="answer">Answer</h2><p>Direct answer here.</p><div class="flo-overview"><h2 id="overview">Overview</h2><p>Lead</p></div><h2>Cost Factors</h2><p>Body</p>`;
     expect(enforceHarnessAnswerBeforeOverview(correct)).toBe(correct);
+  });
+
+  it("does not duplicate p#answer when Overview precedes p#answer", () => {
+    const reversed = `<h2 id="overview">Overview</h2><p>Lead</p><ul><li><strong>A</strong>: one</li></ul><p id="answer">Direct answer once.</p><h2>Cost Factors</h2><p>Body</p>`;
+    const fixed = enforceHarnessAnswerBeforeOverview(reversed);
+    expect(fixed.split('id="answer"').length - 1).toBe(1);
+    expect(fixed.indexOf('id="answer"')).toBeLessThan(fixed.indexOf('id="overview"'));
   });
 });
 

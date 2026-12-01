@@ -129,6 +129,34 @@ function faqBlockStartBeforeH2(html: string, h2OpenAt: number): number {
   return h2OpenAt;
 }
 
+/** End index right after the matching `</div>` for a `<div ...>` starting at `divOpenAt`, or -1. */
+function findMatchingDivCloseEnd(html: string, divOpenAt: number): number {
+  const low = html.toLowerCase();
+  const firstGt = html.indexOf(">", divOpenAt);
+  if (firstGt < 0) return -1;
+  let depth = 1;
+  let i = firstGt + 1;
+  while (i < html.length && depth > 0) {
+    const lt = html.indexOf("<", i);
+    if (lt < 0) break;
+    if (low.startsWith("<div", lt) && isTagBoundaryChar(html[lt + 4])) {
+      depth += 1;
+      i = lt + 4;
+      continue;
+    }
+    if (low.startsWith("</div", lt) && isTagBoundaryChar(html[lt + 5])) {
+      depth -= 1;
+      const gt = html.indexOf(">", lt);
+      if (gt < 0) return -1;
+      i = gt + 1;
+      if (depth === 0) return i;
+      continue;
+    }
+    i = lt + 1;
+  }
+  return -1;
+}
+
 /** End index after a trailing `</div>` that closes flo-faq, else `from`. */
 function endAfterClosingDiv(html: string, from: number): number {
   const low = html.toLowerCase();
@@ -204,6 +232,97 @@ export function buildFaqSectionHtml(
   return `<div class="${FLO_FAQ_CLASS}">\n${inner}\n</div>`;
 }
 
+function decodeHtmlToPlainText(raw: string): string {
+  return (raw ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#(\d+);/g, (_m, dec: string) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&reg;/gi, "®")
+    .replace(/&trade;/gi, "™")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&mdash;/gi, "—")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Upgrade any legacy `.flo-faq` / `#faq` `<table>` FAQ block in place to semantic
+ * `<details open><summary><h3>Question</h3></summary><p>Answer</p></details>` markup.
+ * Preserves content before and after the FAQ block (e.g. Research & Fact-Checking) and leaves
+ * non-FAQ body comparison tables untouched.
+ */
+export function upgradeLegacyFloFaqTableHtml(html: string): string {
+  const src = (html ?? "").trim();
+  if (!src || !/<table\b/i.test(src)) return html ?? "";
+
+  const positions = findH2OpenPositions(src);
+  if (!positions.length) return html ?? "";
+
+  let out = src;
+  for (let i = positions.length - 1; i >= 0; i -= 1) {
+    const openAt = positions[i]!;
+    const divStart = findPrecedingFloFaqDivOpen(out, openAt);
+    const title = h2TitleAt(out, openAt);
+    const isFaqBlock =
+      divStart >= 0 ||
+      headingOpenHasFaqId(out, openAt) ||
+      (i === positions.length - 1 && isTrailingFaqReplaceHeading(title));
+    if (!isFaqBlock) continue;
+
+    const start = divStart >= 0 ? divStart : faqBlockStartBeforeH2(out, openAt);
+    const matchedDivEnd = divStart >= 0 ? findMatchingDivCloseEnd(out, divStart) : -1;
+    let endAt = matchedDivEnd >= 0 ? matchedDivEnd : faqSectionEndAt(out, openAt);
+    if (divStart >= 0 && matchedDivEnd < 0) {
+      endAt = endAfterClosingDiv(out, endAt);
+    }
+
+    const block = out.slice(start, endAt);
+    if (/<details\b/i.test(block) || !/<table\b/i.test(block)) continue;
+
+    const entries: FaqEntry[] = [];
+    const rowRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    let rowMatch: RegExpExecArray | null;
+    while ((rowMatch = rowRe.exec(block)) !== null) {
+      const cells = Array.from((rowMatch[1] ?? "").matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)).map(
+        (m) => decodeHtmlToPlainText(m[1] ?? ""),
+      );
+      if (cells.length < 2) continue;
+      const question = cells[0]!;
+      const answer = cells[1]!;
+      if (!question || !answer) continue;
+      if (question.toLowerCase() === "question" && answer.toLowerCase() === "answer") continue;
+      entries.push({ question, answer });
+    }
+    if (!entries.length) continue;
+
+    const introMatch = block.match(/<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<table\b/i);
+    const rawIntro = introMatch?.[1] ? decodeHtmlToPlainText(introMatch[1]) : "";
+    // Drop legacy intros that explicitly refer to "the table below" now that markup is <details>.
+    const safeIntro = /\btable\b/i.test(rawIntro) ? "" : rawIntro;
+
+    const rebuilt = buildFaqSectionHtml(entries, safeIntro, {
+      includeSchemaJsonLd: false,
+    });
+    if (!rebuilt) continue;
+
+    out = `${out.slice(0, start)}${rebuilt}${out.slice(endAt)}`;
+  }
+
+  return out;
+}
+
 /**
  * Remove previous FAQ blocks (flo-faq, h2#faq, trailing WordPress FAQ H2 + table) before re-append.
  * Mid-article FAQ-style headings are kept; only trailing FAQ sections at the end are removed.
@@ -223,8 +342,9 @@ export function stripTrailingFaqSection(html: string): string {
       const isHarnessFaq = headingOpenHasFaqId(src, openAt) || divStart >= 0;
       if (!isHarnessFaq) continue;
       const start = divStart >= 0 ? divStart : openAt;
-      let endAt = faqSectionEndAt(src, openAt);
-      if (divStart >= 0) {
+      const matchedDivEnd = divStart >= 0 ? findMatchingDivCloseEnd(src, divStart) : -1;
+      let endAt = matchedDivEnd >= 0 ? matchedDivEnd : faqSectionEndAt(src, openAt);
+      if (divStart >= 0 && matchedDivEnd < 0) {
         endAt = endAfterClosingDiv(src, endAt);
       }
       src = `${src.slice(0, start)}${src.slice(endAt)}`.trim();

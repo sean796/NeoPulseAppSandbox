@@ -62,7 +62,7 @@ export async function appendEarlyBulkFaqTable(args: {
       contentForUpload.trim() &&
       !contentForUpload.toLowerCase().includes(`class="${FLO_FAQ_CLASS}"`)
     ) {
-      options.onProgress?.(rowIndex, 0, 'Appending FAQ table to post body...');
+      options.onProgress?.(rowIndex, 0, 'Appending FAQ section to post body...');
       const appendedEarly = await appendVisibleFaqTableWithIntro({
         sourceHtml: contentForUpload,
         entries: earlyEntries,
@@ -249,7 +249,7 @@ export async function syncBulkRowAcfForPost(args: {
                 .toLowerCase()
                 .includes(`class="${FLO_FAQ_CLASS}"`);
               if (!bodyHasFloFaq && visibleFaqEntries?.length && contentForUpload.trim()) {
-                options.onProgress?.(rowIndex, 0, 'Appending FAQ table to post body...');
+                options.onProgress?.(rowIndex, 0, 'Appending FAQ section to post body...');
                 const appended = await appendVisibleFaqTableWithIntro({
                   sourceHtml: contentForUpload,
                   entries: visibleFaqEntries,

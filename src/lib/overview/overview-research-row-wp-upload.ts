@@ -36,7 +36,13 @@ export async function uploadOverviewResearchedRowToWordPress(
   const uploadedAt = new Date().toISOString();
   const url = params.row.url?.trim() ?? "";
   const invMatch = url ? params.getInventoryMatchForUrl(params.site, url) : undefined;
-  const inventoryContent = invMatch?.row?.fields?.content?.trim() ?? "";
+  // Research upload saves ACF seo_research / metadata only; never overwrite post_content with stale body HTML.
+  const rowForResearchUpload: OverviewRow = {
+    ...params.row,
+    postContent: undefined,
+    postContentOptimized: undefined,
+  };
+  const inventoryContent = "";
   const invHit =
     invMatch?.row?.id != null && Number.isFinite(invMatch.row.id)
       ? {
@@ -55,7 +61,7 @@ export async function uploadOverviewResearchedRowToWordPress(
   }): OverviewWpUploadProofFile[] =>
     buildOverviewRowWpUploadProofFiles({
       site: params.site,
-      row: params.row,
+      row: rowForResearchUpload,
       binding,
       inventoryContent,
       uploadedAt,
@@ -74,7 +80,7 @@ export async function uploadOverviewResearchedRowToWordPress(
   }
 
   try {
-    const result = await uploadOverviewRowSeoToWordPress(params.site, params.row, binding, {
+    const result = await uploadOverviewRowSeoToWordPress(params.site, rowForResearchUpload, binding, {
       inventoryContent,
     });
     if (!result.ok) {

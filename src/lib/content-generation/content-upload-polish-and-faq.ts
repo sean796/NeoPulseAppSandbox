@@ -209,7 +209,7 @@ export async function polishContentForWordPressUpload(args: ContentUploadPolishA
 
   let optimizeFaqBundle: PrecomputedAcfSeoBundle | null = null;
   if (shouldOptimizeContent) {
-    setProgress("polish", 0.85, "Generating FAQ and appending table…");
+    setProgress("polish", 0.85, "Generating FAQ and appending section…");
     const postTitleForFaq =
       blueprintResult?.title?.trim() || cleanedExistingTitle || primaryKeyword;
     let preBlogSkeleton: Record<string, unknown> | undefined;

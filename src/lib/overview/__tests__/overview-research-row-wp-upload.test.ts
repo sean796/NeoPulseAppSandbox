@@ -102,9 +102,42 @@ describe("uploadOverviewResearchedRowToWordPress", () => {
     expect(result.generatedFiles.some((f) => f.name === "wordpress.json")).toBe(true);
     expect(result.generatedFiles.some((f) => f.name.startsWith("upload-payload-"))).toBe(true);
     expect(uploadOverviewRowSeoToWordPress).toHaveBeenCalledTimes(1);
-    const [, uploadedRow, uploadedBinding] = vi.mocked(uploadOverviewRowSeoToWordPress).mock.calls[0]!;
+    const [, uploadedRow, uploadedBinding, uploadOpts] = vi.mocked(uploadOverviewRowSeoToWordPress).mock.calls[0]!;
     expect(uploadedRow.seoResearch).toBe('{"keyword":"window shades"}');
+    expect(uploadedRow.postContent).toBeUndefined();
+    expect(uploadedRow.postContentOptimized).toBeUndefined();
+    expect(uploadOpts?.inventoryContent).toBe("");
     expect(uploadedBinding.postId).toBe(99);
+  });
+
+  it("never passes stale postContent or inventoryContent during research brief upload", async () => {
+    vi.mocked(uploadOverviewRowSeoToWordPress).mockResolvedValue({ ok: true, link: "https://example.com/blinds" });
+    const row = makeRow({
+      seoResearch: '{"keyword":"window shades"}',
+      postContent: "<p>Old body with legacy FAQ table</p>",
+      postContentOptimized: "<p>Old optimized body</p>",
+    });
+    const matchWithBody: OverviewInventoryUrlMatch = {
+      subtype: "post",
+      row: {
+        id: 55,
+        url: "https://example.com/blinds",
+        fields: { title: "Blinds", meta: "", keyword: "blinds", content: "<p>Stale WP body</p>" },
+      },
+    };
+
+    const result = await uploadOverviewResearchedRowToWordPress({
+      site: makeSite(),
+      row,
+      bindings: {},
+      getInventoryMatchForUrl: () => matchWithBody,
+    });
+
+    expect(result.ok).toBe(true);
+    const [, uploadedRow, , uploadOpts] = vi.mocked(uploadOverviewRowSeoToWordPress).mock.calls[0]!;
+    expect(uploadedRow.postContent).toBeUndefined();
+    expect(uploadedRow.postContentOptimized).toBeUndefined();
+    expect(uploadOpts?.inventoryContent).toBe("");
   });
 
   it("returns a visible failure when WordPress rejects the write", async () => {
