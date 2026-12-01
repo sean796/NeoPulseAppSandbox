@@ -16,7 +16,7 @@ import {
 } from "@/lib/content-word-blocklist";
 
 describe("GLOBAL_HUMANIZER_PROMPT_BLOCK", () => {
-  it("covers all 40 patterns and embedded-mode rules", () => {
+  it("covers all 41 patterns and embedded-mode rules", () => {
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/HUMANIZER \(mandatory/i);
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).not.toMatch(/\u2014/);
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/Embedded mode/i);
@@ -24,7 +24,8 @@ describe("GLOBAL_HUMANIZER_PROMPT_BLOCK", () => {
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/Keep every HTML tag/i);
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/Structural announcements/i);
     expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/Exact-match stuffing/i);
-    for (let n = 1; n <= 40; n++) {
+    expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(/Zero prompt or reasoning leakage/i);
+    for (let n = 1; n <= 41; n++) {
       expect(GLOBAL_HUMANIZER_PROMPT_BLOCK).toMatch(new RegExp(`(?:^|\\n)${n}\\. `));
     }
   });

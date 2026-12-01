@@ -18,6 +18,7 @@ import {
 import { emptyTableCellCount } from "@/lib/content-generation/table-cell-fill";
 import { markdownToHtml } from "@/lib/markdown-to-html";
 import { flattenListItemBlockWrappers, removeEmDashes } from "@/lib/content-generation/content-sanitizer";
+import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 
 function isHarnessPlaceholderToken(token: string): boolean {
   return (
@@ -386,7 +387,7 @@ export function finalizeHarnessSectionHtml(
   html: string,
   opts: { isOverview: boolean; isAnswer?: boolean; isIllustrative?: boolean; title: string },
 ): string {
-  let s = stripHarnessModelContamination(html);
+  let s = stripModelScratchpad(stripHarnessModelContamination(html));
   s = stripHarnessSectionTrailingGarbage(s);
   if (opts.isAnswer) {
     s = normalizeAnswerProseHtml(s);

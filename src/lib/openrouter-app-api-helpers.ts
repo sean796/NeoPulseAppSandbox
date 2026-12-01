@@ -23,7 +23,25 @@ export function openRouterPromptText(value: unknown): string {
   return String(value).trim();
 }
 
-/** Non-stream assistant text when `content` is empty (reasoning models, structured `parsed`). */
+/** Return trimmed string only if it is valid JSON object/array (never leak prose reasoning as content). */
+function extractJsonOnlyFromReasoning(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (
+    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    try {
+      JSON.parse(trimmed);
+      return trimmed;
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+/** Non-stream assistant text when `content` is empty (structured JSON in reasoning or `parsed` only; never prose chain-of-thought). */
 export function openRouterAssistantTextFromMessage(message: unknown): string {
   if (!message || typeof message !== "object") return "";
   const msg = message as Record<string, unknown>;
@@ -44,9 +62,13 @@ export function openRouterAssistantTextFromMessage(message: unknown): string {
     }
     if (parts.length > 0) return parts.join("\n");
   }
+  const parsed = msg.parsed;
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    return JSON.stringify(parsed);
+  }
   if (typeof msg.reasoning === "string") {
-    const trimmed = msg.reasoning.trim();
-    if (trimmed) return trimmed;
+    const jsonOnly = extractJsonOnlyFromReasoning(msg.reasoning);
+    if (jsonOnly) return jsonOnly;
   }
   const details = msg.reasoning_details;
   if (Array.isArray(details)) {
@@ -59,11 +81,9 @@ export function openRouterAssistantTextFromMessage(message: unknown): string {
         if (trimmed) parts.push(trimmed);
       }
     }
-    if (parts.length > 0) return parts.join("\n");
-  }
-  const parsed = msg.parsed;
-  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-    return JSON.stringify(parsed);
+    const joined = parts.join("\n");
+    const jsonOnly = extractJsonOnlyFromReasoning(joined);
+    if (jsonOnly) return jsonOnly;
   }
   return "";
 }

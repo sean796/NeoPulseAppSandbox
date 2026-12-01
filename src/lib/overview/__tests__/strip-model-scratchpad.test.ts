@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { containsModelScratchpad, stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
+import { sanitizeContentForUpload } from "@/lib/content-generation/sanitizer/upload-pipeline";
+import { finalizeHarnessSectionHtml } from "@/lib/bulk/harness-section-validate";
 
 describe("stripModelScratchpad", () => {
   it("removes drafting notes and keeps the real overview paragraphs", () => {
@@ -72,5 +74,47 @@ This involves creating the \`
     expect(clean).toContain("Keep this list.");
     expect(clean).not.toContain("foundational piece");
     expect(clean).not.toContain("colder exposure");
+  });
+
+  it("strips real-world mid-article prompt leakage paragraphs and exposed guardrail boilerplate", () => {
+    const dirty = `<p>Duolite dual-fabric shades add flexible light control.</p>
+<p>My immediate goal is to ensure every output strictly adheres to the HTML-only format, specifically within a \`</p>
+<p>The emphasis is on crafting 2-3 concise sentences that directly address the user&#8217;s prompt, without any extraneous elements.</p>
+<p>This involves identifying the primary keywords, integrating the business name, and strategically placing a contextual link from the sitemap. The aim is to ensure the content directly answers the user&#8217;s query while adhering to all specified SEO guidelines for optimal visibility.</p>
+<p>The main goal is to seamlessly integrate the primary keyword, &#8220;rental apartment blinds that install without,&#8221; within a concise, two-to-three-sentence HTML \`</p>
+<p>The core task involves creating a concise, 2-3 sentence HTML paragraph, precisely as requested, to serve as the starting point for the response.</p>
+<p>The aim is to make it informative for experts in the field.</p>
+<p>Product-specific statements and technical claims are evaluated against available supporting documentation. Where evidence requires qualification, wording is adjusted to reflect the available information.</p>
+<p>Real reader-facing paragraph stays intact.</p>`;
+    const clean = stripModelScratchpad(dirty);
+    expect(containsModelScratchpad(dirty)).toBe(true);
+    expect(containsModelScratchpad(clean)).toBe(false);
+    expect(clean).toContain("Duolite dual-fabric shades add flexible light control.");
+    expect(clean).toContain("Real reader-facing paragraph stays intact.");
+    expect(clean).not.toContain("My immediate goal");
+    expect(clean).not.toContain("HTML-only format");
+    expect(clean).not.toContain("The emphasis is on crafting");
+    expect(clean).not.toContain("primary keywords");
+    expect(clean).not.toContain("The main goal is to seamlessly integrate");
+    expect(clean).not.toContain("The core task involves");
+    expect(clean).not.toContain("informative for experts");
+    expect(clean).not.toContain("evaluated against available supporting documentation");
+  });
+
+  it("strips prompt leakage inside both finalizeHarnessSectionHtml and sanitizeContentForUpload", () => {
+    const leaked = `<h2>Fabric Options</h2>
+<p>My immediate goal is to ensure every output strictly adheres to the HTML-only format, specifically within a \`</p>
+<p>Light-filtering cellular shades diffuse afternoon glare across Edmonton living rooms.</p>`;
+
+    const sectionOut = finalizeHarnessSectionHtml(leaked, {
+      isOverview: false,
+      title: "Fabric Options",
+    });
+    expect(sectionOut).not.toContain("My immediate goal");
+    expect(sectionOut).toContain("Light-filtering cellular shades diffuse afternoon glare");
+
+    const uploadOut = sanitizeContentForUpload(leaked, "https://blindmagic.com");
+    expect(uploadOut).not.toContain("My immediate goal");
+    expect(uploadOut).toContain("Light-filtering cellular shades diffuse afternoon glare");
   });
 });

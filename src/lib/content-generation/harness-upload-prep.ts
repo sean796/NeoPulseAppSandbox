@@ -46,6 +46,8 @@ import {
 } from "@/lib/content-generation/product-fact-checker";
 import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
 import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
+import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
+import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
 export type HarnessUploadPrepWordPressPost = {
   id: number;
   slug: string;
@@ -151,6 +153,8 @@ export async function prepareHarnessContentForUpload(
   let htmlContent = inputIsHtml
     ? expandOverviewScrollLinkPlaceholders(mdForUpload)
     : await markdownToHtml(mdForUpload);
+
+  htmlContent = stripModelScratchpad(htmlContent);
 
   htmlContent = injectHarnessH2AnchorIdsForStitchedBlog(htmlContent, bodyAnchors);
 
@@ -306,6 +310,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
     });
   }
   htmlContent = repairHarnessHtmlForUpload(htmlContent, args.linkLeakOpts);
+  htmlContent = reviewBlogHtmlBeforeUpload(htmlContent).html;
   htmlContent = keepFirstAnswerParagraph(htmlContent);
   htmlContent = ensureTheadThScopeCol(htmlContent);
   return htmlContent;

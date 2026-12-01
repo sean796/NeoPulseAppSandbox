@@ -23,6 +23,7 @@ import {
 import { forceConvertMarkdownLinks } from "@/lib/content-generation/sanitizer/markdown-rules";
 import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 import { enforceOneImagePerSection } from "@/lib/content-generation/sanitizer/structure-rules";
+import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
 
 /**
  * Full content sanitization pipeline
@@ -44,6 +45,9 @@ export function sanitizeContentForUpload(
 
   // Step 0: Strip example.com / reserved placeholder hrefs (defense in depth; preserves Wikipedia)
   sanitized = stripPlaceholderDomainLinks(sanitized);
+
+  // Step 0.5: Strip any leaked LLM prompt/reasoning scratchpad and drafting boilerplate
+  sanitized = reviewBlogHtmlBeforeUpload(sanitized).html;
   
   // Step 1: Remove placeholder artifacts
   sanitized = sanitizePlaceholders(sanitized);

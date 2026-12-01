@@ -7,7 +7,7 @@ describe("openRouterAssistantTextFromMessage", () => {
     expect(openRouterAssistantTextFromMessage({ content: " hello " })).toBe("hello");
   });
 
-  it("falls back to reasoning when content is empty", () => {
+  it("falls back to reasoning only when reasoning is valid JSON", () => {
     expect(
       openRouterAssistantTextFromMessage({
         content: "",
@@ -16,13 +16,29 @@ describe("openRouterAssistantTextFromMessage", () => {
     ).toBe('{"keywords":["solar panels"]}');
   });
 
-  it("joins reasoning_details text parts", () => {
+  it("never leaks prose chain-of-thought reasoning into assistant content", () => {
     expect(
       openRouterAssistantTextFromMessage({
         content: "",
-        reasoning_details: [{ text: "line one" }, { text: "line two" }],
+        reasoning:
+          "My immediate goal is to ensure every output strictly adheres to the HTML-only format.",
       }),
-    ).toBe("line one\nline two");
+    ).toBe("");
+    expect(
+      openRouterAssistantTextFromMessage({
+        content: "",
+        reasoning_details: [{ text: "The core task involves creating a concise HTML paragraph." }],
+      }),
+    ).toBe("");
+  });
+
+  it("joins reasoning_details text parts only when they form valid JSON", () => {
+    expect(
+      openRouterAssistantTextFromMessage({
+        content: "",
+        reasoning_details: [{ text: '{"a":1,' }, { text: '"b":2}' }],
+      }),
+    ).toBe('{"a":1,\n"b":2}');
   });
 });
 
