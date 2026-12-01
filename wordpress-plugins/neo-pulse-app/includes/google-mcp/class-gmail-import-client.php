@@ -9,12 +9,13 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Gmail_Import_Client {
 
-	const GMAIL_LIST_URL    = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-	const GMAIL_MESSAGE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/';
-	const DRIVE_EXPORT_URL  = 'https://www.googleapis.com/drive/v3/files/';
-	const MAX_SCAN          = 15;
-	const MAX_TRANSCRIPT    = 120000;
-	const DEFAULT_QUERY     = 'newer_than:30d (from:notes-noreply@google.com OR from:gemini-notes@google.com OR from:meetings-noreply@google.com OR subject:"Notes:" OR subject:"Gemini" OR subject:"Meeting notes" OR subject:"Notes by Gemini")';
+	const GMAIL_LIST_URL      = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+	const GMAIL_MESSAGE_URL   = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/';
+	const DRIVE_EXPORT_URL    = 'https://www.googleapis.com/drive/v3/files/';
+	const GEMINI_NOTES_SENDER = 'gemini-notes@google.com';
+	const MAX_SCAN            = 15;
+	const MAX_TRANSCRIPT      = 120000;
+	const DEFAULT_QUERY       = 'from:gemini-notes@google.com';
 
 	/**
 	 * @param array<string,mixed> $body
@@ -64,6 +65,9 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			if ( is_wp_error( $meta ) ) {
 				continue;
 			}
+			if ( stripos( (string) $meta['from'], self::GEMINI_NOTES_SENDER ) === false ) {
+				continue;
+			}
 			$items[] = $meta;
 		}
 		return array(
@@ -107,9 +111,11 @@ class Neo_Pulse_App_Gmail_Import_Client {
 		$subject = isset( $headers['subject'] ) ? (string) $headers['subject'] : '';
 		$from    = isset( $headers['from'] ) ? (string) $headers['from'] : '';
 		$date    = isset( $headers['date'] ) ? (string) $headers['date'] : '';
-		$body_text = self::extract_body_text( isset( $full['payload'] ) && is_array( $full['payload'] ) ? $full['payload'] : array() );
+		$payload   = isset( $full['payload'] ) && is_array( $full['payload'] ) ? $full['payload'] : array();
+		$body_text = self::extract_body_text( $payload );
+		$html_body = self::collect_parts( $payload, 'text/html' );
 		$snippet   = isset( $full['snippet'] ) ? (string) $full['snippet'] : '';
-		$doc_ids   = self::extract_google_doc_ids( $body_text . "\n" . $snippet );
+		$doc_ids   = self::extract_google_doc_ids( $body_text . "\n" . $html_body . "\n" . $snippet );
 		$transcripts = array();
 		foreach ( $doc_ids as $doc_id ) {
 			$exported = self::export_google_doc( $doc_id, (string) $access );
