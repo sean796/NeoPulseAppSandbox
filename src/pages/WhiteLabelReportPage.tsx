@@ -7,6 +7,7 @@ import {
 import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/WhiteLabelAiVisibilitySection";
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
+import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
 import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga4ReportingDateRangePopover";
 import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
@@ -89,7 +90,9 @@ export default function WhiteLabelReportPage({
   const isAccounts = forceAccounts || !clientSlug;
 
   const urlTab = (searchParams.get("tab") || "").trim().toLowerCase();
-  const activeTab: WhiteLabelReportTab = urlTab === "seo" ? "seo" : "ai";
+  const activeTab: WhiteLabelReportTab =
+    urlTab === "seo" ? "seo" : urlTab === "spend" ? "spend" : "ai";
+  const fetchTab = activeTab === "spend" ? "spend" : activeTab === "seo" ? "seo" : "ai";
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -115,6 +118,7 @@ export default function WhiteLabelReportPage({
           clientSlug,
           startDate: initialStart,
           endDate: initialEnd,
+          tab: fetchTab,
         })
       : null,
   );
@@ -216,6 +220,7 @@ export default function WhiteLabelReportPage({
           clientSlug,
           startDate: appliedStart,
           endDate: appliedEnd,
+          tab: fetchTab,
         });
         if (cached) {
           setClientReport(cached);
@@ -247,6 +252,7 @@ export default function WhiteLabelReportPage({
             clientSlug,
             startDate: appliedStart,
             endDate: appliedEnd,
+            tab: fetchTab,
           });
           if (cancelled) return;
           if (!isWhiteLabelOk(result)) {
@@ -300,7 +306,7 @@ export default function WhiteLabelReportPage({
     return () => {
       cancelled = true;
     };
-  }, [appliedEnd, appliedStart, clientSlug, isAccounts, token]);
+  }, [appliedEnd, appliedStart, clientSlug, fetchTab, isAccounts, token]);
 
   const fetchedDate = (clientReport?.fetchedAt || accountsOverview?.fetchedAt || "").slice(0, 10);
   const pageTitle = isAccounts
@@ -414,7 +420,7 @@ export default function WhiteLabelReportPage({
 
         {!error && !isAccounts && clientReport ? (
           <div className={cn("space-y-5", loading ? "opacity-60 transition-opacity" : undefined)}>
-            {activeTab === "ai" ? (
+            {activeTab === "ai" && clientReport.promptwatch ? (
               <>
                 <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} />
                 <WhiteLabelCitationsAndPromptsSection
@@ -424,13 +430,22 @@ export default function WhiteLabelReportPage({
                   promptwatchError={clientReport.promptwatch.error}
                 />
               </>
-            ) : (
+            ) : activeTab === "spend" ? (
+              <WhiteLabelSpendSection spend={clientReport.spend} />
+            ) : activeTab === "seo" &&
+              clientReport.ndusLeads &&
+              clientReport.ga4 &&
+              clientReport.gsc ? (
               <WhiteLabelLeadsAndGscSection
                 ndusLeads={clientReport.ndusLeads}
                 ga4={clientReport.ga4}
                 gsc={clientReport.gsc}
                 period={clientReport.period}
               />
+            ) : (
+              <div className={WL_UNAVAILABLE} role="status">
+                Loading {activeTab.toUpperCase()}…
+              </div>
             )}
           </div>
         ) : null}

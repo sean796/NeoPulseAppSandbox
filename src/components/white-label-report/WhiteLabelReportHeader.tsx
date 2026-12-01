@@ -4,7 +4,7 @@ import {
   type WhiteLabelThemeConfig,
 } from "@/components/white-label-report/white-label-report-theme";
 
-export type WhiteLabelReportTab = "ai" | "seo";
+export type WhiteLabelReportTab = "ai" | "seo" | "spend";
 
 export type WhiteLabelReportHeaderProps = {
   mode: "accounts" | "client";
@@ -99,6 +99,24 @@ export function WhiteLabelReportHeader({
                 }
               >
                 SEO
+              </button>
+              <button
+                type="button"
+                onClick={() => onTabChange("spend")}
+                aria-current={activeTab === "spend" ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
+                  activeTab === "spend"
+                    ? "text-white"
+                    : "border-transparent text-white/70 hover:text-white",
+                )}
+                style={
+                  activeTab === "spend"
+                    ? { borderBottomColor: "var(--wl-accent)" }
+                    : undefined
+                }
+              >
+                Spend
               </button>
             </>
           ) : (

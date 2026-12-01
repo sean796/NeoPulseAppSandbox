@@ -11,7 +11,21 @@ export type WhiteLabelPeriod = {
   endDate: string;
 };
 
-export type WhiteLabelReportTab = "ai" | "seo" | "all";
+export type WhiteLabelReportTab = "ai" | "seo" | "spend" | "all";
+
+export type WhiteLabelSpendPayload = {
+  configured: boolean;
+  keyHint?: string;
+  usageDailyUsd: number | null;
+  usageWeeklyUsd: number | null;
+  usageMonthlyUsd: number | null;
+  usageLifetimeUsd: number | null;
+  limitUsd: number | null;
+  limitRemainingUsd: number | null;
+  limitReset: string | null;
+  fetchedAt: string;
+  error?: string;
+};
 
 export type WhiteLabelCalendarMonth = {
   key: string;
@@ -225,15 +239,17 @@ export type WhiteLabelClientReport = {
   period: WhiteLabelPeriod;
   tab?: WhiteLabelReportTab;
   calendar?: WhiteLabelCalendarMeta;
-  promptwatch: WhiteLabelPromptwatchPayload;
-  gsc: WhiteLabelGscPayload;
-  ndusLeads: WhiteLabelNdusLeadsPayload;
-  ga4: WhiteLabelGa4Payload;
+  promptwatch?: WhiteLabelPromptwatchPayload;
+  gsc?: WhiteLabelGscPayload;
+  ndusLeads?: WhiteLabelNdusLeadsPayload;
+  ga4?: WhiteLabelGa4Payload;
+  spend?: WhiteLabelSpendPayload;
   sources: {
-    promptwatch: string;
-    gsc: string;
-    ndusLeads: string;
-    ga4: string;
+    promptwatch?: string;
+    gsc?: string;
+    ndusLeads?: string;
+    ga4?: string;
+    spend?: string;
   };
   fetchedAt: string;
   agencyUrl?: string;

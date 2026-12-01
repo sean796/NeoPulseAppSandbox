@@ -216,7 +216,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Read_Api {
 				'statusCode' => 400,
 				'body'       => array(
 					'ok'    => false,
-					'error' => 'Invalid sections. Use comma-separated: promptwatch,ndusLeads,ga4,gsc.',
+					'error' => 'Invalid sections. Use comma-separated: promptwatch,ndusLeads,ga4,gsc,spend.',
 				),
 			);
 		}

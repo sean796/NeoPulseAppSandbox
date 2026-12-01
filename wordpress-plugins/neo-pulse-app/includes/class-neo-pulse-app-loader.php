@@ -423,6 +423,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-agent-models.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-models-catalog-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-site-keys-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-site-spend.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/openrouter/class-openrouter-chat-completion-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/maps/class-entity-maps-image.php';
 

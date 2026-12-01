@@ -101,7 +101,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 			),
 			array(
 				'name'         => 'get_client_report',
-				'description'  => 'Full White Label client report (PromptWatch, NDUS leads, GA4 organic, GSC). Use tab=ai|seo|all to mirror the portal tabs.',
+				'description'  => 'Full White Label client report (PromptWatch, NDUS leads, GA4 organic, GSC, OpenRouter spend). Use tab=ai|seo|spend|all to mirror the portal tabs.',
 				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_report' ),
 				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_report' ),
 			),
@@ -116,6 +116,12 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 				'description'  => 'SEO tab: organic/GBP leads, GA4 organic traffic (with monthly rollups), and Search Console.',
 				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_seo_tab' ),
 				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_seo_tab' ),
+			),
+			array(
+				'name'         => 'get_client_spend_tab',
+				'description'  => 'Spend tab: OpenRouter credit usage for this client site key (UTC day, week, month, lifetime).',
+				'inputSchema'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_input_schema( 'get_client_spend_tab' ),
+				'outputSchema' => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::tool_output_schema( 'get_client_spend_tab' ),
 			),
 			array(
 				'name'         => 'get_client_ai_visibility',
@@ -170,6 +176,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp {
 				break;
 			case 'get_client_seo_tab':
 				$data = self::tool_client_sections( $arguments, array( 'ndusLeads', 'ga4', 'gsc' ), 'seo' );
+				break;
+			case 'get_client_spend_tab':
+				$data = self::tool_client_sections( $arguments, array( 'spend' ), 'spend' );
 				break;
 			case 'get_client_ai_visibility':
 				$data = self::tool_client_sections( $arguments, array( 'promptwatch' ), 'ai' );

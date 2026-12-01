@@ -176,6 +176,7 @@ function clientCacheKey(args: {
   siteId?: string;
   startDate?: string;
   endDate?: string;
+  tab?: string | null;
 }): string {
   return [
     args.token,
@@ -183,6 +184,7 @@ function clientCacheKey(args: {
     args.siteId ?? "",
     args.startDate ?? "",
     args.endDate ?? "",
+    (args.tab ?? "").trim().toLowerCase(),
   ].join("|");
 }
 
@@ -238,6 +240,7 @@ export function getCachedWhiteLabelClientReport(args: {
   siteId?: string;
   startDate?: string;
   endDate?: string;
+  tab?: string | null;
 }): WhiteLabelClientReport | null {
   const key = clientCacheKey(args);
   const entry = clientReportCache.get(key);
@@ -280,6 +283,7 @@ export async function fetchWhiteLabelClientReport(args: {
   siteId?: string;
   startDate?: string;
   endDate?: string;
+  tab?: string | null;
 }): Promise<WhiteLabelClientReport | WhiteLabelApiError> {
   const params = new URLSearchParams();
   params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
@@ -287,6 +291,7 @@ export async function fetchWhiteLabelClientReport(args: {
   if (args.siteId) params.set("siteId", args.siteId);
   if (args.startDate) params.set("startDate", args.startDate);
   if (args.endDate) params.set("endDate", args.endDate);
+  if (args.tab?.trim()) params.set("tab", args.tab.trim().toLowerCase());
   const response = await fetch(
     backendApiUrl(`/organic-dashboard/white-label/client?${params.toString()}`),
     {
@@ -309,6 +314,7 @@ export function loadWhiteLabelClientReport(args: {
   siteId?: string;
   startDate?: string;
   endDate?: string;
+  tab?: string | null;
 }): Promise<WhiteLabelClientReport | WhiteLabelApiError> {
   const cached = getCachedWhiteLabelClientReport(args);
   if (cached) return Promise.resolve(cached);
@@ -328,6 +334,7 @@ export function preloadWhiteLabelClientReport(args: {
   siteId?: string;
   startDate?: string;
   endDate?: string;
+  tab?: string | null;
 }): void {
   if (!args.token || !args.clientSlug) return;
   void loadWhiteLabelClientReport(args).catch(() => {});

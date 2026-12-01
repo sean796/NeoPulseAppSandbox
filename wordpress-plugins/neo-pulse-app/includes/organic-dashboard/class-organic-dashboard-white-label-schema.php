@@ -28,10 +28,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 	);
 
 	/** @var list<string> */
-	public const TABS = array( 'ai', 'seo', 'all' );
+	public const TABS = array( 'ai', 'seo', 'spend', 'all' );
 
 	/** @var list<string> */
-	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' );
+	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'spend' );
 
 	/**
 	 * @return list<string>
@@ -43,6 +43,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		}
 		if ( $tab === 'seo' ) {
 			return array( 'ndusLeads', 'ga4', 'gsc' );
+		}
+		if ( $tab === 'spend' ) {
+			return array( 'spend' );
 		}
 		return self::SECTIONS;
 	}
@@ -63,7 +66,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		if ( ! in_array( $raw, self::TABS, true ) ) {
 			return array(
 				'ok'    => false,
-				'error' => 'Invalid tab. Use ai, seo, or all.',
+				'error' => 'Invalid tab. Use ai, seo, spend, or all.',
 			);
 		}
 		return array(
@@ -310,7 +313,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			$base['properties']['tab'] = array(
 				'type'        => 'string',
 				'enum'        => self::TABS,
-				'description' => 'Report tab: ai (PromptWatch), seo (leads+GA4+GSC), or all.',
+				'description' => 'Report tab: ai (PromptWatch), seo (leads+GA4+GSC), spend (OpenRouter), or all.',
 			);
 			$base['properties']['sections'] = array(
 				'type'        => 'array',
@@ -318,7 +321,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 					'type' => 'string',
 					'enum' => self::SECTIONS,
 				),
-				'description' => 'Optional subset: promptwatch, ndusLeads, ga4, gsc. Ignored when tab is set.',
+				'description' => 'Optional subset: promptwatch, ndusLeads, ga4, gsc, spend. Ignored when tab is set.',
 			);
 			return $base;
 		}
@@ -382,6 +385,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			$props['ga4']       = array( 'type' => 'object' );
 			$props['gsc']       = array( 'type' => 'object' );
 			$props['sources']   = array( 'type' => 'object' );
+		} elseif ( $tool === 'get_client_spend_tab' ) {
+			$props['spend']   = array( 'type' => 'object' );
+			$props['sources'] = array( 'type' => 'object' );
 		} elseif ( $tool === 'get_client_leads' ) {
 			$props['ndusLeads'] = array( 'type' => 'object' );
 			$props['sources']   = array( 'type' => 'object' );
@@ -396,6 +402,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			$props['ndusLeads']   = array( 'type' => 'object' );
 			$props['ga4']         = array( 'type' => 'object' );
 			$props['gsc']         = array( 'type' => 'object' );
+			$props['spend']       = array( 'type' => 'object' );
 			$props['sources']     = array( 'type' => 'object' );
 		}
 		return array(

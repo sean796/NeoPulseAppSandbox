@@ -113,8 +113,19 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			return self::unauthorized( 'Invalid share token for this client.' );
 		}
 
-		$dates = self::resolve_dates_from_request();
-		$body  = self::resolve_client_payload( $site, $dates, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ), true );
+		$dates   = self::resolve_dates_from_request();
+		$tab_raw = isset( $_GET['tab'] ) ? trim( (string) wp_unslash( $_GET['tab'] ) ) : '';
+		$tab_res = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::resolve_tab( $tab_raw !== '' ? $tab_raw : null );
+		if ( empty( $tab_res['ok'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => $tab_res,
+			);
+		}
+		$sections = $tab_raw !== ''
+			? $tab_res['sections']
+			: array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' );
+		$body     = self::resolve_client_payload( $site, $dates, $sections, true, $tab_res['tab'] );
 
 		return array(
 			'statusCode' => 200,
@@ -221,22 +232,24 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 *
 	 * @param array<string,mixed> $site
 	 * @param array{startDate:string,endDate:string} $dates
-	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc
+	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc|spend
 	 * @param bool $include_agency_url Include portal agency share URL (portal only).
-	 * @param string $tab ai|seo|all
+	 * @param string $tab ai|seo|spend|all
 	 * @param array<string,mixed>|null $calendar_meta Optional calendar block (preset, comparePeriod, bounds).
 	 * @return array<string,mixed>
 	 */
 	public static function resolve_client_payload( array $site, array $dates, array $sections, bool $include_agency_url = false, string $tab = 'all', ?array $calendar_meta = null ): array {
 		$site_id = trim( (string) ( $site['id'] ?? '' ) );
-		$readers = array(
+		$section_list = array_values( array_unique( array_map( 'trim', array_map( 'strval', $sections ) ) ) );
+		$want_spend   = in_array( 'spend', $section_list, true );
+		$readers      = array(
 			'promptwatch' => 'promptwatch_payload',
 			'ndusLeads'   => 'ndus_payload',
 			'ga4'         => 'ga4_payload',
 			'gsc'         => 'gsc_payload',
 		);
-		$want    = array_values( array_intersect( array_keys( $readers ), array_map( 'trim', array_map( 'strval', $sections ) ) ) );
-		if ( empty( $want ) ) {
+		$want = array_values( array_intersect( array_keys( $readers ), $section_list ) );
+		if ( empty( $want ) && ! $want_spend ) {
 			$want = array_keys( $readers );
 		}
 
@@ -255,6 +268,19 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			$res             = call_user_func( array( $store, $readers[ $key ] ), $site_id, $dates['startDate'], $dates['endDate'] );
 			$body[ $key ]    = $res['payload'];
 			$sources[ $key ] = $res['status'];
+		}
+
+		if ( $want_spend ) {
+			$spend = class_exists( 'Neo_Pulse_App_Openrouter_Site_Spend' )
+				? Neo_Pulse_App_Openrouter_Site_Spend::for_site( $site )
+				: array(
+					'configured' => false,
+					'keyHint'    => '',
+					'error'      => 'OpenRouter spend helper is not loaded.',
+					'fetchedAt'  => gmdate( 'c' ),
+				);
+			$body['spend']    = $spend;
+			$sources['spend'] = empty( $spend['error'] ) ? 'live' : 'error';
 		}
 
 		$body['sources']   = $sources;
