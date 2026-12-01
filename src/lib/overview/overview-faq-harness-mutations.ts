@@ -171,60 +171,64 @@ export function finishFaqRowHarness(
   options?: {
     postHtml?: string;
     faqSectionHtml?: string;
-    /** Auto SEO still has fact check and upload after FAQ. Do not mark the URL done. */
+    /** Auto SEO still has upload after FAQ. Do not mark the URL done. */
     leaveOptimizing?: boolean;
+    /** When true, write FAQ onto the row but do not overwrite Auto SEO batch progress/step. */
+    skipBatchProgressMutation?: boolean;
   },
 ): void {
   const { batchKey, setBulkOptimizationState } = setters;
   const faq = serializeFaqEntriesPlain(entries);
   const postHtml = options?.postHtml?.trim() || "";
 
-  setBulkOptimizationState((prev) => {
-    const current = prev[batchKey];
-    if (!current) return prev;
-    const storageKey = storageKeyForUrlGeneratedFiles(
-      current.urlGeneratedFiles,
-      url,
-      current.urls,
-    );
-    const existingFiles = generatedFilesForUrl(current.urlGeneratedFiles, url);
-    const faqFile = buildFaqJsonGeneratedFile(entries);
-    const files = mergeAiseoRowFinishFiles({
-      runKind: "aiFaq",
-      url,
-      existingFiles,
-      elementFiles: faqFile ? [faqFile] : [],
-      postHtml,
+  if (!options?.skipBatchProgressMutation) {
+    setBulkOptimizationState((prev) => {
+      const current = prev[batchKey];
+      if (!current) return prev;
+      const storageKey = storageKeyForUrlGeneratedFiles(
+        current.urlGeneratedFiles,
+        url,
+        current.urls,
+      );
+      const existingFiles = generatedFilesForUrl(current.urlGeneratedFiles, url);
+      const faqFile = buildFaqJsonGeneratedFile(entries);
+      const files = mergeAiseoRowFinishFiles({
+        runKind: "aiFaq",
+        url,
+        existingFiles,
+        elementFiles: faqFile ? [faqFile] : [],
+        postHtml,
+      });
+      const nextBatch: BulkOptimizationState = {
+        ...current,
+        urlStatuses: {
+          ...(current.urlStatuses || {}),
+          [url]: options?.leaveOptimizing ? "optimizing" : "completed",
+        },
+        urlGeneratedFiles: {
+          ...(current.urlGeneratedFiles || {}),
+          [storageKey]: files,
+        },
+      };
+      const progress = computeFaqBatchProgress(nextBatch);
+      return {
+        ...prev,
+        [batchKey]: {
+          ...nextBatch,
+          currentProgress: progress,
+          currentStepProgress: harnessStepProgress(current.currentStepProgress, {
+            step: "AI FAQs",
+            progress,
+            message: `FAQ complete`,
+          }),
+        },
+      };
     });
-    const nextBatch: BulkOptimizationState = {
-      ...current,
-      urlStatuses: {
-        ...(current.urlStatuses || {}),
-        [url]: options?.leaveOptimizing ? "optimizing" : "completed",
-      },
-      urlGeneratedFiles: {
-        ...(current.urlGeneratedFiles || {}),
-        [storageKey]: files,
-      },
-    };
-    const progress = computeFaqBatchProgress(nextBatch);
-    return {
-      ...prev,
-      [batchKey]: {
-        ...nextBatch,
-        currentProgress: progress,
-        currentStepProgress: harnessStepProgress(current.currentStepProgress, {
-          step: "AI FAQs",
-          progress,
-          message: `FAQ complete`,
-        }),
-      },
-    };
-  });
+  }
 
   const rowPatch: Partial<OverviewRow> = {
     faq,
-    status: options?.leaveOptimizing ? "optimizing" : "idle",
+    status: options?.leaveOptimizing || options?.skipBatchProgressMutation ? "optimizing" : "idle",
     ...(postHtml ? { postContent: postHtml, postContentOptimized: postHtml } : {}),
   };
   if (postHtml && cacheWrite) {

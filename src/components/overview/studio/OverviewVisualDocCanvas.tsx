@@ -237,6 +237,11 @@ export function OverviewVisualDocCanvas({
         (url) => normalizePageUrlKey(url) === normalizePageUrlKey(row.url),
       ),
   );
+  const isActiveBatchUrl = Boolean(
+    row?.url &&
+      activeBatchState?.currentUrl &&
+      normalizePageUrlKey(row.url) === normalizePageUrlKey(activeBatchState.currentUrl),
+  );
   const autoSeoSplash = Boolean(
     !isBulkGeneratorStudio &&
       hasRow &&
@@ -254,13 +259,15 @@ export function OverviewVisualDocCanvas({
       ? !studioBody && (bulkWorkspaceBusy || busy || rowPipelineActive)
       : autoSeoSplash);
 
-  const optimizerSplash = splashFromBatchStep(
-    activeBatchState?.currentStep,
-    row?.status,
-    activeBatchState?.currentStepProgress?.message
-      ?? singleProgress?.message
-      ?? batchProgress?.message,
-  );
+  const optimizerSplash = isActiveBatchUrl
+    ? splashFromBatchStep(
+        activeBatchState?.currentStep,
+        row?.status,
+        activeBatchState?.currentStepProgress?.message
+          ?? singleProgress?.message
+          ?? batchProgress?.message,
+      )
+    : { text: "Queued", visual: "writing" as BulkSplashVisualKind };
   const effectiveSplashStatusText = isBulkGeneratorStudio
     ? bulkSplashStatusText
     : optimizerSplash.text;

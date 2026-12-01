@@ -35,28 +35,22 @@ import { recordOverviewStudioRevision } from "@/lib/overview/record-overview-stu
 import { overviewBulkRowIndices, overviewBulkRowIndicesForDisplayOrder } from "@/lib/overview/overview-bulk-row-scope";
 import { rowUrlMatchesWordPressSite } from "@/lib/overview/overview-aiseo-after-upload-types";
 import { hasSubstantiveSeoResearchBrief } from "@/lib/content-optimization/seo-research-brief-for-optimize";
-import { uploadOverviewResearchedRowToWordPress } from "@/lib/overview/overview-research-row-wp-upload";
 import { downloadFieldsFromInventoryRow } from "@/lib/overview/overview-inventory-seo-fields";
 import { runAutoSeoResearchContentPipeline } from "@/lib/overview/overview-auto-seo-research-content-pipeline";
-import {
-  extractSectionMaterialClaims,
-  FACT_CHECKER_STEP_LABEL,
-} from "@/lib/content-generation/product-fact-checker";
-import { applyProductFactCheckResearchAndHtmlAudit } from "@/lib/content-generation/harness-upload-prep";
-import { auditAndRepairLiveWordPressPost } from "@/lib/content-generation/post-upload-live-audit";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
 import { forceAllTitleCase } from "@/lib/prompt-builders/title-rules";
-import { restCollectionEndpointForSubtype } from "@/lib/overview/overview-bulk-seo-payload-item";
-import { overviewBindingForRow } from "@/lib/overview/overview-bulk-seo-payload-binding";
-import { REVIEWING_HTML_STEP_LABEL } from "@/lib/overview/review-blog-html-before-upload";
+import { testWordPressConnection } from "@/lib/wordpress-api/connection";
+import { keepFirstAnswerParagraph } from "@/lib/overview/overview-harness-html-sections";
+import { ensureTheadThScopeCol } from "@/lib/content-generation/harness-upload-prep";
+import { runDeterministicHarnessHtmlCleanup } from "@/lib/content-generation/harness-html-quality-control";
 
-const AUTO_SEO_STEPS_PER_POST = 6;
-const AUTO_SEO_STEP_RESEARCH = "SERP Research Brief";
-const AUTO_SEO_STEP_READING = "Reading Data";
+/** Step 1: Optimizing content. Step 2: Uploading to WordPress. */
+const AUTO_SEO_STEPS_PER_POST = 2;
 const AUTO_SEO_STEP_OPTIMIZING = "Optimizing content";
-const AUTO_SEO_STEP_FACT_CHECKER = FACT_CHECKER_STEP_LABEL;
-const AUTO_SEO_STEP_REVIEW_HTML = REVIEWING_HTML_STEP_LABEL;
 const AUTO_SEO_STEP_UPLOAD = "Uploading to WordPress";
+
+const AUTH_HALT_RE =
+  /unauthorized|forbidden|session expired|authentication|\b401\b|\b403\b/i;
 
 type Args = Pick<
   OverviewTabBase,
@@ -66,13 +60,8 @@ type Args = Pick<
   | "opt"
   | "getInventoryMatchForUrl"
   | "sitemapSource"
-  | "bindings"
 > & {
   site: WordPressSite | undefined;
-  handleDataForSeoResearch: (
-    rowIndex: number,
-    options?: { skipGsc?: boolean; silent?: boolean; serpBriefOnly?: boolean },
-  ) => Promise<Partial<OverviewRow> | null>;
   handleAiTitleRow: (
     index: number,
     rowOverride?: OverviewRow,
@@ -92,6 +81,7 @@ type Args = Pick<
       onMicroStep?: () => void;
       seedQuestionCount?: number;
       skipUploadAfterRowWrite?: boolean;
+      skipBatchProgressMutation?: boolean;
     },
   ) => Promise<void>;
   bulkScopeUrlKeysRef: MutableRefObject<Set<string>>;
@@ -131,6 +121,12 @@ if (typeof window !== "undefined") {
   }
 }
 
+function applyDeterministicHtmlCleanup(html: string): string {
+  return ensureTheadThScopeCol(
+    keepFirstAnswerParagraph(runDeterministicHarnessHtmlCleanup(html)),
+  );
+}
+
 export function useOverviewTabAutoSeoOptimizeAll({
   bulkScopeUrlKeysRef,
   rowsRef,
@@ -138,14 +134,12 @@ export function useOverviewTabAutoSeoOptimizeAll({
   site,
   opt,
   sitemapSource,
-  handleDataForSeoResearch,
   handleAiTitleRow,
   handleAiMetaRow,
   handleAiFaqRowAll,
   updateRow,
   uploadAfterRowWrite,
   getInventoryMatchForUrl,
-  bindings,
 }: Args) {
   const taskManager = useTaskManagerOptional();
 
@@ -193,10 +187,30 @@ export function useOverviewTabAutoSeoOptimizeAll({
         return;
       }
     }
+
+    const username = site.username?.trim() || "";
+    const appPassword = site.appPassword?.trim() || "";
+    if (!username || !appPassword) {
+      notify.error("WordPress credentials are missing. Fix Integrations and run Auto SEO again.");
+      return;
+    }
+    try {
+      await testWordPressConnection(site.siteUrl, username, appPassword);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.error(`[Auto SEO] WordPress auth preflight failed: ${msg}`);
+      notify.error(`Auto SEO stopped: WordPress session failed (${msg}).`);
+      return;
+    }
+    const openRouterKey = (await resolveOpenRouterApiKeyForHarness()).trim();
+    if (!openRouterKey) {
+      notify.error("OpenRouter API key is missing. Add it and run Auto SEO again.");
+      return;
+    }
+
     const urls = scopedIndices.map((index) => rowsRef.current[index]!.url);
     const batchKey = `${site.id}-batch`;
     const siteForRun = site;
-    const indicesForRun = scopedIndices;
     const urlsForRun = urls;
 
     const runOptimizeBatch = async (
@@ -278,15 +292,12 @@ export function useOverviewTabAutoSeoOptimizeAll({
           urlStatuses: Object.fromEntries(
             urls.map((u, uIdx) => [u, uIdx === 0 ? ("optimizing" as const) : ("pending" as const)]),
           ),
-          currentStep: AUTO_SEO_STEP_RESEARCH,
+          currentStep: AUTO_SEO_STEP_OPTIMIZING,
           currentUrl: urls[0],
           runKind: "content",
         },
       }));
     });
-
-    const isResearchStepTitle = (stepTitle: string) =>
-      stepTitle === AUTO_SEO_STEP_RESEARCH || stepTitle === AUTO_SEO_STEP_READING;
 
     const setStepTelemetry = (
       url: string,
@@ -297,76 +308,46 @@ export function useOverviewTabAutoSeoOptimizeAll({
     ) => {
       if (!isOptimizeAllRunCurrent(runId)) return;
       const pct = Math.min(100, Math.max(5, Math.round((stepNumber / Math.max(totalSteps, 1)) * 100)));
-      let shouldPatchTask = false;
       opt.setBulkOptimizationState((prev) => {
         const cur = prev[batchKey];
         const baseUrls = cur?.urls?.length ? cur.urls : urls;
-        const prevProgress = cur?.currentProgress ?? 0;
-        const chromeUrl = cur?.currentUrl?.trim() || "";
-        const chromeStatus = chromeUrl ? cur?.urlStatuses?.[chromeUrl] : undefined;
-        const chromeStep = cur?.currentStep?.trim() || "";
-        // Finished chrome must not lock the UI at 100% Upload — next post takes over.
-        const chromeFinished =
-          !chromeUrl ||
-          chromeStatus === "completed" ||
-          chromeStatus === "error" ||
-          chromeStatus === "skipped";
-        const chromeIsContentLane =
-          Boolean(chromeUrl) &&
-          !chromeFinished &&
-          chromeStep !== "" &&
-          !isResearchStepTitle(chromeStep);
-        // Research must not steal the studio while a content job is rewriting/uploading.
-        const ownsChrome =
-          chromeFinished ||
-          (chromeUrl === url &&
-            (pct >= prevProgress || isResearchStepTitle(chromeStep))) ||
-          (chromeUrl !== url &&
-            !isResearchStepTitle(stepTitle) &&
-            (chromeFinished || isResearchStepTitle(chromeStep) || pct > prevProgress)) ||
-          (chromeUrl !== url && isResearchStepTitle(stepTitle) && !chromeIsContentLane);
-        shouldPatchTask = ownsChrome;
         return {
           ...prev,
           [batchKey]: {
             ...(cur || {}),
             urls: baseUrls,
             runKind: "content",
-            currentIndex: ownsChrome ? pos : (cur?.currentIndex ?? pos),
-            currentUrl: ownsChrome ? url : (cur?.currentUrl ?? url),
-            currentStep: ownsChrome ? stepTitle : (cur?.currentStep ?? stepTitle),
-            currentProgress: ownsChrome ? pct : prevProgress,
+            currentIndex: pos,
+            currentUrl: url,
+            currentStep: stepTitle,
+            currentProgress: pct,
             urlStatuses: {
               ...(cur?.urlStatuses || {}),
               [url]: "optimizing" as const,
             },
-            currentStepProgress: ownsChrome
-              ? harnessStepProgress(cur?.currentStepProgress, {
-                  step: `${stepNumber}/${totalSteps}`,
-                  progress: pct,
-                  message: stepTitle,
-                  harnessPlannedSectionCount: totalSteps,
-                })
-              : cur?.currentStepProgress,
+            currentStepProgress: harnessStepProgress(cur?.currentStepProgress, {
+              step: `${stepNumber}/${totalSteps}`,
+              progress: pct,
+              message: stepTitle,
+              harnessPlannedSectionCount: totalSteps,
+            }),
           },
         };
       });
-      if (shouldPatchTask) {
-        const row = rowsRef.current.find((r) => r.url === url);
-        const currentTitle =
-          row?.aiTitle?.trim() || row?.title?.trim() || row?.url?.trim() || undefined;
-        taskPatch?.({
-          step: stepTitle,
-          progress: pct,
-          currentUrl: url,
-          currentTitle,
-        });
-      }
+      const row = rowsRef.current.find((r) => r.url === url);
+      const currentTitle =
+        row?.aiTitle?.trim() || row?.title?.trim() || row?.url?.trim() || undefined;
+      taskPatch?.({
+        step: stepTitle,
+        progress: pct,
+        currentUrl: url,
+        currentTitle,
+      });
     };
 
     const failedReadingUrls = new Set<string>();
     const haltIfUnauthorized = (msg: string): boolean => {
-      if (!/unauthorized/i.test(msg)) return false;
+      if (!AUTH_HALT_RE.test(msg)) return false;
       logger.error("[Auto SEO] Stopped the batch: the app session was rejected.");
       nextOptimizeAllRunId();
       clearAutoSeoChrome();
@@ -397,9 +378,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
 
     try {
       logger.start(`[Auto SEO] Starting batch on ${scopedIndices.length} item(s) for ${site.name || site.siteUrl}`);
-      logger.start(
-        `[Auto SEO] One post at a time. Research only when that post has no research brief.`,
-      );
+      logger.start(`[Auto SEO] One pass per post: optimize content, then upload once.`);
 
       // Focus keywords only. Briefs stay on the row; do not fetch seo_research from WordPress.
       for (const idx of scopedIndices) {
@@ -426,13 +405,12 @@ export function useOverviewTabAutoSeoOptimizeAll({
       ).length;
       const missingCount = scopedIndices.length - readyWithBrief;
       logger.start(
-        `[Auto SEO] Brief check: ${readyWithBrief} ready, ${missingCount} to create; one post at a time`,
+        `[Auto SEO] Brief check (read-only): ${readyWithBrief} ready, ${missingCount} without brief`,
       );
 
       let publishedCount = 0;
       const postJobs = scopedIndices.map((idx, pos) => ({ idx, pos }));
 
-      // Research lane warms next trio + ready buffer; content lane never shares those slots.
       await runAutoSeoResearchContentPipeline({
         posts: postJobs,
         isCurrent: () => isOptimizeAllRunCurrent(runId),
@@ -447,51 +425,28 @@ export function useOverviewTabAutoSeoOptimizeAll({
           updateRow(idx, { status: "optimizing" });
 
           try {
+            // Read-only: hydrate from warm inventory if present. Never regenerate or upload briefs.
             if (!hasSubstantiveSeoResearchBrief(latestRow.seoResearch)) {
-              setStepTelemetry(url, pos, 1, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_RESEARCH);
-              logger.start(
-                `[Auto SEO] [${pos + 1}/${scopedIndices.length}] Creating research brief for ${url}`,
-              );
-              try {
-                const researchPatch = await handleDataForSeoResearch(idx, {
-                  silent: true,
-                  serpBriefOnly: true,
-                });
-                if (!isOptimizeAllRunCurrent(runId)) return null;
-                if (researchPatch) updateRow(idx, researchPatch);
+              const invMatch = getInventoryMatchForUrl(site, url);
+              const invBrief = invMatch?.row
+                ? downloadFieldsFromInventoryRow(invMatch.row).seoResearch?.trim()
+                : "";
+              if (invBrief && hasSubstantiveSeoResearchBrief(invBrief)) {
+                updateRow(idx, { seoResearch: invBrief });
                 latestRow = rowsRef.current[idx] ?? latestRow;
-                if (hasSubstantiveSeoResearchBrief(latestRow.seoResearch)) {
-                  const saved = await uploadOverviewResearchedRowToWordPress({
-                    site,
-                    row: latestRow,
-                    bindings,
-                    getInventoryMatchForUrl: (wpSite, rowUrl) =>
-                      getInventoryMatchForUrl(wpSite, rowUrl),
-                  });
-                  if (saved.ok) {
-                    logger.success(
-                      `[Auto SEO] Saved research brief to the post for ${url}`,
-                    );
-                  } else if (saved.error) {
-                    logger.warn("[Auto SEO] Research brief was not saved to the post for", url, saved.error);
-                  }
-                }
-              } catch (err) {
-                const msg =
-                  err instanceof Error ? err.message : `Failed to create research brief for ${url}`;
-                markUrlFailed(url, msg);
-                return null;
               }
             }
-            if (!hasSubstantiveSeoResearchBrief(latestRow.seoResearch)) {
-              markUrlFailed(url, `Could not load or create a research brief for ${url}.`);
-              return null;
+            const brief = latestRow.seoResearch?.trim() || "";
+            if (brief && hasSubstantiveSeoResearchBrief(brief)) {
+              logger.start(
+                `[Auto SEO] [${pos + 1}/${scopedIndices.length}] Using existing research brief for ${url}`,
+              );
+            } else {
+              logger.start(
+                `[Auto SEO] [${pos + 1}/${scopedIndices.length}] No stored brief for ${url}; content pass uses keyword + title only`,
+              );
             }
-
-            logger.start(
-              `[Auto SEO] [${pos + 1}/${scopedIndices.length}] Using existing research brief for ${url}`,
-            );
-            return latestRow.seoResearch!.trim();
+            return brief;
           } catch (readErr) {
             const msg =
               readErr instanceof Error
@@ -557,7 +512,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 })
               : [];
 
-            setStepTelemetry(url, pos, 3, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_OPTIMIZING);
+            setStepTelemetry(url, pos, 1, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_OPTIMIZING);
             updateRow(idx, { status: "optimizing" });
 
             const runBodySectionsTask = async () => {
@@ -655,7 +610,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
                   setStepTelemetry(
                     url,
                     pos,
-                    3,
+                    1,
                     AUTO_SEO_STEPS_PER_POST,
                     AUTO_SEO_STEP_OPTIMIZING,
                   );
@@ -697,9 +652,8 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 handleAiTitleRow,
                 handleAiMetaRow,
                 handleAiFaqRowAll,
+                faqOptions: { skipBatchProgressMutation: true },
               });
-              // Do not set status idle here: that drops the studio splash between
-              // optimize and upload. Idle is set once after publish (or on error).
             };
 
             const [bodyResult] = await Promise.all([
@@ -755,85 +709,32 @@ export function useOverviewTabAutoSeoOptimizeAll({
 
             if (!isOptimizeAllRunCurrent(runId)) return;
 
-            const openRouterApiKeyForAudit = (await resolveOpenRouterApiKeyForHarness()).trim();
-
+            // Deterministic local HTML cleanup only (zero LLM). No fact-checker or live re-audit.
             if (!isPages) {
-              const preFactHtml =
+              const preCleanHtml =
                 latestRow.postContentOptimized?.trim() ||
                 latestRow.postContent?.trim() ||
                 "";
-              if (preFactHtml) {
-                setStepTelemetry(
-                  url,
-                  pos,
-                  4,
-                  AUTO_SEO_STEPS_PER_POST,
-                  AUTO_SEO_STEP_FACT_CHECKER,
-                );
-                logger.start(`[Auto SEO] Creator Studio fact-check + AISEO & HTML audit: ${url}`);
-                const bodyClaims =
-                  bodyResult && "savedClaims" in bodyResult
-                    ? [...bodyResult.savedClaims]
-                    : [];
-                const faqForClaims =
-                  preFactHtml.length >
-                  stripTrailingFaqSection(preFactHtml).length
-                    ? preFactHtml
-                        .slice(stripTrailingFaqSection(preFactHtml).length)
-                        .trim()
-                    : "";
-                if (faqForClaims) {
-                  const faqQuotes = await extractSectionMaterialClaims({
-                    sectionHtml: faqForClaims,
-                    sectionTitle: "FAQ",
-                    siteId: site.id,
-                    apiKey: openRouterApiKeyForAudit || undefined,
-                    signal,
+              if (preCleanHtml) {
+                const cleanedHtml = applyDeterministicHtmlCleanup(preCleanHtml);
+                if (cleanedHtml !== preCleanHtml) {
+                  updateRow(idx, {
+                    postContentOptimized: cleanedHtml,
+                    postContent: cleanedHtml,
                   });
-                  bodyClaims.push(...faqQuotes);
+                  latestRow = rowsRef.current[idx] ?? latestRow;
                 }
-                const auditedHtml = await applyProductFactCheckResearchAndHtmlAudit({
-                  html: preFactHtml,
-                  site,
-                  siteUrl: site.siteUrl,
-                  keyword: latestRow.focusKeyword?.trim() || "",
-                  articleTitle: forceAllTitleCase(latestRow.aiTitle?.trim() || latestRow.title || ""),
-                  savedClaims: bodyClaims,
-                  apiKey: openRouterApiKeyForAudit || undefined,
-                  signal,
-                  onProgress: (message) => {
-                    if (!isOptimizeAllRunCurrent(runId)) return;
-                    const stepNum = /html|review|audit/i.test(message ?? "") ? 5 : 4;
-                    setStepTelemetry(
-                      url,
-                      pos,
-                      stepNum,
-                      AUTO_SEO_STEPS_PER_POST,
-                      message?.trim() || AUTO_SEO_STEP_FACT_CHECKER,
-                    );
-                  },
-                });
-                if (!isOptimizeAllRunCurrent(runId)) return;
-                updateRow(idx, {
-                  postContentOptimized: auditedHtml,
-                  postContent: auditedHtml,
-                });
-                latestRow = rowsRef.current[idx] ?? latestRow;
-                logger.success(`[Auto SEO] Fact-check + AISEO & HTML audit complete: ${url}`);
               }
             }
 
             if (!isOptimizeAllRunCurrent(runId)) return;
 
             if (uploadAfterRowWrite) {
-              setStepTelemetry(url, pos, 5, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_REVIEW_HTML);
+              setStepTelemetry(url, pos, 2, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_UPLOAD);
+              updateRow(idx, { status: "uploading" });
               latestRow = rowsRef.current[idx] ?? latestRow;
               const finalHtml =
                 latestRow.postContentOptimized?.trim() || latestRow.postContent?.trim() || "";
-
-              setStepTelemetry(url, pos, 6, AUTO_SEO_STEPS_PER_POST, AUTO_SEO_STEP_UPLOAD);
-              updateRow(idx, { status: "uploading" });
-              latestRow = rowsRef.current[idx] ?? latestRow;
               try {
                 logger.publish(
                   `[Auto SEO] [${pos + 1}/${scopedIndices.length}] Publishing to WordPress: ${url}`,
@@ -849,36 +750,9 @@ export function useOverviewTabAutoSeoOptimizeAll({
                     `[Auto SEO] [${pos + 1}/${scopedIndices.length}] Published to WordPress (postId: ${uploadRes.postId ?? "ok"}): ${url}`,
                   );
                   const curRow = rowsRef.current[idx];
-                  const livePostId = uploadRes.postId ?? curRow?.postId;
                   const resolvedTitle = forceAllTitleCase(
                     (curRow?.aiTitle || curRow?.title || "").trim(),
                   );
-                  if (!isPages && livePostId && site.username?.trim() && site.appPassword?.trim()) {
-                    const binding = curRow ? overviewBindingForRow(curRow, bindings) : undefined;
-                    const subtype = binding?.subtype || curRow?.postType || "post";
-                    const endpoint = restCollectionEndpointForSubtype(subtype);
-                    const validInternalLinks = rowsRef.current
-                      .filter((r) => r.url?.trim() && r.url.trim() !== url)
-                      .map((r) => ({ url: r.url.trim(), title: (r.title || "").trim() || undefined }));
-                    await auditAndRepairLiveWordPressPost({
-                      siteUrl: site.siteUrl,
-                      username: site.username,
-                      appPassword: site.appPassword,
-                      postId: livePostId,
-                      title: resolvedTitle || " ",
-                      excerpt: (curRow?.aiMeta || curRow?.metaDescription || "").trim() || undefined,
-                      status: "publish",
-                      postType: subtype,
-                      postTypeEndpoint: endpoint,
-                      apiKey: openRouterApiKeyForAudit || undefined,
-                      siteId: site.id ?? null,
-                      validInternalLinks,
-                      onProgress: (msg) => {
-                        if (!isOptimizeAllRunCurrent(runId)) return;
-                        setStepTelemetry(url, pos, 6, AUTO_SEO_STEPS_PER_POST, msg);
-                      },
-                    });
-                  }
                   if (curRow) {
                     updateRow(idx, {
                       title: resolvedTitle || curRow.title,
@@ -892,17 +766,21 @@ export function useOverviewTabAutoSeoOptimizeAll({
                     });
                   }
                 } else if (uploadRes && uploadRes.error) {
-                  logger.warn("[Auto SEO] WP auto-publish warning for", url, uploadRes.error);
+                  throw new Error(uploadRes.error);
                 }
               } catch (err) {
-                logger.warn("[Auto SEO] WP auto-publish error for", url, err);
+                const uploadMsg =
+                  err instanceof Error ? err.message : `WordPress upload failed for ${url}`;
+                markUrlFailed(url, uploadMsg);
+                return;
               }
             }
 
           } catch (postErr) {
             const msg = postErr instanceof Error ? postErr.message : String(postErr);
             if (haltIfUnauthorized(msg)) return;
-            logger.warn("[Auto SEO] Article chain error for", url, postErr);
+            markUrlFailed(url, msg);
+            return;
           }
 
           if (!isOptimizeAllRunCurrent(runId)) return;
@@ -920,8 +798,6 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 [url]: "completed" as const,
               };
               const wasChrome = !cur?.currentUrl || cur.currentUrl === url;
-              // Stay on Published for this post. The next post takes chrome only when it
-              // reports its own forward step via setStepTelemetry. Never rewind to Optimize.
               return {
                 ...prev,
                 [batchKey]: {
@@ -935,18 +811,18 @@ export function useOverviewTabAutoSeoOptimizeAll({
                         currentIndex: pos,
                         currentProgress: 100,
                         currentStep: publishedStep,
-                  currentStepProgress: harnessStepProgress(cur?.currentStepProgress, {
-                    step: `6/${AUTO_SEO_STEPS_PER_POST}`,
-                    progress: 100,
-                    message: publishedStep,
-                    harnessPlannedSectionCount: AUTO_SEO_STEPS_PER_POST,
-                  }),
-                }
-              : {}),
-            },
-          };
-        });
-        updateRow(idx, { status: "idle" });
+                        currentStepProgress: harnessStepProgress(cur?.currentStepProgress, {
+                          step: `2/${AUTO_SEO_STEPS_PER_POST}`,
+                          progress: 100,
+                          message: publishedStep,
+                          harnessPlannedSectionCount: AUTO_SEO_STEPS_PER_POST,
+                        }),
+                      }
+                    : {}),
+                },
+              };
+            });
+            updateRow(idx, { status: "idle" });
             taskPatch?.({
               step: publishedStep,
               progress: publishedPct,
@@ -994,14 +870,12 @@ export function useOverviewTabAutoSeoOptimizeAll({
     site,
     opt,
     sitemapSource,
-    handleDataForSeoResearch,
     handleAiTitleRow,
     handleAiMetaRow,
     handleAiFaqRowAll,
     updateRow,
     uploadAfterRowWrite,
     getInventoryMatchForUrl,
-    bindings,
     taskManager,
   ]);
 

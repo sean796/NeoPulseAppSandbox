@@ -25,6 +25,7 @@ type FaqHandler = (
     silentToast?: boolean;
     skipFaqLoading?: boolean;
     skipUploadAfterRowWrite?: boolean;
+    skipBatchProgressMutation?: boolean;
     onMicroStep?: () => void;
   },
 ) => Promise<unknown>;

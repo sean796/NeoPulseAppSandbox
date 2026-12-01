@@ -155,6 +155,7 @@ export function useOverviewTabFaqHandlers({
         onMicroStep?: () => void;
         seedQuestionCount?: number;
         skipUploadAfterRowWrite?: boolean;
+        skipBatchProgressMutation?: boolean;
       },
     ) => {
       if (!site) {
@@ -170,7 +171,7 @@ export function useOverviewTabFaqHandlers({
       const harnessSetters = makeHarnessSetters(batchKey);
       if (!harnessSetters) return;
 
-      const useHarness = !options?.onMicroStep;
+      const useHarness = !options?.onMicroStep && !options?.skipBatchProgressMutation;
 
       if (useHarness) {
         initOverviewFaqHarnessBatchState({
@@ -199,6 +200,7 @@ export function useOverviewTabFaqHandlers({
           updateRow,
           uploadAfterRowWrite: options?.skipUploadAfterRowWrite ? undefined : uploadAfterRowWrite,
           skipLoadingState: options?.skipFaqLoading ?? true,
+          skipBatchProgressMutation: options?.skipBatchProgressMutation === true,
         });
 
         finalizeAiseoCacheWriteForUpload(cacheWrite, rowsRef);

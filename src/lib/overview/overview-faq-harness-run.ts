@@ -202,6 +202,8 @@ export type RunFaqPairsForRowParams = {
   sectionIndexOffset?: number;
   totalHarnessSections?: number;
   skipLoadingState?: boolean;
+  /** When true, do not mutate shared bulkOptimizationState progress/step (Auto SEO owns that chrome). */
+  skipBatchProgressMutation?: boolean;
 };
 
 export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promise<boolean> {
@@ -220,6 +222,7 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
     sectionIndexOffset = 0,
     totalHarnessSections: totalHarnessSectionsIn,
     skipLoadingState = true,
+    skipBatchProgressMutation = false,
   } = params;
 
   const url = row.url.trim();
@@ -304,19 +307,21 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
   }
   updateRow(rowIndex, { faq: serializeFaqEntriesPlain(merged), status: "ai-faq" });
 
-  merged.forEach((entry, pairIndex) => {
-    const sectionIndex = sectionIndexOffset + pairIndex;
-    emitFaqHarnessPayload(
-      url,
-      makeFaqPairHarnessStartPayload(rowIndex, pairIndex, totalSections, sectionIndex),
-      harnessSetters,
-    );
-    emitFaqHarnessPayload(
-      url,
-      makeFaqPairHarnessDonePayload(rowIndex, pairIndex, totalSections, sectionIndex, entry),
-      harnessSetters,
-    );
-  });
+  if (!skipBatchProgressMutation) {
+    merged.forEach((entry, pairIndex) => {
+      const sectionIndex = sectionIndexOffset + pairIndex;
+      emitFaqHarnessPayload(
+        url,
+        makeFaqPairHarnessStartPayload(rowIndex, pairIndex, totalSections, sectionIndex),
+        harnessSetters,
+      );
+      emitFaqHarnessPayload(
+        url,
+        makeFaqPairHarnessDonePayload(rowIndex, pairIndex, totalSections, sectionIndex, entry),
+        harnessSetters,
+      );
+    });
+  }
 
   let appended: ReturnType<typeof appendFaqSectionToPostHtml> = null;
   try {
@@ -355,6 +360,7 @@ export async function runFaqPairsForRow(params: RunFaqPairsForRowParams): Promis
     postHtml: appended.html,
     faqSectionHtml: appended.faqSectionHtml,
     leaveOptimizing: !uploadAfterRowWrite,
+    skipBatchProgressMutation,
   });
 
   const appendedHtml = appended.html.trim();
