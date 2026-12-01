@@ -11,6 +11,7 @@ class Neo_Pulse_App_Gmail_Import_Client {
 
 	const GMAIL_LIST_URL      = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
 	const GMAIL_MESSAGE_URL   = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/';
+	const GMAIL_THREAD_URL    = 'https://gmail.googleapis.com/gmail/v1/users/me/threads/';
 	const DRIVE_EXPORT_URL    = 'https://www.googleapis.com/drive/v3/files/';
 	const GEMINI_NOTES_SENDER = 'gemini-notes@google.com';
 	const OWNER_EMAIL         = 'sean@neodigital.ca';
@@ -64,11 +65,16 @@ class Neo_Pulse_App_Gmail_Import_Client {
 				'body'       => array( 'ok' => false, 'error' => $list->get_error_message() ),
 			);
 		}
-		$messages = isset( $list['messages'] ) && is_array( $list['messages'] ) ? $list['messages'] : array();
-		$items    = array();
+		$messages     = isset( $list['messages'] ) && is_array( $list['messages'] ) ? $list['messages'] : array();
+		$items        = array();
+		$seen_threads = array();
 		foreach ( $messages as $row ) {
-			$id = isset( $row['id'] ) ? trim( (string) $row['id'] ) : '';
+			$id        = isset( $row['id'] ) ? trim( (string) $row['id'] ) : '';
+			$thread_id = isset( $row['threadId'] ) ? trim( (string) $row['threadId'] ) : '';
 			if ( $id === '' ) {
+				continue;
+			}
+			if ( $thread_id !== '' && isset( $seen_threads[ $thread_id ] ) ) {
 				continue;
 			}
 			$meta = ( $include_bodies || $scope === 'meetings' )
@@ -96,6 +102,9 @@ class Neo_Pulse_App_Gmail_Import_Client {
 				if ( self::is_automated_inbox_noise( $from_lower, (string) $meta['subject'] ) ) {
 					continue;
 				}
+			}
+			if ( $thread_id !== '' ) {
+				$seen_threads[ $thread_id ] = true;
 			}
 			$items[] = $meta;
 		}
@@ -137,14 +146,23 @@ class Neo_Pulse_App_Gmail_Import_Client {
 				'body'       => array( 'ok' => false, 'error' => $full->get_error_message() ),
 			);
 		}
-		$headers = self::headers_map( isset( $full['payload']['headers'] ) && is_array( $full['payload']['headers'] ) ? $full['payload']['headers'] : array() );
-		$subject = isset( $headers['subject'] ) ? (string) $headers['subject'] : '';
-		$from    = isset( $headers['from'] ) ? (string) $headers['from'] : '';
-		$date    = isset( $headers['date'] ) ? (string) $headers['date'] : '';
+		$headers   = self::headers_map( isset( $full['payload']['headers'] ) && is_array( $full['payload']['headers'] ) ? $full['payload']['headers'] : array() );
+		$subject   = isset( $headers['subject'] ) ? (string) $headers['subject'] : '';
+		$from      = isset( $headers['from'] ) ? (string) $headers['from'] : '';
+		$date      = isset( $headers['date'] ) ? (string) $headers['date'] : '';
+		$thread_id = isset( $full['threadId'] ) ? trim( (string) $full['threadId'] ) : '';
 		$payload   = isset( $full['payload'] ) && is_array( $full['payload'] ) ? $full['payload'] : array();
 		$body_text = self::extract_body_text( $payload );
 		$html_body = self::collect_parts( $payload, 'text/html' );
 		$snippet   = isset( $full['snippet'] ) ? (string) $full['snippet'] : '';
+
+		// Include full thread messages for non-Gemini emails so replies have full context.
+		if ( $thread_id !== '' && stripos( $from, self::GEMINI_NOTES_SENDER ) === false ) {
+			$thread_body = self::fetch_thread_combined_body( $thread_id, (string) $access );
+			if ( $thread_body !== '' ) {
+				$body_text = $thread_body;
+			}
+		}
 		$doc_ids   = self::extract_google_doc_ids( $body_text . "\n" . $html_body . "\n" . $snippet );
 		$transcripts = array();
 		foreach ( $doc_ids as $doc_id ) {
@@ -302,22 +320,55 @@ class Neo_Pulse_App_Gmail_Import_Client {
 		return $out;
 	}
 
+	private static function fetch_thread_combined_body( string $thread_id, string $access_token ): string {
+		$url  = self::GMAIL_THREAD_URL . rawurlencode( $thread_id ) . '?format=full';
+		$data = self::google_get( $url, $access_token );
+		if ( is_wp_error( $data ) || empty( $data['messages'] ) || ! is_array( $data['messages'] ) ) {
+			return '';
+		}
+		$parts = array();
+		foreach ( $data['messages'] as $msg ) {
+			if ( ! is_array( $msg ) ) {
+				continue;
+			}
+			$payload = isset( $msg['payload'] ) && is_array( $msg['payload'] ) ? $msg['payload'] : array();
+			$headers = self::headers_map( isset( $payload['headers'] ) && is_array( $payload['headers'] ) ? $payload['headers'] : array() );
+			$text    = self::extract_body_text( $payload );
+			if ( $text === '' ) {
+				$text = isset( $msg['snippet'] ) ? trim( (string) $msg['snippet'] ) : '';
+			}
+			if ( $text === '' ) {
+				continue;
+			}
+			$parts[] = implode(
+				"\n",
+				array(
+					'From: ' . (string) ( $headers['from'] ?? '' ),
+					'Date: ' . (string) ( $headers['date'] ?? '' ),
+					$text,
+				)
+			);
+		}
+		return trim( implode( "\n\n---\n\n", $parts ) );
+	}
+
 	/**
 	 * @param array<string,mixed> $payload
 	 */
 	private static function extract_body_text( array $payload ): string {
 		$plain = self::collect_parts( $payload, 'text/plain' );
-		if ( $plain !== '' ) {
+		$html  = self::collect_parts( $payload, 'text/html' );
+		if ( $html === '' ) {
 			return $plain;
 		}
-		$html = self::collect_parts( $payload, 'text/html' );
-		if ( $html === '' ) {
-			return '';
+		$stripped = wp_strip_all_tags( html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		$stripped = preg_replace( "/[ \t]+/", ' ', (string) $stripped );
+		$stripped = preg_replace( "/\n{3,}/", "\n\n", (string) $stripped );
+		$stripped = trim( (string) $stripped );
+		if ( $plain !== '' && ( strlen( $plain ) >= 80 || strlen( $stripped ) <= strlen( $plain ) + 40 ) ) {
+			return $plain;
 		}
-		$text = wp_strip_all_tags( html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-		$text = preg_replace( "/[ \t]+/", ' ', $text );
-		$text = preg_replace( "/\n{3,}/", "\n\n", (string) $text );
-		return trim( (string) $text );
+		return $stripped !== '' ? $stripped : $plain;
 	}
 
 	/**
