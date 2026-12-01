@@ -70,12 +70,27 @@ export function useTasksShellTaskHandlers({
   const addTaskInView = useCallback(
     (task: TeamTask) => {
       if (navMode === "my") {
-        setMyTasks((prev) => [...prev, task]);
+        setMyTasks((prev) => {
+          const idx = prev.findIndex((t) => t.id === task.id);
+          if (idx >= 0) {
+            const next = prev.slice();
+            next[idx] = task;
+            return next;
+          }
+          return [task, ...prev];
+        });
         return;
       }
       if (activeProjectId == null) return;
       const currentTasks = projectBundles[activeProjectId]?.tasks ?? [];
-      updateProjectBundle(activeProjectId, { tasks: [...currentTasks, task] });
+      const idx = currentTasks.findIndex((t) => t.id === task.id);
+      if (idx >= 0) {
+        const next = currentTasks.slice();
+        next[idx] = task;
+        updateProjectBundle(activeProjectId, { tasks: next });
+        return;
+      }
+      updateProjectBundle(activeProjectId, { tasks: [task, ...currentTasks] });
     },
     [activeProjectId, navMode, projectBundles, setMyTasks, updateProjectBundle],
   );

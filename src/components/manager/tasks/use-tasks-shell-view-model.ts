@@ -203,8 +203,12 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     let list = filterTasks(tasks, filterMode);
     list = filterTasksByQuery(list, searchQuery);
     list = sortTasks(list, sortMode);
+    if (selectedTaskId != null && !list.some((t) => t.id === selectedTaskId)) {
+      const selected = tasks.find((t) => t.id === selectedTaskId);
+      if (selected) list = [selected, ...list];
+    }
     return list;
-  }, [tasks, filterMode, searchQuery, sortMode]);
+  }, [tasks, filterMode, searchQuery, sortMode, selectedTaskId]);
 
   const clearChecked = useCallback(() => {
     setCheckedTaskIds(new Set());
@@ -222,16 +226,10 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const toggleSelectAllVisible = useCallback(() => {
     setCheckedTaskIds((prev) => {
       const visibleIds = displayTasks.map((t) => t.id);
-      if (visibleIds.length === 0) return prev;
+      if (visibleIds.length === 0) return new Set();
       const allSelected = visibleIds.every((id) => prev.has(id));
-      if (allSelected) {
-        const next = new Set(prev);
-        for (const id of visibleIds) next.delete(id);
-        return next;
-      }
-      const next = new Set(prev);
-      for (const id of visibleIds) next.add(id);
-      return next;
+      if (allSelected) return new Set();
+      return new Set(visibleIds);
     });
   }, [displayTasks]);
 
@@ -239,10 +237,32 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setCheckedTaskIds(new Set());
   }, [navMode, activeProjectId, filterMode, searchQuery, sortMode]);
 
+  useEffect(() => {
+    const visible = new Set(displayTasks.map((t) => t.id));
+    setCheckedTaskIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<number>();
+      for (const id of prev) {
+        if (visible.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [displayTasks]);
+
+  const checkedVisibleCount = useMemo(() => {
+    let count = 0;
+    for (const task of displayTasks) {
+      if (checkedTaskIds.has(task.id)) count += 1;
+    }
+    return count;
+  }, [checkedTaskIds, displayTasks]);
+
   const allVisibleChecked =
-    displayTasks.length > 0 && displayTasks.every((t) => checkedTaskIds.has(t.id));
+    displayTasks.length > 0 && checkedVisibleCount === displayTasks.length;
   const someVisibleChecked =
-    !allVisibleChecked && displayTasks.some((t) => checkedTaskIds.has(t.id));
+    checkedVisibleCount > 0 && checkedVisibleCount < displayTasks.length;
 
   return {
     activeTeam,
@@ -279,6 +299,7 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     selectedTaskId,
     setSelectedTaskId,
     checkedTaskIds,
+    checkedVisibleCount,
     setCheckedTaskIds,
     clearChecked,
     toggleCheckedTask,

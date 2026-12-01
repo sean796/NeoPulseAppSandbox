@@ -1,29 +1,15 @@
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { WorkspacePill } from "@/components/shared/WorkspacePill";
-import { BULK_TOOLBAR_GROUP_DIVIDER } from "@/components/keyword-research/bulk/bulk-workspace-header-styles";
-import type { TasksFilterMode, TasksSortMode, TasksViewMode } from "@/lib/tasks-types";
-import { Button, Field, SelectField } from "@/ui";
+import { FolderPlus } from "lucide-react";
+import type { TasksViewMode } from "@/lib/tasks-types";
+import { cn } from "@/lib/utils";
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 
 export type TasksContextHeaderProps = {
-  contextTitle: string;
   viewMode: TasksViewMode;
-  completedToday: number;
   onViewModeChange: (mode: TasksViewMode) => void;
-  searchQuery: string;
-  filterMode: TasksFilterMode;
-  sortMode: TasksSortMode;
-  addTaskDisabled: boolean;
-  hideAddTask?: boolean;
-  onSearchChange: (q: string) => void;
-  onFilterChange: (mode: TasksFilterMode) => void;
-  onSortChange: (mode: TasksSortMode) => void;
-  onAddTask: () => void;
   onAddSection?: () => void;
   showAddSection: boolean;
-  checkedCount?: number;
-  bulkDeleting?: boolean;
-  onBulkDelete?: () => void;
+  rightActions?: React.ReactNode;
 };
 
 const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
@@ -35,130 +21,60 @@ const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
 ];
 
 export function TasksContextHeader({
-  contextTitle,
   viewMode,
-  completedToday,
   onViewModeChange,
-  searchQuery,
-  filterMode,
-  sortMode,
-  addTaskDisabled,
-  hideAddTask = false,
-  onSearchChange,
-  onFilterChange,
-  onSortChange,
-  onAddTask,
   onAddSection,
   showAddSection,
-  checkedCount = 0,
-  bulkDeleting = false,
-  onBulkDelete,
+  rightActions,
 }: TasksContextHeaderProps): React.ReactElement {
-  const isSummary = viewMode === "summary";
-  const showBulkDeleteSlot = viewMode === "list" && Boolean(onBulkDelete);
-
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 bg-black px-3">
-      {!isSummary ? (
-        <>
-          {contextTitle ? (
-            <h2 className="shrink-0 text-base font-semibold text-white">{contextTitle}</h2>
-          ) : null}
-          {contextTitle ? (
-            <>
-              {completedToday > 0 ? (
-                <span className="hidden shrink-0 text-base text-muted-foreground sm:inline">
-                  {completedToday === 1 ? "1 done today" : `${completedToday} done today`}
-                </span>
-              ) : null}
-              <span className={BULK_TOOLBAR_GROUP_DIVIDER} aria-hidden />
-            </>
-          ) : completedToday > 0 ? (
-            <>
-              <span className="hidden shrink-0 text-base text-muted-foreground sm:inline">
-                {completedToday === 1 ? "1 done today" : `${completedToday} done today`}
-              </span>
-              <span className={BULK_TOOLBAR_GROUP_DIVIDER} aria-hidden />
-            </>
-          ) : null}
-          <Field
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search tasks"
-          />
-          <SelectField
-            placeholder="Task filter"
-            value={filterMode}
-            onValueChange={(v) => onFilterChange(v as TasksFilterMode)}
-            options={[
-              { value: "incomplete", label: "Incomplete tasks" },
-              { value: "all", label: "All tasks" },
-              { value: "completed", label: "Completed" },
-            ]}
-          />
-          <SelectField
-            placeholder="Sort tasks"
-            value={sortMode}
-            onValueChange={(v) => onSortChange(v as TasksSortMode)}
-            options={[
-              { value: "dueDate", label: "Sort: Due date" },
-              { value: "created", label: "Sort: Created" },
-              { value: "title", label: "Sort: Title" },
-            ]}
-          />
-          {showAddSection && onAddSection ? (
-            <>
-              <span className={BULK_TOOLBAR_GROUP_DIVIDER} aria-hidden />
-              <Button variant="run" type="button" onClick={onAddSection}>
-                Add section
-              </Button>
-            </>
-          ) : null}
-        </>
-      ) : (
-        <h2 className="shrink-0 text-base font-semibold text-white">Weekly Summary</h2>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-1">
-        {VIEW_MODES.map((v) => (
-          <WorkspacePill
-            key={v.id}
-            label={v.label}
-            active={viewMode === v.id}
-            square
-            className="min-w-[3.25rem] px-2"
-            onClick={() => onViewModeChange(v.id)}
-          />
-        ))}
+    <header
+      className="relative z-30 flex h-11 w-full shrink-0 items-center justify-between border-b border-white/10 bg-black px-3 font-sans text-white"
+      aria-label="Tasks studio header"
+    >
+      <nav className="flex min-w-0 items-center gap-1" aria-label="Tasks views">
+        {VIEW_MODES.map((v) => {
+          const active = viewMode === v.id;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => onViewModeChange(v.id)}
+              aria-pressed={active}
+              className={cn(
+                "inline-flex h-11 items-center border-b-2 px-2 text-base transition-colors",
+                active
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-white",
+              )}
+            >
+              {v.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="flex shrink-0 items-center gap-1">
+        {rightActions ?? (
+          showAddSection && onAddSection ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="tool"
+                  icon={FolderPlus}
+                  type="button"
+                  onClick={onAddSection}
+                  aria-label="Add section"
+                />
+              </TooltipTrigger>
+              <TooltipContent>Add section</TooltipContent>
+            </Tooltip>
+          ) : (
+            <div className="h-8 w-8 shrink-0" aria-hidden />
+          )
+        )}
       </div>
-      {showBulkDeleteSlot ? (
-        <div className="flex min-w-[7.5rem] shrink-0 justify-end">
-          <Button
-            variant="danger"
-            type="button"
-            disabled={checkedCount === 0 || bulkDeleting}
-            onClick={onBulkDelete}
-            aria-label={
-              checkedCount > 0
-                ? `Delete ${checkedCount} selected tasks`
-                : "Delete selected tasks"
-            }
-          >
-            <Trash2 className="mr-1.5 h-4 w-4" />
-            {bulkDeleting ? "Deleting…" : checkedCount > 0 ? `Delete ${checkedCount}` : "Delete"}
-          </Button>
-        </div>
-      ) : null}
-      {!isSummary && !hideAddTask ? (
-        <Button
-          variant="run"
-          type="button"
-          disabled={addTaskDisabled}
-          onClick={onAddTask}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          Add task
-        </Button>
-      ) : null}
-    </div>
+    </header>
   );
 }

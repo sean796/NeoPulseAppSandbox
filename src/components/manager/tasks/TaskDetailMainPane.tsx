@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  TaskFormFieldGrid,
   TaskFormInfield,
   TaskFormInfieldSelect,
   TaskFormPanel,
@@ -90,7 +89,7 @@ export function TaskDetailMainPane({
 
   if (!task) {
     return (
-      <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-zinc-950 px-6">
+      <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-black px-6">
         <p className="text-base text-muted-foreground">{emptyMessage}</p>
       </div>
     );
@@ -119,40 +118,32 @@ export function TaskDetailMainPane({
     : REGULAR_TABS;
 
   const detailsPanel = (
-    <TaskFormPanel title="Task details">
-      <TaskFormFieldGrid>
-        <TaskFormInfield label="Keyword">
-          <Field
-            placeholder="Task keyword"
-            value={localKeyword}
-            onChange={(e) => setLocalKeyword(e.target.value)}
-            onBlur={flushFields}
-            aria-label="Task keyword"
-            disabled={saving}
-          />
-        </TaskFormInfield>
-        <TaskFormInfield label="Title">
-          <Field
-            placeholder="Task title"
-            value={localTitle}
-            onChange={(e) => setLocalTitle(e.target.value)}
-            onBlur={flushFields}
-            aria-label="Task title"
-            disabled={saving}
-          />
-        </TaskFormInfield>
-      </TaskFormFieldGrid>
-      <TaskFormInfield label="Description">
-        <TextareaField
-          placeholder="Task description"
-          value={localDescription}
-          onChange={(e) => setLocalDescription(e.target.value)}
-          onBlur={flushFields}
-          aria-label="Task description"
-          rows={4}
-          disabled={saving}
-        />
-      </TaskFormInfield>
+    <div className="flex flex-col gap-2">
+      <Field
+        placeholder="Task title"
+        value={localTitle}
+        onChange={(e) => setLocalTitle(e.target.value)}
+        onBlur={flushFields}
+        aria-label="Task title"
+        disabled={saving}
+      />
+      <Field
+        placeholder="Keyword"
+        value={localKeyword}
+        onChange={(e) => setLocalKeyword(e.target.value)}
+        onBlur={flushFields}
+        aria-label="Keyword"
+        disabled={saving}
+      />
+      <TextareaField
+        placeholder="Task description"
+        value={localDescription}
+        onChange={(e) => setLocalDescription(e.target.value)}
+        onBlur={flushFields}
+        aria-label="Task description"
+        rows={4}
+        disabled={saving}
+      />
       <TaskFormInfieldSelect
         label="Status"
         value={task.status}
@@ -163,7 +154,7 @@ export function TaskDetailMainPane({
       {!isAutomationContext ? (
         <TaskSubtaskList subtasks={subtasks} onToggle={onToggleSubtask} onAdd={onAddSubtask} />
       ) : null}
-    </TaskFormPanel>
+    </div>
   );
 
   const triggerPanel = (
@@ -245,7 +236,7 @@ export function TaskDetailMainPane({
   );
 
   const schedulePanel = (
-    <TaskFormPanel title="Schedule">
+    <div className="flex flex-col gap-2">
       <TaskFormInfieldSelect
         label="Recurrence"
         value={task.recurrenceRule ?? "none"}
@@ -256,28 +247,25 @@ export function TaskDetailMainPane({
           label: TASK_RECURRENCE_LABELS[rule],
         }))}
       />
-      <TaskFormFieldGrid>
-        <TaskFormInfield label="Due date">
-          <Field
-            placeholder="Due date"
-            type="date"
-            value={task.dueDate ? task.dueDate.slice(0, 10) : ""}
-            onChange={(e) => onUpdate({ dueDate: e.target.value })}
-            disabled={saving}
-          />
-        </TaskFormInfield>
-        <TaskFormInfield label="Due time">
-          <Field
-            placeholder="Due time"
-            type="time"
-            value={task.dueTime ?? ""}
-            onChange={(e) => onUpdate({ dueTime: e.target.value })}
-            disabled={saving}
-            aria-label="Due time"
-          />
-        </TaskFormInfield>
-      </TaskFormFieldGrid>
-    </TaskFormPanel>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Field
+          placeholder="Due date"
+          type="date"
+          value={task.dueDate ? task.dueDate.slice(0, 10) : ""}
+          onChange={(e) => onUpdate({ dueDate: e.target.value })}
+          disabled={saving}
+          aria-label="Due date"
+        />
+        <Field
+          placeholder="Due time"
+          type="time"
+          value={task.dueTime ?? ""}
+          onChange={(e) => onUpdate({ dueTime: e.target.value })}
+          disabled={saving}
+          aria-label="Due time"
+        />
+      </div>
+    </div>
   );
 
   const peoplePanel = (
@@ -339,8 +327,8 @@ export function TaskDetailMainPane({
   })();
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-0 bg-black px-3">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/10 bg-black px-3">
         <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-white">
           {task.title}
           {task.projectTitle ? (
@@ -355,16 +343,20 @@ export function TaskDetailMainPane({
       </div>
 
       {pulseAssigned && executeWithAgentDisabledReason ? (
-        <p className="shrink-0 px-3 text-base text-primary">{executeWithAgentDisabledReason}</p>
+        <p className="shrink-0 border-b border-white/10 px-3 py-2 text-base text-primary">
+          {executeWithAgentDisabledReason}
+        </p>
       ) : null}
 
-      <div className="shrink-0 px-3 pt-2">
+      <div className="shrink-0 px-3">
         <TaskDetailTabBar tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">{tabPanel}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
+        <div className="mx-auto w-full max-w-3xl">{tabPanel}</div>
+      </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-0 bg-black px-3 py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black px-3 py-3">
         <Button variant="danger" type="button" disabled={saving} onClick={onDelete}>
           Delete
         </Button>

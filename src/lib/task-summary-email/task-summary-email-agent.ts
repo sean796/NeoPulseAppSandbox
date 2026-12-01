@@ -14,7 +14,7 @@ import { buildBaselineTaskSummaryDraft } from "@/lib/task-summary-email/task-sum
 
 const HighlightToneSchema = z.enum(["improving", "declining", "mixed", "unclear"]);
 
-const TaskSummaryEmailModelSchema = z.object({
+export const TaskSummaryEmailModelSchema = z.object({
   subject: z.string().min(1),
   reportHeading: z.string().min(1),
   executiveHeadline: z.string().min(1),
@@ -40,6 +40,81 @@ const TaskSummaryEmailModelSchema = z.object({
 });
 
 export type TaskSummaryEmailAgentOutput = z.infer<typeof TaskSummaryEmailModelSchema>;
+
+/** OpenRouter structured-output schema. Array fields must stay arrays (never a single string). */
+export const TASK_SUMMARY_EMAIL_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "subject",
+    "reportHeading",
+    "executiveHeadline",
+    "executiveSummary",
+    "rollupLine",
+    "lookingAtNext",
+    "waitingOnYou",
+    "siteCards",
+    "acrossAllAccounts",
+    "footerText",
+  ],
+  properties: {
+    subject: { type: "string", minLength: 1 },
+    reportHeading: { type: "string", minLength: 1 },
+    executiveHeadline: { type: "string", minLength: 1 },
+    executiveSummary: { type: "string", minLength: 1 },
+    rollupLine: { type: "string" },
+    lookingAtNext: { type: "array", items: { type: "string" } },
+    waitingOnYou: { type: "array", items: { type: "string" } },
+    siteCards: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "siteId",
+          "siteName",
+          "tone",
+          "statusLabel",
+          "subtitle",
+          "metricLines",
+          "callout",
+          "inHand",
+          "doneThisWeek",
+        ],
+        properties: {
+          siteId: { type: "string" },
+          siteName: { type: "string", minLength: 1 },
+          tone: { type: "string", enum: ["improving", "declining", "mixed", "unclear"] },
+          statusLabel: { type: "string", minLength: 1 },
+          subtitle: { type: "string" },
+          metricLines: { type: "array", items: { type: "string" } },
+          callout: { type: "string" },
+          inHand: { type: "array", items: { type: "string" } },
+          doneThisWeek: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+    acrossAllAccounts: { type: "array", items: { type: "string" } },
+    footerText: { type: "string" },
+  },
+} as const;
+
+export const TASK_SUMMARY_EMAIL_RESPONSE_FORMAT = {
+  type: "json_schema" as const,
+  json_schema: {
+    name: "neo_digital_weekly_task_summary",
+    strict: true,
+    schema: TASK_SUMMARY_EMAIL_JSON_SCHEMA,
+  },
+};
+
+function formatSummarySchemaError(err: z.ZodError): string {
+  const parts = err.issues.slice(0, 4).map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.join(".") : "root";
+    return `${path}: ${issue.message}`;
+  });
+  return `Summary JSON shape invalid (${parts.join("; ")}).`;
+}
 
 const TaskSummaryEmailAgentInputSchema = z.object({
   packetJson: z.string().min(2),
@@ -138,28 +213,38 @@ export const taskSummaryEmailAgent = createPulseAgent({
   domain: "reporting",
   reason:
     "Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft.",
-  temperature: 0.3,
-  responseFormat: { type: "json_object" },
+  temperature: 0.45,
+  responseFormat: TASK_SUMMARY_EMAIL_RESPONSE_FORMAT,
   inputSchema: TaskSummaryEmailAgentInputSchema,
   outputSchema: TaskSummaryEmailModelSchema,
   buildSystemPrompt: () =>
     [
-      "ROLE: You write Neo Digital Weekly executive email drafts for agency operators.",
-      "Return JSON only with keys: subject, reportHeading, executiveHeadline, executiveSummary, rollupLine, lookingAtNext, waitingOnYou, siteCards, acrossAllAccounts, footerText.",
+      "ROLE: You write the Neo Digital Weekly update email like a real account manager speaking plainly to a partner or team lead.",
+      "Return one JSON object only with keys: subject, reportHeading, executiveHeadline, executiveSummary, rollupLine, lookingAtNext, waitingOnYou, siteCards, acrossAllAccounts, footerText.",
+      "ARRAY CONTRACT (mandatory): lookingAtNext, waitingOnYou, acrossAllAccounts, and every siteCards[].metricLines, siteCards[].inHand, and siteCards[].doneThisWeek MUST be JSON arrays of strings. Use [] when empty. Never return a single string for those keys. siteCards MUST be a JSON array of objects.",
       "siteCards items use: siteId, siteName, tone, statusLabel, subtitle, metricLines, callout, inHand, doneThisWeek.",
       "tone must be one of: improving, declining, mixed, unclear (green/red/amber/gray).",
-      "GROUNDING: Only state metrics or facts present in the task records. Leave metricLines empty when tasks have no numbers. Do not invent spend, leads, rankings, or traffic.",
-      "Preserve provided site display names exactly (for example Blind Spot, Custom Shades of London). Never rename brands from domains.",
+      "WRITING STYLE (CRITICAL): Write natural, plain-English sentences that sound like a human colleague giving a crisp weekly update, never a raw ticket dump.",
+      "Synthesize each task's title, description, and stepSummary into clear natural prose. Expand shorthand like 'BM' to the full client name (for example 'Blind Magic'). Never copy raw task titles verbatim when they read like shorthand or internal run names (such as 'Auto SEO (59)' or 'Optimized Blog Posts For BM'); rewrite them naturally (for example 'Reworked and optimized Blind Magic's blog posts using the new Pulse optimization flow.').",
+      "Match this exact voice:",
+      "- executiveHeadline: One direct, human takeaway sentence about what moved this week.",
+      "- executiveSummary: 2 to 3 natural sentences explaining the real work completed and what is next across these accounts. Avoid robotic tallies like 'Completed 2 and holding 1 across 1 site.'",
+      "- lookingAtNext: JSON array of short, action-oriented plain-English sentences (for example [\"Review budgets for accounts running under pace.\", \"Check back on Blind Magic once the updated blogs index.\"]).",
+      "- waitingOnYou: JSON array only for items that genuinely need the recipient to act; format each as 'Client Name: clear action sentence.' (or 'All accounts: ...'). Return [] if no blockers exist in the tasks.",
+      "- siteCards: Give each site a clear plain-English subtitle (short summary of the week's focus or metric shift), natural prose string arrays in doneThisWeek and inHand, and a helpful one-line callout only if there is a real takeaway.",
+      "- acrossAllAccounts: JSON array formatted as 'Topic or Client: plain sentence.' when cross-account work exists; otherwise [].",
+      "GROUNDING: Only state metrics, numbers, or facts present in the task records. Leave metricLines as [] when tasks have no numbers. Do not invent spend, leads, rankings, or traffic.",
+      "Preserve provided site display names exactly (for example Blind Spot, Custom Shades of London, Blind Magic). Never rename brands from domains.",
       "Separate completed work into doneThisWeek and active work into inHand / lookingAtNext.",
-      "waitingOnYou is only for blockers that clearly need the recipient; otherwise return [].",
-      "No markdown. No em dashes. Keep copy concise and operator-ready.",
+      "No markdown syntax (no ** or #). No em dashes. Keep every sentence short, direct, and easy to skim.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
       `Date range: ${input.dateRangeLabel}`,
       "Task packet JSON:",
       input.packetJson,
-      "Write the weekly summary JSON now.",
+      "Rewrite these tasks into a natural, human Neo Digital Weekly email JSON draft now.",
+      "Must-follow: lookingAtNext, waitingOnYou, acrossAllAccounts, metricLines, inHand, and doneThisWeek are arrays of strings only (never a lone string). siteCards is an array of objects.",
     ].join("\n"),
 });
 
@@ -178,17 +263,23 @@ export async function generateTaskSummaryEmailDraft(args: {
     throw new Error("OpenRouter API key required to auto-generate the summary.");
   }
 
-  const model = await taskSummaryEmailAgent.run(
-    {
-      packetJson: JSON.stringify(packetForPrompt(args.packet)),
-      dateRangeLabel: args.packet.dateRangeLabel,
-    },
-    {
-      apiKey: key,
-      temperature: 0.3,
-      signal: args.signal,
-    },
-  );
-
-  return applyAgentDraftToBaseline(baseline, model);
+  try {
+    const model = await taskSummaryEmailAgent.run(
+      {
+        packetJson: JSON.stringify(packetForPrompt(args.packet)),
+        dateRangeLabel: args.packet.dateRangeLabel,
+      },
+      {
+        apiKey: key,
+        temperature: 0.45,
+        signal: args.signal,
+      },
+    );
+    return applyAgentDraftToBaseline(baseline, model);
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      throw new Error(formatSummarySchemaError(err));
+    }
+    throw err;
+  }
 }

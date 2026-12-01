@@ -6,6 +6,7 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-builder";
 import {
   buildBaselineTaskSummaryDraft,
+  buildTaskSummaryPacketFromSelection,
   buildTaskSummarySourcePacket,
   mergeSummarySourceTasks,
 } from "@/lib/task-summary-email/task-summary-email-sources";
@@ -13,6 +14,7 @@ import {
   emptyTaskSummaryDraft,
   makeListItem,
   type TaskSummaryEmailDraft,
+  type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
 import type { TeamTask } from "@/lib/tasks-types";
 import type { WorkspaceTask } from "@/lib/task-manager/types";
@@ -64,6 +66,21 @@ function sampleDraft(): TaskSummaryEmailDraft {
   draft.lookingAtNext = [makeListItem("Finish Blind Spot FAQ rewrite", "n1")];
   draft.waitingOnYou = [makeListItem("Approve Custom Shades of London draft", "w1")];
   draft.acrossAllAccounts = [makeListItem("Shared reporting template update", "a1")];
+  draft.changelogEntries = [
+    {
+      id: "cl-1",
+      date: "2026-04-28",
+      title: "Pulse Tasks Gallery ships",
+      summary: "One-click logging for standard Neo Pulse workflows.",
+      highlights: ["Tasks Gallery modal", "Summary email writer"],
+      sections: [
+        {
+          heading: "Manager",
+          items: ["Append Neo Digital Changelog to weekly Summary emails."],
+        },
+      ],
+    },
+  ];
   draft.siteCards = [
     {
       id: "card-1",
@@ -92,6 +109,8 @@ describe("task summary email builder", () => {
     expect(html).toContain("In hand");
     expect(html).toContain("Done this week");
     expect(html).toContain("Waiting on you");
+    expect(html).toContain("Neo Digital Changelog");
+    expect(html).toContain("Pulse Tasks Gallery ships");
     expect(html).not.toContain("—");
   });
 
@@ -104,11 +123,13 @@ describe("task summary email builder", () => {
       "lookingAtNext",
       "waitingOnYou",
       "acrossAllAccounts",
+      "changelog",
       "footer",
     ];
     const html = buildTaskSummaryEmailHtml(draft);
     expect(html).not.toContain("Waiting on you");
     expect(html.indexOf("Blind Spot")).toBeLessThan(html.indexOf("Executive summary"));
+    expect(html.indexOf("Across all accounts")).toBeLessThan(html.indexOf("Neo Digital Changelog"));
   });
 
   it("builds matching plain text and subject parts", () => {
@@ -116,6 +137,7 @@ describe("task summary email builder", () => {
     expect(parts.subject).toBe("Neo Digital Weekly · test");
     expect(parts.text).toContain("EXECUTIVE SUMMARY");
     expect(parts.text).toContain("Blind Spot · Improving");
+    expect(parts.text).toContain("NEO DIGITAL CHANGELOG");
     expect(buildTaskSummaryEmailText(sampleDraft())).toContain("Done this week:");
   });
 });
@@ -179,5 +201,57 @@ describe("task summary email sources", () => {
     expect(draft.siteCards[0]?.siteName).toBe("Blind Spot");
     expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Publish Blind Spot post");
     expect(draft.rollupLine).toContain("1 completed");
+  });
+
+  it("builds a packet from checked tasks without requiring completedAt", () => {
+    const selected: TaskSummarySourceTask[] = [
+      {
+        id: "manager-1",
+        source: "manager",
+        title: "Optimized Blog Posts For BM",
+        description: "",
+        status: "done",
+        siteId: "site-blind-magic",
+        siteName: "Blind Magic",
+        completedAt: null,
+        dueDate: "2026-12-01",
+      },
+      {
+        id: "manager-2",
+        source: "manager",
+        title: "Next FAQ pass",
+        description: "",
+        status: "in_progress",
+        siteId: "site-blind-magic",
+        siteName: "Blind Magic",
+        completedAt: null,
+        dueDate: null,
+      },
+      {
+        id: "manager-3",
+        source: "manager",
+        title: "Cross account note",
+        description: "",
+        status: "todo",
+        siteId: "",
+        siteName: "Across accounts",
+        completedAt: null,
+        dueDate: null,
+      },
+    ];
+    const packet = buildTaskSummaryPacketFromSelection({
+      selectedTasks: selected,
+      rangeStartIso: "2026-11-25",
+      rangeEndIso: "2026-12-01",
+    });
+    expect(packet.completedInPeriod).toHaveLength(1);
+    expect(packet.completedInPeriod[0]?.title).toBe("Optimized Blog Posts For BM");
+    expect(packet.activeInHand).toHaveLength(2);
+    expect(packet.bySite).toHaveLength(1);
+    expect(packet.bySite[0]?.siteName).toBe("Blind Magic");
+    expect(packet.crossAccount.activeInHand).toHaveLength(1);
+    const draft = buildBaselineTaskSummaryDraft({ packet });
+    expect(draft.rollupLine).toBe("1 completed · 2 in hand");
+    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Optimized Blog Posts For BM");
   });
 });

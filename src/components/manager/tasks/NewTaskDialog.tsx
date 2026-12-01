@@ -7,7 +7,6 @@ import {
   TaskFormPanel,
 } from "@/components/manager/tasks/TaskFormLayout";
 import { TaskAssigneePicker } from "@/components/manager/tasks/TaskAssigneePicker";
-import { TaskTagPicker } from "@/components/manager/tasks/TaskTagPicker";
 import { TaskTriggerFields } from "@/components/manager/tasks/TaskTriggerFields";
 import { GscReportingExecutionFields } from "@/components/manager/tasks/GscReportingExecutionFields";
 import { AdsReportingExecutionFields } from "@/components/manager/tasks/AdsReportingExecutionFields";
@@ -16,7 +15,7 @@ import { PostCreatorExecutionFields } from "@/components/manager/tasks/PostCreat
 import { ensurePostCreatorPayload } from "@/lib/post-creator/post-creator-defaults";
 import { automationUsesTriggerUi, resolveEditorialPostCreatorTask, resolveEffectiveExecutionKind } from "@/lib/task-automation-ui";
 import { TASK_EXECUTION_KIND_OPTIONS } from "@/lib/task-execution-kind-options";
-import type { TaskProject, TaskTag, TeamTask, TaskStatus, TaskRecurrenceRule, TaskExecutionKind, TaskExecutionPayload, TaskScheduleMode } from "@/lib/tasks-types";
+import type { TaskProject, TeamTask, TaskStatus, TaskRecurrenceRule, TaskExecutionKind, TaskExecutionPayload, TaskScheduleMode } from "@/lib/tasks-types";
 import { TASK_RECURRENCE_LABELS, TASK_RECURRENCE_RULES, TASK_STATUS_LABELS, TASK_STATUSES } from "@/lib/tasks-types";
 import {
   defaultTaskTriggerConfig,
@@ -38,7 +37,7 @@ export type TaskFormPayload = {
   scheduleMode?: TaskScheduleMode;
   triggerConfig?: TaskTriggerConfig;
   assigneeIds?: number[];
-  tagIds?: string[];
+  wordpressSiteId?: string | null;
   executionKind?: TaskExecutionKind;
   executionPayload?: TaskExecutionPayload;
 };
@@ -51,9 +50,13 @@ export type NewTaskDialogProps = {
   automationContext?: boolean;
   editTask?: TeamTask | null;
   members: TeamMember[];
-  tags?: TaskTag[];
   sites?: WordPressSiteOption[];
-  onCreate: (payload: TaskFormPayload & { projectId: number }) => Promise<boolean>;
+  defaultSiteId?: string | null;
+  /** Current user id so new tasks start assigned and stay in My Tasks. */
+  defaultAssigneeId?: number | null;
+  /** Seed create form from Tasks gallery (ignored when editing). */
+  prefill?: Partial<TaskFormPayload> | null;
+  onCreate: (payload: TaskFormPayload) => Promise<boolean>;
   onUpdate?: (taskId: number, payload: TaskFormPayload) => Promise<boolean>;
 };
 
@@ -65,8 +68,10 @@ export function NewTaskDialog({
   automationContext = false,
   editTask = null,
   members,
-  tags = [],
   sites = [],
+  defaultSiteId = null,
+  defaultAssigneeId = null,
+  prefill = null,
   onCreate,
   onUpdate,
 }: NewTaskDialogProps): React.ReactElement {
@@ -80,10 +85,9 @@ export function NewTaskDialog({
   const [scheduleMode, setScheduleMode] = useState<TaskScheduleMode>("calendar");
   const [triggerConfig, setTriggerConfig] = useState<TaskTriggerConfig>(defaultTaskTriggerConfig());
   const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
-  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [wordpressSiteId, setWordpressSiteId] = useState("");
   const [executionKind, setExecutionKind] = useState<TaskExecutionKind>("content_optimizer");
   const [executionPayload, setExecutionPayload] = useState<TaskExecutionPayload>({ updateMode: "update" });
-  const [projectId, setProjectId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isEdit = editTask != null;
@@ -93,11 +97,11 @@ export function NewTaskDialog({
     if (isEdit && editTask) {
       return projects.find((p) => p.id === editTask.projectId) ?? null;
     }
-    if (projectId != null) {
-      return projects.find((p) => p.id === projectId) ?? null;
+    if (defaultProjectId != null) {
+      return projects.find((p) => p.id === defaultProjectId) ?? null;
     }
     return null;
-  }, [editTask, isEdit, projectId, projects]);
+  }, [defaultProjectId, editTask, isEdit, projects]);
 
   const uiExecutionKind = isEdit && editTask
     ? resolveEffectiveExecutionKind(editTask, activeProject)
@@ -110,9 +114,8 @@ export function NewTaskDialog({
     });
   const showCalendarFields = agentMode && !showTriggerFields;
 
-  const clientSiteId = isEdit ? editTask?.wordpressSiteId : activeProject?.wordpressSiteId;
-  const clientLabel = clientSiteId
-    ? sites.find((s) => s.id === clientSiteId)?.name ?? clientSiteId
+  const clientLabel = wordpressSiteId
+    ? sites.find((s) => s.id === wordpressSiteId)?.name ?? wordpressSiteId
     : "None";
 
   const reset = useCallback(() => {
@@ -125,13 +128,12 @@ export function NewTaskDialog({
     setRecurrenceRule("none");
     setScheduleMode(agentMode ? "trigger" : "calendar");
     setTriggerConfig(defaultTaskTriggerConfig());
-    setAssigneeIds([]);
-    setTagIds([]);
+    setAssigneeIds(defaultAssigneeId != null && defaultAssigneeId > 0 ? [defaultAssigneeId] : []);
+    setWordpressSiteId(defaultSiteId ?? "");
     setExecutionKind("content_optimizer");
     setExecutionPayload({ updateMode: "update" });
-    setProjectId(defaultProjectId ?? projects[0]?.id ?? null);
     setError(null);
-  }, [agentMode, defaultProjectId, projects]);
+  }, [agentMode, defaultAssigneeId, defaultSiteId]);
 
   useEffect(() => {
     if (!open) return;
@@ -148,7 +150,7 @@ export function NewTaskDialog({
       setScheduleMode(resolved?.scheduleMode ?? editTask.scheduleMode ?? "calendar");
       setTriggerConfig(editTask.triggerConfig ?? defaultTaskTriggerConfig());
       setAssigneeIds(editTask.assigneeIds ?? []);
-      setTagIds(editTask.tagIds ?? []);
+      setWordpressSiteId(editTask.wordpressSiteId ?? project?.wordpressSiteId ?? "");
       setExecutionKind(
         (resolved?.executionKind ??
           (editTask.executionKind?.trim() || "content_optimizer")) as TaskExecutionKind,
@@ -159,12 +161,20 @@ export function NewTaskDialog({
             ? ensurePostCreatorPayload(editTask.executionPayload)
             : (editTask.executionPayload ?? { updateMode: "update" })),
       );
-      setProjectId(editTask.projectId);
       setError(null);
-    } else {
-      reset();
+      return;
     }
-  }, [editTask, open, projects, reset]);
+    reset();
+    if (!prefill) return;
+    if (prefill.keyword != null) setKeyword(prefill.keyword);
+    if (prefill.title != null) setTitle(prefill.title);
+    if (prefill.description != null) setDescription(prefill.description);
+    if (prefill.status != null) setStatus(prefill.status);
+    if (prefill.dueDate != null) setDueDate(prefill.dueDate.slice(0, 10));
+    if (prefill.dueTime != null) setDueTime(prefill.dueTime);
+    if (prefill.assigneeIds != null) setAssigneeIds(prefill.assigneeIds);
+    if (prefill.wordpressSiteId != null) setWordpressSiteId(prefill.wordpressSiteId);
+  }, [editTask, open, prefill, projects, reset]);
 
   const handleSubmit = useCallback(async () => {
     const trimmedTitle = title.trim();
@@ -172,12 +182,13 @@ export function NewTaskDialog({
       setError("Title is required.");
       return;
     }
-    if (!isEdit && (projectId == null || projectId <= 0)) {
-      setError("Select a project.");
+    const siteId = wordpressSiteId.trim();
+    if (!isEdit && !agentMode && !siteId) {
+      setError("Select a client.");
       return;
     }
-    if (!isEdit && projects.length === 0) {
-      setError(agentMode ? "Create an automation first." : "Create a project first.");
+    if (!isEdit && agentMode && (defaultProjectId == null || defaultProjectId <= 0)) {
+      setError("Create an automation first.");
       return;
     }
     setSaving(true);
@@ -197,6 +208,7 @@ export function NewTaskDialog({
               : dueTime.trim()
             : undefined,
           triggerConfig: showTriggerFields ? triggerConfig : undefined,
+          wordpressSiteId: siteId || null,
           executionKind,
           executionPayload:
             executionKind === "post_creator"
@@ -213,15 +225,20 @@ export function NewTaskDialog({
           recurrenceRule,
           scheduleMode: "calendar",
           assigneeIds,
-          tagIds,
+          wordpressSiteId: siteId || null,
         };
     let ok = false;
-    if (isEdit && editTask && onUpdate) {
-      ok = await onUpdate(editTask.id, payload);
-      if (!ok) setError("Could not update task.");
-    } else if (projectId != null) {
-      ok = await onCreate({ ...payload, projectId });
-      if (!ok) setError("Could not create task.");
+    try {
+      if (isEdit && editTask && onUpdate) {
+        ok = await onUpdate(editTask.id, payload);
+        if (!ok) setError("Could not update task.");
+      } else {
+        ok = await onCreate(payload);
+        if (!ok) setError("Could not create task.");
+      }
+    } catch (err) {
+      ok = false;
+      setError(err instanceof Error ? err.message : "Could not create task.");
     }
     setSaving(false);
     if (!ok) return;
@@ -232,6 +249,7 @@ export function NewTaskDialog({
     agentMode,
     showTriggerFields,
     showCalendarFields,
+    defaultProjectId,
     description,
     dueDate,
     dueTime,
@@ -243,14 +261,12 @@ export function NewTaskDialog({
     onCreate,
     onOpenChange,
     onUpdate,
-    projectId,
-    projects.length,
     recurrenceRule,
     reset,
     status,
-    tagIds,
     title,
     triggerConfig,
+    wordpressSiteId,
   ]);
 
   const saveState = saving ? (isEdit ? "Saving" : "Creating") : isEdit ? "Save" : "Create";
@@ -279,22 +295,14 @@ export function NewTaskDialog({
       }
     >
       <TaskFormPanel title="Task">
-        {!isEdit && projects.length > 0 ? (
+        {sites.length > 0 ? (
           <TaskFormInfieldSelect
-            label="Project"
-            value={projectId != null ? String(projectId) : ""}
-            onChange={(v) => setProjectId(Number(v))}
+            label="Client"
+            value={wordpressSiteId}
+            onChange={setWordpressSiteId}
             disabled={saving}
-            options={projects.map((project) => ({
-              value: String(project.id),
-              label: project.title,
-            }))}
+            options={sites.map((site) => ({ value: site.id, label: site.name }))}
           />
-        ) : null}
-        {isEdit && activeProject ? (
-          <TaskFormInfield label="Project">
-            <span className="text-base text-foreground">{activeProject.title}</span>
-          </TaskFormInfield>
         ) : null}
         <TaskFormFieldGrid>
           <Field placeholder="Keyword" value={keyword} onChange={(e) => setKeyword(e.target.value)} disabled={saving} />
@@ -401,9 +409,11 @@ export function NewTaskDialog({
           <TaskFormInfield label="Assignee">
             <span className="text-base text-primary">NEO Pulse</span>
           </TaskFormInfield>
-          <TaskFormInfield label="Client">
-            <span className="text-base text-foreground">{clientLabel}</span>
-          </TaskFormInfield>
+          {sites.length === 0 ? (
+            <TaskFormInfield label="Client">
+              <span className="text-base text-foreground">{clientLabel}</span>
+            </TaskFormInfield>
+          ) : null}
           <TaskFormInfieldSelect
             label="Execution"
             value={uiExecutionKind}
@@ -433,7 +443,6 @@ export function NewTaskDialog({
       ) : (
         <TaskFormPanel title="People">
           <TaskAssigneePicker members={members} assigneeIds={assigneeIds} onChange={setAssigneeIds} humansOnly />
-          {tags.length > 0 ? <TaskTagPicker tags={tags} selectedTagIds={tagIds} onChange={setTagIds} /> : null}
         </TaskFormPanel>
       )}
       <p className="h-6 text-base text-ui-danger">{error}</p>

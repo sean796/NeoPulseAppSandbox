@@ -2,17 +2,28 @@ import React from "react";
 import { taskCanExecuteWithAgent, isClientAgnosticExecutionKind } from "@/lib/agent-runs-types";
 import { resolveTaskExecuteSiteId } from "@/lib/agent-runs-types";
 import { resolveEffectiveExecutionKind } from "@/lib/task-automation-ui";
-import { TasksNavSidebar } from "@/components/manager/tasks/TasksNavSidebar";
 import { TasksContextHeader } from "@/components/manager/tasks/TasksContextHeader";
-import { TasksListStudio } from "@/components/manager/tasks/TasksListStudio";
+import { TasksListDock } from "@/components/manager/tasks/TasksListDock";
+import { TaskDetailMainPane } from "@/components/manager/tasks/TaskDetailMainPane";
 import { TasksBoardView } from "@/components/manager/tasks/TasksBoardView";
 import { TasksCalendarView } from "@/components/manager/tasks/TasksCalendarView";
 import { TasksFilesView } from "@/components/manager/tasks/TasksFilesView";
 import { TaskSummaryEmailStudio } from "@/components/manager/tasks/summary/TaskSummaryEmailStudio";
 import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
 import { NewProjectDialog } from "@/components/manager/tasks/NewProjectDialog";
-import { NewTaskDialog } from "@/components/manager/tasks/NewTaskDialog";
+import {
+  NewTaskDialog,
+  type TaskFormPayload,
+} from "@/components/manager/tasks/NewTaskDialog";
+import {
+  TasksGalleryDialog,
+  type TasksGallerySubmitPayload,
+} from "@/components/manager/tasks/TasksGalleryDialog";
 import { AddSectionDialog } from "@/components/manager/tasks/AddSectionDialog";
+import {
+  CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS,
+  OVERVIEW_TAB_TYPO_CLASS,
+} from "@/components/overview/overview-tab/overview-tab-content-constants";
 import { taskHasPulseAssignee } from "@/lib/tasks-filter";
 import type { TaskStatus } from "@/lib/tasks-types";
 import type { TasksShellProps } from "@/components/manager/tasks/tasks-shell-types";
@@ -20,15 +31,20 @@ import { useTasksShellViewModel } from "@/components/manager/tasks/use-tasks-she
 import { useTasksShellTaskHandlers } from "@/components/manager/tasks/use-tasks-shell-task-handlers";
 import { useTasksShellProjectHandlers } from "@/components/manager/tasks/use-tasks-shell-project-handlers";
 import { useTasksShellDetailHandlers } from "@/components/manager/tasks/use-tasks-shell-detail-handlers";
+import { cn } from "@/lib/utils";
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
+  const [galleryDialogOpen, setGalleryDialogOpen] = React.useState(false);
+  const [taskPrefill, setTaskPrefill] = React.useState<Partial<TaskFormPayload> | null>(null);
+  const galleryRemainderRef = React.useRef<Partial<TaskFormPayload>[]>([]);
+  const reopenGalleryTaskRef = React.useRef(false);
+
   const {
     activeTeam,
     members,
     taskProjects,
     taskTags,
     taskTemplates,
-    completedToday,
     projectBundles,
     refreshTasksWorkspace,
     refreshProjectBundle,
@@ -101,7 +117,6 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     activeBundleIsAutomation,
     taskDialogAutomationContext,
     taskDialogProjects,
-    contextTitle,
     selectedTask,
     selectedTaskProject,
     selectedTaskAutomationContext,
@@ -156,11 +171,13 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     taskProjects,
     projectBundles,
     members,
+    siteOptions,
     activeBundleIsAutomation,
     setTaskProjects,
     setNavMode,
     setActiveProjectId,
     setSelectedTaskId,
+    setFilterMode,
     refreshTasksWorkspace,
     refreshProjectBundle,
     purgeProjectBundle,
@@ -299,103 +316,109 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         <TasksFilesView teamId={teamId} files={projectFiles} onSelectTask={setSelectedTaskId} />
       );
     }
-    return (
-      <TasksListStudio
-        dock={{
-          sections,
-          tasks: displayTasks,
-          filterMode,
-          selectedTaskId,
-          checkedTaskIds,
-          allVisibleChecked,
-          someVisibleChecked,
-          members,
-          siteOptions,
-          myTasksMode: navMode === "my",
-          automationMode: navMode === "my",
-          showExecuteAction: navMode === "my",
-          canExecuteTask,
-          automationProjectForTask,
-          teamId,
-          onSelectTask: setSelectedTaskId,
-          onToggleChecked: toggleCheckedTask,
-          onToggleSelectAll: toggleSelectAllVisible,
-          onStatusChange: (id, status) => void handleStatusChange(id, status),
-          onAddTask: (sectionId, title) => void handleInlineAddTask(sectionId, title),
-          onEditSection: (sectionId) => {
-            const section = sections.find((s) => s.id === sectionId) ?? null;
-            setEditingSection(section);
-            setSectionDialogOpen(true);
-          },
-          onDeleteSection: (sectionId) => void handleDeleteSection(sectionId),
-          onEditTask: (taskId) => {
-            const task = tasks.find((t) => t.id === taskId) ?? null;
-            setEditingTask(task);
-            setTaskDialogOpen(true);
-          },
-          onExecuteTask: () => handleAfterAutomationExecute(),
-        }}
-        detail={detailShared}
-      />
-    );
+    return <TaskDetailMainPane {...detailShared} />;
   })();
 
   const showDialogDetail = viewMode !== "list" && viewMode !== "summary";
 
+  const showTasksDock = viewMode !== "summary";
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden bg-black">
-      <TasksNavSidebar
-        navMode={navMode}
-        activeProjectId={activeProjectId}
-        regularProjects={regularProjects}
-        onSelectMyTasks={() => {
-          setNavMode("my");
-          setSelectedTaskId(null);
-          clearChecked();
+    <div
+      className={cn(
+        "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-black",
+        OVERVIEW_TAB_TYPO_CLASS,
+        CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS,
+      )}
+    >
+      <TasksContextHeader
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        onAddSection={() => {
+          setEditingSection(null);
+          setSectionDialogOpen(true);
         }}
-        onSelectProject={(id) => {
-          setNavMode("project");
-          setActiveProjectId(id);
-          setSelectedTaskId(null);
-          clearChecked();
-        }}
-        onNewProject={() => {
-          setEditingProject(null);
-          setProjectDialogOpen(true);
-        }}
-        onEditProject={(project) => {
-          setEditingProject(project);
-          setProjectDialogOpen(true);
-        }}
-        onDeleteProject={(projectId) => void handleDeleteProject(projectId)}
+        showAddSection={
+          navMode === "project" && viewMode === "list" && !sectionDialogOpen && !creatingSection
+        }
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <TasksContextHeader
-          contextTitle={contextTitle}
-          viewMode={viewMode}
-          completedToday={completedToday}
-          onViewModeChange={setViewMode}
-          searchQuery={searchQuery}
-          filterMode={filterMode}
-          sortMode={sortMode}
-          addTaskDisabled={regularProjects.length === 0}
-          onSearchChange={setSearchQuery}
-          onFilterChange={setFilterMode}
-          onSortChange={setSortMode}
-          onAddTask={() => {
-            setEditingTask(null);
-            setTaskDialogOpen(true);
-          }}
-          onAddSection={() => {
-            setEditingSection(null);
-            setSectionDialogOpen(true);
-          }}
-          showAddSection={navMode === "project" && viewMode === "list" && !sectionDialogOpen && !creatingSection}
-          checkedCount={checkedTaskIds.size}
-          bulkDeleting={bulkDeleting}
-          onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
-        />
-        <div className="min-h-0 flex-1 overflow-hidden">{mainView}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-black">
+        {showTasksDock ? (
+          <TasksListDock
+            sections={sections}
+            tasks={displayTasks}
+            filterMode={filterMode}
+            sortMode={sortMode}
+            searchQuery={searchQuery}
+            navMode={navMode}
+            activeProjectId={activeProjectId}
+            regularProjects={regularProjects}
+            selectedTaskId={selectedTaskId}
+            checkedTaskIds={checkedTaskIds}
+            allVisibleChecked={allVisibleChecked}
+            someVisibleChecked={someVisibleChecked}
+            siteOptions={siteOptions}
+            myTasksMode={navMode === "my"}
+            automationMode={navMode === "my"}
+            showExecuteAction={navMode === "my"}
+            canExecuteTask={canExecuteTask}
+            automationProjectForTask={automationProjectForTask}
+            teamId={teamId}
+            bulkDeleting={bulkDeleting}
+            onSelectMyTasks={() => {
+              setNavMode("my");
+              setSelectedTaskId(null);
+              clearChecked();
+            }}
+            onSelectProject={(id) => {
+              setNavMode("project");
+              setActiveProjectId(id);
+              setSelectedTaskId(null);
+              clearChecked();
+            }}
+            onNewProject={() => {
+              setEditingProject(null);
+              setProjectDialogOpen(true);
+            }}
+            onEditProject={(project) => {
+              setEditingProject(project);
+              setProjectDialogOpen(true);
+            }}
+            onDeleteProject={(projectId) => void handleDeleteProject(projectId)}
+            onSearchChange={setSearchQuery}
+            onFilterChange={setFilterMode}
+            onSortChange={setSortMode}
+            onAddSection={() => {
+              setEditingSection(null);
+              setSectionDialogOpen(true);
+            }}
+            onAddTaskClick={() => {
+              setEditingTask(null);
+              setTaskPrefill(null);
+              galleryRemainderRef.current = [];
+              setTaskDialogOpen(true);
+            }}
+            onOpenGalleryClick={() => setGalleryDialogOpen(true)}
+            onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
+            onSelectTask={setSelectedTaskId}
+            onToggleChecked={toggleCheckedTask}
+            onToggleSelectAll={toggleSelectAllVisible}
+            onAddTask={(sectionId, title) => void handleInlineAddTask(sectionId, title)}
+            onEditSection={(sectionId) => {
+              const section = sections.find((s) => s.id === sectionId) ?? null;
+              setEditingSection(section);
+              setSectionDialogOpen(true);
+            }}
+            onDeleteSection={(sectionId) => void handleDeleteSection(sectionId)}
+            onEditTask={(taskId) => {
+              const task = tasks.find((t) => t.id === taskId) ?? null;
+              setEditingTask(task);
+              setTaskDialogOpen(true);
+            }}
+            onExecuteTask={() => handleAfterAutomationExecute()}
+          />
+        ) : null}
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden bg-black">{mainView}</div>
       </div>
       {showDialogDetail ? (
         <TaskDetailPane
@@ -431,17 +454,64 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         open={taskDialogOpen}
         onOpenChange={(open) => {
           setTaskDialogOpen(open);
-          if (!open) setEditingTask(null);
+          if (!open) {
+            setEditingTask(null);
+            if (!reopenGalleryTaskRef.current) {
+              setTaskPrefill(null);
+              galleryRemainderRef.current = [];
+            }
+          }
         }}
         projects={taskDialogProjects}
         defaultProjectId={inProjectBundle ? activeProjectId : null}
         automationContext={taskDialogAutomationContext}
         editTask={editingTask}
         members={members}
-        tags={taskTags}
         sites={siteOptions}
-        onCreate={handleCreateTask}
+        defaultSiteId={activeWordPressSiteId}
+        defaultAssigneeId={userId > 0 ? userId : null}
+        prefill={taskPrefill}
+        onCreate={async (payload) => {
+          const ok = await handleCreateTask(payload);
+          if (!ok) return false;
+          const next = galleryRemainderRef.current.shift();
+          if (next) {
+            reopenGalleryTaskRef.current = true;
+            setTaskPrefill(next);
+            window.setTimeout(() => {
+              setTaskDialogOpen(true);
+              reopenGalleryTaskRef.current = false;
+            }, 0);
+          } else {
+            setTaskPrefill(null);
+          }
+          return true;
+        }}
         onUpdate={handleUpdateTask}
+      />
+      <TasksGalleryDialog
+        open={galleryDialogOpen}
+        onOpenChange={setGalleryDialogOpen}
+        sites={siteOptions}
+        defaultSiteId={activeWordPressSiteId}
+        onSubmit={async (payload: TasksGallerySubmitPayload) => {
+          const drafts: Partial<TaskFormPayload>[] = payload.items.map((item) => ({
+            keyword: item.keyword,
+            title: item.title,
+            description: item.description,
+            status: payload.status,
+            dueDate: payload.dueDate || undefined,
+            wordpressSiteId: payload.siteId,
+          }));
+          const [first, ...rest] = drafts;
+          if (!first) return false;
+          galleryRemainderRef.current = rest;
+          setEditingTask(null);
+          setTaskPrefill(first);
+          setGalleryDialogOpen(false);
+          setTaskDialogOpen(true);
+          return true;
+        }}
       />
       <AddSectionDialog
         open={sectionDialogOpen}

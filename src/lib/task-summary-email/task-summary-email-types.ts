@@ -10,6 +10,7 @@ export type TaskSummarySectionId =
   | "waitingOnYou"
   | "siteCards"
   | "acrossAllAccounts"
+  | "changelog"
   | "footer";
 
 export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
@@ -18,8 +19,23 @@ export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
   "waitingOnYou",
   "siteCards",
   "acrossAllAccounts",
+  "changelog",
   "footer",
 ];
+
+export type TaskSummaryChangelogSection = {
+  heading: string;
+  items: string[];
+};
+
+export type TaskSummaryChangelogEntry = {
+  id: string;
+  date: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+  sections: TaskSummaryChangelogSection[];
+};
 
 export const TASK_SUMMARY_HIGHLIGHT_TONES: {
   id: TaskSummaryHighlightTone;
@@ -74,6 +90,7 @@ export type TaskSummaryEmailDraft = {
   waitingOnYou: TaskSummaryListItem[];
   siteCards: TaskSummarySiteCard[];
   acrossAllAccounts: TaskSummaryListItem[];
+  changelogEntries: TaskSummaryChangelogEntry[];
   footerText: string;
   sectionOrder: TaskSummarySectionId[];
   sectionEnabled: Record<TaskSummarySectionId, boolean>;
@@ -133,6 +150,7 @@ export function emptyTaskSummaryDraft(
     waitingOnYou: [],
     siteCards: [],
     acrossAllAccounts: [],
+    changelogEntries: [],
     footerText: "Sent from Neo Pulse · Manager → Tasks",
     sectionOrder: [...TASK_SUMMARY_SECTION_ORDER],
     sectionEnabled: {
@@ -141,6 +159,7 @@ export function emptyTaskSummaryDraft(
       waitingOnYou: true,
       siteCards: true,
       acrossAllAccounts: true,
+      changelog: true,
       footer: true,
     },
     delivery: {
@@ -149,6 +168,36 @@ export function emptyTaskSummaryDraft(
       bcc: delivery?.bcc ?? "",
       replyTo: delivery?.replyTo ?? "",
     },
+  };
+}
+
+/** Keep saved drafts compatible when the changelog section is added. */
+export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSummaryEmailDraft {
+  const sectionEnabled: Record<TaskSummarySectionId, boolean> = {
+    executive: draft.sectionEnabled?.executive !== false,
+    lookingAtNext: draft.sectionEnabled?.lookingAtNext !== false,
+    waitingOnYou: draft.sectionEnabled?.waitingOnYou !== false,
+    siteCards: draft.sectionEnabled?.siteCards !== false,
+    acrossAllAccounts: draft.sectionEnabled?.acrossAllAccounts !== false,
+    changelog: draft.sectionEnabled?.changelog !== false,
+    footer: draft.sectionEnabled?.footer !== false,
+  };
+  let sectionOrder =
+    Array.isArray(draft.sectionOrder) && draft.sectionOrder.length > 0
+      ? draft.sectionOrder.filter((id): id is TaskSummarySectionId =>
+          TASK_SUMMARY_SECTION_ORDER.includes(id),
+        )
+      : [...TASK_SUMMARY_SECTION_ORDER];
+  if (!sectionOrder.includes("changelog")) {
+    const footerIdx = sectionOrder.indexOf("footer");
+    if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "changelog", ...sectionOrder.slice(footerIdx)];
+    else sectionOrder = [...sectionOrder, "changelog"];
+  }
+  return {
+    ...draft,
+    changelogEntries: Array.isArray(draft.changelogEntries) ? draft.changelogEntries : [],
+    sectionOrder,
+    sectionEnabled,
   };
 }
 

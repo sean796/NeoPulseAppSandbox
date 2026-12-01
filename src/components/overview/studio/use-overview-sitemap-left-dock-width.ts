@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 
 const LEFT_DOCK_WIDTH_KEY = "neo-pulse:overview-sitemap-left-dock-width:v1";
+export const TASKS_LEFT_DOCK_WIDTH_KEY = "neo-pulse:tasks-studio-left-dock-width:v1";
 export const LEFT_DOCK_DEFAULT_WIDTH = 320;
 const LEFT_DOCK_MIN_WIDTH = 240;
 const LEFT_DOCK_MAX_WIDTH = 680;
@@ -14,10 +15,10 @@ function clampLeftDockWidth(width: number): number {
   return Math.round(Math.min(maxByViewport, Math.max(LEFT_DOCK_MIN_WIDTH, width)));
 }
 
-function readLeftDockWidth(): number {
+function readLeftDockWidth(storageKey: string): number {
   if (typeof window === "undefined") return LEFT_DOCK_DEFAULT_WIDTH;
   try {
-    const raw = window.localStorage.getItem(LEFT_DOCK_WIDTH_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return LEFT_DOCK_DEFAULT_WIDTH;
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return LEFT_DOCK_DEFAULT_WIDTH;
@@ -27,8 +28,8 @@ function readLeftDockWidth(): number {
   }
 }
 
-export function useOverviewSitemapLeftDockWidth() {
-  const [dockWidth, setDockWidth] = useState<number>(() => readLeftDockWidth());
+export function useOverviewSitemapLeftDockWidth(storageKey: string = LEFT_DOCK_WIDTH_KEY) {
+  const [dockWidth, setDockWidth] = useState<number>(() => readLeftDockWidth(storageKey));
   const [isResizing, setIsResizing] = useState(false);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
@@ -52,13 +53,13 @@ export function useOverviewSitemapLeftDockWidth() {
     const clamped = clampLeftDockWidth(nextWidth);
     setDockWidth(clamped);
     try {
-      window.localStorage.setItem(LEFT_DOCK_WIDTH_KEY, String(clamped));
+      window.localStorage.setItem(storageKey, String(clamped));
     } catch {
       // Ignore storage errors
     }
     setIsResizing(false);
     dragRef.current = null;
-  }, []);
+  }, [storageKey]);
 
   const onResizePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {

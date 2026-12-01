@@ -61,6 +61,14 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			$team_id,
 			is_array( $body['assigneeIds'] ?? null ) ? array_map( 'intval', $body['assigneeIds'] ) : array()
 		);
+		// My Tasks only lists tasks assigned to the current user. Default the creator
+		// so newly created tasks remain visible after refresh.
+		if ( count( $assignee_ids ) === 0 && $user_id > 0 ) {
+			$assignee_ids = self::filter_team_assignee_ids( $team_id, array( $user_id ) );
+			if ( count( $assignee_ids ) === 0 ) {
+				$assignee_ids = array( $user_id );
+			}
+		}
 
 		$tag_ids = array();
 		if ( ! empty( $body['tagIds'] ) && is_array( $body['tagIds'] ) ) {

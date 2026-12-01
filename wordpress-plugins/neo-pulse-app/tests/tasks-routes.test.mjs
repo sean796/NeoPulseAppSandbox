@@ -49,6 +49,7 @@ describe("tasks routes", () => {
     expect(store).toContain("list_my_tasks");
     expect(store).toContain("parent_task_id");
     expect(store).toContain("section_id");
+    expect(store).toContain("Default the creator");
   });
 
   it("defines v2 API routes", () => {

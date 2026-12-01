@@ -192,8 +192,22 @@ export function buildTaskSummarySourcePacket(args: {
     return task.status === "running";
   });
 
+  return packetFromBuckets({
+    rangeStartIso: args.rangeStartIso,
+    rangeEndIso: args.rangeEndIso,
+    completedInPeriod,
+    activeInHand,
+  });
+}
+
+function packetFromBuckets(args: {
+  rangeStartIso: string;
+  rangeEndIso: string;
+  completedInPeriod: TaskSummarySourceTask[];
+  activeInHand: TaskSummarySourceTask[];
+}): TaskSummarySourcePacket {
   const siteKeys = new Map<string, { siteId: string; siteName: string }>();
-  for (const task of [...completedInPeriod, ...activeInHand]) {
+  for (const task of [...args.completedInPeriod, ...args.activeInHand]) {
     const key = task.siteId || "__none__";
     if (!siteKeys.has(key)) {
       siteKeys.set(key, { siteId: task.siteId, siteName: task.siteName });
@@ -205,8 +219,8 @@ export function buildTaskSummarySourcePacket(args: {
     .map(([key, meta]) => ({
       siteId: meta.siteId,
       siteName: meta.siteName,
-      completedInPeriod: completedInPeriod.filter((t) => (t.siteId || "__none__") === key),
-      activeInHand: activeInHand.filter((t) => (t.siteId || "__none__") === key),
+      completedInPeriod: args.completedInPeriod.filter((t) => (t.siteId || "__none__") === key),
+      activeInHand: args.activeInHand.filter((t) => (t.siteId || "__none__") === key),
     }))
     .sort((a, b) => a.siteName.localeCompare(b.siteName));
 
@@ -214,14 +228,33 @@ export function buildTaskSummarySourcePacket(args: {
     rangeStartIso: args.rangeStartIso,
     rangeEndIso: args.rangeEndIso,
     dateRangeLabel: formatRangeLabel(args.rangeStartIso, args.rangeEndIso),
-    completedInPeriod,
-    activeInHand,
+    completedInPeriod: args.completedInPeriod,
+    activeInHand: args.activeInHand,
     bySite,
     crossAccount: {
-      completedInPeriod: completedInPeriod.filter((t) => !t.siteId),
-      activeInHand: activeInHand.filter((t) => !t.siteId),
+      completedInPeriod: args.completedInPeriod.filter((t) => !t.siteId),
+      activeInHand: args.activeInHand.filter((t) => !t.siteId),
     },
   };
+}
+
+/**
+ * Build a summary packet from explicitly checked tasks.
+ * Done tasks always count as completed (even without completedAt).
+ */
+export function buildTaskSummaryPacketFromSelection(args: {
+  selectedTasks: TaskSummarySourceTask[];
+  rangeStartIso: string;
+  rangeEndIso: string;
+}): TaskSummarySourcePacket {
+  const completedInPeriod = args.selectedTasks.filter((task) => task.status === "done");
+  const activeInHand = args.selectedTasks.filter((task) => task.status !== "done");
+  return packetFromBuckets({
+    rangeStartIso: args.rangeStartIso,
+    rangeEndIso: args.rangeEndIso,
+    completedInPeriod,
+    activeInHand,
+  });
 }
 
 function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSummarySiteCard {

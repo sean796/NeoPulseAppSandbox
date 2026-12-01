@@ -4,6 +4,7 @@
 
 import {
   toneMeta,
+  type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
   type TaskSummaryListItem,
   type TaskSummarySectionId,
@@ -34,15 +35,37 @@ function enabledItems(items: TaskSummaryListItem[]): TaskSummaryListItem[] {
   return items.filter((item) => item.enabled && item.text.trim().length > 0);
 }
 
-function bulletListHtml(items: TaskSummaryListItem[]): string {
+function formatLeadInHtml(raw: string): string {
+  const text = raw.trim();
+  const colonIdx = text.indexOf(":");
+  if (colonIdx > 0 && colonIdx <= 48 && colonIdx < text.length - 1) {
+    const lead = text.slice(0, colonIdx + 1);
+    const rest = text.slice(colonIdx + 1);
+    return `<strong style="color:${TASK_SUMMARY_TEXT};font-weight:700;">${escapeHtml(lead)}</strong>${escapeHtml(rest)}`;
+  }
+  return escapeHtml(text);
+}
+
+function bulletListHtml(items: TaskSummaryListItem[], boldLeadIn = false): string {
   const rows = enabledItems(items);
   if (rows.length === 0) return "";
-  return `<ul style="margin:0;padding:0 0 0 18px;color:${TASK_SUMMARY_TEXT};font-size:15px;line-height:1.5;">${rows
+  return `<ul style="margin:0;padding:0 0 0 18px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${rows
     .map(
       (item) =>
-        `<li style="margin:0 0 6px 0;">${escapeHtml(item.text.trim())}</li>`,
+        `<li style="margin:0 0 8px 0;">${boldLeadIn ? formatLeadInHtml(item.text) : escapeHtml(item.text.trim())}</li>`,
     )
     .join("")}</ul>`;
+}
+
+function numberedListHtml(items: TaskSummaryListItem[]): string {
+  const rows = enabledItems(items);
+  if (rows.length === 0) return "";
+  return `<ol style="margin:0;padding:0 0 0 20px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${rows
+    .map(
+      (item) =>
+        `<li style="margin:0 0 8px 0;">${escapeHtml(item.text.trim())}</li>`,
+    )
+    .join("")}</ol>`;
 }
 
 function bulletListText(items: TaskSummaryListItem[], indent = "  "): string {
@@ -55,13 +78,13 @@ function cardShell(inner: string, borderColor?: string): string {
   const border = borderColor
     ? `border-left:4px solid ${borderColor};`
     : "border-left:4px solid transparent;";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px 0;background:${TASK_SUMMARY_CARD_BG};${border}">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px 0;background:${TASK_SUMMARY_CARD_BG};border-radius:6px;${border}">
   <tr><td style="padding:18px 20px;">${inner}</td></tr>
 </table>`;
 }
 
-function sectionHeading(label: string): string {
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${TASK_SUMMARY_MUTED};margin:0 0 10px 0;">${escapeHtml(label)}</div>`;
+function sectionHeading(label: string, color = TASK_SUMMARY_MUTED): string {
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${color};margin:0 0 10px 0;">${escapeHtml(label)}</div>`;
 }
 
 function renderExecutive(draft: TaskSummaryEmailDraft): string {
@@ -80,10 +103,16 @@ ${rollup ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;co
 function renderListSection(
   label: string,
   items: TaskSummaryListItem[],
+  opts?: { borderColor?: string; headingColor?: string; numbered?: boolean; boldLeadIn?: boolean },
 ): string {
-  const list = bulletListHtml(items);
+  const list = opts?.numbered
+    ? numberedListHtml(items)
+    : bulletListHtml(items, opts?.boldLeadIn ?? false);
   if (!list) return "";
-  return cardShell(`${sectionHeading(label)}${list}`);
+  return cardShell(
+    `${sectionHeading(label, opts?.headingColor)}${list}`,
+    opts?.borderColor,
+  );
 }
 
 function renderSiteCard(card: TaskSummarySiteCard): string {
@@ -118,16 +147,16 @@ function renderSiteCard(card: TaskSummarySiteCard): string {
   return cardShell(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
   <tr>
-    <td style="padding:0 0 8px 0;">
-      <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background:${tone.dot};margin-right:8px;vertical-align:middle;"></span>
+    <td style="padding:0 0 6px 0;">
+      <span style="display:inline-block;width:12px;height:12px;border-radius:999px;background:${tone.dot};margin-right:8px;vertical-align:middle;"></span>
       <span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:${TASK_SUMMARY_TEXT};vertical-align:middle;">${escapeHtml(card.siteName)}</span>
-      <span style="display:inline-block;margin-left:10px;padding:2px 8px;background:${tone.badge};color:#fff;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;vertical-align:middle;">${escapeHtml(status)}</span>
+      <span style="display:inline-block;margin-left:10px;color:${tone.dot};font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;vertical-align:middle;">${escapeHtml(status)}</span>
     </td>
   </tr>
 </table>
 ${subtitle ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_MUTED};margin:0 0 10px 0;">${escapeHtml(subtitle)}</div>` : ""}
 ${metrics}
-${callout ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_TEXT};background:#0a0a0a;padding:10px 12px;margin:10px 0 0 0;">${escapeHtml(callout)}</div>` : ""}
+${callout ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_TEXT};background:#0a0a0a;padding:10px 12px;margin:10px 0 0 0;border-radius:4px;">${escapeHtml(callout)}</div>` : ""}
 ${
   columns.length > 0
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0 0;"><tr>${columns.join("")}</tr></table>`
@@ -143,6 +172,52 @@ function renderFooter(draft: TaskSummaryEmailDraft): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:${TASK_SUMMARY_MUTED};text-align:center;padding:8px 0 0 0;">${escapeHtml(text)}</div>`;
 }
 
+function renderChangelogEntry(entry: TaskSummaryChangelogEntry): string {
+  const title = entry.title.trim();
+  if (!title) return "";
+  const summary = entry.summary.trim();
+  const highlights = entry.highlights
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => `<li style="margin:0 0 8px 0;">${escapeHtml(item)}</li>`)
+    .join("");
+  const sections = entry.sections
+    .map((section) => {
+      const items = section.items
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => `<li style="margin:0 0 8px 0;">${escapeHtml(item)}</li>`)
+        .join("");
+      if (!section.heading.trim() || !items) return "";
+      return `<div style="margin:14px 0 0 0;">
+  <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 8px 0;">${escapeHtml(section.heading.trim())}</div>
+  <ul style="margin:0;padding:0 0 0 18px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${items}</ul>
+</div>`;
+    })
+    .filter(Boolean)
+    .join("");
+  return cardShell(
+    `${sectionHeading("Neo Digital Changelog", TASK_SUMMARY_ACCENT)}
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 6px 0;line-height:1.3;">${escapeHtml(title)}</div>
+${entry.date ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${TASK_SUMMARY_MUTED};margin:0 0 10px 0;">${escapeHtml(entry.date)}</div>` : ""}
+${summary ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;margin:0 0 10px 0;">${escapeHtml(summary)}</div>` : ""}
+${
+  highlights
+    ? `<div style="margin:0 0 0 0;">
+  <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 8px 0;">Highlights</div>
+  <ul style="margin:0;padding:0 0 0 18px;color:${TASK_SUMMARY_TEXT};font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;">${highlights}</ul>
+</div>`
+    : ""
+}
+${sections}`,
+    TASK_SUMMARY_ACCENT,
+  );
+}
+
+function renderChangelog(draft: TaskSummaryEmailDraft): string {
+  return (draft.changelogEntries ?? []).map(renderChangelogEntry).filter(Boolean).join("\n");
+}
+
 function orderedEnabledSections(draft: TaskSummaryEmailDraft): TaskSummarySectionId[] {
   const order: TaskSummarySectionId[] =
     draft.sectionOrder?.length > 0
@@ -153,6 +228,7 @@ function orderedEnabledSections(draft: TaskSummaryEmailDraft): TaskSummarySectio
           "waitingOnYou",
           "siteCards",
           "acrossAllAccounts",
+          "changelog",
           "footer",
         ];
   return order.filter((id) => draft.sectionEnabled?.[id] !== false);
@@ -163,10 +239,22 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
   for (const section of orderedEnabledSections(draft)) {
     if (section === "executive") parts.push(renderExecutive(draft));
     if (section === "lookingAtNext") {
-      parts.push(renderListSection("What we're looking at next", draft.lookingAtNext));
+      parts.push(
+        renderListSection("What we're looking at next", draft.lookingAtNext, {
+          borderColor: "#22d3ee",
+          headingColor: "#22d3ee",
+          numbered: true,
+        }),
+      );
     }
     if (section === "waitingOnYou") {
-      parts.push(renderListSection("Waiting on you", draft.waitingOnYou));
+      parts.push(
+        renderListSection("Waiting on you", draft.waitingOnYou, {
+          borderColor: "#f59e0b",
+          headingColor: "#f59e0b",
+          boldLeadIn: true,
+        }),
+      );
     }
     if (section === "siteCards") {
       for (const card of draft.siteCards) {
@@ -174,8 +262,13 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
       }
     }
     if (section === "acrossAllAccounts") {
-      parts.push(renderListSection("Across all accounts", draft.acrossAllAccounts));
+      parts.push(
+        renderListSection("Across all accounts", draft.acrossAllAccounts, {
+          boldLeadIn: true,
+        }),
+      );
     }
+    if (section === "changelog") parts.push(renderChangelog(draft));
     if (section === "footer") parts.push(renderFooter(draft));
   }
 
@@ -268,6 +361,29 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
       if (body) {
         lines.push("ACROSS ALL ACCOUNTS");
         lines.push(body);
+        lines.push("");
+      }
+    }
+    if (section === "changelog") {
+      for (const entry of draft.changelogEntries ?? []) {
+        if (!entry.title.trim()) continue;
+        lines.push("NEO DIGITAL CHANGELOG");
+        lines.push(entry.title.trim());
+        if (entry.date.trim()) lines.push(entry.date.trim());
+        if (entry.summary.trim()) lines.push(entry.summary.trim());
+        if (entry.highlights.length > 0) {
+          lines.push("Highlights:");
+          for (const item of entry.highlights) {
+            if (item.trim()) lines.push(`  - ${item.trim()}`);
+          }
+        }
+        for (const sectionBlock of entry.sections) {
+          if (!sectionBlock.heading.trim()) continue;
+          lines.push(sectionBlock.heading.trim());
+          for (const item of sectionBlock.items) {
+            if (item.trim()) lines.push(`  - ${item.trim()}`);
+          }
+        }
         lines.push("");
       }
     }

@@ -18,6 +18,7 @@ import type {
   TaskProject,
   TaskSection,
   TeamTask,
+  TasksFilterMode,
   TasksNavMode,
 } from "@/lib/tasks-types";
 import type { TeamMember } from "@/lib/teams-types";
@@ -34,17 +35,23 @@ type UseTasksShellProjectHandlersParams = {
   taskProjects: TaskProject[];
   projectBundles: Record<number, TaskProjectBundle>;
   members: TeamMember[];
+  siteOptions: Array<{ id: string; name: string }>;
   activeBundleIsAutomation: boolean;
   setTaskProjects: Dispatch<SetStateAction<TaskProject[]>>;
   setNavMode: Dispatch<SetStateAction<TasksNavMode>>;
   setActiveProjectId: Dispatch<SetStateAction<number | null>>;
   setSelectedTaskId: Dispatch<SetStateAction<number | null>>;
+  setFilterMode: Dispatch<SetStateAction<TasksFilterMode>>;
   refreshTasksWorkspace: () => Promise<void>;
   refreshProjectBundle: (projectId: number) => Promise<void>;
   purgeProjectBundle: (projectId: number) => void;
   addTaskInView: (task: TeamTask) => void;
   patchTaskInView: (task: TeamTask) => void;
 };
+
+function clientProjectKeyword(siteId: string): string {
+  return `client-${siteId}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-");
+}
 
 export function useTasksShellProjectHandlers({
   teamId,
@@ -57,11 +64,13 @@ export function useTasksShellProjectHandlers({
   taskProjects,
   projectBundles,
   members,
+  siteOptions,
   activeBundleIsAutomation,
   setTaskProjects,
   setNavMode,
   setActiveProjectId,
   setSelectedTaskId,
+  setFilterMode,
   refreshTasksWorkspace,
   refreshProjectBundle,
   purgeProjectBundle,
@@ -135,21 +144,59 @@ export function useTasksShellProjectHandlers({
   );
 
   const handleCreateTask = useCallback(
-    async (payload: TaskFormPayload & { projectId: number }) => {
-      if (!teamId || payload.projectId <= 0) return false;
+    async (payload: TaskFormPayload) => {
+      if (!teamId) {
+        throw new Error("No active team. Reload and try again.");
+      }
+
+      const siteId = (payload.wordpressSiteId ?? "").trim();
+      let projectId = 0;
+
+      if (siteId) {
+        const existing = taskProjects.find(
+          (p) =>
+            !isAutomationProject(p, projectBundles[p.id]?.tasks, members) &&
+            (p.wordpressSiteId ?? "").trim() === siteId,
+        );
+        if (existing) {
+          projectId = existing.id;
+        } else {
+          const siteName = siteOptions.find((s) => s.id === siteId)?.name?.trim() || siteId;
+          const created = await createTaskProject(teamId, {
+            keyword: clientProjectKeyword(siteId),
+            title: siteName,
+            description: "",
+            wordpressSiteId: siteId,
+            defaultTasks: [],
+          });
+          if (!created.ok || !created.project) {
+            throw new Error(created.error?.trim() || "Could not create client project.");
+          }
+          projectId = created.project.id;
+          setTaskProjects((prev) =>
+            prev.some((p) => p.id === created.project!.id) ? prev : [...prev, created.project!],
+          );
+        }
+      } else if (activeProjectId != null && activeProjectId > 0) {
+        projectId = activeProjectId;
+      }
+
+      if (projectId <= 0) {
+        throw new Error("Select a client before creating a task.");
+      }
 
       let sectionId = 0;
-      if (activeProjectId === payload.projectId && sections.length > 0) {
+      if (activeProjectId === projectId && sections.length > 0) {
         sectionId = sections[0]!.id;
       } else {
-        const sectionList = await fetchProjectSections(teamId, payload.projectId);
+        const sectionList = await fetchProjectSections(teamId, projectId);
         sectionId = sectionList[0]?.id ?? 0;
       }
 
-      const targetProject = taskProjects.find((p) => p.id === payload.projectId);
+      const targetProject = taskProjects.find((p) => p.id === projectId);
       const targetIsAutomation =
         targetProject != null
-          ? isAutomationProject(targetProject, projectBundles[payload.projectId]?.tasks, members)
+          ? isAutomationProject(targetProject, projectBundles[projectId]?.tasks, members)
           : false;
       const pulseId = members.find((m) => isNeoPulseBotMember(m))?.userId ?? null;
 
@@ -167,7 +214,7 @@ export function useTasksShellProjectHandlers({
         targetIsAutomation &&
         !automationUsesTriggerUi(payload.executionKind, payload.scheduleMode ?? "calendar");
 
-      const result = await createProjectTask(teamId, payload.projectId, {
+      const result = await createProjectTask(teamId, projectId, {
         keyword: payload.keyword,
         title: payload.title,
         description: payload.description,
@@ -182,7 +229,7 @@ export function useTasksShellProjectHandlers({
           : payload.scheduleMode ?? "calendar",
         triggerConfig: targetIsAutomation && !automationUsesCalendar ? payload.triggerConfig : undefined,
         assigneeIds,
-        tagIds: targetIsAutomation ? undefined : payload.tagIds,
+        wordpressSiteId: siteId || null,
         executionKind: targetIsAutomation ? payload.executionKind : undefined,
         executionPayload:
           targetIsAutomation && payload.executionKind === "post_creator"
@@ -193,18 +240,26 @@ export function useTasksShellProjectHandlers({
         sectionId,
       });
       if (result.ok && result.task) {
-        if (navMode === "my") {
-          addTaskInView(result.task);
-          void refreshTasksWorkspace();
-        } else if (activeProjectId === payload.projectId) {
-          addTaskInView(result.task);
-        } else {
-          void refreshProjectBundle(payload.projectId);
+        if (result.task.status === "done") {
+          setFilterMode("all");
         }
+        addTaskInView(result.task);
         setSelectedTaskId(result.task.id);
+        if (navMode === "my") {
+          void refreshTasksWorkspace().then(() => {
+            addTaskInView(result.task!);
+          });
+        } else if (activeProjectId === projectId) {
+          /* already in view */
+        } else {
+          void refreshProjectBundle(projectId);
+          void refreshTasksWorkspace().then(() => {
+            addTaskInView(result.task!);
+          });
+        }
         return true;
       }
-      return false;
+      throw new Error(result.error?.trim() || "Could not create task.");
     },
     [
       activeProjectId,
@@ -215,7 +270,10 @@ export function useTasksShellProjectHandlers({
       refreshProjectBundle,
       refreshTasksWorkspace,
       sections,
+      setFilterMode,
       setSelectedTaskId,
+      setTaskProjects,
+      siteOptions,
       taskProjects,
       teamId,
       userId,

@@ -1,8 +1,9 @@
-import React, { useMemo } from "react";
-
+import React, { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { formatDueDateTimeShort } from "@/lib/tasks-filter";
 import type { TeamTask } from "@/lib/tasks-types";
-import { RowButton, Calendar } from "@/ui";
+import { TASK_STATUS_LABELS } from "@/lib/tasks-types";
+import { Button, Calendar } from "@/ui";
 
 export type TasksCalendarViewProps = {
   tasks: TeamTask[];
@@ -10,11 +11,20 @@ export type TasksCalendarViewProps = {
   onSelectTask: (taskId: number) => void;
 };
 
+function toDateKey(value: Date): string {
+  const y = value.getFullYear();
+  const m = String(value.getMonth() + 1).padStart(2, "0");
+  const d = String(value.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function TasksCalendarView({
   tasks,
   selectedTaskId,
   onSelectTask,
 }: TasksCalendarViewProps): React.ReactElement {
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+
   const tasksByDate = useMemo(() => {
     const map = new Map<string, TeamTask[]>();
     for (const task of tasks) {
@@ -24,46 +34,132 @@ export function TasksCalendarView({
       list.push(task);
       map.set(key, list);
     }
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        const at = a.dueTime || "99:99";
+        const bt = b.dueTime || "99:99";
+        if (at !== bt) return at.localeCompare(bt);
+        return a.title.localeCompare(b.title);
+      });
+    }
     return map;
   }, [tasks]);
 
-  const datedTasks = useMemo(
-    () => tasks.filter((t) => t.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-    [tasks],
+  const datedKeys = useMemo(
+    () => [...tasksByDate.keys()].sort((a, b) => a.localeCompare(b)),
+    [tasksByDate],
   );
+
+  const selectedKey = selectedDate ? toDateKey(selectedDate) : null;
+  const visibleKeys = selectedKey
+    ? datedKeys.filter((key) => key === selectedKey)
+    : datedKeys;
 
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-black">
-      <div className="shrink-0 p-3">
-        <Calendar mode="single" className="bg-black text-base" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <p className="mb-3 text-base font-semibold text-white">Tasks with due dates</p>
-        {datedTasks.length === 0 ? (
-          <p className="text-base text-muted-foreground">No due dates set.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {datedTasks.map((task) => {
-              const key = task.dueDate.slice(0, 10);
-              const sameDay = tasksByDate.get(key) ?? [];
+      <aside className="flex w-[20rem] shrink-0 flex-col overflow-hidden border-r border-white/10 bg-black">
+        <div className="flex h-11 shrink-0 items-center border-b border-white/10 px-3">
+          <span className="text-base font-semibold text-white">Calendar</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
+          <Calendar
+            mode="single"
+            selected={selectedDate}
+            onSelect={setSelectedDate}
+            className="bg-black text-base"
+            modifiers={{
+              hasTasks: datedKeys.map((key) => {
+                const [y, m, d] = key.split("-").map(Number);
+                return new Date(y, m - 1, d);
+              }),
+            }}
+            modifiersClassNames={{
+              hasTasks: "font-semibold text-primary",
+            }}
+          />
+        </div>
+      </aside>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
+          <span className="min-w-0 truncate text-base font-semibold text-white">
+            {selectedKey ? selectedKey : "All scheduled"}
+          </span>
+          {selectedKey ? (
+            <Button variant="quiet" type="button" onClick={() => setSelectedDate(undefined)}>
+              Clear filter
+            </Button>
+          ) : (
+            <span className="shrink-0 text-base tabular-nums text-muted-foreground">
+              {datedKeys.length} days
+            </span>
+          )}
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          {visibleKeys.length === 0 ? (
+            <p className="px-3 py-6 text-base text-muted-foreground">No due dates set.</p>
+          ) : (
+            visibleKeys.map((key) => {
+              const dayTasks = tasksByDate.get(key) ?? [];
               return (
-                <li key={task.id}>
-                  <RowButton
-                    selected={task.id === selectedTaskId}
-                    type="button"
-                    onClick={() => onSelectTask(task.id)}
-                  >
-                    <span className="text-base text-muted-foreground">{key}</span>
-                    <span className="text-base text-white">{task.title}</span>
-                    {sameDay.length > 1 ? (
-                      <span className="text-base text-muted-foreground">{sameDay.length} tasks this day</span>
-                    ) : null}
-                  </RowButton>
-                </li>
+                <section key={key}>
+                  <div className="flex h-10 items-center justify-between gap-2 border-b border-white/10 bg-zinc-950/80 px-3">
+                    <h3 className="text-base font-semibold tabular-nums text-white">{key}</h3>
+                    <span className="text-base tabular-nums text-muted-foreground">
+                      {dayTasks.length}
+                    </span>
+                  </div>
+                  <ul>
+                    {dayTasks.map((task) => {
+                      const selected = task.id === selectedTaskId;
+                      const dueLabel = formatDueDateTimeShort(task.dueDate, task.dueTime);
+                      return (
+                        <li key={task.id}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectTask(task.id)}
+                            aria-pressed={selected}
+                            className={cn(
+                              "flex w-full min-w-0 items-start gap-3 overflow-hidden border-b border-white/15 px-3 py-2.5 text-left transition-colors",
+                              selected
+                                ? "border-l-2 border-primary bg-ui-field"
+                                : "border-l-2 border-transparent bg-black hover:bg-ui-field/40",
+                            )}
+                          >
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <span
+                                className={cn(
+                                  "min-w-0 break-words text-base font-medium leading-snug",
+                                  task.status === "done"
+                                    ? "text-muted-foreground line-through"
+                                    : selected
+                                      ? "text-primary"
+                                      : "text-white",
+                                )}
+                              >
+                                {task.title}
+                              </span>
+                              <span className="min-w-0 truncate text-base tabular-nums text-muted-foreground">
+                                {[
+                                  dueLabel,
+                                  task.projectTitle,
+                                  TASK_STATUS_LABELS[task.status],
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               );
-            })}
-          </ul>
-        )}
+            })
+          )}
+        </div>
       </div>
     </div>
   );

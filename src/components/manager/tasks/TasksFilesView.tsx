@@ -11,40 +11,50 @@ export type TasksFilesViewProps = {
 
 export function TasksFilesView({ teamId, files, onSelectTask }: TasksFilesViewProps): React.ReactElement {
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-black p-3">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black">
+      <div className="flex h-11 shrink-0 items-center border-b border-white/10 px-3">
+        <span className="text-base font-semibold text-white">Files</span>
+        <span className="ml-auto text-base tabular-nums text-muted-foreground">{files.length}</span>
+      </div>
       {files.length === 0 ? (
-        <p className="text-base text-muted-foreground">No files in this project.</p>
+        <p className="flex flex-1 items-center justify-center px-3 text-base text-muted-foreground">
+          No files in this project.
+        </p>
       ) : (
-        <table className="w-full text-base">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">File</th>
-              <th className="py-2 pr-4 font-medium">Task</th>
-              <th className="py-2 font-medium">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {files.map((file) => (
-              <tr key={file.id} className="text-white">
-                <td className="py-2 pr-4">
-                  <a
-                    href={taskFileDownloadUrl(teamId, file.taskId, file.id)}
-                    className="text-primary hover:underline"
-                    download={file.fileName}
-                  >
-                    {file.fileName}
-                  </a>
-                </td>
-                <td className="py-2 pr-4">
-                  <TextButton type="button" onClick={() => onSelectTask(file.taskId)}>
-                    {file.taskTitle ?? `Task ${file.taskId}`}
-                  </TextButton>
-                </td>
-                <td className="py-2 text-muted-foreground">{file.createdAt.slice(0, 10)}</td>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <table className="w-full min-w-0 table-fixed text-base">
+            <thead>
+              <tr className="border-b border-white/10 text-left text-muted-foreground">
+                <th className="px-3 py-2.5 font-medium">File</th>
+                <th className="px-3 py-2.5 font-medium">Task</th>
+                <th className="w-32 px-3 py-2.5 font-medium">Date</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {files.map((file) => (
+                <tr key={file.id} className="border-b border-white/15 text-white">
+                  <td className="min-w-0 truncate px-3 py-2.5">
+                    <a
+                      href={taskFileDownloadUrl(teamId, file.taskId, file.id)}
+                      className="text-primary hover:underline"
+                      download={file.fileName}
+                    >
+                      {file.fileName}
+                    </a>
+                  </td>
+                  <td className="min-w-0 truncate px-3 py-2.5">
+                    <TextButton type="button" onClick={() => onSelectTask(file.taskId)}>
+                      {file.taskTitle ?? `Task ${file.taskId}`}
+                    </TextButton>
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
+                    {file.createdAt.slice(0, 10)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

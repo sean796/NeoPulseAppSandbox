@@ -19,6 +19,7 @@ const SECTION_LABELS: Record<TaskSummarySectionId, string> = {
   waitingOnYou: "Waiting on you",
   siteCards: "Site highlights",
   acrossAllAccounts: "Across all accounts",
+  changelog: "Neo Digital Changelog",
   footer: "Footer",
 };
 
@@ -139,7 +140,7 @@ export function TaskSummaryEmailDock({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto bg-black p-3">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overflow-x-hidden bg-black p-3">
       <section className="flex flex-col gap-2">
         <div className="text-base font-semibold text-white">Delivery</div>
         <Input
@@ -381,6 +382,25 @@ export function TaskSummaryEmailDock({
             items={draft.acrossAllAccounts}
             onChange={(acrossAllAccounts) => patch({ acrossAllAccounts })}
           />
+        </section>
+      ) : null}
+
+      {draft.sectionEnabled.changelog !== false ? (
+        <section className="flex flex-col gap-2">
+          <div className="text-base font-semibold text-white">Neo Digital Changelog</div>
+          {(draft.changelogEntries ?? []).length === 0 ? (
+            <p className="text-base text-muted-foreground">
+              No changelog entry loaded yet. Summarize pulls the latest Neo Digital Changelog into
+              the email.
+            </p>
+          ) : (
+            (draft.changelogEntries ?? []).map((entry) => (
+              <div key={entry.id} className="bg-zinc-900 px-3 py-2">
+                <div className="truncate text-base font-semibold text-white">{entry.title}</div>
+                <div className="mt-1 tabular-nums text-base text-muted-foreground">{entry.date}</div>
+              </div>
+            ))
+          )}
         </section>
       ) : null}
 
