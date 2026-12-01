@@ -13,7 +13,11 @@ import type { OverviewTabBase } from "@/hooks/overview/use-overview-tab-base";
 import type { AiseoAfterRowWriteFn } from "@/lib/overview/overview-aiseo-after-upload";
 import { stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
 import { resolveAiseoHarnessSourceHtml } from "@/lib/overview/overview-aiseo-source-html";
-import { stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
+import {
+  appendFaqSectionToPostHtml,
+  stripTrailingFaqSection,
+} from "@/lib/overview/overview-blog-faq-append";
+import { parseFaqEntries } from "@/lib/faq-entries";
 import { elementorSectionHeadersFromCachedRow } from "@/lib/elementor-page-content/elementor-section-headers-from-cache";
 import { patchElementorSectionInJson } from "@/lib/elementor-page-content/apply-elementor-section-copy";
 import { normalizeSectionProseHtml, prosePlainText } from "@/lib/elementor-page-content/extract-text-editor-prose";
@@ -644,6 +648,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 pageUrl: url,
                 sitemapSource,
                 revisionRunId,
+                signal,
                 shouldContinue: () => isOptimizeAllRunCurrent(runId),
                 onStepProgress: () => {
                   setStepTelemetry(
@@ -655,9 +660,24 @@ export function useOverviewTabAutoSeoOptimizeAll({
                   );
                 },
                 onCommitHtml: (nextFull, h2Titles) => {
+                  const curRow = rowsRef.current[idx];
+                  const curHtml = (
+                    curRow?.postContentOptimized ||
+                    curRow?.postContent ||
+                    ""
+                  ).trim();
+                  const curWithoutFaq = stripTrailingFaqSection(curHtml);
+                  const existingFaqBlock =
+                    curHtml.length > curWithoutFaq.length
+                      ? curHtml.slice(curWithoutFaq.length).trim()
+                      : "";
+                  const bodyCore = stripTrailingFaqSection(nextFull);
+                  const merged = existingFaqBlock
+                    ? stitchHarnessSections([bodyCore, existingFaqBlock])
+                    : nextFull;
                   updateRow(idx, {
-                    postContentOptimized: nextFull,
-                    postContent: nextFull,
+                    postContentOptimized: merged,
+                    postContent: merged,
                     ...(h2Titles.length > 0 ? { blogH2List: h2Titles } : {}),
                   });
                 },
@@ -699,9 +719,26 @@ export function useOverviewTabAutoSeoOptimizeAll({
                   ? currentHtml.slice(currentWithoutFaq.length).trim()
                   : bodyResult.trailingFaq;
               const bodyCore = stripTrailingFaqSection(bodyResult.html);
-              const mergedHtml = stitchHarnessSections(
-                [bodyCore, latestFaqBlock].filter((part) => Boolean(part?.trim())),
+              const freshFaqEntries = parseFaqEntries(rowAfter?.faq);
+              const faqIntroMatch = latestFaqBlock.match(
+                /<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(?:<table|<h3)/i,
               );
+              const faqIntroPlain = faqIntroMatch?.[1]
+                ? faqIntroMatch[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+                : "";
+              const stitchedFaq =
+                freshFaqEntries.length > 0
+                  ? appendFaqSectionToPostHtml({
+                      sourceHtml: bodyCore,
+                      entries: freshFaqEntries,
+                      introParagraph: faqIntroPlain,
+                    })
+                  : null;
+              const mergedHtml = stitchedFaq?.html
+                ? stitchedFaq.html
+                : stitchHarnessSections(
+                    [bodyCore, latestFaqBlock].filter((part) => Boolean(part?.trim())),
+                  );
               updateRow(idx, {
                 postContentOptimized: mergedHtml,
                 postContent: mergedHtml,
@@ -753,6 +790,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
                 const auditedHtml = await applyProductFactCheckResearchAndHtmlAudit({
                   html: preFactHtml,
                   site,
+                  siteUrl: site.siteUrl,
                   keyword: latestRow.focusKeyword?.trim() || "",
                   articleTitle: forceAllTitleCase(latestRow.aiTitle?.trim() || latestRow.title || ""),
                   savedClaims: bodyClaims,

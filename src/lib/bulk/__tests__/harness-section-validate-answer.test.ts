@@ -14,6 +14,14 @@ describe("countPlainTextSentences", () => {
   it("counts two sentences in plain text", () => {
     expect(countPlainTextSentences("First sentence here. Second sentence ends.")).toBe(2);
   });
+
+  it("does not split common abbreviations like St. Albert into extra sentences", () => {
+    expect(
+      countPlainTextSentences(
+        "Blind Magic installs custom shades in Edmonton and St. Albert. Most orders take three weeks. Call for a measure.",
+      ),
+    ).toBe(3);
+  });
 });
 
 describe("Answer harness validation", () => {

@@ -220,6 +220,9 @@ export async function prepareHarnessContentForUpload(
   return applyProductFactCheckResearchAndHtmlAudit({
     html: htmlContent,
     site: args.site,
+    siteUrl: siteUrl ?? args.site?.siteUrl,
+    wordPressPosts,
+    postsForInternalLinks,
     skipProductFactCheck: args.skipProductFactCheck,
     keyword: args.keyword,
     articleTitle: args.articleTitle,
@@ -239,6 +242,9 @@ export async function prepareHarnessContentForUpload(
 export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   html: string;
   site?: WordPressSite | null;
+  siteUrl?: string;
+  wordPressPosts?: HarnessUploadPrepWordPressPost[];
+  postsForInternalLinks?: HarnessUploadPrepWordPressPost[];
   skipProductFactCheck?: boolean;
   keyword?: string;
   articleTitle?: string;

@@ -1,135 +1,73 @@
-import { z } from "zod";
 import type { WordPressSite } from "@/components/integrations/types";
+import {
+  generateBlueprintFromTemplate,
+  generateChecklistFromSelections,
+  type BlogTemplateContext,
+} from "@/lib/blog-template-builder";
+import type { BulkProcessingOptions } from "@/lib/bulk/bulk-auto-generate-types";
+import { generateMarkdownContentHarnessed } from "@/lib/bulk/bulk-content-generator";
+import type { CSVRow } from "@/lib/bulk/bulk-csv-parser";
+import { getBulkGenerationWpInventoryIfReady } from "@/lib/bulk/bulk-generation-inventory-cache-store";
+import {
+  inventoryRowsToWordPressLinkables,
+  keepBlogPlayLinkTargets,
+  type BulkGenerationLinkable,
+  type LinkTargetsPlan,
+} from "@/lib/bulk/bulk-generation-wp-inventory";
+import { bulkPostsToExtraTextLinkRows } from "@/lib/bulk/bulk-harness-progress";
+import { stitchedArticleHasAnswerH2 } from "@/lib/bulk/harness-section-validate";
+import {
+  injectLlmAuditAuthorityLinksIntoBlueprintAgents,
+  injectLlmAuditAuthorityLinksIntoChecklist,
+} from "@/lib/bulk/modifier-external-links";
+import {
+  buildFocusedArticlePurpose,
+  MAX_CHECKLIST_ITEMS_BLOG,
+} from "@/lib/content-generation/article-length-policy";
+import { sanitizeContentForUpload } from "@/lib/content-generation/content-sanitizer";
+import { prepareHarnessContentForUpload } from "@/lib/content-generation/harness-upload-prep";
+import type { SavedFactClaim } from "@/lib/content-generation/product-fact-checker";
+import { firstPartyAuthorityBlockFromBrief } from "@/lib/content-optimization/first-party-authority-prompt";
+import {
+  buildOptimizeSelectionsFromStoredBrief,
+  llmAuditGuidanceFromBrief,
+  parseSeoResearchBrief,
+} from "@/lib/content-optimization/seo-research-brief-for-optimize";
+import type { LlmAuditAuthorityLinkLike } from "@/lib/bulk/modifier-external-links";
+import {
+  enforceForbiddenWordsOnBlueprint,
+  prepareChecklistForPipeline,
+} from "@/lib/content-word-blocklist";
+import type { KeywordData } from "@/lib/keyword-types";
 import { logger } from "@/lib/logger";
-import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
-import { headingTitleToHarnessAnchorId } from "@/lib/bulk/harness-section-anchor-ids";
-import { MAX_CHECKLIST_ITEMS_BLOG } from "@/lib/content-generation/article-length-policy";
-import { UNIQUE_DYNAMIC_BODY_H2_RULE } from "@/lib/content-optimization/harness-heading-titles";
-import { parseAssistantJsonObject } from "@/lib/competitor-research/competitor-report-json-parse";
-import {
-  normalizeSectionProseHtml,
-  prosePlainText,
-} from "@/lib/elementor-page-content/extract-text-editor-prose";
-import { callAgentCategoryOpenRouterChat } from "@/lib/openrouter-agent-category-api";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
-import { getBlogModel } from "@/lib/optimization-settings-storage";
-import { isFaqHeadingTitle, stripTrailingFaqSection } from "@/lib/overview/overview-blog-faq-append";
+import { OptimizationFileManager } from "@/lib/optimization-file-manager";
 import {
-  extractAnswerSectionHtml,
-  extractOverviewSectionHtml,
-  generateAndPrependAnswerHtml,
+  getBlogModel,
+  getResearchModel,
+} from "@/lib/optimization-settings-storage";
+import {
+  isFaqHeadingTitle,
+  stripTrailingFaqSection,
+} from "@/lib/overview/overview-blog-faq-append";
+import { extractH2TextsFromHtml } from "@/lib/overview/overview-blog-headers-extract";
+import { resolveSitemapFuzzyLinkPool } from "@/lib/overview/overview-blog-sitemap-fuzzy-links";
+import { runContentLinkTargetsHarness } from "@/lib/overview/overview-content-link-targets-harness-run";
+import {
+  isAnswerHeadingTitle,
+  isOverviewHeadingTitle,
   stripLeadingAnswerSection,
   stripLeadingOverviewSection,
-} from "@/lib/overview/overview-blog-overview-prepend";
-import {
-  keepFirstAnswerParagraph,
-  stripAnswerParagraphs,
 } from "@/lib/overview/overview-harness-html-sections";
-import {
-  allocateUniquePassageAnchorId,
-  rewriteBlogPassageSection,
-  splitHtmlBodyIntoH2PassageSections,
-  stitchHtmlBodyFromH2PassageSections,
-  stitchOverviewBlogPostHtml,
-  type BlogPassageSection,
-} from "@/lib/overview/overview-blog-passage-sections";
-import { extractAllSectionLinkRowsFromHtml } from "@/lib/overview/overview-blog-links-extract";
-import {
-  rankFuzzyMoneyPageLinksForAnswer,
-  rankFuzzySitemapLinksForSection,
-  resolveSitemapFuzzyLinkPool,
-} from "@/lib/overview/overview-blog-sitemap-fuzzy-links";
-import {
-  RESEARCH_DISCLOSURE_ANCHOR_ID,
-  stripResearchDisclosureSection,
-} from "@/lib/overview/overview-research-disclosure";
-import { recordOverviewStudioRevision } from "@/lib/overview/record-overview-studio-revision";
 import type { OverviewSitemapSource } from "@/lib/overview/overview-sitemap-source";
-import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
-import { type SavedFactClaim } from "@/lib/content-generation/product-fact-checker";
+import { recordOverviewStudioRevision } from "@/lib/overview/record-overview-studio-revision";
+import { sanitizeWordPressSlugSegment } from "@/lib/pulse-redirect-redirect-csv";
 
-const BODY_H2_MIN = 5;
 const BODY_H2_MAX = MAX_CHECKLIST_ITEMS_BLOG;
 
-/** Always Answer + Overview + Intro + 5–6 body H2s. */
+/** Always Answer + Overview + Intro + 5-6 body H2s. */
 export function countAutoSeoBlogBodySteps(_sourceHtml?: string): number {
   return 1 + 1 + 1 + BODY_H2_MAX;
-}
-
-function isBodyPassageSection(sec: BlogPassageSection): boolean {
-  const title = sec.title.trim().toLowerCase();
-  if (!title) return false;
-  if (isFaqHeadingTitle(sec.title)) return false;
-  if (sec.id === RESEARCH_DISCLOSURE_ANCHOR_ID) return false;
-  if (title.includes("research") && title.includes("fact")) return false;
-  if (title === "introduction" || title === "intro") return false;
-  return true;
-}
-
-const SectionFitSchema = z.object({
-  decisions: z.array(
-    z.object({
-      index: z.number().int().nonnegative(),
-      action: z.enum(["keep", "rewrite"]),
-    }),
-  ),
-});
-
-/** AI marks which existing body H2s already fit the keyword/brief (keep) vs misfit (rewrite). */
-async function classifyBodySectionFit(args: {
-  articleTitle: string;
-  focusKeyword: string;
-  sections: BlogPassageSection[];
-  seoResearchBrief?: string;
-  siteId?: string | null;
-  apiKey?: string;
-}): Promise<Array<"keep" | "rewrite">> {
-  const n = args.sections.length;
-  if (n === 0) return [];
-  const catalog = args.sections
-    .map((sec, i) => {
-      const preview = prosePlainText(sec.bodyHtml).trim().slice(0, 400);
-      return `${i}. TITLE: ${sec.title}\nBODY: ${preview || "(empty)"}`;
-    })
-    .join("\n\n");
-  const { content } = await callAgentCategoryOpenRouterChat({
-    category: "blog",
-    siteId: args.siteId,
-    apiKey: args.apiKey,
-    system: [
-      "You score existing blog H2 sections for Auto SEO surgical rewrite.",
-      'Mark keep when the section title and body already fit the article focus, are unique vs siblings, and are not empty, off-topic, or duplicate-theme.',
-      "Mark rewrite when empty, off-topic, wrong product, duplicate thermal/energy theme, or mismatched to the focus keyword / research brief.",
-      `Return one decision per index 0..${n - 1}.`,
-      'JSON only: {"decisions":[{"index":0,"action":"keep"|"rewrite"}]}',
-    ].join(" "),
-    user: [
-      `Article title: ${args.articleTitle || "(untitled)"}`,
-      `Focus keyword: ${args.focusKeyword || "(none)"}`,
-      args.seoResearchBrief?.trim()
-        ? `Research:\n${args.seoResearchBrief.trim().slice(0, 3000)}`
-        : "",
-      `Sections:\n${catalog}`,
-      "Return decisions now.",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-    temperature: 0.2,
-    maxTokens: 2048,
-    responseFormat: { type: "json_object" },
-    useMasterInstructions: false,
-    useWordBlacklist: false,
-  });
-  const parsed = SectionFitSchema.parse(parseAssistantJsonObject(content));
-  const byIndex = new Map<number, "keep" | "rewrite">();
-  for (const d of parsed.decisions) {
-    if (d.index >= 0 && d.index < n) byIndex.set(d.index, d.action);
-  }
-  return args.sections.map((sec, i) => {
-    const plain = prosePlainText(sec.bodyHtml).trim();
-    if (!plain) return "rewrite";
-    return byIndex.get(i) ?? "rewrite";
-  });
 }
 
 export interface RunAutoSeoBlogBodyRewriteArgs {
@@ -141,93 +79,49 @@ export interface RunAutoSeoBlogBodyRewriteArgs {
   site?: WordPressSite | null;
   pageUrl: string;
   sitemapSource?: OverviewSitemapSource;
+  entity?: string;
   revisionRunId?: string;
+  signal?: AbortSignal;
   shouldContinue?: () => boolean;
   onStepProgress?: (stepIndex: number, totalBodySteps: number, stepLabel: string) => void;
   onCommitHtml: (html: string, h2Titles: string[]) => void;
 }
 
-const OutlineSchema = z.object({
-  titles: z.array(z.string()).min(BODY_H2_MIN).max(BODY_H2_MAX),
-});
-
-function pointsToIgnore(title: string, html: string): string {
-  const plain = prosePlainText(html).replace(/\s+/g, " ").trim();
-  const sentences = plain
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 40)
-    .slice(0, 8);
-  if (!sentences.length) return "";
-  return [
-    `Last section: ${title}`,
-    "IGNORE THESE POINTS from the last section. Do not explain any of them again:",
-    ...sentences.map((sentence, index) => `${index + 1}. ${sentence.slice(0, 240)}`),
-  ].join("\n");
-}
-
-async function planBodyH2Titles(args: {
-  articleTitle: string;
-  focusKeyword: string;
-  legacyCoreHtml: string;
-  seoResearchBrief?: string;
-  researchReadingDigest?: string;
-  siteId?: string | null;
-  businessName?: string;
-  apiKey?: string;
-}): Promise<string[]> {
-  const legacyPlain = prosePlainText(args.legacyCoreHtml).trim().slice(0, 6000);
-  const { content } = await callAgentCategoryOpenRouterChat({
-    category: "blog",
-    siteId: args.siteId,
-    apiKey: args.apiKey,
-    system: [
-      "You plan the full Auto SEO blog body outline.",
-      `Return exactly ${BODY_H2_MIN}-${BODY_H2_MAX} unique body H2 titles.`,
-      UNIQUE_DYNAMIC_BODY_H2_RULE,
-      "Title Case, 3-14 words, no colons, no Answer/Overview/FAQ/Introduction.",
-      "Each title owns one job no other title owns. Forbidden: two titles that would explain the same mechanism or the same comparison.",
-      'JSON only: {"titles":["..."]}',
-    ].join(" "),
-    user: [
-      `Article title: ${args.articleTitle || "(untitled)"}`,
-      `Focus keyword: ${args.focusKeyword || "(none)"}`,
-      args.businessName ? `Business: ${args.businessName}` : "",
-      args.seoResearchBrief?.trim()
-        ? `Research:\n${args.seoResearchBrief.trim().slice(0, 4000)}`
-        : "",
-      args.researchReadingDigest?.trim()
-        ? `Digest:\n${args.researchReadingDigest.trim().slice(0, 3000)}`
-        : "",
-      `Legacy body facts:\n${legacyPlain || "(none)"}`,
-      `Return ${BODY_H2_MIN}-${BODY_H2_MAX} titles now.`,
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-    temperature: 0.45,
-    maxTokens: 2048,
-    responseFormat: { type: "json_object" },
-    useMasterInstructions: true,
-    useWordBlacklist: true,
+async function resolveCreatorStudioInternalLinks(args: {
+  site?: WordPressSite | null;
+  pageUrl: string;
+}): Promise<BulkGenerationLinkable[]> {
+  const { site, pageUrl } = args;
+  if (site?.id) {
+    const invRows = getBulkGenerationWpInventoryIfReady(site.id);
+    if (invRows?.length) {
+      const linkables = keepBlogPlayLinkTargets(inventoryRowsToWordPressLinkables(invRows));
+      if (linkables.length > 0) return linkables;
+    }
+  }
+  const fuzzyPool = await resolveSitemapFuzzyLinkPool({
+    site: site ?? undefined,
+    siteId: site?.id ?? null,
+    pageUrl,
   });
-
-  const titles = OutlineSchema.parse(parseAssistantJsonObject(content)).titles.map((t) =>
-    t.trim(),
+  return keepBlogPlayLinkTargets(
+    fuzzyPool.map((item, i) => ({
+      id: i + 1,
+      slug: item.url.split("/").filter(Boolean).pop() ?? "",
+      title: item.title,
+      excerpt: "",
+      link: item.url,
+      date_gmt: "",
+      collection: item.bucket === "page" ? "pages" : "posts",
+    })),
   );
-  if (titles.some((t) => !t)) {
-    throw new Error("Auto SEO outline returned an empty H2 title.");
-  }
-  const keys = titles.map((t) => t.toLowerCase());
-  if (new Set(keys).size !== keys.length) {
-    throw new Error("Auto SEO outline returned duplicate H2 titles.");
-  }
-  return titles;
 }
 
 /**
- * Auto SEO body path: Answer + Overview + Intro always rewrite.
- * Existing body H2s are kept when they fit; only misfit sections rewrite.
- * When the post lacks 5–6 body H2s, plan titles and rewrite those slots.
+ * Auto SEO blog body rewrite: runs the exact Creator Studio pipeline
+ * (Checklist -> Link Targets + Blueprint -> generateMarkdownContentHarnessed -> prepareHarnessContentForUpload).
+ * Rewrites the entire article from scratch: Answer paragraph, Overview with scroll links,
+ * full body H2 sections including [ILLUSTRATIVE] blockquote + Recommendation H3.
  */
 export async function runAutoSeoBlogBodyRewrite(
   args: RunAutoSeoBlogBodyRewriteArgs,
@@ -241,425 +135,328 @@ export async function runAutoSeoBlogBodyRewrite(
     site,
     pageUrl,
     sitemapSource,
+    entity,
     revisionRunId,
+    signal,
     shouldContinue = () => true,
     onStepProgress,
     onCommitHtml,
   } = args;
-  const savedClaims: SavedFactClaim[] = [];
 
-  const ansBefore = extractAnswerSectionHtml(sourceHtml);
-  const ovBefore = extractOverviewSectionHtml(sourceHtml);
+  const savedClaims: SavedFactClaim[] = [];
   const withoutLead = stripLeadingOverviewSection(stripLeadingAnswerSection(sourceHtml));
   const coreOnly = stripTrailingFaqSection(withoutLead);
   const trailingFaq =
     withoutLead.length > coreOnly.length
       ? withoutLead.slice(coreOnly.length).trim()
       : "";
-  const strippedCore = stripResearchDisclosureSection(coreOnly.trim()).trim();
-  // Overview runs to the next heading. A post whose body sits under that heading
-  // would be stripped to nothing and the rewrite would abort before upload.
-  const legacyCoreHtml = strippedCore || sourceHtml.trim();
-  if (!legacyCoreHtml) {
-    throw new Error(`Auto SEO requires article body HTML for ${pageUrl}.`);
+
+  const apiKey = (await resolveOpenRouterApiKeyForHarness()).trim();
+  if (!apiKey) {
+    throw new Error(`OpenRouter API key required to optimize ${pageUrl}.`);
   }
 
+  const primaryKeyword = focusKeyword.trim() || articleTitle.trim();
+  const resolvedTitle = articleTitle.trim() || primaryKeyword;
+  if (!resolvedTitle) {
+    throw new Error(`Auto SEO requires an article title or focus keyword for ${pageUrl}.`);
+  }
+
+  const entityForLocalTemplate =
+    entity?.trim() && entity.trim() !== "N/A"
+      ? entity.trim()
+      : undefined;
+  const connectedSite = site
+    ? { name: site.name, siteUrl: site.siteUrl, id: site.id }
+    : undefined;
+  const pipelineResearchModel = getResearchModel(site?.id);
+  const pipelineBlogModel = getBlogModel(site?.id);
   const totalBodySteps = countAutoSeoBlogBodySteps();
-  let stepCursor = 0;
-  const apiKey = await resolveOpenRouterApiKeyForHarness();
 
-  const existingDoc = splitHtmlBodyIntoH2PassageSections(legacyCoreHtml);
-  const existingBodySections = existingDoc.sections.filter(isBodyPassageSection);
-  const introSeedHtml = existingDoc.leadingHtml.trim() || legacyCoreHtml;
-
-  let workingSections: BlogPassageSection[] = [];
-  let sectionActions: Array<"keep" | "rewrite"> = [];
-
-  if (
-    existingBodySections.length >= BODY_H2_MIN &&
-    existingBodySections.length <= BODY_H2_MAX
-  ) {
-    const actions = await classifyBodySectionFit({
-      articleTitle,
-      focusKeyword,
-      sections: existingBodySections,
-      seoResearchBrief,
-      siteId: site?.id ?? null,
-      apiKey,
-    });
-    if (!shouldContinue()) {
-      return {
-        html: sourceHtml,
-        h2Titles: existingBodySections.map((s) => s.title),
-        trailingFaq,
-        savedClaims,
-      };
-    }
-    workingSections = existingBodySections.map((sec, i) => ({
-      ...sec,
-      index: i,
-    }));
-    sectionActions = actions;
-    logger.start(
-      `[Auto SEO] Surgical rewrite ${pageUrl}: keep ${actions.filter((a) => a === "keep").length}, rewrite ${actions.filter((a) => a === "rewrite").length} of ${workingSections.length} H2s`,
-    );
-  } else {
-    const plannedTitles = await planBodyH2Titles({
-      articleTitle,
-      focusKeyword,
-      legacyCoreHtml,
-      seoResearchBrief,
-      researchReadingDigest,
-      siteId: site?.id ?? null,
-      businessName: site?.name,
-      apiKey,
-    });
-    if (!shouldContinue()) {
-      return { html: sourceHtml, h2Titles: plannedTitles, trailingFaq, savedClaims };
-    }
-    const usedIds = new Set<string>();
-    workingSections = plannedTitles.map((title, i) => {
-      const id = allocateUniquePassageAnchorId(title, usedIds);
-      return {
-        id,
-        index: i,
-        h2OpenTag: `<h2 id="${id}">`,
-        title,
-        bodyHtml: legacyCoreHtml,
-      };
-    });
-    sectionActions = workingSections.map(() => "rewrite");
-    logger.start(
-      `[Auto SEO] Full body outline ${pageUrl}: ${workingSections.length} H2s (existing count ${existingBodySections.length} outside ${BODY_H2_MIN}-${BODY_H2_MAX})`,
-    );
-  }
-
-  let ansHtml = ansBefore;
-  let ovHtml = ovBefore;
-  let leadingHtml = "";
-
-  const sitemapLinkPool = await resolveSitemapFuzzyLinkPool({
-    site,
-    siteId: site?.id ?? null,
-    pageUrl,
-  });
-  const usedLinkUrlKeys = new Set<string>();
-  const recordUsedLinksFromHtml = (fragmentHtml: string) => {
-    for (const row of extractAllSectionLinkRowsFromHtml(fragmentHtml)) {
-      if (!row.href || row.href.startsWith("#")) continue;
-      const k = normalizePageUrlKey(row.href);
-      if (k) usedLinkUrlKeys.add(k);
-    }
-  };
-
-  const passageRewriteCtx = {
-    articleTitle,
-    focusKeyword,
-    seoResearchBrief,
-    researchReadingDigest,
-    siteId: site?.id ?? null,
-    siteUrl: site?.siteUrl,
-    pageUrl,
-    businessName: site?.name,
-    apiKey,
-  };
-
-  const commitCurrent = () => {
-    const html = stripModelScratchpad(
-      stitchOverviewBlogPostHtml({
-        ansHtml,
-        ovHtml,
-        leadingHtml,
-        sections: workingSections,
-        trailingFaq,
-      }),
-    );
-    const h2Titles = workingSections.map((s) => s.title).filter(Boolean);
-    onCommitHtml(html, h2Titles);
-    return { html, h2Titles };
-  };
-
-  const answerMoneyPages = rankFuzzyMoneyPageLinksForAnswer({
-    pool: sitemapLinkPool,
-    articleTitle,
-    focusKeyword,
-    bodyH2Titles: workingSections.map((s) => s.title),
-    pageUrl,
-    limit: 6,
-  });
-  const topAnswerMoneyHref = answerMoneyPages[0]?.url;
-  if (topAnswerMoneyHref && !topAnswerMoneyHref.startsWith("#")) {
-    const k = normalizePageUrlKey(topAnswerMoneyHref);
-    if (k) usedLinkUrlKeys.add(k);
-  }
-
-  for (const sec of workingSections) {
-    if (sectionActions[sec.index] === "keep") {
-      recordUsedLinksFromHtml(sec.bodyHtml);
-    }
-  }
-
-  const preassignedSectionCandidates = workingSections.map((sec) => {
-    const candidates = rankFuzzySitemapLinksForSection({
-      pool: sitemapLinkPool,
-      sectionTitle: sec.title,
-      sectionBodyHtml:
-        sectionActions[sec.index] === "keep" ? sec.bodyHtml : legacyCoreHtml,
-      articleTitle,
-      focusKeyword,
-      pageUrl,
-      usedUrls: usedLinkUrlKeys,
-      limit: 8,
-    });
-    const topHref = candidates[0]?.url;
-    if (topHref && !topHref.startsWith("#")) {
-      const k = normalizePageUrlKey(topHref);
-      if (k) usedLinkUrlKeys.add(k);
-    }
-    return candidates;
-  });
-
-  const outlineCore = stitchHtmlBodyFromH2PassageSections({
-    leadingHtml: "",
-    sections: workingSections.map((sec) => ({
-      ...sec,
-      bodyHtml: "<p>Body section.</p>",
-    })),
-  });
-
-  const answerTask = (async () => {
-    if (!shouldContinue()) return null;
-    stepCursor += 1;
-    onStepProgress?.(stepCursor, totalBodySteps, "Answer");
-    const ansRes = await generateAndPrependAnswerHtml({
-      sourceHtml: outlineCore,
-      articleTitle,
-      focusKeyword,
-      pageUrl,
-      connectedSite: site ? { name: site.name, siteUrl: site.siteUrl } : undefined,
-      site: site ?? undefined,
-      pageKind: sitemapSource === "sap" ? "entity" : "post",
-      seoResearchBrief,
-      previousAnswerHtml: ansBefore,
-      moneyPageCandidates: answerMoneyPages,
-      apiKey,
-      model: getBlogModel(site?.id),
-    });
-    logger.success(`[Auto SEO] Answer rewritten (${ansRes.answerHtml.length} chars) for ${pageUrl}`);
-    return ansRes.answerHtml;
-  })();
-
-  const overviewTask = (async () => {
-    if (!shouldContinue()) return null;
-    stepCursor += 1;
-    onStepProgress?.(stepCursor, totalBodySteps, "Overview");
-    const overviewBody =
-      ovBefore.replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/i, "").trim() || ovBefore.trim();
-    const rewritten = await rewriteBlogPassageSection({
-      mode: "copy",
-      section: {
-        id: "overview",
-        index: 0,
-        h2OpenTag: `<h2 id="overview">`,
-        title: "Overview",
-        bodyHtml: overviewBody || legacyCoreHtml,
-      },
-      siblingTitles: workingSections.map((s) => s.title),
-      ...passageRewriteCtx,
-    });
-    const body = rewritten.bodyHtml.trim();
-    if (!body) {
-      logger.warn(`[Auto SEO] Overview empty for ${pageUrl}; keeping the existing overview.`);
-      return ovBefore.trim() || null;
-    }
-    const overviewHtml = `<h2 id="overview">Overview</h2>\n${body}`;
-    logger.success(`[Auto SEO] Overview rewritten (${overviewHtml.length} chars) for ${pageUrl}`);
-    return overviewHtml;
-  })();
-
-  const introTask = (async () => {
-    if (!shouldContinue()) return null;
-    stepCursor += 1;
-    onStepProgress?.(stepCursor, totalBodySteps, "Introduction");
-    const rewritten = await rewriteBlogPassageSection({
-      mode: "copy",
-      section: {
-        id: "introduction",
-        index: 0,
-        h2OpenTag: `<h2>`,
-        title: "Introduction",
-        bodyHtml: introSeedHtml,
-      },
-      siblingTitles: ["Overview", ...workingSections.map((s) => s.title)],
-      ...passageRewriteCtx,
-    });
-    const intro = rewritten.bodyHtml.trim();
-    logger.success(`[Auto SEO] Intro rewritten (${intro.length} chars) for ${pageUrl}`);
-    return intro;
-  })();
-
-  const [rewrittenAnswer, rewrittenOverview, rewrittenIntro] = await Promise.all([
-    answerTask,
-    overviewTask,
-    introTask,
-  ]);
-
-  const sectionResults: Array<{
-    sIdx: number;
-    sec: BlogPassageSection;
-    rewritten: { title: string; bodyHtml: string };
-    kept: boolean;
-  } | null> = [];
-  let lastSectionBlacklist = rewrittenIntro?.trim()
-    ? pointsToIgnore("Introduction", rewrittenIntro)
+  const storedBriefRaw = seoResearchBrief?.trim() || "";
+  const parsedBrief = parseSeoResearchBrief(storedBriefRaw);
+  const llmAuditSummary = llmAuditGuidanceFromBrief(parsedBrief).trim();
+  const firstPartyAuthorityBlock = parsedBrief
+    ? firstPartyAuthorityBlockFromBrief(parsedBrief, "")
     : "";
-  for (let sIdx = 0; sIdx < workingSections.length; sIdx += 1) {
-    const sec = workingSections[sIdx]!;
-    if (!shouldContinue()) {
-      sectionResults.push(null);
-      continue;
+  const llmAuditAuthorityLinks: LlmAuditAuthorityLinkLike[] = [];
+
+  const selections = storedBriefRaw
+    ? buildOptimizeSelectionsFromStoredBrief({
+        primaryKeyword,
+        selectedKeyword: { query: primaryKeyword, clicks: 0, impressions: 0 },
+        gscResult: null,
+        seoResearchBrief: storedBriefRaw,
+        sapEntity: entityForLocalTemplate,
+      })
+    : null;
+
+  const keywordData: KeywordData = selections?.keywordData ?? {
+    keyword: primaryKeyword,
+    searchVolume: 0,
+    difficulty: 0,
+    cpc: 0,
+    competition: "LOW",
+    intent: "informational",
+    relatedKeywords: [],
+    serpFeatures: [],
+  };
+  const selectedKeywords = selections?.selectedKeywords ?? [primaryKeyword];
+  const selectedH2Sections = selections?.selectedH2Sections ?? [];
+  const selectedPeopleAlsoAsk = selections?.selectedPeopleAlsoAsk ?? [];
+  const selectedResearchLinks = selections?.selectedResearchLinks ?? [];
+
+  const postsForInternalLinks = await resolveCreatorStudioInternalLinks({ site, pageUrl });
+  if (!shouldContinue()) {
+    return { html: sourceHtml, h2Titles: [], trailingFaq, savedClaims };
+  }
+
+  const userPromptNotes = researchReadingDigest?.trim() || undefined;
+
+  // 1. Creator Studio Checklist
+  onStepProgress?.(1, totalBodySteps, "Generating checklist...");
+  logger.start(`[Auto SEO] Creator Studio checklist: ${pageUrl}`);
+  const checklistResult = await generateChecklistFromSelections(
+    selectedKeywords,
+    selectedH2Sections,
+    resolvedTitle,
+    keywordData,
+    {
+      apiKey,
+      model: pipelineResearchModel,
+      temperature: 1.0,
+      maxTokens: 16000,
+      topP: 0.9,
+      userPrompt: userPromptNotes,
+      entity: entityForLocalTemplate,
+      selectedPeopleAlsoAsk,
+      selectedResearchLinks,
+      connectedSite,
+      wordPressPosts: postsForInternalLinks,
+      siteId: site?.id,
+      primaryKeyword,
+      currentPageUrl: pageUrl,
+      llmAuditSummary: llmAuditSummary || undefined,
+      firstPartyAuthorityBlock: firstPartyAuthorityBlock || undefined,
+      ...(llmAuditAuthorityLinks.length ? { llmAuditAuthorityLinks } : {}),
+      ...(!entityForLocalTemplate && storedBriefRaw ? { serpResearchBriefJson: storedBriefRaw } : {}),
+    },
+  );
+  if (!shouldContinue()) {
+    return { html: sourceHtml, h2Titles: [], trailingFaq, savedClaims };
+  }
+
+  let checklist = injectLlmAuditAuthorityLinksIntoChecklist(
+    checklistResult.items,
+    llmAuditAuthorityLinks,
+  );
+  const pipelineChecklist = prepareChecklistForPipeline(checklist, {
+    sapEntity: entityForLocalTemplate,
+  });
+  if (pipelineChecklist.length === 0) {
+    throw new Error(`Creator Studio checklist returned empty for ${pageUrl}.`);
+  }
+
+  // 2. Creator Studio Link Targets + Blueprint (in parallel, identical to bulk-row-checklist-blueprint-phase)
+  onStepProgress?.(2, totalBodySteps, "Planning links & blueprint...");
+  const bodyTitlesForLinkPlan = checklistResult.h2Outline?.length
+    ? checklistResult.h2Outline
+    : selectedH2Sections;
+
+  const runLinkTargetsTask = async (): Promise<LinkTargetsPlan | undefined> => {
+    if (!site?.id || postsForInternalLinks.length === 0 || bodyTitlesForLinkPlan.length === 0) {
+      return undefined;
     }
-    stepCursor += 1;
-    onStepProgress?.(stepCursor, totalBodySteps, sec.title || `Section ${sIdx + 1}`);
-    if (sectionActions[sIdx] === "keep") {
-      logger.success(
-        `[Auto SEO] H2 ${sIdx + 1}/${workingSections.length} kept: "${sec.title}"`,
+    try {
+      const linkOptFileManager = new OptimizationFileManager();
+      const linkFileSlug =
+        sanitizeWordPressSlugSegment(primaryKeyword) || "article";
+      return await runContentLinkTargetsHarness({
+        apiKey,
+        siteId: site.id,
+        primaryKeyword,
+        bodySectionTitles: bodyTitlesForLinkPlan,
+        linkPool: bulkPostsToExtraTextLinkRows(postsForInternalLinks),
+        fileManager: linkOptFileManager,
+        fileSlug: linkFileSlug,
+      });
+    } catch (e) {
+      logger.warn("[Auto SEO] Internal link target planning failed (non-fatal):", e);
+      return undefined;
+    }
+  };
+
+  const flowPurposeStr = buildFocusedArticlePurpose(primaryKeyword);
+  const templateContext: BlogTemplateContext = {
+    flowTitle: resolvedTitle,
+    flowPurpose: flowPurposeStr,
+    keywordData,
+    userPrompt: userPromptNotes,
+  };
+
+  const [linkTargetsPlan, blueprintRaw] = await Promise.all([
+    runLinkTargetsTask(),
+    generateBlueprintFromTemplate(pipelineChecklist, templateContext, {
+      apiKey,
+      model: pipelineResearchModel,
+      temperature: 1.0,
+      maxTokens: 8000,
+      topP: 0.9,
+      connectedSite,
+      entity: entityForLocalTemplate,
+      llmAuditSummary: llmAuditSummary || undefined,
+      firstPartyAuthorityBlock: firstPartyAuthorityBlock || undefined,
+      ...(llmAuditAuthorityLinks.length ? { llmAuditAuthorityLinks } : {}),
+    }),
+  ]);
+  if (!shouldContinue()) {
+    return { html: sourceHtml, h2Titles: [], trailingFaq, savedClaims };
+  }
+
+  const agentsWithAuthorityLinks = injectLlmAuditAuthorityLinksIntoBlueprintAgents(
+    blueprintRaw.agents,
+    llmAuditAuthorityLinks,
+  );
+  const blueprintResult = entityForLocalTemplate
+    ? { ...blueprintRaw, agents: agentsWithAuthorityLinks }
+    : enforceForbiddenWordsOnBlueprint(
+        { ...blueprintRaw, agents: agentsWithAuthorityLinks },
+        { sapEntity: undefined },
       );
-      lastSectionBlacklist = pointsToIgnore(sec.title, sec.bodyHtml);
-      sectionResults.push({
-        sIdx,
-        sec,
-        rewritten: { title: sec.title, bodyHtml: sec.bodyHtml },
-        kept: true,
-      });
-      continue;
-    }
-    const rewritten = await rewriteBlogPassageSection({
-      mode: "both",
-      section: sec,
-      siblingTitles: workingSections.filter((_, i) => i !== sIdx).map((s) => s.title),
-      ...passageRewriteCtx,
-      sitemapLinkCandidates: preassignedSectionCandidates[sIdx] ?? [],
-      alreadyCovered: lastSectionBlacklist,
-    });
-    logger.success(
-      `[Auto SEO] H2 ${sIdx + 1}/${workingSections.length}: "${sec.title}" -> "${rewritten.title}"`,
-    );
-    lastSectionBlacklist = pointsToIgnore(rewritten.title, rewritten.bodyHtml);
-    sectionResults.push({ sIdx, sec, rewritten, kept: false });
+  if (checklistResult.h2Outline?.length) {
+    (blueprintResult as { h2Outline?: string[] }).h2Outline = checklistResult.h2Outline;
+  }
+  if (blueprintResult.agents.length === 0) {
+    throw new Error(`Creator Studio blueprint generated no agents for ${pageUrl}.`);
   }
 
-  if (!shouldContinue()) return { ...commitCurrent(), trailingFaq, savedClaims };
+  // 3. Creator Studio Full Harness Generation (Answer -> Overview -> all body H2s including [ILLUSTRATIVE])
+  logger.start(
+    `[Auto SEO] Creator Studio full harness (${blueprintResult.agents.length} blueprint agents): ${pageUrl}`,
+  );
+  const csvRow: CSVRow = {
+    keyword: primaryKeyword,
+    title: resolvedTitle,
+    keyword_focus: primaryKeyword,
+    destination_url: pageUrl,
+    ...(entityForLocalTemplate ? { entity: entityForLocalTemplate } : {}),
+    ...(sitemapSource === "sap" ? { sitemap_type: "entity" } : {}),
+  };
 
-  if (!rewrittenAnswer?.trim()) throw new Error(`Auto SEO Answer empty for ${pageUrl}`);
-  ansHtml = keepFirstAnswerParagraph(stripModelScratchpad(rewrittenAnswer));
-  recordUsedLinksFromHtml(ansHtml);
-  recordOverviewStudioRevision({
-    pageUrl,
-    stepLabel: "Answer",
-    runId: revisionRunId,
-    beforeHtml: ansBefore,
-    afterHtml: ansHtml,
-  });
-
-  if (rewrittenOverview?.trim()) {
-    ovHtml = stripAnswerParagraphs(stripModelScratchpad(rewrittenOverview));
-  } else {
-    logger.warn(`[Auto SEO] Overview missing for ${pageUrl}; body sections still commit.`);
-  }
-
-  if (!rewrittenIntro?.trim()) throw new Error(`Auto SEO Intro empty for ${pageUrl}`);
-  leadingHtml = stripAnswerParagraphs(stripModelScratchpad(rewrittenIntro));
-  recordOverviewStudioRevision({
-    pageUrl,
-    stepLabel: "Introduction",
-    runId: revisionRunId,
-    beforeHtml: legacyCoreHtml.slice(0, 2000),
-    afterHtml: leadingHtml,
-  });
-
-  const usedPassageIds = new Set<string>();
-  for (const res of sectionResults) {
-    if (!res) throw new Error(`Auto SEO section missing for ${pageUrl}`);
-    const { sIdx, sec, rewritten, kept } = res;
-    const oldAnchorIds = new Set(
-      [sec.id, headingTitleToHarnessAnchorId(sec.title)].filter(Boolean),
-    );
-    let nextTitle = (rewritten.title || sec.title).trim();
-    const nextBody = stripAnswerParagraphs(
-      stripModelScratchpad(
-        kept
-          ? normalizeSectionProseHtml(sec.bodyHtml)
-          : normalizeSectionProseHtml(rewritten.bodyHtml),
-      ),
-    );
-    if (!prosePlainText(nextBody).trim()) {
-      throw new Error(`Auto SEO section ${sIdx + 1} empty body for ${pageUrl}`);
-    }
-    recordUsedLinksFromHtml(nextBody);
-
-    const taken = workingSections
-      .map((s, i) => (i === sIdx ? "" : s.title.trim().toLowerCase()))
-      .filter(Boolean);
-    if (!kept && nextTitle && taken.includes(nextTitle.toLowerCase())) {
-      const unique = await rewriteBlogPassageSection({
-        mode: "header",
-        section: { ...sec, title: nextTitle, bodyHtml: nextBody },
-        siblingTitles: workingSections
-          .map((s, i) => (i === sIdx ? "" : s.title))
-          .filter(Boolean),
-        ...passageRewriteCtx,
-      });
-      if (unique.title?.trim()) nextTitle = unique.title.trim();
-    }
-
-    const nextId = allocateUniquePassageAnchorId(
-      nextTitle,
-      usedPassageIds,
-      kept ? sec.id : undefined,
-    );
-    const nextH2OpenTag = `<h2 id="${nextId}">`;
-    if (ovHtml && nextId) {
-      for (const oldAnchorId of oldAnchorIds) {
-        if (oldAnchorId && oldAnchorId !== nextId) {
-          ovHtml = ovHtml
-            .split(`href="#${oldAnchorId}"`)
-            .join(`href="#${nextId}"`)
-            .split(`href='#${oldAnchorId}'`)
-            .join(`href='#${nextId}'`);
-        }
+  const bulkOptions: BulkProcessingOptions = {
+    apiKey: "",
+    openRouterApiKey: apiKey,
+    selectedModel: pipelineBlogModel,
+    temperature: 1.0,
+    maxTokens: 16000,
+    topP: 0.9,
+    sequentialHarnessSections: true,
+    useEntitySitemapTemplate: Boolean(entityForLocalTemplate),
+    onHarnessSection: (payload) => {
+      if (payload.phase === "start") {
+        onStepProgress?.(
+          Math.min(totalBodySteps, payload.sectionIndex + 1),
+          Math.max(payload.totalSections, totalBodySteps),
+          payload.title,
+        );
       }
-    }
+    },
+  };
 
-    recordOverviewStudioRevision({
-      pageUrl,
-      stepLabel: kept
-        ? `${nextTitle || `Section ${sIdx + 1}`} (kept)`
-        : nextTitle || `Section ${sIdx + 1}`,
-      sectionTitle: nextTitle || undefined,
-      runId: revisionRunId,
-      beforeHtml: `${sec.h2OpenTag}${sec.title}</h2>\n${sec.bodyHtml.slice(0, 1500)}`,
-      afterHtml: `${nextH2OpenTag}${nextTitle}</h2>\n${nextBody}`,
-    });
-    workingSections[sIdx] = {
-      ...sec,
-      id: nextId,
-      h2OpenTag: nextH2OpenTag,
-      title: nextTitle,
-      bodyHtml: nextBody,
-    };
+  const md = await generateMarkdownContentHarnessed(
+    blueprintResult,
+    csvRow,
+    keywordData,
+    [],
+    "",
+    bulkOptions,
+    0,
+    connectedSite,
+    postsForInternalLinks,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      acfContextOverride: {
+        keywordFocus: primaryKeyword,
+        seoResearch: storedBriefRaw || undefined,
+      },
+      primaryKeyword,
+      currentPageUrl: pageUrl,
+      siteId: site?.id,
+      wordpressSite: site ?? undefined,
+      harnessEntity: entityForLocalTemplate,
+      llmAuditSummary: llmAuditSummary || undefined,
+      firstPartyAuthorityBlock: firstPartyAuthorityBlock || undefined,
+      llmAuditAuthorityExternalPairs: llmAuditAuthorityLinks.map((link) => ({
+        url: link.url,
+        anchor: link.anchorText,
+      })),
+      savedFactClaims: savedClaims,
+      ...(checklistResult.h2Outline?.length ? { h2Outline: checklistResult.h2Outline } : {}),
+      ...(linkTargetsPlan ? { linkTargetsPlan } : {}),
+    },
+  );
+  if (!shouldContinue()) {
+    return { html: sourceHtml, h2Titles: [], trailingFaq, savedClaims };
   }
+  if (!md || !md.trim()) {
+    throw new Error(`Creator Studio harness returned empty content for ${pageUrl}.`);
+  }
+
+  // 4. Creator Studio Upload Prep (scroll links, H2 anchors, [[LINK]] resolution, Overview bold labels, Answer first)
+  // Fact-check + Research disclosure + final HTML audit run after FAQ stitch (exact same order as Creator Studio).
+  let contentHtml = await prepareHarnessContentForUpload({
+    markdownContent: md,
+    blueprintAgents: blueprintResult.agents,
+    wordPressPosts: postsForInternalLinks,
+    postsForInternalLinks,
+    siteId: site?.id,
+    siteUrl: site?.siteUrl,
+    currentPageUrl: pageUrl,
+    apiKey,
+    keyword: primaryKeyword,
+    articleTitle: resolvedTitle,
+    model: pipelineBlogModel,
+    linkTargetsPlan,
+    site: site ?? null,
+    skipProductFactCheck: true,
+    savedClaims,
+    signal,
+    onProgress: (message) => onStepProgress?.(totalBodySteps, totalBodySteps, message),
+  });
+  if (site?.siteUrl) {
+    contentHtml = sanitizeContentForUpload(
+      contentHtml,
+      site.siteUrl,
+      postsForInternalLinks,
+    );
+  }
+  if (!stitchedArticleHasAnswerH2(contentHtml)) {
+    throw new Error(`Creator Studio rewrite is missing required Answer paragraph for ${pageUrl}.`);
+  }
+
+  const h2Titles = extractH2TextsFromHtml(contentHtml).filter(
+    (t) =>
+      !isAnswerHeadingTitle(t) &&
+      !isOverviewHeadingTitle(t) &&
+      !isFaqHeadingTitle(t) &&
+      !(t.toLowerCase().includes("research") && t.toLowerCase().includes("fact")),
+  );
 
   recordOverviewStudioRevision({
     pageUrl,
-    stepLabel: "Overview",
+    stepLabel: "Full Article (Creator Studio)",
     runId: revisionRunId,
-    beforeHtml: ovBefore,
-    afterHtml: ovHtml,
+    beforeHtml: sourceHtml,
+    afterHtml: contentHtml,
   });
 
-  // Commit the rewritten body before claim extraction so the studio and
-  // fact-check/upload path are not held on silent per-section LLM calls.
-  const committed = commitCurrent();
-  return { ...committed, trailingFaq, savedClaims };
+  onCommitHtml(contentHtml, h2Titles);
+  logger.success(
+    `[Auto SEO] Creator Studio full rewrite complete (${h2Titles.length} body H2s, ${contentHtml.length} chars): ${pageUrl}`,
+  );
+
+  return { html: contentHtml, h2Titles, trailingFaq, savedClaims };
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertAiseoBodyRewriteChanged,
@@ -8,6 +11,8 @@ import { countAutoSeoBlogBodySteps } from "@/lib/overview/overview-auto-seo-blog
 import { runAutoSeoMetaAndFaqFinale } from "@/lib/overview/overview-auto-seo-meta-faq-finale";
 import { buildH2OpenTagForTitle } from "@/lib/overview/overview-blog-passage-sections";
 import type { OverviewRow } from "@/components/overview/overview-meta-row-types";
+
+const testDir = dirname(fileURLToPath(import.meta.url));
 
 describe("aiseo full rewrite contract", () => {
   it("never throws or blocks body html rewrites", () => {
@@ -88,5 +93,18 @@ describe("aiseo full rewrite contract", () => {
 
     expect(startOrder).toEqual(["title", "meta", "faq"]);
     expect(peakConcurrent).toBe(3);
+  });
+
+  it("routes Auto SEO blog rewrite through the exact Creator Studio pipeline without surgical keep skipping", () => {
+    const rewriteSrc = readFileSync(
+      join(testDir, "../../overview/overview-auto-seo-blog-rewrite.ts"),
+      "utf8",
+    );
+    expect(rewriteSrc).toMatch(/generateChecklistFromSelections/);
+    expect(rewriteSrc).toMatch(/generateBlueprintFromTemplate/);
+    expect(rewriteSrc).toMatch(/generateMarkdownContentHarnessed/);
+    expect(rewriteSrc).toMatch(/prepareHarnessContentForUpload/);
+    expect(rewriteSrc).toMatch(/stitchedArticleHasAnswerH2/);
+    expect(rewriteSrc).not.toMatch(/classifyBodySectionFit/);
   });
 });

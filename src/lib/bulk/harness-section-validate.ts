@@ -161,10 +161,13 @@ export function assertHarnessBodySectionComplete(html: string, title: string): v
   }
 }
 
+const ABBREVIATION_PERIOD_RE = /\b(St|Dr|Mr|Mrs|Ms|Jr|Sr|vs|Inc|Ltd|Ave|Rd|Blvd|No|e\.g|i\.e)\./gi;
+
 export function countPlainTextSentences(plain: string): number {
   const t = plain.trim();
   if (!t) return 0;
-  const parts = t.split(/(?<=[.!?]["']?)\s+/).filter((p) => p.trim().length > 0);
+  const masked = t.replace(ABBREVIATION_PERIOD_RE, (m) => m.replace(/\./g, "\u0000"));
+  const parts = masked.split(/(?<=[.!?]["']?)\s+/).filter((p) => p.trim().length > 0);
   if (parts.length > 0) return parts.length;
   return plainTextEndsWithCompleteSentence(t) ? 1 : 0;
 }

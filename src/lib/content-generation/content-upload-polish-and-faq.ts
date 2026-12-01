@@ -5,7 +5,10 @@ import type { RunProgressReporter } from "@/lib/content-optimization/content-opt
 import type { ImageType } from "@/lib/image-section-analyzer";
 import { cleanTitleForNonEntity } from "@/lib/content-optimization/title-cleaning";
 import { mergeExternalLinkPairs, parseExternalSemrushPairsFromAgents, parseLlmAuditAuthorityPairsFromAgents } from "./external-link-placeholders";
-import { prepareHarnessContentForUpload } from "./harness-upload-prep";
+import {
+  applyProductFactCheckResearchAndHtmlAudit,
+  prepareHarnessContentForUpload,
+} from "./harness-upload-prep";
 import { applyOptimizeFaqToHarnessHtml, type PrecomputedAcfSeoBundle } from "./bulk-post-fields-seo-bundle";
 import { deduplicateInternalLinksInHtml, removeInvalidInternalLinks } from "./content-sanitizer";
 import { ensureWhatWeOfferTablePageLinks } from "./what-we-offer-table-page-links";
@@ -13,7 +16,6 @@ import { ensureSemrushExternalLinksInHtml } from "./ensure-semrush-external-link
 import {
   extractSectionMaterialClaims,
   FACT_CHECKER_STEP_LABEL,
-  runProductFactChecker,
 } from "./product-fact-checker";
 import type { ResolvedTargetLike, WpExistingPostLike } from "@/hooks/content-optimization/use-optimization-state";
 import type { ExtraTextInventoryLinkRow } from "./extra-text-inventory-links";
@@ -251,13 +253,16 @@ export async function polishContentForWordPressUpload(args: ContentUploadPolishA
   }
 
   setProgress("polish", 0.92, FACT_CHECKER_STEP_LABEL);
-  htmlContent = await runProductFactChecker({
+  htmlContent = await applyProductFactCheckResearchAndHtmlAudit({
     html: htmlContent,
     site,
+    siteUrl: site.siteUrl,
+    wordPressPosts: context.wordPressPosts,
+    postsForInternalLinks: context.wordPressPosts,
     keyword: primaryKeyword,
-    title: blueprintResult?.title || cleanedExistingTitle || primaryKeyword,
-    currentPageUrl: context.url,
+    articleTitle: blueprintResult?.title || cleanedExistingTitle || primaryKeyword,
     savedClaims: savedFactClaims,
+    apiKey: openRouterApiKey,
     onProgress: (message) => setProgress("polish", 0.93, message),
   });
 

@@ -1,10 +1,14 @@
 import { BLOG_HARNESS_ANSWER_TITLE } from "@/lib/bulk/blog-harness-answer-agent";
 import { injectAnswerParagraphAnchorId } from "@/lib/bulk/harness-section-anchor-ids";
 import { stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
-import { prepareHarnessSectionHtml } from "@/lib/bulk/harness-section-validate";
+import {
+  assertHarnessAnswerProseComplete,
+  prepareHarnessSectionHtml,
+} from "@/lib/bulk/harness-section-validate";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getBlogModel } from "@/lib/optimization-settings-storage";
 import { extractH2TextsFromHtml } from "@/lib/overview/overview-blog-headers-extract";
+import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 import { normalizeEntityHintCommaLabel } from "@/lib/comma-place-label";
 import {
   formatAnswerMoneyPageLinksPromptBlock,
@@ -88,17 +92,18 @@ export async function generateAnswerSectionHtml(args: GenerateAnswerSectionArgs)
     .filter(Boolean)
     .join("\n\n");
 
-  const model = args.model?.trim() || getProductionModel();
+  const model = args.model?.trim() || getBlogModel(args.site?.id);
   const answerResult = await callOpenRouterChatCompletion({
     apiKey: args.apiKey,
     model,
     system: answerSystem,
     user: answerUserPrompt,
-    maxTokens: 384,
+    maxTokens: 2048,
     temperature: 0.6,
+    siteId: args.site?.id ?? null,
     signal: args.signal,
   });
-  const rawAnswer = (answerResult.content || "").trim();
+  const rawAnswer = stripModelScratchpad((answerResult.content || "").trim());
   if (!rawAnswer) {
     throw new Error("Answer section could not be generated");
   }
@@ -107,7 +112,9 @@ export async function generateAnswerSectionHtml(args: GenerateAnswerSectionArgs)
     isOverview: false,
     isAnswer: true,
   });
-  return prepared.trim() || rawAnswer;
+  const finalAnswer = prepared.trim() || rawAnswer;
+  assertHarnessAnswerProseComplete(finalAnswer);
+  return finalAnswer;
 }
 
 export type PrependAnswerResult = {

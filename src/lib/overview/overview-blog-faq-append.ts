@@ -181,9 +181,11 @@ export function buildFaqSectionHtml(
     .filter((e) => e.question.length > 0 && e.answer.length > 0);
   if (!cleaned.length) return "";
 
-  const items = cleaned.map(
-    (e) => `<h3>${escapeHtml(e.question)}</h3>\n<p>${escapeHtml(e.answer)}</p>`,
+  const rows = cleaned.map(
+    (e) =>
+      `<tr><td style="white-space:normal;overflow:visible;word-break:normal;vertical-align:top;">${escapeHtml(e.question)}</td><td style="white-space:normal;overflow:visible;word-break:normal;vertical-align:top;">${escapeHtml(e.answer)}</td></tr>`,
   );
+  const tableHtml = `<table style="width:100%;table-layout:auto;"><thead><tr><th scope="col" style="white-space:normal;">Question</th><th scope="col" style="white-space:normal;">Answer</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 
   // Do NOT embed <script type="application/ld+json"> inside WordPress post_content by default:
   // WP wpautop wraps <script> in <p><script>...</script></p> and WP shortcode/kses filters strip [...] arrays.
@@ -194,7 +196,7 @@ export function buildFaqSectionHtml(
   const inner = [
     `<h2 id="${HARNESS_FAQ_ANCHOR_ID}">FAQ</h2>`,
     ...(intro ? [`<p>${escapeHtml(intro)}</p>`] : []),
-    ...items,
+    tableHtml,
     ...(schemaScript ? [schemaScript] : []),
   ].join("\n");
 
