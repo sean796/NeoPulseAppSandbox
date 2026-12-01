@@ -13,11 +13,13 @@ class Neo_Pulse_App_Gmail_Import_Client {
 	const GMAIL_MESSAGE_URL   = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/';
 	const DRIVE_EXPORT_URL    = 'https://www.googleapis.com/drive/v3/files/';
 	const GEMINI_NOTES_SENDER = 'gemini-notes@google.com';
+	const OWNER_EMAIL         = 'sean@neodigital.ca';
+	const OWNER_FIRST_NAME    = 'sean';
 	const MAX_SCAN            = 15;
 	const MAX_INBOX_BODY      = 2500;
 	const MAX_TRANSCRIPT      = 120000;
-	const MEETINGS_QUERY      = 'from:gemini-notes@google.com';
-	const INBOX_QUERY         = 'in:inbox -category:promotions -category:social -category:updates -from:noreply -from:no-reply -from:agentmail.to -from:gemini-notes@google.com -from:mailer-daemon -subject:"Password Reset" -subject:"Invitation:"';
+	const MEETINGS_QUERY      = 'from:gemini-notes@google.com to:sean@neodigital.ca "Sean"';
+	const INBOX_QUERY         = 'in:inbox to:sean@neodigital.ca -category:promotions -category:social -category:updates -from:noreply -from:no-reply -from:agentmail.to -from:gemini-notes@google.com -from:mailer-daemon -subject:"Accepted:" -subject:"Declined:" -subject:"Tentative:" -subject:"Updated invitation:" -subject:"Canceled event:" -subject:"Password Reset" -subject:"Invitation:"';
 
 	/**
 	 * @param array<string,mixed> $body
@@ -69,8 +71,12 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			if ( $id === '' ) {
 				continue;
 			}
-			$meta = $include_bodies
-				? self::fetch_message_with_body( $id, (string) $access )
+			$meta = ( $include_bodies || $scope === 'meetings' )
+				? self::fetch_message_with_body(
+					$id,
+					(string) $access,
+					$scope === 'meetings' ? self::MAX_TRANSCRIPT : self::MAX_INBOX_BODY
+				)
 				: self::fetch_message_headers( $id, (string) $access );
 			if ( is_wp_error( $meta ) ) {
 				continue;
@@ -79,6 +85,12 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			if ( $scope === 'meetings' ) {
 				if ( strpos( $from_lower, self::GEMINI_NOTES_SENDER ) === false ) {
 					continue;
+				}
+				if ( ! self::meeting_directed_at_owner( $meta ) ) {
+					continue;
+				}
+				if ( ! $include_bodies ) {
+					unset( $meta['body'] );
 				}
 			} else {
 				if ( self::is_automated_inbox_noise( $from_lower, (string) $meta['subject'] ) ) {
@@ -194,7 +206,7 @@ class Neo_Pulse_App_Gmail_Import_Client {
 	/**
 	 * @return array{id:string,threadId:string,subject:string,from:string,date:string,snippet:string,body:string}|WP_Error
 	 */
-	private static function fetch_message_with_body( string $message_id, string $access_token ) {
+	private static function fetch_message_with_body( string $message_id, string $access_token, int $max_chars = self::MAX_INBOX_BODY ) {
 		$url  = self::GMAIL_MESSAGE_URL . rawurlencode( $message_id ) . '?format=full';
 		$data = self::google_get( $url, $access_token );
 		if ( is_wp_error( $data ) ) {
@@ -203,8 +215,8 @@ class Neo_Pulse_App_Gmail_Import_Client {
 		$payload = isset( $data['payload'] ) && is_array( $data['payload'] ) ? $data['payload'] : array();
 		$headers = self::headers_map( isset( $payload['headers'] ) && is_array( $payload['headers'] ) ? $payload['headers'] : array() );
 		$body    = self::extract_body_text( $payload );
-		if ( strlen( $body ) > self::MAX_INBOX_BODY ) {
-			$body = substr( $body, 0, self::MAX_INBOX_BODY ) . "\n[truncated]";
+		if ( strlen( $body ) > $max_chars ) {
+			$body = substr( $body, 0, $max_chars ) . "\n[truncated]";
 		}
 		return array(
 			'id'       => $message_id,
@@ -215,6 +227,26 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			'snippet'  => isset( $data['snippet'] ) ? (string) $data['snippet'] : '',
 			'body'     => $body,
 		);
+	}
+
+	/**
+	 * Keep only Gemini meeting notes that have action items or notes directed at Sean.
+	 *
+	 * @param array<string,mixed> $meta
+	 */
+	private static function meeting_directed_at_owner( array $meta ): bool {
+		$subject = (string) ( $meta['subject'] ?? '' );
+		$body    = (string) ( $meta['body'] ?? '' );
+		$snippet = (string) ( $meta['snippet'] ?? '' );
+		if ( stripos( $body, 'suggested next steps' ) !== false ) {
+			$parts = preg_split( '/suggested next steps/i', $body, 2 );
+			$tail  = isset( $parts[1] ) ? (string) $parts[1] : '';
+			return preg_match( '/\bsean\b/i', $tail ) === 1;
+		}
+		if ( stripos( $subject, self::OWNER_FIRST_NAME ) !== false ) {
+			return true;
+		}
+		return preg_match( '/\bsean\b/i', $body . ' ' . $snippet ) === 1;
 	}
 
 	private static function is_automated_inbox_noise( string $from_lower, string $subject ): bool {
@@ -233,7 +265,21 @@ class Neo_Pulse_App_Gmail_Import_Client {
 			}
 		}
 		$subject_lower = strtolower( trim( $subject ) );
-		if ( strpos( $subject_lower, 'password reset' ) !== false || strpos( $subject_lower, 'invitation:' ) === 0 ) {
+		$blocked_prefixes = array(
+			'accepted:',
+			'declined:',
+			'tentative:',
+			'invitation:',
+			'updated invitation:',
+			'canceled event:',
+			'cancelled event:',
+		);
+		foreach ( $blocked_prefixes as $prefix ) {
+			if ( strpos( $subject_lower, $prefix ) === 0 ) {
+				return true;
+			}
+		}
+		if ( strpos( $subject_lower, 'password reset' ) !== false ) {
 			return true;
 		}
 		return false;
