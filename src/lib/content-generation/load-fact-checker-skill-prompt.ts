@@ -121,7 +121,7 @@ Never stop the post: rewrite rejected edits, or omit the claim.`;
   ].join("\n");
 }
 
-/** Fact-checker user prompt: saved quotes + live DataForSEO Google Search evidence. Never the article body. */
+/** Fact-checker user prompt: saved quotes grounded via live web search (:online). Never the article body. */
 export function buildProductFactCheckerClaimsUser(args: {
   quotes: string[];
   macro: { name: string; siteUrl: string; city: string; state: string; country: string };
@@ -134,7 +134,7 @@ export function buildProductFactCheckerClaimsUser(args: {
   const lines = [
     "Follow the Fact Checker skill and fact-check-rules in the system prompt.",
     "Validate only the SAVED QUOTES below. Do not invent extra quotes. You do not have the article body.",
-    "Ground every quote using ONLY the LIVE GOOGLE SEARCH EVIDENCE (DataForSEO SERP) below. Competitive-neutral sources only. Never invent URLs or cite URLs not present in the search evidence.",
+    "Ground every material claim with live web search using real competitive-neutral primary sources (manufacturers, government agencies, standards bodies). End every web search query with LATEST_YEAR from the system prompt. Never cite google.com/goto, google.com/url, or google.com/search redirect URLs, and never invent URLs.",
     "Every saved quote must be in edits. unhandledQuotes must be [].",
     "Each quote must occur exactly once when applied. If a sentence is repeated, extend it with unique neighboring words and return one edit per copy.",
     "",
@@ -148,7 +148,7 @@ export function buildProductFactCheckerClaimsUser(args: {
   if (args.searchEvidence?.trim()) {
     lines.push(
       "",
-      "LIVE GOOGLE SEARCH EVIDENCE (DataForSEO SERP — cite ONLY verified http(s) URLs listed below):",
+      "SUPPLEMENTAL SEARCH EVIDENCE:",
       args.searchEvidence.trim(),
     );
   }

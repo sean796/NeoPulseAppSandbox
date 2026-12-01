@@ -14,7 +14,6 @@ import {
   applyProductFactCheckResearchAndHtmlAudit,
   prepareHarnessContentForUpload,
 } from "@/lib/content-generation/harness-upload-prep";
-import { collectMaterialClaimsFromArticleHtml } from "@/lib/content-generation/product-fact-checker";
 import { sanitizeContentForUpload } from "@/lib/content-generation/content-sanitizer";
 import { generateMetaDescription } from "@/lib/content-generation/content-generator";
 import { hasCsvFilledMeta } from "@/lib/bulk/prefilled-bulk-row-contract";
@@ -146,43 +145,26 @@ export async function runBulkRowContentAndMediaPhase(input: {
       options.onProgress,
     );
 
-    // Run link resolution and claim extraction (when sections did not already extract claims) in parallel.
-    const shouldCollectClaimsInParallel = Boolean(
-      siteForFactCheck && savedFactClaims.length === 0,
-    );
-    const [preparedHtml, parallelClaims] = await Promise.all([
-      prepareHarnessContentForUpload({
-        markdownContent: md,
-        blueprintAgents: blueprintResult.agents,
-        wordPressPosts: postsForInternalLinks,
-        postsForInternalLinks,
-        siteId: resolvedSiteId,
-        siteUrl: resolvedSiteUrl,
-        currentPageUrl: enrichedRow.destination_url?.trim() || undefined,
-        externalUrlPairs: rowExplicitExternalPairs,
-        apiKey: options.openRouterApiKey || loadApiKey(),
-        keyword: bulkPrimaryKwResolved,
-        articleTitle: bulkResolvedPostTitle,
-        model: pipelineBlogModel,
-        linkTargetsPlan,
-        site: siteForFactCheck,
-        skipProductFactCheck: true,
-        skipHtmlQualityControl: true,
-        savedClaims: savedFactClaims,
-        onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
-      }),
-      shouldCollectClaimsInParallel
-        ? collectMaterialClaimsFromArticleHtml({
-            html: md,
-            siteId: siteForFactCheck!.id,
-            apiKey: options.openRouterApiKey || loadApiKey(),
-            onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
-          }).catch(() => [])
-        : Promise.resolve([]),
-    ]);
-    if (parallelClaims.length > 0 && savedFactClaims.length === 0) {
-      savedFactClaims.push(...parallelClaims);
-    }
+    const preparedHtml = await prepareHarnessContentForUpload({
+      markdownContent: md,
+      blueprintAgents: blueprintResult.agents,
+      wordPressPosts: postsForInternalLinks,
+      postsForInternalLinks,
+      siteId: resolvedSiteId,
+      siteUrl: resolvedSiteUrl,
+      currentPageUrl: enrichedRow.destination_url?.trim() || undefined,
+      externalUrlPairs: rowExplicitExternalPairs,
+      apiKey: options.openRouterApiKey || loadApiKey(),
+      keyword: bulkPrimaryKwResolved,
+      articleTitle: bulkResolvedPostTitle,
+      model: pipelineBlogModel,
+      linkTargetsPlan,
+      site: siteForFactCheck,
+      skipProductFactCheck: true,
+      skipHtmlQualityControl: true,
+      savedClaims: savedFactClaims,
+      onProgress: (message) => options.onProgress?.(rowIndex, 0, message),
+    });
 
     let contentHtml = preparedHtml;
     if (resolvedSiteUrl) {

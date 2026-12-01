@@ -11,34 +11,12 @@ vi.mock("@/lib/openrouter-api-key-resolve", () => ({
   resolveOpenRouterApiKeyForHarness: vi.fn(async () => "test-key"),
 }));
 
-vi.mock("@/lib/content-generation/dfs-google-search-evidence", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/content-generation/dfs-google-search-evidence")>();
-  return {
-    ...actual,
-    fetchDfsGoogleSearchSnippets: vi.fn(async ({ query }: { query: string }) => ({
-      query,
-      items: [
-        {
-          rank: 1,
-          title: "Hunter Douglas",
-          url: "https://www.hunterdouglas.com/bay-windows",
-          domain: "hunterdouglas.com",
-          description: "Manufacturer specification for bay window shades.",
-        },
-      ],
-      paa: [],
-      featuredSnippet: null,
-      urls: ["https://www.hunterdouglas.com/bay-windows"],
-      formattedBlock: `QUERY: ${query}\nORGANIC_RESULTS:\n- [1] Hunter Douglas (https://www.hunterdouglas.com/bay-windows) — Manufacturer specification for bay window shades.`,
-    })),
-  };
-});
-
 import {
   FACT_CHECKER_STEP_LABEL,
   NAP_AUDIT_STEP_LABEL,
   PRODUCT_FACT_CHECKER_MODEL,
   runProductFactChecker,
+  validateProductFactEdit,
 } from "../product-fact-checker";
 
 const REPEATED = "Standard three-panel bay windows typically span 126 to 184 inches.";
@@ -187,5 +165,64 @@ describe("runProductFactChecker", () => {
     expect(out).toContain("Nearby stays.");
     expect(progress).toContain(`${FACT_CHECKER_STEP_LABEL}: omitting unverified claims`);
     expect(progress).toContain(NAP_AUDIT_STEP_LABEL);
+  });
+
+  it("uses OpenRouter :online web search and rejects Google goto redirect URLs", () => {
+    expect(PRODUCT_FACT_CHECKER_MODEL).toBe("openai/gpt-6-sol:online");
+    expect(() =>
+      validateProductFactEdit(
+        {
+          quote: "Cellular shades trap air in honeycomb pockets.",
+          verdict: "supported",
+          replacement: "Cellular shades trap air in honeycomb pockets.",
+          anchor: "Cellular shades",
+          sourceUrl: "https://google.com/goto?url=CAESegHEIkXXq5",
+          sourceTitle: "Google",
+          qualification: "",
+        },
+        "intheshadeflorida.com",
+      ),
+    ).toThrow(/Google redirect/i);
+  });
+
+  it("extracts per-H2 claims from final HTML when savedClaims is omitted", async () => {
+    const q1 = "Honeycomb air pockets slow heat gain at sunny glass.";
+    const q2 = "PowerView Gen 3 automation pairs with a gateway or remote.";
+    const html = `<h2>Energy Control</h2><p>${q1}</p><h2>Motorized Controls</h2><p>${q2}</p>`;
+    postOpenRouterAppChat
+      .mockResolvedValueOnce({ content: JSON.stringify({ edits: [] }) })
+      .mockResolvedValueOnce({ content: JSON.stringify({ quotes: [q1] }) })
+      .mockResolvedValueOnce({ content: JSON.stringify({ quotes: [q2] }) })
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          edits: [
+            {
+              quote: q1,
+              verdict: "supported",
+              replacement: q1,
+              anchor: "Honeycomb air pockets",
+              sourceUrl: "https://www.energy.gov/energysaver/energy-efficient-window-coverings",
+              sourceTitle: "Energy.gov",
+              qualification: "",
+            },
+            {
+              quote: q2,
+              verdict: "supported",
+              replacement: q2,
+              anchor: "PowerView Gen 3",
+              sourceUrl: "https://www.hunterdouglas.com/operating-systems/motorized/powerview-automation",
+              sourceTitle: "Hunter Douglas",
+              qualification: "",
+            },
+          ],
+          unhandledQuotes: [],
+        }),
+      });
+
+    const out = await runProductFactChecker({ html, title: "Shades Guide" });
+
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(4);
+    expect(out).toContain("https://www.energy.gov/energysaver/energy-efficient-window-coverings");
+    expect(out).toContain("https://www.hunterdouglas.com/operating-systems/motorized/powerview-automation");
   });
 });

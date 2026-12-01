@@ -41,7 +41,6 @@ import {
   applyLinkTargetsPlanToHtmlDeterministic,
 } from "@/lib/content-generation/ensure-links-per-section";
 import {
-  collectMaterialClaimsFromArticleHtml,
   runProductFactChecker,
 } from "@/lib/content-generation/product-fact-checker";
 import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
@@ -270,23 +269,14 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   if (!htmlContent?.trim()) return htmlContent;
 
   if (!args.skipProductFactCheck && args.site) {
-    // Auto SEO path: collect claims per H2 + FAQ, then the same runProductFactChecker.
-    const savedClaims =
-      args.savedClaims && args.savedClaims.length > 0
-        ? args.savedClaims
-        : await collectMaterialClaimsFromArticleHtml({
-            html: htmlContent,
-            siteId: args.site.id,
-            apiKey: args.apiKey,
-            signal: args.signal,
-            onProgress: args.onProgress,
-          });
+    // Pass undefined when no section claims were pre-saved so runProductFactChecker collects
+    // per-H2 claims from final HTML after editRepeatedPassages (every quote matches verbatim).
     htmlContent = await runProductFactChecker({
       html: htmlContent,
       site: args.site,
       keyword: args.keyword ?? "",
       title: args.articleTitle ?? "",
-      savedClaims,
+      savedClaims: args.savedClaims?.length ? args.savedClaims : undefined,
       onProgress: args.onProgress,
       signal: args.signal,
     });

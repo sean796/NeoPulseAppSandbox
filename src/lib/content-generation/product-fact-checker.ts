@@ -22,10 +22,7 @@ import {
   runNapAudit,
 } from "@/lib/content-generation/nap-audit";
 import { editRepeatedPassages } from "@/lib/content-generation/originality-passage-edit";
-import {
-  buildFactCheckQueriesFromClaims,
-  fetchDfsGoogleSearchSnippets,
-} from "@/lib/content-generation/dfs-google-search-evidence";
+import { logger } from "@/lib/logger";
 
 export { FACT_SOURCE_ATTR } from "@/lib/content-generation/fact-source-markdown-link";
 export { NAP_AUDIT_STEP_LABEL } from "@/lib/content-generation/nap-audit";
@@ -34,8 +31,8 @@ export const FACT_CHECKER_STEP_LABEL = "Facts, originality, and authority checke
 /** One rewrite call, then soft-finish omits invalid claims so the post still finishes. */
 export const FACT_CHECK_REWRITE_ATTEMPTS = 1;
 const FACT_CHECK_CALL_TIMEOUT_MS = 180_000;
-/** Normal (non-:online) model grounded by DataForSEO Google Organic SERP searches (zero OpenRouter web surcharge). */
-export const PRODUCT_FACT_CHECKER_MODEL = "openai/gpt-6-sol";
+/** GPT-6 Sol :online — live web search for real primary-source URLs (matches PHP Fact Checker worker). */
+export const PRODUCT_FACT_CHECKER_MODEL = "openai/gpt-6-sol:online";
 const EXTRACT_MAX_QUOTES = 2;
 
 export type SavedFactClaim = {
@@ -283,6 +280,14 @@ export function validateProductFactEdit(
   if (!sourceHost) {
     throw new Error(
       `Fact checker failed: sourceUrl host is invalid (quote: ${quote.slice(0, 80)}).`,
+    );
+  }
+  if (
+    sourceHost === "google.com" &&
+    /^https?:\/\/(?:www\.)?google\.com\/(?:goto|url|search)\b/i.test(sourceUrl)
+  ) {
+    throw new Error(
+      `Fact checker failed: sourceUrl must be the real destination page, not a Google redirect or search URL (quote: ${quote.slice(0, 80)}).`,
     );
   }
   if (clientHost && sourceHost === clientHost) {
@@ -662,40 +667,18 @@ export async function runProductFactChecker(input: {
   let claims = filterClaimsPresentInHtml(workingHtml, normalizeSavedClaims(input.savedClaims));
   if (input.savedClaims === undefined) {
     input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Reviewing content`);
-    claims = await extractSectionMaterialClaims({
-      sectionHtml: workingHtml,
-      sectionTitle: input.title,
+    claims = await collectMaterialClaimsFromArticleHtml({
+      html: workingHtml,
       siteId: input.site?.id,
       apiKey,
       signal: input.signal,
+      onProgress: input.onProgress,
     });
     claims = filterClaimsPresentInHtml(workingHtml, claims);
   }
   if (claims.length === 0) return finishWorking(workingHtml);
 
   const quoteList = claims.map((c) => c.quote);
-  const dfsQueries = buildFactCheckQueriesFromClaims(quoteList, {
-    keyword: input.keyword,
-    city: macro.city,
-    maxQueries: 4,
-  });
-  const locationLabel = [macro.city, macro.state, macro.country].filter(Boolean).join(", ");
-  const dfsResults = await Promise.all(
-    dfsQueries.map((query) =>
-      fetchDfsGoogleSearchSnippets({
-        query,
-        site: input.site,
-        location: locationLabel || undefined,
-        maxResults: 6,
-        excludeHost: clientHost || undefined,
-      }),
-    ),
-  );
-  const searchEvidence = dfsResults
-    .map((r) => r.formattedBlock)
-    .filter(Boolean)
-    .join("\n\n");
-
   const system = buildProductFactCheckerSystemPrompt();
   let rejection = "";
   let lastEdits: ProductFactEdit[] | null = null;
@@ -718,7 +701,6 @@ export async function runProductFactChecker(input: {
           keyword: input.keyword,
           title: input.title,
           rejection,
-          searchEvidence,
         }),
         maxTokens: openRouterMaxOutputTokens(),
         signal,
@@ -741,9 +723,13 @@ export async function runProductFactChecker(input: {
     } catch (err) {
       if (input.signal?.aborted) throw err;
       if (err instanceof Error && err.name === "AbortError") {
+        logger.warn("[ProductFactChecker] Timed out waiting for web fact check.");
         return finishWorking(workingHtml);
       }
-      if (!isRewriteableFactCheckError(err)) return finishWorking(workingHtml);
+      if (!isRewriteableFactCheckError(err)) {
+        logger.warn("[ProductFactChecker] Non-rewriteable error:", factCheckErrorMessage(err));
+        return finishWorking(workingHtml);
+      }
       const repeated = factCheckErrorMessage(err).includes("quote appears more than once");
       if (attempt === FACT_CHECK_REWRITE_ATTEMPTS && repeated && lastEdits) {
         return finishWorking(

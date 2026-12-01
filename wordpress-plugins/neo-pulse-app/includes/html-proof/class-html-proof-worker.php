@@ -571,11 +571,15 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			return $proof;
 		}
 		$edited = ! empty( $proof['changed'] );
+		$final_html = $edited ? (string) ( $proof['html'] ?? '' ) : (string) $content;
 		if ( $edited ) {
-			$write = self::update_post_content( $site, $post, (string) ( $proof['html'] ?? '' ) );
+			$write = self::update_post_content( $site, $post, $final_html );
 			if ( is_wp_error( $write ) ) {
 				return $write;
 			}
+		}
+		if ( preg_match( '/class=["\'][^"\']*\bflo-faq\b/i', $final_html ) || preg_match( '/<details\b/i', $final_html ) ) {
+			self::ensure_site_flo_faq_css( $site );
 		}
 		return array(
 			'ok'     => true,
@@ -584,6 +588,60 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			'open'   => (int) ( $proof['open'] ?? 0 ),
 			'rows'   => isset( $proof['rows'] ) && is_array( $proof['rows'] ) ? $proof['rows'] : array(),
 		);
+	}
+
+	/**
+	 * Ensure .flo-faq summary/h3 inline alignment CSS is active on the client site via Neo MCP
+	 * when the site neither has it in Additional CSS nor runs neo-pulse-wp's auto-enqueued FAQ CSS.
+	 *
+	 * @param array<string,mixed> $site
+	 */
+	public static function ensure_site_flo_faq_css( array $site ): bool {
+		$mcp = self::mcp_client( $site );
+		if ( is_wp_error( $mcp ) ) {
+			return false;
+		}
+		$css = "/* Semantic flo-faq details/summary inline alignment */\n"
+			. ".flo-faq summary {\n"
+			. "  display: flex;\n"
+			. "  align-items: baseline;\n"
+			. "  gap: 0.6rem;\n"
+			. "  cursor: pointer;\n"
+			. "  list-style: none;\n"
+			. "}\n\n"
+			. ".flo-faq summary::-webkit-details-marker {\n"
+			. "  display: none;\n"
+			. "}\n\n"
+			. ".flo-faq summary::before {\n"
+			. "  content: \"\\25B8\";\n"
+			. "  font-size: 0.9em;\n"
+			. "  transition: transform 0.2s ease;\n"
+			. "  flex-shrink: 0;\n"
+			. "}\n\n"
+			. ".flo-faq details[open] summary::before {\n"
+			. "  transform: rotate(90deg);\n"
+			. "}\n\n"
+			. ".flo-faq summary h3 {\n"
+			. "  margin: 0;\n"
+			. "  display: inline;\n"
+			. "}";
+		$css_lit = var_export( $css, true );
+		$code    = 'return (function(){'
+			. ' $existing = function_exists("wp_get_custom_css") ? (string) wp_get_custom_css() : "";'
+			. ' if (stripos($existing, ".flo-faq summary") !== false) { return array("ok"=>true,"changed"=>false); }'
+			. ' if (defined("NEO_PULSE_WP_PLUGIN_DIR")) {'
+			. '   $faq_php = NEO_PULSE_WP_PLUGIN_DIR . "includes/faq/class-neo-pulse-wp-faq.php";'
+			. '   if (is_readable($faq_php) && stripos((string) file_get_contents($faq_php), "maybe_enqueue_flo_faq_styles") !== false) {'
+			. '     return array("ok"=>true,"changed"=>false);'
+			. '   }'
+			. ' }'
+			. ' if (!function_exists("wp_update_custom_css_post")) { return array("ok"=>false,"changed"=>false); }'
+			. ' $next = trim($existing) !== "" ? (rtrim($existing) . "\n\n" . ' . $css_lit . ') : ' . $css_lit . ';'
+			. ' $r = wp_update_custom_css_post($next);'
+			. ' return array("ok"=>!is_wp_error($r),"changed"=>!is_wp_error($r));'
+			. '})();';
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		return ! empty( $res['ok'] );
 	}
 
 	/**
