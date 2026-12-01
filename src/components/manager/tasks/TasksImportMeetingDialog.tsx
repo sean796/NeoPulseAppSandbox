@@ -1,9 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Import, RefreshCw } from "lucide-react";
-import {
-  TaskFormFieldGrid,
-  TaskFormInfieldSelect,
-} from "@/components/manager/tasks/TaskFormLayout";
 import type { TaskFormPayload, WordPressSiteOption } from "@/components/manager/tasks/NewTaskDialog";
 import { loadApiKey } from "@/lib/api";
 import {
@@ -20,10 +16,10 @@ import {
   type GmailImportStatus,
   type GmailMeetingMessage,
 } from "@/lib/task-meeting-import/meeting-import-api";
-import { TASK_STATUS_LABELS, TASK_STATUSES, type TaskStatus } from "@/lib/tasks-types";
+import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
-import { Button, Field, TextareaField } from "@/ui";
+import { Button, TextareaField } from "@/ui";
 import { cn } from "@/lib/utils";
 
 type ImportMode = "gmail" | "paste";
@@ -62,6 +58,13 @@ function shortEmailDate(raw: string): string {
   }).format(new Date(parsed));
 }
 
+function cleanMeetingTitle(subject: string): string {
+  const trimmed = subject.trim();
+  const match = trimmed.match(/^Notes:\s*[“"](.+?)[”"]/i);
+  if (match && match[1]?.trim()) return match[1].trim();
+  return trimmed.replace(/^Notes:\s*/i, "").trim() || "(Untitled meeting)";
+}
+
 export function TasksImportMeetingDialog({
   open,
   onOpenChange,
@@ -95,7 +98,24 @@ export function TasksImportMeetingDialog({
     [members],
   );
 
+  const siteNameById = useMemo(
+    () => new Map(sites.map((s) => [s.id, s.name] as const)),
+    [sites],
+  );
+
+  const memberNameById = useMemo(
+    () =>
+      new Map(
+        humanMembers.map((m) => [
+          m.userId,
+          m.displayName?.trim() || m.email || `User ${m.userId}`,
+        ]),
+      ),
+    [humanMembers],
+  );
+
   const selectedCount = useMemo(() => items.filter((item) => item.selected).length, [items]);
+  const allSelected = items.length > 0 && selectedCount === items.length;
 
   const reset = useCallback(() => {
     setMode("gmail");
@@ -129,8 +149,8 @@ export function TasksImportMeetingDialog({
       setMessages(rows);
       setStatusLine(
         rows.length > 0
-          ? `${rows.length} meeting note${rows.length === 1 ? "" : "s"}`
-          : "No recent Gemini meeting notes found",
+          ? `${rows.length} Gemini meeting note${rows.length === 1 ? "" : "s"}`
+          : "No Gemini meeting notes found",
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not load Gmail meeting notes.";
@@ -205,15 +225,16 @@ export function TasksImportMeetingDialog({
         },
       });
       if (requestSeqRef.current !== seq) return;
-      const withDefaultAssignee = result.items.map((item) => ({
+      const normalized = result.items.map((item) => ({
         ...item,
+        clientSiteId: item.clientSiteId.trim() || NEO_PULSE_DEV_SITE_ID,
         assigneeId: item.assigneeId ?? defaultAssigneeId ?? null,
       }));
-      setItems(withDefaultAssignee);
+      setItems(normalized);
       setStatusLine(
         result.meetingTitle
-          ? `${withDefaultAssignee.length} tasks from ${result.meetingTitle}`
-          : `${withDefaultAssignee.length} tasks ready`,
+          ? `${normalized.length} tasks from ${result.meetingTitle}`
+          : `${normalized.length} tasks ready`,
       );
     },
     [defaultAssigneeId, existingOpenTaskTitles, humanMembers, sites],
@@ -227,13 +248,14 @@ export function TasksImportMeetingDialog({
       setExtracting(true);
       setError(null);
       setItems([]);
-      setSourceMeta({ subject: row.subject, date: row.date });
+      setSourceMeta({ subject: cleanMeetingTitle(row.subject), date: row.date });
       setStatusLine("Reading notes and transcript…");
       try {
         const read = await readGmailMeetingNotes(row.id);
         if (requestSeqRef.current !== seq) return;
-        setSourceMeta({ subject: read.subject || row.subject, date: read.date || row.date });
-        await runExtract(read.combinedText, read.subject || row.subject, read.date || row.date, seq);
+        const label = cleanMeetingTitle(read.subject || row.subject);
+        setSourceMeta({ subject: label, date: read.date || row.date });
+        await runExtract(read.combinedText, label, read.date || row.date, seq);
       } catch (err) {
         if (requestSeqRef.current !== seq) return;
         const message = err instanceof Error ? err.message : "Could not extract tasks.";
@@ -276,19 +298,23 @@ export function TasksImportMeetingDialog({
     }
   }, [pasteText, runExtract]);
 
-  const patchItem = useCallback((localId: string, patch: Partial<MeetingImportChecklistItem>) => {
-    setItems((prev) => prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item)));
+  const toggleItem = useCallback((localId: string) => {
+    setItems((prev) =>
+      prev.map((item) => (item.localId === localId ? { ...item, selected: !item.selected } : item)),
+    );
+  }, []);
+
+  const toggleAll = useCallback(() => {
+    setItems((prev) => {
+      const next = prev.some((item) => !item.selected);
+      return prev.map((item) => ({ ...item, selected: next }));
+    });
   }, []);
 
   const handleCreate = useCallback(async () => {
     const selected = items.filter((item) => item.selected && item.title.trim());
     if (selected.length === 0) {
-      setError("Check at least one task to create.");
-      return;
-    }
-    const missingClient = selected.find((item) => !item.clientSiteId.trim());
-    if (missingClient) {
-      setError(`Select a client for "${missingClient.title.trim()}".`);
+      setError("Select at least one task.");
       return;
     }
     setCreating(true);
@@ -301,7 +327,7 @@ export function TasksImportMeetingDialog({
       description: item.description.trim(),
       status: item.status,
       dueDate: item.dueDate.trim() || undefined,
-      wordpressSiteId: item.clientSiteId.trim(),
+      wordpressSiteId: item.clientSiteId.trim() || NEO_PULSE_DEV_SITE_ID,
       assigneeIds:
         item.assigneeId != null && item.assigneeId > 0
           ? [item.assigneeId]
@@ -394,7 +420,7 @@ export function TasksImportMeetingDialog({
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col border-b border-white/10 bg-black lg:border-b-0 lg:border-r">
           {mode === "gmail" ? (
             !status?.connected && !loadingEmails ? (
@@ -417,13 +443,13 @@ export function TasksImportMeetingDialog({
               <>
                 <div className="min-h-0 flex-1 overflow-y-auto p-2">
                   {loadingEmails && messages.length === 0 ? (
-                    <p className="px-2 py-3 text-base text-muted-foreground">Loading meeting notes…</p>
+                    <p className="px-2 py-3 text-base text-muted-foreground">Loading meetings…</p>
                   ) : messages.length === 0 ? (
                     <p className="px-2 py-3 text-base text-muted-foreground">
-                      No recent Gemini meeting notes found.
+                      No Gemini meeting notes found.
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       {messages.map((row) => {
                         const active = row.id === activeMessageId;
                         return (
@@ -438,16 +464,11 @@ export function TasksImportMeetingDialog({
                             )}
                           >
                             <div className="truncate text-base font-semibold text-white">
-                              {row.subject || "(No subject)"}
+                              {cleanMeetingTitle(row.subject)}
                             </div>
                             <div className="mt-0.5 truncate text-base tabular-nums text-muted-foreground">
                               {shortEmailDate(row.date)}
                             </div>
-                            {row.snippet ? (
-                              <div className="mt-1 line-clamp-2 text-base text-zinc-400">
-                                {row.snippet}
-                              </div>
-                            ) : null}
                           </button>
                         );
                       })}
@@ -497,96 +518,60 @@ export function TasksImportMeetingDialog({
           {error ? <p className="shrink-0 px-4 pt-3 text-base text-red-400">{error}</p> : null}
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {extracting ? (
-              <p className="text-base text-muted-foreground">Reading notes and extracting tasks…</p>
+              <p className="text-base text-muted-foreground">Making tasks from meeting…</p>
             ) : items.length === 0 ? (
               <p className="text-base text-muted-foreground">
                 {mode === "gmail"
-                  ? "Click a meeting note on the left to extract tasks."
+                  ? "Click a meeting on the left."
                   : "Paste notes on the left and click Extract tasks."}
               </p>
             ) : (
-              <div className="flex flex-col gap-3">
-                {sourceMeta.subject ? (
-                  <p className="truncate text-base text-muted-foreground">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <p className="min-w-0 truncate text-base text-muted-foreground">
                     {sourceMeta.subject}
                     {sourceMeta.date ? ` · ${shortEmailDate(sourceMeta.date)}` : ""}
                   </p>
-                ) : null}
-                {items.map((item) => (
-                  <div key={item.localId} className="bg-zinc-900 p-3">
-                    <div className="mb-2 flex items-center gap-2">
+                  <Button type="button" variant="quiet" disabled={creating} onClick={toggleAll}>
+                    {allSelected ? "Clear all" : "Select all"}
+                  </Button>
+                </div>
+                {items.map((item) => {
+                  const clientLabel = siteNameById.get(item.clientSiteId) || "Neo Pulse";
+                  const assigneeLabel =
+                    item.assigneeId != null ? memberNameById.get(item.assigneeId) : undefined;
+                  const meta = [clientLabel, assigneeLabel, item.dueDate || undefined]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <button
+                      key={item.localId}
+                      type="button"
+                      disabled={creating}
+                      onClick={() => toggleItem(item.localId)}
+                      aria-pressed={item.selected}
+                      className={cn(
+                        "flex w-full items-start gap-3 bg-zinc-900 px-3 py-2.5 text-left transition-colors hover:bg-zinc-800",
+                        item.selected ? "ring-1 ring-primary" : "opacity-60",
+                      )}
+                    >
                       <input
                         type="checkbox"
-                        className="h-4 w-4 accent-emerald-500"
                         checked={item.selected}
-                        disabled={creating}
-                        onChange={(e) => patchItem(item.localId, { selected: e.target.checked })}
-                        aria-label={`Include ${item.title}`}
+                        readOnly
+                        tabIndex={-1}
+                        className="mt-1 h-4 w-4 shrink-0 accent-emerald-500"
                       />
-                      <span className="text-base font-semibold text-white">Include</span>
-                    </div>
-                    <TaskFormFieldGrid>
-                      <Field
-                        placeholder="Title"
-                        value={item.title}
-                        disabled={creating || !item.selected}
-                        onChange={(e) => patchItem(item.localId, { title: e.target.value })}
-                      />
-                      <Field
-                        type="date"
-                        placeholder="Due date"
-                        value={item.dueDate}
-                        disabled={creating || !item.selected}
-                        onChange={(e) => patchItem(item.localId, { dueDate: e.target.value })}
-                        aria-label="Due date"
-                      />
-                    </TaskFormFieldGrid>
-                    <TextareaField
-                      placeholder="Description"
-                      value={item.description}
-                      rows={2}
-                      disabled={creating || !item.selected}
-                      onChange={(e) => patchItem(item.localId, { description: e.target.value })}
-                      className="mt-2"
-                    />
-                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                      <TaskFormInfieldSelect
-                        label="Client"
-                        value={item.clientSiteId}
-                        disabled={creating || !item.selected}
-                        onChange={(v) => patchItem(item.localId, { clientSiteId: v })}
-                        options={sites.map((site) => ({ value: site.id, label: site.name }))}
-                      />
-                      <TaskFormInfieldSelect
-                        label="Assignee"
-                        value={item.assigneeId != null ? String(item.assigneeId) : ""}
-                        disabled={creating || !item.selected}
-                        onChange={(v) =>
-                          patchItem(item.localId, {
-                            assigneeId: v ? Number(v) : null,
-                          })
-                        }
-                        options={[
-                          { value: "", label: "Unassigned" },
-                          ...humanMembers.map((m) => ({
-                            value: String(m.userId),
-                            label: m.displayName?.trim() || m.email || `User ${m.userId}`,
-                          })),
-                        ]}
-                      />
-                      <TaskFormInfieldSelect
-                        label="Status"
-                        value={item.status}
-                        disabled={creating || !item.selected}
-                        onChange={(v) => patchItem(item.localId, { status: v as TaskStatus })}
-                        options={TASK_STATUSES.map((s) => ({
-                          value: s,
-                          label: TASK_STATUS_LABELS[s],
-                        }))}
-                      />
-                    </div>
-                  </div>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-base font-semibold text-white">{item.title}</div>
+                        {item.description ? (
+                          <div className="mt-0.5 text-base text-zinc-300">{item.description}</div>
+                        ) : null}
+                        <div className="mt-1 text-base text-muted-foreground">{meta}</div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
