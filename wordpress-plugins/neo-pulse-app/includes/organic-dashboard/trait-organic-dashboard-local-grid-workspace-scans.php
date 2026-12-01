@@ -156,15 +156,24 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 		if ( $site_id === '' ) {
 			return array( 'statusCode' => 400, 'body' => array( 'ok' => false, 'error' => 'siteId is required.' ) );
 		}
-		$index = Neo_Pulse_App_Json_File_Store::read( self::index_path( $site_id ) );
-		$scans = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
-		return array(
-			'statusCode' => 200,
-			'body'       => array(
-				'ok'    => true,
-				'scans' => array_values( $scans ),
-			),
-		);
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			if ( ! is_array( $client ) ) {
+				return array( 'statusCode' => 404, 'body' => array( 'ok' => false, 'error' => 'Site not found in neo-pulse-seo-data catalog.' ) );
+			}
+			$rel   = (string) ( $client['paths']['localGridIndex'] ?? ( 'clients/' . $client['slug'] . '/local-grid/index.json' ) );
+			$index = Neo_Pulse_App_Github_Seo_Data::get_json( $rel );
+			$scans = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
+			return array(
+				'statusCode' => 200,
+				'body'       => array(
+					'ok'    => true,
+					'scans' => array_values( $scans ),
+				),
+			);
+		} catch ( Throwable $e ) {
+			return array( 'statusCode' => 502, 'body' => array( 'ok' => false, 'error' => $e->getMessage() ) );
+		}
 	}
 
 	public static function load_scan( string $site_id, string $scan_id ): array {
@@ -173,17 +182,26 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 		if ( $site_id === '' || $scan_id === '' ) {
 			return array( 'statusCode' => 400, 'body' => array( 'ok' => false, 'error' => 'siteId and scanId are required.' ) );
 		}
-		$doc = Neo_Pulse_App_Json_File_Store::read( self::scan_path( $site_id, $scan_id ) );
-		if ( ! is_array( $doc ) ) {
-			return array( 'statusCode' => 404, 'body' => array( 'ok' => false, 'error' => 'Scan not found.' ) );
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			if ( ! is_array( $client ) ) {
+				return array( 'statusCode' => 404, 'body' => array( 'ok' => false, 'error' => 'Site not found in neo-pulse-seo-data catalog.' ) );
+			}
+			$dir = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $client['slug'] . '/local-grid/scans' ) );
+			$doc = Neo_Pulse_App_Github_Seo_Data::get_json( rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json' );
+			if ( ! is_array( $doc ) ) {
+				return array( 'statusCode' => 404, 'body' => array( 'ok' => false, 'error' => 'Scan not found.' ) );
+			}
+			return array(
+				'statusCode' => 200,
+				'body'       => array(
+					'ok'   => true,
+					'scan' => $doc,
+				),
+			);
+		} catch ( Throwable $e ) {
+			return array( 'statusCode' => 502, 'body' => array( 'ok' => false, 'error' => $e->getMessage() ) );
 		}
-		return array(
-			'statusCode' => 200,
-			'body'       => array(
-				'ok'   => true,
-				'scan' => $doc,
-			),
-		);
 	}
 
 	public static function save_scan( array $body ): array {
@@ -193,48 +211,63 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 			return array( 'statusCode' => 400, 'body' => array( 'ok' => false, 'error' => 'siteId and scan with scanId are required.' ) );
 		}
 		$scan_id = (string) $scan['scanId'];
-		Neo_Pulse_App_Json_File_Store::write( self::scan_path( $site_id, $scan_id ), $scan );
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::require_client( $site_id );
+			$slug   = (string) ( $client['slug'] ?? '' );
+			$dir    = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $slug . '/local-grid/scans' ) );
+			$index_rel = (string) ( $client['paths']['localGridIndex'] ?? ( 'clients/' . $slug . '/local-grid/index.json' ) );
+			$scan_rel  = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json';
 
-		$summary = array(
-			'scanId'          => $scan_id,
-			'siteId'          => $site_id,
-			'scanDateIso'     => (string) ( $scan['scanDateIso'] ?? gmdate( 'c' ) ),
-			'scanDateLabel'   => (string) ( $scan['scanDateLabel'] ?? gmdate( 'M j, Y g:i A' ) ),
-			'keyword'         => (string) ( $scan['keyword'] ?? '' ),
-			'scanSize'        => (string) ( $scan['scanSize'] ?? '1x1' ),
-			'shape'           => (string) ( $scan['shape'] ?? 'circle' ),
-			'distance'        => isset( $scan['distance'] ) ? (float) $scan['distance'] : 1.0,
-			'distanceMeasure' => (string) ( $scan['distanceMeasure'] ?? 'mile' ),
-			'targetBusiness'  => (string) ( $scan['targetBusiness']['business'] ?? '' ),
-			'pointCount'      => isset( $scan['points'] ) && is_array( $scan['points'] ) ? count( $scan['points'] ) : 0,
-			'avgRank'         => isset( $scan['summary']['avgRank'] ) && is_numeric( $scan['summary']['avgRank'] ) ? (float) $scan['summary']['avgRank'] : null,
-			'tarp'            => isset( $scan['summary']['tarp'] ) && is_numeric( $scan['summary']['tarp'] ) ? (float) $scan['summary']['tarp'] : null,
-		);
+			$summary = array(
+				'scanId'          => $scan_id,
+				'siteId'          => $site_id,
+				'scanDateIso'     => (string) ( $scan['scanDateIso'] ?? gmdate( 'c' ) ),
+				'scanDateLabel'   => (string) ( $scan['scanDateLabel'] ?? gmdate( 'M j, Y g:i A' ) ),
+				'keyword'         => (string) ( $scan['keyword'] ?? '' ),
+				'scanSize'        => (string) ( $scan['scanSize'] ?? '1x1' ),
+				'shape'           => (string) ( $scan['shape'] ?? 'circle' ),
+				'distance'        => isset( $scan['distance'] ) ? (float) $scan['distance'] : 1.0,
+				'distanceMeasure' => (string) ( $scan['distanceMeasure'] ?? 'mile' ),
+				'targetBusiness'  => (string) ( $scan['targetBusiness']['business'] ?? '' ),
+				'pointCount'      => isset( $scan['points'] ) && is_array( $scan['points'] ) ? count( $scan['points'] ) : 0,
+				'avgRank'         => isset( $scan['summary']['avgRank'] ) && is_numeric( $scan['summary']['avgRank'] ) ? (float) $scan['summary']['avgRank'] : null,
+				'tarp'            => isset( $scan['summary']['tarp'] ) && is_numeric( $scan['summary']['tarp'] ) ? (float) $scan['summary']['tarp'] : null,
+			);
 
-		$index_file = self::index_path( $site_id );
-		$index      = Neo_Pulse_App_Json_File_Store::read( $index_file );
-		$existing   = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
-		$next       = array( $summary );
-		foreach ( $existing as $row ) {
-			if ( is_array( $row ) && ( $row['scanId'] ?? '' ) !== $scan_id ) {
-				$next[] = $row;
+			$index    = Neo_Pulse_App_Github_Seo_Data::get_json( $index_rel );
+			$existing = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
+			$next     = array( $summary );
+			foreach ( $existing as $row ) {
+				if ( is_array( $row ) && ( $row['scanId'] ?? '' ) !== $scan_id ) {
+					$next[] = $row;
+				}
 			}
+			usort(
+				$next,
+				static function ( $a, $b ) {
+					return strcmp( (string) ( $b['scanDateIso'] ?? '' ), (string) ( $a['scanDateIso'] ?? '' ) );
+				}
+			);
+
+			Neo_Pulse_App_Github_Seo_Data::put_json( $scan_rel, $scan, 'chore: local-grid scan ' . $scan_id . ' for ' . $slug );
+			Neo_Pulse_App_Github_Seo_Data::put_json( $index_rel, array( 'scans' => array_slice( $next, 0, 100 ) ), 'chore: local-grid index for ' . $slug );
+
+			// Do not keep durable copies on the Render data dir.
+			$local = self::scan_path( $site_id, $scan_id );
+			if ( is_string( $local ) && file_exists( $local ) ) {
+				@unlink( $local );
+			}
+
+			return array(
+				'statusCode' => 200,
+				'body'       => array(
+					'ok'          => true,
+					'scanSummary' => $summary,
+				),
+			);
+		} catch ( Throwable $e ) {
+			return array( 'statusCode' => 502, 'body' => array( 'ok' => false, 'error' => $e->getMessage() ) );
 		}
-		usort(
-			$next,
-			static function ( $a, $b ) {
-				return strcmp( (string) ( $b['scanDateIso'] ?? '' ), (string) ( $a['scanDateIso'] ?? '' ) );
-			}
-		);
-		Neo_Pulse_App_Json_File_Store::write( $index_file, array( 'scans' => array_slice( $next, 0, 100 ) ) );
-
-		return array(
-			'statusCode' => 200,
-			'body'       => array(
-				'ok'          => true,
-				'scanSummary' => $summary,
-			),
-		);
 	}
 
 	/**
@@ -350,32 +383,44 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 		if ( $site_id === '' || $scan_id === '' ) {
 			return array( 'statusCode' => 400, 'body' => array( 'ok' => false, 'error' => 'siteId and scanId are required.' ) );
 		}
-		$path = self::scan_path( $site_id, $scan_id );
-		if ( file_exists( $path ) ) {
-			@unlink( $path );
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::require_client( $site_id );
+			$slug   = (string) ( $client['slug'] ?? '' );
+			$dir    = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $slug . '/local-grid/scans' ) );
+			$index_rel = (string) ( $client['paths']['localGridIndex'] ?? ( 'clients/' . $slug . '/local-grid/index.json' ) );
+			$scan_rel  = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json';
+
+			$index    = Neo_Pulse_App_Github_Seo_Data::get_json( $index_rel );
+			$existing = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
+			$filtered = array_values(
+				array_filter(
+					$existing,
+					static function ( $row ) use ( $scan_id ) {
+						return is_array( $row ) && ( $row['scanId'] ?? '' ) !== $scan_id;
+					}
+				)
+			);
+			Neo_Pulse_App_Github_Seo_Data::delete_file( $scan_rel, 'chore: delete local-grid scan ' . $scan_id );
+			Neo_Pulse_App_Github_Seo_Data::put_json( $index_rel, array( 'scans' => $filtered ), 'chore: local-grid index after delete for ' . $slug );
+
+			$path = self::scan_path( $site_id, $scan_id );
+			if ( file_exists( $path ) ) {
+				@unlink( $path );
+			}
+			$map_png = self::map_image_path( $site_id, $scan_id );
+			if ( file_exists( $map_png ) ) {
+				@unlink( $map_png );
+			}
+
+			return array(
+				'statusCode' => 200,
+				'body'       => array(
+					'ok'    => true,
+					'scans' => $filtered,
+				),
+			);
+		} catch ( Throwable $e ) {
+			return array( 'statusCode' => 502, 'body' => array( 'ok' => false, 'error' => $e->getMessage() ) );
 		}
-		$map_png = self::map_image_path( $site_id, $scan_id );
-		if ( file_exists( $map_png ) ) {
-			@unlink( $map_png );
-		}
-		$index_file = self::index_path( $site_id );
-		$index      = Neo_Pulse_App_Json_File_Store::read( $index_file );
-		$existing   = is_array( $index ) && isset( $index['scans'] ) && is_array( $index['scans'] ) ? $index['scans'] : array();
-		$filtered   = array_values(
-			array_filter(
-				$existing,
-				static function ( $row ) use ( $scan_id ) {
-					return is_array( $row ) && ( $row['scanId'] ?? '' ) !== $scan_id;
-				}
-			)
-		);
-		Neo_Pulse_App_Json_File_Store::write( $index_file, array( 'scans' => $filtered ) );
-		return array(
-			'statusCode' => 200,
-			'body'       => array(
-				'ok'    => true,
-				'scans' => $filtered,
-			),
-		);
 	}
 }

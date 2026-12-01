@@ -23,7 +23,12 @@ class Neo_Pulse_App_Organic_Dashboard_Client_Report_Share {
 	}
 
 	private static function file_path( string $deck_id ): string {
+		// Legacy local path kept for cleanup only; durable store is GitHub.
 		return Neo_Pulse_App_Data_Paths::file( 'organic-client-report-shares', $deck_id . '.json' );
+	}
+
+	private static function github_path( string $deck_id ): string {
+		return 'shares/' . $deck_id . '.json';
 	}
 
 	/**
@@ -81,14 +86,33 @@ class Neo_Pulse_App_Organic_Dashboard_Client_Report_Share {
 		}
 
 		$record = array(
-			'deckId'    => $deck_id,
-			'siteId'    => $site_id,
-			'payload'   => $payload,
-			'savedAt'   => gmdate( 'c' ),
-			'savedBy'   => $hub_automation ? 0 : (int) $user['id'],
+			'deckId'  => $deck_id,
+			'siteId'  => $site_id,
+			'payload' => $payload,
+			'savedAt' => gmdate( 'c' ),
+			'savedBy' => $hub_automation ? 0 : (int) $user['id'],
 		);
 
-		Neo_Pulse_App_Json_File_Store::write( self::file_path( $deck_id ), $record );
+		try {
+			Neo_Pulse_App_Github_Seo_Data::put_json(
+				self::github_path( $deck_id ),
+				$record,
+				'chore: client-report share ' . $deck_id
+			);
+		} catch ( Throwable $e ) {
+			return array(
+				'statusCode' => 502,
+				'body'       => array(
+					'ok'    => false,
+					'error' => $e->getMessage(),
+				),
+			);
+		}
+
+		$legacy = self::file_path( $deck_id );
+		if ( is_string( $legacy ) && file_exists( $legacy ) ) {
+			@unlink( $legacy );
+		}
 
 		return array(
 			'statusCode' => 200,
@@ -115,7 +139,17 @@ class Neo_Pulse_App_Organic_Dashboard_Client_Report_Share {
 			);
 		}
 
-		$data = Neo_Pulse_App_Json_File_Store::read( self::file_path( $deck_id ) );
+		try {
+			$data = Neo_Pulse_App_Github_Seo_Data::get_json( self::github_path( $deck_id ) );
+		} catch ( Throwable $e ) {
+			return array(
+				'statusCode' => 502,
+				'body'       => array(
+					'ok'    => false,
+					'error' => $e->getMessage(),
+				),
+			);
+		}
 		if ( ! is_array( $data ) || empty( $data['payload'] ) || ! is_array( $data['payload'] ) ) {
 			return array(
 				'statusCode' => 404,
@@ -210,8 +244,12 @@ class Neo_Pulse_App_Organic_Dashboard_Client_Report_Share {
 		if ( $deck_id === null ) {
 			return null;
 		}
-		$data = Neo_Pulse_App_Json_File_Store::read( self::file_path( $deck_id ) );
-		return is_array( $data ) ? $data : null;
+		try {
+			$data = Neo_Pulse_App_Github_Seo_Data::get_json( self::github_path( $deck_id ) );
+			return is_array( $data ) ? $data : null;
+		} catch ( Throwable $e ) {
+			return null;
+		}
 	}
 
 	private static function looks_like_integrations_site_id( string $site_id ): bool {

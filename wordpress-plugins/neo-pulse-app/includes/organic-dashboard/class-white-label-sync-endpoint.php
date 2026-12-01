@@ -25,6 +25,8 @@ class Neo_Pulse_App_White_Label_Sync_Endpoint {
 			$result = self::handle_sync_status();
 		} elseif ( $subpath === 'prune-queries' && $method === 'POST' ) {
 			$result = self::handle_prune_queries( $body );
+		} elseif ( $subpath === 'wipe-reporting-data' && $method === 'POST' ) {
+			$result = self::handle_wipe_reporting_data( $body );
 		} else {
 			$result = array(
 				'statusCode' => 404,
@@ -113,6 +115,32 @@ class Neo_Pulse_App_White_Label_Sync_Endpoint {
 				'keep'    => max( 1, $keep ),
 				'deleted' => (int) $result['deleted'],
 				'days'    => (int) $result['days'],
+			),
+		);
+	}
+
+	/**
+	 * Truncate White Label MariaDB tables and delete Local Grid / share dirs on disk.
+	 *
+	 * @param array<string,mixed> $body {confirm:true}
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function handle_wipe_reporting_data( array $body ): array {
+		if ( empty( $body['confirm'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => array( 'ok' => false, 'error' => 'confirm:true is required to wipe reporting data.' ),
+			);
+		}
+		$tables = Neo_Pulse_App_Github_Seo_Data::wipe_warehouse_tables();
+		$disk   = Neo_Pulse_App_Github_Seo_Data::wipe_reporting_disk();
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'      => true,
+				'tables'  => $tables,
+				'disk'    => $disk,
+				'wipedAt' => gmdate( 'c' ),
 			),
 		);
 	}

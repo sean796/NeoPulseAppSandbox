@@ -223,9 +223,11 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @param array{startDate:string,endDate:string} $dates
 	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc
 	 * @param bool $include_agency_url Include portal agency share URL (portal only).
+	 * @param string $tab ai|seo|all
+	 * @param array<string,mixed>|null $calendar_meta Optional calendar block (preset, comparePeriod, bounds).
 	 * @return array<string,mixed>
 	 */
-	public static function resolve_client_payload( array $site, array $dates, array $sections, bool $include_agency_url = false ): array {
+	public static function resolve_client_payload( array $site, array $dates, array $sections, bool $include_agency_url = false, string $tab = 'all', ?array $calendar_meta = null ): array {
 		$site_id = trim( (string) ( $site['id'] ?? '' ) );
 		$readers = array(
 			'promptwatch' => 'promptwatch_payload',
@@ -243,14 +245,20 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			'ok'     => true,
 			'site'   => self::public_site_meta( $site ),
 			'period' => $dates,
+			'tab'    => $tab !== '' ? $tab : 'all',
 		);
+		// Sync-key warehouse export only (X-Neo-Pulse-Warehouse-Read). Portal/MCP/Read API stay on GitHub.
+		$store = self::warehouse_read_requested()
+			? 'Neo_Pulse_App_White_Label_Warehouse_Store'
+			: 'Neo_Pulse_App_White_Label_Store';
 		foreach ( $want as $key ) {
-			$res             = call_user_func( array( 'Neo_Pulse_App_White_Label_Store', $readers[ $key ] ), $site_id, $dates['startDate'], $dates['endDate'] );
+			$res             = call_user_func( array( $store, $readers[ $key ] ), $site_id, $dates['startDate'], $dates['endDate'] );
 			$body[ $key ]    = $res['payload'];
 			$sources[ $key ] = $res['status'];
 		}
 
 		$body['sources']   = $sources;
+		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
 			$body['agencyUrl'] = self::public_origin() . '/white-label?wlk=' . rawurlencode( self::sign_token( self::AGENCY_SUBJECT ) );
@@ -265,11 +273,14 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @param array{startDate:string,endDate:string} $dates
 	 * @param bool $include_metrics When false, return directory cards only (no PromptWatch/NDUS fetches).
 	 * @param bool $include_share_tokens Include portal clientToken/clientUrl (portal only).
+	 * @param array<string,mixed>|null $calendar_meta Optional calendar block (preset, comparePeriod).
 	 * @return array<string,mixed>
 	 */
-	public static function resolve_accounts_payload( array $dates, bool $include_metrics = true, bool $include_share_tokens = false ): array {
+	public static function resolve_accounts_payload( array $dates, bool $include_metrics = true, bool $include_share_tokens = false, ?array $calendar_meta = null ): array {
 		$sites = self::all_sites();
 		$cards = array();
+
+		$calendar = self::build_calendar_block( '', $dates, $calendar_meta );
 
 		if ( ! $include_metrics ) {
 			foreach ( $sites as $site ) {
@@ -300,6 +311,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			return array(
 				'ok'        => true,
 				'period'    => $dates,
+				'calendar'  => $calendar,
 				'summary'   => array(
 					'accountCount'      => count( $cards ),
 					'avgVisibilityPct'  => null,
@@ -318,9 +330,12 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( $site_id === '' ) {
 				continue;
 			}
-			$card = array_merge(
+			$store = self::warehouse_read_requested()
+				? 'Neo_Pulse_App_White_Label_Warehouse_Store'
+				: 'Neo_Pulse_App_White_Label_Store';
+			$card  = array_merge(
 				array( 'site' => self::public_site_meta( $site ) ),
-				Neo_Pulse_App_White_Label_Store::account_summary( $site_id, $dates['startDate'], $dates['endDate'] )
+				call_user_func( array( $store, 'account_summary' ), $site_id, $dates['startDate'], $dates['endDate'] )
 			);
 			if ( $include_share_tokens ) {
 				$card['clientToken'] = self::sign_token( $site_id );
@@ -343,6 +358,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		return array(
 			'ok'        => true,
 			'period'    => $dates,
+			'calendar'  => $calendar,
 			'summary'   => array(
 				'accountCount'      => count( $cards ),
 				'avgVisibilityPct'  => $vis_n > 0 ? round( $vis_sum / $vis_n, 1 ) : null,
@@ -351,6 +367,62 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			'accounts'  => $cards,
 			'fetchedAt' => gmdate( 'c' ),
 		);
+	}
+
+	/**
+	 * @param array{startDate:string,endDate:string} $dates
+	 * @param array<string,mixed>|null $calendar_meta
+	 * @return array<string,mixed>
+	 */
+	/**
+	 * True when the exporter asks for MariaDB scratch reads (not portal traffic).
+	 * Requires X-Neo-Pulse-Warehouse-Read: 1 and a valid sync key in Authorization
+	 * or X-Neo-Pulse-Warehouse-Sync (Read API keeps using the read key).
+	 */
+	public static function warehouse_read_requested(): bool {
+		$header = '';
+		if ( isset( $_SERVER['HTTP_X_NEO_PULSE_WAREHOUSE_READ'] ) ) {
+			$header = strtolower( trim( (string) wp_unslash( $_SERVER['HTTP_X_NEO_PULSE_WAREHOUSE_READ'] ) ) );
+		}
+		if ( $header !== '1' && $header !== 'true' ) {
+			return false;
+		}
+		$expected = class_exists( 'Neo_Pulse_App_Secrets' ) ? Neo_Pulse_App_Secrets::white_label_sync_key() : '';
+		if ( $expected === '' ) {
+			return false;
+		}
+		$provided = '';
+		if ( isset( $_SERVER['HTTP_X_NEO_PULSE_WAREHOUSE_SYNC'] ) ) {
+			$provided = trim( (string) wp_unslash( $_SERVER['HTTP_X_NEO_PULSE_WAREHOUSE_SYNC'] ) );
+		}
+		if ( $provided === '' && isset( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
+			$auth = trim( (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] ) );
+			if ( stripos( $auth, 'Bearer ' ) === 0 ) {
+				$provided = trim( substr( $auth, 7 ) );
+			}
+		}
+		return $provided !== '' && hash_equals( $expected, $provided );
+	}
+
+	private static function build_calendar_block( string $site_id, array $dates, ?array $calendar_meta ): array {
+		$preset  = is_array( $calendar_meta ) && isset( $calendar_meta['preset'] )
+			? (string) $calendar_meta['preset']
+			: 'custom';
+		$compare = is_array( $calendar_meta ) && isset( $calendar_meta['comparePeriod'] ) && is_array( $calendar_meta['comparePeriod'] )
+			? $calendar_meta['comparePeriod']
+			: Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::previous_period( $dates['startDate'], $dates['endDate'] );
+		$bounds = array(
+			'minDate'  => null,
+			'maxDate'  => Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::yesterday_utc(),
+			'bySource' => array(),
+		);
+		if ( $site_id !== '' ) {
+			$store  = self::warehouse_read_requested()
+				? 'Neo_Pulse_App_White_Label_Warehouse_Store'
+				: 'Neo_Pulse_App_White_Label_Store';
+			$bounds = call_user_func( array( $store, 'calendar_bounds' ), $site_id );
+		}
+		return Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::calendar_metadata( $dates, $bounds, $preset, $compare );
 	}
 
 	private static function request_token(): string {

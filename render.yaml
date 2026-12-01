@@ -154,6 +154,13 @@ services:
       # Sync-only White Label warehouse key (backfill + midnight cron). Not the read key.
       - key: NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY
         sync: false
+      # Private neodigitalca/neo-pulse-seo-data (GitHub Contents). Reports read this only.
+      - key: NEO_PULSE_SEO_DATA_REPO
+        value: neodigitalca/neo-pulse-seo-data
+      - key: NEO_PULSE_SEO_DATA_GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
       # NDUS agency leads hub credentials (neodigital.ca).
       - key: NEO_PULSE_APP_NDUS_LEADS_URL
         value: https://neodigital.ca/wp-json/neo-updates/v1/leads/report
@@ -241,7 +248,7 @@ services:
       - key: MARIADB_DATABASE
         value: wordpress
 
-  # Midnight UTC+15m White Label warehouse trailing-day sync (GSC lag window).
+  # Midnight UTC+15m: sync APIs → publish neo-pulse-seo-data → wipe Render warehouse/disk.
   - type: cron
     name: pulse-white-label-nightly-sync
     runtime: node
@@ -255,5 +262,15 @@ services:
     envVars:
       - key: NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY
         sync: false
+      - key: NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY
+        sync: false
+      - key: PULSE_HOST_API_TOKEN
+        sync: false
+      - key: NEO_PULSE_SEO_DATA_GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: NEO_PULSE_SEO_DATA_REPO
+        value: neodigitalca/neo-pulse-seo-data
       - key: NEO_PULSE_WL_HUB_BASE
         value: https://pulse-host-wp-hub.onrender.com
