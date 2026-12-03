@@ -18,6 +18,7 @@ ctx.onmessage = (e: MessageEvent<HarnessOpenRouterWorkerPayload>) => {
         topP: data.topP,
         reasoning: { effort: 'low' },
         siteId: data.siteId,
+        agentCategory: data.agentCategory,
       });
       ctx.postMessage({
         type: 'done' as const,

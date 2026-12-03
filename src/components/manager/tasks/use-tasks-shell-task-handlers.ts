@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   fetchTaskDetail,
   updateTask,
@@ -13,6 +13,11 @@ import type {
 } from "@/lib/tasks-types";
 import type { TaskProjectBundle } from "@/contexts/TeamContext";
 
+export type PendingTaskPatch = {
+  taskId: number;
+  patch: Record<string, unknown>;
+};
+
 type UseTasksShellTaskHandlersParams = {
   teamId: number | null;
   navMode: TasksNavMode;
@@ -22,7 +27,7 @@ type UseTasksShellTaskHandlersParams = {
   projectBundles: Record<number, TaskProjectBundle>;
   inProjectBundle: boolean;
   updateTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
-  pendingPatchRef: MutableRefObject<Record<string, unknown>>;
+  pendingPatchRef: MutableRefObject<PendingTaskPatch | null>;
   setMyTasks: Dispatch<SetStateAction<TeamTask[]>>;
   updateProjectBundle: (projectId: number, patch: Partial<TaskProjectBundle>) => void;
   refreshProjectBundle: (projectId: number) => Promise<void>;
@@ -31,7 +36,23 @@ type UseTasksShellTaskHandlersParams = {
   setSelectedFiles: Dispatch<SetStateAction<TaskFile[]>>;
   setSelectedSubtasks: Dispatch<SetStateAction<TeamTask[]>>;
   setSaving: Dispatch<SetStateAction<boolean>>;
+  setSaveError: Dispatch<SetStateAction<string | null>>;
 };
+
+function applyTaskPatchLocal(current: TeamTask, patch: Parameters<typeof updateTask>[2]): TeamTask {
+  const next: TeamTask = { ...current, ...patch };
+  if (patch.executionPayload) {
+    next.executionPayload = { ...current.executionPayload, ...patch.executionPayload };
+  }
+  if (patch.triggerConfig) {
+    next.triggerConfig = { ...current.triggerConfig, ...patch.triggerConfig };
+  }
+  if (Array.isArray(patch.wordpressSiteIds)) {
+    next.wordpressSiteIds = patch.wordpressSiteIds;
+    next.wordpressSiteId = patch.wordpressSiteIds[0] ?? "";
+  }
+  return next;
+}
 
 export function useTasksShellTaskHandlers({
   teamId,
@@ -51,63 +72,106 @@ export function useTasksShellTaskHandlers({
   setSelectedFiles,
   setSelectedSubtasks,
   setSaving,
+  setSaveError,
 }: UseTasksShellTaskHandlersParams) {
+  const patchSeqByTaskRef = useRef<Map<number, number>>(new Map());
+  const inFlightPatchTaskIdsRef = useRef<Set<number>>(new Set());
+  const patchTaskInViewRef = useRef<(task: TeamTask) => void>(() => {});
+
   const patchTaskInView = useCallback(
     (task: TeamTask) => {
-      if (navMode === "my") {
-        setMyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
-        return;
-      }
-      if (activeProjectId == null) return;
-      const currentTasks = projectBundles[activeProjectId]?.tasks ?? [];
-      updateProjectBundle(activeProjectId, {
-        tasks: currentTasks.map((t) => (t.id === task.id ? task : t)),
+      setMyTasks((prev) => {
+        const idx = prev.findIndex((t) => t.id === task.id);
+        if (idx < 0) return prev;
+        const next = prev.slice();
+        next[idx] = task;
+        return next;
       });
+      const projectId = task.projectId;
+      if (projectId > 0) {
+        const currentTasks = projectBundles[projectId]?.tasks;
+        if (currentTasks) {
+          updateProjectBundle(projectId, {
+            tasks: currentTasks.map((t) => (t.id === task.id ? task : t)),
+          });
+        }
+      }
+      if (activeProjectId != null && activeProjectId !== task.projectId) {
+        const currentTasks = projectBundles[activeProjectId]?.tasks;
+        if (currentTasks?.some((t) => t.id === task.id)) {
+          updateProjectBundle(activeProjectId, {
+            tasks: currentTasks.map((t) => (t.id === task.id ? task : t)),
+          });
+        }
+      }
+      setSelectedSubtasks((prev) =>
+        prev.some((t) => t.id === task.id)
+          ? prev.map((t) => (t.id === task.id ? task : t))
+          : prev,
+      );
     },
-    [activeProjectId, navMode, projectBundles, setMyTasks, updateProjectBundle],
+    [activeProjectId, projectBundles, setMyTasks, setSelectedSubtasks, updateProjectBundle],
   );
+  patchTaskInViewRef.current = patchTaskInView;
 
   const addTaskInView = useCallback(
     (task: TeamTask) => {
-      if (navMode === "my") {
-        setMyTasks((prev) => {
-          const idx = prev.findIndex((t) => t.id === task.id);
-          if (idx >= 0) {
-            const next = prev.slice();
-            next[idx] = task;
-            return next;
-          }
-          return [task, ...prev];
-        });
-        return;
+      setMyTasks((prev) => {
+        const idx = prev.findIndex((t) => t.id === task.id);
+        if (idx >= 0) {
+          const next = prev.slice();
+          next[idx] = task;
+          return next;
+        }
+        return [task, ...prev];
+      });
+      if (navMode !== "my" && activeProjectId != null) {
+        const currentTasks = projectBundles[activeProjectId]?.tasks ?? [];
+        const idx = currentTasks.findIndex((t) => t.id === task.id);
+        if (idx >= 0) {
+          const next = currentTasks.slice();
+          next[idx] = task;
+          updateProjectBundle(activeProjectId, { tasks: next });
+        } else if (task.projectId === activeProjectId) {
+          updateProjectBundle(activeProjectId, { tasks: [task, ...currentTasks] });
+        }
+      } else if (task.projectId > 0 && projectBundles[task.projectId]) {
+        const currentTasks = projectBundles[task.projectId]?.tasks ?? [];
+        const idx = currentTasks.findIndex((t) => t.id === task.id);
+        if (idx >= 0) {
+          const next = currentTasks.slice();
+          next[idx] = task;
+          updateProjectBundle(task.projectId, { tasks: next });
+        } else {
+          updateProjectBundle(task.projectId, { tasks: [task, ...currentTasks] });
+        }
       }
-      if (activeProjectId == null) return;
-      const currentTasks = projectBundles[activeProjectId]?.tasks ?? [];
-      const idx = currentTasks.findIndex((t) => t.id === task.id);
-      if (idx >= 0) {
-        const next = currentTasks.slice();
-        next[idx] = task;
-        updateProjectBundle(activeProjectId, { tasks: next });
-        return;
-      }
-      updateProjectBundle(activeProjectId, { tasks: [task, ...currentTasks] });
     },
     [activeProjectId, navMode, projectBundles, setMyTasks, updateProjectBundle],
   );
 
   const removeTaskFromView = useCallback(
     (taskId: number) => {
-      if (navMode === "my") {
-        setMyTasks((prev) => prev.filter((t) => t.id !== taskId));
-        return;
+      setMyTasks((prev) => prev.filter((t) => t.id !== taskId));
+      if (activeProjectId != null) {
+        const currentTasks = projectBundles[activeProjectId]?.tasks;
+        if (currentTasks?.some((t) => t.id === taskId)) {
+          updateProjectBundle(activeProjectId, {
+            tasks: currentTasks.filter((t) => t.id !== taskId),
+          });
+        }
       }
-      if (activeProjectId == null) return;
-      const currentTasks = projectBundles[activeProjectId]?.tasks ?? [];
-      updateProjectBundle(activeProjectId, {
-        tasks: currentTasks.filter((t) => t.id !== taskId),
-      });
+      for (const [projectIdStr, bundle] of Object.entries(projectBundles)) {
+        const projectId = Number(projectIdStr);
+        if (activeProjectId === projectId) continue;
+        if (bundle.tasks.some((t) => t.id === taskId)) {
+          updateProjectBundle(projectId, {
+            tasks: bundle.tasks.filter((t) => t.id !== taskId),
+          });
+        }
+      }
     },
-    [activeProjectId, navMode, projectBundles, setMyTasks, updateProjectBundle],
+    [activeProjectId, projectBundles, setMyTasks, updateProjectBundle],
   );
 
   const setSectionsInView = useCallback(
@@ -133,14 +197,20 @@ export function useTasksShellTaskHandlers({
       setSelectedSubtasks([]);
       return;
     }
-    const detail = await fetchTaskDetail(teamId, selectedTaskId);
-    if (detail.task) {
-      patchTaskInView(detail.task);
-      setSelectedNotes(detail.notes);
-      setSelectedFiles(detail.files);
-      setSelectedSubtasks(detail.subtasks);
+    const requestedTaskId = selectedTaskId;
+    const seqBefore = patchSeqByTaskRef.current.get(requestedTaskId) ?? 0;
+    const detail = await fetchTaskDetail(teamId, requestedTaskId);
+    if (!detail.task) return;
+    const hasPending = pendingPatchRef.current?.taskId === requestedTaskId;
+    const hasInFlight = inFlightPatchTaskIdsRef.current.has(requestedTaskId);
+    const seqNow = patchSeqByTaskRef.current.get(requestedTaskId) ?? 0;
+    if (!hasPending && !hasInFlight && seqNow === seqBefore) {
+      patchTaskInViewRef.current(detail.task);
     }
-  }, [patchTaskInView, selectedTaskId, setSelectedFiles, setSelectedNotes, setSelectedSubtasks, teamId]);
+    setSelectedNotes(detail.notes);
+    setSelectedFiles(detail.files);
+    setSelectedSubtasks(detail.subtasks);
+  }, [pendingPatchRef, selectedTaskId, setSelectedFiles, setSelectedNotes, setSelectedSubtasks, teamId]);
 
   useEffect(() => {
     void refreshTaskDetail();
@@ -152,54 +222,129 @@ export function useTasksShellTaskHandlers({
     void refreshTaskDetail();
   }, [activeProjectId, refreshProjectBundle, refreshTaskDetail, refreshTasksWorkspace]);
 
-  const flushTaskPatch = useCallback(async () => {
-    if (!teamId || selectedTaskId == null) return;
-    const patch = pendingPatchRef.current;
-    if (Object.keys(patch).length === 0) return;
-    pendingPatchRef.current = {};
-    setSaving(true);
-    try {
-      const result = await updateTask(teamId, selectedTaskId, patch as Parameters<typeof updateTask>[2]);
-      if (result.ok && result.task) {
-        patchTaskInView(result.task);
+  const flushTaskPatchForId = useCallback(
+    async (taskId: number) => {
+      if (!teamId) return;
+      const pending = pendingPatchRef.current;
+      if (!pending || pending.taskId !== taskId) return;
+      const patch = pending.patch;
+      if (Object.keys(patch).length === 0) {
+        pendingPatchRef.current = null;
+        return;
       }
-    } finally {
-      setSaving(false);
-    }
-  }, [patchTaskInView, pendingPatchRef, selectedTaskId, setSaving, teamId]);
+      const seq = patchSeqByTaskRef.current.get(taskId) ?? 0;
+      pendingPatchRef.current = null;
+      inFlightPatchTaskIdsRef.current.add(taskId);
+      setSaveError(null);
+      try {
+        const result = await updateTask(teamId, taskId, patch as Parameters<typeof updateTask>[2]);
+        // Newer edits queued while this request was in flight own the view; do not clobber them.
+        if (pendingPatchRef.current?.taskId === taskId) return;
+        if ((patchSeqByTaskRef.current.get(taskId) ?? 0) !== seq) return;
+        if (result.ok && result.task) {
+          patchTaskInViewRef.current(result.task);
+        } else {
+          setSaveError(result.error?.trim() || "Task update failed");
+        }
+      } catch (err) {
+        if (pendingPatchRef.current?.taskId === taskId) return;
+        setSaveError(err instanceof Error ? err.message : "Task update failed");
+      } finally {
+        inFlightPatchTaskIdsRef.current.delete(taskId);
+      }
+    },
+    [pendingPatchRef, setSaveError, teamId],
+  );
+
+  const flushTaskPatch = useCallback(async () => {
+    const pending = pendingPatchRef.current;
+    if (!pending) return;
+    await flushTaskPatchForId(pending.taskId);
+  }, [flushTaskPatchForId, pendingPatchRef]);
 
   const queueTaskPatch = useCallback(
-    (patch: Parameters<typeof updateTask>[2]) => {
-      pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
-      if (selectedTaskId != null) {
-        const current = tasks.find((t) => t.id === selectedTaskId);
-        if (current) {
-          const next: TeamTask = { ...current, ...patch };
-          if (patch.executionPayload) {
-            next.executionPayload = { ...current.executionPayload, ...patch.executionPayload };
-          }
-          if (patch.triggerConfig) {
-            next.triggerConfig = { ...current.triggerConfig, ...patch.triggerConfig };
-          }
-          patchTaskInView(next);
-        }
+    (patch: Parameters<typeof updateTask>[2], taskIdOverride?: number) => {
+      const taskId = taskIdOverride ?? selectedTaskId;
+      if (taskId == null) return;
+
+      const existing = pendingPatchRef.current;
+      if (existing && existing.taskId !== taskId) {
+        if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+        void flushTaskPatchForId(existing.taskId);
       }
+
+      const nextSeq = (patchSeqByTaskRef.current.get(taskId) ?? 0) + 1;
+      patchSeqByTaskRef.current.set(taskId, nextSeq);
+
+      const mergedPatch =
+        pendingPatchRef.current?.taskId === taskId
+          ? { ...pendingPatchRef.current.patch, ...patch }
+          : { ...patch };
+      pendingPatchRef.current = { taskId, patch: mergedPatch };
+
+      const current = tasks.find((t) => t.id === taskId);
+      if (current) {
+        patchTaskInView(applyTaskPatchLocal(current, patch));
+      } else {
+        setSelectedSubtasks((prev) =>
+          prev.some((t) => t.id === taskId)
+            ? prev.map((t) => (t.id === taskId ? applyTaskPatchLocal(t, patch) : t))
+            : prev,
+        );
+      }
+
       if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
-      updateTimerRef.current = setTimeout(() => void flushTaskPatch(), 400);
+      if ("links" in patch || "status" in patch) {
+        void flushTaskPatchForId(taskId);
+      } else {
+        updateTimerRef.current = setTimeout(() => {
+          void flushTaskPatchForId(taskId);
+        }, 400);
+      }
     },
-    [flushTaskPatch, patchTaskInView, pendingPatchRef, selectedTaskId, tasks, updateTimerRef],
+    [flushTaskPatchForId, patchTaskInView, pendingPatchRef, selectedTaskId, setSelectedSubtasks, tasks, updateTimerRef],
   );
+
+  // Flush pending edits when switching selected task.
+  useEffect(() => {
+    const pending = pendingPatchRef.current;
+    if (!pending) return;
+    if (selectedTaskId != null && pending.taskId === selectedTaskId) return;
+    if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+    void flushTaskPatchForId(pending.taskId);
+  }, [flushTaskPatchForId, pendingPatchRef, selectedTaskId, updateTimerRef]);
+
+  // Flush pending edits on unmount.
+  useEffect(() => {
+    return () => {
+      if (updateTimerRef.current) clearTimeout(updateTimerRef.current);
+      const pending = pendingPatchRef.current;
+      if (!pending || !teamId) return;
+      const { taskId, patch } = pending;
+      if (Object.keys(patch).length === 0) return;
+      pendingPatchRef.current = null;
+      void updateTask(teamId, taskId, patch as Parameters<typeof updateTask>[2]);
+    };
+  }, [pendingPatchRef, teamId, updateTimerRef]);
 
   const handleStatusChange = useCallback(
     async (taskId: number, status: TaskStatus) => {
       if (!teamId) return;
+      setSaveError(null);
+      const current = tasks.find((t) => t.id === taskId);
+      if (current) {
+        patchTaskInView(applyTaskPatchLocal(current, { status }));
+      }
       const result = await updateTask(teamId, taskId, { status });
       if (result.ok && result.task) {
         patchTaskInView(result.task);
         if (navMode === "my") void refreshTasksWorkspace();
+      } else {
+        if (current) patchTaskInView(current);
+        setSaveError(result.error?.trim() || "Status update failed");
       }
     },
-    [navMode, patchTaskInView, refreshTasksWorkspace, teamId],
+    [navMode, patchTaskInView, refreshTasksWorkspace, setSaveError, tasks, teamId],
   );
 
   return {
@@ -210,6 +355,7 @@ export function useTasksShellTaskHandlers({
     refreshTaskDetail,
     handleAfterAutomationExecute,
     queueTaskPatch,
+    flushTaskPatch,
     handleStatusChange,
   };
 }

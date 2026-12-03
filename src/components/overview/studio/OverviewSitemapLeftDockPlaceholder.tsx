@@ -9,11 +9,17 @@ export type OverviewSitemapLeftDockPlaceholderProps = {
   canGenerate?: boolean;
   /** Click the graphic to start idea generation. */
   onGenerate?: () => void;
+  /** Badge prefix before slot number (default Idea; Task Manager uses Task). */
+  badgePrefix?: string;
+  /** Ready-state status line when canGenerate (default Click to generate). */
+  readyLabel?: string;
+  /** Idle status when not ready (default Waiting for site data). */
+  waitingLabel?: string;
 };
 
 /** Same compact height idle and while loading. */
 const IDEA_ROW_SHELL_CLASS =
-  "relative h-[5.75rem] w-full min-w-0 shrink-0 overflow-hidden";
+  "relative h-[5.75rem] min-w-0 flex-1 overflow-hidden";
 
 /** One placeholder graphic. Click starts idea generation when site data is ready. */
 export function OverviewSitemapLeftDockPlaceholder({
@@ -21,12 +27,12 @@ export function OverviewSitemapLeftDockPlaceholder({
   loading = false,
   canGenerate = false,
   onGenerate,
+  badgePrefix = "Idea",
+  readyLabel = "Click to generate",
+  waitingLabel = "Waiting for site data",
 }: OverviewSitemapLeftDockPlaceholderProps) {
-  const status = loading
-    ? "Loading"
-    : canGenerate
-      ? "Click to generate"
-      : "Waiting for site data";
+  const status = loading ? "Loading" : canGenerate ? readyLabel : waitingLabel;
+  const badge = `${badgePrefix} ${slotNum}`;
 
   return (
     <div
@@ -41,10 +47,10 @@ export function OverviewSitemapLeftDockPlaceholder({
         aria-disabled={!canGenerate || loading}
         aria-label={
           loading
-            ? `Idea ${slotNum}. Loading`
+            ? `${badge}. Loading`
             : canGenerate
-              ? `Idea ${slotNum}. Click to generate`
-              : `Idea ${slotNum}. Waiting for site data`
+              ? `${badge}. ${readyLabel}`
+              : `${badge}. ${waitingLabel}`
         }
         className={cn(
           "group absolute inset-0 flex items-center gap-3 rounded-none px-2.5 text-left",
@@ -135,9 +141,9 @@ export function OverviewSitemapLeftDockPlaceholder({
         <span className="flex min-w-0 flex-col items-start gap-0.5">
           <span className="inline-flex items-center gap-1 rounded bg-ui-field-hover/90 px-1.5 py-0.5 text-base font-semibold uppercase tracking-wider text-foreground transition-colors group-hover:bg-primary/20 group-hover:text-primary">
             <Sparkles className="h-2.5 w-2.5 text-primary" aria-hidden />
-            Idea {slotNum}
+            {badge}
           </span>
-          <span className="text-base font-semibold text-zinc-500 group-hover:text-zinc-300">
+          <span className="max-w-full truncate text-base font-semibold text-zinc-500 group-hover:text-zinc-300">
             {status}
           </span>
         </span>

@@ -83,7 +83,7 @@ export const mapFeatureToInstruction = (
     return "[DECISION]: Include one chooser object in this section: an If you have / choose table, or a short Choose A when / Choose B when pair. Include If {named constraint}, choose {option} sentences here and/or in [RECOMMENDATION] (article total 2-4). Use only facts in the prompt sources. Forbidden: empty if-you-want-quality chains.";
   }
   if (normalizedFeature.startsWith("[recommendation]")) {
-    return "[RECOMMENDATION]: Answer so what should I actually buy. Output an extractable Best for {job}: {option} list (4-6 rows when sources have options) then one closing sentence with the connected business name and a sourced installer constraint. Use only options in prompt sources. Forbidden: generic next-step with no pick.";
+    return "[RECOMMENDATION]: Answer what to choose for this section's specific topic. Output an extractable Best for {job}: {option} list (4-6 rows when sources have options) ONLY when this H2 is a product-selection, room-by-room, or buying-decision section; if this H2 is about measuring, installing, maintenance, or process steps, keep recommendations scoped to that process instead of pasting a whole-article product-summary bullet list. Close with one concrete sentence grounded in a sourced installer constraint. Use only options in prompt sources. Forbidden: generic next-step with no pick.";
   }
   if (normalizedFeature.startsWith("[tradeoff]")) {
     return "[TRADEOFF]: State a real limitation or skip-this-when case. Do not invent drawbacks that contradict supplied sources.";

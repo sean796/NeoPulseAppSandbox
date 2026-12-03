@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { LayoutGrid, Search } from "lucide-react";
 import {
-  TaskFormFieldGrid,
+  TaskFormDatePicker,
   TaskFormInfieldSelect,
 } from "@/components/manager/tasks/TaskFormLayout";
-import type { WordPressSiteOption } from "@/components/manager/tasks/NewTaskDialog";
+import type { WordPressSiteOption } from "@/lib/tasks-types";
 import {
   searchTaskGalleryItems,
   TASK_GALLERY_CATEGORIES,
@@ -14,8 +14,19 @@ import {
   type TaskGalleryItem,
 } from "@/lib/task-gallery-catalog";
 import { TASK_STATUS_LABELS, TASK_STATUSES, type TaskStatus } from "@/lib/tasks-types";
-import { Button, Field } from "@/ui";
+import { Field } from "@/ui";
 import { cn } from "@/lib/utils";
+import {
+  STUDIO_ACTION_PILL_ACTIVE_CLASS,
+  STUDIO_ACTION_PILL_CLASS,
+  STUDIO_COMPOSE_CANVAS_CLASS,
+  STUDIO_COMPOSE_CARD_SHELL_CLASS,
+  STUDIO_COMPOSE_CENTER_CLASS,
+  STUDIO_COMPOSE_FOOTER_CLASS,
+  STUDIO_COMPOSE_HERO_TITLE_CLASS,
+  STUDIO_META_WELL_CLASS,
+  STUDIO_COMPOSE_WELL_CLASS,
+} from "@/components/overview/studio/StudioComposeCard";
 
 export type TasksGallerySubmitPayload = {
   siteId: string;
@@ -49,7 +60,7 @@ export function TasksGalleryDialog({
   const [error, setError] = useState<string | null>(null);
 
   const reset = useCallback(() => {
-    setSiteId(defaultSiteId ?? sites[0]?.id ?? "");
+    setSiteId(defaultSiteId ?? "");
     setStatus("done");
     setDueDate(new Date().toISOString().slice(0, 10));
     setQuery("");
@@ -57,7 +68,7 @@ export function TasksGalleryDialog({
     setSelectedIds(new Set());
     setSaving(false);
     setError(null);
-  }, [defaultSiteId, sites]);
+  }, [defaultSiteId]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,10 +93,6 @@ export function TasksGalleryDialog({
 
   const handleSubmit = useCallback(async () => {
     const site = siteId.trim();
-    if (!site) {
-      setError("Select a client.");
-      return;
-    }
     const items = TASK_GALLERY_ITEMS.filter((item) => selectedIds.has(item.id));
     if (items.length === 0) {
       setError("Select at least one task.");
@@ -110,128 +117,146 @@ export function TasksGalleryDialog({
   if (!open) return <></>;
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <LayoutGrid className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-          <h2 className="truncate text-base font-semibold text-white">Tasks gallery</h2>
-        </div>
-        <p className="min-w-0 flex-1 truncate text-center text-base tabular-nums text-muted-foreground">
-          {selectedCount} selected
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" variant="tool" disabled={saving} onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <Button
-            type="button"
-            variant="run"
-            disabled={saving || selectedCount === 0}
-            onClick={() => void handleSubmit()}
-          >
-            {saving
-              ? "Opening…"
-              : selectedCount > 0
-                ? `Fill new task${selectedCount === 1 ? "" : `s (${selectedCount})`}`
-                : "Fill new task"}
-          </Button>
-        </div>
-      </div>
+    <div className={STUDIO_COMPOSE_CANVAS_CLASS}>
+      <div className={cn(STUDIO_COMPOSE_CENTER_CLASS, "max-w-5xl")}>
+        <header className="flex flex-col items-center gap-2 text-center">
+          <div className="inline-flex items-center gap-2 text-primary">
+            <LayoutGrid className="h-5 w-5" aria-hidden />
+          </div>
+          <h1 className={STUDIO_COMPOSE_HERO_TITLE_CLASS}>Tasks Gallery</h1>
+          <p className="text-base tabular-nums text-muted-foreground">
+            {selectedCount} selected
+          </p>
+        </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-4">
-        <TaskFormFieldGrid>
-          <TaskFormInfieldSelect
-            label="Client"
-            value={siteId}
-            onChange={setSiteId}
-            disabled={saving}
-            options={sites.map((site) => ({ value: site.id, label: site.name }))}
-          />
-          <TaskFormInfieldSelect
-            label="Status"
-            value={status}
-            onChange={(v) => setStatus(v as TaskStatus)}
-            disabled={saving}
-            options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] }))}
-          />
-          <Field
-            type="date"
-            placeholder="Date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            disabled={saving}
-            aria-label="Task date"
-          />
-        </TaskFormFieldGrid>
+        <div className={STUDIO_COMPOSE_CARD_SHELL_CLASS}>
+          <div className={cn(STUDIO_COMPOSE_WELL_CLASS, "gap-3")}>
+            <div className="relative flex w-full shrink-0 items-center">
+              <Search
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
+                aria-hidden
+              />
+              <Field
+                size="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search Pulse tasks…"
+                aria-label="Search gallery tasks"
+                disabled={saving}
+                className="bg-zinc-900/75"
+              />
+            </div>
 
-        <div className="relative flex w-full shrink-0 items-center">
-          <Search
-            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
-            aria-hidden
-          />
-          <Field
-            size="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Pulse tasks…"
-            aria-label="Search gallery tasks"
-            disabled={saving}
-          />
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            variant={category === "all" ? "tool" : "quiet"}
-            disabled={saving}
-            onClick={() => setCategory("all")}
-          >
-            All
-          </Button>
-          {TASK_GALLERY_CATEGORIES.map((id) => (
-            <Button
-              key={id}
-              type="button"
-              variant={category === id ? "tool" : "quiet"}
-              disabled={saving}
-              onClick={() => setCategory(id)}
-            >
-              {TASK_GALLERY_CATEGORY_LABELS[id]}
-            </Button>
-          ))}
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleItems.map((item) => {
-              const selected = selectedIds.has(item.id);
-              return (
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setCategory("all")}
+                className={cn(
+                  STUDIO_ACTION_PILL_CLASS,
+                  category === "all" && STUDIO_ACTION_PILL_ACTIVE_CLASS,
+                )}
+              >
+                All
+              </button>
+              {TASK_GALLERY_CATEGORIES.map((id) => (
                 <button
-                  key={item.id}
+                  key={id}
                   type="button"
                   disabled={saving}
-                  onClick={() => toggleItem(item.id)}
+                  onClick={() => setCategory(id)}
                   className={cn(
-                    "min-w-0 bg-zinc-900 px-3 py-3 text-left transition-colors",
-                    selected ? "ring-1 ring-primary" : "ring-0",
+                    STUDIO_ACTION_PILL_CLASS,
+                    category === id && STUDIO_ACTION_PILL_ACTIVE_CLASS,
                   )}
-                  aria-pressed={selected}
                 >
-                  <div className="truncate text-base font-semibold text-white">{item.title}</div>
-                  <div className="mt-1 text-base text-muted-foreground">
-                    {TASK_GALLERY_CATEGORY_LABELS[item.category]}
-                  </div>
-                  <div className="mt-2 text-base text-zinc-300">{item.description}</div>
+                  {TASK_GALLERY_CATEGORY_LABELS[id]}
                 </button>
-              );
-            })}
-          </div>
-          {visibleItems.length === 0 ? (
-            <div className="px-1 py-4 text-muted-foreground">No gallery tasks match this filter.</div>
-          ) : null}
-        </div>
+              ))}
+            </div>
 
-        <p className="h-6 shrink-0 text-base text-ui-danger">{error}</p>
+            <div className="grid max-h-[28rem] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
+              {visibleItems.map((item) => {
+                const selected = selectedIds.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => toggleItem(item.id)}
+                    className={cn(
+                      "min-w-0 bg-zinc-900/75 px-3 py-3 text-left transition-colors",
+                      selected ? "ring-1 ring-primary" : "ring-0",
+                    )}
+                    aria-pressed={selected}
+                  >
+                    <div className="truncate text-base font-semibold text-white">{item.title}</div>
+                    <div className="mt-1 text-base text-muted-foreground">
+                      {TASK_GALLERY_CATEGORY_LABELS[item.category]}
+                    </div>
+                    <div className="mt-2 text-base text-zinc-300">{item.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {visibleItems.length === 0 ? (
+              <div className="px-1 py-4 text-muted-foreground">No gallery tasks match this filter.</div>
+            ) : null}
+          </div>
+
+          <div className={cn(STUDIO_COMPOSE_FOOTER_CLASS, STUDIO_META_WELL_CLASS)}>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <TaskFormInfieldSelect
+                label="Client"
+                value={siteId}
+                onChange={setSiteId}
+                disabled={saving}
+                options={sites.map((site) => ({ value: site.id, label: site.name }))}
+              />
+              <TaskFormInfieldSelect
+                label="Status"
+                value={status}
+                onChange={(v) => setStatus(v as TaskStatus)}
+                disabled={saving}
+                options={TASK_STATUSES.map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] }))}
+              />
+              <TaskFormDatePicker
+                placeholder="Due date"
+                value={dueDate}
+                onChange={setDueDate}
+                disabled={saving}
+              />
+            </div>
+            <div className="flex h-8 items-center justify-between gap-2">
+              <p className="min-h-6 min-w-0 flex-1 truncate text-base text-ui-danger">{error}</p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => onOpenChange(false)}
+                  className={STUDIO_ACTION_PILL_CLASS}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || selectedCount === 0}
+                  onClick={() => void handleSubmit()}
+                  className={cn(
+                    STUDIO_ACTION_PILL_CLASS,
+                    "bg-primary text-black hover:text-black disabled:opacity-50",
+                  )}
+                >
+                  {saving
+                    ? "Creating…"
+                    : selectedCount > 0
+                      ? `Create ${selectedCount}`
+                      : "Create"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

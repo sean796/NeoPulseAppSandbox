@@ -148,6 +148,11 @@ export function setOverviewRowsSessionCache(
       blogH2List: norm.blogH2List?.length ? norm.blogH2List : prev.blogH2List,
       faq: norm.faq?.trim() ? norm.faq : prev.faq,
       seoResearch: norm.seoResearch?.trim() ? norm.seoResearch : prev.seoResearch,
+      wpModifiedGmt: norm.wpModifiedGmt !== undefined ? norm.wpModifiedGmt : prev.wpModifiedGmt,
+      wpLastRevisionGmt:
+        norm.wpLastRevisionGmt !== undefined ? norm.wpLastRevisionGmt : prev.wpLastRevisionGmt,
+      wpRevisionCount:
+        norm.wpRevisionCount !== undefined ? norm.wpRevisionCount : prev.wpRevisionCount,
     };
   });
   memoryByKey.set(key, snapshot);

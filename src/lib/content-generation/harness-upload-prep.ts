@@ -227,6 +227,7 @@ export async function prepareHarnessContentForUpload(
     html: htmlContent,
     site: args.site,
     siteUrl: siteUrl ?? args.site?.siteUrl,
+    currentPageUrl,
     wordPressPosts,
     postsForInternalLinks,
     skipProductFactCheck: args.skipProductFactCheck,
@@ -251,6 +252,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   html: string;
   site?: WordPressSite | null;
   siteUrl?: string;
+  currentPageUrl?: string;
   wordPressPosts?: HarnessUploadPrepWordPressPost[];
   postsForInternalLinks?: HarnessUploadPrepWordPressPost[];
   skipProductFactCheck?: boolean;
@@ -276,6 +278,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       site: args.site,
       keyword: args.keyword ?? "",
       title: args.articleTitle ?? "",
+      currentPageUrl: args.currentPageUrl,
       savedClaims: args.savedClaims?.length ? args.savedClaims : undefined,
       onProgress: args.onProgress,
       signal: args.signal,
@@ -302,6 +305,7 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       model: args.model,
       siteId: args.site?.id ?? null,
       siteUrl: args.site?.siteUrl || args.siteUrl,
+      currentPageUrl: args.currentPageUrl,
       validInternalLinks,
       alwaysRunEditorialAudit: args.alwaysRunEditorialAudit,
       signal: args.signal,

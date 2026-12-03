@@ -26,6 +26,7 @@ export async function runHarnessOpenRouterSection(
     maxTokens: payload.maxTokens,
     topP: payload.topP,
     siteId: payload.siteId,
+    agentCategory: payload.agentCategory,
     onContentChunk: (c) => {
       buf += c;
     },

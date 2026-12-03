@@ -104,13 +104,24 @@ function sectionHeading(label: string, color = TASK_SUMMARY_MUTED): string {
 function renderExecutive(draft: TaskSummaryEmailDraft): string {
   const headline = draft.executiveHeadline.trim();
   const bullets = bulletListHtml(draft.executiveSummary);
-  const rollup = draft.rollupLine.trim();
-  if (!headline && !bullets && !rollup) return "";
+  const googleNews = (draft.executiveGoogleNews ?? "").trim();
+  if (!headline && !bullets && !googleNews) return "";
+  const googleNewsBlock = googleNews
+    ? `<div style="margin:14px 0 0 0;padding:14px 0 0 0;border-top:1px solid #27272a;">
+  ${sectionHeading("Google News", "#22d3ee")}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0;border-collapse:collapse;">
+    <tr>
+      <td style="width:16px;vertical-align:top;padding:4px 8px 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#22d3ee;line-height:1.55;">•</td>
+      <td style="vertical-align:top;padding:4px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;">${escapeHtml(googleNews)}</td>
+    </tr>
+  </table>
+</div>`
+    : "";
   return cardShell(
     `${sectionHeading("Executive summary")}
 ${headline ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 10px 0;line-height:1.3;">${escapeHtml(headline)}</div>` : ""}
-${bullets ? `<div style="margin:0 0 10px 0;">${bullets}</div>` : ""}
-${rollup ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_MUTED};line-height:1.45;margin:0;">${escapeHtml(rollup)}</div>` : ""}`,
+${bullets ? `<div style="margin:0;">${bullets}</div>` : ""}
+${googleNewsBlock}`,
   );
 }
 
@@ -134,7 +145,7 @@ function renderSiteCard(card: TaskSummarySiteCard): string {
   const inHand = dividerListHtml(card.inHand, { boldLeadIn: true });
   const done = dividerListHtml(card.doneThisWeek, { boldLeadIn: true });
   const blocks: string[] = [];
-  if (inHand) blocks.push(`${sectionHeading("In hand")}${inHand}`);
+  if (inHand) blocks.push(`${sectionHeading("In progress")}${inHand}`);
   if (done) blocks.push(`${sectionHeading("Done this week")}${done}`);
   if (blocks.length === 0) return "";
 
@@ -205,8 +216,8 @@ function orderedEnabledSections(draft: TaskSummaryEmailDraft): TaskSummarySectio
           "lookingAtNext",
           "waitingOnYou",
           "siteCards",
-          "acrossAllAccounts",
           "changelog",
+          "seoUpdates",
           "footer",
         ];
   return order.filter((id) => draft.sectionEnabled?.[id] !== false);
@@ -239,14 +250,16 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
         parts.push(renderSiteCard(card));
       }
     }
-    if (section === "acrossAllAccounts") {
+    if (section === "changelog") parts.push(renderChangelog(draft));
+    if (section === "seoUpdates") {
       parts.push(
-        renderListSection("Across all accounts", draft.acrossAllAccounts, {
+        renderListSection("Google News", draft.seoUpdates ?? [], {
+          borderColor: "#22d3ee",
+          headingColor: "#22d3ee",
           boldLeadIn: true,
         }),
       );
     }
-    if (section === "changelog") parts.push(renderChangelog(draft));
     if (section === "footer") parts.push(renderFooter(draft));
   }
 
@@ -311,11 +324,16 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
   for (const section of orderedEnabledSections(draft)) {
     if (section === "executive") {
       const execBullets = bulletListText(draft.executiveSummary);
-      if (draft.executiveHeadline.trim() || execBullets || draft.rollupLine.trim()) {
+      const googleNews = (draft.executiveGoogleNews ?? "").trim();
+      if (draft.executiveHeadline.trim() || execBullets || googleNews) {
         lines.push("EXECUTIVE SUMMARY");
         if (draft.executiveHeadline.trim()) lines.push(draft.executiveHeadline.trim());
         if (execBullets) lines.push(execBullets);
-        if (draft.rollupLine.trim()) lines.push(draft.rollupLine.trim());
+        if (googleNews) {
+          lines.push("");
+          lines.push("GOOGLE NEWS");
+          lines.push(`  - ${googleNews}`);
+        }
         lines.push("");
       }
     }
@@ -342,7 +360,7 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
         lines.push(`${card.siteName} · ${card.statusLabel.trim() || tone.label}`);
         const inHand = bulletListText(card.inHand, "    ");
         if (inHand) {
-          lines.push("  In hand:");
+          lines.push("  In progress:");
           lines.push(inHand);
         }
         const done = bulletListText(card.doneThisWeek, "    ");
@@ -350,14 +368,6 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
           lines.push("  Done this week:");
           lines.push(done);
         }
-        lines.push("");
-      }
-    }
-    if (section === "acrossAllAccounts") {
-      const body = bulletListText(draft.acrossAllAccounts);
-      if (body) {
-        lines.push("ACROSS ALL ACCOUNTS");
-        lines.push(body);
         lines.push("");
       }
     }
@@ -381,6 +391,14 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
             if (item.trim()) lines.push(`  - ${item.trim()}`);
           }
         }
+        lines.push("");
+      }
+    }
+    if (section === "seoUpdates") {
+      const body = bulletListText(draft.seoUpdates ?? []);
+      if (body) {
+        lines.push("GOOGLE NEWS");
+        lines.push(body);
         lines.push("");
       }
     }

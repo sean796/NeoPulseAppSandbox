@@ -285,4 +285,29 @@ describe("harness-html-quality-control", () => {
       '<a href="https://blindmagic.com/hunter-douglas-vertiglide/">Hunter Douglas Vertiglide</a>',
     );
   });
+
+  it("unwraps self-links, normalizes body H2/H3 Standard Title Case while preserving FAQ questions, and flags repeated pricing boilerplate", () => {
+    const html = [
+      '<h2 id="how-to-evaluate">How To Evaluate Indoor Window Coverings For Florida Heat And Glare</h2>',
+      '<p>Pricing for indoor window coverings typically ranges from $100 to $500 per window installed. Explore <a href="https://intheshadeflorida.com/blog/indoor-window-coverings/">indoor window coverings</a> and <a href="https://intheshadeflorida.com/solar-shades/">solar shades</a>.</p>',
+      '<h3>Our Recommendation: Room-by-room indoor window covering plan</h3>',
+      '<p>We recommend 1-3% openness solar shades for west rooms.</p>',
+      '<h2 id="selecting-by-room">Selecting Indoor Window Coverings By Room</h2>',
+      '<p>Pricing for indoor window coverings typically ranges from $150 to $600 per window installed.</p>',
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>How do solar shades handle salt air?</h3></summary><p>Composite and PVC-coated fabrics resist coastal humidity.</p></details></div>',
+    ].join("\n");
+
+    const cleaned = runDeterministicHarnessHtmlCleanup(html, {
+      currentPageUrl: "https://intheshadeflorida.com/blog/indoor-window-coverings/",
+    });
+    expect(cleaned).not.toContain('href="https://intheshadeflorida.com/blog/indoor-window-coverings/"');
+    expect(cleaned).toContain('href="https://intheshadeflorida.com/solar-shades/"');
+    expect(cleaned).toContain("How to Evaluate Indoor Window Coverings for Florida Heat and Glare");
+    expect(cleaned).toContain("Selecting Indoor Window Coverings by Room");
+    expect(cleaned).toContain("Our Recommendation: Room-by-Room Indoor Window Covering Plan");
+    expect(cleaned).toContain("<h3>How do solar shades handle salt air?</h3>");
+
+    const defects = scanHarnessHtmlContentDefects(cleaned);
+    expect(defects.some((d) => d.kind === "repeated_pricing_boilerplate")).toBe(true);
+  });
 });

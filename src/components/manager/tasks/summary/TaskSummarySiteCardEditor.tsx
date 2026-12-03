@@ -201,7 +201,7 @@ export function TaskSummarySiteCardEditor({
       />
 
       <ListEditor
-        label="In hand"
+        label="In progress"
         items={card.inHand}
         onChange={(inHand) => onChange({ ...card, inHand })}
       />

@@ -262,6 +262,8 @@ export interface StreamChatRequest {
   contentHarness?: boolean;
   /** Integrations site id for server-side blinds vertical inject. */
   siteId?: string | null;
+  /** Server stamps OpenRouter model from Manager cloud settings when set. */
+  agentCategory?: string | null;
 }
 
 export const streamChatCompletion = async ({
@@ -276,6 +278,7 @@ export const streamChatCompletion = async ({
   signal,
   contentHarness,
   siteId,
+  agentCategory,
 }: StreamChatRequest & { 
   onContentChunk: (chunk: string) => void;
   onFinishReason?: (reason: string) => void;
@@ -298,6 +301,7 @@ export const streamChatCompletion = async ({
     httpReferer,
     signal,
     siteId,
+    agentCategory,
     onContentChunk,
     onFinishReason,
   });

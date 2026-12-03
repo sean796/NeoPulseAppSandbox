@@ -3,6 +3,7 @@ import { api, readJson } from "@/lib/tasks-api-core";
 import type {
   TaskNote,
   TaskFile,
+  TaskLink,
   TaskProject,
   TaskSection,
   TaskTag,
@@ -173,6 +174,7 @@ export async function createProjectTask(
     keyword?: string;
     title: string;
     description?: string;
+    links?: TaskLink[];
     status?: TaskStatus;
     assigneeIds?: number[];
     dueDate?: string;
@@ -181,6 +183,7 @@ export async function createProjectTask(
     tagIds?: string[];
     parentTaskId?: number;
     wordpressSiteId?: string | null;
+    wordpressSiteIds?: string[];
     recurrenceRule?: TaskRecurrenceRule;
     scheduleMode?: TaskScheduleMode;
     triggerConfig?: TaskTriggerConfig;
@@ -194,6 +197,9 @@ export async function createProjectTask(
     body: JSON.stringify(payload),
   });
   const data = (await res.json()) as { ok?: boolean; task?: TeamTask; error?: string };
+  if (!res.ok) {
+    return { ok: false, error: data.error || `Task create failed (${res.status})` };
+  }
   return { ok: Boolean(data.ok), task: data.task, error: data.error };
 }
 
@@ -224,6 +230,7 @@ export async function updateTask(
     keyword?: string;
     title?: string;
     description?: string;
+    links?: TaskLink[];
     status?: TaskStatus;
     assigneeIds?: number[];
     dueDate?: string;
@@ -232,6 +239,7 @@ export async function updateTask(
     sortOrder?: number;
     tagIds?: string[];
     wordpressSiteId?: string | null;
+    wordpressSiteIds?: string[];
     recurrenceRule?: TaskRecurrenceRule;
     scheduleMode?: TaskScheduleMode;
     triggerConfig?: TaskTriggerConfig;
@@ -245,6 +253,9 @@ export async function updateTask(
     body: JSON.stringify(payload),
   });
   const data = (await res.json()) as { ok?: boolean; task?: TeamTask; error?: string };
+  if (!res.ok) {
+    return { ok: false, error: data.error || `Task update failed (${res.status})` };
+  }
   return { ok: Boolean(data.ok), task: data.task, error: data.error };
 }
 
@@ -273,7 +284,7 @@ export async function addTaskNote(
 export async function createSubtask(
   teamId: number,
   taskId: number,
-  payload: { keyword?: string; title: string; status?: TaskStatus },
+  payload: { keyword?: string; title: string; status?: TaskStatus; links?: TaskLink[] },
 ): Promise<{ ok: boolean; task?: TeamTask; error?: string }> {
   const res = await api(`/teams/${teamId}/tasks/tasks/${taskId}/subtasks`, {
     method: "POST",

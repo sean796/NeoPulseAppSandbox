@@ -5,6 +5,7 @@ import {
 } from '@/lib/optimization-settings-storage';
 import {
   readGlobalDecisionAgentModel,
+  resetAgentModelCacheForTests,
   writeGlobalDecisionAgentModel,
 } from '@/lib/global-agent-models';
 import { resolveModelForAgentCategory } from '@/lib/openrouter-agent-category-api';
@@ -39,13 +40,14 @@ describe('Decision Agent Settings & Category', () => {
     const mem = createMemoryLocalStorage();
     (globalThis as unknown as { localStorage: Storage }).localStorage = mem;
     (globalThis as unknown as { window: unknown }).window = { localStorage: mem };
+    resetAgentModelCacheForTests();
   });
 
   it('defaults decisionModel to liquid/lfm-2.5-24b-a2b in DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.decisionModel).toBe('liquid/lfm-2.5-24b-a2b');
   });
 
-  it('reads global decision agent model default when storage is empty', () => {
+  it('reads global decision agent model default when cache is empty', () => {
     expect(readGlobalDecisionAgentModel()).toBe('liquid/lfm-2.5-24b-a2b');
     expect(getDecisionModel()).toBe('liquid/lfm-2.5-24b-a2b');
   });
@@ -54,33 +56,23 @@ describe('Decision Agent Settings & Category', () => {
     writeGlobalDecisionAgentModel('liquid/d1.1');
     expect(readGlobalDecisionAgentModel()).toBe('liquid/lfm-2.5-24b-a2b');
     expect(getDecisionModel()).toBe('liquid/lfm-2.5-24b-a2b');
-    expect(localStorage.getItem('neo-pulse-agent-decision-model')).toBe('liquid/lfm-2.5-24b-a2b');
   });
 
-  it('persists and retrieves updated global decision agent model', () => {
+  it('persists and retrieves updated global decision agent model in memory', () => {
     writeGlobalDecisionAgentModel('liquid/lfm-2.5-24b-a2b');
     expect(readGlobalDecisionAgentModel()).toBe('liquid/lfm-2.5-24b-a2b');
     expect(getDecisionModel()).toBe('liquid/lfm-2.5-24b-a2b');
   });
 
-  it('respects site-specific override in localStorage', () => {
+  it('ignores site-specific decisionModel in localStorage', () => {
     const siteId = 'test-site-99';
     localStorage.setItem(
       `optimization_settings_${siteId}`,
       JSON.stringify({ decisionModel: 'google/gemini-2.5-flash-lite' }),
     );
-    expect(getDecisionModel(siteId)).toBe('google/gemini-2.5-flash-lite');
-    // Global remains unaffected
-    expect(getDecisionModel()).toBe('liquid/lfm-2.5-24b-a2b');
-  });
-
-  it('migrates a retired per-site liquid/d1.1 override to the listed replacement', () => {
-    const siteId = 'test-site-retired';
-    localStorage.setItem(
-      `optimization_settings_${siteId}`,
-      JSON.stringify({ decisionModel: 'liquid/d1.1' }),
-    );
     expect(getDecisionModel(siteId)).toBe('liquid/lfm-2.5-24b-a2b');
+    writeGlobalDecisionAgentModel('google/gemini-2.5-flash-lite');
+    expect(getDecisionModel(siteId)).toBe('google/gemini-2.5-flash-lite');
   });
 
   it('resolves model for decision agent category', () => {

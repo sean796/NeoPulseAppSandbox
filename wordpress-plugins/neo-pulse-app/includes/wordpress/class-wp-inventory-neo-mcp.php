@@ -106,7 +106,7 @@ class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 		$st_js     = wp_json_encode( $status );
 		$want_js   = $want_body ? 'true' : 'false';
 		$keys_js   = wp_json_encode( self::SEO_META_KEYS );
-		$code      = 'return (function(){ $q = new WP_Query(array("post_type"=>' . $pt_js . ',"post_status"=>' . $st_js . ',"posts_per_page"=>-1,"orderby"=>"date","order"=>"DESC","no_found_rows"=>true,"update_post_meta_cache"=>true,"update_post_term_cache"=>false)); $meta_keys = ' . $keys_js . '; $out = array(); foreach ($q->posts as $p) { $url = get_permalink($p); if (!$url) { continue; } $acf = array(); foreach ($meta_keys as $mk) { $val = get_post_meta($p->ID, $mk, true); if (is_string($val) && trim($val) !== "") { $acf[$mk] = $val; } elseif (is_numeric($val) && (string)$val !== "") { $acf[$mk] = (string)$val; } } $row = array("id"=>(int)$p->ID,"slug"=>(string)$p->post_name,"date_gmt"=>(string)$p->post_date_gmt,"url"=>(string)$url,"status"=>(string)$p->post_status,"title"=>(string)$p->post_title,"excerpt"=>(string)$p->post_excerpt,"featured_media"=>(int)get_post_thumbnail_id($p)); if (!empty($acf)) { $row["acf"] = $acf; } if (' . $want_js . ') { $row["content"] = (string)$p->post_content; } $out[] = $row; } return $out; })();';
+		$code      = 'return (function(){ global $wpdb; $q = new WP_Query(array("post_type"=>' . $pt_js . ',"post_status"=>' . $st_js . ',"posts_per_page"=>-1,"orderby"=>"date","order"=>"DESC","no_found_rows"=>true,"update_post_meta_cache"=>true,"update_post_term_cache"=>false)); $ids = wp_list_pluck($q->posts, "ID"); $rev_map = array(); if (!empty($ids)) { $in = implode(",", array_map("intval", $ids)); $revs = $wpdb->get_results("SELECT post_parent, COUNT(*) AS cnt, MAX(post_date_gmt) AS last_rev_gmt FROM {$wpdb->posts} WHERE post_type=\'revision\' AND post_status=\'inherit\' AND post_name NOT LIKE \'%-autosave%\' AND post_parent IN ({$in}) GROUP BY post_parent", ARRAY_A); if (is_array($revs)) { foreach ($revs as $r) { $rev_map[(int)$r["post_parent"]] = $r; } } } $meta_keys = ' . $keys_js . '; $out = array(); foreach ($q->posts as $p) { $url = get_permalink($p); if (!$url) { continue; } $acf = array(); foreach ($meta_keys as $mk) { $val = get_post_meta($p->ID, $mk, true); if (is_string($val) && trim($val) !== "") { $acf[$mk] = $val; } elseif (is_numeric($val) && (string)$val !== "") { $acf[$mk] = (string)$val; } } $rm = isset($rev_map[(int)$p->ID]) ? $rev_map[(int)$p->ID] : null; $row = array("id"=>(int)$p->ID,"slug"=>(string)$p->post_name,"date_gmt"=>(string)$p->post_date_gmt,"modified_gmt"=>(string)$p->post_modified_gmt,"last_revision_gmt"=>$rm ? (string)$rm["last_rev_gmt"] : "","revision_count"=>$rm ? (int)$rm["cnt"] : 0,"url"=>(string)$url,"status"=>(string)$p->post_status,"title"=>(string)$p->post_title,"excerpt"=>(string)$p->post_excerpt,"featured_media"=>(int)get_post_thumbnail_id($p)); if (!empty($acf)) { $row["acf"] = $acf; } if (' . $want_js . ') { $row["content"] = (string)$p->post_content; } $out[] = $row; } return $out; })();';
 
 		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
 		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
@@ -208,12 +208,15 @@ class Neo_Pulse_App_Wp_Inventory_Neo_Mcp {
 			$fields['content'] = $content_body;
 		}
 		$row = array(
-			'id'       => (int) ( $raw['id'] ?? 0 ),
-			'slug'     => (string) ( $raw['slug'] ?? '' ),
-			'date_gmt' => (string) ( $raw['date_gmt'] ?? '' ),
-			'url'      => $url,
-			'status'   => sanitize_key( (string) ( $raw['status'] ?? 'publish' ) ),
-			'fields'   => $fields,
+			'id'                => (int) ( $raw['id'] ?? 0 ),
+			'slug'              => (string) ( $raw['slug'] ?? '' ),
+			'date_gmt'          => (string) ( $raw['date_gmt'] ?? '' ),
+			'modified_gmt'      => (string) ( $raw['modified_gmt'] ?? '' ),
+			'last_revision_gmt' => (string) ( $raw['last_revision_gmt'] ?? '' ),
+			'revision_count'    => isset( $raw['revision_count'] ) ? (int) $raw['revision_count'] : 0,
+			'url'               => $url,
+			'status'            => sanitize_key( (string) ( $raw['status'] ?? 'publish' ) ),
+			'fields'            => $fields,
 		);
 		$fm = (int) ( $raw['featured_media'] ?? 0 );
 		if ( $fm > 0 ) {

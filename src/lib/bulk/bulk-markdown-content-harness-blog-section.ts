@@ -42,6 +42,7 @@ import {
   isCompletionTruncatedByTokenLimit,
 } from '@/lib/bulk/bulk-markdown-content-harness-utils';
 import type { createHarnessTokenBudgetTracker } from '@/lib/bulk/harness-section-max-tokens';
+import { buildHarnessSharedSystemSuffix } from '@/lib/prompt-builders/harness-section-shared-context';
 import { logger } from "@/lib/logger";
 
 type PromptBuildersModule = typeof import("../prompt-builders");
@@ -81,6 +82,22 @@ export function createBlogHarnessSectionRuntime(args: {
   const { blueprint, row, keywordData, options, harnessRowIndex, connectedSite, wordPressPosts, semrushKeywordsContext, semrushScatterContext, semrushExternalUrls, promptEnv, systemPrompt, harnessFormat, releaseTopic, entity, entityWikipediaUrl, acfContext, portfolioBlocked, harnessPageLocalBlock, competitorComparisonHarness, outlineBlock, totalSections, publishedSectionTitles, tokenBudgetTracker, httpReferer, bodyAgents, bodyOutline, harnessPrimaryKeyword, buildBulkHarnessSectionUserPrompt, generateSingleSectionPrompt } = args;
   let cachedIllustrativePersonaBlock: string | null = null;
   let cachedOverviewPersonaTeaser: string | null = null;
+  const sharedSystemSuffix = buildHarnessSharedSystemSuffix({
+    outlineBlock,
+    acfContext,
+    gscKeywordsContext: promptEnv?.gscKeywordsContext,
+    semrushKeywordsContext,
+    semrushScatterContext,
+    llmAuditSummary: promptEnv?.llmAuditSummary,
+    dfsArticleAuditBlock: promptEnv?.dfsArticleAuditBlock,
+    firstPartyAuthorityBlock: promptEnv?.firstPartyAuthorityBlock,
+    harnessPageLocalBlock,
+    competitorComparisonHarness,
+    isPressReleaseHarness: promptEnv?.contentKind === "press_release",
+  });
+  const articleSystemPrompt = sharedSystemSuffix.trim()
+    ? `${systemPrompt}\n\n${sharedSystemSuffix}`
+    : systemPrompt;
 
   const ensureIllustrativePersonaCached = async (answerSectionHtml?: string): Promise<void> => {
     if (cachedIllustrativePersonaBlock) return;
@@ -176,8 +193,8 @@ export function createBlogHarnessSectionRuntime(args: {
           "--- ILLUSTRATIVE EXAMPLE (planner fallback — situation extract unavailable) ---",
           `target H2: ${illustrativeTitle} (exact — use this checklist title verbatim in <h2>)`,
           `Connected business: ${companyName}`,
-          "Write the [ILLUSTRATIVE] section from the Answer section and blueprint. One local situation with no invented first name, blockquote story, then site-first recommendation from the connected business. Open with the job in plain language (a two-storey house, a west-facing room). Do not write \"In this scenario\", \"hypothetical\", or \"case study\". Do not invent a street address or a hyper-specific building. Do not stop the article; complete the full section.",
-          "Output shape (HTML tags required): <h2>{target H2}</h2> then <p>{general intro, no first name}</p> then <blockquote><p>{situationOpener} {scenario story with a homeowner / their — never a first name}</p></blockquote> then <h3>Recommendation: {short pick title}</h3> then <p>{site-first recommendation opening with the connected business name}</p>. The h3 reads exactly \"Recommendation: {short pick title}\" (colon required, never the title alone, never a period after Recommendation).",
+          "Write the [ILLUSTRATIVE] section from the Answer section and blueprint. One local situation with no invented first name, blockquote story, then first-person recommendation ('We recommend…') matching the rest of the article. Open with the job in plain language (a two-storey house, a west-facing room). Do not write \"In this scenario\", \"hypothetical\", or \"case study\". Do not invent a street address or a hyper-specific building. Do not stop the article; complete the full section.",
+          "Output shape (HTML tags required): <h2>{target H2}</h2> then <p>{general intro, no first name}</p> then <blockquote><p>{situationOpener} {scenario story with a homeowner / their — never a first name}</p></blockquote> then <h3>Our Recommendation: {Short Pick Title in Standard Title Case}</h3> then <p>{first-person recommendation opening with 'We recommend…'}</p>. The h3 reads exactly \"Our Recommendation: {Short Pick Title}\" (colon required, Standard Title Case, never third-person company phrasing).",
           "--- END ILLUSTRATIVE EXAMPLE ---",
         ].join("\n"),
       ].join("\n\n");
@@ -267,10 +284,8 @@ export function createBlogHarnessSectionRuntime(args: {
       promptEnv?.llmAuditAuthorityExternalPairs,
       sectionLinkTargetsBlock,
       competitorComparisonHarness,
+      true,
     );
-    if (harnessPageLocalBlock) {
-      userPrompt += `\n\n${harnessPageLocalBlock}`;
-    }
     if (!opts.isOverviewSection && !opts.isAnswerSection && opts.alreadyCoveredBlock?.trim()) {
       userPrompt += `\n\n${opts.alreadyCoveredBlock.trim()}`;
     }
@@ -317,7 +332,7 @@ export function createBlogHarnessSectionRuntime(args: {
       apiKey: options.openRouterApiKey,
       model: getBlogModel(promptEnv?.siteId),
       messages: injectBlacklistRagIntoMessages([
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: articleSystemPrompt },
         { role: 'user', content: userPrompt },
       ]),
       temperature: options.temperature || 1.0,
@@ -325,6 +340,7 @@ export function createBlogHarnessSectionRuntime(args: {
       topP: options.topP || 0.9,
       httpReferer,
       siteId: promptEnv?.siteId,
+      agentCategory: 'blog',
     });
     const sectionContent = (result.content || '').trim();
     const finishReason = result.finishReason;
@@ -361,7 +377,7 @@ export function createBlogHarnessSectionRuntime(args: {
       : opts.isOverviewSection
         ? "Overview"
         : titleForCb;
-    tokenBudgetTracker.record(budgetSectionKey, `${systemPrompt}\n${userPrompt}`, prepared);
+    tokenBudgetTracker.record(budgetSectionKey, `${articleSystemPrompt}\n${userPrompt}`, prepared);
 
     options.onHarnessSection?.({
       rowIndex: harnessRowIndex,

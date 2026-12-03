@@ -322,6 +322,27 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     [refreshMembers, refreshTasksWorkspace, setAuthActiveTeam, setAuthPermissions],
   );
 
+  const setMyTasksAndCache = useCallback(
+    (next: TeamTask[] | ((prev: TeamTask[]) => TeamTask[])) => {
+      setMyTasks((prev) => {
+        const resolved = typeof next === "function" ? next(prev) : next;
+        const teamId = activeTeam?.id;
+        if (teamId) {
+          const cached = readTasksWorkspaceCache(teamId);
+          writeTasksWorkspaceCache(teamId, {
+            projects: cached?.projects ?? taskProjects,
+            tags: cached?.tags ?? taskTags,
+            templates: cached?.templates ?? taskTemplates,
+            myTasks: resolved,
+            completedToday: cached?.completedToday ?? completedToday,
+          });
+        }
+        return resolved;
+      });
+    },
+    [activeTeam?.id, taskProjects, taskTags, taskTemplates, completedToday],
+  );
+
   const value = useMemo(
     () => ({
       teams,
@@ -341,7 +362,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       refreshMembers,
       refreshTasksWorkspace,
       refreshProjectBundle,
-      setMyTasks,
+      setMyTasks: setMyTasksAndCache,
       setTaskProjects,
       setTaskTags,
       setTaskTemplates,
@@ -376,6 +397,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       refreshMembers,
       refreshTasksWorkspace,
       refreshProjectBundle,
+      setMyTasksAndCache,
       updateProjectBundle,
       purgeProjectBundle,
       switchTeam,

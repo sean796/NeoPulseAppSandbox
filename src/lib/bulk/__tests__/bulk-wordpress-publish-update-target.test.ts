@@ -241,13 +241,13 @@ describe("One True Path static architecture contracts", () => {
 
   it("routes Optimizer Studio Auto SEO directly into generateBlueprintAndContent with updateTargetPostId", () => {
     const autoSeoSrc = readFileSync(
-      join(here, "../../../hooks/overview/use-overview-tab-auto-seo-optimize-all.ts"),
+      join(here, "../../overview/auto-seo-batch-runner.ts"),
       "utf8",
     );
     expect(autoSeoSrc).toMatch(/generateBlueprintAndContent/);
     expect(autoSeoSrc).toMatch(/updateTargetPostId:\s*targetPostId/);
     expect(autoSeoSrc).not.toMatch(/runAutoSeoBlogBodyRewrite/);
     expect(autoSeoSrc).not.toMatch(/runAutoSeoMetaAndFaqFinale/);
-    expect(autoSeoSrc).toMatch(/if \(!uploadRes \|\| !uploadRes\.ok\)/);
+    expect(autoSeoSrc).toMatch(/if \(!publishedThisRow\)/);
   });
 });

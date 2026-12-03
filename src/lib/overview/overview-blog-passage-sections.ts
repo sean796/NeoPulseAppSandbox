@@ -22,6 +22,7 @@ import {
   AISEO_FULL_REWRITE_BODY_OUTPUT_CONTRACT,
   AISEO_FULL_REWRITE_HEADING_OUTPUT_CONTRACT,
   AISEO_FULL_REWRITE_SYSTEM_RULE,
+  AISEO_INTEGRITY_SYSTEM_RULE,
 } from "@/lib/content-optimization/aiseo-full-rewrite-contract";
 import {
   llmAuditSummaryFromSeoResearchBrief,
@@ -364,6 +365,7 @@ export async function rewriteBlogPassageSection(args: {
       ? [
           "You are a Pulse Engine AISEO Section Author.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
+          AISEO_INTEGRITY_SYSTEM_RULE,
           "Write only the new job in this heading. Do not re-explain any point already in ALREADY COVERED. If ALREADY COVERED is present, the first sentence must advance this heading's job with a new test, table, check, example, or step, not a restatement of earlier points.",
           'Return JSON only: {"bodyHtml":"..."}.',
           "Do NOT include the outer <h2> tag in bodyHtml.",
@@ -380,6 +382,7 @@ export async function rewriteBlogPassageSection(args: {
       : [
           "You are a Pulse Engine AISEO Section & Heading Architect.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
+          AISEO_INTEGRITY_SYSTEM_RULE,
           "Write a new H2 title and only the new job in that heading. Do not re-explain any point already in ALREADY COVERED. If ALREADY COVERED is present, the first sentence must advance this heading's job with a new test, table, check, example, or step, not a restatement of earlier points.",
           'Return JSON only: {"title":"...","bodyHtml":"..."}.',
           "Do NOT include the outer <h2> tag inside bodyHtml.",
@@ -404,6 +407,9 @@ export async function rewriteBlogPassageSection(args: {
     `Article title: ${articleTitle || "(untitled)"}`,
     `Focus keyword: ${focusKeyword || "(none)"}`,
     businessName ? `Business name: ${businessName} (refer to ${businessName} by name or "we", NEVER "our team" or "our experts")` : "",
+    pageUrl?.trim()
+      ? `Page URL (forbidden as href / self-link): ${pageUrl.trim()}`
+      : "Page URL (forbidden as href / self-link): unknown - still never link a page to itself.",
     `Sibling H2 headings (MUST NOT reuse any of these): ${siblingTitles.filter(Boolean).join(" | ") || "(none)"}`,
     alreadyCovered?.trim()
       ? `${alreadyCovered.trim()}\n\nDo not write any of those points. Write only the new job in this heading.`

@@ -117,9 +117,23 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			return;
 		}
 
+		$agent_category = isset( $body['agentCategory'] ) ? trim( (string) $body['agentCategory'] ) : '';
+		if ( $agent_category === '' && isset( $body['agent_category'] ) ) {
+			$agent_category = trim( (string) $body['agent_category'] );
+		}
 		$model = isset( $body['model'] ) ? trim( (string) $body['model'] ) : '';
+		// When agentCategory is present, Manager cloud settings stamp the model (client model ignored).
+		if ( $agent_category !== '' && class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' ) ) {
+			$model = Neo_Pulse_App_Openrouter_Agent_Models::resolve( $agent_category );
+		} elseif ( class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' ) ) {
+			$model = Neo_Pulse_App_Openrouter_Agent_Models::coerce_model_id( $model );
+		}
 		if ( $model === '' && class_exists( 'Neo_Pulse_App_Chat_Openrouter' ) ) {
 			$model = Neo_Pulse_App_Chat_Openrouter::DEFAULT_MODEL;
+		}
+
+		if ( class_exists( 'Neo_Pulse_App_Openrouter_Prompt_Cache' ) && ! self::is_image_generation_request( $body ) ) {
+			$messages = Neo_Pulse_App_Openrouter_Prompt_Cache::apply( $messages, $model );
 		}
 
 		$payload = array(

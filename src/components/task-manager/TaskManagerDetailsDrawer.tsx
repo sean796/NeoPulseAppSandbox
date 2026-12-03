@@ -19,6 +19,7 @@ type TaskManagerDetailsDrawerProps = {
   task: WorkspaceTask;
   siteLabel: string;
   onOpenStudio: () => void;
+  onRestartAutoSeo?: () => void;
   onMarkComplete: () => void;
   isMarkingComplete?: boolean;
   markCompleteError?: string;
@@ -102,6 +103,7 @@ export function TaskManagerDetailsDrawer({
   task,
   siteLabel,
   onOpenStudio,
+  onRestartAutoSeo,
   onMarkComplete,
   isMarkingComplete = false,
   markCompleteError,
@@ -109,6 +111,10 @@ export function TaskManagerDetailsDrawer({
 }: TaskManagerDetailsDrawerProps) {
   const isRunning = task.status === "running";
   const showError = Boolean(task.errorMessage?.trim()) && task.status === "error";
+  const showRestart =
+    Boolean(onRestartAutoSeo) &&
+    task.kind === "auto_seo" &&
+    (task.status === "error" || task.status === "cancelled");
   let stripeIndex = 0;
   const rows = timelineRowsForTask(task, siteLabel);
   const currentUrl = task.currentUrl?.trim() || "";
@@ -138,7 +144,7 @@ export function TaskManagerDetailsDrawer({
           isRunning && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
         )}
       >
-        <div className="flex min-h-[2.75rem] w-full flex-row items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
+        <div className="flex min-h-[2.75rem] w-full flex-row flex-wrap items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
           {currentUrl ? (
             <a
               href={currentUrl}
@@ -165,6 +171,18 @@ export function TaskManagerDetailsDrawer({
               {task.title}
             </span>
           )}
+          {showRestart ? (
+            <Button
+              type="button"
+              variant="run"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRestartAutoSeo?.();
+              }}
+            >
+              Restart Auto SEO
+            </Button>
+          ) : null}
           <Button
             type="button"
             onClick={(e) => {

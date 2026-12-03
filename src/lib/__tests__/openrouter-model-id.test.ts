@@ -20,4 +20,13 @@ describe("openrouter-model-id", () => {
       "google/gemini-2.5-flash",
     );
   });
+
+  it("retires Neon and Argon to Hydrogen", () => {
+    expect(coerceOpenRouterModelId("google/gemini-4-neon", "google/gemini-2.5-flash")).toBe(
+      "google/gemini-4-hydrogen",
+    );
+    expect(coerceOpenRouterModelId("google/gemini-4-argon", "google/gemini-2.5-flash")).toBe(
+      "google/gemini-4-hydrogen",
+    );
+  });
 });

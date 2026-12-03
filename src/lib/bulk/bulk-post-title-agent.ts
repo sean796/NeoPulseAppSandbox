@@ -1,6 +1,6 @@
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { getCompetitorReportMaxOutputTokens } from "@/lib/competitor-research/competitor-report-openrouter-limits";
-import { getBlogModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { BULK_WORDPRESS_POST_TITLE_RULE, forceAllTitleCase } from "@/lib/prompt-builders/title-rules";
 import { buildKeywordPunctuationPromptBlock } from "@/lib/prompt-builders/keyword-canonical-punctuation";
 
@@ -84,7 +84,7 @@ export async function resolveBulkWordPressPostTitle(args: {
 }): Promise<string> {
   const kw = args.focusKeyword.trim();
   const place = args.entity?.trim() ?? "";
-  const model = args.model?.trim() || getBlogModel(args.siteId);
+  const model = args.model?.trim() || getMetaModel(args.siteId);
   const apiKey = args.apiKey.trim();
   if (!apiKey) {
     throw new Error("Title agent requires an OpenRouter API key");
@@ -114,6 +114,7 @@ JSON contract: respond with one object only. Double-quoted key wordpress_title. 
     user,
     maxTokens: getCompetitorReportMaxOutputTokens(model),
     temperature: 0.25,
+    reasoning: { effort: "minimal", exclude: true },
     responseFormat: BULK_WORDPRESS_TITLE_RESPONSE_FORMAT,
     signal: args.signal,
   });

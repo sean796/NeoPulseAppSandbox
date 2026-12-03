@@ -178,6 +178,9 @@ export function normalizeOpenRouterChatModel(model: string): string {
   ) {
     return "liquid/lfm-2.5-24b-a2b";
   }
+  if (model === "google/gemini-4-neon" || model === "google/gemini-4-argon") {
+    return "google/gemini-4-hydrogen";
+  }
   return model;
 }
 
@@ -200,6 +203,11 @@ export function buildOpenRouterAppChatRequestBody(args: {
   reasoning?: OpenRouterAppReasoning;
   /** Integrations site id for server-side vertical inject (stripped before OpenRouter). */
   siteId?: string | null;
+  /**
+   * When set, the WordPress chat-completion route stamps model from Manager cloud settings
+   * and ignores the client-sent model for that category.
+   */
+  agentCategory?: string | null;
 }): Record<string, unknown> {
   const system = openRouterPromptText(args.system);
   const user = openRouterPromptText(args.user);
@@ -210,6 +218,10 @@ export function buildOpenRouterAppChatRequestBody(args: {
   // One model per call. No silent fallback: if the requested model fails,
   // the call fails visibly and the prompt trace shows what was requested.
   const siteId = resolveOpenRouterSiteId(args.siteId);
+  const agentCategory =
+    typeof args.agentCategory === "string" && args.agentCategory.trim()
+      ? args.agentCategory.trim()
+      : undefined;
   const base: Record<string, unknown> = {
     model: effectiveModel,
     temperature: args.temperature,
@@ -224,6 +236,7 @@ export function buildOpenRouterAppChatRequestBody(args: {
     webSearchOptions: args.webSearchOptions,
     reasoning: args.reasoning ?? { effort: "low" },
     ...(siteId ? { siteId } : {}),
+    ...(agentCategory ? { agentCategory } : {}),
   };
 
   if (filteredMessages.length > 0) {

@@ -9,6 +9,9 @@ export type TaskSummaryEmailDockProps = {
   members: TeamMember[];
   onChange: (next: TaskSummaryEmailDraft) => void;
   onSaveDeliveryDefaults: () => void;
+  onSend: () => void;
+  sendDisabled?: boolean;
+  sendBusy?: boolean;
 };
 
 export function TaskSummaryEmailDock({
@@ -16,6 +19,9 @@ export function TaskSummaryEmailDock({
   members,
   onChange,
   onSaveDeliveryDefaults,
+  onSend,
+  sendDisabled = false,
+  sendBusy = false,
 }: TaskSummaryEmailDockProps): React.ReactElement {
   const humanMembers = members.filter((m) => !m.isBot && m.email.trim());
 
@@ -60,6 +66,15 @@ export function TaskSummaryEmailDock({
           className={BULK_HEADER_FIELD}
           aria-label="BCC"
         />
+        <Button
+          type="button"
+          variant="run"
+          className="h-8 w-full"
+          disabled={sendDisabled || sendBusy}
+          onClick={onSend}
+        >
+          {sendBusy ? "Sending…" : "Send"}
+        </Button>
         <Input
           value={draft.delivery.replyTo}
           onChange={(e) => patch({ delivery: { ...draft.delivery, replyTo: e.target.value } })}

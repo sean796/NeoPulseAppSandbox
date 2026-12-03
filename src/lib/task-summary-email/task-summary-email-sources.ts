@@ -1,9 +1,9 @@
 /**
- * Merge Manager Tasks + right-rail WorkspaceTask sources, dedupe, and build a baseline draft.
+ * Convert Manager Tasks into summary source packets and baseline drafts.
  */
 
 import type { TeamTask } from "@/lib/tasks-types";
-import type { WorkspaceTask } from "@/lib/task-manager/types";
+import { taskSiteIds } from "@/lib/tasks-filter";
 import {
   emptyTaskSummaryDraft,
   makeListItem,
@@ -74,110 +74,39 @@ function fromManagerTask(
   task: TeamTask,
   siteNameById?: Map<string, string>,
 ): TaskSummarySourceTask {
+  const ids = taskSiteIds(task);
+  const names = ids.map((id) => siteNameFor(id, siteNameById));
+  const primaryId = ids[0] ?? "";
   return {
     id: `manager-${task.id}`,
     source: "manager",
     title: task.title?.trim() || `Task #${task.id}`,
     description: task.description?.trim() || "",
     status: task.status,
-    siteId: (task.wordpressSiteId ?? "").trim(),
-    siteName: siteNameFor(task.wordpressSiteId, siteNameById),
+    siteId: primaryId,
+    siteName: siteNameFor(primaryId, siteNameById),
+    siteIds: ids,
+    siteNames: names,
     completedAt: parseDay(task.completedAt),
     dueDate: parseDay(task.dueDate),
   };
 }
 
-function fromWorkspaceTask(
-  task: WorkspaceTask,
-  siteNameById?: Map<string, string>,
-): TaskSummarySourceTask {
-  const completedAt =
-    typeof task.completedAt === "number" && Number.isFinite(task.completedAt)
-      ? isoDay(task.completedAt)
-      : task.status === "done"
-        ? isoDay(task.updatedAt)
-        : null;
-  const stepParts: string[] = [];
-  if (task.step?.trim()) stepParts.push(task.step.trim());
-  if (task.logLines?.length) {
-    for (const line of task.logLines.slice(-4)) {
-      const trimmed = line.trim();
-      if (trimmed) stepParts.push(trimmed);
-    }
-  }
-  return {
-    id: `workspace-${task.id}`,
-    source: "workspace",
-    title: task.title?.trim() || task.kind,
-    description: "",
-    status: task.status,
-    siteId: (task.siteId ?? "").trim(),
-    siteName: siteNameFor(task.siteId, siteNameById),
-    completedAt,
-    dueDate: null,
-    syncedTeamTaskId: task.syncedTeamTaskId,
-    stepSummary: stepParts.join(" · "),
-  };
-}
-
-/**
- * Prefer Manager rows when a workspace task already synced into Manager Tasks.
- */
-export function mergeSummarySourceTasks(
+/** Convert Manager DB tasks into summary source rows (single task source). */
+export function managerTasksToSummaryTasks(
   managerTasks: TeamTask[],
-  workspaceTasks: WorkspaceTask[],
   siteNameById?: Map<string, string>,
 ): TaskSummarySourceTask[] {
-  const syncedIds = new Set<number>();
-  const workspaceKeywords = new Set<string>();
-
-  for (const task of workspaceTasks) {
-    if (typeof task.syncedTeamTaskId === "number" && task.syncedTeamTaskId > 0) {
-      syncedIds.add(task.syncedTeamTaskId);
-    }
-    workspaceKeywords.add(task.id.trim());
-  }
-
-  const out: TaskSummarySourceTask[] = [];
-  for (const task of managerTasks) {
-    out.push(fromManagerTask(task, siteNameById));
-  }
-
-  for (const task of workspaceTasks) {
-    if (
-      typeof task.syncedTeamTaskId === "number" &&
-      task.syncedTeamTaskId > 0 &&
-      syncedIds.has(task.syncedTeamTaskId)
-    ) {
-      continue;
-    }
-    const keyword = task.id.trim();
-    if (
-      keyword &&
-      managerTasks.some((row) => (row.keyword ?? "").trim() === keyword)
-    ) {
-      continue;
-    }
-    if (workspaceKeywords.has(keyword)) {
-      out.push(fromWorkspaceTask(task, siteNameById));
-    }
-  }
-
-  return out;
+  return managerTasks.map((task) => fromManagerTask(task, siteNameById));
 }
 
 export function buildTaskSummarySourcePacket(args: {
   managerTasks: TeamTask[];
-  workspaceTasks: WorkspaceTask[];
   rangeStartIso: string;
   rangeEndIso: string;
   siteNameById?: Map<string, string>;
 }): TaskSummarySourcePacket {
-  const merged = mergeSummarySourceTasks(
-    args.managerTasks,
-    args.workspaceTasks,
-    args.siteNameById,
-  );
+  const merged = managerTasksToSummaryTasks(args.managerTasks, args.siteNameById);
 
   const completedInPeriod = merged.filter(
     (task) =>
@@ -185,12 +114,9 @@ export function buildTaskSummarySourcePacket(args: {
       inRange(task.completedAt, args.rangeStartIso, args.rangeEndIso),
   );
 
-  const activeInHand = merged.filter((task) => {
-    if (task.source === "manager") {
-      return task.status === "todo" || task.status === "in_progress";
-    }
-    return task.status === "running";
-  });
+  const activeInHand = merged.filter(
+    (task) => task.status === "todo" || task.status === "in_progress",
+  );
 
   return packetFromBuckets({
     rangeStartIso: args.rangeStartIso,
@@ -198,6 +124,11 @@ export function buildTaskSummarySourcePacket(args: {
     completedInPeriod,
     activeInHand,
   });
+}
+
+function taskBelongsToSite(task: TaskSummarySourceTask, siteId: string): boolean {
+  const ids = task.siteIds?.length ? task.siteIds : task.siteId ? [task.siteId] : [];
+  return ids.includes(siteId);
 }
 
 function packetFromBuckets(args: {
@@ -208,9 +139,20 @@ function packetFromBuckets(args: {
 }): TaskSummarySourcePacket {
   const siteKeys = new Map<string, { siteId: string; siteName: string }>();
   for (const task of [...args.completedInPeriod, ...args.activeInHand]) {
-    const key = task.siteId || "__none__";
-    if (!siteKeys.has(key)) {
-      siteKeys.set(key, { siteId: task.siteId, siteName: task.siteName });
+    const ids = task.siteIds?.length ? task.siteIds : task.siteId ? [task.siteId] : [];
+    if (ids.length === 0) {
+      if (!siteKeys.has("__none__")) {
+        siteKeys.set("__none__", { siteId: "", siteName: task.siteName || "Across accounts" });
+      }
+      continue;
+    }
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i]!;
+      if (siteKeys.has(id)) continue;
+      const name =
+        task.siteNames?.[i] ??
+        (id === task.siteId ? task.siteName : id);
+      siteKeys.set(id, { siteId: id, siteName: name });
     }
   }
 
@@ -219,8 +161,8 @@ function packetFromBuckets(args: {
     .map(([key, meta]) => ({
       siteId: meta.siteId,
       siteName: meta.siteName,
-      completedInPeriod: args.completedInPeriod.filter((t) => (t.siteId || "__none__") === key),
-      activeInHand: args.activeInHand.filter((t) => (t.siteId || "__none__") === key),
+      completedInPeriod: args.completedInPeriod.filter((t) => taskBelongsToSite(t, key)),
+      activeInHand: args.activeInHand.filter((t) => taskBelongsToSite(t, key)),
     }))
     .sort((a, b) => a.siteName.localeCompare(b.siteName));
 
@@ -232,8 +174,14 @@ function packetFromBuckets(args: {
     activeInHand: args.activeInHand,
     bySite,
     crossAccount: {
-      completedInPeriod: args.completedInPeriod.filter((t) => !t.siteId),
-      activeInHand: args.activeInHand.filter((t) => !t.siteId),
+      completedInPeriod: args.completedInPeriod.filter((t) => {
+        const ids = t.siteIds?.length ? t.siteIds : t.siteId ? [t.siteId] : [];
+        return ids.length === 0;
+      }),
+      activeInHand: args.activeInHand.filter((t) => {
+        const ids = t.siteIds?.length ? t.siteIds : t.siteId ? [t.siteId] : [];
+        return ids.length === 0;
+      }),
     },
   };
 }
@@ -257,12 +205,32 @@ export function buildTaskSummaryPacketFromSelection(args: {
   });
 }
 
-function formatTaskLine(task: TaskSummarySourceTask): string {
+function formatDueDateLabel(dueDate: string | null | undefined): string {
+  const day = parseDay(dueDate);
+  if (!day) return "";
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return day;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function formatTaskLine(
+  task: TaskSummarySourceTask,
+  opts?: { includeDueDate?: boolean },
+): string {
   const title = task.title.trim();
   const context = (task.description || task.stepSummary || "").replace(/\s+/g, " ").trim();
-  if (!context || context.toLowerCase() === title.toLowerCase()) return title;
-  const lead = title.endsWith(":") ? title : `${title}:`;
-  return `${lead} ${context}`;
+  const base =
+    !context || context.toLowerCase() === title.toLowerCase()
+      ? title
+      : `${title.endsWith(":") ? title : `${title}:`} ${context}`;
+  if (!opts?.includeDueDate) return base;
+  const due = formatDueDateLabel(task.dueDate);
+  return due ? `${base} (Due ${due})` : base;
 }
 
 function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSummarySiteCard {
@@ -277,7 +245,7 @@ function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSum
     metricLines: [],
     callout: "",
     inHand: group.activeInHand.map((task) =>
-      makeListItem(formatTaskLine(task), `inhand-${task.id}`),
+      makeListItem(formatTaskLine(task, { includeDueDate: true }), `inhand-${task.id}`),
     ),
     doneThisWeek: group.completedInPeriod.map((task) =>
       makeListItem(formatTaskLine(task), `done-${task.id}`),
@@ -298,15 +266,17 @@ export function buildBaselineTaskSummaryDraft(args: {
     args.delivery,
   );
 
+  const uniqueCompleted = packet.completedInPeriod.length;
+  const uniqueInHand = packet.activeInHand.length;
   draft.subject = "Neo Digital Weekly";
   draft.reportHeading = "Neo Digital Weekly";
-  draft.rollupLine = `${packet.completedInPeriod.length} completed · ${packet.activeInHand.length} in hand`;
+  draft.rollupLine = "";
   draft.executiveHeadline =
-    packet.completedInPeriod.length + packet.activeInHand.length > 0
+    uniqueCompleted + uniqueInHand > 0
       ? "Weekly progress across tracked work"
       : "No tasks in this date range yet";
   draft.executiveSummary =
-    packet.completedInPeriod.length + packet.activeInHand.length > 0
+    uniqueCompleted + uniqueInHand > 0
       ? packet.bySite
           .filter((site) => site.completedInPeriod.length > 0)
           .map((site) =>
@@ -319,17 +289,13 @@ export function buildBaselineTaskSummaryDraft(args: {
 
   draft.lookingAtNext = packet.activeInHand
     .slice(0, 8)
-    .map((task) => makeListItem(task.title, `next-${task.id}`));
+    .map((task) => {
+      const due = formatDueDateLabel(task.dueDate);
+      const label = due ? `${task.title.trim()} (Due ${due})` : task.title;
+      return makeListItem(label, `next-${task.id}`);
+    });
   draft.waitingOnYou = [];
   draft.siteCards = packet.bySite.map(cardFromSite);
-  draft.acrossAllAccounts = [
-    ...packet.crossAccount.activeInHand.map((task) =>
-      makeListItem(`In hand: ${formatTaskLine(task)}`, `x-in-${task.id}`),
-    ),
-    ...packet.crossAccount.completedInPeriod.map((task) =>
-      makeListItem(`Done: ${formatTaskLine(task)}`, `x-done-${task.id}`),
-    ),
-  ];
 
   return draft;
 }

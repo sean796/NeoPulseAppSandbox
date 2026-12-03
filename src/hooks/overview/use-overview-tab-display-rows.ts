@@ -77,6 +77,7 @@ export function useOverviewTabDisplayRows({
     selectedCount,
     toggleSelectedUrlKey,
     toggleSelectPageRows,
+    replaceSelectedUrlKeys,
   } = useOverviewRowSelection({
     siteId: site?.id,
     sitemapSource,
@@ -121,6 +122,7 @@ export function useOverviewTabDisplayRows({
     selectedCount,
     toggleSelectedUrlKey,
     toggleSelectPageRows,
+    replaceSelectedUrlKeys,
     bulkScopeUrlKeys,
     bulkScopeUrlKeysRef,
     gridPaginationLayoutTotal,

@@ -262,13 +262,25 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
 
     const linkSiteId = serpSite?.id ?? connectedSite?.id;
     const linkApiKey = options.openRouterApiKey || loadApiKey();
-    let linkPoolSource: BulkInternalLinkRow[] = postsForInternalLinks;
-    if (!linkPoolSource.length && linkSiteId) {
+    const normSelfLinkKey = (u: string) => u.trim().toLowerCase().replace(/\/+$/, "");
+    const selfUrlKey = destinationPageUrl ? normSelfLinkKey(destinationPageUrl) : "";
+    const mergedLinkMap = new Map<string, BulkInternalLinkRow>();
+    if (linkSiteId) {
       const invRows = getBulkGenerationWpInventoryIfReady(linkSiteId);
       if (invRows?.length) {
-        linkPoolSource = keepBlogPlayLinkTargets(inventoryRowsToWordPressLinkables(invRows));
+        for (const item of keepBlogPlayLinkTargets(inventoryRowsToWordPressLinkables(invRows))) {
+          const key = normSelfLinkKey(item.link || "");
+          if (!key || (selfUrlKey && key === selfUrlKey)) continue;
+          if (!mergedLinkMap.has(key)) mergedLinkMap.set(key, item);
+        }
       }
     }
+    for (const item of postsForInternalLinks) {
+      const key = normSelfLinkKey(item.link || "");
+      if (!key || (selfUrlKey && key === selfUrlKey)) continue;
+      if (!mergedLinkMap.has(key)) mergedLinkMap.set(key, item);
+    }
+    const linkPoolSource: BulkInternalLinkRow[] = Array.from(mergedLinkMap.values());
     const bodyTitlesForLinkPlan = checklistResult.h2Outline?.length
       ? checklistResult.h2Outline
       : selectedH2Sections;

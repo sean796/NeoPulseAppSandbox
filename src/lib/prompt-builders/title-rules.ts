@@ -42,6 +42,11 @@ function titleCaseSubWord(raw: string): string {
   return `${lead}${core.charAt(0).toUpperCase()}${core.slice(1).toLowerCase()}${trail}`;
 }
 
+const MINOR_TITLE_CASE_WORDS = new Set([
+  "a", "an", "the", "and", "or", "but", "nor", "for", "in", "on", "at",
+  "to", "of", "with", "by", "as", "per", "via", "vs", "vs.",
+]);
+
 /**
  * Deterministic All Title Case for post titles:
  * Capitalizes the first letter of every word (including hyphen/slash parts and short words like At, The, For, In),
@@ -58,6 +63,39 @@ export function forceAllTitleCase(title: string): string {
         .map((part, idx) => (idx % 2 === 1 ? part : titleCaseSubWord(part)))
         .join(""),
     )
+    .join(" ");
+}
+
+/**
+ * Deterministic Standard English Title Case for body H2 and H3 headings:
+ * Capitalizes major words (preserving acronyms like UV/HVAC/FAQ and CamelCase brands like PowerView),
+ * while keeping short articles, conjunctions, and prepositions lowercase unless first, last, or immediately after a colon.
+ */
+export function toStandardTitleCase(heading: string): string {
+  const trimmed = (heading ?? "").trim();
+  if (!trimmed) return trimmed;
+  const tokens = trimmed.split(/\s+/);
+  return tokens
+    .map((token, tokenIdx) => {
+      const isFirst = tokenIdx === 0;
+      const isLast = tokenIdx === tokens.length - 1;
+      const prevEndsColon = tokenIdx > 0 && /[:?!]$/.test(tokens[tokenIdx - 1] ?? "");
+      const parts = token.split(/([-–/])/);
+      return parts
+        .map((part, partIdx) => {
+          if (partIdx % 2 === 1) return part;
+          const lowerCore = part.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.]+$/g, "").toLowerCase();
+          const mustCapitalize =
+            (isFirst && partIdx === 0) ||
+            (isLast && partIdx === parts.length - 1) ||
+            (prevEndsColon && partIdx === 0);
+          if (!mustCapitalize && MINOR_TITLE_CASE_WORDS.has(lowerCore)) {
+            return part.toLowerCase();
+          }
+          return titleCaseSubWord(part);
+        })
+        .join("");
+    })
     .join(" ");
 }
 

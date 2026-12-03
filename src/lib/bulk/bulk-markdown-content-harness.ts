@@ -420,19 +420,24 @@ export async function generateMarkdownContentHarnessed(
 
   await ensureIllustrativePersonaCached();
 
-  const [answerIsolated, overviewIsolated, ...bodyIsolated] = await Promise.all([
-    runHarnessSectionIsolated({
-      title: "Answer",
-      onProgress: sectionProgress,
-      run: () =>
-        runBlogHarnessSection(answerAgent, 0, 'Answer', {
-          maxTokens: answerMaxTokens,
-          isOverviewSection: false,
-          isAnswerSection: true,
-          publishedPlanIndex: 0,
-          otherSectionTitles: ['Overview', ...bodyOutline.map((x) => x.displayTitle)],
-        }),
-    }),
+  // Warm OpenRouter ephemeral prompt cache on Answer first, then run Overview + body in parallel.
+  const answerIsolated = await runHarnessSectionIsolated({
+    title: "Answer",
+    onProgress: sectionProgress,
+    run: () =>
+      runBlogHarnessSection(answerAgent, 0, 'Answer', {
+        maxTokens: answerMaxTokens,
+        isOverviewSection: false,
+        isAnswerSection: true,
+        publishedPlanIndex: 0,
+        otherSectionTitles: ['Overview', ...bodyOutline.map((x) => x.displayTitle)],
+      }),
+  });
+  if (answerIsolated.dropped || !answerIsolated.html.trim()) {
+    throw new Error("Harness: Answer section failed after retry and cannot be omitted");
+  }
+
+  const [overviewIsolated, ...bodyIsolated] = await Promise.all([
     runHarnessSectionIsolated({
       title: "Overview",
       onProgress: sectionProgress,
@@ -475,9 +480,6 @@ export async function generateMarkdownContentHarnessed(
     }),
   ]);
 
-  if (answerIsolated.dropped || !answerIsolated.html.trim()) {
-    throw new Error("Harness: Answer section failed after retry and cannot be omitted");
-  }
   if (overviewIsolated.dropped || !overviewIsolated.html.trim()) {
     throw new Error("Harness: Overview section failed after retry and cannot be omitted");
   }

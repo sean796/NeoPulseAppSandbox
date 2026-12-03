@@ -328,7 +328,7 @@ async function generateIllustrativeSectionHtml(args: GenerateScenarioSectionArgs
 ${ILLUSTRATIVE_SCENARIO_PERSONA_RULE}
 ${ILLUSTRATIVE_BLOCKQUOTE_RULE}
 ${ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE}
-Mandatory HTML: <h2>${h2Title}</h2> (exact title — must start with "Scenario: ") then <p> situationHook only — 1-2 sentences introducing the general decision context for readers (no invented first name, no question, no repeat of blockquote), then <blockquote><p>situationOpener + scenarioNarrative with a homeowner / their (+ scenarioQuestion as a sentence inside the quote when assigned)</p></blockquote>, then <h3>Recommendation: recommendationTitle</h3>, then <p> recommendationParagraph. Forbidden: inventing a first name; intro repeating blockquote; scenario story outside <blockquote>. Forbidden: skipping <blockquote> tags. Forbidden: "Scenario:" in H3 or body paragraphs.`;
+Mandatory HTML: <h2>${h2Title}</h2> (exact title — must start with "Scenario: ") then <p> situationHook only — 1-2 sentences introducing the general decision context for readers (no invented first name, no question, no repeat of blockquote), then <blockquote><p>situationOpener + scenarioNarrative with a homeowner / their (+ scenarioQuestion as a sentence inside the quote when assigned)</p></blockquote>, then <h3>Our Recommendation: recommendationTitle</h3>, then <p> recommendationParagraph (consistent first-person "We recommend…" voice). Forbidden: inventing a first name; intro repeating blockquote; scenario story outside <blockquote>. Forbidden: skipping <blockquote> tags. Forbidden: "Scenario:" in H3 or body paragraphs.`;
 
   if (entity) {
     const canonical = normalizeEntityHintCommaLabel(entity);

@@ -14,6 +14,7 @@ import {
   saveOptimizationSettings,
 } from "@/lib/optimization-settings-storage";
 import {
+  resetAgentModelCacheForTests,
   writeGlobalAdsAgentModel,
   writeGlobalBlogAgentModel,
   writeGlobalImageAgentModel,
@@ -22,6 +23,7 @@ import {
   writeGlobalResearchAgentModel,
   writeGlobalVideoAgentModel,
 } from "@/lib/global-agent-models";
+import { DEFAULT_SETTINGS } from "@/lib/optimization-settings-defaults";
 import { resolveModelForAgentCategory } from "@/lib/openrouter-agent-category-api";
 import { useOverviewAiOptimize } from "@/hooks/overview/use-overview-ai-optimize";
 import {
@@ -133,12 +135,13 @@ describe("optimization settings and global AI & Models switching across all AISE
     const storage = createMemoryLocalStorage();
     vi.stubGlobal("window", { localStorage: storage });
     vi.stubGlobal("localStorage", storage);
+    resetAgentModelCacheForTests();
     vi.clearAllMocks();
   });
 
-  it("routes explicit per-site settings when saved for a site", () => {
+  it("ignores site-saved model fields; Manager cache is the only client authority", () => {
     saveOptimizationSettings(SITE, {
-      model: "blog/model",
+      model: "google/gemini-4-neon",
       researchModel: "research/model",
       metaModel: "meta/model",
       reportModel: "report/model",
@@ -152,46 +155,53 @@ describe("optimization settings and global AI & Models switching across all AISE
       topP: 0.9,
     });
 
-    expect(getResearchModel(SITE)).toBe("research/model");
-    expect(getProductionModel(SITE)).toBe("blog/model");
-    expect(getBlogModel(SITE)).toBe("blog/model");
-    expect(getMetaModel(SITE)).toBe("meta/model");
-    expect(getReportModel(SITE)).toBe("report/model");
-    expect(getAdsModel(SITE)).toBe("ads/model");
-    expect(getImageModel(SITE)).toBe("image/model");
-    expect(getVideoModel(SITE)).toBe("video/model");
+    expect(getResearchModel(SITE)).toBe(DEFAULT_SETTINGS.researchModel);
+    expect(getProductionModel(SITE)).toBe(DEFAULT_SETTINGS.model);
+    expect(getBlogModel(SITE)).toBe(DEFAULT_SETTINGS.model);
+    expect(getMetaModel(SITE)).toBe(DEFAULT_SETTINGS.metaModel);
+    expect(getReportModel(SITE)).toBe(DEFAULT_SETTINGS.reportModel);
+    expect(getAdsModel(SITE)).toBe(DEFAULT_SETTINGS.adsModel);
+    expect(getImageModel(SITE)).toBe(DEFAULT_SETTINGS.imageModel);
+    expect(getVideoModel(SITE)).toBe(DEFAULT_SETTINGS.videoModel);
+
+    const raw = localStorage.getItem(`optimization_settings_${SITE}`);
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw!) as Record<string, unknown>;
+    expect(parsed.model).toBeUndefined();
+    expect(parsed.metaModel).toBeUndefined();
+    expect(parsed.temperature).toBe(1);
   });
 
-  it("uses global AI & Models selections when siteId has no stored optimization_settings", () => {
-    writeGlobalResearchAgentModel("google/gemini-4-argon-research");
-    writeGlobalBlogAgentModel("google/gemini-4-argon-blog");
-    writeGlobalMetaAgentModel("google/gemini-4-argon-meta");
-    writeGlobalReportAgentModel("google/gemini-4-argon-report");
-    writeGlobalAdsAgentModel("google/gemini-4-argon-ads");
+  it("uses Manager in-memory cache when resolving models for a site", () => {
+    writeGlobalResearchAgentModel("openai/gpt-5-mini");
+    writeGlobalBlogAgentModel("openai/gpt-5");
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
+    writeGlobalReportAgentModel("deepseek/deepseek-v4.1-flash");
+    writeGlobalAdsAgentModel("openai/gpt-5-mini");
     writeGlobalImageAgentModel("google/gemini-3.1-flash-image-custom");
     writeGlobalVideoAgentModel("heygen/video-1-custom");
 
-    expect(getResearchModel(SITE)).toBe("google/gemini-4-argon-research");
-    expect(getBlogModel(SITE)).toBe("google/gemini-4-argon-blog");
-    expect(getProductionModel(SITE)).toBe("google/gemini-4-argon-blog");
-    expect(getMetaModel(SITE)).toBe("google/gemini-4-argon-meta");
-    expect(getReportModel(SITE)).toBe("google/gemini-4-argon-report");
-    expect(getAdsModel(SITE)).toBe("google/gemini-4-argon-ads");
+    expect(getResearchModel(SITE)).toBe("openai/gpt-5-mini");
+    expect(getBlogModel(SITE)).toBe("openai/gpt-5");
+    expect(getProductionModel(SITE)).toBe("openai/gpt-5");
+    expect(getMetaModel(SITE)).toBe("google/gemini-2.5-pro");
+    expect(getReportModel(SITE)).toBe("deepseek/deepseek-v4.1-flash");
+    expect(getAdsModel(SITE)).toBe("openai/gpt-5-mini");
     expect(getImageModel(SITE)).toBe("google/gemini-3.1-flash-image-custom");
     expect(getVideoModel(SITE)).toBe("heygen/video-1-custom");
 
     const siteSettings = getOptimizationSettings(SITE);
-    expect(siteSettings.metaModel).toBe("google/gemini-4-argon-meta");
-    expect(siteSettings.model).toBe("google/gemini-4-argon-blog");
-    expect(siteSettings.researchModel).toBe("google/gemini-4-argon-research");
+    expect(siteSettings.metaModel).toBe("google/gemini-2.5-pro");
+    expect(siteSettings.model).toBe("openai/gpt-5");
+    expect(siteSettings.researchModel).toBe("openai/gpt-5-mini");
   });
 
-  it("updates stale per-site optimization_settings in localStorage when switching global AI & Models", () => {
+  it("Manager cache wins over stale site blobs when switching AI & Models", () => {
     // Simulate a browser that previously had DEFAULT_SETTINGS saved for this site
     saveOptimizationSettings(SITE, {
-      model: "google/gemini-2.5-flash",
+      model: "google/gemini-4-neon",
       researchModel: "deepseek/deepseek-v4.1-flash",
-      metaModel: "google/gemini-2.5-flash",
+      metaModel: "google/gemini-4-neon",
       reportModel: "deepseek/deepseek-v4.1-flash",
       adsModel: "deepseek/deepseek-v4.1-flash",
       imageModel: "google/gemini-3.1-flash-image",
@@ -203,30 +213,34 @@ describe("optimization settings and global AI & Models switching across all AISE
       topP: 0.9,
     });
 
-    // User switches models in Dashboard -> AI & Models
-    writeGlobalMetaAgentModel("google/gemini-4-argon");
-    writeGlobalBlogAgentModel("google/gemini-4-argon");
+    // User switches models in Dashboard -> AI & Models (Neon/Argon coerce to Hydrogen)
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
+    writeGlobalBlogAgentModel("google/gemini-2.5-pro");
     writeGlobalResearchAgentModel("anthropic/claude-sonnet-4.5");
     writeGlobalImageAgentModel("openai/gpt-image-1");
     writeGlobalReportAgentModel("openai/gpt-5");
     writeGlobalAdsAgentModel("openai/gpt-5-mini");
     writeGlobalVideoAgentModel("google/veo-3");
 
-    expect(getMetaModel(SITE)).toBe("google/gemini-4-argon");
-    expect(getBlogModel(SITE)).toBe("google/gemini-4-argon");
+    expect(getMetaModel(SITE)).toBe("google/gemini-2.5-pro");
+    expect(getBlogModel(SITE)).toBe("google/gemini-2.5-pro");
     expect(getResearchModel(SITE)).toBe("anthropic/claude-sonnet-4.5");
     expect(getImageModel(SITE)).toBe("openai/gpt-image-1");
     expect(getReportModel(SITE)).toBe("openai/gpt-5");
     expect(getAdsModel(SITE)).toBe("openai/gpt-5-mini");
     expect(getVideoModel(SITE)).toBe("google/veo-3");
 
-    expect(resolveModelForAgentCategory("meta", SITE)).toBe("google/gemini-4-argon");
-    expect(resolveModelForAgentCategory("blog", SITE)).toBe("google/gemini-4-argon");
+    expect(resolveModelForAgentCategory("meta", SITE)).toBe("google/gemini-2.5-pro");
+    expect(resolveModelForAgentCategory("blog", SITE)).toBe("google/gemini-2.5-pro");
     expect(resolveModelForAgentCategory("research", SITE)).toBe("anthropic/claude-sonnet-4.5");
     expect(resolveModelForAgentCategory("image", SITE)).toBe("openai/gpt-image-1");
     expect(resolveModelForAgentCategory("report", SITE)).toBe("openai/gpt-5");
     expect(resolveModelForAgentCategory("ads", SITE)).toBe("openai/gpt-5-mini");
     expect(resolveModelForAgentCategory("video", SITE)).toBe("google/veo-3");
+
+    expect(writeGlobalBlogAgentModel.length).toBeGreaterThanOrEqual(0);
+    writeGlobalBlogAgentModel("google/gemini-4-neon");
+    expect(getBlogModel(SITE)).toBe("google/gemini-4-hydrogen");
   });
 
   it("switches the active OpenRouter model across all AISEO Meta elements (MD, Titles, FAQs, All Meta, Keywords) even after hook mount", async () => {
@@ -261,7 +275,7 @@ describe("optimization settings and global AI & Models switching across all AISE
     renderToStaticMarkup(React.createElement(Harness));
 
     // Switch Meta agent in Dashboard -> AI & Models after hook is already mounted
-    writeGlobalMetaAgentModel("google/gemini-4-argon");
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
 
     // 1. AISEO -> MD (optimizeMeta)
     await api.optimizeMeta(
@@ -270,7 +284,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       "custom window blinds",
     );
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 2. AISEO -> Titles (optimizeTitle)
@@ -280,7 +294,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       "custom window blinds",
     );
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 3. AISEO -> FAQs (optimizeFaq)
@@ -290,7 +304,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       "",
     );
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 4. AISEO -> All Meta batch (runAiAllMetaBatchForCatalog)
@@ -321,7 +335,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       },
     ]);
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 5. AISEO -> Keywords (single & batch content/entity keywords)
@@ -331,7 +345,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       "Meta",
     );
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     callOpenRouterChatCompletionMock.mockResolvedValueOnce({
@@ -343,18 +357,18 @@ describe("optimization settings and global AI & Models switching across all AISE
       { url: "https://example.com/blinds", title: "Custom Window Blinds", meta: "Meta" },
     ]);
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
   });
 
   it("switches the active OpenRouter model across AISEO Content, Research, and Image elements", async () => {
-    writeGlobalBlogAgentModel("google/gemini-4-argon");
+    writeGlobalBlogAgentModel("google/gemini-2.5-pro");
     writeGlobalResearchAgentModel("deepseek/deepseek-v4.1-flash");
     writeGlobalImageAgentModel("google/gemini-3.1-flash-image");
 
     // 1. AISEO -> Answer & Overview
     callOpenRouterChatCompletionMock.mockResolvedValueOnce({
-      content: "<h2>Answer</h2><p>Direct answer paragraph.</p>",
+      content: "<h2>Answer</h2><p>Direct answer for homeowners. Choose the style that fits the room.</p>",
     });
     await generateAnswerSectionHtml({
       articleTitle: "Window Blinds Guide",
@@ -364,12 +378,12 @@ describe("optimization settings and global AI & Models switching across all AISE
       model: getBlogModel(SITE),
     });
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     callOpenRouterChatCompletionMock
       .mockResolvedValueOnce({
-        content: "<h2>Answer</h2><p>Direct answer paragraph.</p>",
+        content: "<h2>Answer</h2><p>Direct answer for homeowners. Choose the style that fits the room.</p>",
       })
       .mockResolvedValueOnce({
         content:
@@ -387,7 +401,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       model: getBlogModel(SITE),
     });
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 1b. AISEO -> Headers (runBlogHeadersPlanStream) & Links (runBlogLinksAddIntent)
@@ -554,7 +568,7 @@ describe("optimization settings and global AI & Models switching across all AISE
     );
 
     // 4. AISEO -> Research All (planTopicResearchQueries + extractFirstPartyClaims)
-    writeGlobalResearchAgentModel("google/gemini-4-argon");
+    writeGlobalResearchAgentModel("google/gemini-2.5-pro");
     callOpenRouterChatCompletionMock.mockResolvedValueOnce({
       content: JSON.stringify({
         researchQueries: [
@@ -572,7 +586,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       siteId: SITE,
     });
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     callOpenRouterChatCompletionMock.mockResolvedValueOnce({
@@ -586,7 +600,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       location: "Calgary, AB",
     });
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 5. AISEO -> Extra Text (generateExtraTextForPage uses Research model)
@@ -613,13 +627,13 @@ describe("optimization settings and global AI & Models switching across all AISE
       },
     });
     expect(streamChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
 
     // 6. AISEO -> Featured Image (runOverviewAiseoFeaturedImageRow uses Research + Image + Meta models)
     writeGlobalResearchAgentModel("anthropic/claude-sonnet-4.5");
     writeGlobalImageAgentModel("google/gemini-3.1-flash-image");
-    writeGlobalMetaAgentModel("google/gemini-4-argon");
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
     callOpenRouterChatCompletionMock
       .mockResolvedValueOnce({
         content: JSON.stringify({ matureContentRequested: false }),
@@ -641,7 +655,7 @@ describe("optimization settings and global AI & Models switching across all AISE
       expect.objectContaining({ model: "google/gemini-3.1-flash-image" }),
     );
     expect(callOpenRouterChatCompletionMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "google/gemini-4-argon" }),
+      expect.objectContaining({ model: "google/gemini-2.5-pro" }),
     );
   });
 });

@@ -131,6 +131,12 @@ export interface SitePostInventoryRow {
   id?: number;
   slug?: string;
   date_gmt?: string;
+  /** WordPress post_modified_gmt timestamp. */
+  modified_gmt?: string;
+  /** Latest non-autosave WordPress revision post_date_gmt (Neo MCP inventory). */
+  last_revision_gmt?: string;
+  /** Count of non-autosave WordPress revisions for this post (Neo MCP inventory). */
+  revision_count?: number;
   status?: string;
   url: string;
   /** WP featured_media attachment id when the post has a featured image. */

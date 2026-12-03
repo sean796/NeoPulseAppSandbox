@@ -109,29 +109,30 @@ describe("matchInternalLinkQueriesToCatalog", () => {
     expect(call.system).toContain('"matches"');
     expect(call.system).toContain("Brand, product, service");
     expect(call.system).toContain("rank [PAGE] rows only");
-    expect(call.system).toContain("Never return 0");
-    expect(call.system).not.toContain("If no row in the allowed bucket is relevant, return 0");
+    expect(call.system).toContain("NEVER force an unrelated page");
+    expect(call.system).toContain("Return [] (empty array)");
     expect(call.user).toContain("Highlighted text: \"Hunter Douglas\"");
     expect(call.user).toContain("Highlighted text: \"Energy Efficiency\"");
     expect(call.user).toContain('[PAGE] "Hunter Douglas"');
-    expect(call.user).toContain("Never return 0");
+    expect(call.user).toContain("never force an unrelated page");
     expect(call.maxTokens).toBe(MAX_OUTPUT_TOKENS);
   });
 
   it("sends the query bucket so page slots rank PAGE rows", async () => {
     vi.mocked(callOpenRouterChatCompletion).mockResolvedValue({
       raw: {},
-      content: JSON.stringify({ matches: [{ id: "page-1", numbers: [1] }] }),
+      content: JSON.stringify({ matches: [{ id: "page-1", numbers: [] }] }),
     });
 
-    await matchInternalLinkQueriesToCatalog({
+    const out = await matchInternalLinkQueriesToCatalog({
       queries: [{ id: "page-1", query: "CRA mail policy", anchor: "CRA mail policy", bucket: "PAGE" }],
       catalog,
       apiKey: "test-key",
     });
 
+    expect(out.size).toBe(0);
     const call = vi.mocked(callOpenRouterChatCompletion).mock.calls[0]![0];
     expect(call.user).toContain("Allowed bucket: [PAGE]");
-    expect(call.user).toContain("Must return 1 to 5 inventory numbers");
+    expect(call.user).toContain("Return 0 to 5 genuinely topically relevant inventory numbers");
   });
 });

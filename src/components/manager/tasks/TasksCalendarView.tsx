@@ -3,7 +3,14 @@ import { cn } from "@/lib/utils";
 import { formatDueDateTimeShort } from "@/lib/tasks-filter";
 import type { TeamTask } from "@/lib/tasks-types";
 import { TASK_STATUS_LABELS } from "@/lib/tasks-types";
-import { Button, Calendar } from "@/ui";
+import { Calendar } from "@/ui";
+import {
+  STUDIO_ACTION_PILL_CLASS,
+  STUDIO_COMPOSE_CANVAS_CLASS,
+  STUDIO_COMPOSE_CARD_SHELL_CLASS,
+  STUDIO_COMPOSE_CENTER_CLASS,
+  STUDIO_COMPOSE_WELL_CLASS,
+} from "@/components/overview/studio/StudioComposeCard";
 
 export type TasksCalendarViewProps = {
   tasks: TeamTask[];
@@ -56,109 +63,121 @@ export function TasksCalendarView({
     : datedKeys;
 
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-black">
-      <aside className="flex w-[20rem] shrink-0 flex-col overflow-hidden border-r border-white/10 bg-black">
-        <div className="flex h-11 shrink-0 items-center border-b border-white/10 px-3">
-          <span className="text-base font-semibold text-white">Calendar</span>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
-          <Calendar
-            mode="single"
-            selected={selectedDate}
-            onSelect={setSelectedDate}
-            className="bg-black text-base"
-            modifiers={{
-              hasTasks: datedKeys.map((key) => {
-                const [y, m, d] = key.split("-").map(Number);
-                return new Date(y, m - 1, d);
-              }),
-            }}
-            modifiersClassNames={{
-              hasTasks: "font-semibold text-primary",
-            }}
-          />
-        </div>
-      </aside>
+    <div className={STUDIO_COMPOSE_CANVAS_CLASS}>
+      <div
+        className={cn(
+          STUDIO_COMPOSE_CENTER_CLASS,
+          "max-w-6xl",
+          "grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]",
+        )}
+      >
+        <aside className={STUDIO_COMPOSE_CARD_SHELL_CLASS}>
+          <div className="flex h-11 shrink-0 items-center border-b border-white/10 bg-zinc-900/90 px-3">
+            <span className="text-base font-semibold text-white">Calendar</span>
+          </div>
+          <div className={cn(STUDIO_COMPOSE_WELL_CLASS, "p-3")}>
+            <Calendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={setSelectedDate}
+              className="bg-transparent text-base"
+              modifiers={{
+                hasTasks: datedKeys.map((key) => {
+                  const [y, m, d] = key.split("-").map(Number);
+                  return new Date(y, m - 1, d);
+                }),
+              }}
+              modifiersClassNames={{
+                hasTasks: "font-semibold text-primary",
+              }}
+            />
+          </div>
+        </aside>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3">
-          <span className="min-w-0 truncate text-base font-semibold text-white">
-            {selectedKey ? selectedKey : "All scheduled"}
-          </span>
-          {selectedKey ? (
-            <Button variant="quiet" type="button" onClick={() => setSelectedDate(undefined)}>
-              Clear filter
-            </Button>
-          ) : (
-            <span className="shrink-0 text-base tabular-nums text-muted-foreground">
-              {datedKeys.length} days
+        <div className={STUDIO_COMPOSE_CARD_SHELL_CLASS}>
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-zinc-900/90 px-3">
+            <span className="min-w-0 truncate text-base font-semibold text-white">
+              {selectedKey ? selectedKey : "All scheduled"}
             </span>
-          )}
-        </div>
+            {selectedKey ? (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(undefined)}
+                className={STUDIO_ACTION_PILL_CLASS}
+              >
+                Clear filter
+              </button>
+            ) : (
+              <span className="shrink-0 text-base tabular-nums text-muted-foreground">
+                {datedKeys.length} days
+              </span>
+            )}
+          </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          {visibleKeys.length === 0 ? (
-            <p className="px-3 py-6 text-base text-muted-foreground">No due dates set.</p>
-          ) : (
-            visibleKeys.map((key) => {
-              const dayTasks = tasksByDate.get(key) ?? [];
-              return (
-                <section key={key}>
-                  <div className="flex h-10 items-center justify-between gap-2 border-b border-white/10 bg-zinc-950/80 px-3">
-                    <h3 className="text-base font-semibold tabular-nums text-white">{key}</h3>
-                    <span className="text-base tabular-nums text-muted-foreground">
-                      {dayTasks.length}
-                    </span>
-                  </div>
-                  <ul>
-                    {dayTasks.map((task) => {
-                      const selected = task.id === selectedTaskId;
-                      const dueLabel = formatDueDateTimeShort(task.dueDate, task.dueTime);
-                      return (
-                        <li key={task.id}>
-                          <button
-                            type="button"
-                            onClick={() => onSelectTask(task.id)}
-                            aria-pressed={selected}
-                            className={cn(
-                              "flex w-full min-w-0 items-start gap-3 overflow-hidden border-b border-white/15 px-3 py-2.5 text-left transition-colors",
-                              selected
-                                ? "border-l-2 border-primary bg-ui-field"
-                                : "border-l-2 border-transparent bg-black hover:bg-ui-field/40",
-                            )}
-                          >
-                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                              <span
-                                className={cn(
-                                  "min-w-0 break-words text-base font-medium leading-snug",
-                                  task.status === "done"
-                                    ? "text-muted-foreground line-through"
-                                    : selected
-                                      ? "text-primary"
-                                      : "text-white",
-                                )}
-                              >
-                                {task.title}
-                              </span>
-                              <span className="min-w-0 truncate text-base tabular-nums text-muted-foreground">
-                                {[
-                                  dueLabel,
-                                  task.projectTitle,
-                                  TASK_STATUS_LABELS[task.status],
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })
-          )}
+          <div className={cn(STUDIO_COMPOSE_WELL_CLASS, "min-h-0 flex-1 gap-0 overflow-y-auto p-0")}>
+            {visibleKeys.length === 0 ? (
+              <p className="px-4 py-6 text-base text-muted-foreground">No due dates set.</p>
+            ) : (
+              visibleKeys.map((key) => {
+                const dayTasks = tasksByDate.get(key) ?? [];
+                return (
+                  <section key={key}>
+                    <div className="flex h-10 items-center justify-between gap-2 border-b border-white/10 bg-zinc-900/50 px-4">
+                      <h3 className="text-base font-semibold tabular-nums text-white">{key}</h3>
+                      <span className="text-base tabular-nums text-muted-foreground">
+                        {dayTasks.length}
+                      </span>
+                    </div>
+                    <ul>
+                      {dayTasks.map((task) => {
+                        const selected = task.id === selectedTaskId;
+                        const dueLabel = formatDueDateTimeShort(task.dueDate, task.dueTime);
+                        return (
+                          <li key={task.id}>
+                            <button
+                              type="button"
+                              onClick={() => onSelectTask(task.id)}
+                              aria-pressed={selected}
+                              className={cn(
+                                "flex w-full min-w-0 items-start gap-3 overflow-hidden border-b border-white/10 px-4 py-2.5 text-left transition-colors",
+                                selected
+                                  ? "bg-zinc-900/90"
+                                  : "bg-transparent hover:bg-zinc-900/50",
+                              )}
+                            >
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <span
+                                  className={cn(
+                                    "min-w-0 break-words text-base font-medium leading-snug",
+                                    task.status === "done"
+                                      ? "text-muted-foreground line-through"
+                                      : selected
+                                        ? "text-primary"
+                                        : "text-white",
+                                  )}
+                                >
+                                  {task.title}
+                                </span>
+                                <span className="min-w-0 truncate text-base tabular-nums text-muted-foreground">
+                                  {[
+                                    dueLabel,
+                                    task.projectTitle,
+                                    TASK_STATUS_LABELS[task.status],
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -83,6 +83,16 @@ describe("buildOpenRouterAppChatRequestBody", () => {
     }) as Record<string, unknown>;
     expect(unscoped.siteId).toBeUndefined();
   });
+
+  it("includes agentCategory for server-side Manager model stamp", () => {
+    const body = buildOpenRouterAppChatRequestBody({
+      model: "google/gemini-4-neon",
+      messages: [{ role: "user", content: "hello" }],
+      agentCategory: "blog",
+    }) as Record<string, unknown>;
+    expect(body.agentCategory).toBe("blog");
+    expect(body.model).toBe("google/gemini-4-hydrogen");
+  });
 });
 
 describe("resolveOpenRouterSiteId", () => {

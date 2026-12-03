@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 
-const LEFT_DOCK_WIDTH_KEY = "neo-pulse:overview-sitemap-left-dock-width:v1";
-export const TASKS_LEFT_DOCK_WIDTH_KEY = "neo-pulse:tasks-studio-left-dock-width:v1";
+export const LEFT_DOCK_WIDTH_KEY = "neo-pulse:overview-sitemap-left-dock-width:v1";
 export const LEFT_DOCK_DEFAULT_WIDTH = 320;
 const LEFT_DOCK_MIN_WIDTH = 240;
 const LEFT_DOCK_MAX_WIDTH = 680;

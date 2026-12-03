@@ -27,7 +27,7 @@ const SERP_H2_OUTLINE_SYSTEM = `You are an AISEO content strategist. Return JSON
 
 Rules:
 - Headings must be specific to the primary keyword, connected site, and SERP research (competitor patterns, PAA, gaps).
-- Each title is unique, SEO-friendly, active, and 3-12 words. No colons in titles.
+- Each title is unique, SEO-friendly, active, 3-12 words, in **Standard English Title Case** (capitalize major words; keep short articles/conjunctions/prepositions like a, an, the, and, or, for, in, on, at, to, of, with, by lowercase unless first or last word). No colons in titles.
 - Cover search intent: decision criteria, comparison or process, one illustrative scenario section, application or selection, site-first recommendation.
 - Forbidden body H2 titles: "Introduction", "Overview", "FAQ", "Frequently Asked Questions", "Q&A", "What is [topic]", "Your Guide to [topic]".
 - Do not copy competitor titles word-for-word; adapt for this site and keyword.`;

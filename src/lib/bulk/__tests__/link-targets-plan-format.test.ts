@@ -40,8 +40,8 @@ describe("link targets plan formatting", () => {
     expect(block).toContain("tent rental services");
     expect(block).toContain("quote request contact");
     expect(block).toContain("permit approval guide");
-    expect(block).toContain("2 to 4 distinct [[LINK:query|anchor]]");
-    expect(block).toContain("non-negotiable");
+    expect(block).toContain("Do NOT copy or reuse link queries assigned to other H2 sections");
+    expect(block).toContain("natural grammatical noun phrase");
   });
 
   it("formatLinkTargetsPlanPrompt includes per-section summary", () => {

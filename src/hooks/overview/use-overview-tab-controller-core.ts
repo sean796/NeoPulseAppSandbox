@@ -12,6 +12,7 @@ import { useOverviewTabDfsResearch } from "@/hooks/overview/use-overview-tab-dfs
 import { useOverviewTabResearchPipelines } from "@/hooks/overview/use-overview-tab-research-pipelines";
 import { useOverviewTabBulkSeoWp } from "@/hooks/overview/use-overview-tab-bulk-seo-wp";
 import { useOverviewTabBase } from "@/hooks/overview/use-overview-tab-base";
+import { useOverviewAutoSeoRestart } from "@/hooks/overview/use-overview-auto-seo-restart";
 import {
   uploadAiseoRowAfterWrite,
   type AiseoAfterRowWriteFn,
@@ -230,6 +231,14 @@ export function useOverviewTabControllerCore(props: OverviewTabContentProps) {
     bulkScopeUrlKeys: base.bulkScopeUrlKeys,
     bulkScopeUrlKeysRef: base.bulkScopeUrlKeysRef,
     uploadAfterRowWrite: aiseoUploadAfterRowWrite,
+  });
+
+  useOverviewAutoSeoRestart({
+    rows: base.visibleRows,
+    selectedCount: base.selectedCount,
+    replaceSelectedUrlKeys: base.replaceSelectedUrlKeys,
+    handleOptimizeAll: pipelines.handleOptimizeAll,
+    enabled: props.studioRowSource !== "bulk-generator",
   });
 
   const bulkSeoWp = useOverviewTabBulkSeoWp({

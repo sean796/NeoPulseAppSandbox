@@ -83,6 +83,7 @@ export async function postOpenRouterAppChat(args: {
   webSearchOptions?: Record<string, unknown>;
   reasoning?: OpenRouterAppReasoning;
   siteId?: string | null;
+  agentCategory?: string | null;
   signal?: AbortSignal;
 }): Promise<{
   raw: unknown;
@@ -275,6 +276,7 @@ export async function streamOpenRouterAppChat(args: {
   responseFormat?: OpenRouterAppResponseFormat;
   reasoning?: OpenRouterAppReasoning;
   siteId?: string | null;
+  agentCategory?: string | null;
   signal?: AbortSignal;
   onDelta: (delta: OpenRouterAppStreamDelta) => void;
 }): Promise<{ content: string; reasoning: string; finishReason?: string }> {

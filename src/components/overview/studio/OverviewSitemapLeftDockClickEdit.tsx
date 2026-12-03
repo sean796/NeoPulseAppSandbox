@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Link2 } from "lucide-react";
+import { Calendar, FileText, Link2 } from "lucide-react";
 import { Field } from "@/ui";
 import { cn } from "@/lib/utils";
 
-export type DockClickEditKind = "title" | "url";
+export type DockClickEditKind = "title" | "url" | "display";
 
 type OverviewSitemapLeftDockClickEditProps = {
   kind: DockClickEditKind;
@@ -11,6 +11,8 @@ type OverviewSitemapLeftDockClickEditProps = {
   disabled?: boolean;
   ariaLabel: string;
   onChange: (value: string) => void;
+  /** Strike-through for completed task titles. */
+  done?: boolean;
 };
 
 const KIND = {
@@ -22,19 +24,24 @@ const KIND = {
     label: "URL",
     Icon: Link2,
   },
+  display: {
+    label: "Details",
+    Icon: Calendar,
+  },
 } as const;
 
 function isInternalPromptSlot(value: string): boolean {
   return value.includes("__prompt-slot-");
 }
 
-/** Idle = icon + simple label only. Field mounts only after click. */
+/** Idle = icon + simple label only. Field mounts only after click (except display/read-only). */
 export function OverviewSitemapLeftDockClickEdit({
   kind,
   value,
   disabled = false,
   ariaLabel,
   onChange,
+  done = false,
 }: OverviewSitemapLeftDockClickEditProps) {
   const [editing, setEditing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,6 +49,7 @@ export function OverviewSitemapLeftDockClickEdit({
   const trimmed = value.trim();
   const display =
     trimmed && !(kind === "url" && isInternalPromptSlot(trimmed)) ? trimmed : "";
+  const readOnly = kind === "display" || disabled;
 
   useEffect(() => {
     if (!editing) return;
@@ -49,7 +57,7 @@ export function OverviewSitemapLeftDockClickEdit({
     inputRef.current?.select();
   }, [editing]);
 
-  if (editing && !disabled) {
+  if (editing && !readOnly) {
     return (
       <Field
         ref={inputRef}
@@ -73,20 +81,20 @@ export function OverviewSitemapLeftDockClickEdit({
 
   return (
     <div
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled || undefined}
-      aria-label={`${ariaLabel}. Click to edit`}
+      role={readOnly ? "text" : "button"}
+      tabIndex={readOnly ? -1 : 0}
+      aria-disabled={readOnly || undefined}
+      aria-label={readOnly ? ariaLabel : `${ariaLabel}. Click to edit`}
       className={cn(
-        "flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-none px-0 text-left text-base",
-        disabled ? "cursor-default" : "hover:text-primary",
+        "flex h-8 w-full min-w-0 items-center gap-2 rounded-none px-0 text-left text-base",
+        readOnly ? "cursor-default" : "cursor-pointer hover:text-primary",
       )}
       onClick={(e) => {
         e.stopPropagation();
-        if (!disabled) setEditing(true);
+        if (!readOnly) setEditing(true);
       }}
       onKeyDown={(e) => {
-        if (disabled) return;
+        if (readOnly) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           e.stopPropagation();
@@ -98,12 +106,14 @@ export function OverviewSitemapLeftDockClickEdit({
       <span
         className={cn(
           "min-w-0 flex-1 truncate font-semibold",
-          display ? "text-white" : "text-zinc-300",
+          done && "line-through text-muted-foreground",
+          !done && (display ? "text-white" : "text-zinc-300"),
+          kind === "display" && "font-medium text-muted-foreground",
         )}
       >
-        {display || label}
+        {display || (kind === "display" ? "-" : label)}
       </span>
-      {!display ? (
+      {!display && kind !== "display" ? (
         <span className="shrink-0 text-base font-semibold text-zinc-500">Click to edit</span>
       ) : null}
     </div>

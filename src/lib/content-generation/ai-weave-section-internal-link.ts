@@ -1,6 +1,6 @@
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { parseAssistantJsonObject } from "@/lib/competitor-research/competitor-report-json-parse";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import {
   findPhraseOutsideTags,
   listHtmlParagraphBlocksForAddLinks,
@@ -68,11 +68,12 @@ export async function aiWeaveInternalLinkInSectionHtml(
 
     const { content } = await callOpenRouterChatCompletion({
       apiKey: opts.apiKey,
-      model: opts.model?.trim() || getProductionModel(),
+      model: opts.model?.trim() || getMetaModel(),
       system: WEAVE_SYSTEM,
       user: JSON.stringify({ paragraphText, allowedUrls }),
       maxTokens: 2048,
       temperature: 0.15,
+      reasoning: { effort: "minimal", exclude: true },
       responseFormat: { type: "json_object" },
       signal: opts.signal,
     });

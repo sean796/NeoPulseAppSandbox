@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { WordPressSite } from "@/components/integrations/types";
+import { AISEO_FAQ_INTEGRITY_RULE } from "@/lib/content-optimization/aiseo-full-rewrite-contract";
 import { formatPageLocalContextPromptBlock, resolvePageLocalContext } from "@/lib/content-optimization/page-local-context";
 import { PRIMARY_CITY_CONSISTENCY_RULE } from "@/lib/content-optimization/first-party-authority-prompt";
 import { FAQ_CONVERSATIONAL_RULE } from "@/lib/content-generation/faq-heading-policy";
@@ -117,6 +118,7 @@ Output format (strict - the app parses lines starting with Q: and A:)
 - Answers must be helpful, on-topic, and localized to the business service area from NAP; do NOT broaden geography beyond that area.
 - Cost and install FAQ answers must name the primary service city from PRIMARY LOCAL CONTEXT only; do not cite other cities from SERP or brief snippets.
 - Do NOT mention brand or site name in answers unless the page context already does.
+- ${AISEO_FAQ_INTEGRITY_RULE}
 ${
   hasBrief
     ? `- Use the JSON SEO content brief below as the primary signal for intent. Do NOT paste JSON into your output.
@@ -156,11 +158,11 @@ Return only the questions, one per line, no extra text.`;
 
         const systemPrompt = includeAnswers
           ? hasBrief
-            ? `You are an SEO specialist who writes FAQ question-and-answer pairs for schema. Follow the Q:/A: format exactly. Use the JSON SEO content brief as the main signal; localize to the NAP service area without broadening geography. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE}`
-            : `You are an SEO specialist who writes FAQ question-and-answer pairs for schema. Follow the Q:/A: format exactly. Match searcher intent and the site's local service area. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE}`
+            ? `You are an SEO specialist who writes FAQ question-and-answer pairs for schema. Follow the Q:/A: format exactly. Use the JSON SEO content brief as the main signal; localize to the NAP service area without broadening geography. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`
+            : `You are an SEO specialist who writes FAQ question-and-answer pairs for schema. Follow the Q:/A: format exactly. Match searcher intent and the site's local service area. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`
           : hasBrief
-            ? `You are an SEO specialist who writes high-quality FAQ questions. A structured JSON SEO content brief is provided - use it as the main signal for searcher intent and question ideas. Align with the business's service area and NAP without broadening geography; preserve sentiment. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE}`
-            : `You are an SEO specialist who writes high-quality FAQ questions that match searcher intent and align with the business's service area and NAP (city/state, phone, etc.). You must localize questions to that area without broadening it and you must preserve the original sentiment of each question. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE}`;
+            ? `You are an SEO specialist who writes high-quality FAQ questions. A structured JSON SEO content brief is provided - use it as the main signal for searcher intent and question ideas. Align with the business's service area and NAP without broadening geography; preserve sentiment. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`
+            : `You are an SEO specialist who writes high-quality FAQ questions that match searcher intent and align with the business's service area and NAP (city/state, phone, etc.). You must localize questions to that area without broadening it and you must preserve the original sentiment of each question. ${FAQ_CONVERSATIONAL_RULE} ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`;
         const text = await runCompletion(systemPrompt, prompt);
         return text || null;
       } catch (err) {
@@ -314,6 +316,7 @@ Rules
 - Keep the sentiment (positive/neutral/negative) the same; do not over-hype or downplay compared to the original.
 - Localize geography to the business's primary service area; do NOT broaden it beyond that region.
 - Cost and install FAQ answers must name the primary service city from PRIMARY LOCAL CONTEXT only; do not cite other cities from SERP or brief snippets.
+- ${AISEO_FAQ_INTEGRITY_RULE}
 ${
   hasBrief
     ? `- A structured **JSON SEO content brief** is below. Use it as the primary signal for what searchers care about. Do NOT paste JSON into your answer.
@@ -355,8 +358,8 @@ ${currentAnswer}
 Return only the newly written answer text, no quotes or bullets.`;
 
         const systemPrompt = hasBrief
-          ? `You are an SEO specialist who writes clear, concise FAQ answers from scratch with fresh sentence structure. A structured JSON SEO content brief is provided - use it as the main signal for searcher intent while staying on-topic for the question. ${PRIMARY_CITY_CONSISTENCY_RULE}`
-          : `You are an SEO specialist who writes clear, concise FAQ answers from scratch with fresh sentence structure that directly address the question using the page context. ${PRIMARY_CITY_CONSISTENCY_RULE}`;
+          ? `You are an SEO specialist who writes clear, concise FAQ answers from scratch with fresh sentence structure. A structured JSON SEO content brief is provided - use it as the main signal for searcher intent while staying on-topic for the question. ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`
+          : `You are an SEO specialist who writes clear, concise FAQ answers from scratch with fresh sentence structure that directly address the question using the page context. ${PRIMARY_CITY_CONSISTENCY_RULE} ${AISEO_FAQ_INTEGRITY_RULE}`;
         const text = await runCompletion(systemPrompt, prompt);
         return text || null;
       } catch (err) {

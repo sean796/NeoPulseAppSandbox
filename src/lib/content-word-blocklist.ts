@@ -95,8 +95,25 @@ export function prependBlacklistRagToUserPrompt(userPrompt: string): string {
 
 export type BlacklistRagMessage = { role: string; content: string };
 
-/** Prepends RAG block to the first user message in an OpenRouter messages array. */
+/** True when a system prompt already carries both Blacklist and Humanizer. */
+export function systemPromptHasBlacklistAndHumanizer(systemPrompt: string): boolean {
+  const hasBlacklist =
+    systemPrompt.includes(WORD_BLACKLIST_MARKER) || systemPrompt.includes(FORBIDDEN_TAG);
+  const hasHumanizer =
+    systemPrompt.includes("HUMANIZER (mandatory") || systemPrompt.includes("[HUMANIZER");
+  return hasBlacklist && hasHumanizer;
+}
+
+/**
+ * Prepends RAG block to the first user message in an OpenRouter messages array.
+ * Skips when the system prompt already carries Blacklist + Humanizer (harness
+ * cost path: rules live once on system for prompt caching).
+ */
 export function injectBlacklistRagIntoMessages<T extends BlacklistRagMessage>(messages: T[]): T[] {
+  const system = messages.find((m) => m.role === "system");
+  if (system && typeof system.content === "string" && systemPromptHasBlacklistAndHumanizer(system.content)) {
+    return messages;
+  }
   const idx = messages.findIndex((m) => m.role === "user");
   if (idx < 0) return messages;
   return messages.map((m, i) =>

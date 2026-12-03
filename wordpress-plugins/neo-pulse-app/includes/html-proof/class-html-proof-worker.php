@@ -268,17 +268,20 @@ class Neo_Pulse_App_Html_Proof_Worker {
 				}
 			}
 		}
-		if ( preg_match_all( '/<h2\b[^>]*>([\s\S]*?(?:cost|pricing|price|how much)[\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b|$)/iu', $html, $pmatches, PREG_SET_ORDER ) ) {
-			foreach ( $pmatches as $pm ) {
-				$section_plain = trim( wp_strip_all_tags( (string) ( $pm[2] ?? '' ) ) );
-				if ( strlen( $section_plain ) < 40 ) {
-					continue;
+		if ( preg_match_all( '/<h2\b[^>]*>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b|$)/iu', $html, $smatches, PREG_SET_ORDER ) ) {
+			$pricing_sections = array();
+			foreach ( $smatches as $sm ) {
+				$section_plain = trim( wp_strip_all_tags( (string) ( $sm[2] ?? '' ) ) );
+				if ( preg_match( '/\bpricing\s+for\b[\s\S]{0,80}\$\s?\d|\btypically\s+ranges\s+from\s+\$\s?\d/iu', $section_plain ) ) {
+					$pricing_sections[] = (string) ( $sm[0] ?? '' );
 				}
-				if ( ! preg_match( '/\$\s?\d|\b\d{2,4}\s*(?:-|to|–)\s*\$?\d{2,4}\b|\b(?:CAD|USD)\b/u', $section_plain ) ) {
+			}
+			if ( count( $pricing_sections ) >= 2 ) {
+				foreach ( array_slice( $pricing_sections, 1 ) as $dup_pricing ) {
 					$issues[] = array(
-						'type'   => 'unfulfilled_pricing_h2',
-						'before' => 'Pricing H2 has no concrete dollar ranges',
-						'quote'  => (string) ( $pm[0] ?? '' ),
+						'type'   => 'repeated_pricing_boilerplate',
+						'before' => 'Repeated pricing boilerplate injected across multiple sections',
+						'quote'  => substr( $dup_pricing, 0, 500 ),
 					);
 				}
 			}
@@ -566,7 +569,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			'url'     => (string) ( $post['url'] ?? '' ),
 			'content' => (string) $content,
 		);
-		$proof = self::proof_page( $page, true, $site, true );
+		$proof = self::proof_page( $page, true, $site, false );
 		if ( is_wp_error( $proof ) ) {
 			return $proof;
 		}
@@ -1215,7 +1218,7 @@ class Neo_Pulse_App_Html_Proof_Worker {
 			. "Images: add missing alt from the file name or caption; close unclosed img tags; do not invent a missing src URL.\n"
 			. "Duplicate later sections: rewrite only the later section. Never change the earlier section.\n"
 			. "FAQ and other gaps: fill only with text already on that page. Never put the question back into the answer cell.\n"
-			. "Senior AISEO/GEO audit: repair every truncated mid-sentence clause and punctuation collision (e.g. 'and cause, so', 'here,.', 'with, corroded'); add realistic local dollar ranges when a pricing H2 lacks figures; smooth repetitive exact-match keyword stuffing; rewrite synthetic prompt-question blockquotes into concrete local scenarios; strengthen thin Research & Fact-Checking E-E-A-T lines without inventing fake certifications or URLs. Return {\"pageId\":number,\"edits\":[]} if zero defects remain.\n"
+			. "Senior AISEO/GEO audit: repair every truncated mid-sentence clause and punctuation collision (e.g. 'and cause, so', 'here,.', 'with, corroded'); NEVER invent dollar ranges or inject pricing boilerplate into sections, and REMOVE repeated pricing sentences when the same price range appears in multiple sections; unwrap self-links and off-topic internal links; smooth repetitive exact-match keyword stuffing and unlinked link-phrase leftovers; rewrite synthetic prompt-question blockquotes into concrete local scenarios; keep consistent first-person voice; strengthen thin Research & Fact-Checking E-E-A-T lines without inventing fake certifications, prices, or URLs. Return {\"pageId\":number,\"edits\":[]} if zero defects remain.\n"
 			. $rules;
 	}
 

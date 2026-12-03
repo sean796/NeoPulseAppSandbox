@@ -168,8 +168,8 @@ describe("first-party authority prompt blocks", () => {
     expect(block).toContain("Situation decision must match Keyword + Answer topic");
     expect(block).toContain("keyword+location slug");
     expect(block).toContain("Choosing Panels");
-    expect(block).toContain("SITE-FIRST");
-    expect(block).toContain("would recommend");
+    expect(block).toContain("first-person");
+    expect(block).toContain("We recommend");
     expect(block).toContain("Forbidden: a place name cite on top of the blockquote");
   });
 

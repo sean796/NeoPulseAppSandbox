@@ -11,4 +11,6 @@ export type HarnessOpenRouterWorkerPayload = {
   topP: number;
   httpReferer: string;
   siteId?: string | null;
+  /** Server stamps OpenRouter model from Manager cloud settings when set. */
+  agentCategory?: string | null;
 };

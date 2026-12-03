@@ -198,8 +198,8 @@ describe("illustrative research query helpers", () => {
   it("extract system requires Answer/Keyword topic and omits window-covering few-shots", () => {
     expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("ARTICLE ANSWER");
     expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("different industry");
-    expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("SITE-FIRST");
-    expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("would recommend");
+    expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("CONSISTENT FIRST-PERSON VOICE");
+    expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("We recommend");
     expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("significant long-term savings");
     expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("may / can / when");
     expect(ILLUSTRATIVE_EXTRACT_SYSTEM).toContain("Hunter Douglas, Alta, Duette");

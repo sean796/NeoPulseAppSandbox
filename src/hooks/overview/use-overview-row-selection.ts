@@ -58,10 +58,21 @@ export function useOverviewRowSelection({
     });
   }, []);
 
+  /** Replace selection with these URLs (Restart Auto SEO / task restore). */
+  const replaceSelectedUrlKeys = useCallback((urls: readonly string[]) => {
+    const next = new Set<string>();
+    for (const url of urls) {
+      const key = overviewRowSelectionKey(url);
+      if (key) next.add(key);
+    }
+    setSelectedUrlKeys(next);
+  }, []);
+
   return {
     selectedUrlKeys,
     selectedCount: selectedUrlKeys.size,
     toggleSelectedUrlKey,
     toggleSelectPageRows,
+    replaceSelectedUrlKeys,
   };
 }

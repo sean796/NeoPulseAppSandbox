@@ -32,6 +32,7 @@ export interface StreamOpenRouterCoreParams {
   httpReferer: string;
   signal?: AbortSignal;
   siteId?: string | null;
+  agentCategory?: string | null;
   onContentChunk: (chunk: string) => void;
   onFinishReason?: (reason: string) => void;
 }
@@ -73,12 +74,15 @@ export async function streamOpenRouterChatCompletionCore({
   topP,
   signal,
   siteId,
+  agentCategory,
   onContentChunk,
   onFinishReason,
 }: StreamOpenRouterCoreParams): Promise<{ content: string; isGenerating: boolean; finishReason?: string }> {
   const safeMaxTokens = openRouterMaxOutputTokens();
   void maxTokens;
   const resolvedKey = (apiKey.trim() || getOpenRouterApiKeyForApp()).trim();
+  const category =
+    typeof agentCategory === "string" && agentCategory.trim() ? agentCategory.trim() : undefined;
 
   if (typeof window !== "undefined") {
     const res = await postOpenRouterAppChat({
@@ -90,6 +94,7 @@ export async function streamOpenRouterChatCompletionCore({
       topP,
       reasoning: { effort: "low" },
       siteId,
+      agentCategory: category,
       signal,
     });
     const content = (res.content ?? "").trim();
@@ -124,6 +129,7 @@ export async function streamOpenRouterChatCompletionCore({
         reasoning: { effort: "low" },
         stream: true,
         ...(resolvedSiteId ? { siteId: resolvedSiteId } : {}),
+        ...(category ? { agentCategory: category } : {}),
       }),
       signal,
     });

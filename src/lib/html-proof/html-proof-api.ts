@@ -60,8 +60,27 @@ export async function runHtmlProof(opts: {
         ? data.runIds[0]
         : undefined;
 
+  // Single-post post-publish audits must finish inline (HTTP 200).
+  // Never silently accept a 202 whole-site background scan when postId is set.
+  if (opts.postId && opts.postId > 0) {
+    if (res.ok && res.status !== 202) {
+      return { ...data, ok: true, started: false, runId, postId: opts.postId };
+    }
+    return {
+      ...data,
+      ok: false,
+      runId,
+      postId: opts.postId,
+      error:
+        data.error ||
+        (res.status === 202
+          ? `Single-post HTML Proof returned HTTP 202 (whole-site scan). Expected inline HTTP 200 for post #${opts.postId}.`
+          : `HTTP ${res.status}`),
+    };
+  }
+
   if (res.ok || res.status === 202) {
-    return { ...data, ok: true, started: !opts.postId, runId };
+    return { ...data, ok: true, started: true, runId };
   }
 
   return {

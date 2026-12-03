@@ -1,5 +1,5 @@
 import { logger } from "@/lib/logger";
-import { getBlogModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { appendMasterInstructionsToSystemPrompt, ensureMasterInstructionsInMemory } from "@/lib/master-instructions-storage";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
@@ -34,7 +34,7 @@ export async function generateMetaDescription(
       .trim()
       .substring(0, 3000); // Use up to 3000 chars if WordPress content is available
 
-    const blogModel = getBlogModel(siteId);
+    const metaModel = getMetaModel(siteId);
 
     await ensureMasterInstructionsInMemory(siteId);
 
@@ -86,8 +86,9 @@ Write one finished SERP line (about 120-150 characters). Finish the last word an
 
     const { content: excerptRaw } = await postOpenRouterAppChat({
       apiKey,
-      model: blogModel,
+      model: metaModel,
       siteId,
+      reasoning: { effort: "minimal", exclude: true },
       messages: [
           {
             role: "system",

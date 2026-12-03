@@ -312,9 +312,9 @@ export function formatLinkTargetsPlanForSection(
 
   return `
 === THIS SECTION LINK ASSIGNMENTS (H2: ${sectionTitle.trim()}) ===
-You MUST emit ${MIN_INTERNAL_LINKS_PER_BODY_H2} to ${TARGET_INTERNAL_LINKS_PER_BODY_H2} distinct [[LINK:query|anchor]] placeholders in THIS section only (non-negotiable).
-First: emit one placeholder for EACH numbered assignment below (copy each query string exactly).
-Then: if you still have fewer than ${MIN_INTERNAL_LINKS_PER_BODY_H2} placeholders, add more [[LINK:query|anchor]] from PAGES or BLOG POSTS in the system prompt until you reach at least ${MIN_INTERNAL_LINKS_PER_BODY_H2}.
+Emit one [[LINK:query|anchor]] placeholder for each genuinely relevant numbered assignment below (copy each query string exactly).
+Do NOT copy or reuse link queries assigned to other H2 sections (each destination URL may appear only once in the whole article).
+Write every anchor as a natural grammatical noun phrase in sentence case (NEVER paste raw question/how-to post titles like "what happens at a consultation" or "how to install..." as anchor text).
 ${lines.join("\n")}
 Weave every [[LINK]] mid-sentence in prose and/or table cells. Spread across the section; never dump links after the final period.
 === END THIS SECTION LINK ASSIGNMENTS ===`;

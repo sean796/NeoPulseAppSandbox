@@ -1,7 +1,15 @@
 import React from "react";
 import type { TaskFile } from "@/lib/tasks-types";
 import { taskFileDownloadUrl } from "@/lib/tasks-api";
-import { TextButton } from "@/ui";
+import { cn } from "@/lib/utils";
+import {
+  STUDIO_COMPOSE_CANVAS_CLASS,
+  STUDIO_COMPOSE_CARD_SHELL_CLASS,
+  STUDIO_COMPOSE_CENTER_CLASS,
+  STUDIO_COMPOSE_HERO_TITLE_CLASS,
+  STUDIO_ROW_CLASS,
+  STUDIO_COMPOSE_WELL_CLASS,
+} from "@/components/overview/studio/StudioComposeCard";
 
 export type TasksFilesViewProps = {
   teamId: number;
@@ -11,51 +19,45 @@ export type TasksFilesViewProps = {
 
 export function TasksFilesView({ teamId, files, onSelectTask }: TasksFilesViewProps): React.ReactElement {
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black">
-      <div className="flex h-11 shrink-0 items-center border-b border-white/10 px-3">
-        <span className="text-base font-semibold text-white">Files</span>
-        <span className="ml-auto text-base tabular-nums text-muted-foreground">{files.length}</span>
-      </div>
-      {files.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center px-3 text-base text-muted-foreground">
-          No files in this project.
-        </p>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <table className="w-full min-w-0 table-fixed text-base">
-            <thead>
-              <tr className="border-b border-white/10 text-left text-muted-foreground">
-                <th className="px-3 py-2.5 font-medium">File</th>
-                <th className="px-3 py-2.5 font-medium">Task</th>
-                <th className="w-32 px-3 py-2.5 font-medium">Date</th>
-              </tr>
-            </thead>
-            <tbody>
+    <div className={STUDIO_COMPOSE_CANVAS_CLASS}>
+      <div className={cn(STUDIO_COMPOSE_CENTER_CLASS, "max-w-5xl")}>
+        <header className="flex flex-col items-center gap-2 text-center">
+          <h1 className={STUDIO_COMPOSE_HERO_TITLE_CLASS}>Files</h1>
+          <p className="text-base tabular-nums text-muted-foreground">{files.length} attached</p>
+        </header>
+
+        <div className={STUDIO_COMPOSE_CARD_SHELL_CLASS}>
+          {files.length === 0 ? (
+            <div className={cn(STUDIO_COMPOSE_WELL_CLASS, "items-center justify-center py-12")}>
+              <p className="text-base text-muted-foreground">No files in this project.</p>
+            </div>
+          ) : (
+            <ul className={cn(STUDIO_COMPOSE_WELL_CLASS, "gap-2")}>
               {files.map((file) => (
-                <tr key={file.id} className="border-b border-white/15 text-white">
-                  <td className="min-w-0 truncate px-3 py-2.5">
-                    <a
-                      href={taskFileDownloadUrl(teamId, file.taskId, file.id)}
-                      className="text-primary hover:underline"
-                      download={file.fileName}
-                    >
-                      {file.fileName}
-                    </a>
-                  </td>
-                  <td className="min-w-0 truncate px-3 py-2.5">
-                    <TextButton type="button" onClick={() => onSelectTask(file.taskId)}>
-                      {file.taskTitle ?? `Task ${file.taskId}`}
-                    </TextButton>
-                  </td>
-                  <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
+                <li key={file.id} className={cn(STUDIO_ROW_CLASS, "justify-between gap-3")}>
+                  <a
+                    href={taskFileDownloadUrl(teamId, file.taskId, file.id)}
+                    className="min-w-0 flex-1 truncate text-base font-semibold text-primary hover:underline"
+                    download={file.fileName}
+                  >
+                    {file.fileName}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask(file.taskId)}
+                    className="shrink-0 text-base text-zinc-300 hover:text-white"
+                  >
+                    {file.taskTitle ?? `Task ${file.taskId}`}
+                  </button>
+                  <span className="shrink-0 text-base tabular-nums text-muted-foreground">
                     {file.createdAt.slice(0, 10)}
-                  </td>
-                </tr>
+                  </span>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -23,19 +23,27 @@ export type RunAutoSeoResearchContentPipelineArgs<TDigest> = {
   /** Return digest when research+read succeeded; null to skip content for this post. */
   runResearch: (post: AutoSeoPipelinePost) => Promise<TDigest | null>;
   runContent: (job: AutoSeoReadyJob<TDigest>) => Promise<void>;
+  /** Optional: called when a single post throws so the batch can keep going. */
+  onPostError?: (post: AutoSeoPipelinePost, error: unknown) => void;
 };
 
 /**
  * Finish one post before starting the next: research, then write, then the next URL.
+ * A single post failure never stops the rest of the batch.
  */
 export async function runAutoSeoResearchContentPipeline<TDigest>(
   args: RunAutoSeoResearchContentPipelineArgs<TDigest>,
 ): Promise<void> {
   for (const post of args.posts) {
     if (!args.isCurrent()) return;
-    const digest = await args.runResearch(post);
-    if (!args.isCurrent()) return;
-    if (digest == null) continue;
-    await args.runContent({ ...post, digest });
+    try {
+      const digest = await args.runResearch(post);
+      if (!args.isCurrent()) return;
+      if (digest == null) continue;
+      await args.runContent({ ...post, digest });
+    } catch (error) {
+      args.onPostError?.(post, error);
+      // Never halt the batch on a single post failure.
+    }
   }
 }

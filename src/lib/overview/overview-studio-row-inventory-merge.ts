@@ -49,5 +49,14 @@ export function overviewStudioRowFromWarmInventory(
     dateModifier: row.dateModifier?.trim() || invFields.dateModifier?.trim() || row.dateModifier,
     focusKeyword: row.focusKeyword?.trim() || invFields.focusKeyword?.trim() || row.focusKeyword,
     faq: row.faq?.trim() || invFields.faq?.trim() || row.faq,
+    wpModifiedGmt: row.wpModifiedGmt ?? (inv.modified_gmt?.trim() || undefined),
+    wpLastRevisionGmt:
+      row.wpLastRevisionGmt !== undefined
+        ? row.wpLastRevisionGmt
+        : inv.last_revision_gmt !== undefined
+          ? inv.last_revision_gmt.trim()
+          : undefined,
+    wpRevisionCount:
+      row.wpRevisionCount !== undefined ? row.wpRevisionCount : inv.revision_count,
   };
 }

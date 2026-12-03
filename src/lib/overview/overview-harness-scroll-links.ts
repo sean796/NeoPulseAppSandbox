@@ -5,7 +5,7 @@ import { parseModelJson } from "@/lib/model-json";
 import type { HarnessSectionAnchorEntry } from "@/lib/bulk/harness-section-anchor-ids";
 import { HARNESS_OVERVIEW_ANCHOR_ID } from "@/lib/bulk/harness-section-anchor-ids";
 import { stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { rewaveAppendedOverviewHashLink, completeOverviewScrollLinks } from "@/lib/prompt-builders/overview-link-rules";
 import {
   extractOverviewSectionHtml,
@@ -342,11 +342,12 @@ Return JSON with exactly ${anchorMap.length} bullets — one per anchor above, i
 
   const { content } = await callOpenRouterChatCompletion({
     apiKey,
-    model: args.model?.trim() || getProductionModel(),
+    model: args.model?.trim() || getMetaModel(),
     system: SCROLL_LINKS_SYSTEM,
     user,
     maxTokens: 2048,
     temperature: 0.25,
+    reasoning: { effort: "minimal", exclude: true },
     responseFormat: { type: "json_object" },
     signal: args.signal,
   });

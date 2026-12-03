@@ -178,6 +178,7 @@ export async function streamAgentCategoryOpenRouterChat(args: {
     responseFormat: args.responseFormat,
     reasoning: args.reasoning,
     siteId: args.siteId,
+    agentCategory: args.category,
     signal: args.signal,
     onDelta: args.onDelta,
   });
@@ -231,6 +232,7 @@ export async function callAgentCategoryOpenRouterChat(args: {
       responseFormat: args.responseFormat,
       reasoning: args.reasoning ?? (args.category === "research" || args.category === "report" ? { effort: "low" } : undefined),
       siteId: args.siteId,
+      agentCategory: args.category,
       signal: args.signal,
     });
   }
@@ -245,6 +247,7 @@ export async function callAgentCategoryOpenRouterChat(args: {
     responseFormat: args.responseFormat,
     reasoning: args.reasoning ?? (args.category === "research" || args.category === "report" ? { effort: "low" } : undefined),
     siteId: args.siteId,
+    agentCategory: args.category,
     signal: args.signal,
   });
 }
@@ -271,5 +274,6 @@ export async function runAgentCategoryWorkerSection(args: {
     topP: args.topP,
     httpReferer: args.httpReferer,
     siteId: args.siteId,
+    agentCategory: args.category,
   });
 }

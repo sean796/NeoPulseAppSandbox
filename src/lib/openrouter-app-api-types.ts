@@ -15,7 +15,11 @@ export type OpenRouterAppResponseFormat =
     };
 
 /** OpenRouter `reasoning` request field; effort bounds how many output tokens a reasoning model spends thinking. */
-export type OpenRouterAppReasoning = { effort: "low" | "medium" | "high" };
+export type OpenRouterAppReasoning = {
+  effort: "none" | "minimal" | "low" | "medium" | "high";
+  /** When true, omit reasoning tokens from the response payload. */
+  exclude?: boolean;
+};
 /** OpenRouter chat-completions image output options; `aspect_ratio` is the only way to fix the frame shape for Gemini image models. */
 export type OpenRouterAppImageConfig = { aspect_ratio: string };
 

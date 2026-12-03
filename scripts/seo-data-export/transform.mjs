@@ -20,6 +20,13 @@ export const PROFILE_ALLOWLIST = [
   "sitemaps",
   "locations",
   "enabled",
+  "serviceCountry",
+  "serviceCity",
+  "serviceState",
+  "semrushSiteAuditProjectId",
+  "semrushPositionTrackingProjectId",
+  "semrushPositionTrackingCampaignId",
+  "primaryLocalKeyword",
 ];
 
 export const FORBIDDEN_SECRET_KEYS = [
@@ -27,9 +34,11 @@ export const FORBIDDEN_SECRET_KEYS = [
   "pluginAccessToken",
   "promptWatchApiKey",
   "slackIncomingWebhookUrl",
+  "SEMRUSH_API_KEY",
+  "semrushApiKey",
 ];
 
-const FORBIDDEN_TOKEN_PREFIXES = ["gho_", "ghp_", "github_pat_", "sk-or-", "Bearer "];
+const FORBIDDEN_TOKEN_PREFIXES = ["gho_", "ghp_", "github_pat_", "sk-or-", "Bearer ", "semrtkn-"];
 
 /**
  * @param {unknown} value
@@ -406,6 +415,11 @@ export function buildLlmsTxt(catalog) {
     "- portfolio/summary.md — compact agency overview",
     "- schemas/white-label-v1.schema.json — hub schema document",
     "- schemas/catalog.schema.json — catalog contract",
+    "- schemas/semrush-archive-v1.schema.json — Semrush keyword archive contract",
+    "- semrush/manifest.json — Semrush keyword archive totals + spend",
+    "- semrush/keywords/us.jsonl | ca.jsonl — deduped keyword warehouse",
+    "- semrush/questions/us.jsonl | ca.jsonl — FAQ / question keywords",
+    "- semrush/competitors/index.json — blinds-niche competitor directory",
     "",
     "## Clients",
     "",
@@ -426,6 +440,9 @@ export function buildLlmsTxt(catalog) {
     );
     lines.push(`- PromptWatch snapshot: clients/${c.slug}/promptwatch/snapshot.json`);
     lines.push(`- Local Grid: clients/${c.slug}/local-grid/index.json`);
+    lines.push(
+      `- Semrush: clients/${c.slug}/semrush/organic-keywords.jsonl | position-tracking.jsonl | competitors.json`,
+    );
     lines.push("");
   }
   return lines.join("\n");
@@ -762,5 +779,10 @@ export function clientPaths(slug) {
     promptwatchSnapshot: `${base}/promptwatch/snapshot.json`,
     localGridIndex: `${base}/local-grid/index.json`,
     localGridScansDir: `${base}/local-grid/scans`,
+    semrush: {
+      organic: `${base}/semrush/organic-keywords.jsonl`,
+      positionTracking: `${base}/semrush/position-tracking.jsonl`,
+      competitors: `${base}/semrush/competitors.json`,
+    },
   };
 }

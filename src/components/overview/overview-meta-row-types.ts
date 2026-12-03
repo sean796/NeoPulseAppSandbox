@@ -48,6 +48,12 @@ export interface OverviewRow {
   postType?: string | null;
   wpStatus?: string;
   wpDateGmt?: string;
+  /** WordPress post_modified_gmt timestamp. */
+  wpModifiedGmt?: string;
+  /** Latest non-autosave WordPress revision post_date_gmt. */
+  wpLastRevisionGmt?: string;
+  /** Count of non-autosave WordPress revisions. */
+  wpRevisionCount?: number;
   schemaJson?: string;
   aiSuggestedPath?: string;
   /** Live URL before a verified slug change (for NEO Pulse redirect redirect CSV). */

@@ -17,7 +17,11 @@ export type TaskManagerContextValue = {
   cancelRunningTasks: () => void;
   dismissTask: (taskId: string) => void;
   clearAllTasks: () => void;
+  /** Clears finished tasks only; never aborts a running batch. */
+  clearCompletedTasks: () => void;
   openTask: (taskId: string) => void;
+  /** Failed Auto SEO: open studio, select today's dateModifier rows, start Auto SEO. */
+  restartAutoSeo: (taskId: string) => void;
   openTasksPanel: () => void;
 };
 

@@ -147,6 +147,7 @@ export async function runPressReleaseHarnessContent(args: {
         topP: options.topP || 0.9,
         httpReferer,
         siteId: promptEnv?.siteId,
+        agentCategory: 'blog',
       });
 
       let sectionContent = (result.content || '').trim();

@@ -484,4 +484,47 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Projects_Sections {
 		$mode = sanitize_key( (string) $raw );
 		return in_array( $mode, self::SCHEDULE_MODES, true ) ? $mode : 'calendar';
 	}
+
+	/**
+	 * Sanitize attached task links ({ url, label? }[]).
+	 *
+	 * @param mixed $raw
+	 * @return array<int,array<string,string>>
+	 */
+	public static function sanitize_links( $raw ): array {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$out  = array();
+		$seen = array();
+		foreach ( $raw as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$raw_url = isset( $entry['url'] ) ? trim( (string) $entry['url'] ) : '';
+			if ( $raw_url === '' ) {
+				continue;
+			}
+			$url = esc_url_raw( $raw_url, array( 'http', 'https' ) );
+			if ( $url === '' || ( stripos( $url, 'http://' ) !== 0 && stripos( $url, 'https://' ) !== 0 ) ) {
+				continue;
+			}
+			if ( isset( $seen[ $url ] ) ) {
+				continue;
+			}
+			$seen[ $url ] = true;
+			$item         = array( 'url' => $url );
+			if ( isset( $entry['label'] ) ) {
+				$label = sanitize_text_field( trim( (string) $entry['label'] ) );
+				if ( $label !== '' ) {
+					$item['label'] = substr( $label, 0, 160 );
+				}
+			}
+			$out[] = $item;
+			if ( count( $out ) >= 50 ) {
+				break;
+			}
+		}
+		return $out;
+	}
 }

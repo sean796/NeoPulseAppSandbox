@@ -6,6 +6,7 @@ import {
   type WorkspaceTaskRunContext,
 } from "@/lib/task-manager/types";
 import { resolveTaskHref } from "@/lib/task-manager/task-url";
+import { clearAutoSeoBatchCheckpoint } from "@/lib/overview/auto-seo-batch-checkpoint";
 
 type Listener = () => void;
 
@@ -197,59 +198,82 @@ export function registerWorkspaceTask(input: StartWorkspaceTaskInput & { id?: st
   return task;
 }
 
-export async function startWorkspaceTask(input: StartWorkspaceTaskInput): Promise<WorkspaceTask> {
-  const task = registerWorkspaceTask(input);
-  if (!input.run) return task;
+function bindWorkspaceTaskRun(
+  taskId: string,
+  run: NonNullable<StartWorkspaceTaskInput["run"]>,
+): void {
+  if (controllers().has(taskId)) return;
 
   const controller = new AbortController();
-  controllers().set(task.id, controller);
+  controllers().set(taskId, controller);
 
   const ctx: WorkspaceTaskRunContext = {
-    taskId: task.id,
+    taskId,
     signal: controller.signal,
     patch: (patch) => {
-      patchWorkspaceTask(task.id, patch);
+      patchWorkspaceTask(taskId, patch);
     },
   };
 
   void (async () => {
     try {
-      await input.run!(ctx);
+      await run(ctx);
       if (controller.signal.aborted) {
-        patchWorkspaceTask(task.id, {
+        patchWorkspaceTask(taskId, {
           status: "cancelled",
           errorMessage: "Cancelled",
         });
         return;
       }
-      const latest = tasks.get(task.id);
+      const latest = tasks.get(taskId);
       if (latest && !isWorkspaceTaskTerminal(latest.status)) {
-        patchWorkspaceTask(task.id, { status: "done", progress: 100 });
+        patchWorkspaceTask(taskId, { status: "done", progress: 100 });
       }
     } catch (err) {
       if (controller.signal.aborted) {
-        patchWorkspaceTask(task.id, {
+        patchWorkspaceTask(taskId, {
           status: "cancelled",
           errorMessage: "Cancelled",
         });
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
-      patchWorkspaceTask(task.id, {
+      patchWorkspaceTask(taskId, {
         status: "error",
         errorMessage: message || "Task failed",
       });
     } finally {
-      controllers().delete(task.id);
+      controllers().delete(taskId);
     }
   })();
+}
 
+export async function startWorkspaceTask(input: StartWorkspaceTaskInput): Promise<WorkspaceTask> {
+  const task = registerWorkspaceTask(input);
+  if (!input.run) return task;
+  bindWorkspaceTaskRun(task.id, input.run);
   return task;
+}
+
+/** Re-attach a live executor to a persisted running task (reload / Vite resume). */
+export function resumeWorkspaceTaskRun(
+  taskId: string,
+  run: NonNullable<StartWorkspaceTaskInput["run"]>,
+): boolean {
+  const task = tasks.get(taskId);
+  if (!task || isWorkspaceTaskTerminal(task.status)) return false;
+  if (controllers().has(taskId)) return false;
+  patchWorkspaceTask(taskId, { status: "running", errorMessage: undefined });
+  bindWorkspaceTaskRun(taskId, run);
+  return true;
 }
 
 export function cancelWorkspaceTask(taskId: string): void {
   const current = tasks.get(taskId);
-  if (current?.kind === "auto_seo") stopLiveAutoSeo();
+  if (current?.kind === "auto_seo") {
+    stopLiveAutoSeo();
+    clearAutoSeoBatchCheckpoint(taskId);
+  }
   const controller = controllers().get(taskId);
   if (controller) {
     controller.abort();
@@ -289,12 +313,30 @@ export function latestTerminalWorkspaceTask(): WorkspaceTask | undefined {
 /** Explicit user clear only. Never call on mount or refresh. */
 export function clearAllWorkspaceTasks(): void {
   const stopAutoSeo = Array.from(tasks.values()).some((task) => task.kind === "auto_seo");
-  if (stopAutoSeo) stopLiveAutoSeo();
+  if (stopAutoSeo) {
+    stopLiveAutoSeo();
+    clearAutoSeoBatchCheckpoint();
+  }
   for (const controller of controllers().values()) controller.abort();
   controllers().clear();
   tasks.clear();
   nextId = 1;
   emit();
+}
+
+/** Clear finished tasks only. Never aborts a running Auto SEO / workspace task. */
+export function clearCompletedWorkspaceTasks(): void {
+  let changed = false;
+  for (const task of Array.from(tasks.values())) {
+    if (!isWorkspaceTaskTerminal(task.status)) continue;
+    tasks.delete(task.id);
+    changed = true;
+  }
+  if (changed) emit();
+}
+
+export function hasLiveWorkspaceTaskController(taskId: string): boolean {
+  return controllers().has(taskId);
 }
 
 /** Test helper: wipe runtime state. */

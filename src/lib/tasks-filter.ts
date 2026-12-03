@@ -26,16 +26,56 @@ export function sortTasks(tasks: TeamTask[], mode: TasksSortMode): TeamTask[] {
   return copy;
 }
 
-export function filterTasksByQuery(tasks: TeamTask[], query: string): TeamTask[] {
+/** Normalized client ids for a task (multi-client + legacy single). */
+export function taskSiteIds(task: Pick<TeamTask, "wordpressSiteId" | "wordpressSiteIds">): string[] {
+  const ids: string[] = [];
+  if (Array.isArray(task.wordpressSiteIds)) {
+    for (const id of task.wordpressSiteIds) {
+      const trimmed = String(id ?? "").trim();
+      if (trimmed) ids.push(trimmed);
+    }
+  }
+  const single = String(task.wordpressSiteId ?? "").trim();
+  if (single) ids.push(single);
+  return [...new Set(ids)];
+}
+
+/** Compact client label for list/summary rows. */
+export function formatTaskClientsLabel(
+  task: Pick<TeamTask, "wordpressSiteId" | "wordpressSiteIds">,
+  siteOptions: Array<{ id: string; name: string }>,
+  emptyLabel = "No client",
+): string {
+  const ids = taskSiteIds(task);
+  if (ids.length === 0) return emptyLabel;
+  const names = ids.map((id) => siteOptions.find((s) => s.id === id)?.name ?? id);
+  if (names.length <= 2) return names.join(", ");
+  return `${names[0]}, ${names[1]} +${names.length - 2}`;
+}
+
+export function filterTasksByQuery(
+  tasks: TeamTask[],
+  query: string,
+  siteOptions: Array<{ id: string; name: string }> = [],
+): TeamTask[] {
   const q = query.trim().toLowerCase();
   if (!q) return tasks;
-  return tasks.filter(
-    (t) =>
+  return tasks.filter((t) => {
+    if (
       t.title.toLowerCase().includes(q) ||
       t.keyword.toLowerCase().includes(q) ||
       t.projectTitle.toLowerCase().includes(q) ||
-      t.tagIds.some((tag) => tag.toLowerCase().includes(q)),
-  );
+      t.tagIds.some((tag) => tag.toLowerCase().includes(q))
+    ) {
+      return true;
+    }
+    const ids = taskSiteIds(t);
+    if (ids.some((id) => id.toLowerCase().includes(q))) return true;
+    return ids.some((id) => {
+      const name = siteOptions.find((s) => s.id === id)?.name ?? "";
+      return name.toLowerCase().includes(q);
+    });
+  });
 }
 
 export function formatDueDateShort(iso: string): string {

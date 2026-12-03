@@ -57,7 +57,7 @@ describe("UniversalStudioHeader", () => {
     );
 
     expect(html).toContain("No active URL");
-    expect(html).toContain("Visual Document Studio");
+    expect(html).toContain('aria-label="Studio header"');
   });
 
   it("enforces strict min and max widths on interactive controls to eliminate CLS layout shift", () => {
@@ -69,14 +69,10 @@ describe("UniversalStudioHeader", () => {
       }),
     );
 
-    // Creator label slot has fixed width min/max
-    expect(html).toContain("min-w-[14.5rem]");
-    expect(html).toContain("max-w-[14.5rem]");
-
     // Live URL box has fixed width min/max (wide enough for long paths, zero CLS)
     expect(html).toContain("min-w-[36rem]");
     expect(html).toContain("max-w-[36rem]");
-
+    expect(html).toContain("w-[36rem]");
   });
 
   it("omits Band 2 when filters and actions are empty", () => {
@@ -101,7 +97,22 @@ describe("UniversalStudioHeader", () => {
     );
 
     expect(html).toContain('aria-label="Auto SEO (3)"');
-    expect(html).toContain("Visual Document Studio");
+    expect(html).toContain("/blog/x");
     expect(html).not.toContain('id="universal-studio-band-2-filters"');
+  });
+
+  it("supports band1Left override and hideDetailsPortal", () => {
+    const html = renderToStaticMarkup(
+      createElement(UniversalStudioHeader, {
+        band1Left: createElement("div", { "data-band1": "custom" }, "/tasks"),
+        hideDetailsPortal: true,
+        filters: createElement("div", null, "Views"),
+      }),
+    );
+
+    expect(html).toContain("/tasks");
+    expect(html).toContain("Views");
+    expect(html).not.toContain("No active URL");
+    expect(html).not.toContain('aria-label="Download prompt log"');
   });
 });

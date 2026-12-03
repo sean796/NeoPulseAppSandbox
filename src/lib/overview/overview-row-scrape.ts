@@ -280,6 +280,9 @@ export function buildOverviewRowPatchFromInventory(
     featuredMediaId: inv.featuredMediaId && inv.featuredMediaId > 0 ? inv.featuredMediaId : row.featuredMediaId,
     postType: invMatch.subtype,
     wpDateGmt: inv.date_gmt?.trim() || row.wpDateGmt,
+    ...(inv.modified_gmt !== undefined ? { wpModifiedGmt: inv.modified_gmt.trim() || undefined } : {}),
+    ...(inv.last_revision_gmt !== undefined ? { wpLastRevisionGmt: inv.last_revision_gmt.trim() } : {}),
+    ...(inv.revision_count !== undefined ? { wpRevisionCount: inv.revision_count } : {}),
     ...(postContent ? { postContent } : {}),
   };
 }

@@ -40,4 +40,27 @@ describe("selectChangelogEntriesForSummary", () => {
     expect(picked).toHaveLength(1);
     expect(picked[0]?.id).toBe("b");
   });
+
+  it("returns only the single newest entry when multiple entries fall in the same week", () => {
+    const picked = selectChangelogEntriesForSummary(
+      [
+        entry({
+          id: "older-same-day",
+          date: "2026-12-01",
+          createdAt: "2026-12-01T10:00:00Z",
+          title: "Tasks Gallery, weekly Summary email, and White Label months",
+        }),
+        entry({
+          id: "newer-same-day",
+          date: "2026-12-01",
+          createdAt: "2026-12-01T18:00:00Z",
+          title: "Per-client OpenRouter keys and Reporting Hub Spend",
+        }),
+      ],
+      "2026-11-27",
+      "2026-12-03",
+    );
+    expect(picked).toHaveLength(1);
+    expect(picked[0]?.id).toBe("newer-same-day");
+  });
 });

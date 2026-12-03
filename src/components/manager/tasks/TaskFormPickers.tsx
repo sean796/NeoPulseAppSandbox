@@ -39,43 +39,84 @@ export function TaskFormMultiSelect({
   disabled?: boolean;
   className?: string;
 }): React.ReactElement {
+  const [open, setOpen] = React.useState(false);
+  const [draftValues, setDraftValues] = React.useState(selectedValues);
+  const draftRef = React.useRef(selectedValues);
+  const selectedKey = selectedValues.join("\u0001");
+
+  React.useEffect(() => {
+    const next = selectedKey ? selectedKey.split("\u0001") : [];
+    draftRef.current = next;
+    setDraftValues(next);
+  }, [selectedKey]);
+
   const triggerLabel = useMemo(() => {
-    if (selectedValues.length === 0) return placeholder;
-    const labels = selectedValues
-      .map((value) => options.find((opt) => opt.value === value)?.label ?? value)
-      .filter(Boolean);
-    return labels.join(", ");
-  }, [options, placeholder, selectedValues]);
+    if (draftValues.length === 0) return placeholder;
+    const labels = draftValues
+      .map((value) => options.find((opt) => opt.value === value)?.label)
+      .filter((label): label is string => Boolean(label));
+    return labels.length > 0 ? labels.join(", ") : placeholder;
+  }, [draftValues, options, placeholder]);
 
   const toggle = (value: string) => {
-    if (selectedValues.includes(value)) {
-      onChange(selectedValues.filter((v) => v !== value));
-    } else {
-      onChange([...selectedValues, value]);
-    }
+    const prev = draftRef.current;
+    const next = prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value];
+    draftRef.current = next;
+    setDraftValues(next);
+    onChange(next);
   };
 
   return (
     <TaskFormPlaceholderCell className={className}>
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild disabled={disabled}>
           <RowButton
             type="button"
             aria-label={placeholder}
+            aria-expanded={open}
           >
-            <span className="min-w-0 flex-1 whitespace-nowrap">{triggerLabel}</span>
+            <span className="min-w-0 flex-1 truncate text-left">{triggerLabel}</span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </RowButton>
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] rounded-none border-0 bg-black p-1 text-foreground shadow-lg"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          className="w-[var(--radix-popover-trigger-width)] min-w-[16rem] rounded-none border-0 bg-black p-1 text-foreground shadow-lg"
         >
-          <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+          <div
+            className="flex max-h-96 flex-col gap-0.5 overflow-y-auto"
+            role="listbox"
+            aria-multiselectable="true"
+            aria-label={placeholder}
+          >
             {options.map((opt) => {
-              const checked = selectedValues.includes(opt.value);
+              const checked = draftValues.includes(opt.value);
               return (
-                <CheckField key={opt.value} label={opt.label} checked={checked} onCheckedChange={() => toggle(opt.value)} />
+                <div
+                  key={opt.value}
+                  role="option"
+                  aria-selected={checked}
+                  className={cn(
+                    "flex w-full items-center px-2 py-1.5",
+                    disabled ? "opacity-50" : "hover:bg-ui-field",
+                  )}
+                  onPointerDown={(e) => {
+                    // Keep the popover open so multiple clients can be toggled in one pass.
+                    e.preventDefault();
+                  }}
+                >
+                  <CheckField
+                    label={opt.label}
+                    checked={checked}
+                    disabled={disabled}
+                    onCheckedChange={() => {
+                      if (disabled) return;
+                      toggle(opt.value);
+                    }}
+                  />
+                </div>
               );
             })}
           </div>
@@ -165,9 +206,9 @@ export function TaskFormTimePicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-36 rounded-none border-0 bg-black p-1 text-foreground shadow-lg"
+          className="w-44 rounded-none border-0 bg-black p-1 text-foreground shadow-lg"
         >
-          <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+          <div className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
             {TASK_TIME_SLOTS.map((slot) => {
               const active = normalized === slot;
               return (

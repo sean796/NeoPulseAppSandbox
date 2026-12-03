@@ -397,11 +397,20 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
   {
     id: "reporting.tasks.weekly-summary-email",
     label: "Weekly Task Summary Email Writer",
-    category: "report",
+    category: "blog",
     domain: "reporting",
     reason:
       "Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft.",
     sourceModule: "src/lib/task-summary-email/task-summary-email-agent.ts",
+  },
+  {
+    id: "tasks.studio.combined-title",
+    label: "Task Studio Combined Card Title Writer",
+    category: "meta",
+    domain: "reporting",
+    reason:
+      "Synthesizes a concise parent card title from multiple subtasks combined in Task Studio.",
+    sourceModule: "src/lib/tasks-title-agent.ts",
   },
   {
     id: "workflow.agentmail.intake-classifier",

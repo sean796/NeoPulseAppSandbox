@@ -9,8 +9,8 @@ export type TaskSummarySectionId =
   | "lookingAtNext"
   | "waitingOnYou"
   | "siteCards"
-  | "acrossAllAccounts"
   | "changelog"
+  | "seoUpdates"
   | "footer";
 
 export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
@@ -18,8 +18,8 @@ export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
   "lookingAtNext",
   "waitingOnYou",
   "siteCards",
-  "acrossAllAccounts",
   "changelog",
+  "seoUpdates",
   "footer",
 ];
 
@@ -86,12 +86,15 @@ export type TaskSummaryEmailDraft = {
   executiveHeadline: string;
   /** One bullet per completed site / SEO outcome. */
   executiveSummary: TaskSummaryListItem[];
+  /** Separate one-line Google Search news highlight shown below our work in Executive Summary. */
+  executiveGoogleNews: string;
   rollupLine: string;
   lookingAtNext: TaskSummaryListItem[];
   waitingOnYou: TaskSummaryListItem[];
   siteCards: TaskSummarySiteCard[];
-  acrossAllAccounts: TaskSummaryListItem[];
   changelogEntries: TaskSummaryChangelogEntry[];
+  /** 1 to 3 concise partner-facing Google SEO update bullets written by the summary agent. */
+  seoUpdates: TaskSummaryListItem[];
   footerText: string;
   /** When set, send/preview use this full HTML instead of rebuilding from sections. */
   htmlOverride: string;
@@ -102,15 +105,17 @@ export type TaskSummaryEmailDraft = {
 
 export type TaskSummarySourceTask = {
   id: string;
-  source: "manager" | "workspace";
+  source: "manager";
   title: string;
   description: string;
   status: string;
   siteId: string;
   siteName: string;
+  /** All client ids when a Manager task spans multiple sites. */
+  siteIds?: string[];
+  siteNames?: string[];
   completedAt: string | null;
   dueDate: string | null;
-  syncedTeamTaskId?: number;
   stepSummary?: string;
 };
 
@@ -148,12 +153,13 @@ export function emptyTaskSummaryDraft(
     rangeEndIso,
     executiveHeadline: "",
     executiveSummary: [],
+    executiveGoogleNews: "",
     rollupLine: "",
     lookingAtNext: [],
     waitingOnYou: [],
     siteCards: [],
-    acrossAllAccounts: [],
     changelogEntries: [],
+    seoUpdates: [],
     footerText: "Sent from Neo Pulse · Manager → Tasks",
     htmlOverride: "",
     sectionOrder: [...TASK_SUMMARY_SECTION_ORDER],
@@ -162,8 +168,8 @@ export function emptyTaskSummaryDraft(
       lookingAtNext: true,
       waitingOnYou: true,
       siteCards: true,
-      acrossAllAccounts: true,
       changelog: true,
+      seoUpdates: true,
       footer: true,
     },
     delivery: {
@@ -175,15 +181,15 @@ export function emptyTaskSummaryDraft(
   };
 }
 
-/** Keep saved drafts compatible when the changelog section is added. */
+/** Keep saved drafts compatible when the changelog or SEO updates sections are added. */
 export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSummaryEmailDraft {
   const sectionEnabled: Record<TaskSummarySectionId, boolean> = {
     executive: draft.sectionEnabled?.executive !== false,
     lookingAtNext: draft.sectionEnabled?.lookingAtNext !== false,
     waitingOnYou: draft.sectionEnabled?.waitingOnYou !== false,
     siteCards: draft.sectionEnabled?.siteCards !== false,
-    acrossAllAccounts: draft.sectionEnabled?.acrossAllAccounts !== false,
     changelog: draft.sectionEnabled?.changelog !== false,
+    seoUpdates: draft.sectionEnabled?.seoUpdates !== false,
     footer: draft.sectionEnabled?.footer !== false,
   };
   let sectionOrder =
@@ -196,6 +202,11 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     const footerIdx = sectionOrder.indexOf("footer");
     if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "changelog", ...sectionOrder.slice(footerIdx)];
     else sectionOrder = [...sectionOrder, "changelog"];
+  }
+  if (!sectionOrder.includes("seoUpdates")) {
+    const footerIdx = sectionOrder.indexOf("footer");
+    if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "seoUpdates", ...sectionOrder.slice(footerIdx)];
+    else sectionOrder = [...sectionOrder, "seoUpdates"];
   }
   const subjectRaw = (draft.subject ?? "").trim();
   const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Neo Digital Weekly";
@@ -225,8 +236,21 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     subject,
     reportHeading: "Neo Digital Weekly",
     executiveSummary,
+    executiveGoogleNews:
+      typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",
     htmlOverride: typeof draft.htmlOverride === "string" ? draft.htmlOverride : "",
-    changelogEntries: Array.isArray(draft.changelogEntries) ? draft.changelogEntries : [],
+    changelogEntries: Array.isArray(draft.changelogEntries)
+      ? draft.changelogEntries.slice(0, 1)
+      : [],
+    seoUpdates: Array.isArray(draft.seoUpdates)
+      ? draft.seoUpdates
+          .map((row, index) => ({
+            id: String(row?.id ?? `seo-${index}`),
+            text: String(row?.text ?? "").trim(),
+            enabled: row?.enabled !== false,
+          }))
+          .filter((row) => row.text.length > 0)
+      : [],
     sectionOrder,
     sectionEnabled,
   };

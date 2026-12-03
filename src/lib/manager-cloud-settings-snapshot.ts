@@ -4,10 +4,15 @@ import { WORDPRESS_BENCHMARK_CATEGORY_TAGS_KEY } from "@/lib/benchmark-category-
 import {
   NEO_PULSE_AGENT_ADS_MODEL_KEY,
   NEO_PULSE_AGENT_BLOG_MODEL_KEY,
+  NEO_PULSE_AGENT_DECISION_MODEL_KEY,
   NEO_PULSE_AGENT_IMAGE_MODEL_KEY,
   NEO_PULSE_AGENT_META_MODEL_KEY,
   NEO_PULSE_AGENT_REPORT_MODEL_KEY,
   NEO_PULSE_AGENT_RESEARCH_MODEL_KEY,
+  NEO_PULSE_AGENT_VIDEO_MODEL_KEY,
+  agentModelsToManagerKeys,
+  hydrateAgentModelsFromManagerKeys,
+  readGlobalBlogAgentModel,
 } from "@/lib/global-agent-models";
 
 /** Persisted so cloud restore + reload can hydrate Index LLM state. */
@@ -39,7 +44,40 @@ const EXACT_LOCAL_KEYS = [
   NEO_PULSE_AGENT_META_MODEL_KEY,
   NEO_PULSE_AGENT_REPORT_MODEL_KEY,
   NEO_PULSE_AGENT_ADS_MODEL_KEY,
+  NEO_PULSE_AGENT_VIDEO_MODEL_KEY,
+  NEO_PULSE_AGENT_DECISION_MODEL_KEY,
 ] as const;
+
+const SITE_MODEL_FIELDS = [
+  "model",
+  "researchModel",
+  "metaModel",
+  "reportModel",
+  "adsModel",
+  "imageModel",
+  "videoModel",
+  "decisionModel",
+] as const;
+
+function stripSiteModelFieldsFromSnapshotKeys(keys: Record<string, string>): void {
+  for (const [k, v] of Object.entries(keys)) {
+    if (!k.startsWith("optimization_settings_")) continue;
+    try {
+      const parsed = JSON.parse(v) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      let changed = false;
+      for (const field of SITE_MODEL_FIELDS) {
+        if (field in parsed) {
+          delete parsed[field];
+          changed = true;
+        }
+      }
+      if (changed) keys[k] = JSON.stringify(parsed);
+    } catch {
+      /* ignore bad site blobs */
+    }
+  }
+}
 
 const PREFIX_KEYS = ["optimization_settings_", "optimization_mode_"] as const;
 
@@ -91,10 +129,14 @@ export function collectManagerCloudSettingsSnapshot(
   for (const [k, v] of Object.entries(keyOverrides)) {
     if (typeof v === "string") keys[k] = v;
   }
-  keys[NEO_PULSE_LLM_MODEL_KEY] = llm.selectedModel;
+  // In-memory Manager models are the only client model authority for save.
+  const agentKeys = agentModelsToManagerKeys();
+  Object.assign(keys, agentKeys);
+  keys[NEO_PULSE_LLM_MODEL_KEY] = llm.selectedModel || agentKeys[NEO_PULSE_AGENT_BLOG_MODEL_KEY];
   keys[NEO_PULSE_LLM_TEMPERATURE_KEY] = String(llm.temperature);
   keys[NEO_PULSE_LLM_MAX_TOKENS_KEY] = String(llm.maxTokens);
   keys[NEO_PULSE_LLM_TOP_P_KEY] = String(llm.topP);
+  stripSiteModelFieldsFromSnapshotKeys(keys);
   return {
     version: 1,
     collectedAt: new Date().toISOString(),
@@ -126,13 +168,34 @@ export function applyManagerCloudSnapshotToLocalStorage(snapshot: unknown): { ke
     return { keyCount: 0, error: "Unsupported snapshot format" };
   }
   const keys = rec.keys as Record<string, unknown>;
+  const stringKeys: Record<string, string> = {};
+  for (const [k, v] of Object.entries(keys)) {
+    if (typeof v === "string") stringKeys[k] = v;
+  }
+  stripSiteModelFieldsFromSnapshotKeys(stringKeys);
+  hydrateAgentModelsFromManagerKeys(stringKeys);
   let n = 0;
   try {
-    for (const [k, v] of Object.entries(keys)) {
-      if (typeof v !== "string") continue;
+    for (const [k, v] of Object.entries(stringKeys)) {
       if (CREDENTIAL_SNAPSHOT_KEYS.has(k)) continue;
       // Server-only Properties roster: never write wordpress_sites into localStorage.
       if (k === WORDPRESS_SITES_STORAGE_KEY) continue;
+      // Agent models live in the in-memory cache only; do not re-seed browser model authority.
+      if (
+        k === NEO_PULSE_AGENT_BLOG_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_RESEARCH_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_META_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_REPORT_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_ADS_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_IMAGE_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_VIDEO_MODEL_KEY ||
+        k === NEO_PULSE_AGENT_DECISION_MODEL_KEY ||
+        k === NEO_PULSE_LLM_MODEL_KEY ||
+        k === "global_research_model"
+      ) {
+        n++;
+        continue;
+      }
       localStorage.setItem(k, v);
       n++;
     }
@@ -148,13 +211,9 @@ export function applyManagerCloudSnapshotToLocalStorage(snapshot: unknown): { ke
 }
 
 export function readStoredLlmModelForIndex(defaultModel: string): string {
-  try {
-    const t = localStorage.getItem(NEO_PULSE_LLM_MODEL_KEY)?.trim();
-    if (t) return t;
-  } catch {
-    /* ignore */
-  }
-  return defaultModel;
+  // Models live in the in-memory Manager cache only (hydrated from cloud load).
+  const fromCache = readGlobalBlogAgentModel();
+  return fromCache || defaultModel;
 }
 
 export function readStoredLlmNumberForIndex(key: string, fallback: number): number {

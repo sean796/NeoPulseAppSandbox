@@ -25,9 +25,9 @@ export interface OptimizationSettings {
 }
 
 export const DEFAULT_SETTINGS: OptimizationSettings = {
-  model: "google/gemini-2.5-flash",
+  model: "google/gemini-4-hydrogen",
   researchModel: "deepseek/deepseek-v4.1-flash",
-  metaModel: "google/gemini-2.5-flash",
+  metaModel: "google/gemini-4-hydrogen",
   reportModel: "deepseek/deepseek-v4.1-flash",
   adsModel: "deepseek/deepseek-v4.1-flash",
   imageModel: DEFAULT_IMAGE_MODEL,

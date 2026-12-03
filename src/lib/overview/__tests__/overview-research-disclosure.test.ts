@@ -20,7 +20,7 @@ describe("overview-research-disclosure", () => {
     expect(html).toContain("Research &amp; Fact-Checking");
     expect(html).toContain("energy efficient window coverings");
     expect(html).toContain('href="https://energy.gov/example"');
-    expect(html).toContain(">energy.gov/example</a>");
+    expect(html).toContain(">Example (energy.gov)</a>");
     expect(html).toContain("Blind Magic");
     expect(html).toContain('data-fact-source="1"');
     expect(html).toContain("Primary source linked in this article:");
@@ -57,21 +57,45 @@ describe("overview-research-disclosure", () => {
     );
   });
 
-  it("truncates long disclosure labels and drops query strings from the visible text", () => {
+  it("formats human-readable source labels without raw truncated URL paths", () => {
     const long =
       "https://climate.weather.gc.ca/climate_normals/results_1991_2020_e.html?climate_id=3012205&dispBack=0&wbdisable=false";
     expect(displayLabelForSourceUrl(long)).toBe(
-      "climate.weather.gc.ca/climate_normals/results_1991_2020_e.html",
+      "Results 1991 2020 E (climate.weather.gc.ca)",
+    );
+    const doeA =
+      "https://www1.eere.energy.gov/buildings/publications/pdfs/building_america/measure_guide_windows.pdf#page=71";
+    const doeB =
+      "https://www1.eere.energy.gov/buildings/publications/pdfs/building_america/30percent_hot_dry.pdf#page=160";
+    expect(displayLabelForSourceUrl(doeA)).toBe("Measure Guide Windows (eere.energy.gov)");
+    expect(displayLabelForSourceUrl(doeB)).toBe("30 Percent Hot Dry (eere.energy.gov)");
+    expect(displayLabelForSourceUrl(doeA, "U.S. DOE Building America Measure Guide: Windows")).toBe(
+      "U.S. DOE Building America Measure Guide: Windows (eere.energy.gov)",
     );
     const html = buildResearchAndFactCheckingHtml({
       topic: "blinds",
       author: "Blind Magic",
       reviewedLabel: "November 2026",
-      sourceUrls: [long],
+      sourceUrls: [long, doeA, doeB],
     });
     expect(html).toContain(`href="${long.replace(/&/g, "&amp;")}"`);
     expect(html).not.toContain(">https://climate.weather.gc.ca/");
-    expect(html).toContain(">climate.weather.gc.ca/climate_normals/results_1991_2020_e.html</a>");
+    expect(html).not.toContain("\u2026</a>");
+    expect(html).toContain(">Measure Guide Windows (eere.energy.gov)</a>");
+    expect(html).toContain(">30 Percent Hot Dry (eere.energy.gov)</a>");
+  });
+
+  it("uses data-source-title from promoted fact-source links in the disclosure block", () => {
+    const src =
+      '<p>See <a href="https://www1.eere.energy.gov/buildings/publications/pdfs/building_america/measure_guide_windows.pdf" data-fact-source="1" data-source-title="DOE Building America Windows Measure Guide">DOE window research</a>.</p>';
+    const out = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "indoor window coverings",
+      author: "In the Shade",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://intheshadeflorida.com",
+    });
+    expect(out).toContain(">DOE Building America Windows Measure Guide (eere.energy.gov)</a>");
   });
 
   it("inserts disclosure immediately before FAQ", () => {

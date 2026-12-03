@@ -39,7 +39,7 @@ export function ensureRepoClone(ownerRepo, workDir) {
   const repoName = ownerRepo.split("/").pop();
   const repoDir = path.join(workDir, repoName);
   if (fs.existsSync(path.join(repoDir, ".git"))) {
-    git(repoDir, ["fetch", "origin"]);
+    git(repoDir, ["fetch", "origin"], { allowFail: true });
     git(repoDir, ["checkout", "main"], { allowFail: true });
     git(repoDir, ["pull", "--ff-only", "origin", "main"], { allowFail: true });
     return repoDir;
@@ -144,6 +144,155 @@ writeFileMap(outDir, files);
 console.log(\`Wrote \${files.size} files to \${outDir}\`);
 `;
   fs.writeFileSync(path.join(syncDir, "export.mjs"), exportMjs, "utf8");
+  writeSemrushSyncRunner(repoDir);
+}
+
+/**
+ * Monthly Semrush keyword archive workflow (day 2 06:00 UTC + workflow_dispatch).
+ * @returns {string}
+ */
+export function monthlySemrushWorkflowYaml() {
+  return `name: Monthly Semrush Archive
+
+on:
+  schedule:
+    - cron: "0 6 2 * *"
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: "Monthly API unit cap"
+        required: false
+        default: "500000"
+      reserve:
+        description: "Live Pulse reserve floor"
+        required: false
+        default: "200000"
+      waves:
+        description: "Waves to run (comma-separated 1-4)"
+        required: false
+        default: "1,2,3,4"
+
+permissions:
+  contents: write
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Harvest Semrush keywords
+        env:
+          SEMRUSH_API_KEY: \${{ secrets.SEMRUSH_API_KEY }}
+          SEO_DATA_OUT: \${{ github.workspace }}
+          SEO_DATA_IN_PLACE: "1"
+        run: |
+          BUDGET="\${{ github.event.inputs.budget }}"
+          RESERVE="\${{ github.event.inputs.reserve }}"
+          WAVES="\${{ github.event.inputs.waves }}"
+          BUDGET="\${BUDGET:-500000}"
+          RESERVE="\${RESERVE:-200000}"
+          WAVES="\${WAVES:-1,2,3,4}"
+          node .sync/semrush/harvest.mjs --budget="$BUDGET" --reserve="$RESERVE" --waves="$WAVES"
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "neo-pulse-seo-data-bot"
+          git config user.email "pulse@neodigital.ca"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No Semrush archive changes"
+            exit 0
+          fi
+          git commit -m "chore: monthly Semrush keyword archive $(date -u +%Y-%m-%d)"
+          git push
+`;
+}
+
+/**
+ * Bundle Semrush harvest modules into .sync/semrush/ for Actions.
+ * @param {string} repoDir
+ */
+export function writeSemrushSyncRunner(repoDir) {
+  const syncDir = path.join(repoDir, ".sync", "semrush");
+  fs.mkdirSync(syncDir, { recursive: true });
+  const archiveSrc = path.join(MODULE_DIR, "..", "semrush-archive");
+  for (const name of [
+    "semrush-api.mjs",
+    "budget-guard.mjs",
+    "blinds-seeds.mjs",
+    "merge-store.mjs",
+    "harvest-waves.mjs",
+    "run-harvest.mjs",
+  ]) {
+    const src = path.join(archiveSrc, name);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(syncDir, name));
+    }
+  }
+  // transform.mjs is needed by run-harvest secret guard; copy from sibling .sync
+  const transformSrc = path.join(MODULE_DIR, "transform.mjs");
+  if (fs.existsSync(transformSrc)) {
+    fs.copyFileSync(transformSrc, path.join(repoDir, ".sync", "transform.mjs"));
+  }
+
+  const harvestMjs = `#!/usr/bin/env node
+/**
+ * In-repo monthly Semrush harvest runner.
+ * Writes into SEO_DATA_OUT (repo root). Commit/push is handled by the workflow.
+ */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { runHarvest } from "./run-harvest.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const outDir = (process.env.SEO_DATA_OUT || path.join(__dirname, "..", "..")).replace(/\\/$/, "");
+
+function parseArgs(argv) {
+  const opts = { budget: 500000, reserve: 200000, waves: ["1", "2", "3", "4"], dryRun: false };
+  for (const arg of argv) {
+    if (arg === "--dry-run") opts.dryRun = true;
+    else if (arg.startsWith("--budget=")) opts.budget = Number(arg.slice(9)) || 500000;
+    else if (arg.startsWith("--reserve=")) opts.reserve = Number(arg.slice(10)) || 200000;
+    else if (arg.startsWith("--waves=")) opts.waves = arg.slice(8).split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  return opts;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+const result = await runHarvest({
+  root: outDir,
+  env: process.env,
+  monthlyCap: opts.budget,
+  reserveFloor: opts.reserve,
+  waves: opts.waves,
+  dryRun: opts.dryRun,
+});
+console.log(JSON.stringify({
+  runId: result.runId,
+  unitsSpent: result.unitsSpent,
+  rowsAdded: result.rowsAdded,
+  stopReason: result.stopReason,
+}, null, 2));
+`;
+  fs.writeFileSync(path.join(syncDir, "harvest.mjs"), harvestMjs, "utf8");
+
+  // Patch run-harvest import of transform to use sibling ../transform.mjs in Actions
+  const runHarvestPath = path.join(syncDir, "run-harvest.mjs");
+  if (fs.existsSync(runHarvestPath)) {
+    let src = fs.readFileSync(runHarvestPath, "utf8");
+    src = src.replace(
+      'from "../seo-data-export/transform.mjs"',
+      'from "../transform.mjs"',
+    );
+    fs.writeFileSync(runHarvestPath, src, "utf8");
+  }
 }
 
 /**
@@ -167,10 +316,16 @@ export function publishFileMap(repoDir, files, opts = {}) {
     nightlyWorkflowYaml(),
     "utf8",
   );
+  fs.writeFileSync(
+    path.join(repoDir, ".github", "workflows", "monthly-semrush-archive.yml"),
+    monthlySemrushWorkflowYaml(),
+    "utf8",
+  );
 
   // Re-check after sync runner + workflow written
   const all = new Map(files);
   all.set(".github/workflows/nightly-seo-sync.yml", nightlyWorkflowYaml());
+  all.set(".github/workflows/monthly-semrush-archive.yml", monthlySemrushWorkflowYaml());
   assertNoSecretsInFiles(collectTextFiles(repoDir));
 
   git(repoDir, ["add", "-A"]);
@@ -186,6 +341,7 @@ export function publishFileMap(repoDir, files, opts = {}) {
   if (opts.skipPush) {
     return { committed: true, pushed: false, changed: porcelain.split(/\r?\n/).length };
   }
+  git(repoDir, ["pull", "--rebase", "origin", "main"], { allowFail: true });
   git(repoDir, ["push", "origin", "HEAD"]);
   return { committed: true, pushed: true, changed: porcelain.split(/\r?\n/).length };
 }

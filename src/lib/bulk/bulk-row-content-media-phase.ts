@@ -312,6 +312,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
       html: markdownContent,
       site: siteForFactCheck,
       siteUrl: resolvedSiteUrl,
+      currentPageUrl: enrichedRow.destination_url?.trim() || undefined,
       wordPressPosts: postsForInternalLinks,
       postsForInternalLinks,
       skipProductFactCheck: !siteForFactCheck,

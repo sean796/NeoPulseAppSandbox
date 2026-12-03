@@ -163,7 +163,13 @@ async function hubDataRequest(base, route, body, token) {
   return data;
 }
 
-const HUB_DATA_KEYS = ["google-ads-tokens", "google-ads-api", "gmb-oauth"];
+const HUB_DATA_KEYS = [
+  "google-ads-tokens",
+  "google-ads-api",
+  "gmb-oauth",
+  "site-openrouter-keys",
+  "team-tasks",
+];
 
 async function syncHubDataFiles(localBase, hubBase, token) {
   if (!token) {

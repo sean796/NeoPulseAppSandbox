@@ -110,7 +110,7 @@ describe("applyProductFactCheckEdits", () => {
       { clientHost: "blindmagic.com" },
     );
     expect(out).toContain(
-      '[Hunter Douglas](https://www.hunterdouglas.com/operating-systems/powerview "fact-source")',
+      '[Hunter Douglas](https://www.hunterdouglas.com/operating-systems/powerview "fact-source|Hunter Douglas PowerView")',
     );
     expect(out).not.toContain("<a ");
     expect(out).not.toContain("PowerView schedules shades from the app.</p>");
@@ -201,7 +201,7 @@ describe("applyProductFactCheckEdits", () => {
     );
     expect(out).not.toContain(sentence);
     expect(out.match(/Bay windows vary by/g)).toHaveLength(2);
-    expect(out).toContain('[manufacturer](https://www.hunterdouglas.com/bay "fact-source")');
+    expect(out).toContain('[manufacturer](https://www.hunterdouglas.com/bay "fact-source|Hunter Douglas")');
   });
 
   it("rejects a quote missing from the article", () => {
@@ -386,7 +386,7 @@ describe("softFinishProductFactCheckEdits", () => {
       "blindmagic.com",
     );
     expect(out).toContain(
-      '[Hunter Douglas](https://www.hunterdouglas.com/powerview "fact-source")',
+      '[Hunter Douglas](https://www.hunterdouglas.com/powerview "fact-source|Hunter Douglas")',
     );
     expect(out).not.toContain("500 hours");
     expect(out).toContain("Footer.");

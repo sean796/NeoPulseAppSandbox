@@ -145,7 +145,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
   });
 
   it("executes createPulseAgent with category model resolution, Master Instructions, Word Blacklist, and Zod validation", async () => {
-    writeGlobalMetaAgentModel("google/gemini-4-argon");
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
 
     const testMetaAgent = createPulseAgent({
       id: "test.meta.agent",
@@ -178,7 +178,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
     expect(out.title).toBe("Custom Window Blinds for Modern Homes");
     expect(callOpenRouterChatCompletionMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "google/gemini-4-argon",
+        model: "google/gemini-2.5-pro",
       }),
     );
     const firstCall = callOpenRouterChatCompletionMock.mock.calls[0]?.[0] as {
@@ -312,6 +312,10 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
       "lib/image-model-defaults.ts",
       "lib/video-generator/video-model-defaults.ts",
       "lib/llm-audit/llm-audit-openrouter.ts",
+      "lib/openrouter-model-id.ts",
+      "lib/openrouter-app-api-helpers.ts",
+      "lib/changelog/changelog-agent.ts",
+      "lib/changelog/changelog-newsletter-agent.ts",
     ]);
 
     const hardcodedModelRegex =

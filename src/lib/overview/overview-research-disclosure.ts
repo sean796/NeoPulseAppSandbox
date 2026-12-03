@@ -11,6 +11,7 @@ import {
 } from "@/lib/overview/overview-blog-faq-append";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
 import { extractFactSourceMarkdownUrls } from "@/lib/content-generation/fact-source-markdown-link";
+import { toStandardTitleCase } from "@/lib/prompt-builders/title-rules";
 
 export const RESEARCH_DISCLOSURE_ANCHOR_ID = "research-and-fact-checking";
 
@@ -80,21 +81,70 @@ function hostFromUrl(url: string): string {
   }
 }
 
-/** Short visible label for disclosure lists. Keeps the full href; drops query strings. */
-export function displayLabelForSourceUrl(url: string, maxLen = 64): string {
+function cleanDisplayHost(hostname: string): string {
+  return hostname.replace(/^www\d*\./i, "").toLowerCase();
+}
+
+function humanizeUrlSlugSegment(rawSegment: string): string {
+  let decoded = rawSegment;
+  try {
+    decoded = decodeURIComponent(rawSegment);
+  } catch {
+    decoded = rawSegment;
+  }
+  const stripped = decoded
+    .replace(/\.(?:pdf|html?|php|aspx?|jsp)$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/(\d)([a-zA-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!stripped || stripped.length < 3) return "";
+  return toStandardTitleCase(stripped);
+}
+
+/** Human-readable document/source label for disclosure lists. Never outputs raw truncated URL paths. */
+export function displayLabelForSourceUrl(url: string, sourceTitle?: string): string {
   const raw = url.trim();
   if (!raw) return raw;
   try {
     const u = new URL(raw);
-    const host = u.hostname.replace(/^www\./i, "");
-    const path = (u.pathname || "/").replace(/\/$/, "") || "";
-    const label = path && path !== "/" ? `${host}${path}` : host;
-    if (label.length <= maxLen) return label;
-    return `${label.slice(0, Math.max(1, maxLen - 1))}…`;
+    const host = cleanDisplayHost(u.hostname);
+    const explicit = (sourceTitle ?? "").replace(/\s+/g, " ").trim();
+    if (explicit) {
+      return explicit.toLowerCase().includes(host) ? explicit : `${explicit} (${host})`;
+    }
+    const segments = (u.pathname || "/")
+      .split("/")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const leaf = segments.length > 0 ? segments[segments.length - 1]! : "";
+    const docTitle = humanizeUrlSlugSegment(leaf);
+    if (docTitle) {
+      return `${docTitle} (${host})`;
+    }
+    return host || raw;
   } catch {
-    if (raw.length <= maxLen) return raw;
-    return `${raw.slice(0, Math.max(1, maxLen - 1))}…`;
+    return (sourceTitle ?? "").trim() || raw;
   }
+}
+
+/** Extract map of normalized URL -> data-source-title from HTML evidence links. */
+export function collectExternalSourceTitlesFromHtml(html: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const re = /<a\b([^>]*)>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html ?? "")) !== null) {
+    const attrs = m[1] ?? "";
+    const hrefMatch = attrs.match(/\bhref\s*=\s*["'](https?:\/\/[^"']+)["']/i);
+    const titleMatch = attrs.match(/\bdata-source-title\s*=\s*["']([^"']+)["']/i);
+    if (!hrefMatch?.[1] || !titleMatch?.[1]) continue;
+    const key = normalizePageUrlKey(hrefMatch[1].trim());
+    const title = titleMatch[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
+    if (key && title && !map.has(key)) {
+      map.set(key, title);
+    }
+  }
+  return map;
 }
 
 /** Collect unique external http(s) hrefs from HTML, excluding the client host. */
@@ -131,6 +181,7 @@ export function buildResearchAndFactCheckingHtml(args: {
   author: string;
   reviewedLabel: string;
   sourceUrls: string[];
+  sourceTitlesByUrl?: Map<string, string>;
 }): string {
   const topic = escapeHtml(args.topic.trim() || "this topic");
   const author = escapeHtml(args.author.trim() || "the author");
@@ -140,7 +191,9 @@ export function buildResearchAndFactCheckingHtml(args: {
     .filter(Boolean)
     .map((u) => {
       const safeHref = escapeHtml(u);
-      const safeLabel = escapeHtml(displayLabelForSourceUrl(u));
+      const key = normalizePageUrlKey(u);
+      const explicitTitle = key ? args.sourceTitlesByUrl?.get(key) : undefined;
+      const safeLabel = escapeHtml(displayLabelForSourceUrl(u, explicitTitle));
       return `<li><a href="${safeHref}" data-fact-source="1" rel="nofollow noopener noreferrer" target="_blank">${safeLabel}</a></li>`;
     });
   const hasSources = sourceItems.length > 0;
@@ -172,6 +225,7 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   author: string;
   reviewedLabel?: string;
   sourceUrls?: string[];
+  sourceTitlesByUrl?: Map<string, string>;
   clientSiteUrl?: string | null;
 }): string {
   const raw = (args.html ?? "").trim();
@@ -191,12 +245,15 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   const sourceUrls =
     args.sourceUrls ??
     collectExternalSourceUrlsFromHtml(withoutOld, args.clientSiteUrl);
+  const sourceTitlesByUrl =
+    args.sourceTitlesByUrl ?? collectExternalSourceTitlesFromHtml(withoutOld);
 
   const disclosure = buildResearchAndFactCheckingHtml({
     topic: args.topic,
     author: args.author,
     reviewedLabel,
     sourceUrls,
+    sourceTitlesByUrl,
   });
 
   const parts = [withoutFaq.trim(), disclosure.trim()];

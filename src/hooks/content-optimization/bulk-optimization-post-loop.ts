@@ -175,7 +175,31 @@ export async function bulkOptimizationRunPostLoop(p: BulkPostLoopParams): Promis
     googleMapsImageWarmup?.warmIndex(i);
 
     if (!prefetchedPendingCache.has(i)) {
-      await bulkOptimizationDoPrefetch(i, p.prefetchArgs);
+      try {
+        await bulkOptimizationDoPrefetch(i, p.prefetchArgs);
+      } catch (prefetchErr) {
+        const msg =
+          prefetchErr instanceof Error
+            ? prefetchErr.message
+            : `Prefetch failed for target ${i + 1}`;
+        logger.error(`[Batch Optimization] ${msg}`, url);
+        if (!muteToasts) notify.error(msg);
+        recordBatchFailure(msg);
+        setBulkOptimizationState((prev) => {
+          const current = prev[batchKey];
+          if (!current) return prev;
+          return {
+            ...prev,
+            [batchKey]: {
+              ...current,
+              urlStatuses: { ...(current.urlStatuses || {}), [url]: "error" },
+              urlSkipReasons: { ...(current.urlSkipReasons || {}), [url]: msg },
+            },
+          };
+        });
+        updateBulkStateForPost(setBulkOptimizationState, batchKey, url, i, i + 1, urls.length, "error");
+        continue;
+      }
     }
 
     if (!prefetchedPendingCache.has(i)) {
@@ -259,7 +283,7 @@ export async function bulkOptimizationRunPostLoop(p: BulkPostLoopParams): Promis
         };
       });
       updateBulkStateForPost(setBulkOptimizationState, batchKey, url, i, currentPost, totalPosts, "error");
-      break;
+      continue;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       logger.error(`[Batch Optimization] Error optimizing post ${currentPost} (${url}):`, error);

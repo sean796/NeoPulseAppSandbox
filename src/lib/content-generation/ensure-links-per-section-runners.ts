@@ -1,6 +1,6 @@
 import { extractInternalLinksFromContent } from "@/lib/wordpress-api/validate-internal-links";
 import { aiWeaveInternalLinkInSectionHtml } from "@/lib/content-generation/ai-weave-section-internal-link";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import type { LinkTargetsPlan } from "@/lib/bulk/bulk-generation-wp-inventory";
 import { normalizeInternalLinkUrl } from "@/lib/content-generation/internal-link-intent-match";
 import {
@@ -225,7 +225,6 @@ export function applyLinkTargetsPlanToHtmlDeterministic(
 
   let currentHtml = htmlContent;
   const headingSections = splitHtmlByHeadingSections(currentHtml);
-  let catalogCursor = 0;
 
   for (let i = 0; i < headingSections.length; i++) {
     let section = headingSections[i]!;
@@ -239,32 +238,8 @@ export function applyLinkTargetsPlanToHtmlDeterministic(
       TARGET_INTERNAL_LINKS_PER_BODY_H2,
     );
 
-    const tryInsert = (pick: { title: string; link: string }) => {
-      section = insertOneInternalLinkIntoHtml(section, pick);
-    };
-
     for (const pick of planned) {
-      tryInsert(pick);
-    }
-
-    while (
-      countInternalLinksInHtml(section, siteHost, validUrls) < MIN_INTERNAL_LINKS_PER_BODY_H2 &&
-      catalogCursor < allowedForLinking.length
-    ) {
-      const post = allowedForLinking[catalogCursor]!;
-      catalogCursor += 1;
-      if (!post.link?.trim()) continue;
-      tryInsert({ title: post.title, link: post.link });
-    }
-
-    while (
-      countInternalLinksInHtml(section, siteHost, validUrls) < TARGET_INTERNAL_LINKS_PER_BODY_H2 &&
-      catalogCursor < allowedForLinking.length
-    ) {
-      const post = allowedForLinking[catalogCursor]!;
-      catalogCursor += 1;
-      if (!post.link?.trim()) continue;
-      tryInsert({ title: post.title, link: post.link });
+      section = insertOneInternalLinkIntoHtml(section, pick);
     }
 
     headingSections[i] = section;
@@ -358,7 +333,7 @@ export async function applyLinkTargetsPlanToHtml(
       const weavePool = postsForIntentWeave(pick, allowedForLinking);
       section = await aiWeaveInternalLinkInSectionHtml(section, weavePool, {
         apiKey,
-        model: model?.trim() || getProductionModel(),
+        model: model?.trim() || getMetaModel(),
         signal,
       });
       usedUrls.add(normPostLink(pick.link));
@@ -373,7 +348,7 @@ export async function applyLinkTargetsPlanToHtml(
         const before = section;
         section = await aiWeaveInternalLinkInSectionHtml(section, remainingPool, {
           apiKey,
-          model: model?.trim() || getProductionModel(),
+          model: model?.trim() || getMetaModel(),
           signal,
         });
         const nextCount = countInternalLinksInHtml(section, siteHost, validUrls);

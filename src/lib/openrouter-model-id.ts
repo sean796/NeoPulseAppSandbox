@@ -11,6 +11,9 @@ const RETIRED_OPENROUTER_MODEL_IDS: Record<string, string> = {
   "liquid/d1.1": "liquid/lfm-2.5-24b-a2b",
   "liquid/lfm-2.5-2.6b": "liquid/lfm-2.5-24b-a2b",
   "liquid/lfm-2.5-2.6b:free": "liquid/lfm-2.5-24b-a2b",
+  // Hard kill switch: Neon/Argon must never reach OpenRouter from this app.
+  "google/gemini-4-neon": "google/gemini-4-hydrogen",
+  "google/gemini-4-argon": "google/gemini-4-hydrogen",
 };
 
 export function coerceOpenRouterModelId(

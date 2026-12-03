@@ -86,13 +86,16 @@ describe("bulkOptimizationRunPostLoop halt on failure", () => {
     expect(bulkOptimizationDoPrefetch).toHaveBeenCalledWith(0, expect.any(Object));
   });
 
-  it("halts after a pipeline error without running the next URL", async () => {
+  it("continues to the next URL after a pipeline error on one post", async () => {
     const urls = ["https://example.com/a/", "https://example.com/b/"];
     const prefetchedPendingCache = new Map<number, ReturnType<typeof makePending>>([
       [0, makePending(urls[0]!)],
       [1, makePending(urls[1]!)],
     ]);
-    const continueFn = vi.fn().mockRejectedValueOnce(new Error("Blueprint failed"));
+    const continueFn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Blueprint failed"))
+      .mockResolvedValueOnce(undefined);
 
     await bulkOptimizationRunPostLoop({
       urls,
@@ -135,7 +138,58 @@ describe("bulkOptimizationRunPostLoop halt on failure", () => {
       },
     });
 
-    expect(continueFn).toHaveBeenCalled();
+    expect(continueFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("continues after a missing-prefetch path instead of breaking the batch", async () => {
+    const urls = ["https://example.com/a/", "https://example.com/b/"];
+    const prefetchedPendingCache = new Map<number, ReturnType<typeof makePending>>([
+      [1, makePending(urls[1]!)],
+    ]);
+    const continueFn = vi.fn().mockResolvedValue(undefined);
+
+    await bulkOptimizationRunPostLoop({
+      urls,
+      skipUrlSet: new Set(),
+      batchKey: "site-1-batch",
+      site,
+      muteToasts: true,
+      isAcfKeywordMode: true,
+      prefetchedPendingCache,
+      prefetchedPostFieldsCache: new Map(),
+      pendingOptimizationData: {},
+      optimizationFileManagers: {},
+      bulkContinueOptimizationRef: { current: continueFn },
+      bulkContextRef: { current: null },
+      setBulkOptimizationState: vi.fn((fn) => fn({ "site-1-batch": { urls } })),
+      setOptimizationProgress: vi.fn((fn) => fn({})),
+      recordGeneratedFilesForUrl: vi.fn(),
+      serpWarmup: {
+        maintainBuffer: vi.fn(),
+        ensureReady: vi.fn(),
+        seedReadyFromAcf: vi.fn(),
+        clearWarmingIndices: vi.fn(),
+        isIndexReady: vi.fn(() => true),
+      },
+      prefetchArgs: {
+        site,
+        urls,
+        batchKey: "site-1-batch",
+        isAcfKeywordMode: true,
+        updateMode: "draft",
+        optimizationOptions: { optimizeContent: true, hasEntity: false },
+        inContentImageRequest: null,
+        wordPressPostsForRun: [],
+        siteServiceContext: null,
+        prefetchedPostFieldsCache: new Map(),
+        prefetchedPostPayloadByUrlIndex: new Map(),
+        prefetchedPendingCache,
+        setBulkOptimizationState: vi.fn(),
+        bulkInventorySnapshot: null,
+      },
+    });
+
+    expect(continueFn).toHaveBeenCalledTimes(1);
   });
 
   it("stores generated files on the URL after a successful continue", async () => {

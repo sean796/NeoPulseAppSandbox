@@ -395,6 +395,11 @@ export type TaskProject = {
   automationVisibility?: ForgeAutomationVisibility;
 };
 
+export type TaskLink = {
+  url: string;
+  label?: string;
+};
+
 export type TeamTask = {
   id: number;
   teamId: number;
@@ -415,8 +420,11 @@ export type TeamTask = {
   dueTime?: string;
   assigneeIds: number[];
   tagIds: string[];
+  links?: TaskLink[];
   projectTitle: string;
   wordpressSiteId?: string;
+  /** Multi-client assignment; primary is wordpressSiteId (first id). */
+  wordpressSiteIds?: string[];
   recurrenceRule?: TaskRecurrenceRule;
   scheduleMode?: TaskScheduleMode;
   triggerConfig?: TaskTriggerConfig;
@@ -461,3 +469,25 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 };
 
 export const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done"];
+
+/** WordPress / Integrations client option for Task Manager forms. */
+export type WordPressSiteOption = { id: string; name: string };
+
+/** Canonical create/update payload for Manager Tasks (batch composer, detail pane, import). */
+export type TaskFormPayload = {
+  keyword: string;
+  title: string;
+  description?: string;
+  links?: TaskLink[];
+  status?: TaskStatus;
+  dueDate?: string;
+  dueTime?: string;
+  recurrenceRule?: TaskRecurrenceRule;
+  scheduleMode?: TaskScheduleMode;
+  triggerConfig?: TaskTriggerConfig;
+  assigneeIds?: number[];
+  wordpressSiteId?: string | null;
+  wordpressSiteIds?: string[];
+  executionKind?: TaskExecutionKind;
+  executionPayload?: TaskExecutionPayload;
+};

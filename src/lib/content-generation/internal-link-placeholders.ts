@@ -263,7 +263,7 @@ async function resolveInternalLinkPlaceholdersCore(
     const url =
       urlBySlot.get(String(slot))?.trim()
       || resolveExactServiceAreaTitle(query, opts.wordPressPosts);
-    if (!url) return anchor;
+    if (!url || isSelfLink(url, opts.currentPageUrl, opts.siteUrl)) return anchor;
 
     const post = postByUrl(catalog, url) ?? ({ link: url } as LinkablePost);
     return formatLink(post, anchor);
@@ -321,6 +321,8 @@ ${INTERNAL_LINK_INTENT_ROUTING_RULE}
 - weave links into <p> prose and <td> table cells within the same H2 section
 - informational [[LINK]] slots may use BLOG POSTS title words in addition to PAGES
 - anchor text must share at least one distinctive word from the destination page title
+- anchor text MUST be a natural grammatical noun phrase in sentence case that reads smoothly BOTH as a link AND as plain prose — NEVER paste a raw post title, question clause, or "what happens at..." / "finding a..." / "how to..." title fragment into prose (write "during an in-home consultation" NOT "during what happens at a consultation"; write "working with a local Hunter Douglas dealer" NOT "working through finding a Hunter Douglas dealer")
+- use ONLY this section's assigned LINK TARGETS PLAN queries (never reuse another section's assigned destination URL)
 - place each token in the middle of a sentence that already has words before and after it
 FORBIDDEN: raw same-site <a href="https://..."> in body sections. Emit [[LINK:plan-query|anchor]] only
 FORBIDDEN: linking bold copy (**markdown**, <strong>, <b>)

@@ -26,8 +26,8 @@ export function mapChangelogEntryForSummary(entry: ChangelogEntry): TaskSummaryC
 }
 
 /**
- * Prefer changelog entries dated inside the weekly range.
- * If none overlap, append the newest entry so the weekly still includes Pulse product news.
+ * Pick the single newest changelog entry inside the weekly range.
+ * If none overlap, append the newest entry overall so the weekly still includes Pulse product news.
  */
 export function selectChangelogEntriesForSummary(
   entries: ChangelogEntry[],
@@ -36,11 +36,17 @@ export function selectChangelogEntriesForSummary(
 ): TaskSummaryChangelogEntry[] {
   const start = toIsoDay(rangeStartIso);
   const end = toIsoDay(rangeEndIso);
-  const sorted = [...entries].sort((a, b) => toIsoDay(b.date).localeCompare(toIsoDay(a.date)));
+  const sorted = [...entries].sort((a, b) => {
+    const byDate = toIsoDay(b.date).localeCompare(toIsoDay(a.date));
+    if (byDate !== 0) return byDate;
+    return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+  });
   const inRange = sorted.filter((entry) => {
     const day = toIsoDay(entry.date);
     return day >= start && day <= end;
   });
-  const picked = inRange.length > 0 ? inRange : sorted.slice(0, 1);
-  return picked.map(mapChangelogEntryForSummary).filter((entry) => entry.title.length > 0);
+  const candidates = (inRange.length > 0 ? inRange : sorted)
+    .map(mapChangelogEntryForSummary)
+    .filter((entry) => entry.title.length > 0);
+  return candidates.slice(0, 1);
 }

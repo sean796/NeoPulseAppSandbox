@@ -5,7 +5,11 @@ import { SemrushBulkEnrichmentResult } from '../wordpress-api/semrush';
 import { IntelligentKeywordResearchMergeResult } from './intelligent-keyword-research-merge';
 import { BulkProcessingOptions, PrefetchedBulkKeywordResearch } from './bulk-auto-generate-types';
 import type { CSVRow } from './bulk-csv-parser';
-import { keepBlogPlayLinkTargets } from './bulk-generation-wp-inventory';
+import {
+  getBulkGenerationWpInventoryIfReady,
+  inventoryRowsToWordPressLinkables,
+  keepBlogPlayLinkTargets,
+} from './bulk-generation-wp-inventory';
 import { populateACFFieldsFromDFS } from '@/lib/bulk/bulk-row-post-fields-meta';
 import { isCompetitorCsvKeyword } from '@/lib/competitor-research/competitor-csv-row';
 import { buildSitesToPostFromPosting } from '@/lib/bulk/bulk-wordpress-link-prefetch';
@@ -152,7 +156,24 @@ export async function generateBlueprintAndContent(
     ...options,
     useEntitySitemapTemplate,
   };
-  const postsForInternalLinks = keepBlogPlayLinkTargets(wordPressPosts ?? []);
+  const normUrlKey = (u: string) => u.trim().toLowerCase().replace(/\/+$/, "");
+  const selfDestKey = enrichedRow.destination_url ? normUrlKey(enrichedRow.destination_url) : "";
+  const inventorySiteId =
+    (connectedSite as { id?: string } | undefined)?.id ??
+    options.wordPressPosting?.site?.id ??
+    sitesToPostForTemplate[0]?.site?.id;
+  const warmInvRows = inventorySiteId ? getBulkGenerationWpInventoryIfReady(inventorySiteId) : null;
+  const mergedLinkRows = [
+    ...(warmInvRows?.length ? inventoryRowsToWordPressLinkables(warmInvRows) : []),
+    ...(wordPressPosts ?? []),
+  ];
+  const seenLinkKeys = new Set<string>();
+  const postsForInternalLinks = keepBlogPlayLinkTargets(mergedLinkRows).filter((item) => {
+    const key = normUrlKey(item.link || "");
+    if (!key || seenLinkKeys.has(key) || (selfDestKey && key === selfDestKey)) return false;
+    seenLinkKeys.add(key);
+    return true;
+  });
 
   try {
     const researchPhase = await runBulkRowResearchEnrichmentPhase({

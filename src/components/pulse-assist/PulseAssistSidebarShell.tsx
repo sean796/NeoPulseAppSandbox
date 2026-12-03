@@ -252,6 +252,12 @@ export function PulseAssistSidebarShell({
               onClearTasks={() => {
                 if (clearingTasks.current) return;
                 clearingTasks.current = true;
+                if (panel === "tasks") {
+                  // Never abort a running Auto SEO / workspace batch from the header trash.
+                  taskManager?.clearCompletedTasks();
+                  clearingTasks.current = false;
+                  return;
+                }
                 taskManager?.clearAllTasks();
                 void clearHistory().finally(() => {
                   clearingTasks.current = false;
@@ -306,8 +312,8 @@ function SidebarIconCluster({
         size="icon"
         icon={Trash2}
         variant="tool"
-        aria-label={panel === "tasks" ? "Clear all" : "Clear chat history"}
-        title={panel === "tasks" ? "Clear all" : "Clear chat history"}
+        aria-label={panel === "tasks" ? "Clear finished tasks" : "Clear chat history"}
+        title={panel === "tasks" ? "Clear finished tasks" : "Clear chat history"}
         onClick={() => {
           if (panel === "tasks") {
             onClearTasks();

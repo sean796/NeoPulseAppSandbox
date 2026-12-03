@@ -197,31 +197,17 @@ export function useIndexFlowWorkspace({
     initPrimaryColorFromStorage();
   }, []);
 
+  // Temperature / maxTokens / topP may still live in localStorage for Index UI.
+  // Agent models live only in the in-memory Manager cache (setters write there).
   useEffect(() => {
     try {
-      writeGlobalResearchAgentModel(agentResearchModel);
-      writeGlobalBlogAgentModel(selectedModel);
-      writeGlobalImageAgentModel(agentImageModel);
-      writeGlobalMetaAgentModel(agentMetaModel);
-      writeGlobalReportAgentModel(agentReportModel);
-      writeGlobalAdsAgentModel(agentAdsModel);
       localStorage.setItem(NEO_PULSE_LLM_TEMPERATURE_KEY, String(temperature));
       localStorage.setItem(NEO_PULSE_LLM_MAX_TOKENS_KEY, String(maxTokens));
       localStorage.setItem(NEO_PULSE_LLM_TOP_P_KEY, String(topP));
     } catch {
       /* ignore */
     }
-  }, [
-    agentResearchModel,
-    selectedModel,
-    agentImageModel,
-    agentMetaModel,
-    agentReportModel,
-    agentAdsModel,
-    temperature,
-    maxTokens,
-    topP,
-  ]);
+  }, [temperature, maxTokens, topP]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

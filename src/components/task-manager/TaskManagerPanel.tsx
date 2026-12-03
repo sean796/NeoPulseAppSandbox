@@ -27,9 +27,9 @@ import {
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import "@/components/agent-runs/agent-runs-theme.css";
 
-/** Chevron, lead, status, mark complete, dismiss X. Fixed slots = zero CLS. */
+/** Chevron, lead, status, restart slot, mark complete, dismiss X. Fixed slots = zero CLS. */
 const TASK_CARD_ROW_CLASS =
-  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_1.75rem_1.75rem]";
+  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_minmax(9.5rem,auto)_1.75rem_1.75rem]";
 
 /** Exact same fixed slot as Agents bucket select: zero CLS Tasks ↔ Agents. */
 const KIND_SELECT_SLOT = taskKindSelectSlotProps();
@@ -73,7 +73,7 @@ function taskStatusLines(task: WorkspaceTask): string[] {
 }
 
 export function TaskManagerPanel() {
-  const { tasks, dismissTask, openTask } = useTaskManager();
+  const { tasks, dismissTask, openTask, restartAutoSeo } = useTaskManager();
   const { sites } = useWordPressSites();
   const { activeTeam, refreshTasksWorkspace } = useTeam();
   const { user } = useAuth();
@@ -279,6 +279,25 @@ export function TaskManagerPanel() {
                         <span className="agent-runs-card__status-end">
                           <span className={statusClass(task.status)}>{STATUS_LABELS[task.status]}</span>
                         </span>
+                        <div className="flex min-h-8 min-w-[9.5rem] items-center justify-end">
+                          {task.kind === "auto_seo" &&
+                          (task.status === "error" || task.status === "cancelled") ? (
+                            <Button
+                              type="button"
+                              variant="run"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                restartAutoSeo(task.id);
+                              }}
+                            >
+                              Restart Auto SEO
+                            </Button>
+                          ) : (
+                            <span className="invisible min-w-[9.5rem] text-base" aria-hidden>
+                              Restart Auto SEO
+                            </span>
+                          )}
+                        </div>
                         <Button
                           size="icon"
                           icon={Check}
@@ -332,6 +351,9 @@ export function TaskManagerPanel() {
                             task={task}
                             siteLabel={siteLabel}
                             onOpenStudio={() => openTask(task.id)}
+                            onRestartAutoSeo={
+                              task.kind === "auto_seo" ? () => restartAutoSeo(task.id) : undefined
+                            }
                             onMarkComplete={() => void handleMarkComplete(task.id)}
                             isMarkingComplete={completingId === task.id}
                             markCompleteError={completeErrorById[task.id]}

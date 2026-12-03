@@ -291,11 +291,69 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Templates {
 	 * @param array<string,mixed>|null $project
 	 */
 	private static function task_wordpress_site_id( array $payload, ?array $project ): string {
-		$from_task = trim( (string) ( $payload['wordpressSiteId'] ?? '' ) );
-		if ( $from_task !== '' ) {
-			return $from_task;
+		$ids = self::task_wordpress_site_ids( $payload, $project );
+		return $ids[0] ?? '';
+	}
+
+	/**
+	 * Normalize multi-client ids from payload (wordpressSiteIds + legacy wordpressSiteId) or project.
+	 *
+	 * @param array<string,mixed>      $payload
+	 * @param array<string,mixed>|null $project
+	 * @return array<int,string>
+	 */
+	private static function task_wordpress_site_ids( array $payload, ?array $project ): array {
+		$ids = array();
+		$has_explicit_ids = array_key_exists( 'wordpressSiteIds', $payload ) && is_array( $payload['wordpressSiteIds'] );
+		if ( $has_explicit_ids ) {
+			foreach ( $payload['wordpressSiteIds'] as $raw ) {
+				$id = sanitize_text_field( (string) $raw );
+				if ( $id !== '' ) {
+					$ids[] = $id;
+				}
+			}
+			return array_values( array_unique( $ids ) );
 		}
-		return self::project_wordpress_site_id( $project );
+		$single = trim( (string) ( $payload['wordpressSiteId'] ?? '' ) );
+		if ( $single !== '' ) {
+			return array( $single );
+		}
+		$from_project = self::project_wordpress_site_id( $project );
+		return $from_project !== '' ? array( $from_project ) : array();
+	}
+
+	/**
+	 * Persist wordpressSiteIds (+ primary wordpressSiteId) from request body into payload.
+	 *
+	 * @param array<string,mixed> $payload
+	 * @param array<string,mixed> $body
+	 * @return array<string,mixed>
+	 */
+	private static function apply_wordpress_site_ids_to_payload( array $payload, array $body ): array {
+		$has_ids    = array_key_exists( 'wordpressSiteIds', $body );
+		$has_single = array_key_exists( 'wordpressSiteId', $body );
+		if ( ! $has_ids && ! $has_single ) {
+			return $payload;
+		}
+		$ids = array();
+		if ( $has_ids && is_array( $body['wordpressSiteIds'] ) ) {
+			foreach ( $body['wordpressSiteIds'] as $raw ) {
+				$id = sanitize_text_field( (string) $raw );
+				if ( $id !== '' ) {
+					$ids[] = $id;
+				}
+			}
+		}
+		if ( $has_single ) {
+			$single = sanitize_text_field( (string) $body['wordpressSiteId'] );
+			if ( $single !== '' && ! in_array( $single, $ids, true ) ) {
+				array_unshift( $ids, $single );
+			}
+		}
+		$ids = array_values( array_unique( $ids ) );
+		$payload['wordpressSiteIds'] = $ids;
+		$payload['wordpressSiteId']  = $ids[0] ?? '';
+		return $payload;
 	}
 
 	public static function apply_client_to_task_title( string $title, string $client_name ): string {

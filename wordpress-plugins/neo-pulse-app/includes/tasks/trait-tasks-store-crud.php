@@ -90,6 +90,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			'status'       => $status,
 			'assigneeIds'  => $assignee_ids,
 			'tagIds'       => $tag_ids,
+			'links'        => self::sanitize_links( $body['links'] ?? array() ),
 			'description'  => isset( $body['description'] ) ? sanitize_textarea_field( (string) $body['description'] ) : '',
 			'dueDate'        => isset( $body['dueDate'] ) ? sanitize_text_field( (string) $body['dueDate'] ) : '',
 			'dueTime'        => self::sanitize_due_time( $body['dueTime'] ?? '' ),
@@ -110,9 +111,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		if ( isset( $body['triggerConfig'] ) && is_array( $body['triggerConfig'] ) ) {
 			$payload['triggerConfig'] = self::sanitize_trigger_config( $body['triggerConfig'] );
 		}
-		if ( array_key_exists( 'wordpressSiteId', $body ) ) {
-			$payload['wordpressSiteId'] = sanitize_text_field( (string) $body['wordpressSiteId'] );
-		}
+		$payload = self::apply_wordpress_site_ids_to_payload( $payload, $body );
 
 		$project = self::get_project( $team_id, $project_id );
 		$payload = self::merge_automation_pulse_assignee_into_payload( $team_id, $payload, $project );
@@ -179,10 +178,18 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			$payload['keyword'] = sanitize_text_field( (string) $body['keyword'] );
 		}
 		if ( isset( $body['title'] ) ) {
-			$payload['title'] = sanitize_text_field( (string) $body['title'] );
+			$incoming_title = sanitize_text_field( (string) $body['title'] );
+			$existing_title = trim( (string) ( $payload['title'] ?? '' ) );
+			// Do not wipe an existing title with an empty string from a stale client flush.
+			if ( $incoming_title !== '' || $existing_title === '' ) {
+				$payload['title'] = $incoming_title;
+			}
 		}
 		if ( isset( $body['description'] ) ) {
 			$payload['description'] = sanitize_textarea_field( (string) $body['description'] );
+		}
+		if ( array_key_exists( 'links', $body ) ) {
+			$payload['links'] = self::sanitize_links( $body['links'] );
 		}
 		if ( isset( $body['dueDate'] ) ) {
 			$payload['dueDate'] = sanitize_text_field( (string) $body['dueDate'] );
@@ -223,9 +230,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			}
 			$payload['tagIds'] = $tag_ids;
 		}
-		if ( array_key_exists( 'wordpressSiteId', $body ) ) {
-			$payload['wordpressSiteId'] = sanitize_text_field( (string) $body['wordpressSiteId'] );
-		}
+		$payload = self::apply_wordpress_site_ids_to_payload( $payload, $body );
 		if ( isset( $body['sectionId'] ) ) {
 			$section_id = (int) $body['sectionId'];
 		} else {
@@ -236,15 +241,26 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		} else {
 			$sort_order = (int) ( $row['sort_order'] ?? 0 );
 		}
+		$previous_status = $status;
 		if ( isset( $body['status'] ) ) {
 			$new_status = sanitize_text_field( (string) $body['status'] );
 			if ( in_array( $new_status, self::STATUSES, true ) ) {
-				$status           = $new_status;
+				$status            = $new_status;
 				$payload['status'] = $new_status;
 			}
 		}
 
-		$completed = $status === 'done' ? gmdate( 'Y-m-d H:i:s' ) : null;
+		// Preserve existing completed_at when editing an already-done task.
+		$existing_completed = isset( $row['completed_at'] ) && $row['completed_at'] !== null && $row['completed_at'] !== ''
+			? (string) $row['completed_at']
+			: null;
+		if ( $status === 'done' ) {
+			$completed = ( $previous_status === 'done' && $existing_completed )
+				? $existing_completed
+				: gmdate( 'Y-m-d H:i:s' );
+		} else {
+			$completed = null;
+		}
 
 		$project = self::get_project( $team_id, (int) ( $row['project_id'] ?? 0 ) );
 		$payload = self::merge_automation_pulse_assignee_into_payload( $team_id, $payload, $project );
@@ -446,9 +462,11 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			'dueTime'      => self::sanitize_due_time( $payload['dueTime'] ?? '' ),
 			'assigneeIds'  => is_array( $payload['assigneeIds'] ?? null ) ? array_map( 'intval', $payload['assigneeIds'] ) : array(),
 			'tagIds'          => is_array( $payload['tagIds'] ?? null ) ? array_map( 'strval', $payload['tagIds'] ) : array(),
-			'projectTitle'    => is_array( $project ) ? (string) ( $project['title'] ?? '' ) : '',
-			'wordpressSiteId' => self::task_wordpress_site_id( $payload, $project ),
-			'recurrenceRule'  => self::sanitize_recurrence_rule( $payload['recurrenceRule'] ?? 'none' ),
+			'links'           => self::sanitize_links( $payload['links'] ?? array() ),
+			'projectTitle'     => is_array( $project ) ? (string) ( $project['title'] ?? '' ) : '',
+			'wordpressSiteId'  => self::task_wordpress_site_id( $payload, $project ),
+			'wordpressSiteIds' => self::task_wordpress_site_ids( $payload, $project ),
+			'recurrenceRule'   => self::sanitize_recurrence_rule( $payload['recurrenceRule'] ?? 'none' ),
 			'scheduleMode'    => self::sanitize_schedule_mode( $payload['scheduleMode'] ?? 'calendar' ),
 			'triggerConfig'   => is_array( $payload['triggerConfig'] ?? null )
 				? self::sanitize_trigger_config( $payload['triggerConfig'] )

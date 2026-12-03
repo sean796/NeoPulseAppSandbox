@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
 import {
   makeListItem,
+  type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
   type TaskSummaryHighlightTone,
   type TaskSummarySourcePacket,
@@ -20,6 +21,7 @@ export const TaskSummaryEmailModelSchema = z.object({
   /** Short thematic title only. Per-site outcomes belong in executiveSummary bullets. */
   executiveHeadline: z.string().min(1).max(90),
   executiveSummary: z.array(z.string().min(1)).min(1),
+  executiveGoogleNews: z.string().max(200),
   rollupLine: z.string(),
   lookingAtNext: z.array(z.string().min(1).max(140)).max(3),
   waitingOnYou: z.array(z.string()),
@@ -36,7 +38,7 @@ export const TaskSummaryEmailModelSchema = z.object({
       doneThisWeek: z.array(z.string()),
     }),
   ),
-  acrossAllAccounts: z.array(z.string()),
+  seoUpdates: z.array(z.string().min(1).max(180)).max(3),
   footerText: z.string(),
 });
 
@@ -61,11 +63,12 @@ export const TASK_SUMMARY_EMAIL_JSON_SCHEMA = {
     "reportHeading",
     "executiveHeadline",
     "executiveSummary",
+    "executiveGoogleNews",
     "rollupLine",
     "lookingAtNext",
     "waitingOnYou",
     "siteCards",
-    "acrossAllAccounts",
+    "seoUpdates",
     "footerText",
   ],
   properties: {
@@ -77,6 +80,7 @@ export const TASK_SUMMARY_EMAIL_JSON_SCHEMA = {
       minItems: 1,
       items: { type: "string", minLength: 1 },
     },
+    executiveGoogleNews: { type: "string", maxLength: 200 },
     rollupLine: { type: "string" },
     lookingAtNext: {
       type: "array",
@@ -113,7 +117,11 @@ export const TASK_SUMMARY_EMAIL_JSON_SCHEMA = {
         },
       },
     },
-    acrossAllAccounts: { type: "array", items: { type: "string" } },
+    seoUpdates: {
+      type: "array",
+      maxItems: 3,
+      items: { type: "string", minLength: 1, maxLength: 180 },
+    },
     footerText: { type: "string" },
   },
 } as const;
@@ -139,6 +147,7 @@ const TaskSummaryEmailAgentInputSchema = z.object({
   packetJson: z.string().min(2),
   dateRangeLabel: z.string().min(1),
   seoUpdateNewsletterJson: z.string().optional(),
+  changelogJson: z.string().optional(),
 });
 
 function mapStrings(items: string[], prefix: string) {
@@ -173,15 +182,12 @@ export function applyAgentDraftToBaseline(
     reportHeading: "Neo Digital Weekly",
     executiveHeadline: model.executiveHeadline.trim(),
     executiveSummary: mapStrings(model.executiveSummary, "ai-exec"),
-    rollupLine: model.rollupLine
-      .trim()
-      .replace(/\s*[·|]\s*0\s+in\s+hand\b/i, "")
-      .replace(/\b0\s+in\s+hand\b/i, "")
-      .trim(),
+    executiveGoogleNews: model.executiveGoogleNews.trim(),
+    rollupLine: "",
     lookingAtNext: mapStrings(model.lookingAtNext, "ai-next"),
     waitingOnYou: mapStrings(model.waitingOnYou, "ai-wait"),
     siteCards,
-    acrossAllAccounts: mapStrings(model.acrossAllAccounts, "ai-across"),
+    seoUpdates: mapStrings(model.seoUpdates, "ai-seo"),
     footerText: model.footerText.trim() || baseline.footerText,
   };
 }
@@ -191,6 +197,7 @@ function packetForPrompt(packet: TaskSummarySourcePacket) {
     dateRangeLabel: packet.dateRangeLabel,
     rangeStartIso: packet.rangeStartIso,
     rangeEndIso: packet.rangeEndIso,
+    uniqueCompletedCount: packet.completedInPeriod.length,
     bySite: packet.bySite.map((site) => ({
       siteId: site.siteId,
       siteName: site.siteName,
@@ -201,6 +208,8 @@ function packetForPrompt(packet: TaskSummarySourcePacket) {
         dueDate: task.dueDate,
         description: task.description,
         stepSummary: task.stepSummary ?? "",
+        siteIds: task.siteIds ?? (task.siteId ? [task.siteId] : []),
+        siteNames: task.siteNames ?? (task.siteName ? [task.siteName] : []),
       })),
       activeInHand: site.activeInHand.map((task) => ({
         title: task.title,
@@ -208,6 +217,8 @@ function packetForPrompt(packet: TaskSummarySourcePacket) {
         dueDate: task.dueDate,
         description: task.description,
         stepSummary: task.stepSummary ?? "",
+        siteIds: task.siteIds ?? (task.siteId ? [task.siteId] : []),
+        siteNames: task.siteNames ?? (task.siteName ? [task.siteName] : []),
       })),
     })),
     crossAccount: {
@@ -215,12 +226,18 @@ function packetForPrompt(packet: TaskSummarySourcePacket) {
         title: task.title,
         status: task.status,
         completedAt: task.completedAt,
+        dueDate: task.dueDate,
         description: task.description,
+        siteIds: task.siteIds ?? [],
+        siteNames: task.siteNames ?? [],
       })),
       activeInHand: packet.crossAccount.activeInHand.map((task) => ({
         title: task.title,
         status: task.status,
+        dueDate: task.dueDate,
         description: task.description,
+        siteIds: task.siteIds ?? [],
+        siteNames: task.siteNames ?? [],
       })),
     },
   };
@@ -229,7 +246,7 @@ function packetForPrompt(packet: TaskSummarySourcePacket) {
 export const taskSummaryEmailAgent = createPulseAgent({
   id: "reporting.tasks.weekly-summary-email",
   label: "Weekly Task Summary Email Writer",
-  category: "report",
+  category: "blog",
   domain: "reporting",
   reason:
     "Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft.",
@@ -239,28 +256,28 @@ export const taskSummaryEmailAgent = createPulseAgent({
   outputSchema: TaskSummaryEmailModelSchema,
   buildSystemPrompt: () =>
     [
-      "ROLE: You are a senior AISEO strategist writing Neo Digital Weekly for partners. Voice: crisp, outcome-first, search-intent aware. Not a ticket dump, not a marketing brochure.",
-      "Return one JSON object only with keys: subject, reportHeading, executiveHeadline, executiveSummary, rollupLine, lookingAtNext, waitingOnYou, siteCards, acrossAllAccounts, footerText.",
+      "ROLE: You are a Senior AISEO strategist reporting weekly completed work to agency leadership and partners. Voice: crisp, executive, outcome-first, search-impact aware. Not a ticket dump and never a raw bulletin paste.",
+      "Return one JSON object only with keys: subject, reportHeading, executiveHeadline, executiveSummary, executiveGoogleNews, rollupLine, lookingAtNext, waitingOnYou, siteCards, seoUpdates, footerText.",
       "TITLE CONTRACT (mandatory): reportHeading MUST be exactly \"Neo Digital Weekly\". Never add dates, ranges, Update, or client names to reportHeading. subject stays short (max 6 words), no date ranges.",
-      "ARRAY CONTRACT (mandatory): executiveSummary, lookingAtNext, waitingOnYou, acrossAllAccounts, and every siteCards[].metricLines, siteCards[].inHand, and siteCards[].doneThisWeek MUST be JSON arrays of strings. Use [] when empty (executiveSummary must have at least one bullet when there is completed work). Never return a single string for those keys. siteCards MUST be a JSON array of objects.",
+      "ARRAY CONTRACT (mandatory): executiveSummary, lookingAtNext, waitingOnYou, seoUpdates, and every siteCards[].metricLines, siteCards[].inHand, and siteCards[].doneThisWeek MUST be JSON arrays of strings. Use [] when empty (executiveSummary must have at least one bullet when there is completed work). Never return a single string for those keys. siteCards MUST be a JSON array of objects.",
       "siteCards items use: siteId, siteName, tone, statusLabel, subtitle, metricLines, callout, inHand, doneThisWeek.",
       "tone must be one of: improving, declining, mixed, unclear (green/red/amber/gray).",
       "DONE-ONLY CONTRACT (mandatory): Talk only about work completed this week. Do not mention empty boards, idle accounts, missing clients, or that nothing is waiting. If waitingOnYou or inHand have nothing real, return [] and stay silent about emptiness.",
-      "COVER EVERY COMPLETED SITE (mandatory): executiveSummary must cover every site with completedInPeriod work. Do not drop a client.",
-      "OVERVIEW EVERY COMPLETED TASK (mandatory): Count completedInPeriod across the packet. executiveSummary MUST include one short overview bullet for EACH completed task (same count). Use title + description + stepSummary to say what it delivered. Do not collapse four Neo Pulse tasks into one vague reporting line. Do not skip Email Generator, Report Hub + API, Github AISEO Data Storage, OpenRouter spend keys, or any other completed Neo Pulse task.",
-      "TASK LIST OWNERSHIP (mandatory): Return siteCards as []. The app attaches Done this week / In hand task lists from the selected packet. Do not invent, omit, or rewrite those task titles in siteCards.",
-      "LAYER SPLIT (mandatory): executiveSummary = one overview sentence (or two short ones) per completed task. siteCards (app-owned) = the exact task titles. Narrative overview + title list together. Never leave Neo Pulse as titles-only with no executive overview.",
-      "SENIOR AISEO FRAMING (mandatory): Prefer outcomes over process. Say what changed for search, reporting, and operators (rewrites for answer quality, white-label report hub, weekly summary email, AISEO data storage, spend tracking keys, title/meta clarity, entity/SAP coverage). Avoid ticket shorthand unless the tool is the actual deliverable.",
-      "Synthesize title + description + stepSummary into plain prose for executiveSummary and lookingAtNext. Expand shorthand like BM to Blind Magic. Never paste raw titles like 'Auto SEO (59)' or 'Optimized Blog Posts For BM' into those narrative fields.",
+      "NO PADDING, COMBINE SIMILAR WORK (mandatory): Match task bullets in executiveSummary to distinct workstreams (never more task bullets than tasks in the packet: 1 task = 1 task bullet, never split one task into multiple repetitive bullets). When a Neo Digital Changelog JSON block is provided, also include exactly 1 brief plain-English bullet in executiveSummary summarizing what shipped in the changelog. Keep Google Search news OUT of executiveSummary bullets and put it ONLY in executiveGoogleNews (and seoUpdates) so external Google News is clearly separated from Neo Pulse and client work. Total executiveSummary bullets: 1 to 5 max. Cover every client and workstream that shipped, without listing every ticket one-by-one. Use siteNames on each task when synthesizing multi-client work.",
+      "COVER EVERY COMPLETED CLIENT/WORKSTREAM (mandatory): Every site with completedInPeriod work must appear in at least one executiveSummary bullet (combined is fine). Do not drop a client.",
+      "TASK LIST OWNERSHIP (mandatory): Return siteCards as []. The app attaches Done this week / In progress task lists from the selected packet. Do not invent, omit, or rewrite those task titles in siteCards.",
+      "SENIOR SEO FRAMING (mandatory): Prefer outcomes over process. Say what changed for search, reporting, and operators (rewrites for answer quality, white-label report hub, weekly summary email, AISEO data storage, spend tracking keys, title/meta clarity, entity/SAP coverage). Avoid ticket shorthand unless the tool is the actual deliverable.",
+      "Synthesize title + description + stepSummary + siteNames into plain prose. Expand shorthand like BM to Blind Magic. Never paste raw titles like 'Auto SEO (59)' into narrative fields.",
       "FIELD VOICE:",
-      "- executiveHeadline: MAX 12 words and MAX 90 characters. One short thematic title for the week. Do NOT list every client. Good: \"Reporting hub and client content shipped.\" Bad: a long sentence that chains every client with commas.",
-      "- executiveSummary: JSON array of bullet strings only. NEVER one long paragraph. Length must match completed task count (one overview bullet per completed task). Start each bullet with the site name. Overview what that task delivered in plain language. Example for this week: [\"Blind Magic reworked blog posts for stronger answer coverage and clearer reader intent.\", \"Neo Pulse set OpenRouter keys so model spend can be tracked per client.\", \"Neo Pulse built the weekly Summary email path so completed tasks roll into a partner update.\", \"Neo Pulse shipped the white-label report hub and API for partner-facing AISEO reporting.\", \"Neo Pulse added Github AISEO data storage so reporting inputs stay versioned and reusable.\"]. Bad: only Blind Magic, or one Neo Pulse catch-all that hides the other tasks.",
-      "- rollupLine: Completed-only tally such as '5 completed'. Never write '0 in hand'.",
-      "- lookingAtNext: 1 to 3 short bullets (max 140 chars each). ONE clear next step per bullet. Cover both client SEO follow-ups AND Neo Pulse reporting follow-ups when both shipped (example: settle Blind Magic blogs; start using the report hub / Summary email for partner handoff). Complete the sentence. FORBIDDEN in every field, especially lookingAtNext: Generative AI impressions, AI impressions, Google logging errors, and the November 9 to 11 date window. Do not quote or paraphrase those bulletin lines. Only cite a newsletter update when it is a ranking settle window that matches rewritten blogs. If no newsletter JSON, still write next steps from the finished work. Good: \"Give Blind Magic's reworked blogs a week past the November core update before judging rankings.\" / \"Use the new report hub and Summary email for the next partner reporting handoff.\" Bad: \"Flag Nov 9 to 11 Generative AI impressions as incomplete.\"",
+      "- executiveHeadline: MAX 12 words and MAX 90 characters. One short thematic title for the week. Do NOT list every client. Good: \"Reporting hub and client content shipped.\"",
+      "- executiveSummary: JSON array of 1 to 5 crisp highlight bullets covering ONLY client work, Neo Pulse work, and (when provided) 1 concise Neo Digital Changelog bullet. NEVER put Google SEO news inside executiveSummary; that belongs in executiveGoogleNews so it stays clearly separate from Pulse work. NEVER pad or repeat one task across multiple bullets (1 task = 1 task bullet). NEVER one long paragraph.",
+      "- executiveGoogleNews: One concise plain-English sentence (max 200 chars) summarizing the headline external Google Search news for leadership (rendered under its own 'Google News' sub-heading below our work). Do NOT prefix with 'Google News:' or 'Google SEO:'. Never mention Search Console, GSC, Generative AI impressions, logging errors, or November 9 to 11. Return \"\" when no Google SEO Updates JSON is provided.",
+      "- rollupLine: always \"\".",
+      "- lookingAtNext: 1 to 3 short bullets (max 140 chars each). ONE clear next step per bullet. When an active/in-progress task has a dueDate, include its due date (e.g. 'due Dec 8'). Say \"monitor performance\" (never say \"Search Console\", \"Google Search Console\", or \"GSC\"). Cover client SEO follow-ups and Neo Pulse reporting follow-ups when both shipped. FORBIDDEN: Search Console, GSC, Generative AI impressions, AI impressions, Google logging errors, and the November 9 to 11 date window.",
       "- waitingOnYou: [] unless a task explicitly needs the recipient. Format 'Client Name: clear action.' Never invent blockers.",
       "- siteCards: always []. The app fills Done this week from the selected tasks.",
-      "- acrossAllAccounts: [] unless the same completed work truly spans multiple sites.",
-      "GROUNDING: Only facts in completed task records and, when provided, the Google SEO Updates newsletter JSON. Do not invent spend, leads, rankings, or traffic.",
+      "- seoUpdates: JSON array of 1 to 3 ultra-concise, leadership-ready bullets (max 180 chars each) distilling the Google SEO Updates newsletter JSON into plain business/SEO takeaways. Format 'Topic: short executive takeaway.' Deduplicate overlapping items (for example, combine core update start + announcement into ONE bullet). Drop timestamps, raw bulletin copy, internal post-writing rules, Search Console / GSC, Generative AI impressions, logging errors, and November 9 to 11. Return [] when no Google SEO Updates JSON is provided.",
+      "GROUNDING: Only facts in completed task records and, when provided, the Neo Digital Changelog JSON and Google SEO Updates newsletter JSON. Do not invent spend, leads, rankings, or traffic.",
       "Preserve site display names exactly (Blind Spot, Custom Shades of London, Blind Magic, Neo Pulse). Never rename brands from domains.",
       "No markdown (no ** or #). No em dashes. Short sentences. Skimmable.",
     ].join(" "),
@@ -269,33 +286,47 @@ export const taskSummaryEmailAgent = createPulseAgent({
       `Date range: ${input.dateRangeLabel}`,
       "Task packet JSON:",
       input.packetJson,
+      input.changelogJson?.trim()
+        ? [
+            "Neo Digital Changelog JSON (include 1 brief bullet in executiveSummary summarizing this update):",
+            input.changelogJson.trim(),
+          ].join("\n")
+        : "Neo Digital Changelog JSON: none for this run.",
       input.seoUpdateNewsletterJson?.trim()
         ? [
-            "Google SEO Updates newsletter JSON (optional grounding for lookingAtNext only):",
+            "Google SEO Updates newsletter JSON (external Google Search news, NOT a Neo Pulse release; put a 1-sentence leadership takeaway in executiveGoogleNews, distill 1 to 3 crisp bullets in seoUpdates, and optionally ground lookingAtNext):",
             input.seoUpdateNewsletterJson.trim(),
-            "lookingAtNext: pick at most one related update per bullet, only when it truly fits the finished work. One idea per bullet. Never mention Generative AI impressions, AI impressions, logging errors, or November 9 to 11. Do not paste the newsletter.",
+            "For executiveGoogleNews, seoUpdates, and lookingAtNext: write as a Senior AISEO strategist briefing your lead. Keep Google Search news OUT of executiveSummary bullets so it stays clearly separate from Neo Pulse work. Deduplicate repeated stories (never repeat the core update twice). Drop exact timestamps, internal writer rules, Search Console, GSC, Generative AI impressions, AI impressions, logging errors, and November 9 to 11. Never paste raw bulletin bullets.",
           ].join("\n")
-        : "Google SEO Updates newsletter JSON: none for this run. lookingAtNext should be [] unless there is real open task work.",
-      "Write the Neo Digital Weekly JSON now as a senior AISEO.",
-      "Must-follow: executiveHeadline max 12 words / 90 chars, thematic only. executiveSummary MUST have one overview bullet per completedInPeriod task (including every Neo Pulse task), never a paragraph and never a single Neo Pulse catch-all. siteCards must be []. lookingAtNext is max 3 short bullets (max 140 chars, one idea each) and must not ignore Neo Pulse reporting follow-ups when those tasks shipped. waitingOnYou and acrossAllAccounts are [] when empty.",
+        : "Google SEO Updates newsletter JSON: none for this run. Return executiveGoogleNews as \"\", seoUpdates as [], and lookingAtNext as [] unless there is real open task work.",
+      "Write the Neo Digital Weekly JSON now as a Senior AISEO strategist.",
+      "Must-follow: executiveHeadline max 12 words / 90 chars, thematic only. executiveSummary has 1 to 5 crisp bullets for client/Pulse work + 1 Neo Digital Changelog bullet when provided (never pad 1 task into multiple bullets, never put Google Search news in executiveSummary). Put the 1-sentence external Google Search news takeaway in executiveGoogleNews (max 200 chars, no 'Google News:' prefix). seoUpdates has 1 to 3 concise leadership bullets (max 180 chars each, deduplicated, zero raw paste). Cover every completed client/workstream. siteCards must be []. lookingAtNext is 0 to 3 short bullets. waitingOnYou is [] when empty. rollupLine must be \"\".",
     ].join("\n"),
 });
 
+function changelogForPrompt(entry?: TaskSummaryChangelogEntry | null): string | undefined {
+  if (!entry || !entry.title.trim()) return undefined;
+  return JSON.stringify({
+    date: entry.date,
+    title: entry.title.trim(),
+    summary: entry.summary.trim(),
+    highlights: entry.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 5),
+  });
+}
+
 export async function generateTaskSummaryEmailDraft(args: {
   packet: TaskSummarySourcePacket;
-  apiKey: string;
+  /** Optional. Server resolves OpenRouter when omitted or empty. */
+  apiKey?: string;
   delivery?: TaskSummaryEmailDraft["delivery"];
   seoUpdateNewsletterJson?: string;
+  changelogEntry?: TaskSummaryChangelogEntry | null;
   signal?: AbortSignal;
 }): Promise<TaskSummaryEmailDraft> {
   const baseline = buildBaselineTaskSummaryDraft({
     packet: args.packet,
     delivery: args.delivery,
   });
-  const key = args.apiKey.trim();
-  if (!key) {
-    throw new Error("OpenRouter API key required to auto-generate the summary.");
-  }
 
   try {
     const model = await taskSummaryEmailAgent.run(
@@ -303,9 +334,10 @@ export async function generateTaskSummaryEmailDraft(args: {
         packetJson: JSON.stringify(packetForPrompt(args.packet)),
         dateRangeLabel: args.packet.dateRangeLabel,
         seoUpdateNewsletterJson: args.seoUpdateNewsletterJson?.trim() || undefined,
+        changelogJson: changelogForPrompt(args.changelogEntry),
       },
       {
-        apiKey: key,
+        apiKey: args.apiKey?.trim() || undefined,
         temperature: 0.45,
         signal: args.signal,
       },

@@ -14,6 +14,7 @@ export async function callOpenRouterChatCompletion(args: {
   responseFormat?: OpenRouterAppResponseFormat;
   reasoning?: OpenRouterAppReasoning;
   siteId?: string | null;
+  agentCategory?: string | null;
 }): Promise<{
   raw: unknown;
   content: string;
@@ -32,5 +33,6 @@ export async function callOpenRouterChatCompletion(args: {
     responseFormat: args.responseFormat,
     reasoning: args.reasoning ?? { effort: "low" },
     siteId: args.siteId,
+    agentCategory: args.agentCategory,
   });
 }

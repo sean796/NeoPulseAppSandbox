@@ -155,6 +155,14 @@ export function seedOverviewSessionCachesFromWarm(site: WordPressSite): void {
         blogH2List: prev.blogH2List?.length ? prev.blogH2List : row.blogH2List,
         faq: prev.faq?.trim() ? prev.faq : row.faq,
         seoResearch: prev.seoResearch?.trim() ? prev.seoResearch : row.seoResearch,
+        wpModifiedGmt:
+          row.wpModifiedGmt !== undefined ? row.wpModifiedGmt : prev.wpModifiedGmt,
+        wpLastRevisionGmt:
+          row.wpLastRevisionGmt !== undefined
+            ? row.wpLastRevisionGmt
+            : prev.wpLastRevisionGmt,
+        wpRevisionCount:
+          row.wpRevisionCount !== undefined ? row.wpRevisionCount : prev.wpRevisionCount,
       };
     });
     if (rows.length) {

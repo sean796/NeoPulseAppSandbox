@@ -76,13 +76,13 @@ scenarioQuestion: one decision question for the blockquote only (never in the in
 
 scenarioNarrative: 2-3 tight sentences for the blockquote. Start from situationOpener (or weave it naturally). Describe a homeowner or buyer with "a homeowner", "their", or "the household" — never a first name. Weigh ONE choice from this article and why they are stuck. Weave scenarioQuestion here as a natural sentence when provided. Anchor place names to primary service city when local. Use a normal example (a two-storey house, a west-facing room). Forbidden: repeating situationHook wording; inventing a first name; "Nadia is…", "Arthur recently…", or any "{Name} is/has/needs" pattern; invented street addresses, suite numbers, or hyper-specific building descriptions. Keep an address only when the prompt already supplied it.
 
-recommendationTitle: the specific option the connected Company would recommend (strategy, service, product, or tier named in Keyword/Answer).
+recommendationTitle: the specific option we recommend (strategy, service, product, or tier named in Keyword/Answer) in Standard English Title Case (e.g. "Room-by-Room Upgrade Plan").
 
-recommendationParagraph: 2 sentences max. SITE-FIRST: sentence one MUST open with the connected Company name as the grammatical subject ("{Company} would recommend…" or "{Company} recommends…"), then a balanced why that pick can fit this decision. Use may / can / when / depending on plus variance drivers (budget, window orientation, schedule, glazing, daily routines). Forbidden: guaranteed energy savings, significant long-term savings, pays for itself, or opening with a first name, "they should", or "a business should".
+recommendationParagraph: 2 sentences max. CONSISTENT FIRST-PERSON VOICE: sentence one MUST open in natural first-person ("We recommend…" matching the rest of the article's "we" voice; never awkward third-person "{Company} would recommend…"), then a balanced why that pick can fit this decision. Use may / can / when / depending on plus variance drivers (budget, window orientation, schedule, glazing, daily routines). Forbidden: guaranteed energy savings, significant long-term savings, pays for itself, third-person "{Company} would recommend", or opening with a first name, "they should", or "a business should".
 
 Forbidden recommendation phrases without qualification: "significant long-term energy savings", "will reduce energy bills", "guaranteed savings".
 
-GOOD recommendationParagraph: "{Company} would recommend {the pick} when {named constraint} matters most, because {one mechanism from sources}."
+GOOD recommendationParagraph: "We recommend {the pick} when {named constraint} matters most, because {one mechanism from sources}."
 BAD: inventing a city when the site profile has none.
 BAD: treating a product name as a town.
 BAD: citing another city for local examples when primary city is set.

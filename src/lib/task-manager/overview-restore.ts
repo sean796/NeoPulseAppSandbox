@@ -6,6 +6,8 @@ import {
 } from "@/lib/wordpress-site-display-name";
 
 const KEY = "neo-pulse-task-overview-restore";
+/** Selection + auto-start for Restart Auto SEO (survives sitemap consume). */
+const AUTO_SEO_RESTART_KEY = "neo-pulse-task-overview-auto-seo-restart";
 export const OVERVIEW_TASK_RESTORE_EVENT = "neo-pulse-overview-task-restore";
 export const OVERVIEW_TASK_CLIENT_QUERY = "client";
 
@@ -14,7 +16,42 @@ export type OverviewTaskRestoreIntent = {
   sitemapSource?: OverviewSitemapSource;
   /** Human-readable client label for the task URL (never a numeric site id). */
   clientName?: string;
+  /** Select these Overview row URLs before optional Auto SEO start. */
+  selectUrls?: string[];
+  /** Select every row whose `dateModifier` is today's YYYY-MM-DD. */
+  selectDateModifierToday?: boolean;
+  /** After selection applies, run Auto SEO once. */
+  autoStartAutoSeo?: boolean;
 };
+
+export type OverviewAutoSeoRestartIntent = {
+  selectUrls?: string[];
+  selectDateModifierToday?: boolean;
+  autoStartAutoSeo?: boolean;
+};
+
+function parseSelectUrls(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const urls = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return urls.length > 0 ? urls : undefined;
+}
+
+function parseAutoSeoRestart(raw: unknown): OverviewAutoSeoRestartIntent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as OverviewAutoSeoRestartIntent;
+  const selectUrls = parseSelectUrls(row.selectUrls);
+  const selectDateModifierToday = row.selectDateModifierToday === true;
+  const autoStartAutoSeo = row.autoStartAutoSeo === true;
+  if (!selectUrls && !selectDateModifierToday && !autoStartAutoSeo) return null;
+  return {
+    selectUrls,
+    selectDateModifierToday: selectDateModifierToday || undefined,
+    autoStartAutoSeo: autoStartAutoSeo || undefined,
+  };
+}
 
 function parseIntent(raw: string): OverviewTaskRestoreIntent | null {
   const parsed = JSON.parse(raw) as OverviewTaskRestoreIntent;
@@ -27,12 +64,29 @@ function parseIntent(raw: string): OverviewTaskRestoreIntent | null {
       : undefined;
   const siteId = typeof parsed.siteId === "string" ? parsed.siteId.trim() : undefined;
   const clientName = typeof parsed.clientName === "string" ? parsed.clientName.trim() : undefined;
-  if (!sitemapSource && !siteId && !clientName) return null;
+  const autoSeo = parseAutoSeoRestart(parsed);
+  if (!sitemapSource && !siteId && !clientName && !autoSeo) return null;
   return {
     siteId: siteId || undefined,
     sitemapSource,
     clientName: clientName || undefined,
+    selectUrls: autoSeo?.selectUrls,
+    selectDateModifierToday: autoSeo?.selectDateModifierToday,
+    autoStartAutoSeo: autoSeo?.autoStartAutoSeo,
   };
+}
+
+function writeAutoSeoRestartIntent(intent: OverviewTaskRestoreIntent): void {
+  const restart = parseAutoSeoRestart(intent);
+  try {
+    if (restart) {
+      sessionStorage.setItem(AUTO_SEO_RESTART_KEY, JSON.stringify(restart));
+    } else {
+      sessionStorage.removeItem(AUTO_SEO_RESTART_KEY);
+    }
+  } catch {
+    /* ignore */
+  }
 }
 
 export function writeOverviewTaskRestoreIntent(intent: OverviewTaskRestoreIntent): void {
@@ -41,8 +95,21 @@ export function writeOverviewTaskRestoreIntent(intent: OverviewTaskRestoreIntent
   } catch {
     /* ignore */
   }
+  writeAutoSeoRestartIntent(intent);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(OVERVIEW_TASK_RESTORE_EVENT, { detail: intent }));
+  }
+}
+
+/** Consume Restart Auto SEO selection/start flags (independent of sitemap restore). */
+export function consumeOverviewAutoSeoRestartIntent(): OverviewAutoSeoRestartIntent | null {
+  try {
+    const raw = sessionStorage.getItem(AUTO_SEO_RESTART_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(AUTO_SEO_RESTART_KEY);
+    return parseAutoSeoRestart(JSON.parse(raw) as unknown);
+  } catch {
+    return null;
   }
 }
 

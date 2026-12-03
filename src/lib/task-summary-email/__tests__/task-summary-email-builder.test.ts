@@ -8,7 +8,7 @@ import {
   buildBaselineTaskSummaryDraft,
   buildTaskSummaryPacketFromSelection,
   buildTaskSummarySourcePacket,
-  mergeSummarySourceTasks,
+  managerTasksToSummaryTasks,
 } from "@/lib/task-summary-email/task-summary-email-sources";
 import {
   emptyTaskSummaryDraft,
@@ -17,7 +17,6 @@ import {
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
 import type { TeamTask } from "@/lib/tasks-types";
-import type { WorkspaceTask } from "@/lib/task-manager/types";
 
 function managerTask(partial: Partial<TeamTask> & Pick<TeamTask, "id" | "title">): TeamTask {
   return {
@@ -42,21 +41,6 @@ function managerTask(partial: Partial<TeamTask> & Pick<TeamTask, "id" | "title">
   };
 }
 
-function workspaceTask(
-  partial: Partial<WorkspaceTask> & Pick<WorkspaceTask, "id" | "title">,
-): WorkspaceTask {
-  return {
-    kind: "auto_seo",
-    status: "done",
-    href: "/generator/opt",
-    createdAt: Date.parse("2026-04-27T12:00:00Z"),
-    updatedAt: Date.parse("2026-04-28T12:00:00Z"),
-    completedAt: Date.parse("2026-04-28T12:00:00Z"),
-    siteId: "site-blind-spot",
-    ...partial,
-  };
-}
-
 function sampleDraft(): TaskSummaryEmailDraft {
   const draft = emptyTaskSummaryDraft("2026-04-22", "2026-04-28", "Apr 22, 2026 – Apr 28, 2026");
   draft.subject = "Neo Digital Weekly · test";
@@ -64,10 +48,11 @@ function sampleDraft(): TaskSummaryEmailDraft {
   draft.executiveSummary = [
     makeListItem("Blind Spot completed content work and kept reporting in hand.", "e1"),
   ];
+  draft.executiveGoogleNews =
+    "Google finished its April 2026 core update; focus stays on helpful local content.";
   draft.rollupLine = "3 completed · 2 in hand";
   draft.lookingAtNext = [makeListItem("Finish Blind Spot FAQ rewrite", "n1")];
   draft.waitingOnYou = [makeListItem("Approve Custom Shades of London draft", "w1")];
-  draft.acrossAllAccounts = [makeListItem("Shared reporting template update", "a1")];
   draft.changelogEntries = [
     {
       id: "cl-1",
@@ -82,6 +67,12 @@ function sampleDraft(): TaskSummaryEmailDraft {
         },
       ],
     },
+  ];
+  draft.seoUpdates = [
+    makeListItem(
+      "April 2026 core update: Google finished its broad core rollout; client focus stays on helpful local depth.",
+      "seo-1",
+    ),
   ];
   draft.siteCards = [
     {
@@ -107,12 +98,14 @@ describe("task summary email builder", () => {
     expect(html).toContain("#0a0a0a");
     expect(html).toContain("#141416");
     expect(html).toContain("Blind Spot");
-    expect(html).toContain("In hand");
+    expect(html).toContain("In progress");
     expect(html).toContain("Done this week");
     expect(html).toContain("FAQ rewrite");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Neo Digital Changelog");
     expect(html).toContain("Pulse Tasks Gallery ships");
+    expect(html).toContain("Google News");
+    expect(html).toContain("April 2026 core update:");
     expect(html).toContain("color:#84bd00;line-height:1.55;\">•</td>");
     expect(html).not.toContain("Content and local pages");
     expect(html).not.toContain("Keep FAQ live this week.");
@@ -131,14 +124,15 @@ describe("task summary email builder", () => {
       "executive",
       "lookingAtNext",
       "waitingOnYou",
-      "acrossAllAccounts",
       "changelog",
+      "seoUpdates",
       "footer",
     ];
     const html = buildTaskSummaryEmailHtml(draft);
     expect(html).not.toContain("Waiting on you");
+    expect(html).not.toContain("Across all accounts");
     expect(html.indexOf("Blind Spot")).toBeLessThan(html.indexOf("Executive summary"));
-    expect(html.indexOf("Across all accounts")).toBeLessThan(html.indexOf("Neo Digital Changelog"));
+    expect(html.indexOf("Neo Digital Changelog")).toBeLessThan(html.indexOf("April 2026 core update:"));
   });
 
   it("builds matching plain text and subject parts", () => {
@@ -148,6 +142,8 @@ describe("task summary email builder", () => {
     expect(parts.text).toContain("- Blind Spot completed content work");
     expect(parts.text).toContain("Blind Spot · Improving");
     expect(parts.text).toContain("NEO DIGITAL CHANGELOG");
+    expect(parts.text).toContain("GOOGLE NEWS");
+    expect(parts.text).toContain("April 2026 core update:");
     expect(buildTaskSummaryEmailText(sampleDraft())).toContain("Done this week:");
   });
 
@@ -166,7 +162,7 @@ describe("task summary email builder", () => {
 });
 
 describe("task summary email sources", () => {
-  it("dedupes workspace tasks already synced into Manager Tasks", () => {
+  it("converts Manager tasks only (no workspace merge)", () => {
     const manager = [
       managerTask({
         id: 10,
@@ -174,24 +170,21 @@ describe("task summary email sources", () => {
         keyword: "tm-abc",
         wordpressSiteId: "site-blind-spot",
       }),
-    ];
-    const workspace = [
-      workspaceTask({
-        id: "tm-abc",
-        title: "Synced Auto SEO",
-        syncedTeamTaskId: 10,
-      }),
-      workspaceTask({
-        id: "tm-extra",
-        title: "Unsynced run",
-        syncedTeamTaskId: undefined,
+      managerTask({
+        id: 11,
+        title: "FAQ rewrite",
+        status: "in_progress",
+        completedAt: null,
+        wordpressSiteId: "site-blind-spot",
       }),
     ];
-    const merged = mergeSummarySourceTasks(manager, workspace, new Map([["site-blind-spot", "Blind Spot"]]));
-    expect(merged).toHaveLength(2);
-    expect(merged.some((row) => row.id === "workspace-tm-abc")).toBe(false);
-    expect(merged.some((row) => row.id === "workspace-tm-extra")).toBe(true);
-    expect(merged.find((row) => row.id === "manager-10")?.siteName).toBe("Blind Spot");
+    const converted = managerTasksToSummaryTasks(
+      manager,
+      new Map([["site-blind-spot", "Blind Spot"]]),
+    );
+    expect(converted).toHaveLength(2);
+    expect(converted.every((row) => row.source === "manager")).toBe(true);
+    expect(converted.find((row) => row.id === "manager-10")?.siteName).toBe("Blind Spot");
   });
 
   it("builds a baseline draft grouped by site for the date range", () => {
@@ -212,7 +205,6 @@ describe("task summary email sources", () => {
           wordpressSiteId: "site-blind-spot",
         }),
       ],
-      workspaceTasks: [],
       rangeStartIso: "2026-04-22",
       rangeEndIso: "2026-04-28",
       siteNameById: new Map([["site-blind-spot", "Blind Spot"]]),
@@ -223,7 +215,7 @@ describe("task summary email sources", () => {
     expect(draft.siteCards).toHaveLength(1);
     expect(draft.siteCards[0]?.siteName).toBe("Blind Spot");
     expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Publish Blind Spot post");
-    expect(draft.rollupLine).toContain("1 completed");
+    expect(draft.rollupLine).toBe("");
   });
 
   it("builds a packet from checked tasks without requiring completedAt", () => {
@@ -274,7 +266,7 @@ describe("task summary email sources", () => {
     expect(packet.bySite[0]?.siteName).toBe("Blind Magic");
     expect(packet.crossAccount.activeInHand).toHaveLength(1);
     const draft = buildBaselineTaskSummaryDraft({ packet });
-    expect(draft.rollupLine).toBe("1 completed · 2 in hand");
+    expect(draft.rollupLine).toBe("");
     expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Optimized Blog Posts For BM");
   });
 

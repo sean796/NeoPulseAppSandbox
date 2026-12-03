@@ -12,14 +12,25 @@ import {
   readGlobalReportAgentModel,
   readGlobalResearchAgentModel,
   readGlobalVideoAgentModel,
+  writeGlobalResearchAgentModel,
 } from "@/lib/global-agent-models";
 import { coerceOpenRouterModelId } from "@/lib/openrouter-model-id";
 
 const SETTINGS_STORAGE_KEY_PREFIX = "optimization_settings_";
 const MODE_STORAGE_KEY_PREFIX = "optimization_mode_";
 
+const SITE_MODEL_FIELDS = [
+  "model",
+  "researchModel",
+  "metaModel",
+  "reportModel",
+  "adsModel",
+  "imageModel",
+  "videoModel",
+  "decisionModel",
+] as const;
+
 function globalDefaultSettings(): OptimizationSettings {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
   return {
     ...DEFAULT_SETTINGS,
     model: readGlobalBlogAgentModel(),
@@ -33,6 +44,33 @@ function globalDefaultSettings(): OptimizationSettings {
   };
 }
 
+function withServerModels(settings: OptimizationSettings): OptimizationSettings {
+  const defaults = globalDefaultSettings();
+  return {
+    ...settings,
+    model: defaults.model,
+    researchModel: defaults.researchModel,
+    metaModel: defaults.metaModel,
+    reportModel: defaults.reportModel,
+    adsModel: defaults.adsModel,
+    imageModel: defaults.imageModel,
+    videoModel: defaults.videoModel,
+    decisionModel: defaults.decisionModel,
+    temperature: settings.temperature,
+    maxTokens: settings.maxTokens,
+    topP: settings.topP,
+    customModels: settings.customModels,
+  };
+}
+
+function stripModelFieldsForSiteStorage(settings: OptimizationSettings): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...settings };
+  for (const field of SITE_MODEL_FIELDS) {
+    delete out[field];
+  }
+  return out;
+}
+
 export function getOptimizationSettings(siteId: string): OptimizationSettings {
   const defaults = globalDefaultSettings();
   if (typeof window === "undefined") return defaults;
@@ -40,15 +78,7 @@ export function getOptimizationSettings(siteId: string): OptimizationSettings {
     const stored = localStorage.getItem(`${SETTINGS_STORAGE_KEY_PREFIX}${siteId}`);
     if (stored) {
       const parsed = JSON.parse(stored) as Partial<OptimizationSettings>;
-      const merged = sanitizeOptimizationSettings({ ...defaults, ...parsed }, defaults);
-      const hadLegacyModel = SITE_MODEL_FIELDS.some((field) => {
-        const raw = typeof parsed[field] === "string" ? parsed[field]!.trim() : "";
-        return raw.length > 0 && raw !== merged[field];
-      });
-      if (hadLegacyModel) {
-        localStorage.setItem(`${SETTINGS_STORAGE_KEY_PREFIX}${siteId}`, JSON.stringify(merged));
-      }
-      return merged;
+      return withServerModels({ ...defaults, ...parsed });
     }
   } catch (e) {
     logger.error("[OptimizationSettings] Failed to parse stored settings:", e);
@@ -59,7 +89,11 @@ export function getOptimizationSettings(siteId: string): OptimizationSettings {
 export function saveOptimizationSettings(siteId: string, settings: OptimizationSettings): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`${SETTINGS_STORAGE_KEY_PREFIX}${siteId}`, JSON.stringify(settings));
+    // Never persist model fields on the site blob; models live in Manager cloud only.
+    localStorage.setItem(
+      `${SETTINGS_STORAGE_KEY_PREFIX}${siteId}`,
+      JSON.stringify(stripModelFieldsForSiteStorage(settings)),
+    );
   } catch (e) {
     logger.error("[OptimizationSettings] Failed to save settings:", e);
   }
@@ -87,119 +121,44 @@ export function saveOptimizationMode(siteId: string, mode: "quick" | "standard" 
   }
 }
 
-const GLOBAL_RESEARCH_MODEL_KEY = "global_research_model";
-const DEFAULT_RESEARCH_MODEL = DEFAULT_SETTINGS.researchModel;
-
-const SITE_MODEL_FIELDS = [
-  "model",
-  "researchModel",
-  "metaModel",
-  "reportModel",
-  "adsModel",
-  "imageModel",
-  "videoModel",
-  "decisionModel",
-] as const;
-
-type SiteModelField = (typeof SITE_MODEL_FIELDS)[number];
-
-function sanitizeOptimizationSettings(
-  settings: OptimizationSettings,
-  defaults: OptimizationSettings = DEFAULT_SETTINGS,
-): OptimizationSettings {
-  return {
-    ...settings,
-    model: coerceOpenRouterModelId(settings.model, defaults.model),
-    researchModel: coerceOpenRouterModelId(settings.researchModel, defaults.researchModel),
-    metaModel: coerceOpenRouterModelId(settings.metaModel, defaults.metaModel),
-    reportModel: coerceOpenRouterModelId(settings.reportModel, defaults.reportModel),
-    adsModel: coerceOpenRouterModelId(settings.adsModel, defaults.adsModel),
-    imageModel: coerceOpenRouterModelId(settings.imageModel, defaults.imageModel),
-    videoModel: coerceOpenRouterModelId(settings.videoModel, defaults.videoModel),
-    decisionModel: coerceOpenRouterModelId(settings.decisionModel, defaults.decisionModel),
-  };
+export function getResearchModel(_siteId?: string): string {
+  return coerceOpenRouterModelId(readGlobalResearchAgentModel(), DEFAULT_SETTINGS.researchModel);
 }
 
-function readStoredSiteModelOverride(
-  siteId: string | null | undefined,
-  field: SiteModelField,
-): string | undefined {
-  if (!siteId || typeof window === "undefined") return undefined;
-  try {
-    const stored = localStorage.getItem(`${SETTINGS_STORAGE_KEY_PREFIX}${siteId}`);
-    if (!stored) return undefined;
-    const parsed = JSON.parse(stored) as Partial<Record<SiteModelField, unknown>>;
-    const raw = typeof parsed[field] === "string" ? parsed[field]!.trim() : "";
-    if (!raw) return undefined;
-    const coerced = coerceOpenRouterModelId(raw, "");
-    return coerced || undefined;
-  } catch {
-    return undefined;
-  }
+export function getBlogModel(_siteId?: string | null): string {
+  return getProductionModel(_siteId);
 }
 
-function modelFromSiteSettings(
-  siteId: string | null | undefined,
-  field: SiteModelField,
-  readGlobal: () => string,
-  hardcodedDefault: string,
-): string {
-  const siteOverride = readStoredSiteModelOverride(siteId, field);
-  if (siteOverride) return siteOverride;
-  if (typeof window !== "undefined") {
-    return readGlobal();
-  }
-  return hardcodedDefault;
+export function getProductionModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalBlogAgentModel(), DEFAULT_SETTINGS.model);
 }
 
-export function getResearchModel(siteId?: string): string {
-  const siteResearch = readStoredSiteModelOverride(siteId, "researchModel");
-  if (siteResearch) return siteResearch;
-  if (typeof window !== "undefined") {
-    return readGlobalResearchAgentModel();
-  }
-  return DEFAULT_RESEARCH_MODEL;
+export function getImageModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalImageAgentModel(), DEFAULT_IMAGE_MODEL);
 }
 
-export function getBlogModel(siteId?: string | null): string {
-  return getProductionModel(siteId);
+export function getVideoModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalVideoAgentModel(), DEFAULT_VIDEO_MODEL);
 }
 
-export function getProductionModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "model", readGlobalBlogAgentModel, DEFAULT_SETTINGS.model);
+export function getMetaModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalMetaAgentModel(), DEFAULT_SETTINGS.metaModel);
 }
 
-export function getImageModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "imageModel", readGlobalImageAgentModel, DEFAULT_IMAGE_MODEL);
+export function getReportModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalReportAgentModel(), DEFAULT_SETTINGS.reportModel);
 }
 
-export function getVideoModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "videoModel", readGlobalVideoAgentModel, DEFAULT_VIDEO_MODEL);
+export function getAdsModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalAdsAgentModel(), DEFAULT_SETTINGS.adsModel);
 }
 
-export function getMetaModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "metaModel", readGlobalMetaAgentModel, DEFAULT_SETTINGS.metaModel);
-}
-
-export function getReportModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "reportModel", readGlobalReportAgentModel, DEFAULT_SETTINGS.reportModel);
-}
-
-export function getAdsModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "adsModel", readGlobalAdsAgentModel, DEFAULT_SETTINGS.adsModel);
-}
-
-export function getDecisionModel(siteId?: string | null): string {
-  return modelFromSiteSettings(siteId, "decisionModel", readGlobalDecisionAgentModel, DEFAULT_SETTINGS.decisionModel);
+export function getDecisionModel(_siteId?: string | null): string {
+  return coerceOpenRouterModelId(readGlobalDecisionAgentModel(), DEFAULT_SETTINGS.decisionModel);
 }
 
 export function setGlobalResearchModel(model: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(GLOBAL_RESEARCH_MODEL_KEY, model);
-  } catch (e) {
-    logger.error("[ResearchModel] Failed to save global model:", e);
-  }
+  writeGlobalResearchAgentModel(model);
 }
 
 export type { OptimizationSettings } from "@/lib/optimization-settings-defaults";

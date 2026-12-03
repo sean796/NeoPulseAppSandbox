@@ -1,5 +1,5 @@
 /**
- * Ground weekly Summary lookingAtNext in the Google SEO Updates newsletter archive.
+ * Ground weekly Summary email and executive summary in the Google SEO Updates archive.
  */
 
 import type { GoogleSeoArchiveEntry } from "@/lib/google-seo-updates/google-seo-live-prompt";

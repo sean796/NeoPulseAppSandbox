@@ -165,17 +165,40 @@ export async function buildSeoDataFiles(opts = {}) {
   });
 
   catalogClients.sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
+
+  /** Preserve existing Semrush archive pointer in catalog when present on disk. */
+  let semrushManifest = null;
+  if (opts.existingRoot) {
+    const semPath = path.join(opts.existingRoot, "semrush", "manifest.json");
+    if (fs.existsSync(semPath)) {
+      try {
+        semrushManifest = JSON.parse(fs.readFileSync(semPath, "utf8"));
+      } catch {
+        semrushManifest = null;
+      }
+    }
+  }
+
   const catalog = {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
     hubBase: creds.hubBase,
     presets: PRESETS,
     clients: catalogClients,
+    semrushArchive: semrushManifest
+      ? {
+          manifestPath: "semrush/manifest.json",
+          schemaPath: "schemas/semrush-archive-v1.schema.json",
+          generatedAt: semrushManifest.generatedAt || null,
+          totals: semrushManifest.totals || null,
+        }
+      : null,
   };
   files.set("catalog.json", stableStringify(catalog));
   files.set("llms.txt", buildLlmsTxt(catalog));
   files.set("README.md", buildReadme(catalog));
 
+  // Do not overwrite existing semrush/ trees from the hub exporter.
   assertNoSecretsInFiles(files);
   return { files, catalog, clientCount: catalogClients.length };
 }
@@ -426,7 +449,15 @@ Private, agent-optimized mirror of client SEO and AI visibility data from \`puls
 
 ## Per client
 
-\`clients/<slug>/\` contains \`SUMMARY.md\`, \`profile.json\`, Read API snapshots, daily JSONL timeseries, monthly rollups, PromptWatch snapshot, and Local Grid scans.
+\`clients/<slug>/\` contains \`SUMMARY.md\`, \`profile.json\`, Read API snapshots, daily JSONL timeseries, monthly rollups, PromptWatch snapshot, Local Grid scans, and optional \`semrush/\` keyword archives.
+
+## Semrush keyword archive
+
+- \`semrush/manifest.json\` — totals + cumulative API units spent
+- \`semrush/keywords/{us,ca}.jsonl\` — deduped keyword warehouse
+- \`semrush/questions/{us,ca}.jsonl\` — FAQ / question keywords
+- Local: \`npm run harvest:semrush-keywords\` from the Neo Pulse repo
+- Monthly: GitHub Actions on day 2 (\`.github/workflows/monthly-semrush-archive.yml\`)
 
 ## Sync
 

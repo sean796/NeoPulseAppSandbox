@@ -334,25 +334,26 @@ export function normalizeIllustrativeHarnessHtml(html: string, forcedH2?: string
     "$1<p>",
   );
   s = s.replace(/<p>\s*scenario\s*:\s*/gi, "<p>");
-  s = s.replace(/<h4\b([^>]*)>\s*recommendation\s*:/gi, "<h3$1>Recommendation:");
-  s = s.replace(/<h3\b([^>]*)>\s*(?:<strong>|<b>)\s*recommendation\s*(?:<\/strong>|<\/b>)\s*[:.-]?\s*/gi, "<h3$1>Recommendation: ");
-  s = s.replace(/<h3\b([^>]*)>\s*recommendation\s*[.-]\s+/gi, "<h3$1>Recommendation: ");
-  s = s.replace(/<h3\b([^>]*)>\s*recommendation\s*<\/h3>/gi, "<h3$1>Recommendation: Local Strategy</h3>");
-  if (!/<h3\b[^>]*>\s*recommendation\s*:/i.test(s)) {
+  s = s.replace(/<h4\b([^>]*)>\s*(?:our\s+)?recommendation\s*:/gi, "<h3$1>Our Recommendation:");
+  s = s.replace(/<h3\b([^>]*)>\s*(?:<strong>|<b>)\s*(?:our\s+)?recommendation\s*(?:<\/strong>|<\/b>)\s*[:.-]?\s*/gi, "<h3$1>Our Recommendation: ");
+  s = s.replace(/<h3\b([^>]*)>\s*(?:our\s+)?recommendation\s*[.-]\s+/gi, "<h3$1>Our Recommendation: ");
+  s = s.replace(/<h3\b([^>]*)>\s*(?:our\s+)?recommendation\s*<\/h3>/gi, "<h3$1>Our Recommendation: Local Strategy</h3>");
+  s = s.replace(/<h3\b([^>]*)>\s*recommendation\s*:\s*/gi, "<h3$1>Our Recommendation: ");
+  if (!/<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(s)) {
     s = s.replace(
-      /<p[^>]*>\s*(?:<strong>|<b>)\s*recommendation\s*:\s*([^<]*?)(?:<\/strong>|<\/b>)\s*<\/p>/i,
-      (_m, titleText: string) => `<h3>Recommendation: ${titleText.trim() || "Local Strategy"}</h3>`,
+      /<p[^>]*>\s*(?:<strong>|<b>)\s*(?:our\s+)?recommendation\s*:\s*([^<]*?)(?:<\/strong>|<\/b>)\s*<\/p>/i,
+      (_m, titleText: string) => `<h3>Our Recommendation: ${titleText.trim() || "Local Strategy"}</h3>`,
     );
     s = s.replace(
-      /<p[^>]*>\s*(?:<strong>|<b>)\s*recommendation\s*:\s*([^<]*?)(?:<\/strong>|<\/b>)\s+([\s\S]*?)<\/p>/i,
+      /<p[^>]*>\s*(?:<strong>|<b>)\s*(?:our\s+)?recommendation\s*:\s*([^<]*?)(?:<\/strong>|<\/b>)\s+([\s\S]*?)<\/p>/i,
       (_m, titleText: string, rest: string) =>
-        `<h3>Recommendation: ${titleText.trim() || "Local Strategy"}</h3>\n<p>${rest.trim()}</p>`,
+        `<h3>Our Recommendation: ${titleText.trim() || "Local Strategy"}</h3>\n<p>${rest.trim()}</p>`,
     );
   }
-  if (!/<h3\b[^>]*>\s*recommendation\s*:/i.test(s) && /<h3\b/i.test(s)) {
-    s = s.replace(/<h3\b([^>]*)>\s*(?!recommendation\s*:)([\s\S]*?)<\/h3>/i, (_m, attrs: string, inner: string) => {
-      const plain = inner.replace(/<[^>]+>/g, "").trim().replace(/^recommendation\s*[:.-]?\s*/i, "");
-      return `<h3${attrs}>Recommendation: ${plain || "Local Strategy"}</h3>`;
+  if (!/<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(s) && /<h3\b/i.test(s)) {
+    s = s.replace(/<h3\b([^>]*)>\s*(?!(?:our\s+)?recommendation\s*:)([\s\S]*?)<\/h3>/i, (_m, attrs: string, inner: string) => {
+      const plain = inner.replace(/<[^>]+>/g, "").trim().replace(/^(?:our\s+)?recommendation\s*[:.-]?\s*/i, "");
+      return `<h3${attrs}>Our Recommendation: ${plain || "Local Strategy"}</h3>`;
     });
   }
   if (!/<blockquote\b/i.test(s)) {
@@ -362,12 +363,12 @@ export function normalizeIllustrativeHarnessHtml(html: string, forcedH2?: string
       s = s.replace(firstP[0], `<blockquote><p>${firstP[1]}</p></blockquote>`);
     }
   }
-  if (/<blockquote\b/i.test(s) && !/<h3\b[^>]*>\s*recommendation\s*:/i.test(s)) {
+  if (/<blockquote\b/i.test(s) && !/<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(s)) {
     const bqCloseIdx = s.toLowerCase().indexOf("</blockquote>");
     if (bqCloseIdx >= 0) {
       const afterBq = s.slice(bqCloseIdx + "</blockquote>".length).trim();
       if (/^<p\b/i.test(afterBq)) {
-        s = `${s.slice(0, bqCloseIdx + "</blockquote>".length)}\n<h3>Recommendation: Recommended Approach</h3>\n${afterBq}`;
+        s = `${s.slice(0, bqCloseIdx + "</blockquote>".length)}\n<h3>Our Recommendation: Recommended Approach</h3>\n${afterBq}`;
       }
     }
   }
@@ -473,7 +474,7 @@ export function illustrativeHarnessSectionValid(html: string): boolean {
   const t = (html ?? "").trim();
   if (!t) return false;
   if (!/<blockquote\b/i.test(t)) return false;
-  if (!/<h3\b[^>]*>\s*recommendation\s*:/i.test(t)) return false;
+  if (!/<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(t)) return false;
   return true;
 }
 
@@ -513,7 +514,7 @@ export function assertStitchedHarnessArticle(
     throw new Error("Harness: Overview section missing from article");
   }
   if (opts.requireIllustrative) {
-    const hasRec = /<h3\b[^>]*>\s*recommendation\s*:/i.test(src);
+    const hasRec = /<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(src);
     const hasBq = /<blockquote\b/i.test(src);
     if (!hasRec || !hasBq) {
       throw new Error("Harness: [ILLUSTRATIVE] scenario missing from article");

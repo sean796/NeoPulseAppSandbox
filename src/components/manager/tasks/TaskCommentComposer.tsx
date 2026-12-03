@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
 import type { TeamMember } from "@/lib/teams-types";
 import { Button, RowButton, TextareaField } from "@/ui";
+import { STUDIO_ACTION_PILL_CLASS } from "@/components/overview/studio/StudioComposeCard";
+import { cn } from "@/lib/utils";
 
 export type TaskCommentComposerProps = {
   members: TeamMember[];
@@ -67,24 +68,29 @@ export function TaskCommentComposer({
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Add a comment. Type @ to mention"
         disabled={disabled}
+        className="bg-zinc-900/75"
       />
       {mentionOpen && mentionCandidates.length > 0 ? (
-        <ul className="absolute bottom-full left-0 z-10 mb-1 max-h-40 w-full overflow-y-auto bg-ui-field">
+        <ul className="absolute bottom-full left-0 z-10 mb-1 max-h-40 w-full overflow-y-auto bg-zinc-950">
           {mentionCandidates.map((member) => (
             <li key={member.userId}>
-              <RowButton
-                type="button"
-                onClick={() => insertMention(member)}
-              >
+              <RowButton type="button" onClick={() => insertMention(member)}>
                 {member.displayName || member.email}
               </RowButton>
             </li>
           ))}
         </ul>
       ) : null}
-      <Button variant="run" type="button" disabled={disabled || !body.trim()} onClick={handleSubmit}>
-        Comment
-      </Button>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          disabled={disabled || !body.trim()}
+          onClick={handleSubmit}
+          className={cn(STUDIO_ACTION_PILL_CLASS, "bg-primary text-black hover:bg-primary/90 hover:text-black")}
+        >
+          Comment
+        </Button>
+      </div>
     </div>
   );
 }

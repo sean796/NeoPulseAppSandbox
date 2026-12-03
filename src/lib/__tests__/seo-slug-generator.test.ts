@@ -87,7 +87,7 @@ describe("generateSEOSlug", () => {
     };
     vi.stubGlobal("window", { localStorage: storage });
     vi.stubGlobal("localStorage", storage);
-    writeGlobalMetaAgentModel("google/gemini-4-argon");
+    writeGlobalMetaAgentModel("google/gemini-2.5-pro");
 
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -104,7 +104,7 @@ describe("generateSEOSlug", () => {
       generateSEOSlug("Custom Blinds in Calgary", "custom blinds", "Calgary, AB", "sk-test"),
     ).resolves.toBe("custom-blinds-calgary-ab");
     const body = JSON.parse((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
-    expect(body.model).toBe("google/gemini-4-argon");
+    expect(body.model).toBe("google/gemini-2.5-pro");
     vi.unstubAllGlobals();
   });
 });

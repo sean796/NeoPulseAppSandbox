@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelWorkspaceTask,
+  clearCompletedWorkspaceTasks,
   dismissWorkspaceTask,
   getWorkspaceTask,
+  hasLiveWorkspaceTaskController,
   hasRunningWorkspaceTasks,
   listWorkspaceTasks,
   patchWorkspaceTask,
@@ -120,6 +122,36 @@ describe("task-manager runtime", () => {
     patchWorkspaceTask(task.id, { step: "Uploading", progress: 90 });
     expect(getWorkspaceTask(task.id)?.step).toBe("Uploading");
     expect(getWorkspaceTask(task.id)?.progress).toBe(90);
+  });
+
+  it("clearCompletedWorkspaceTasks keeps running Auto SEO controllers alive", async () => {
+    let resolveWork: (() => void) | undefined;
+    const work = new Promise<void>((resolve) => {
+      resolveWork = resolve;
+    });
+    const running = await startWorkspaceTask({
+      title: "Auto SEO (12)",
+      kind: "auto_seo",
+      run: async () => {
+        await work;
+      },
+    });
+    const finished = await startWorkspaceTask({
+      title: "Old report",
+      kind: "report",
+    });
+    patchWorkspaceTask(finished.id, { status: "done", progress: 100 });
+
+    clearCompletedWorkspaceTasks();
+
+    expect(getWorkspaceTask(running.id)?.status).toBe("running");
+    expect(hasLiveWorkspaceTaskController(running.id)).toBe(true);
+    expect(getWorkspaceTask(finished.id)).toBeUndefined();
+
+    resolveWork?.();
+    await vi.waitFor(() => {
+      expect(getWorkspaceTask(running.id)?.status).toBe("done");
+    });
   });
 });
 

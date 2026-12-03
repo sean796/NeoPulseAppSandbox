@@ -76,6 +76,7 @@
     "render:migrate-hub-data": "node scripts/render-migrate-neo-pulse-data-from-local.mjs",
     "render:sync-gsc-hub": "node scripts/render-sync-gsc-credentials-to-hub.mjs",
     "export:seo-data": "node scripts/export-seo-data-to-github.mjs",
+    "harvest:semrush-keywords": "node scripts/harvest-semrush-keywords.mjs",
     "start:ld-worker": "node scripts/local-dominator-worker-server.mjs",
     "verify:post-creator-worker": "node scripts/verify-post-creator-worker.mjs",
     "template-client-migrate": "node scripts/template-client-migrate/run.mjs",

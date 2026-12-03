@@ -68,6 +68,16 @@ class Neo_Pulse_App_Hub_Data_Sync {
 			return;
 		}
 		$key = isset( $body['key'] ) ? trim( (string) $body['key'] ) : '';
+		if ( $key === 'team-tasks' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json(
+				array(
+					'ok'   => true,
+					'key'  => $key,
+					'data' => self::export_team_tasks(),
+				)
+			);
+			return;
+		}
 		if ( $key === '' || ! isset( self::KEY_TO_PATH[ $key ] ) ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
@@ -120,6 +130,17 @@ class Neo_Pulse_App_Hub_Data_Sync {
 		}
 		$key = isset( $body['key'] ) ? trim( (string) $body['key'] ) : '';
 		$data = isset( $body['data'] ) && is_array( $body['data'] ) ? $body['data'] : null;
+		if ( $key === 'team-tasks' && $data !== null ) {
+			$counts = self::import_team_tasks( $data );
+			Neo_Pulse_App_Api_Dispatcher::send_json(
+				array(
+					'ok'     => true,
+					'key'    => $key,
+					'counts' => $counts,
+				)
+			);
+			return;
+		}
 		if ( $key === '' || ! isset( self::KEY_TO_PATH[ $key ] ) || $data === null ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
@@ -202,5 +223,235 @@ class Neo_Pulse_App_Hub_Data_Sync {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function export_team_tasks(): array {
+		global $wpdb;
+		Neo_Pulse_App_Teams_Store::install_tables();
+		Neo_Pulse_App_Tasks_Store::install_tables();
+
+		$teams_table    = $wpdb->prefix . 'neo_pulse_teams';
+		$projects_table = $wpdb->prefix . 'neo_pulse_team_task_projects';
+		$sections_table = $wpdb->prefix . 'neo_pulse_team_task_sections';
+		$tasks_table    = $wpdb->prefix . 'neo_pulse_team_tasks';
+		$notes_table    = $wpdb->prefix . 'neo_pulse_team_task_notes';
+		$files_table    = $wpdb->prefix . 'neo_pulse_team_task_files';
+
+		$teams    = $wpdb->get_results( "SELECT id, name, slug FROM {$teams_table} ORDER BY id ASC", ARRAY_A );
+		$projects = $wpdb->get_results( "SELECT * FROM {$projects_table} ORDER BY id ASC", ARRAY_A );
+		$sections = $wpdb->get_results( "SELECT * FROM {$sections_table} ORDER BY id ASC", ARRAY_A );
+		$tasks    = $wpdb->get_results( "SELECT * FROM {$tasks_table} ORDER BY id ASC", ARRAY_A );
+		$notes    = $wpdb->get_results( "SELECT * FROM {$notes_table} ORDER BY id ASC", ARRAY_A );
+		$files    = $wpdb->get_results( "SELECT * FROM {$files_table} ORDER BY id ASC", ARRAY_A );
+
+		$tags_by_team = array();
+		if ( is_array( $teams ) ) {
+			foreach ( $teams as $team ) {
+				$tid = (int) ( $team['id'] ?? 0 );
+				if ( $tid > 0 ) {
+					$tags_by_team[ (string) $tid ] = Neo_Pulse_App_Tasks_Store::list_tags( $tid );
+				}
+			}
+		}
+
+		return array(
+			'teams'      => is_array( $teams ) ? $teams : array(),
+			'projects'   => is_array( $projects ) ? $projects : array(),
+			'sections'   => is_array( $sections ) ? $sections : array(),
+			'tasks'      => is_array( $tasks ) ? $tasks : array(),
+			'notes'      => is_array( $notes ) ? $notes : array(),
+			'files'      => is_array( $files ) ? $files : array(),
+			'tagsByTeam' => $tags_by_team,
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $data
+	 * @return array<string,int>
+	 */
+	private static function import_team_tasks( array $data ): array {
+		global $wpdb;
+		Neo_Pulse_App_Teams_Store::install_tables();
+		Neo_Pulse_App_Tasks_Store::install_tables();
+
+		$teams_table    = $wpdb->prefix . 'neo_pulse_teams';
+		$projects_table = $wpdb->prefix . 'neo_pulse_team_task_projects';
+		$sections_table = $wpdb->prefix . 'neo_pulse_team_task_sections';
+		$tasks_table    = $wpdb->prefix . 'neo_pulse_team_tasks';
+		$notes_table    = $wpdb->prefix . 'neo_pulse_team_task_notes';
+		$files_table    = $wpdb->prefix . 'neo_pulse_team_task_files';
+
+		$dest_teams    = $wpdb->get_results( "SELECT id, name, slug FROM {$teams_table} ORDER BY id ASC", ARRAY_A );
+		$dest_teams    = is_array( $dest_teams ) ? $dest_teams : array();
+		$first_dest_id = ! empty( $dest_teams ) ? (int) $dest_teams[0]['id'] : 0;
+
+		$team_map = array();
+		$src_teams = isset( $data['teams'] ) && is_array( $data['teams'] ) ? $data['teams'] : array();
+		foreach ( $src_teams as $src ) {
+			$src_id   = (int) ( $src['id'] ?? 0 );
+			$src_slug = strtolower( trim( (string) ( $src['slug'] ?? '' ) ) );
+			$src_name = strtolower( trim( (string) ( $src['name'] ?? '' ) ) );
+			if ( $src_id <= 0 ) {
+				continue;
+			}
+			$matched = 0;
+			foreach ( $dest_teams as $dst ) {
+				if ( $src_slug !== '' && strtolower( trim( (string) ( $dst['slug'] ?? '' ) ) ) === $src_slug ) {
+					$matched = (int) $dst['id'];
+					break;
+				}
+			}
+			if ( $matched === 0 ) {
+				foreach ( $dest_teams as $dst ) {
+					if ( $src_name !== '' && strtolower( trim( (string) ( $dst['name'] ?? '' ) ) ) === $src_name ) {
+						$matched = (int) $dst['id'];
+						break;
+					}
+				}
+			}
+			if ( $matched === 0 ) {
+				foreach ( $dest_teams as $dst ) {
+					if ( (int) ( $dst['id'] ?? 0 ) === $src_id ) {
+						$matched = $src_id;
+						break;
+					}
+				}
+			}
+			$team_map[ $src_id ] = $matched > 0 ? $matched : ( $first_dest_id > 0 ? $first_dest_id : $src_id );
+		}
+
+		$map_team = static function ( int $src_tid ) use ( $team_map, $first_dest_id ): int {
+			if ( isset( $team_map[ $src_tid ] ) ) {
+				return $team_map[ $src_tid ];
+			}
+			return $first_dest_id > 0 ? $first_dest_id : $src_tid;
+		};
+
+		$wpdb->query( "DELETE FROM {$files_table}" );
+		$wpdb->query( "DELETE FROM {$notes_table}" );
+		$wpdb->query( "DELETE FROM {$tasks_table}" );
+		$wpdb->query( "DELETE FROM {$sections_table}" );
+		$wpdb->query( "DELETE FROM {$projects_table}" );
+
+		$counts = array(
+			'projects' => 0,
+			'sections' => 0,
+			'tasks'    => 0,
+			'notes'    => 0,
+			'files'    => 0,
+		);
+
+		foreach ( ( isset( $data['projects'] ) && is_array( $data['projects'] ) ? $data['projects'] : array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$wpdb->insert(
+				$projects_table,
+				array(
+					'id'           => (int) ( $row['id'] ?? 0 ),
+					'team_id'      => $map_team( (int) ( $row['team_id'] ?? 0 ) ),
+					'payload_json' => (string) ( $row['payload_json'] ?? '{}' ),
+					'status'       => (string) ( $row['status'] ?? 'active' ),
+					'sort_order'   => (int) ( $row['sort_order'] ?? 0 ),
+					'created_at'   => (string) ( $row['created_at'] ?? current_time( 'mysql', true ) ),
+					'updated_at'   => (string) ( $row['updated_at'] ?? current_time( 'mysql', true ) ),
+					'archived_at'  => isset( $row['archived_at'] ) && $row['archived_at'] !== '' ? (string) $row['archived_at'] : null,
+				)
+			);
+			$counts['projects'] += 1;
+		}
+
+		foreach ( ( isset( $data['sections'] ) && is_array( $data['sections'] ) ? $data['sections'] : array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$wpdb->insert(
+				$sections_table,
+				array(
+					'id'           => (int) ( $row['id'] ?? 0 ),
+					'team_id'      => $map_team( (int) ( $row['team_id'] ?? 0 ) ),
+					'project_id'   => (int) ( $row['project_id'] ?? 0 ),
+					'payload_json' => (string) ( $row['payload_json'] ?? '{}' ),
+					'sort_order'   => (int) ( $row['sort_order'] ?? 0 ),
+					'created_at'   => (string) ( $row['created_at'] ?? current_time( 'mysql', true ) ),
+				)
+			);
+			$counts['sections'] += 1;
+		}
+
+		foreach ( ( isset( $data['tasks'] ) && is_array( $data['tasks'] ) ? $data['tasks'] : array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$wpdb->insert(
+				$tasks_table,
+				array(
+					'id'             => (int) ( $row['id'] ?? 0 ),
+					'team_id'        => $map_team( (int) ( $row['team_id'] ?? 0 ) ),
+					'project_id'     => (int) ( $row['project_id'] ?? 0 ),
+					'section_id'     => (int) ( $row['section_id'] ?? 0 ),
+					'parent_task_id' => (int) ( $row['parent_task_id'] ?? 0 ),
+					'payload_json'   => (string) ( $row['payload_json'] ?? '{}' ),
+					'status'         => (string) ( $row['status'] ?? 'todo' ),
+					'sort_order'     => (int) ( $row['sort_order'] ?? 0 ),
+					'completed_at'   => isset( $row['completed_at'] ) && $row['completed_at'] !== '' ? (string) $row['completed_at'] : null,
+					'created_at'     => (string) ( $row['created_at'] ?? current_time( 'mysql', true ) ),
+					'updated_at'     => (string) ( $row['updated_at'] ?? current_time( 'mysql', true ) ),
+				)
+			);
+			$counts['tasks'] += 1;
+		}
+
+		foreach ( ( isset( $data['notes'] ) && is_array( $data['notes'] ) ? $data['notes'] : array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$wpdb->insert(
+				$notes_table,
+				array(
+					'id'           => (int) ( $row['id'] ?? 0 ),
+					'team_id'      => $map_team( (int) ( $row['team_id'] ?? 0 ) ),
+					'task_id'      => (int) ( $row['task_id'] ?? 0 ),
+					'payload_json' => (string) ( $row['payload_json'] ?? '{}' ),
+					'created_at'   => (string) ( $row['created_at'] ?? current_time( 'mysql', true ) ),
+				)
+			);
+			$counts['notes'] += 1;
+		}
+
+		foreach ( ( isset( $data['files'] ) && is_array( $data['files'] ) ? $data['files'] : array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$wpdb->insert(
+				$files_table,
+				array(
+					'id'           => (int) ( $row['id'] ?? 0 ),
+					'team_id'      => $map_team( (int) ( $row['team_id'] ?? 0 ) ),
+					'task_id'      => (int) ( $row['task_id'] ?? 0 ),
+					'storage_path' => (string) ( $row['storage_path'] ?? '' ),
+					'payload_json' => (string) ( $row['payload_json'] ?? '{}' ),
+					'created_at'   => (string) ( $row['created_at'] ?? current_time( 'mysql', true ) ),
+				)
+			);
+			$counts['files'] += 1;
+		}
+
+		if ( isset( $data['tagsByTeam'] ) && is_array( $data['tagsByTeam'] ) ) {
+			foreach ( $data['tagsByTeam'] as $src_tid => $tags ) {
+				if ( ! is_array( $tags ) ) {
+					continue;
+				}
+				$dest_tid = $map_team( (int) $src_tid );
+				if ( $dest_tid > 0 ) {
+					Neo_Pulse_App_Tasks_Store::save_tags( $dest_tid, $tags );
+				}
+			}
+		}
+
+		return $counts;
 	}
 }

@@ -3,6 +3,7 @@ import { fixDuplicateBoldColons } from "@/lib/overview/overview-bullet-bold-labe
 import { upgradeLegacyFloFaqTableHtml } from "@/lib/overview/overview-blog-faq-append";
 import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
 import { deduplicateInternalLinksInHtml } from "@/lib/content-generation/sanitizer/link-rules-dedupe";
+import { toStandardTitleCase } from "@/lib/prompt-builders/title-rules";
 import {
   DANGLING_SENTENCE_END_RE,
   MID_SENTENCE_COLLISION_RE,
@@ -11,7 +12,7 @@ import {
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import { parseModelJson } from "@/lib/model-json";
-import { getBlogModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
 
 const BOLD_MARKDOWN_RE = /\*\*[^*]+\*\*/;
@@ -37,7 +38,8 @@ export type HarnessHtmlContentDefect = {
     | "raw_markdown_leak"
     | "empty_block"
     | "orphan_div"
-    | "unfulfilled_pricing_h2";
+    | "repeated_pricing_boilerplate"
+    | "truncated_source_url";
   snippet: string;
 };
 
@@ -339,14 +341,23 @@ export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentD
     });
   }
 
-  const pricingH2Re =
-    /<h2\b[^>]*>([\s\S]*?(?:cost|pricing|price|how much)[\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b|$)/gi;
-  while ((m = pricingH2Re.exec(withoutScripts)) !== null) {
-    const sectionPlain = plainHtmlText(m[2] ?? "");
-    if (sectionPlain.length < 40) continue;
-    if (!/\$\s?\d|\b\d{2,4}\s*(?:-|to|–)\s*\$?\d{2,4}\b|\b(?:CAD|USD)\b/i.test(sectionPlain)) {
-      defects.push({ kind: "unfulfilled_pricing_h2", snippet: m[0].slice(0, 280) });
+  const pricingSectionRe = /<h2\b[^>]*>[\s\S]*?<\/h2>([\s\S]*?)(?=<h2\b|$)/gi;
+  const pricingMatches: string[] = [];
+  while ((m = pricingSectionRe.exec(withoutScripts)) !== null) {
+    const sectionPlain = plainHtmlText(m[1] ?? "");
+    if (/\bpricing\s+for\b[\s\S]{0,80}\$\s?\d|\btypically\s+ranges\s+from\s+\$\s?\d/i.test(sectionPlain)) {
+      pricingMatches.push(m[0].slice(0, 280));
     }
+  }
+  if (pricingMatches.length >= 2) {
+    for (const dup of pricingMatches.slice(1)) {
+      defects.push({ kind: "repeated_pricing_boilerplate", snippet: dup });
+    }
+  }
+
+  const truncatedSourceLinkRe = /<a\b[^>]*data-fact-source=["']1["'][^>]*>([^<]*(?:\u2026|\.\.\.)\s*)<\/a>/gi;
+  while ((m = truncatedSourceLinkRe.exec(withoutScripts)) !== null) {
+    defects.push({ kind: "truncated_source_url", snippet: m[0].slice(0, 220) });
   }
 
   const scriptRe = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -373,8 +384,8 @@ export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentD
     defects.push({ kind: "generic_single_word_anchor", snippet: anchorMatch[0].slice(0, 200) });
   }
 
-  // Flag unfinished Recommendation blocks (<h3>Recommendation: ...</h3> followed by a stub <p> of < 12 words or no <p>).
-  const recRe = /<h3\b[^>]*>\s*Recommendation\b[\s\S]*?<\/h3>\s*(?:(<p\b[^>]*>[\s\S]*?<\/p>))?/gi;
+  // Flag unfinished Recommendation blocks (<h3>Our Recommendation: ...</h3> or <h3>Recommendation: ...</h3> followed by a stub <p> of < 12 words or no <p>).
+  const recRe = /<h3\b[^>]*>\s*(?:Our\s+)?Recommendation\b[\s\S]*?<\/h3>\s*(?:(<p\b[^>]*>[\s\S]*?<\/p>))?/gi;
   while ((m = recRe.exec(withoutScripts)) !== null) {
     const pHtml = m[1] ?? "";
     const pWords = plainHtmlText(pHtml).split(/\s+/).filter(Boolean).length;
@@ -440,13 +451,69 @@ export function repairHarnessHtmlMarkdownLeaks(html: string): string {
   return out;
 }
 
+function normalizeComparableUrl(rawUrl: string): string {
+  const trimmed = (rawUrl ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const u = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+    const host = u.hostname.replace(/^www\./i, "").toLowerCase();
+    const path = (u.pathname || "/").replace(/\/+$/, "").toLowerCase() || "/";
+    return `${host}${path}`;
+  } catch {
+    return trimmed.toLowerCase().replace(/\/+$/, "");
+  }
+}
+
+/** Deterministically unwrap any <a> tag pointing to the current article's own URL. */
+export function unwrapSelfLinksInHtml(html: string, currentPageUrl?: string): string {
+  const src = html ?? "";
+  const selfKey = currentPageUrl ? normalizeComparableUrl(currentPageUrl) : "";
+  if (!src.trim() || !selfKey) return src;
+  return src.replace(
+    /<a\b([^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi,
+    (full, _attrs: string, href: string, inner: string) => {
+      if (!/^https?:\/\//i.test(href.trim())) return full;
+      if (normalizeComparableUrl(href) === selfKey) return inner;
+      return full;
+    },
+  );
+}
+
+/**
+ * Standardize plain-text body H2 and H3 headings to consistent Standard English Title Case.
+ * Leaves FAQ question H3s inside <div class="flo-faq"> / <summary> untouched.
+ */
+export function normalizeBodyHeadingTitleCaseInHtml(html: string): string {
+  const src = html ?? "";
+  if (!src.trim()) return src;
+  const faqIdx = src.search(/<div\b[^>]*class=["'][^"']*\bflo-faq\b[^"']*["'][^>]*>|<h2\b[^>]*id=["']faq["'][^>]*>/i);
+  const bodyPart = faqIdx >= 0 ? src.slice(0, faqIdx) : src;
+  const faqPart = faqIdx >= 0 ? src.slice(faqIdx) : "";
+  const normalizedBody = bodyPart.replace(
+    /<(h[23])(\b[^>]*)>([^<]+)<\/\1>/gi,
+    (full, tag: string, attrs: string, innerText: string) => {
+      const trimmed = innerText.trim();
+      if (!trimmed || trimmed.endsWith("?")) return full;
+      if (/id=["']research-and-fact-checking["']/i.test(attrs)) return full;
+      const decoded = trimmed.replace(/&amp;/g, "&");
+      const titled = toStandardTitleCase(decoded).replace(/&/g, "&amp;");
+      return `<${tag}${attrs}>${titled}</${tag}>`;
+    },
+  );
+  return `${normalizedBody}${faqPart}`;
+}
+
 /** Stage A: Deterministic HTML proof & mechanical cleanup (no LLM call). */
-export function runDeterministicHarnessHtmlCleanup(html: string): string {
+export function runDeterministicHarnessHtmlCleanup(
+  html: string,
+  opts?: { currentPageUrl?: string },
+): string {
   const initial = (html ?? "").trim();
   if (!initial) return html ?? "";
   let out = reviewBlogHtmlBeforeUpload(initial).html;
   out = repairHarnessHtmlMarkdownLeaks(out);
   out = removeOrphanDuplicateHtmlFragments(out);
+  out = unwrapSelfLinksInHtml(out, opts?.currentPageUrl);
   out = repairSplitAnchorWords(out);
   out = repairSplitBrandAnchors(out);
   out = fixDuplicateBoldColons(out);
@@ -456,6 +523,7 @@ export function runDeterministicHarnessHtmlCleanup(html: string): string {
   out = deduplicateInternalLinksInHtml(out);
   out = upgradeLegacyFloFaqTableHtml(out);
   out = repairInvalidFaqJsonLd(out);
+  out = normalizeBodyHeadingTitleCaseInHtml(out);
   out = normalizeHarnessHtmlSpacing(out);
   return out;
 }
@@ -615,6 +683,8 @@ export type RunHarnessHtmlQualityControlArgs = {
   siteId?: string | null;
   /** Site origin (e.g. https://neodigital.ca) used to identify internal links for topical relevance auditing. */
   siteUrl?: string;
+  /** Current post URL (stripped deterministically so the page never self-links). */
+  currentPageUrl?: string;
   /** Optional verified site URLs so the AISEO editor can repoint mismatched internal links to relevant destinations. */
   validInternalLinks?: AuditInternalLinkTarget[];
   /** Default true when apiKey is present: always run 1 full surgical HTML & editorial audit pass. */
@@ -624,7 +694,7 @@ export type RunHarnessHtmlQualityControlArgs = {
 
 /**
  * 3-stage pre-upload & live-audit HTML Proof & Content Repair gate:
- * - Stage A: deterministic mechanical proof (split brands, dedupe links, bold colons, short table labels, empty tags, spacing, &#39;).
+ * - Stage A: deterministic mechanical proof (self-links, split brands, dedupe links, bold colons, short table labels, empty tags, spacing, heading casing, &#39;).
  * - Stage B: unconditional 1-pass Full HTML & Editorial Proofreader Audit (when apiKey is present), plus 1 retry pass if structural defects remain.
  * - Stage C: final deterministic safety net so no unfixable empty cell, ragged table, template leak, or dangling sentence ships.
  * Never rejects the article.
@@ -635,7 +705,8 @@ export async function runHarnessHtmlQualityControl(
   const initial = (args.html ?? "").trim();
   if (!initial) return args.html ?? "";
 
-  let out = runDeterministicHarnessHtmlCleanup(initial);
+  const cleanupOpts = args.currentPageUrl ? { currentPageUrl: args.currentPageUrl } : undefined;
+  let out = runDeterministicHarnessHtmlCleanup(initial, cleanupOpts);
   let defects = scanHarnessHtmlContentDefects(out);
   const runFullAudit = Boolean(args.apiKey?.trim()) && args.alwaysRunEditorialAudit !== false;
   if (defects.length === 0 && !runFullAudit) {
@@ -651,7 +722,7 @@ export async function runHarnessHtmlQualityControl(
               .slice(0, 10)
               .map((d, i) => `${i + 1}. [${d.kind}] ${d.snippet}`)
               .join("\n")
-          : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, unfinished real-world examples or recommendations, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
+          : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, repeated pricing boilerplate, mismatched or self internal links, unlinked awkward anchor-title phrases, third-person voice switches, misplaced whole-article summary bullet lists, truncated source URL labels, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
       const internalLinks = extractInternalLinksForAudit(out, args.siteUrl);
       const internalLinkList =
         internalLinks.length > 0
@@ -660,8 +731,9 @@ export async function runHarnessHtmlQualityControl(
               .map((l, i) => `${i + 1}. "${l.anchor}" -> ${l.path} (${l.href})`)
               .join("\n")
           : "(None found)";
+      const selfKey = args.currentPageUrl ? normalizeComparableUrl(args.currentPageUrl) : "";
       const validTargetPool = (args.validInternalLinks ?? [])
-        .filter((t) => t?.url?.trim())
+        .filter((t) => t?.url?.trim() && (!selfKey || normalizeComparableUrl(t.url) !== selfKey))
         .slice(0, 60)
         .map((t) => {
           const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
@@ -670,21 +742,22 @@ export async function runHarnessHtmlQualityControl(
         .join("\n");
       const { content } = await postOpenRouterAppChat({
         apiKey: args.apiKey.trim(),
-        model: args.model?.trim() || getBlogModel(args.siteId ?? undefined),
+        model: args.model?.trim() || getMetaModel(args.siteId ?? undefined),
         siteId: args.siteId ?? undefined,
         temperature: 0.2,
         maxTokens: openRouterMaxOutputTokens(),
+        reasoning: { effort: "minimal", exclude: true },
         signal: args.signal,
         system: [
           "You are a senior AISEO/GEO and HTML editor auditing and fixing a finished WordPress article to publication-ready quality.",
           "Audit the ENTIRE article HTML (plus any pre-flagged items and the full internal links list) and surgically fix EVERY real AISEO/GEO or HTML defect:",
           "(1) Incomplete/stub/truncated sentences and mid-sentence collisions (e.g. 'and cause, so', 'and before recommending', 'here,.', 'complex,.', 'dealing with, corroded', '<p>Brand recommends.</p>', comma-ended paragraphs). Complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article;",
-          "(2) AISEO/GEO quality defects: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive exact-match keyword stuffing (same long focus phrase forced 2+ times into unnatural syntax), consecutive-section repetition that adds no new information, hollow 'we see/we recommend' filler without concrete diagnostic reasoning, and synthetic prompt-question blockquotes (rewrite into a genuine local before/after case with concrete outcomes already supported by the article);",
-          "(3) Unfulfilled pricing H2 promises: when an H2 mentions cost/pricing/how much but the section body has no concrete dollar ranges or service-call benchmarks, add realistic ranges grounded in what the article already implies (part type, motorization, trip/diagnosis) without inventing unsupported brand-specific MSRP;",
-          "(4) Internal link topical relevance & anchor audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated or mismatched page, EITHER repoint its href to a genuinely relevant URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a> back to plain text. Also fix split brand/product anchors, generic single-word anchors, broken/duplicated NAP links, or stray characters after </a>;",
+          "(2) AISEO/GEO quality & voice consistency: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive exact-match keyword stuffing, consecutive-section repetition that adds no new information, third-person voice switches inside recommendation subheadings/paragraphs (use consistent first-person 'Our Recommendation: ...' and 'We recommend ...' when the article speaks as 'we'), misplaced whole-article 'Best for ...' summary bullet lists sitting at the bottom of an unrelated process/measuring/installing section (remove or relocate cleanly), and synthetic prompt-question blockquotes;",
+          "(3) Pricing discipline (CRITICAL): NEVER invent dollar ranges or inject pricing boilerplate into sections. If repetitive pricing boilerplate (e.g. 'Pricing for ... typically ranges from $...') appears across multiple sections, REMOVE the redundant copies so pricing appears at most once in a single dedicated cost/pricing section (or remove unsourced pricing boilerplate entirely);",
+          "(4) Internal link topical relevance & unlinked anchor-phrase audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated/mismatched page or the article's own URL, EITHER repoint its href to a genuinely relevant unused URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a> back to plain text. Also scan prose for awkward unlinked link-phrase leftovers where a stripped or missing link left a raw post-title clause in plain text (e.g. 'during what happens at a consultation', 'working through finding a Hunter Douglas dealer', 'or read how to install light filtering shades') and rewrite those phrases into natural grammatical English (or link them to an unused matching URL from VERIFIED SITE URLS). Also fix split brand/product anchors, generic single-word anchors, broken/duplicated NAP links, or stray characters after </a>;",
           "(5) HTML & structural defects: orphan closing </div> with no matching open (especially around FAQ), missing <div class=\"flo-faq\"> around <h2 id=\"faq\"> + <details>, empty or punctuation-only <td> cells, ragged tables, redundant summary tables above matching <h3> subsections, empty label bullets, invalid JSON-LD, exposed AI editorial guardrails, or raw markdown/template leaks;",
-          "(6) Research & Fact-Checking E-E-A-T: strengthen thin 'Written by X. Research reviewed: Month Year.' lines with concrete local credentials already supported by the article (years of coastal install/repair experience, manufacturer certification, service area) without inventing fake certifications;",
-          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, <div class=\"flo-faq\">...</div>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant summary tables. Never invent URLs or unsupported brand MSRP. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
+          "(6) Research & Fact-Checking E-E-A-T: ensure external source bullets display clean human-readable document/source titles rather than raw truncated URL strings (never 'example.gov/path/to/file...'), and strengthen thin attribution lines with concrete local credentials already supported by the article without inventing fake certifications, prices, or URLs;",
+          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, <div class=\"flo-faq\">...</div>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant boilerplate. Never invent URLs or dollar ranges. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
         ].join(" "),
         user: [
           `PRE-FLAGGED DEFECTS:\n${defectList}`,
@@ -713,7 +786,7 @@ export async function runHarnessHtmlQualityControl(
         if (!out.includes(broken)) continue;
         out = out.replace(broken, fixed);
       }
-      out = runDeterministicHarnessHtmlCleanup(out);
+      out = runDeterministicHarnessHtmlCleanup(out, cleanupOpts);
       defects = scanHarnessHtmlContentDefects(out);
     } catch (err) {
       if (args.signal?.aborted) throw err;
@@ -723,6 +796,7 @@ export async function runHarnessHtmlQualityControl(
 
   if (defects.length > 0) {
     out = applyFinalHtmlDefectSafetyNet(out);
+    out = unwrapSelfLinksInHtml(out, args.currentPageUrl);
   }
 
   return out;

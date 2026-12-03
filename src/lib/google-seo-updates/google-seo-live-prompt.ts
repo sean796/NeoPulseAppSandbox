@@ -89,7 +89,7 @@ export async function generateGoogleSeoUpdates(): Promise<{
   return { entry: data.entry, state: data.state };
 }
 
-function withoutLinks(text: string): string {
+export function stripGoogleSeoLinks(text: string): string {
   return text
     .replace(/\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, "")
     .replace(/https?:\/\/\S+/g, "")
@@ -116,9 +116,9 @@ export function buildGoogleSeoOverviewText(
   for (const entry of sorted) {
     if (entry.date < cutoff) continue;
     for (const item of entry.items) {
-      const title = withoutLinks(item.title);
-      const body = withoutLinks(item.whatChanged);
-      const rule = withoutLinks(item.postRule);
+      const title = stripGoogleSeoLinks(item.title);
+      const body = stripGoogleSeoLinks(item.whatChanged);
+      const rule = stripGoogleSeoLinks(item.postRule);
       if (!title || !body) continue;
       const key = title.toLowerCase();
       if (seen.has(key)) continue;

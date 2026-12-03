@@ -3,9 +3,22 @@ import {
   callAgentCategoryOpenRouterChat,
   resolveModelForAgentCategory,
 } from "@/lib/openrouter-agent-category-api";
+import {
+  resetAgentModelCacheForTests,
+  writeGlobalAdsAgentModel,
+  writeGlobalMetaAgentModel,
+  writeGlobalReportAgentModel,
+  writeGlobalResearchAgentModel,
+} from "@/lib/global-agent-models";
+import { DEFAULT_SETTINGS } from "@/lib/optimization-settings-defaults";
 
 describe("openrouter agent category API", () => {
   beforeEach(() => {
+    resetAgentModelCacheForTests();
+    writeGlobalResearchAgentModel("google/gemini-2.5-flash-lite");
+    writeGlobalMetaAgentModel("google/gemini-2.5-flash");
+    writeGlobalReportAgentModel("google/gemini-2.5-flash-lite");
+    writeGlobalAdsAgentModel("google/gemini-2.5-flash-lite");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -20,13 +33,7 @@ describe("openrouter agent category API", () => {
       }) as Response),
     );
     vi.stubGlobal("localStorage", {
-      getItem: vi.fn((key: string) => {
-        if (key === "neo-pulse-agent-research-model") return "google/gemini-2.5-flash-lite";
-        if (key === "neo-pulse-agent-meta-model") return "google/gemini-2.5-flash";
-        if (key === "neo-pulse-agent-report-model") return "google/gemini-2.5-flash-lite";
-        if (key === "neo-pulse-agent-ads-model") return "google/gemini-2.5-flash-lite";
-        return null;
-      }),
+      getItem: vi.fn(() => null),
       setItem: vi.fn(),
       removeItem: vi.fn(),
     });
@@ -35,16 +42,18 @@ describe("openrouter agent category API", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetAgentModelCacheForTests();
   });
 
-  it("resolveModelForAgentCategory returns distinct pipeline models", () => {
-    expect(resolveModelForAgentCategory("research")).toContain("gemini");
-    expect(resolveModelForAgentCategory("meta")).toContain("gemini");
-    expect(resolveModelForAgentCategory("report")).toContain("gemini");
-    expect(resolveModelForAgentCategory("ads")).toContain("gemini");
+  it("resolveModelForAgentCategory returns Manager cache models", () => {
+    expect(resolveModelForAgentCategory("research")).toBe("google/gemini-2.5-flash-lite");
+    expect(resolveModelForAgentCategory("meta")).toBe("google/gemini-2.5-flash");
+    expect(resolveModelForAgentCategory("report")).toBe("google/gemini-2.5-flash-lite");
+    expect(resolveModelForAgentCategory("ads")).toBe("google/gemini-2.5-flash-lite");
+    expect(resolveModelForAgentCategory("blog")).toBe(DEFAULT_SETTINGS.model);
   });
 
-  it("posts to app OpenRouter route for research category", async () => {
+  it("posts agentCategory so the server can stamp the Manager model", async () => {
     await callAgentCategoryOpenRouterChat({
       category: "research",
       apiKey: "test-key",
@@ -55,5 +64,8 @@ describe("openrouter agent category API", () => {
     const url = String(vi.mocked(fetch).mock.calls[0]?.[0]);
     expect(url).toContain("/api/openrouter/chat-completion");
     expect(url).not.toContain("openrouter.ai");
+    const init = vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit | undefined;
+    const body = JSON.parse(String(init?.body ?? "{}")) as { agentCategory?: string };
+    expect(body.agentCategory).toBe("research");
   });
 });

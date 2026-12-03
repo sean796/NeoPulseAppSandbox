@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { parseModelJson } from "@/lib/model-json";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 
@@ -102,11 +102,12 @@ Return JSON: {"compliant":boolean,"section_html":"..."}`;
   try {
     const { content } = await callOpenRouterChatCompletion({
       apiKey: args.apiKey,
-      model: args.model?.trim() || getProductionModel(),
+      model: args.model?.trim() || getMetaModel(),
       system: isOverview ? OVERVIEW_SYSTEM : SYSTEM,
       user,
       maxTokens: openRouterMaxOutputTokens(),
       temperature: 0.25,
+      reasoning: { effort: "minimal", exclude: true },
       responseFormat: { type: "json_object" },
       signal: args.signal,
     });

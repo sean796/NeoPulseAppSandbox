@@ -147,7 +147,13 @@ export const buildBulkHarnessSectionUserPrompt = (
   sectionLinkTargetsBlock?: string,
   /** Competitor-comparison entity row (not SAP geo). */
   competitorComparisonHarness?: boolean,
+  /**
+   * When true, omit Blacklist/Humanizer RAG, shared AISO writing rules, and
+   * per-article research pools from the user prompt (they live once on system).
+   */
+  hoistSharedToSystem?: boolean,
 ): string => {
+  const hoistShared = Boolean(hoistSharedToSystem);
   const normalizedSiteUrl = connectedSite?.siteUrl ? connectedSite.siteUrl.replace(/\/+$/, "") : "";
   const storedKeyword = (primaryKeyword ?? acfContext?.keywordFocus ?? "").trim();
   const entityRaw = entity?.trim() ?? "";
@@ -238,51 +244,54 @@ Entity: ${normalizedEntity}. Use varied phrases: ${general.map((ex) => `"${ex}"`
 No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
 
   const acfParts: string[] = [];
-  if (acfContext?.promptModifier?.trim()) acfParts.push(`${OPTIMIZER_INSTRUCTIONS_LABEL}: ${acfContext.promptModifier.trim()}`);
-  if (acfContext?.keywordFocus?.trim()) acfParts.push(`Keyword focus: ${acfContext.keywordFocus.trim()}`);
-  if (acfContext?.serviceArea?.trim()) {
-    acfParts.push(
-      competitorComparisonHarness
-        ? `Competitor fields: ${acfContext.serviceArea.trim()}`
-        : `Service area: ${acfContext.serviceArea.trim()}`,
-    );
-  }
-  if (acfContext?.seoResearch?.trim()) {
-    acfParts.push(
-      `SEO content brief (JSON text in ACF seo_research - typically merged SERP/GSC/Semrush-style research from Overview; parse for intent - do not paste verbatim or keyword-stuff):\n${acfContext.seoResearch.trim()}`,
-    );
-  }
-  if (acfContext?.contentRelevantFields && typeof acfContext.contentRelevantFields === "object") {
-    for (const [k, v] of Object.entries(acfContext.contentRelevantFields)) {
-      if (v?.trim()) acfParts.push(`${k}: ${v.trim()}`);
+  if (!hoistShared) {
+    if (acfContext?.promptModifier?.trim()) acfParts.push(`${OPTIMIZER_INSTRUCTIONS_LABEL}: ${acfContext.promptModifier.trim()}`);
+    if (acfContext?.keywordFocus?.trim()) acfParts.push(`Keyword focus: ${acfContext.keywordFocus.trim()}`);
+    if (acfContext?.serviceArea?.trim()) {
+      acfParts.push(
+        competitorComparisonHarness
+          ? `Competitor fields: ${acfContext.serviceArea.trim()}`
+          : `Service area: ${acfContext.serviceArea.trim()}`,
+      );
+    }
+    if (acfContext?.seoResearch?.trim()) {
+      acfParts.push(
+        `SEO content brief (JSON text in ACF seo_research - typically merged SERP/GSC/Semrush-style research from Overview; parse for intent - do not paste verbatim or keyword-stuff):\n${acfContext.seoResearch.trim()}`,
+      );
+    }
+    if (acfContext?.contentRelevantFields && typeof acfContext.contentRelevantFields === "object") {
+      for (const [k, v] of Object.entries(acfContext.contentRelevantFields)) {
+        if (v?.trim()) acfParts.push(`${k}: ${v.trim()}`);
+      }
+    }
+    if (!isPressReleaseHarness) {
+      const generalFocusRule =
+        "Optimize for the page topic and primary keyword; the primary keyword is the main subject of the page, not the company name or a place.";
+      if (acfParts.length) acfParts.push(generalFocusRule);
     }
   }
-  if (!isPressReleaseHarness) {
-    const generalFocusRule =
-      "Optimize for the page topic and primary keyword; the primary keyword is the main subject of the page, not the company name or a place.";
-    if (acfParts.length) acfParts.push(generalFocusRule);
-  }
-  const acfBlock = acfParts.length ? `\n=== ACF ===\n${acfParts.join("\n")}\n=== END ACF ===\n` : "";
+  const acfBlock = !hoistShared && acfParts.length ? `\n=== ACF ===\n${acfParts.join("\n")}\n=== END ACF ===\n` : "";
 
   const gscBlock =
-    gscKeywordsContext && gscKeywordsContext.trim().length > 0
+    !hoistShared && gscKeywordsContext && gscKeywordsContext.trim().length > 0
       ? `\n${GSC_CONTENT_INTEGRATION_BLOCK}\n${gscKeywordsContext.trim()}\n`
       : "";
 
   const semrushKeywordsBlock =
-    semrushKeywordsContext && semrushKeywordsContext.trim().length > 0
+    !hoistShared && semrushKeywordsContext && semrushKeywordsContext.trim().length > 0
       ? `\n${SEMRUSH_KEYWORDS_RAG_BLOCK}\n${semrushKeywordsContext.trim()}\n`
       : "";
 
   const semrushScatterBlock =
-    semrushScatterContext && semrushScatterContext.trim().length > 0
+    !hoistShared && semrushScatterContext && semrushScatterContext.trim().length > 0
       ? `\n${SEMRUSH_CLUSTER_SCATTER_BLOCK}\n${semrushScatterContext.trim()}\n`
       : "";
 
-  const llmAuditBlock = formatLlmAuditHarnessPromptBlock(llmAuditSummary ?? "");
-  const dfsArticleAuditHarnessBlock = dfsArticleAuditBlock?.trim()
-    ? formatDfsArticleAuditHarnessPromptBlockFromText(dfsArticleAuditBlock)
-    : "";
+  const llmAuditBlock = hoistShared ? "" : formatLlmAuditHarnessPromptBlock(llmAuditSummary ?? "");
+  const dfsArticleAuditHarnessBlock =
+    hoistShared || !dfsArticleAuditBlock?.trim()
+      ? ""
+      : formatDfsArticleAuditHarnessPromptBlockFromText(dfsArticleAuditBlock);
 
   const siblingBlock = isPressReleaseHarness
     ? "Other blocks of this release are written separately. Output only this block with your own invented ## subhead; do not preview or duplicate other blocks."
@@ -324,18 +333,18 @@ No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
       ].join("\n");
 
   return [
-    buildBlacklistRagBlock(),
+    hoistShared ? "" : buildBlacklistRagBlock(),
     scopeRule,
     FORBIDDEN_WORDS_USER_PROMPT_REMINDER,
     HUMANIZER_USER_PROMPT_REMINDER,
     lengthRule,
-    isPressReleaseHarness ? "" : INSTALLER_EXPERTISE_GATE_RULE,
-    isPressReleaseHarness ? "" : FORBIDDEN_HOLLOW_AUTHORITY_RULE,
-    isPressReleaseHarness ? "" : A_PLUS_HOMEOWNER_ARTICLE_RULE,
-    isPressReleaseHarness ? "" : A_PLUS_KEYWORD_AUTHORITY_RULE,
-    isPressReleaseHarness ? "" : AISO_AUTHORITY_PHRASING_RULE,
-    isPressReleaseHarness ? "" : AISO_DEPTH_RULE,
-    isPressReleaseHarness ? "" : AISO_SEMANTIC_BREADTH_RULE,
+    hoistShared || isPressReleaseHarness ? "" : INSTALLER_EXPERTISE_GATE_RULE,
+    hoistShared || isPressReleaseHarness ? "" : FORBIDDEN_HOLLOW_AUTHORITY_RULE,
+    hoistShared || isPressReleaseHarness ? "" : A_PLUS_HOMEOWNER_ARTICLE_RULE,
+    hoistShared || isPressReleaseHarness ? "" : A_PLUS_KEYWORD_AUTHORITY_RULE,
+    hoistShared || isPressReleaseHarness ? "" : AISO_AUTHORITY_PHRASING_RULE,
+    hoistShared || isPressReleaseHarness ? "" : AISO_DEPTH_RULE,
+    hoistShared || isPressReleaseHarness ? "" : AISO_SEMANTIC_BREADTH_RULE,
     isPressReleaseHarness || !entityKeywordVariantBlock ? "" : entityKeywordVariantBlock,
     isPressReleaseHarness || !connectedSite || !isIllustrativeBodySection
       ? ""
@@ -349,16 +358,16 @@ No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
     isPressReleaseHarness || isOverviewSection || !connectedSite || isIllustrativeBodySection
       ? ""
       : NON_ILLUSTRATIVE_HYPOTHETICAL_BAN_RULE,
-    AUTHENTICITY_WRITER_RULE,
+    hoistShared ? "" : AUTHENTICITY_WRITER_RULE,
     hasEntity && !isPressReleaseHarness
       ? competitorComparisonHarness
         ? formatCompetitorComparisonWriterBlock(normalizedEntity, connectedSite?.name)
         : formatSapPageWriterBlock(normalizedEntity)
       : "",
     isPressReleaseHarness || isOverviewSection ? "" : FIRST_PARAGRAPH_AUTHORITY_RULE,
-    FIRST_PARTY_AUTHORITY_WRITING_RULE,
-    isPressReleaseHarness ? "" : BUSINESS_CONTACT_CAP_RULE,
-    PHRASE_VARIATION_RULE,
+    hoistShared ? "" : FIRST_PARTY_AUTHORITY_WRITING_RULE,
+    hoistShared || isPressReleaseHarness ? "" : BUSINESS_CONTACT_CAP_RULE,
+    hoistShared ? "" : PHRASE_VARIATION_RULE,
     connectedSite && storedKeyword && !isPressReleaseHarness
       ? connectedSiteTopicAisoRules(storedKeyword)
       : "",
@@ -401,7 +410,7 @@ No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
     llmAuditBlock,
     dfsArticleAuditHarnessBlock,
     answerGroundingBlock?.trim() ? answerGroundingBlock.trim() : "",
-    firstPartyAuthorityBlock?.trim() ? firstPartyAuthorityBlock.trim() : "",
+    hoistShared ? "" : firstPartyAuthorityBlock?.trim() ? firstPartyAuthorityBlock.trim() : "",
     gscBlock,
     semrushKeywordsBlock,
     semrushScatterBlock,

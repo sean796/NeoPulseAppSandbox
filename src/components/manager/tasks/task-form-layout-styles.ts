@@ -13,7 +13,8 @@ export const TASK_FORM_COMPACT_INFIELD_LABEL_CLASS = "text-base leading-tight te
 export const TASK_FORM_CELL_CLASS =
   "flex min-h-12 min-w-0 flex-col justify-center rounded-none bg-ui-field px-2 py-1.5";
 
-export const TASK_FORM_PLACEHOLDER_CELL_CLASS = "flex min-h-9 min-w-0 items-center rounded-none bg-ui-field";
+export const TASK_FORM_PLACEHOLDER_CELL_CLASS =
+  "flex min-h-9 min-w-0 items-center rounded-none bg-zinc-800/90";
 
 export const TASK_FORM_DIALOG_BUTTON_CLASS = "rounded-none";
 

@@ -30,6 +30,13 @@ export interface UniversalStudioHeaderProps {
 
   /** Band 1 right zone: primary icon actions (Auto SEO, Publish). */
   titleActions?: ReactNode;
+  /**
+   * Optional Band 1 left override (defaults to URL pill + prompt log).
+   * Task Manager passes a path-style scope pill here.
+   */
+  band1Left?: ReactNode;
+  /** Skip DetailsDockPortal when the studio has no Details drawer body. */
+  hideDetailsPortal?: boolean;
   /** Row 2 left zone: filters, selects, image options, schedule, etc. */
   filters?: ReactNode;
   /** Row 2 right zone: secondary actions (Sync, Generate, etc.). */
@@ -67,6 +74,8 @@ export function UniversalStudioHeader({
   siteUrl,
   promptLogFile = null,
   titleActions,
+  band1Left,
+  hideDetailsPortal = false,
   filters,
   actions,
   busy = false,
@@ -117,49 +126,55 @@ export function UniversalStudioHeader({
       <div className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between border-b border-white/10 bg-black px-3 overflow-x-auto scrollbar-none">
         {/* Left: Studio Select + Vertical Separator + Live URL Link Out (Locked min/max to prevent CLS) */}
         <div className="flex min-w-0 shrink-0 items-center gap-2">
-          {/* External Live URL */}
-          {titleUrlOptimizing ? (
-            <div
-              className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 flex-col justify-center gap-1 rounded-none border border-primary/35 bg-ui-field px-2.5 animate-meta-opt-breathe"
-              role="status"
-              aria-live="polite"
-              aria-label="Optimizing title and URL"
-            >
-              <div className="h-2 w-4/5 max-w-full rounded-none bg-ui-field-hover" />
-              <div className="h-1.5 w-3/5 max-w-full rounded-none bg-ui-field-hover/80" />
-            </div>
-          ) : externalHref ? (
-            <a
-              href={externalHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground transition-colors hover:border-white/20 hover:bg-ui-field-hover hover:text-white"
-              title={`Open live URL in new tab: ${externalHref}`}
-            >
-              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base text-foreground group-hover:text-white mr-2 text-left">
-                {displayPath || "/"}
-              </span>
-              <ExternalLink
-                className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-                aria-hidden
-              />
-            </a>
+          {band1Left != null ? (
+            band1Left
           ) : (
-            <div
-              className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/5 bg-ui-field/40 px-2.5 text-xs text-muted-foreground"
-              title="No active page or site URL"
-            >
-              <span className="font-mono text-base">No active URL</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-40" aria-hidden />
-            </div>
+            <>
+              {/* External Live URL */}
+              {titleUrlOptimizing ? (
+                <div
+                  className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 flex-col justify-center gap-1 rounded-none border border-primary/35 bg-ui-field px-2.5 animate-meta-opt-breathe"
+                  role="status"
+                  aria-live="polite"
+                  aria-label="Optimizing title and URL"
+                >
+                  <div className="h-2 w-4/5 max-w-full rounded-none bg-ui-field-hover" />
+                  <div className="h-1.5 w-3/5 max-w-full rounded-none bg-ui-field-hover/80" />
+                </div>
+              ) : externalHref ? (
+                <a
+                  href={externalHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground transition-colors hover:border-white/20 hover:bg-ui-field-hover hover:text-white"
+                  title={`Open live URL in new tab: ${externalHref}`}
+                >
+                  <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base text-foreground group-hover:text-white mr-2 text-left">
+                    {displayPath || "/"}
+                  </span>
+                  <ExternalLink
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                    aria-hidden
+                  />
+                </a>
+              ) : (
+                <div
+                  className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/5 bg-ui-field/40 px-2.5 text-xs text-muted-foreground"
+                  title="No active page or site URL"
+                >
+                  <span className="font-mono text-base">No active URL</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-40" aria-hidden />
+                </div>
+              )}
+              <Button
+                size="icon" icon={FileDown}
+                disabled={!promptLogFile}
+                onClick={() => promptLogFile && triggerBlobDownload(promptLogFile)}
+                title={promptLogFile ? "Download prompt log (every model call for this row)" : "Prompt log available after generation"}
+                aria-label="Download prompt log"
+              ></Button>
+            </>
           )}
-          <Button
-            size="icon" icon={FileDown}
-            disabled={!promptLogFile}
-            onClick={() => promptLogFile && triggerBlobDownload(promptLogFile)}
-            title={promptLogFile ? "Download prompt log (every model call for this row)" : "Prompt log available after generation"}
-            aria-label="Download prompt log"
-          ></Button>
         </div>
 
         {titleActions ? (
@@ -183,7 +198,9 @@ export function UniversalStudioHeader({
         </div>
       ) : null}
 
-      <DetailsDockPortal id={detailsPanelId}>{drawerContent}</DetailsDockPortal>
+      {hideDetailsPortal ? null : (
+        <DetailsDockPortal id={detailsPanelId}>{drawerContent}</DetailsDockPortal>
+      )}
     </header>
   );
 }

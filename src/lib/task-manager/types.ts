@@ -3,6 +3,10 @@ export type WorkspaceTaskStatus = "running" | "done" | "error" | "cancelled";
 /** Snapshot of the studio surface where the task was started. */
 export type WorkspaceTaskRestore = {
   sitemapSource?: "pages" | "posts" | "sap";
+  /** URLs in the Auto SEO batch (Restart re-selects these). */
+  autoSeoJobUrls?: string[];
+  /** URLs finished before interrupt (Restart skips these when present). */
+  autoSeoCompletedUrls?: string[];
 };
 
 export type WorkspaceTask = {

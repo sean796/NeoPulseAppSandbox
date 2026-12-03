@@ -180,6 +180,7 @@ export function wrapAnchorInReplacement(
   replacement: string,
   anchor: string,
   sourceUrl: string,
+  sourceTitle?: string,
 ): string {
   const a = anchor.trim();
   const href = sourceUrl.trim();
@@ -201,14 +202,14 @@ export function wrapAnchorInReplacement(
   }
   const before = replacement.slice(0, idx);
   const after = replacement.slice(idx + a.length);
-  return `${before}${evidenceLinkMarkdown({ href, anchor: a })}${after}`;
+  return `${before}${evidenceLinkMarkdown({ href, anchor: a, sourceTitle })}${after}`;
 }
 
 /** Build the HTML replacement for one validated edit (improve has no citation). */
 export function replacementHtmlForFactEdit(edit: ProductFactEdit): string {
   if (!edit.replacement) return "";
   if (edit.verdict === "improve") return edit.replacement;
-  return wrapAnchorInReplacement(edit.replacement, edit.anchor, edit.sourceUrl);
+  return wrapAnchorInReplacement(edit.replacement, edit.anchor, edit.sourceUrl, edit.sourceTitle);
 }
 
 export function validateProductFactEdit(

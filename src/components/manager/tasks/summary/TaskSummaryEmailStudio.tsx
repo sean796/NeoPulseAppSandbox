@@ -3,11 +3,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { TaskSummaryEmailDock } from "@/components/manager/tasks/summary/TaskSummaryEmailDock";
-import { TaskSummaryTasksDock } from "@/components/manager/tasks/summary/TaskSummaryTasksDock";
-import { loadApiKey } from "@/lib/api";
-import { dismissWorkspaceTask, listWorkspaceTasks } from "@/lib/task-manager/runtime-store";
 import { fetchChangelogArchive } from "@/lib/changelog/changelog-api";
 import { fetchGoogleSeoArchive } from "@/lib/google-seo-updates/google-seo-live-prompt";
+import { fetchTaskDetail } from "@/lib/tasks-api";
 import { generateTaskSummaryEmailDraft } from "@/lib/task-summary-email/task-summary-email-agent";
 import {
   buildTaskSummaryEmailHtml,
@@ -19,9 +17,10 @@ import {
   selectLatestGoogleSeoEntryForSummary,
 } from "@/lib/task-summary-email/task-summary-email-seo-updates";
 import {
+  buildBaselineTaskSummaryDraft,
   buildTaskSummaryPacketFromSelection,
   defaultSummaryRange,
-  mergeSummarySourceTasks,
+  managerTasksToSummaryTasks,
 } from "@/lib/task-summary-email/task-summary-email-sources";
 import {
   buildTaskClientOptions,
@@ -35,15 +34,12 @@ import {
   saveDeliveryDefaults,
   saveDraftSnapshot,
   type TaskSummaryEmailDraft,
-  type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
-import { deleteTask, fetchAllTeamTasks } from "@/lib/tasks-api";
+import type { TeamTask } from "@/lib/tasks-types";
 import { sendTeamMail } from "@/lib/teams-api";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
-import { Button } from "@/ui";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
 import { TaskSummaryReportCanvas } from "@/components/manager/tasks/summary/TaskSummaryReportCanvas";
-import { cn } from "@/lib/utils";
 
 function isValidEmail(value: string): boolean {
   const trimmed = value.trim();
@@ -87,14 +83,22 @@ async function loadSeoNewsletterForDraft(): Promise<string | null> {
 }
 
 export type TaskSummaryEmailStudioProps = {
-  onToolbarChange?: (toolbar: React.ReactNode | null) => void;
+  /** Same visible Manager tasks as the permanent left dock. */
+  tasks: TeamTask[];
+  /** Same checkbox selection as the permanent left dock. */
+  checkedTaskIds: Set<number>;
 };
 
+/**
+ * Summary canvas + email panel only.
+ * Left dock stays permanently in TasksShell (shared StudioLeftDock).
+ */
 export function TaskSummaryEmailStudio({
-  onToolbarChange,
-}: TaskSummaryEmailStudioProps = {}): React.ReactElement {
+  tasks,
+  checkedTaskIds,
+}: TaskSummaryEmailStudioProps): React.ReactElement {
   const { user } = useAuth();
-  const { activeTeam, members, refreshTasksWorkspace } = useTeam();
+  const { activeTeam, members } = useTeam();
   const { sites } = useWordPressSites();
   const teamId = activeTeam?.id ?? 0;
 
@@ -119,14 +123,30 @@ export function TaskSummaryEmailStudio({
       { replyTo: user?.email ?? "" },
     );
   });
-  const [, setStatusLine] = useState("Ready");
-  const [busy, setBusy] = useState<"idle" | "generate" | "send" | "load" | "delete">("idle");
+  const [statusLine, setStatusLine] = useState("Ready");
+  const [busy, setBusy] = useState<"idle" | "generate" | "send">("idle");
   const [hydrated, setHydrated] = useState(false);
-  const [sourceTasks, setSourceTasks] = useState<TaskSummarySourceTask[]>([]);
-  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(() => new Set());
-  const [tasksLoaded, setTasksLoaded] = useState(false);
   const [splashOn, setSplashOn] = useState(true);
   const autoSummarizedRef = useRef(false);
+  const lastSelectionKeyRef = useRef("");
+
+  const sourceTasks = useMemo(
+    () => managerTasksToSummaryTasks(tasks, siteNameById),
+    [tasks, siteNameById],
+  );
+
+  const selectedTasks = useMemo(() => {
+    if (checkedTaskIds.size > 0) {
+      const checked = tasks.filter((task) => checkedTaskIds.has(task.id));
+      return managerTasksToSummaryTasks(checked, siteNameById);
+    }
+    return sourceTasks;
+  }, [checkedTaskIds, tasks, siteNameById, sourceTasks]);
+
+  const selectionKey = useMemo(
+    () => selectedTasks.map((task) => task.id).join("|"),
+    [selectedTasks],
+  );
 
   useEffect(() => {
     if (!teamId || hydrated) return;
@@ -190,153 +210,74 @@ export function TaskSummaryEmailStudio({
 
   const emailParts = useMemo(() => buildTaskSummaryEmailParts(draft), [draft]);
 
-  const selectedTasks = useMemo(
-    () => sourceTasks.filter((task) => selectedTaskIds.has(task.id)),
-    [selectedTaskIds, sourceTasks],
-  );
-
   const handleSaveDeliveryDefaults = useCallback(() => {
     if (!teamId) return;
     saveDeliveryDefaults(teamId, draft.delivery);
     setStatusLine("Delivery defaults saved");
   }, [draft.delivery, teamId]);
 
-  const loadSourceTasks = useCallback(async () => {
-    if (!teamId) throw new Error("Select a team first.");
-    const managerTasks = await fetchAllTeamTasks(teamId);
-    const workspaceTasks = listWorkspaceTasks();
-    return mergeSummarySourceTasks(managerTasks, workspaceTasks, siteNameById);
-  }, [siteNameById, teamId]);
-
-  const handleRefreshTasks = useCallback(async () => {
-    if (!teamId || busy === "load") return;
-    setBusy("load");
-    setStatusLine("Loading tasks…");
-    try {
-      const merged = await loadSourceTasks();
-      setSourceTasks(merged);
-      setSelectedTaskIds((prev) => {
-        if (prev.size === 0 && !tasksLoaded) {
-          return new Set(merged.map((task) => task.id));
-        }
-        const valid = new Set(merged.map((task) => task.id));
-        const next = new Set<string>();
-        for (const id of prev) {
-          if (valid.has(id)) next.add(id);
-        }
-        return next;
+  const syncDraftSiteCards = useCallback(
+    (nextTasks: typeof selectedTasks) => {
+      setDraft((prev) => {
+        const packet = buildTaskSummaryPacketFromSelection({
+          selectedTasks: nextTasks,
+          rangeStartIso: prev.rangeStartIso,
+          rangeEndIso: prev.rangeEndIso,
+        });
+        const baseline = buildBaselineTaskSummaryDraft({
+          packet,
+          delivery: prev.delivery,
+        });
+        const merged = normalizeTaskSummaryDraft({
+          ...prev,
+          rollupLine: baseline.rollupLine,
+          siteCards: baseline.siteCards,
+          htmlOverride: "",
+        });
+        return {
+          ...merged,
+          htmlOverride: buildTaskSummaryEmailHtml(merged),
+        };
       });
-      setTasksLoaded(true);
-      setStatusLine(`${merged.length} tasks loaded`);
-    } catch (err) {
-      setStatusLine(err instanceof Error ? err.message : "Could not load tasks.");
-    } finally {
-      setBusy("idle");
-    }
-  }, [busy, loadSourceTasks, tasksLoaded, teamId]);
-
-  useEffect(() => {
-    if (!teamId || !hydrated || tasksLoaded) return;
-    void handleRefreshTasks();
-  }, [handleRefreshTasks, hydrated, tasksLoaded, teamId]);
-
-  const handleToggleTask = useCallback((taskId: string) => {
-    setSelectedTaskIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(taskId)) next.delete(taskId);
-      else next.add(taskId);
-      return next;
-    });
-  }, []);
-
-  const handleToggleSelectAllVisible = useCallback((visibleIds: string[]) => {
-    setSelectedTaskIds((prev) => {
-      if (visibleIds.length === 0) return prev;
-      const allSelected = visibleIds.every((id) => prev.has(id));
-      const next = new Set(prev);
-      if (allSelected) {
-        for (const id of visibleIds) next.delete(id);
-      } else {
-        for (const id of visibleIds) next.add(id);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleDeleteSourceTasks = useCallback(
-    async (targets: TaskSummarySourceTask[]) => {
-      if (targets.length === 0 || busy === "delete") return;
-      setBusy("delete");
-      setStatusLine(targets.length === 1 ? "Deleting task…" : `Deleting ${targets.length} tasks…`);
-      try {
-        const deletedIds = new Set<string>();
-        const workspaceNow = listWorkspaceTasks();
-        let managerDeleted = false;
-
-        for (const task of targets) {
-          if (task.source === "workspace") {
-            const wsId = task.id.startsWith("workspace-")
-              ? task.id.slice("workspace-".length)
-              : task.id;
-            dismissWorkspaceTask(wsId);
-            deletedIds.add(task.id);
-          } else if (task.source === "manager" && teamId) {
-            const rawId = task.id.startsWith("manager-")
-              ? task.id.slice("manager-".length)
-              : task.id;
-            const numericId = Number(rawId);
-            if (Number.isFinite(numericId) && numericId > 0) {
-              const res = await deleteTask(teamId, numericId);
-              if (res.ok) {
-                deletedIds.add(task.id);
-                managerDeleted = true;
-                for (const ws of workspaceNow) {
-                  if (ws.syncedTeamTaskId === numericId) {
-                    dismissWorkspaceTask(ws.id);
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        if (deletedIds.size > 0) {
-          setSourceTasks((prev) => prev.filter((t) => !deletedIds.has(t.id)));
-          setSelectedTaskIds((prev) => {
-            const next = new Set(prev);
-            for (const id of deletedIds) next.delete(id);
-            return next;
-          });
-          if (managerDeleted) {
-            void refreshTasksWorkspace();
-          }
-          setStatusLine(
-            deletedIds.size === 1 ? "Deleted 1 task" : `Deleted ${deletedIds.size} tasks`,
-          );
-        } else {
-          setStatusLine("Could not delete task.");
-        }
-      } catch (err) {
-        setStatusLine(err instanceof Error ? err.message : "Could not delete task.");
-      } finally {
-        setBusy("idle");
-      }
     },
-    [busy, refreshTasksWorkspace, teamId],
+    [],
   );
 
   const handleGenerate = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
-    const apiKey = loadApiKey()?.trim() ?? "";
-    if (!apiKey) {
-      setStatusLine("OpenRouter API key required to auto-generate.");
+    if (selectedTasks.length === 0) {
+      setStatusLine("Select at least one task to generate.");
+      syncDraftSiteCards([]);
       return;
     }
     setBusy("generate");
     setStatusLine("Generating summary…");
     try {
+      const enrichedSelectedTasks = await Promise.all(
+        selectedTasks.map(async (sourceTask) => {
+          const numericId = Number(sourceTask.id.replace("manager-", ""));
+          if (!Number.isFinite(numericId) || numericId <= 0) return sourceTask;
+          try {
+            const detail = await fetchTaskDetail(teamId, numericId);
+            const subTitles = (detail.subtasks ?? [])
+              .map((sub) => sub.title.trim())
+              .filter(Boolean);
+            if (subTitles.length === 0) return sourceTask;
+            const summaryLine = subTitles.join("; ");
+            return {
+              ...sourceTask,
+              description: sourceTask.description
+                ? `${sourceTask.description}\n${summaryLine}`
+                : summaryLine,
+              stepSummary: summaryLine,
+            };
+          } catch {
+            return sourceTask;
+          }
+        }),
+      );
       const packet = buildTaskSummaryPacketFromSelection({
-        selectedTasks,
+        selectedTasks: enrichedSelectedTasks,
         rangeStartIso: draft.rangeStartIso,
         rangeEndIso: draft.rangeEndIso,
       });
@@ -346,11 +287,16 @@ export function TaskSummaryEmailStudio({
           () => [] as TaskSummaryEmailDraft["changelogEntries"],
         ),
       ]);
+      const activeChangelogEntry =
+        draft.sectionEnabled.changelog !== false
+          ? (changelogEntries[0] ?? draft.changelogEntries[0] ?? null)
+          : null;
       const next = await generateTaskSummaryEmailDraft({
         packet,
-        apiKey,
         delivery: draft.delivery,
-        seoUpdateNewsletterJson: seoNewsletterJson ?? undefined,
+        seoUpdateNewsletterJson:
+          draft.sectionEnabled.seoUpdates !== false ? (seoNewsletterJson ?? undefined) : undefined,
+        changelogEntry: activeChangelogEntry,
       });
       setDraft((prev) => {
         const merged = normalizeTaskSummaryDraft({
@@ -373,14 +319,47 @@ export function TaskSummaryEmailStudio({
         };
       });
       setStatusLine(
-        `Generated · ${packet.completedInPeriod.length} done · ${packet.activeInHand.length} in hand`,
+        `Generated · ${packet.completedInPeriod.length} done · ${packet.activeInHand.length} in progress`,
       );
     } catch (err) {
       setStatusLine(err instanceof Error ? err.message : "Auto-generate failed.");
     } finally {
       setBusy("idle");
     }
-  }, [busy, draft.delivery, draft.rangeEndIso, draft.rangeStartIso, selectedTasks, teamId]);
+  }, [
+    busy,
+    draft.changelogEntries,
+    draft.delivery,
+    draft.rangeEndIso,
+    draft.rangeStartIso,
+    draft.sectionEnabled.changelog,
+    draft.sectionEnabled.seoUpdates,
+    selectedTasks,
+    syncDraftSiteCards,
+    teamId,
+  ]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    syncDraftSiteCards(selectedTasks);
+  }, [hydrated, selectedTasks, syncDraftSiteCards]);
+
+  useEffect(() => {
+    if (!hydrated || busy !== "idle") return;
+    if (selectionKey === lastSelectionKeyRef.current) return;
+    lastSelectionKeyRef.current = selectionKey;
+    if (!autoSummarizedRef.current) {
+      autoSummarizedRef.current = true;
+      if (selectedTasks.length === 0) {
+        setSplashOn(false);
+        return;
+      }
+      void handleGenerate().finally(() => setSplashOn(false));
+      return;
+    }
+    if (selectedTasks.length === 0) return;
+    void handleGenerate();
+  }, [busy, handleGenerate, hydrated, selectedTasks.length, selectionKey]);
 
   const handleSend = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
@@ -433,49 +412,12 @@ export function TaskSummaryEmailStudio({
     }
   }, [busy, draft.delivery, emailParts, teamId]);
 
-  useEffect(() => {
-    if (!tasksLoaded || autoSummarizedRef.current || busy !== "idle") return;
-    autoSummarizedRef.current = true;
-    if (selectedTasks.length === 0) {
-      setSplashOn(false);
-      return;
-    }
-    void handleGenerate().finally(() => setSplashOn(false));
-  }, [busy, handleGenerate, selectedTasks, tasksLoaded]);
-
-  useEffect(() => {
-    if (!onToolbarChange) return;
-    onToolbarChange(
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Button
-          type="button"
-          variant="run"
-          disabled={busy !== "idle" || !teamId}
-          onClick={() => void handleSend()}
-        >
-          {busy === "send" ? "Sending…" : "Send"}
-        </Button>
-      </div>,
-    );
-    return () => onToolbarChange(null);
-  }, [busy, handleSend, onToolbarChange, teamId]);
+  void statusLine;
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-black font-sans text-base">
-      <TaskSummaryTasksDock
-        tasks={sourceTasks}
-        selectedTaskIds={selectedTaskIds}
-        loading={busy === "load"}
-        deleting={busy === "delete"}
-        onToggleTask={handleToggleTask}
-        onToggleSelectAllVisible={handleToggleSelectAllVisible}
-        onDeleteTask={(task) => void handleDeleteSourceTasks([task])}
-        onDeleteSelected={(targets) => void handleDeleteSourceTasks(targets)}
-        onRefresh={() => void handleRefreshTasks()}
-      />
-
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", splashOn ? "invisible" : "")}>
+        <div className={splashOn ? "invisible flex min-h-0 min-w-0 flex-1 flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
           <TaskSummaryReportCanvas draft={draft} onChange={setDraft} />
         </div>
         <ContentOptimizerSplashOverlay
@@ -488,13 +430,16 @@ export function TaskSummaryEmailStudio({
 
       <aside
         aria-label="Summary email settings"
-        className="flex w-[24rem] shrink-0 flex-col overflow-hidden border-l border-white/10 bg-black"
+        className="flex w-[24rem] min-w-[24rem] max-w-[24rem] shrink-0 flex-col overflow-hidden border-l border-white/10 bg-black"
       >
         <TaskSummaryEmailDock
           draft={draft}
           members={members}
           onChange={setDraft}
           onSaveDeliveryDefaults={handleSaveDeliveryDefaults}
+          onSend={() => void handleSend()}
+          sendDisabled={!teamId || busy !== "idle"}
+          sendBusy={busy === "send"}
         />
       </aside>
     </div>

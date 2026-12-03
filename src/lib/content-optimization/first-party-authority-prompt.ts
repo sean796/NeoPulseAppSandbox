@@ -214,9 +214,9 @@ After the section H2 (use this section's checklist title exactly — 3-8 words, 
 HTML:
 <p>{situationHook only — 1-2 sentences: general decision context for readers facing this topic. Introduce the tension at industry/reader level. Forbidden: any invented first name; scenarioQuestion; repeating blockquote prose; "Scenario:" prefix.}</p>
 <blockquote><p>{situationOpener + scenarioNarrative — 2-3 sentences: the specific stuck moment, ONE choice from the Answer, why they are stuck. Use "a homeowner", "their", or "the household" — never a first name. Weave scenarioQuestion here as a normal sentence when assigned. Weave the place name inside this sentence as [[LINK:service-area page title|short place]] when CITY INTERNAL LINK is listed. Forbidden: a location cite as the first child of the blockquote; forbidden "{place} —" or "{place} -" before the scenario sentence; forbidden copying situationHook from the intro.}</p></blockquote>
-<h3>Recommendation: {specific pick title that matches Answer, short}</h3>
-<p>MANDATORY SITE-FIRST (complete 2-3 sentences, at least 25 words): {Connected business name} would recommend / recommends … Name the specific hardware/product/method chosen, how it resolves the exact failure or constraint, why a more expensive or full replacement is not needed (when relevant), and the concrete outcome. Forbidden: stopping at a stub like "{Business} recommends.", opening with a first name, they should, or a generic a-business-should.</p>
-Markdown — same shape: ## {this section's checklist title}, summary paragraph, blockquote, ### Recommendation: {specific pick title that matches Answer, short}, then the same mandatory SITE-FIRST paragraph.
+<h3>Our Recommendation: {specific pick title that matches Answer, short, Standard Title Case}</h3>
+<p>MANDATORY FIRST-PERSON RECOMMENDATION (complete 2-3 sentences, at least 25 words): We recommend … Name the specific hardware/product/method chosen, how it resolves the exact failure or constraint, why a more expensive or full replacement is not needed (when relevant), and the concrete outcome. Match the rest of the article's first-person "we" voice (never switch to awkward third-person "{Business} would recommend"). Forbidden: stopping at a stub like "We recommend this.", opening with a first name, they should, or a generic a-business-should.</p>
+Markdown — same shape: ## {this section's checklist title}, summary paragraph, blockquote, ### Our Recommendation: {specific pick title that matches Answer, short}, then the same mandatory first-person recommendation paragraph.
 ${ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN}
 Forbidden: "A realistic local situation" or "A realistic local scenario" as the H2; a full scenario question as H2 or H3; Scenario as an H3 heading; any link inside H2 or H3; demonstrating that products exist without a decision; a vertical Answer does not discuss; checklist-dumping every article topic; keyword+location slug in the H2; ending after Recommendation h3 with no p.`;
 
@@ -227,15 +227,15 @@ export const ILLUSTRATIVE_SCENARIO_PERSONA_RULE = `**ILLUSTRATIVE SITUATION + SI
 3. **Decision matching Answer (mandatory)**: Blockquote + recommendation show ONE decision from Keyword + Answer — not a product catalog and not a different vertical.
 4. **Short H2, scenario in body**: H2 is a short topic title (3-8 words), like other body H2s. Intro <p> sets general context (situationHook). Blockquote carries situationOpener + scenarioNarrative. Put scenarioQuestion in the blockquote only. Forbidden: first names in the intro p; scenarioQuestion in the intro p; scenarioQuestion as H2 or H3; Scenario as an H3 heading.
 5. **Compact, non-redundant**: Intro 1-2 sentences (general setup only); blockquote 2-3 sentences (situation only); recommendation p 2 sentences max. Intro and blockquote must not say the same thing.
-6. **Titled recommendation h3 + mandatory paragraph**: The recommendation h3 reads exactly "Recommendation: {short pick title}" (the word Recommendation, a colon, then the short pick title). Forbidden: the pick title alone as h3, "Recommendation" with a period or no colon, stopping after the Recommendation h3 with no <p>. Forbidden: links in H2 or H3.
-7. **Site-first recommendation**: Recommendation <p> opens with the connected business name as the grammatical subject ("{Business} would recommend…"). Forbidden: advice that opens with an invented first name.
+6. **Titled recommendation h3 + mandatory paragraph**: The recommendation h3 reads exactly "Our Recommendation: {short pick title}" (Standard Title Case after the colon). Forbidden: the pick title alone as h3, "Recommendation" with a period or no colon, stopping after the Recommendation h3 with no <p>. Forbidden: links in H2 or H3.
+7. **Consistent first-person voice**: Recommendation <p> opens in first-person ("We recommend…") matching the rest of the article (never awkward third-person "{Business} would recommend…"). Forbidden: advice that opens with an invented first name.
 8. **Answer ceiling**: Economic numbers must not exceed Answer qualification.
 9. **One block only**: Forbidden: a second Recommendation pair in this H2.
 ${ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE}`;
 
 /** Body [ILLUSTRATIVE] H2: mandatory situation + site recommendation (prompt-level; no HTML injectors). */
 export const ILLUSTRATIVE_BLOCKQUOTE_RULE = `**ILLUSTRATIVE SCENARIO (NON-NEGOTIABLE)**:
-1. Exactly one body H2 carries [ILLUSTRATIVE]: short H2 + intro p + blockquote + an h3 that reads exactly "Recommendation: {short pick title}" + **mandatory recommendation p (2-3 sentences)**. Forbidden: ending after Recommendation h3 with no following <p>. Forbidden: Scenario as an H3.
+1. Exactly one body H2 carries [ILLUSTRATIVE]: short H2 + intro p + blockquote + an h3 that reads exactly "Our Recommendation: {short pick title}" + **mandatory recommendation p (2-3 sentences)**. Forbidden: ending after Recommendation h3 with no following <p>. Forbidden: Scenario as an H3.
 2. Ground to Answer: the situation decision must match Answer topic; economic numbers and payback framing must not exceed Answer qualification. When ANSWER GROUNDING block is present, treat Answer text as the topic contract and the ceiling.
 3. **ILLUSTRATIVE EXAMPLE block is mandatory**: Copy its structured fields with minimal edit: situationHook → intro p (general context, no first name), scenarioQuestion + scenarioNarrative → blockquote (situationOpener, no first name; never a heading), recommendationTitle → Recommendation h3, recommendationParagraph → following p. Intro and blockquote must not repeat each other. Forbidden to invent a first name. ${ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN}
 4. Overview announces the example; the full situation lives only in the [ILLUSTRATIVE] body section. No other body section may output Recommendation h3 blocks or ILLUSTRATIVE EXAMPLE text.`;
@@ -327,11 +327,11 @@ export function formatIllustrativePersonaPromptBlock(
     lines.push(`scenarioNarrative (blockquote p with situationOpener — specific stuck moment, no first name): ${ex.scenarioNarrative.trim()}`);
   }
   if (ex.recommendationTitle?.trim()) {
-    lines.push(`recommendationTitle (h3 after "Recommendation: "): ${ex.recommendationTitle.trim()}`);
+    lines.push(`recommendationTitle (h3 after "Our Recommendation: ", Standard Title Case): ${ex.recommendationTitle.trim()}`);
   }
   if (ex.recommendationParagraph?.trim()) {
     lines.push(
-      `recommendationParagraph (mandatory SITE-FIRST p after Recommendation h3; already opens with Company name): ${ex.recommendationParagraph.trim()}`,
+      `recommendationParagraph (mandatory first-person p after Our Recommendation h3; opens with "We recommend"): ${ex.recommendationParagraph.trim()}`,
     );
   }
   if (ex.asOf?.trim() || researchAsOf?.trim()) {
@@ -348,9 +348,9 @@ export function formatIllustrativePersonaPromptBlock(
     );
   }
   lines.push(
-    "Output shape (HTML tags required — EVERY tag is MANDATORY): <h2>{target H2}</h2> then <p>{situationHook — general intro, no first name}</p> then <blockquote><p>{situationOpener} {scenarioNarrative}{scenarioQuestion woven in when assigned}</p></blockquote> then <h3>Recommendation: {recommendationTitle}</h3> then <p>{recommendationParagraph}</p>. Copy situation fields exactly. The <h3>Recommendation: {recommendationTitle}</h3> heading and the following <p>{recommendationParagraph}</p> are NON-NEGOTIABLE — never omit the Recommendation h3 or stop after </blockquote>. Intro p introduces the general decision context; blockquote is the situation story only. Forbidden: inventing a first name; intro repeating blockquote; scenarioNarrative outside <blockquote>. Forbidden: omitting <blockquote> tags or omitting <h3>Recommendation: ...</h3>. Forbidden: Scenario as H3; Scenario: in paragraphs; links in headings. Forbidden: a place name cite on top of the blockquote.",
+    "Output shape (HTML tags required — EVERY tag is MANDATORY): <h2>{target H2}</h2> then <p>{situationHook — general intro, no first name}</p> then <blockquote><p>{situationOpener} {scenarioNarrative}{scenarioQuestion woven in when assigned}</p></blockquote> then <h3>Our Recommendation: {recommendationTitle}</h3> then <p>{recommendationParagraph}</p>. Copy situation fields exactly. The <h3>Our Recommendation: {recommendationTitle}</h3> heading and the following <p>{recommendationParagraph}</p> are NON-NEGOTIABLE — never omit the Our Recommendation h3 or stop after </blockquote>. Intro p introduces the general decision context; blockquote is the situation story only. Forbidden: inventing a first name; intro repeating blockquote; scenarioNarrative outside <blockquote>. Forbidden: omitting <blockquote> tags or omitting <h3>Our Recommendation: ...</h3>. Forbidden: Scenario as H3; Scenario: in paragraphs; links in headings. Forbidden: a place name cite on top of the blockquote.",
     ILLUSTRATIVE_ONE_PERSONA_FORBIDDEN,
-    "Ground to Answer + VERIFIED FACTS. Situation decision must match Keyword + Answer topic. Recommendation p is site-first (Company would recommend…). Natural local phrasing only — no keyword+location slug stuffing.",
+    "Ground to Answer + VERIFIED FACTS. Situation decision must match Keyword + Answer topic. Recommendation p uses consistent first-person voice (We recommend…). Natural local phrasing only — no keyword+location slug stuffing.",
     "--- END ILLUSTRATIVE EXAMPLE ---",
   );
   return lines.join("\n");

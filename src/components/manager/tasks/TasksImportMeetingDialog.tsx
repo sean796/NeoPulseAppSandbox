@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Import, RefreshCw } from "lucide-react";
-import type { TaskFormPayload, WordPressSiteOption } from "@/components/manager/tasks/NewTaskDialog";
+import type { TaskFormPayload, WordPressSiteOption } from "@/lib/tasks-types";
 import { loadApiKey } from "@/lib/api";
 import {
   extractTasksFromMeetingNotes,
@@ -18,7 +18,6 @@ import {
   type GmailMeetingMessage,
   type GmailScanScope,
 } from "@/lib/task-meeting-import/meeting-import-api";
-import { NEO_PULSE_DEV_SITE_ID } from "@/lib/tasks-client-options";
 import type { TeamMember } from "@/lib/teams-types";
 import { isNeoPulseBotMember } from "@/lib/chat-neo-pulse";
 import { MeetingImportSplash } from "@/components/manager/tasks/MeetingImportSplash";
@@ -211,7 +210,7 @@ export function TasksImportMeetingDialog({
       if (requestSeqRef.current !== seq) return;
       const normalized = result.items.map((item) => ({
         ...item,
-        clientSiteId: item.clientSiteId.trim() || NEO_PULSE_DEV_SITE_ID,
+        clientSiteId: item.clientSiteId.trim(),
         assigneeId: item.assigneeId ?? defaultAssigneeId ?? null,
       }));
       setItems(normalized);
@@ -477,7 +476,8 @@ export function TasksImportMeetingDialog({
       description: item.description.trim(),
       status: item.status,
       dueDate: item.dueDate.trim() || undefined,
-      wordpressSiteId: item.clientSiteId.trim() || NEO_PULSE_DEV_SITE_ID,
+      wordpressSiteId: item.clientSiteId.trim() || null,
+      wordpressSiteIds: item.clientSiteId.trim() ? [item.clientSiteId.trim()] : [],
       assigneeIds:
         item.assigneeId != null && item.assigneeId > 0
           ? [item.assigneeId]
@@ -779,7 +779,9 @@ export function TasksImportMeetingDialog({
               </div>
               <ul className="min-h-0 flex-1 overflow-y-auto">
                 {items.map((item) => {
-                  const clientLabel = siteNameById.get(item.clientSiteId) || "Neo Pulse";
+                  const clientLabel = item.clientSiteId
+                    ? siteNameById.get(item.clientSiteId) ?? ""
+                    : "";
                   const assigneeLabel =
                     item.assigneeId != null ? memberNameById.get(item.assigneeId) : undefined;
                   return (
@@ -814,9 +816,11 @@ export function TasksImportMeetingDialog({
                           </p>
                         ) : null}
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-base">
-                          <span className="bg-zinc-900 px-2 py-0.5 text-zinc-300">
-                            {clientLabel}
-                          </span>
+                          {clientLabel ? (
+                            <span className="bg-zinc-900 px-2 py-0.5 text-zinc-300">
+                              {clientLabel}
+                            </span>
+                          ) : null}
                           {assigneeLabel ? (
                             <span className="bg-zinc-900 px-2 py-0.5 text-zinc-400">
                               {assigneeLabel}

@@ -27,9 +27,9 @@ const SUGGEST_LINK_SYSTEM =
   "Each inventory row is labeled [PAGE] (page-sitemap product, service, or general page) or [BLOG] (blog post).\n" +
   INTERNAL_LINK_INTENT_ROUTING_RULE +
   "\nBrand, product, service, and commercial queries: rank [PAGE] rows only. Informational queries: rank [BLOG] rows only. A query that copies a [PAGE] title: that [PAGE] row.\n" +
-  "Always return 1 to 5 inventory numbers from the allowed bucket, ranked closest first. Never return 0. Never return an empty answer. Rank the closest rows in that bucket even when none is a perfect topical match.\n" +
-  "Return ONLY valid JSON: {\"matches\":[{\"id\":\"query-id\",\"numbers\":[3,7,12]}]}\n" +
-  "Include one matches entry per query id. numbers is a ranked list of inventory numbers.";
+  "Return 0 to 5 inventory numbers from the allowed bucket, ranked closest first, ONLY for rows that are genuinely topically relevant to the query. Return [] (empty array) when no row in the allowed bucket genuinely matches the topic — NEVER force an unrelated page (for example, never match a solar-charger post to a window-measurement query).\n" +
+  "Return ONLY valid JSON: {\"matches\":[{\"id\":\"query-id\",\"numbers\":[3,7]}]}\n" +
+  "Include one matches entry per query id. numbers is a ranked list of genuinely relevant inventory numbers (or [] when no relevant page exists).";
 
 export function normalizeInternalLinkUrl(url: string): string {
   return url.trim().toLowerCase().replace(/\/+$/, "");
@@ -160,7 +160,7 @@ export async function matchInternalLinkQueriesToCatalog(args: {
         `${i + 1}. id=${JSON.stringify(q.id)}\n` +
         `Highlighted text: "${q.query.trim()}"\n` +
         `${bucketLine}\n` +
-        `Must return 1 to 5 inventory numbers from the allowed bucket. Never return 0.`
+        `Return 0 to 5 genuinely topically relevant inventory numbers from the allowed bucket (return [] if none genuinely match; never force an unrelated page).`
       );
     })
     .join("\n\n");

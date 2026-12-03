@@ -3,6 +3,7 @@ import {
   AISEO_FULL_REWRITE_BODY_OUTPUT_CONTRACT,
   AISEO_FULL_REWRITE_HEADING_OUTPUT_CONTRACT,
   AISEO_FULL_REWRITE_SYSTEM_RULE,
+  AISEO_INTEGRITY_SYSTEM_RULE,
 } from "@/lib/content-optimization/aiseo-full-rewrite-contract";
 import {
   applyBodyHtmlToBand,
@@ -111,12 +112,14 @@ async function generateSectionCopy(args: {
       ? [
           "Author one brand-new Elementor section heading from scratch for SEO and on-page context.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
+          AISEO_INTEGRITY_SYSTEM_RULE,
           'Return JSON only: {"title":"..."}. Plain title text, no markdown or HTML.',
           headerStylePrompt ?? "One concise section heading.",
         ].join(" ")
       : [
           "You author a complete from-scratch replacement for one Elementor section body for SEO and AI citation clarity.",
           AISEO_FULL_REWRITE_SYSTEM_RULE,
+          AISEO_INTEGRITY_SYSTEM_RULE,
           'Return JSON only: {"bodyHtml":"..."}.',
           "Read the full LEGACY SECTION in the user message before writing.",
           "Discard the legacy sentence order and phrasing completely; author fresh, authoritative prose from scratch that covers every topic, offer, and factual detail in full depth. Never summarize. Never shorten. Never replace a full section with a blurb, and never do a sentence-by-sentence synonym swap.",
@@ -190,6 +193,9 @@ async function generateSectionCopy(args: {
     lockedHeadingBlock,
     lockedLinksBlock,
     `Page title: ${pageTitle?.trim() || section.title}`,
+    pageUrl?.trim()
+      ? `Page URL (forbidden as href / self-link): ${pageUrl.trim()}`
+      : "Page URL (forbidden as href / self-link): unknown - still never link a page to itself.",
     `Page focus keyword (use once naturally in non-link prose): ${focusKeyword}`,
     `Section title (unchanged): ${section.title}`,
     seoResearch?.trim()

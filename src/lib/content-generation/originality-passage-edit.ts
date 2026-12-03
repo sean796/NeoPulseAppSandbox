@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseModelJson } from "@/lib/model-json";
 import { postOpenRouterAppChat } from "@/lib/openrouter-app-api";
-import { getBlogModel } from "@/lib/optimization-settings-storage";
+import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { deletionBreaksSentence } from "@/lib/content-generation/table-cell-fill";
 
 const EditSchema = z.object({
@@ -79,7 +79,7 @@ export async function editRepeatedPassages(input: {
 
   const { content } = await postOpenRouterAppChat({
     apiKey: input.apiKey,
-    model: getBlogModel(input.siteId),
+    model: getMetaModel(input.siteId),
     system: [
       "You eliminate repeated explanations and paraphrased thematic repetition from a finished article. Do not rewrite the whole article.",
       "The first section that fully explains a point (such as brand/tier positioning, a product-category list, or a showroom/consultation pitch) stays. In later sections where that same point is repeated or paraphrased across consecutive headings, delete the redundant full sentence or replace it with one tight sentence adding new section-specific value.",
@@ -91,6 +91,7 @@ export async function editRepeatedPassages(input: {
     user: sectionPackets(html),
     maxTokens: 4096,
     temperature: 0.2,
+    reasoning: { effort: "minimal", exclude: true },
     signal: input.signal,
     responseFormat: {
       type: "json_schema",

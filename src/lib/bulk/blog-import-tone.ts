@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
 import { parseModelJson } from "@/lib/model-json";
-import { getProductionModel } from "@/lib/optimization-settings-storage";
+import { getResearchModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
 import type { ImportedBlogDraft, ImportedBlogSection } from "./blog-import-parser";
 import { parseImportedSectionsJson } from "./bulk-csv-parser";
@@ -106,11 +106,12 @@ export async function analyzeImportedBlogTone(args: {
   try {
     const { content } = await callOpenRouterChatCompletion({
       apiKey: args.apiKey,
-      model: args.model ?? getProductionModel(),
+      model: args.model ?? getResearchModel(),
       system: TONE_SYSTEM,
       user,
       temperature: 0.2,
       maxTokens: 900,
+      reasoning: { effort: "none", exclude: true },
       signal: args.signal,
     });
 

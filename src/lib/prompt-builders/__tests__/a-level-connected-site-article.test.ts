@@ -113,11 +113,11 @@ describe("ILLUSTRATIVE_SCENARIO_PERSONA_RULE", () => {
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).not.toMatch(/Morgan|Quinn|Finley|Jordan|Alex|Riley/);
   });
   it("requires short H2, intro, blockquote, and titled recommendation h3", () => {
-    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("<h3>Recommendation:");
+    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("<h3>Our Recommendation:");
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("mandatory paragraph");
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("situationHook");
-    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("Site-first recommendation");
-    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("would recommend");
+    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("Consistent first-person voice");
+    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("We recommend");
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain("Short H2, scenario in body");
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).not.toContain("<h3>Scenario:");
   });
@@ -127,8 +127,8 @@ describe("ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE", () => {
   it("forbids lead-in labels and duplicate persona blocks", () => {
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("lead-in labels");
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("decision matching Answer");
-    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("SITE-FIRST");
-    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("Connected business name");
+    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("FIRST-PERSON RECOMMENDATION");
+    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("We recommend");
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("3-8 words");
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).not.toContain("<h3>Scenario:");
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("[[LINK:service-area page title|short place]]");
@@ -136,12 +136,12 @@ describe("ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE", () => {
   });
 
   it("states one Recommendation h3 contract in every format", () => {
-    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("<h3>Recommendation: {specific pick title");
-    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("### Recommendation: {specific pick title");
+    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("<h3>Our Recommendation: {specific pick title");
+    expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).toContain("### Our Recommendation: {specific pick title");
     expect(ILLUSTRATIVE_PERSONA_OUTPUT_SHAPE).not.toContain("### Recommendation.");
-    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain('"Recommendation: {short pick title}"');
+    expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).toContain('"Our Recommendation: {short pick title}"');
     expect(ILLUSTRATIVE_SCENARIO_PERSONA_RULE).not.toContain("short pick title only");
-    expect(ILLUSTRATIVE_BLOCKQUOTE_RULE).toContain('"Recommendation: {short pick title}"');
+    expect(ILLUSTRATIVE_BLOCKQUOTE_RULE).toContain('"Our Recommendation: {short pick title}"');
   });
 });
 

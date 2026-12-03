@@ -3,10 +3,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { usePulseAssistContext } from "@/contexts/pulse-assist-context";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
-import { resolveTaskExecuteSiteId } from "@/lib/agent-runs-types";
 import { taskSupportsManualAutomationExecute } from "@/lib/task-automation-ui";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
-import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { filterTasks, filterTasksByQuery, sortTasks } from "@/lib/tasks-filter";
 import { isAutomationProject, isProjectBundleNavMode } from "@/lib/task-automation-templates";
 import { buildTaskClientOptions } from "@/lib/tasks-client-options";
@@ -45,7 +43,6 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const { setTasksBridge } = usePulseAssistContext();
   const { startRunFromTask } = useAgentRunsContext();
   const { sites: wpSites } = useWordPressSites();
-  const { activeWordPressSiteId } = useActiveWordPressSite();
   const teamId = activeTeam?.id ?? null;
   const userId = user?.id ?? 0;
 
@@ -61,18 +58,17 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const [selectedFiles, setSelectedFiles] = useState<TaskFile[]>([]);
   const [selectedSubtasks, setSelectedSubtasks] = useState<TeamTask[]>([]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
   const [creatingSection, setCreatingSection] = useState(false);
   const [editingProject, setEditingProject] = useState<TaskProject | null>(null);
   const [editingSection, setEditingSection] = useState<TaskSection | null>(null);
-  const [editingTask, setEditingTask] = useState<TeamTask | null>(null);
 
   const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPatchRef = useRef<Record<string, unknown>>({});
+  const pendingPatchRef = useRef<import("@/components/manager/tasks/use-tasks-shell-task-handlers").PendingTaskPatch | null>(null);
 
   const activeBundle = activeProjectId != null ? projectBundles[activeProjectId] : null;
   const inProjectBundle = isProjectBundleNavMode(navMode);
@@ -123,21 +119,6 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     [activeBundle?.tasks, activeProject, members],
   );
 
-  const taskDialogAutomationContext = useMemo(() => {
-    if (editingTask) {
-      const project = taskProjects.find((p) => p.id === editingTask.projectId);
-      return project
-        ? isAutomationProject(project, projectBundles[project.id]?.tasks, members)
-        : false;
-    }
-    return false;
-  }, [editingTask, members, projectBundles, taskProjects]);
-
-  const taskDialogProjects = useMemo(() => {
-    if (navMode === "project" && activeProject) return [activeProject];
-    return regularProjects;
-  }, [activeProject, navMode, regularProjects]);
-
   useEffect(() => {
     setTasksBridge({
       activeProjectId,
@@ -169,12 +150,6 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
         : false,
     [members, projectBundles, selectedTaskProject],
   );
-
-  const selectedTaskForExecute = useMemo(() => {
-    if (!selectedTask) return null;
-    const siteId = resolveTaskExecuteSiteId(selectedTask, activeWordPressSiteId);
-    return siteId ? { ...selectedTask, wordpressSiteId: siteId } : selectedTask;
-  }, [activeWordPressSiteId, selectedTask]);
 
   const automationProjectForTask = useCallback(
     (task: TeamTask) => taskProjects.find((p) => p.id === task.projectId) ?? null,
@@ -276,7 +251,6 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     updateProjectBundle,
     purgeProjectBundle,
     startRunFromTask,
-    activeWordPressSiteId,
     teamId,
     userId,
     navMode,
@@ -309,14 +283,14 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setSelectedSubtasks,
     saving,
     setSaving,
+    saveError,
+    setSaveError,
     uploading,
     setUploading,
     bulkDeleting,
     setBulkDeleting,
     projectDialogOpen,
     setProjectDialogOpen,
-    taskDialogOpen,
-    setTaskDialogOpen,
     sectionDialogOpen,
     setSectionDialogOpen,
     creatingSection,
@@ -325,8 +299,6 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setEditingProject,
     editingSection,
     setEditingSection,
-    editingTask,
-    setEditingTask,
     updateTimerRef,
     pendingPatchRef,
     activeBundle,
@@ -340,13 +312,10 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     memberNames,
     activeProject,
     activeBundleIsAutomation,
-    taskDialogAutomationContext,
-    taskDialogProjects,
     contextTitle,
     selectedTask,
     selectedTaskProject,
     selectedTaskAutomationContext,
-    selectedTaskForExecute,
     automationProjectForTask,
     canExecuteTask,
     displayTasks,

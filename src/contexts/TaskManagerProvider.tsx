@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -12,10 +13,13 @@ import { syncActiveAgentRunsToTasks } from "@/lib/task-manager/adapt-agent-run";
 import {
   cancelWorkspaceTask,
   clearAllWorkspaceTasks,
+  clearCompletedWorkspaceTasks,
   dismissWorkspaceTask,
   getWorkspaceTask,
   getWorkspaceTaskSnapshot,
+  hasLiveWorkspaceTaskController,
   patchWorkspaceTask,
+  resumeWorkspaceTaskRun,
   startWorkspaceTask,
   subscribeWorkspaceTasks,
 } from "@/lib/task-manager/runtime-store";
@@ -37,6 +41,17 @@ import {
   wordpressSiteMenuDisplayName,
 } from "@/lib/wordpress-site-display-name";
 import { propertyDashboardPath } from "@/lib/properties/property-dashboard-slug";
+import {
+  clearAutoSeoBatchCheckpoint,
+  readAutoSeoBatchCheckpoint,
+  remainingAutoSeoBatchJobs,
+  writeAutoSeoBatchCheckpoint,
+} from "@/lib/overview/auto-seo-batch-checkpoint";
+import {
+  buildWordPressInternalLinkCatalogFromJobs,
+  runAutoSeoBlogBatch,
+} from "@/lib/overview/auto-seo-batch-runner";
+import { logger } from "@/lib/logger";
 
 /** Profile skills stay on the client URL. They do not switch the header connected site. */
 const PROFILE_SKILL_KINDS = new Set([
@@ -66,11 +81,103 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
   const { setSidebarOpen, setSidebarPanel, runs, cancelRun } = useAgentRunsContext();
   const { setActiveWordPressSiteId } = useActiveWordPressSite();
   const { sites } = useWordPressSites();
+  const autoSeoResumeAttempted = useRef(false);
 
   // Rehydrate Tasks from live server agent runs after refresh. Never wipe on mount.
   useEffect(() => {
     syncActiveAgentRunsToTasks(runs);
   }, [runs]);
+
+  // Resume interrupted Auto SEO batches after reload / Vite HMR.
+  useEffect(() => {
+    if (autoSeoResumeAttempted.current) return;
+    if (!sites.length) return;
+    autoSeoResumeAttempted.current = true;
+
+    for (const task of getWorkspaceTaskSnapshot()) {
+      if (task.kind !== "auto_seo" || task.status !== "running") continue;
+      if (hasLiveWorkspaceTaskController(task.id)) continue;
+
+      const checkpoint = readAutoSeoBatchCheckpoint();
+      if (!checkpoint) {
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage:
+            "Auto SEO was interrupted and could not resume (no checkpoint). Use Restart Auto SEO.",
+        });
+        continue;
+      }
+      if (checkpoint.taskId !== task.id) {
+        if (checkpoint.siteId !== task.siteId) {
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage:
+              "Auto SEO was interrupted and could not resume (checkpoint site mismatch). Use Restart Auto SEO.",
+          });
+          continue;
+        }
+        writeAutoSeoBatchCheckpoint({ ...checkpoint, taskId: task.id });
+      }
+      if (!checkpoint.username?.trim() || !checkpoint.appPassword?.trim() || !checkpoint.openRouterKey?.trim()) {
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage:
+            "Auto SEO was interrupted and could not resume (missing credentials). Run Auto SEO again.",
+        });
+        clearAutoSeoBatchCheckpoint(task.id);
+        continue;
+      }
+
+      const remaining = remainingAutoSeoBatchJobs(checkpoint);
+      if (remaining.length === 0) {
+        patchWorkspaceTask(task.id, { status: "done", progress: 100 });
+        clearAutoSeoBatchCheckpoint(task.id);
+        continue;
+      }
+
+      logger.start(
+        `[Auto SEO] Resuming interrupted batch ${task.id}: ${remaining.length} post(s) remaining`,
+      );
+      resumeWorkspaceTaskRun(task.id, async (ctx) => {
+        ctx.patch({
+          step: `Resuming ${remaining.length} remaining`,
+          progress: Math.min(
+            99,
+            Math.round(
+              (checkpoint.completedUrls.length /
+                Math.max(checkpoint.jobs.length, 1)) *
+                100,
+            ),
+          ),
+          currentUrl: remaining[0]?.url,
+        });
+        await runAutoSeoBlogBatch({
+          jobs: remaining,
+          site: {
+            id: checkpoint.siteId,
+            name: checkpoint.siteName,
+            siteUrl: checkpoint.siteUrl,
+            username: checkpoint.username,
+            appPassword: checkpoint.appPassword,
+            entitySitemapUrl: checkpoint.entitySitemapUrl,
+            manualEndpoint: checkpoint.manualEndpoint,
+          },
+          sitemapSource: checkpoint.sitemapSource,
+          openRouterKey: checkpoint.openRouterKey,
+          wpInternalCatalog: buildWordPressInternalLinkCatalogFromJobs(checkpoint.jobs),
+          signal: ctx.signal,
+          isCurrent: () => !ctx.signal.aborted,
+          runId: `resume-${task.id}`,
+          ui: {
+            onTaskPatch: (patch) => ctx.patch(patch),
+          },
+        });
+        if (!ctx.signal.aborted) {
+          clearAutoSeoBatchCheckpoint(task.id);
+        }
+      });
+    }
+  }, [sites]);
 
   const openTasksPanel = useCallback(() => {
     setSidebarPanel("tasks");
@@ -79,18 +186,21 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     writeSidebarOpen(true);
   }, [setSidebarOpen, setSidebarPanel]);
 
-  const openTask = useCallback(
-    (taskId: string) => {
-      const task = getWorkspaceTask(taskId);
-      if (!task) return;
+  const navigateToStudioTask = useCallback(
+    (
+      task: WorkspaceTask,
+      options?: {
+        selectDateModifierToday?: boolean;
+        autoStartAutoSeo?: boolean;
+        selectUrls?: string[];
+      },
+    ) => {
       const siteId = task.siteId?.trim() || "";
       const site = siteId ? sites.find((item) => item.id === siteId) : undefined;
       const clientName = site
         ? wordpressSiteMenuDisplayName(site) || wordpressSiteCanonicalName(site)
         : "";
 
-      // Profile skills: open Tasks only. Stay on (or return to) the client URL.
-      // Do not read or change the header connected site.
       if (PROFILE_SKILL_KINDS.has(task.kind)) {
         setSidebarPanel("tasks");
         writeSidebarPanel("tasks");
@@ -113,19 +223,23 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
         writeOverviewStudioActiveUrl(siteId, focusUrl);
       }
       const sourceFromTask = task.restore?.sitemapSource;
-      const sourceFromHref = parseOverviewSourceFromPath("", task.href.includes("?") ? task.href.slice(task.href.indexOf("?")) : "");
+      const sourceFromHref = parseOverviewSourceFromPath(
+        "",
+        task.href.includes("?") ? task.href.slice(task.href.indexOf("?")) : "",
+      );
       const sitemapSource = sourceFromTask ?? sourceFromHref ?? undefined;
       writeOverviewTaskRestoreIntent({
         siteId: siteId || undefined,
         sitemapSource,
         clientName: clientName || undefined,
+        selectDateModifierToday: options?.selectDateModifierToday,
+        autoStartAutoSeo: options?.autoStartAutoSeo,
+        selectUrls: options?.selectUrls,
       });
-      // Keep Tasks open; studio restore is additive, not a hide-the-rail navigation.
       setSidebarPanel("tasks");
       writeSidebarPanel("tasks");
       setSidebarOpen(true);
       writeSidebarOpen(true);
-      // Always land on studio with source + client NAME in the URL (never site id).
       const href = sitemapSource
         ? buildAutoSeoTaskHref(sitemapSource, clientName || undefined)
         : (() => {
@@ -139,6 +253,89 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     },
     [setActiveWordPressSiteId, setSidebarOpen, setSidebarPanel, sites],
   );
+
+  const openTask = useCallback(
+    (taskId: string) => {
+      const task = getWorkspaceTask(taskId);
+      if (!task) return;
+      navigateToStudioTask(task);
+    },
+    [navigateToStudioTask],
+  );
+
+  const restartAutoSeo = useCallback(
+    (taskId: string) => {
+      const task = getWorkspaceTask(taskId);
+      if (!task || task.kind !== "auto_seo") return;
+
+      const checkpoint = readAutoSeoBatchCheckpoint();
+      const checkpointUrls =
+        checkpoint && checkpoint.siteId === task.siteId
+          ? remainingAutoSeoBatchJobs(checkpoint).map((job) => job.url.trim()).filter(Boolean)
+          : [];
+      const storedJobs = (task.restore?.autoSeoJobUrls ?? [])
+        .map((url) => url.trim())
+        .filter(Boolean);
+      const storedDone = new Set(
+        (task.restore?.autoSeoCompletedUrls ?? []).map((url) => url.trim()).filter(Boolean),
+      );
+      const remainingStored = storedJobs.filter((url) => !storedDone.has(url));
+      const selectUrls =
+        checkpointUrls.length > 0
+          ? checkpointUrls
+          : remainingStored.length > 0
+            ? remainingStored
+            : storedJobs.length > 0
+              ? storedJobs
+              : undefined;
+
+      const focusUrl = task.currentUrl?.trim();
+      const restartUrls =
+        selectUrls?.length
+          ? selectUrls
+          : focusUrl
+            ? [focusUrl]
+            : undefined;
+
+      clearAutoSeoBatchCheckpoint();
+      patchWorkspaceTask(taskId, {
+        status: "cancelled",
+        errorMessage: undefined,
+        step: restartUrls?.length
+          ? `Restarting Auto SEO (${restartUrls.length}+ today)`
+          : "Restarting Auto SEO (today's dateModifier)",
+      });
+      navigateToStudioTask(task, {
+        selectUrls: restartUrls,
+        selectDateModifierToday: true,
+        autoStartAutoSeo: true,
+      });
+    },
+    [navigateToStudioTask],
+  );
+
+  // One-shot: create Restart Auto SEO from the latest failed task (no desktop click).
+  const autoCreateRestartRef = useRef(false);
+  useEffect(() => {
+    if (autoCreateRestartRef.current) return;
+    if (!sites.length) return;
+    try {
+      if (sessionStorage.getItem("neo-pulse-auto-seo-restart-created-v2") === "1") return;
+    } catch {
+      /* ignore */
+    }
+    const failed = getWorkspaceTaskSnapshot().find(
+      (task) => task.kind === "auto_seo" && task.status === "error",
+    );
+    if (!failed) return;
+    autoCreateRestartRef.current = true;
+    try {
+      sessionStorage.setItem("neo-pulse-auto-seo-restart-created-v2", "1");
+    } catch {
+      /* ignore */
+    }
+    restartAutoSeo(failed.id);
+  }, [sites.length, restartAutoSeo]);
 
   const startTask = useCallback(async (input: StartWorkspaceTaskInput) => {
     return startWorkspaceTask(input);
@@ -207,6 +404,10 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     clearAllWorkspaceTasks();
   }, [stopServerRun]);
 
+  const clearCompletedTasks = useCallback(() => {
+    clearCompletedWorkspaceTasks();
+  }, []);
+
   const value = useMemo<TaskManagerContextValue>(() => {
     const hasRunning = tasks.some((task) => task.status === "running");
     const latestTerminal = tasks.reduce<WorkspaceTask | undefined>((latest, task) => {
@@ -226,7 +427,9 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
       cancelRunningTasks,
       dismissTask,
       clearAllTasks,
+      clearCompletedTasks,
       openTask,
+      restartAutoSeo,
       openTasksPanel,
     };
   }, [
@@ -239,7 +442,9 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     cancelRunningTasks,
     dismissTask,
     clearAllTasks,
+    clearCompletedTasks,
     openTask,
+    restartAutoSeo,
     openTasksPanel,
   ]);
 
