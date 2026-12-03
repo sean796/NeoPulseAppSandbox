@@ -44,6 +44,9 @@ const FORBIDDEN_TOKEN_PREFIXES = ["gho_", "ghp_", "github_pat_", "sk-or-", "Bear
  * @param {unknown} value
  * @returns {unknown}
  */
+/** Keys dropped from exported JSON (timestamps + credential hints, never real secrets). */
+const STRIP_EXPORT_KEYS = new Set(["fetchedAt", "keyHint"]);
+
 export function stripFetchedAt(value) {
   if (Array.isArray(value)) {
     return value.map(stripFetchedAt);
@@ -52,7 +55,7 @@ export function stripFetchedAt(value) {
     /** @type {Record<string, unknown>} */
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-      if (k === "fetchedAt") continue;
+      if (STRIP_EXPORT_KEYS.has(k)) continue;
       out[k] = stripFetchedAt(v);
     }
     return out;

@@ -64,6 +64,7 @@ export function ensureRepoClone(ownerRepo, workDir) {
 
 /**
  * Nightly GitHub Actions workflow YAML (00:45 UTC + workflow_dispatch).
+ * Sync → merge-export → rebase/push → wipe hub scratch (wipe only after push).
  * @returns {string}
  */
 export function nightlyWorkflowYaml() {
@@ -73,6 +74,10 @@ on:
   schedule:
     - cron: "45 0 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: nightly-seo-sync
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -89,7 +94,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Export SEO data into working tree
+      - name: Daily sync then export SEO data
         env:
           NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY }}
           NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY }}
@@ -105,10 +110,18 @@ jobs:
           git add -A
           if git diff --staged --quiet; then
             echo "No SEO data changes"
-            exit 0
+          else
+            git commit -m "chore: nightly SEO data sync $(date -u +%Y-%m-%d)"
           fi
-          git commit -m "chore: nightly SEO data sync $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
           git push
+
+      - name: Wipe hub warehouse scratch
+        env:
+          NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY }}
+          NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY }}
+          PULSE_HOST_API_TOKEN: \${{ secrets.PULSE_HOST_API_TOKEN }}
+        run: node .sync/wipe.mjs
 `;
 }
 
@@ -119,21 +132,43 @@ jobs:
 export function writeSyncRunner(repoDir) {
   const syncDir = path.join(repoDir, ".sync");
   fs.mkdirSync(syncDir, { recursive: true });
-  for (const name of ["hub-client.mjs", "transform.mjs", "build-seo-files.mjs"]) {
+  for (const name of [
+    "hub-client.mjs",
+    "transform.mjs",
+    "daily-sync-merge.mjs",
+    "build-one-client.mjs",
+    "build-seo-files.mjs",
+  ]) {
     fs.copyFileSync(path.join(MODULE_DIR, name), path.join(syncDir, name));
   }
   const exportMjs = `#!/usr/bin/env node
 /**
- * In-repo nightly runner. Writes SEO data into SEO_DATA_OUT (repo root).
- * Commit/push is handled by the workflow.
+ * In-repo nightly runner:
+ *   1) Daily POST /sync for every site/source into hub MariaDB scratch
+ *   2) Export + merge with committed JSONL history into SEO_DATA_OUT
+ * Commit/push + wipe are separate workflow steps (wipe only after push).
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHubClient, requireHubCredentials } from "./hub-client.mjs";
+import { runDailyHubSync } from "./daily-sync-merge.mjs";
 import { buildSeoDataFiles, writeFileMap } from "./build-seo-files.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const outDir = (process.env.SEO_DATA_OUT || path.join(__dirname, "..")).replace(/\\/$/, "");
+const skipSync = process.argv.includes("--skip-sync");
 
+const creds = requireHubCredentials(process.env);
+const hub = createHubClient(creds);
+
+if (!skipSync) {
+  console.log("=== daily hub sync ===");
+  await runDailyHubSync(hub, { log: (m) => console.log(m) });
+} else {
+  console.log("=== skipping daily hub sync (--skip-sync) ===");
+}
+
+console.log("\\n=== export + merge ===");
 const { files } = await buildSeoDataFiles({
   env: process.env,
   existingRoot: outDir,
@@ -144,6 +179,24 @@ writeFileMap(outDir, files);
 console.log(\`Wrote \${files.size} files to \${outDir}\`);
 `;
   fs.writeFileSync(path.join(syncDir, "export.mjs"), exportMjs, "utf8");
+
+  const wipeMjs = `#!/usr/bin/env node
+/**
+ * Wipe Render hub MariaDB scratch + Local Grid / share dirs.
+ * Run only after git push of the SEO data export succeeds.
+ */
+import { createHubClient, requireHubCredentials } from "./hub-client.mjs";
+
+const creds = requireHubCredentials(process.env);
+const hub = createHubClient(creds);
+console.log(\`Wiping hub warehouse at \${creds.hubBase}…\`);
+const res = await hub.wipeReportingData();
+console.log(
+  \`tables=\${(res.tables || []).length} localGridDeleted=\${res.disk?.localGridDeleted ?? 0} sharesDeleted=\${res.disk?.sharesDeleted ?? 0}\`,
+);
+console.log("Wipe finished ok");
+`;
+  fs.writeFileSync(path.join(syncDir, "wipe.mjs"), wipeMjs, "utf8");
   writeSemrushSyncRunner(repoDir);
 }
 

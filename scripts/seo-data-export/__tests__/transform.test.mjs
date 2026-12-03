@@ -37,17 +37,19 @@ describe("sanitizeProfile", () => {
 });
 
 describe("stripFetchedAt", () => {
-  it("removes volatile fetchedAt recursively", () => {
+  it("removes volatile fetchedAt and keyHint recursively", () => {
     const out = stripFetchedAt({
       fetchedAt: "2026-01-01T00:00:00Z",
       ok: true,
       nested: { fetchedAt: "x", keep: 1 },
       list: [{ fetchedAt: "y", a: 1 }],
+      spend: { configured: true, keyHint: "sk-or-v1-xxxx" },
     });
     expect(out).toEqual({
       ok: true,
       nested: { keep: 1 },
       list: [{ a: 1 }],
+      spend: { configured: true },
     });
   });
 });

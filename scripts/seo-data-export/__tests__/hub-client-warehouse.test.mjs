@@ -35,4 +35,43 @@ describe("hub-client warehouse auth", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("posts syncSiteSource with sync bearer auth", async () => {
+    /** @type {Array<{ url: string, init?: RequestInit }>} */
+    const calls = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init });
+      return new Response(JSON.stringify({ ok: true, status: "ok", rows: 4 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    try {
+      const hub = createHubClient({
+        hubBase: "https://example.test",
+        readKey: "read-key",
+        syncKey: "sync-key",
+        hostToken: "host-token",
+      });
+      const res = await hub.syncSiteSource({
+        siteId: "wp-1",
+        source: "promptwatch",
+        mode: "daily",
+      });
+      expect(res.status).toBe("ok");
+      expect(calls).toHaveLength(1);
+      expect(String(calls[0].url)).toContain("organic-dashboard/white-label/sync");
+      expect(calls[0].init?.method).toBe("POST");
+      const headers = calls[0].init?.headers || {};
+      expect(headers.Authorization).toBe("Bearer sync-key");
+      expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+        siteId: "wp-1",
+        source: "promptwatch",
+        mode: "daily",
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

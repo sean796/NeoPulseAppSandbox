@@ -136,6 +136,26 @@ export function createHubClient(creds) {
       return request("organic-dashboard/white-label/sync-status", { auth: "sync" });
     },
 
+    /**
+     * Sync one site + source into MariaDB scratch.
+     * @param {{ siteId: string, source: string, mode?: "daily"|"backfill", chunkStart?: string, chunkEnd?: string }} params
+     * @returns {Promise<object>}
+     */
+    syncSiteSource(params) {
+      const body = {
+        siteId: params.siteId,
+        source: params.source,
+        mode: params.mode || "daily",
+      };
+      if (params.chunkStart) body.chunkStart = params.chunkStart;
+      if (params.chunkEnd) body.chunkEnd = params.chunkEnd;
+      return request("organic-dashboard/white-label/sync", {
+        method: "POST",
+        auth: "sync",
+        body,
+      });
+    },
+
     /** Truncate warehouse tables and delete Local Grid / share dirs on the hub. */
     wipeReportingData() {
       return request("organic-dashboard/white-label/wipe-reporting-data", {

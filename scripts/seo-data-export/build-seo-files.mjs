@@ -6,30 +6,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHubClient, requireHubCredentials } from "./hub-client.mjs";
+import { buildOneClient } from "./build-one-client.mjs";
 import {
   assertNoSecretsInFiles,
-  boundsFromSyncSources,
-  buildClientSummaryMd,
   buildLlmsTxt,
   buildPortfolioSummaryMd,
   CATALOG_SCHEMA,
-  clientPaths,
   clientSlugFromName,
-  extractPromptwatchSnapshot,
-  ga4DailyRows,
-  gscDailyRows,
-  hostFromUrl,
-  listMonthsInclusive,
-  mergeMonthlySummaries,
-  promptwatchDailyRows,
   resolvePresetRange,
-  rollupGa4Monthly,
-  rollupGscMonthly,
-  sanitizeProfile,
   stableStringify,
-  stripDataImageUrls,
   stripFetchedAt,
-  toJsonl,
 } from "./transform.mjs";
 
 const CONCURRENCY = 2;
@@ -198,237 +184,8 @@ export async function buildSeoDataFiles(opts = {}) {
   files.set("llms.txt", buildLlmsTxt(catalog));
   files.set("README.md", buildReadme(catalog));
 
-  // Do not overwrite existing semrush/ trees from the hub exporter.
   assertNoSecretsInFiles(files);
   return { files, catalog, clientCount: catalogClients.length };
-}
-
-/**
- * @param {ReturnType<typeof createHubClient>} hub
- * @param {{ siteId: string, name: string, slug: string, sources: object, prop: object }} site
- * @param {{ existingRoot: string|null, fullMonths: boolean, log: (m: string) => void }} opts
- */
-async function buildOneClient(hub, site, opts) {
-  const paths = clientPaths(site.slug);
-  const calendarBounds = boundsFromSyncSources(site.sources);
-
-  // Resolve preset windows locally and request custom ranges. Live hub has been
-  // observed ignoring preset=last_* query params (always returning last_7).
-  const range30 = resolvePresetRange("last_30");
-  const range90 = resolvePresetRange("last_90");
-  const range12 = resolvePresetRange("last_12_months");
-  const [snap30, snap90, snap12] = await Promise.all([
-    hub.getClient({
-      siteId: site.siteId,
-      preset: "custom",
-      startDate: range30.startDate,
-      endDate: range30.endDate,
-      tab: "all",
-    }),
-    hub.getClient({
-      siteId: site.siteId,
-      preset: "custom",
-      startDate: range90.startDate,
-      endDate: range90.endDate,
-      tab: "all",
-    }),
-    hub.getClient({
-      siteId: site.siteId,
-      preset: "custom",
-      startDate: range12.startDate,
-      endDate: range12.endDate,
-      tab: "all",
-    }),
-  ]);
-
-  let historySnap = snap12;
-  if (calendarBounds.minDate && calendarBounds.maxDate) {
-    const spanDays =
-      (Date.parse(`${calendarBounds.maxDate}T00:00:00Z`) -
-        Date.parse(`${calendarBounds.minDate}T00:00:00Z`)) /
-      86400000;
-    // Prefer an explicit full-range pull when history exceeds the 12-month preset.
-    if (spanDays > 400) {
-      opts.log(`  full-range timeseries ${calendarBounds.minDate}..${calendarBounds.maxDate}`);
-      historySnap = await hub.getClient({
-        siteId: site.siteId,
-        preset: "custom",
-        startDate: calendarBounds.minDate,
-        endDate: calendarBounds.maxDate,
-        tab: "all",
-      });
-    }
-  }
-
-  const ga4Rows = ga4DailyRows(historySnap);
-  const gscRows = gscDailyRows(historySnap);
-  const pwRows = promptwatchDailyRows(historySnap);
-
-  const months = listMonthsInclusive(
-    calendarBounds.minDate || snap12?.period?.startDate || "",
-    calendarBounds.maxDate || snap12?.period?.endDate || "",
-  );
-
-  const ndusMonths = [];
-  const keywordMonths = [];
-  const existingKeywords = loadExistingJsonl(
-    opts.existingRoot,
-    paths.monthly.gscTopKeywords,
-  );
-  const existingByMonth = new Map(existingKeywords.map((r) => [r.month, r]));
-
-  const recentMonthKeys = new Set(months.slice(-2).map((m) => m.month));
-  for (const m of months) {
-    const needKeywords = opts.fullMonths || recentMonthKeys.has(m.month) || !existingByMonth.has(m.month);
-    const monthSnap = await hub.getClient({
-      siteId: site.siteId,
-      preset: "custom",
-      startDate: m.startDate,
-      endDate: m.endDate,
-      sections: needKeywords ? "ndusLeads,gsc" : "ndusLeads",
-    });
-    const ndus = monthSnap?.ndusLeads;
-    const by = ndus?.primary?.by_source || {};
-    ndusMonths.push({
-      month: m.month,
-      ndus: {
-        organicLeads: by.google_organic ?? 0,
-        gbpLeads: by.google_business ?? 0,
-        spam: ndus?.primary?.spam ?? 0,
-        leads: ndus?.primary?.leads ?? 0,
-        byForm: ndus?.primary?.by_form || {},
-        skipped: Boolean(ndus?.skipped),
-      },
-    });
-    if (needKeywords) {
-      keywordMonths.push({
-        month: m.month,
-        startDate: m.startDate,
-        endDate: m.endDate,
-        topKeywords: monthSnap?.gsc?.stats?.topKeywords || [],
-        skipped: Boolean(monthSnap?.gsc?.skipped),
-      });
-    } else {
-      keywordMonths.push(existingByMonth.get(m.month));
-    }
-  }
-
-  const monthlySummary = mergeMonthlySummaries(
-    rollupGa4Monthly(ga4Rows),
-    rollupGscMonthly(gscRows),
-    ndusMonths,
-  );
-
-  let localGridIndex = { scans: [] };
-  /** @type {Map<string, object>} */
-  const scanDocs = new Map();
-  try {
-    const hist = await hub.getLocalGridHistory(site.siteId);
-    const scans = Array.isArray(hist.scans) ? hist.scans : [];
-    localGridIndex = { scans };
-    for (const summary of scans) {
-      const scanId = String(summary.scanId || "");
-      if (!scanId) continue;
-      try {
-        const loaded = await hub.getLocalGridScan(site.siteId, scanId);
-        if (loaded.scan) {
-          scanDocs.set(scanId, /** @type {object} */ (stripDataImageUrls(loaded.scan)));
-        }
-      } catch (err) {
-        opts.log(`  local-grid scan ${scanId}: ${err.message || err}`);
-      }
-    }
-  } catch (err) {
-    opts.log(`  local-grid history: ${err.message || err}`);
-  }
-
-  const profile = {
-    ...sanitizeProfile(
-      {
-        ...site.prop,
-        id: site.siteId,
-        name: site.name,
-        slug: site.slug,
-        siteUrl: site.prop.siteUrl || snap30?.site?.siteUrl || "",
-        domain: hostFromUrl(site.prop.siteUrl || snap30?.site?.siteUrl || ""),
-      },
-      site.slug,
-    ),
-    calendarBounds,
-    syncStatus: site.sources,
-  };
-
-  /** @type {Map<string, string>} */
-  const files = new Map();
-  files.set(paths.profile, stableStringify(profile));
-  files.set(paths.snapshots.last_30, stableStringify(stripFetchedAt(snap30)));
-  files.set(paths.snapshots.last_90, stableStringify(stripFetchedAt(snap90)));
-  files.set(paths.snapshots.last_12_months, stableStringify(stripFetchedAt(snap12)));
-  files.set(paths.timeseries.ga4, toJsonl(ga4Rows, (r) => String(r.date || "")));
-  files.set(paths.timeseries.gsc, toJsonl(gscRows, (r) => String(r.date || "")));
-  files.set(paths.timeseries.promptwatch, toJsonl(pwRows, (r) => String(r.date || "")));
-  files.set(paths.monthly.summary, toJsonl(monthlySummary, (r) => String(r.month || "")));
-  files.set(
-    paths.monthly.gscTopKeywords,
-    toJsonl(
-      keywordMonths.filter(Boolean),
-      (r) => String(r.month || ""),
-    ),
-  );
-  files.set(
-    paths.promptwatchSnapshot,
-    stableStringify(extractPromptwatchSnapshot(snap30)),
-  );
-  files.set(paths.localGridIndex, stableStringify(localGridIndex));
-  for (const [scanId, doc] of scanDocs) {
-    files.set(`${paths.localGridScansDir}/${scanId}.json`, stableStringify(doc));
-  }
-  files.set(
-    paths.summary,
-    buildClientSummaryMd({
-      profile,
-      snap30,
-      snap90,
-      snap12,
-      localGridIndex,
-      calendarBounds,
-    }),
-  );
-
-  return {
-    files,
-    catalogEntry: {
-      slug: site.slug,
-      name: site.name,
-      siteId: site.siteId,
-      domain: profile.domain || "",
-      calendarBounds,
-      syncStatus: site.sources,
-      paths,
-    },
-  };
-}
-
-/**
- * @param {string|null} root
- * @param {string} rel
- * @returns {Array<object>}
- */
-function loadExistingJsonl(root, rel) {
-  if (!root) return [];
-  const abs = path.join(root, rel);
-  if (!fs.existsSync(abs)) return [];
-  const lines = fs.readFileSync(abs, "utf8").split(/\r?\n/).filter(Boolean);
-  /** @type {Array<object>} */
-  const out = [];
-  for (const line of lines) {
-    try {
-      out.push(JSON.parse(line));
-    } catch {
-      // skip bad line
-    }
-  }
-  return out;
 }
 
 /**
@@ -463,6 +220,10 @@ Private, agent-optimized mirror of client SEO and AI visibility data from \`puls
 
 - Local: \`npm run export:seo-data\` from the Neo Pulse repo
 - Nightly: GitHub Actions at 00:45 UTC (\`.github/workflows/nightly-seo-sync.yml\`)
+  1. Daily \`POST /sync\` for every site and source into hub MariaDB scratch
+  2. Export + merge with committed JSONL history
+  3. Commit and push
+  4. Wipe hub scratch (only after push succeeds)
 
 Schema version: ${catalog.schemaVersion}
 Generated: ${catalog.generatedAt}
