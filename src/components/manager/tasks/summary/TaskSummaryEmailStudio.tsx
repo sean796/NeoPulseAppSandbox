@@ -231,7 +231,8 @@ export function TaskSummaryEmailStudio({
         const merged = normalizeTaskSummaryDraft({
           ...prev,
           rollupLine: baseline.rollupLine,
-          siteCards: baseline.siteCards,
+          doneThisWeek: baseline.doneThisWeek,
+          inProgress: baseline.inProgress,
           htmlOverride: "",
         });
         return {

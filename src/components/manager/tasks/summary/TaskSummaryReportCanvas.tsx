@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { buildTaskSummaryEmailHtml } from "@/lib/task-summary-email/task-summary-email-builder";
 import {
+  groupTaskSummaryListItems,
   makeListItem,
   normalizeTaskSummaryDraft,
   type TaskSummaryChangelogEntry,
@@ -28,7 +29,7 @@ function renderTextWithLeadIn(text: string, boldLeadIn: boolean): React.ReactNod
   if (!boldLeadIn) return text;
   const trimmed = text.trim();
   const colonIdx = trimmed.indexOf(": ");
-  if (colonIdx > 0 && colonIdx <= 100 && colonIdx < trimmed.length - 2) {
+  if (colonIdx > 0 && colonIdx <= 160 && colonIdx < trimmed.length - 2) {
     return (
       <>
         <strong className="font-bold text-white">{trimmed.slice(0, colonIdx + 1)}</strong>
@@ -204,6 +205,7 @@ function InlineEditableList({
   headingColor,
   numbered,
   boldLeadIn = false,
+  grouped = false,
   cardEditing,
   onToggleCardEdit,
   showCardEditToggle = false,
@@ -214,6 +216,7 @@ function InlineEditableList({
   headingColor?: string;
   numbered?: boolean;
   boldLeadIn?: boolean;
+  grouped?: boolean;
   cardEditing: boolean;
   onToggleCardEdit?: () => void;
   showCardEditToggle?: boolean;
@@ -232,6 +235,7 @@ function InlineEditableList({
     onChange(items.filter((row) => row.id !== id));
   };
   const addRow = () => onChange([...items, makeListItem("New item")]);
+  const buckets = grouped ? groupTaskSummaryListItems(items) : null;
 
   return (
     <div>
@@ -270,18 +274,40 @@ function InlineEditableList({
           </button>
         )}
       </div>
-      {rows.map((item, index) => (
-        <EditableRow
-          key={item.id}
-          marker={numbered ? `${index + 1}.` : "•"}
-          text={item.text}
-          bordered={index < rows.length - 1}
-          boldLeadIn={boldLeadIn}
-          cardEditing={cardEditing}
-          onCommit={(text) => updateText(item.id, text)}
-          onDelete={() => deleteRow(item.id)}
-        />
-      ))}
+      {buckets
+        ? buckets.map((bucket, bucketIndex) => (
+            <div
+              key={bucket.group ?? `ungrouped-${bucketIndex}`}
+              className={bucketIndex > 0 ? "mt-3" : undefined}
+            >
+              {bucket.group ? (
+                <p className="mb-1 text-base font-bold text-white">{bucket.group}</p>
+              ) : null}
+              {bucket.items.map((item, pos) => (
+                <EditableRow
+                  key={item.id}
+                  marker="•"
+                  text={item.text}
+                  bordered={pos < bucket.items.length - 1}
+                  cardEditing={cardEditing}
+                  onCommit={(text) => updateText(item.id, text)}
+                  onDelete={() => deleteRow(item.id)}
+                />
+              ))}
+            </div>
+          ))
+        : rows.map((item, index) => (
+            <EditableRow
+              key={item.id}
+              marker={numbered ? `${index + 1}.` : "•"}
+              text={item.text}
+              bordered={index < rows.length - 1}
+              boldLeadIn={boldLeadIn}
+              cardEditing={cardEditing}
+              onCommit={(text) => updateText(item.id, text)}
+              onDelete={() => deleteRow(item.id)}
+            />
+          ))}
     </div>
   );
 }
@@ -416,7 +442,8 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
           "executive",
           "lookingAtNext",
           "waitingOnYou",
-          "siteCards",
+          "doneThisWeek",
+          "inProgress",
           "changelog",
           "seoUpdates",
           "footer",
@@ -555,70 +582,52 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
             );
           }
 
-          if (section === "siteCards") {
+          if (section === "doneThisWeek") {
+            if (!(draft.doneThisWeek ?? []).some((item) => item.enabled && item.text.trim())) {
+              return null;
+            }
+            const cardEditing = editingCardId === "doneThisWeek";
             return (
-              <React.Fragment key="siteCards">
-                {draft.siteCards
-                  .filter((card) => card.enabled)
-                  .map((card) => {
-                    const hasInProgress = card.inHand.some(
-                      (item) => item.enabled && item.text.trim(),
-                    );
-                    const hasDone = card.doneThisWeek.some(
-                      (item) => item.enabled && item.text.trim(),
-                    );
-                    if (!hasInProgress && !hasDone) return null;
-                    const cardKey = `site-${card.id}`;
-                    const cardEditing = editingCardId === cardKey;
-                    return (
-                      <section
-                        key={card.id}
-                        className="rounded-md bg-[#141416] px-5 py-4"
-                        style={{ borderLeft: "4px solid transparent" }}
-                      >
-                        <div className="mb-3 flex h-7 items-center justify-between gap-2">
-                          <h3 className="text-lg font-bold text-white">{card.siteName}</h3>
-                          <CardHeaderActions
-                            editing={cardEditing}
-                            onToggleEdit={() => toggleCard(cardKey)}
-                          />
-                        </div>
-                        {hasInProgress ? (
-                          <div className={hasDone ? "mb-3" : undefined}>
-                            <InlineEditableList
-                              heading="In progress"
-                              boldLeadIn
-                              cardEditing={cardEditing}
-                              items={card.inHand}
-                              onChange={(inHand) =>
-                                patch({
-                                  siteCards: draft.siteCards.map((row) =>
-                                    row.id === card.id ? { ...row, inHand } : row,
-                                  ),
-                                })
-                              }
-                            />
-                          </div>
-                        ) : null}
-                        {hasDone ? (
-                          <InlineEditableList
-                            heading="Done this week"
-                            boldLeadIn
-                            cardEditing={cardEditing}
-                            items={card.doneThisWeek}
-                            onChange={(doneThisWeek) =>
-                              patch({
-                                siteCards: draft.siteCards.map((row) =>
-                                  row.id === card.id ? { ...row, doneThisWeek } : row,
-                                ),
-                              })
-                            }
-                          />
-                        ) : null}
-                      </section>
-                    );
-                  })}
-              </React.Fragment>
+              <section
+                key="doneThisWeek"
+                className="rounded-md bg-[#141416] px-5 py-4"
+                style={{ borderLeft: "4px solid #84bd00" }}
+              >
+                <InlineEditableList
+                  heading="Done this week"
+                  headingColor="#84bd00"
+                  grouped
+                  cardEditing={cardEditing}
+                  showCardEditToggle
+                  onToggleCardEdit={() => toggleCard("doneThisWeek")}
+                  items={draft.doneThisWeek ?? []}
+                  onChange={(doneThisWeek) => patch({ doneThisWeek })}
+                />
+              </section>
+            );
+          }
+
+          if (section === "inProgress") {
+            if (!(draft.inProgress ?? []).some((item) => item.enabled && item.text.trim())) {
+              return null;
+            }
+            const cardEditing = editingCardId === "inProgress";
+            return (
+              <section
+                key="inProgress"
+                className="rounded-md bg-[#141416] px-5 py-4"
+                style={{ borderLeft: "4px solid #52525b" }}
+              >
+                <InlineEditableList
+                  heading="In progress"
+                  grouped
+                  cardEditing={cardEditing}
+                  showCardEditToggle
+                  onToggleCardEdit={() => toggleCard("inProgress")}
+                  items={draft.inProgress ?? []}
+                  onChange={(inProgress) => patch({ inProgress })}
+                />
+              </section>
             );
           }
 

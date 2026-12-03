@@ -18,48 +18,14 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 		$subpath = trim( $subpath, '/' );
 		$method  = strtoupper( $method );
 
-		if ( $subpath === 'fetch' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Organic_Dashboard_Bundle::fetch( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'fetch-part' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Organic_Dashboard_Bundle::fetch_part( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'reporting-highlights' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Organic_Dashboard_Reporting_Highlights::generate( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'client-report/save' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Organic_Dashboard_Client_Report_Share::save( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'client-report/load' && $method === 'GET' ) {
-			$deck_id = isset( $_GET['deckId'] ) ? (string) wp_unslash( $_GET['deckId'] ) : '';
-			if ( $deck_id === '' && isset( $_GET['hash'] ) ) {
-				$deck_id = (string) wp_unslash( $_GET['hash'] );
-			}
-			$site_id = isset( $_GET['siteId'] ) ? (string) wp_unslash( $_GET['siteId'] ) : '';
-			$result  = Neo_Pulse_App_Organic_Dashboard_Client_Report_Share::load( $deck_id, $site_id );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'client-report/open' && $method === 'GET' ) {
-			Neo_Pulse_App_Organic_Dashboard_Client_Report_Share::open_link_preview();
-			return;
-		}
-
 		if ( $subpath === 'white-label/issue-link' && $method === 'POST' ) {
 			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::issue_link( $body );
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
+		if ( $subpath === 'white-label/bulk-share-sheet' && $method === 'POST' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label_Bulk_Share::bulk_share_sheet( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
 			return;
 		}
@@ -98,7 +64,7 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 		}
 
 		if ( str_starts_with( $subpath, 'local-grid/' ) ) {
-		$grid_action = substr( $subpath, strlen( 'local-grid/' ) );
+			$grid_action = substr( $subpath, strlen( 'local-grid/' ) );
 			if ( $grid_action === 'resolve-business' && $method === 'POST' ) {
 				$result = Neo_Pulse_App_Organic_Dashboard_Local_Grid::resolve_business( $body );
 				Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
@@ -143,11 +109,6 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			}
 			if ( $grid_action === 'map-image' && $method === 'POST' ) {
 				$result = Neo_Pulse_App_Organic_Dashboard_Local_Grid::save_map_image( $body );
-				Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-				return;
-			}
-			if ( $grid_action === 'report-narrative' && $method === 'POST' ) {
-				$result = Neo_Pulse_App_Organic_Dashboard_Local_Grid::report_narrative( $body );
 				Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
 				return;
 			}

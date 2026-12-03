@@ -19,10 +19,13 @@ import {
   formatCanadianNumber,
 } from "@/lib/gsc-reporting/gsc-number-format";
 import {
-  WL_BORDER,
+  WL_CARTESIAN_GRID_PROPS,
+  WL_CHART_AXIS,
+  WL_CHART_BLUE,
+  WL_CHART_GRID,
   WL_CHART_H,
+  WL_CHART_ZINC,
   WL_GREEN,
-  WL_INK,
   WL_KPI_CARD,
   WL_OLIVE,
   WL_PANEL,
@@ -39,6 +42,7 @@ import {
   sumGa4MonthlyRows,
   type WhiteLabelGa4MonthRow,
 } from "@/lib/white-label-report/white-label-monthly-summary";
+import { WhiteLabelGa4TopPagesTable } from "@/components/white-label-report/WhiteLabelTopPagesTable";
 import { cn } from "@/lib/utils";
 
 type Ga4MetricKey = "sessions" | "engagedSessions" | "engagementRate" | "avgDuration";
@@ -55,7 +59,7 @@ const GA4_METRIC_META: Record<
   },
   engagedSessions: {
     label: "Engaged Sessions",
-    color: WL_INK,
+    color: WL_CHART_ZINC,
     format: (v) => formatCanadianNumber(v, 0),
     axisFormat: (v) => formatCanadianCompactNumber(v),
   },
@@ -67,7 +71,7 @@ const GA4_METRIC_META: Record<
   },
   avgDuration: {
     label: "Avg Session Duration",
-    color: "#2563eb",
+    color: WL_CHART_BLUE,
     format: (v) => formatDurationMmSs(v),
     axisFormat: (v) => formatDurationMmSs(v),
   },
@@ -107,23 +111,25 @@ function ToggleKpiTile({
       aria-pressed={active}
       className={cn(
         WL_KPI_CARD,
-        "flex min-h-[92px] flex-col justify-between p-3.5 text-left transition-colors",
-        active ? "bg-white" : "bg-zinc-50/70 opacity-75 hover:bg-white hover:opacity-100",
+        "flex h-[92px] min-w-0 flex-col justify-between overflow-hidden p-3.5 text-left transition-colors",
+        active
+          ? "bg-[var(--wl-card-bg)]"
+          : "bg-[var(--wl-card-bg)]/55 opacity-80 hover:bg-[var(--wl-card-bg)] hover:opacity-100",
       )}
       style={{
-        borderTopWidth: "3px",
+        borderTopWidth: "2px",
         borderTopColor: active ? accentColor : "transparent",
       }}
     >
-      <span className="flex items-center gap-2 text-base font-medium uppercase tracking-wider text-[var(--wl-muted)]">
+      <span className="flex min-h-5 min-w-0 items-center gap-2 text-base font-medium uppercase tracking-wider text-[var(--wl-muted)]">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: active ? accentColor : "#cbd5e1" }}
+          style={{ backgroundColor: active ? accentColor : "#a1a1aa" }}
           aria-hidden
         />
-        <span>{label}</span>
+        <span className="min-w-0 truncate">{label}</span>
       </span>
-      <span className="text-3xl font-bold tabular-nums tracking-tight text-[var(--wl-ink)]">
+      <span className="min-w-0 max-w-full break-all text-3xl font-bold tabular-nums leading-none tracking-tight text-[var(--wl-ink)]">
         {value}
       </span>
     </button>
@@ -243,7 +249,7 @@ export function WhiteLabelGa4OrganicSection({
   return (
     <div className="space-y-4">
       <WhiteLabelSectionHeading title="Google Analytics" />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <ToggleKpiTile
           label="Organic Sessions"
           value={
@@ -301,17 +307,17 @@ export function WhiteLabelGa4OrganicSection({
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={timeseries} margin={CHART_MARGIN}>
-                  <CartesianGrid stroke={WL_BORDER} strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fill: "#71717a", fontSize: 12 }}
+                    tick={{ fill: WL_CHART_AXIS, fontSize: 12 }}
                     tickLine={false}
-                    axisLine={{ stroke: WL_BORDER }}
+                    axisLine={{ stroke: WL_CHART_GRID }}
                   />
                   <YAxis
                     yAxisId="left"
                     width={CHART_AXIS_W}
-                    tick={{ fill: "#71717a", fontSize: 12 }}
+                    tick={{ fill: WL_CHART_AXIS, fontSize: 12 }}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={GA4_METRIC_META[leftAxisKey].axisFormat}
@@ -322,7 +328,7 @@ export function WhiteLabelGa4OrganicSection({
                     width={CHART_AXIS_W}
                     tick={
                       rightAxisKey
-                        ? { fill: "#71717a", fontSize: 12 }
+                        ? { fill: WL_CHART_AXIS, fontSize: 12 }
                         : false
                     }
                     tickLine={false}
@@ -334,15 +340,18 @@ export function WhiteLabelGa4OrganicSection({
                     }
                   />
                   <Tooltip
+                    cursor={false}
                     formatter={(value: number, name: string) => {
                       const key = name as Ga4MetricKey;
                       const meta = GA4_METRIC_META[key];
                       return [meta ? meta.format(value) : value, meta?.label ?? name];
                     }}
-                    labelStyle={{ color: WL_INK }}
+                    labelStyle={{ color: "var(--wl-ink)" }}
                     contentStyle={{
                       borderRadius: 2,
-                      borderColor: WL_BORDER,
+                      borderColor: "var(--wl-border)",
+                      backgroundColor: "var(--wl-card-bg)",
+                      color: "var(--wl-ink)",
                       fontSize: 14,
                     }}
                   />
@@ -411,6 +420,10 @@ export function WhiteLabelGa4OrganicSection({
           columns={GA4_MONTHLY_COLUMNS}
           totalRow={monthlyTotal}
         />
+      ) : null}
+
+      {(ga4.topPages?.length ?? 0) > 0 ? (
+        <WhiteLabelGa4TopPagesTable pages={ga4.topPages ?? []} />
       ) : null}
     </div>
   );

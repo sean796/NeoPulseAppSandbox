@@ -3,7 +3,7 @@ import { getStoredSites } from "@/components/integrations/storage";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { useManagerErrorLog } from "@/contexts/manager-error-log-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
-import { resolveOrganicDashboardSite } from "@/lib/organic-dashboard/resolve-organic-dashboard-site";
+import { resolveOrganicDashboardSite } from "@/lib/local-grid-studio/resolve-local-grid-site";
 import { LocalGridWorkspaceShell } from "./LocalGridWorkspaceShell";
 import "./local-grid-studio.css";
 

@@ -1,29 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   WhiteLabelReportHeader,
   type WhiteLabelReportTab,
 } from "@/components/white-label-report/WhiteLabelReportHeader";
+import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/WhiteLabelAiVisibilitySection";
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
+import { ReportingStudioSplashOverlay } from "@/components/white-label-report/ReportingStudioSplashOverlay";
 import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga4ReportingDateRangePopover";
 import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
 import {
   DEFAULT_WHITE_LABEL_THEME,
+  EMBEDDED_PULSE_THEME,
   resolveWhiteLabelTheme,
   whiteLabelThemeCssVars,
+  WL_REPORT_PULSE_SKIN_ATTR,
+  WL_REPORT_PULSE_SKIN_VALUE,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
-  buildWhiteLabelAccountsPath,
+  fetchWhiteLabelAccountsOverview,
+  fetchWhiteLabelClientReport,
   getCachedWhiteLabelAccountsOverview,
   getCachedWhiteLabelClientReport,
   isWhiteLabelOk,
-  loadWhiteLabelAccountsOverview,
-  loadWhiteLabelClientReport,
   preloadWhiteLabelAccountsOverview,
   readWhiteLabelTokenFromSearch,
   WHITE_LABEL_TOKEN_PARAM,
@@ -32,6 +36,11 @@ import type {
   WhiteLabelAccountsOverview,
   WhiteLabelClientReport,
 } from "@/lib/white-label-report/white-label-report-types";
+import {
+  clientReportCoversRequest,
+  clientReportMatchesRequest,
+  reportingSplashVisible,
+} from "@/lib/white-label-report/white-label-report-cover";
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { cn } from "@/lib/utils";
 
@@ -73,26 +82,61 @@ function clampEndDate(end: string): string {
   return end >= max ? max : end;
 }
 
-function SkeletonBlock({ className }: { className: string }) {
-  return <div className={`animate-pulse bg-zinc-100 ${className}`} aria-hidden />;
-}
+const STUDIO_REPORT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
+  { id: "ai", label: "AI" },
+  { id: "seo", label: "SEO" },
+  { id: "spend", label: "Spend" },
+];
+
+export type WhiteLabelReportPageProps = {
+  forceAccounts?: boolean;
+  /** Session-auth Hub inside ManagerWorkspace (no share token required). */
+  embedded?: boolean;
+  embeddedSiteId?: string | null;
+  embeddedClientSlug?: string | null;
+  headerEnd?: ReactNode;
+};
 
 export default function WhiteLabelReportPage({
   forceAccounts = false,
-}: {
-  forceAccounts?: boolean;
-}) {
+  embedded = false,
+  embeddedSiteId = null,
+  embeddedClientSlug = null,
+  headerEnd,
+}: WhiteLabelReportPageProps) {
   const { clientSlug: routeSlug } = useParams<{ clientSlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const token = readWhiteLabelTokenFromSearch(searchParams.toString());
+  const urlToken = readWhiteLabelTokenFromSearch(searchParams.toString());
+  const token = embedded ? "" : urlToken;
+  const sessionAuth = embedded && !token;
   const adsUrl = (searchParams.get("adsUrl") || "").trim() || null;
-  const clientSlug = (routeSlug || "").trim().toLowerCase();
-  const isAccounts = forceAccounts || !clientSlug;
+  const clientSlug = embedded
+    ? (embeddedClientSlug || "").trim().toLowerCase()
+    : (routeSlug || "").trim().toLowerCase();
+  const siteId = embedded ? (embeddedSiteId || "").trim() : "";
+  /** Embedded studio never uses the accounts grid; site dock is the switcher. */
+  const isAccounts = embedded ? false : forceAccounts || !clientSlug;
+  const needsSite = embedded && !clientSlug && !siteId;
 
   const urlTab = (searchParams.get("tab") || "").trim().toLowerCase();
-  const activeTab: WhiteLabelReportTab =
-    urlTab === "seo" ? "seo" : urlTab === "spend" ? "spend" : "ai";
-  const fetchTab = activeTab === "spend" ? "spend" : activeTab === "seo" ? "seo" : "ai";
+  // Share links only expose AI + SEO. Spend stays Pulse-studio only.
+  const activeTab: WhiteLabelReportTab = embedded
+    ? urlTab === "seo"
+      ? "seo"
+      : urlTab === "spend"
+        ? "spend"
+        : "ai"
+    : urlTab === "seo"
+      ? "seo"
+      : "ai";
+  /** Studio pulls the warehouse once (`all`); share links stay tab-scoped. */
+  const apiTab = embedded
+    ? "all"
+    : activeTab === "spend"
+      ? "spend"
+      : activeTab === "seo"
+        ? "seo"
+        : "ai";
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -112,31 +156,36 @@ export default function WhiteLabelReportPage({
   const appliedEnd = dateHarness.compareRangeDraft.primary.endDate;
 
   const [clientReport, setClientReport] = useState<WhiteLabelClientReport | null>(() =>
-    !isAccounts && token
+    !isAccounts && !needsSite && (token || sessionAuth)
       ? getCachedWhiteLabelClientReport({
-          token,
+          token: token || undefined,
           clientSlug,
+          siteId: siteId || undefined,
           startDate: initialStart,
           endDate: initialEnd,
-          tab: fetchTab,
+          tab: apiTab,
         })
       : null,
   );
   const [accountsOverview, setAccountsOverview] = useState<WhiteLabelAccountsOverview | null>(() =>
-    isAccounts && token
+    isAccounts && (token || sessionAuth)
       ? getCachedWhiteLabelAccountsOverview({
-          token,
+          token: token || undefined,
           startDate: initialStart,
           endDate: initialEnd,
         })
       : null,
   );
-  const [loading, setLoading] = useState(() =>
-    isAccounts ? accountsOverview == null : clientReport == null,
-  );
+  const [loading, setLoading] = useState(() => {
+    if (needsSite) return false;
+    return isAccounts ? accountsOverview == null : clientReport == null;
+  });
   const [error, setError] = useState<string | null>(null);
 
-  const theme = useMemo(() => resolveWhiteLabelTheme(), []);
+  const theme = useMemo(
+    () => (embedded ? EMBEDDED_PULSE_THEME : resolveWhiteLabelTheme()),
+    [embedded],
+  );
   const themeVars = useMemo(() => whiteLabelThemeCssVars(theme), [theme]);
 
   const handleTabChange = useCallback(
@@ -148,32 +197,32 @@ export default function WhiteLabelReportPage({
     [searchParams, setSearchParams],
   );
 
-  const accountsHref = useMemo(() => {
-    if (clientReport?.agencyUrl) {
-      try {
-        const u = new URL(clientReport.agencyUrl);
-        u.searchParams.set("startDate", appliedStart);
-        u.searchParams.set("endDate", appliedEnd);
-        return `${u.pathname}${u.search}`;
-      } catch {
-        return clientReport.agencyUrl;
-      }
-    }
-    if (!token || !isAccounts) return null;
-    const path = buildWhiteLabelAccountsPath();
-    const params = new URLSearchParams({
-      [WHITE_LABEL_TOKEN_PARAM]: token,
-      startDate: appliedStart,
-      endDate: appliedEnd,
-    });
-    return `${path}?${params.toString()}`;
-  }, [appliedEnd, appliedStart, clientReport?.agencyUrl, isAccounts, token]);
+  /** Share client report → Pulse Reporting Studio for that site (not the WL accounts grid). */
+  const studioBackHref = useMemo(() => {
+    if (embedded || isAccounts) return null;
+    const id = (clientReport?.site?.id || siteId || "").trim();
+    if (!id) return "/organic-reporting";
+    const params = new URLSearchParams();
+    if (activeTab === "seo" || activeTab === "spend") params.set("tab", activeTab);
+    if (appliedStart) params.set("startDate", appliedStart);
+    if (appliedEnd) params.set("endDate", appliedEnd);
+    const q = params.toString();
+    return `/sites/${encodeURIComponent(id)}/organic${q ? `?${q}` : ""}`;
+  }, [
+    activeTab,
+    appliedEnd,
+    appliedStart,
+    clientReport?.site?.id,
+    embedded,
+    isAccounts,
+    siteId,
+  ]);
 
   const applyDateHarness = useCallback(
     (nextHarness: Ga4ReportingDateHarness) => {
       const nextEnd = clampEndDate(nextHarness.compareRangeDraft.primary.endDate);
-      const rawStart = nextHarness.compareRangeDraft.primary.startDate;
-      const nextStart = rawStart > nextEnd ? nextEnd : rawStart;
+      const raw = nextHarness.compareRangeDraft.primary.startDate;
+      const nextStart = raw > nextEnd ? nextEnd : raw;
       const clampedHarness: Ga4ReportingDateHarness = {
         ...nextHarness,
         compareRangeDraft: {
@@ -192,19 +241,34 @@ export default function WhiteLabelReportPage({
   );
 
   useEffect(() => {
+    if (embedded) return;
+    if ((searchParams.get("tab") || "").trim().toLowerCase() !== "spend") return;
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "seo");
+    setSearchParams(next, { replace: true });
+  }, [embedded, searchParams, setSearchParams]);
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
-      if (!token) {
+      if (!token && !sessionAuth) {
         setLoading(false);
         setError("Missing share token. Open this page from a White Label Share link.");
         setClientReport(null);
         setAccountsOverview(null);
         return;
       }
+      if (needsSite || (!isAccounts && !clientSlug && !siteId)) {
+        setLoading(false);
+        setError(embedded ? "Select a site from the list." : "Select a site to load the report.");
+        setClientReport(null);
+        return;
+      }
       setError(null);
+
       if (isAccounts) {
         const cached = getCachedWhiteLabelAccountsOverview({
-          token,
+          token: token || undefined,
           startDate: appliedStart,
           endDate: appliedEnd,
         });
@@ -212,29 +276,36 @@ export default function WhiteLabelReportPage({
           setAccountsOverview(cached);
           setClientReport(null);
           setLoading(false);
-          return;
+        } else {
+          setLoading(true);
+          setAccountsOverview(null);
         }
       } else {
         const cached = getCachedWhiteLabelClientReport({
-          token,
+          token: token || undefined,
           clientSlug,
+          siteId: siteId || undefined,
           startDate: appliedStart,
           endDate: appliedEnd,
-          tab: fetchTab,
+          tab: apiTab,
         });
         if (cached) {
           setClientReport(cached);
           setAccountsOverview(null);
           setLoading(false);
-          return;
+        } else {
+          setLoading(true);
+          // Drop other-site stale state so splash can mount; keep same-site for soft date reload.
+          setClientReport((prev) =>
+            clientReportMatchesRequest(prev, { siteId, clientSlug }) ? prev : null,
+          );
         }
       }
 
-      setLoading(true);
       try {
         if (isAccounts) {
-          const result = await loadWhiteLabelAccountsOverview({
-            token,
+          const result = await fetchWhiteLabelAccountsOverview({
+            token: token || undefined,
             startDate: appliedStart,
             endDate: appliedEnd,
           });
@@ -247,12 +318,13 @@ export default function WhiteLabelReportPage({
           setAccountsOverview(result);
           setClientReport(null);
         } else {
-          const result = await loadWhiteLabelClientReport({
-            token,
-            clientSlug,
+          const result = await fetchWhiteLabelClientReport({
+            token: token || undefined,
+            clientSlug: clientSlug || "client",
+            siteId: siteId || undefined,
             startDate: appliedStart,
             endDate: appliedEnd,
-            tab: fetchTab,
+            tab: apiTab,
           });
           if (cancelled) return;
           if (!isWhiteLabelOk(result)) {
@@ -279,7 +351,7 @@ export default function WhiteLabelReportPage({
           }
           setClientReport(result);
           setAccountsOverview(null);
-          if (result.agencyUrl) {
+          if (result.agencyUrl && token) {
             try {
               const u = new URL(result.agencyUrl);
               const agencyTok = u.searchParams.get(WHITE_LABEL_TOKEN_PARAM)?.trim() || "";
@@ -306,99 +378,166 @@ export default function WhiteLabelReportPage({
     return () => {
       cancelled = true;
     };
-  }, [appliedEnd, appliedStart, clientSlug, fetchTab, isAccounts, token]);
+  }, [
+    apiTab,
+    appliedEnd,
+    appliedStart,
+    clientSlug,
+    embedded,
+    isAccounts,
+    needsSite,
+    sessionAuth,
+    siteId,
+    token,
+  ]);
 
   const fetchedDate = (clientReport?.fetchedAt || accountsOverview?.fetchedAt || "").slice(0, 10);
   const pageTitle = isAccounts
     ? "Your accounts"
     : clientReport?.site.name || clientSlug || "Report";
+  const reportIdentity = { siteId, clientSlug };
+  const splashVisible = reportingSplashVisible({
+    loading,
+    isAccounts,
+    accountsOverview,
+    clientReport,
+    activeTab,
+    identity: reportIdentity,
+  });
+  const reportCoversActiveTab = clientReportCoversRequest(
+    clientReport,
+    activeTab,
+    reportIdentity,
+  );
 
   return (
-    <div className="min-h-dvh overflow-auto text-base" style={themeVars}>
-      <WhiteLabelReportHeader
-        mode={isAccounts ? "accounts" : "client"}
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        adsUrl={adsUrl}
-        theme={theme || DEFAULT_WHITE_LABEL_THEME}
-      />
-
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6">
-        <div className="space-y-2.5">
-          {!isAccounts && accountsHref ? (
-            <div>
-              <Link
-                to={accountsHref}
-                className="text-base underline underline-offset-4 hover:opacity-80"
-                style={{ color: "var(--wl-accent-secondary)" }}
-              >
-                ← All accounts
-              </Link>
+    <div
+      className={cn(
+        "text-base",
+        embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-dvh overflow-auto",
+      )}
+      {...(embedded
+        ? { [WL_REPORT_PULSE_SKIN_ATTR]: WL_REPORT_PULSE_SKIN_VALUE }
+        : {})}
+      style={themeVars}
+    >
+      {embedded ? (
+        <UniversalStudioHeader
+          hideDetailsPortal
+          busy={loading}
+          band1Left={
+            <div
+              className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground"
+              title="/reporting"
+            >
+              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base text-foreground mr-2 text-left">
+                /reporting
+              </span>
             </div>
-          ) : null}
+          }
+          filters={
+            <nav className="flex min-w-0 items-center gap-1" aria-label="Reporting views">
+              {STUDIO_REPORT_TABS.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleTabChange(tab.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
+                      active
+                        ? "bg-primary text-black"
+                        : "bg-transparent text-zinc-300 hover:text-white",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+          }
+          actions={
+            <>
+              <Ga4ReportingDateRangePopover
+                busy={loading}
+                value={dateHarness}
+                onApply={applyDateHarness}
+                todayYmdMax={maxEndDate}
+              />
+              {headerEnd}
+            </>
+          }
+        />
+      ) : (
+        <WhiteLabelReportHeader
+          mode={isAccounts ? "accounts" : "client"}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          adsUrl={adsUrl}
+          theme={theme || DEFAULT_WHITE_LABEL_THEME}
+          headerEnd={headerEnd}
+        />
+      )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              {!isAccounts && clientReport?.site.clientLogoUrl ? (
-                <img
-                  src={clientReport.site.clientLogoUrl}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="h-8 w-8 shrink-0 object-contain"
-                />
-              ) : null}
-              <h1 className="truncate text-3xl font-bold tracking-tight text-[var(--wl-ink)]">
-                {pageTitle}
-              </h1>
+      <main
+        className={cn(
+          "relative w-full",
+          embedded
+            ? "neo-pulse-hide-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+            : "min-h-[28rem]",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6",
+            splashVisible ? "invisible pointer-events-none" : undefined,
+          )}
+        >
+        {!embedded ? (
+          <div className="space-y-2.5">
+            {!isAccounts && studioBackHref ? (
+              <div>
+                <Link
+                  to={studioBackHref}
+                  className="text-base underline underline-offset-4 hover:opacity-80"
+                  style={{ color: "var(--wl-accent-secondary)" }}
+                >
+                  ← Reporting
+                </Link>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                {!isAccounts && clientReport?.site.clientLogoUrl ? (
+                  <img
+                    src={clientReport.site.clientLogoUrl}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 shrink-0 object-contain"
+                  />
+                ) : null}
+                <h1 className="truncate text-3xl font-bold tracking-tight text-[var(--wl-ink)]">
+                  {pageTitle}
+                </h1>
+              </div>
+
+              <Ga4ReportingDateRangePopover
+                busy={loading}
+                value={dateHarness}
+                onApply={applyDateHarness}
+                todayYmdMax={maxEndDate}
+              />
             </div>
 
-            <Ga4ReportingDateRangePopover
-              busy={loading}
-              value={dateHarness}
-              onApply={applyDateHarness}
-              todayYmdMax={maxEndDate}
-            />
+            <p className="text-base tabular-nums text-[var(--wl-muted)]">
+              {appliedStart} to {appliedEnd}
+              {fetchedDate ? ` · Data as of ${fetchedDate}.` : ""}
+            </p>
           </div>
-
-          <p className="text-base tabular-nums text-[var(--wl-muted)]">
-            {appliedStart} to {appliedEnd}
-            {fetchedDate ? ` · Data as of ${fetchedDate}.` : ""}
-          </p>
-        </div>
-
-        {loading && (isAccounts ? !accountsOverview : !clientReport) ? (
-          isAccounts ? (
-            <div className="space-y-5" aria-busy="true" aria-label="Loading accounts">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <SkeletonBlock className="h-[92px]" />
-                <SkeletonBlock className="h-[92px]" />
-                <SkeletonBlock className="h-[92px]" />
-              </div>
-              <div className="space-y-3">
-                <SkeletonBlock className="h-8 w-56" />
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  <SkeletonBlock className="h-[146px]" />
-                  <SkeletonBlock className="h-[146px]" />
-                  <SkeletonBlock className="h-[146px]" />
-                  <SkeletonBlock className="h-[146px]" />
-                  <SkeletonBlock className="h-[146px]" />
-                  <SkeletonBlock className="h-[146px]" />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4" aria-busy="true" aria-label="Loading report">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <SkeletonBlock className="h-[92px]" />
-                <SkeletonBlock className="h-[92px]" />
-                <SkeletonBlock className="h-[92px]" />
-                <SkeletonBlock className="h-[92px]" />
-              </div>
-              <SkeletonBlock className="h-[230px]" />
-              <SkeletonBlock className="h-[200px]" />
-            </div>
-          )
         ) : null}
 
         {!loading && error ? (
@@ -411,14 +550,14 @@ export default function WhiteLabelReportPage({
           <div className={loading ? "opacity-60 transition-opacity" : undefined}>
             <WhiteLabelAccountsGrid
               overview={accountsOverview}
-              agencyToken={token}
+              agencyToken={token || undefined}
               startDate={appliedStart}
               endDate={appliedEnd}
             />
           </div>
         ) : null}
 
-        {!error && !isAccounts && clientReport ? (
+        {!error && !isAccounts && reportCoversActiveTab && clientReport ? (
           <div className={cn("space-y-5", loading ? "opacity-60 transition-opacity" : undefined)}>
             {activeTab === "ai" && clientReport.promptwatch ? (
               <>
@@ -432,23 +571,35 @@ export default function WhiteLabelReportPage({
               </>
             ) : activeTab === "spend" ? (
               <WhiteLabelSpendSection spend={clientReport.spend} />
-            ) : activeTab === "seo" &&
-              clientReport.ndusLeads &&
-              clientReport.ga4 &&
-              clientReport.gsc ? (
+            ) : activeTab === "seo" ? (
               <WhiteLabelLeadsAndGscSection
-                ndusLeads={clientReport.ndusLeads}
-                ga4={clientReport.ga4}
-                gsc={clientReport.gsc}
+                ndusLeads={clientReport.ndusLeads!}
+                ga4={clientReport.ga4!}
+                gsc={clientReport.gsc!}
+                gbp={clientReport.gbp}
                 period={clientReport.period}
               />
-            ) : (
-              <div className={WL_UNAVAILABLE} role="status">
-                Loading {activeTab.toUpperCase()}…
-              </div>
-            )}
+            ) : null}
           </div>
         ) : null}
+
+        {!error &&
+        !isAccounts &&
+        !loading &&
+        clientReport &&
+        clientReportMatchesRequest(clientReport, reportIdentity) &&
+        !reportCoversActiveTab ? (
+          <div className={WL_UNAVAILABLE} role="status">
+            No {activeTab.toUpperCase()} warehouse data for this period.
+          </div>
+        ) : null}
+        </div>
+
+        <ReportingStudioSplashOverlay
+          visible={splashVisible}
+          statusText={isAccounts ? "Loading accounts" : "Loading report"}
+          ariaLabel={isAccounts ? "Loading accounts" : "Loading report"}
+        />
       </main>
     </div>
   );

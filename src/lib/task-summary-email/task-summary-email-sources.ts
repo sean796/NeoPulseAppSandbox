@@ -9,7 +9,6 @@ import {
   makeListItem,
   type TaskSummaryDeliveryDefaults,
   type TaskSummaryEmailDraft,
-  type TaskSummarySiteCard,
   type TaskSummarySourcePacket,
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
@@ -218,39 +217,52 @@ function formatDueDateLabel(dueDate: string | null | undefined): string {
   });
 }
 
+function taskClientLabel(task: TaskSummarySourceTask): string {
+  const rawNames =
+    task.siteNames && task.siteNames.length > 0
+      ? task.siteNames
+      : task.siteName && task.siteName !== "Across accounts"
+        ? [task.siteName]
+        : [];
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const name of rawNames) {
+    const clean = name.trim();
+    if (!clean || clean === "Across accounts") continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(clean);
+  }
+  return unique.toSorted((a, b) => a.localeCompare(b)).join(", ");
+}
+
 function formatTaskLine(
   task: TaskSummarySourceTask,
   opts?: { includeDueDate?: boolean },
 ): string {
   const title = task.title.trim();
   const context = (task.description || task.stepSummary || "").replace(/\s+/g, " ").trim();
-  const base =
-    !context || context.toLowerCase() === title.toLowerCase()
-      ? title
-      : `${title.endsWith(":") ? title : `${title}:`} ${context}`;
+  const hasContext = Boolean(context && context.toLowerCase() !== title.toLowerCase());
+  const base = hasContext
+    ? `${title.endsWith(":") ? title : `${title}:`} ${context}`
+    : title;
   if (!opts?.includeDueDate) return base;
   const due = formatDueDateLabel(task.dueDate);
   return due ? `${base} (Due ${due})` : base;
 }
 
-function cardFromSite(group: TaskSummarySourcePacket["bySite"][number]): TaskSummarySiteCard {
-  return {
-    id: `site-${group.siteId || "none"}`,
-    siteId: group.siteId,
-    siteName: group.siteName,
-    enabled: true,
-    tone: "unclear",
-    statusLabel: "Update",
-    subtitle: "",
-    metricLines: [],
-    callout: "",
-    inHand: group.activeInHand.map((task) =>
-      makeListItem(formatTaskLine(task, { includeDueDate: true }), `inhand-${task.id}`),
-    ),
-    doneThisWeek: group.completedInPeriod.map((task) =>
-      makeListItem(formatTaskLine(task), `done-${task.id}`),
-    ),
-  };
+function sortTasksForCategory(tasks: TaskSummarySourceTask[]): TaskSummarySourceTask[] {
+  return [...tasks].sort((a, b) => {
+    const ca = taskClientLabel(a);
+    const cb = taskClientLabel(b);
+    if (ca !== cb) {
+      if (!ca) return 1;
+      if (!cb) return -1;
+      return ca.localeCompare(cb);
+    }
+    return a.title.localeCompare(b.title);
+  });
 }
 
 /** Deterministic baseline draft before OpenRouter enrichment. */
@@ -295,7 +307,16 @@ export function buildBaselineTaskSummaryDraft(args: {
       return makeListItem(label, `next-${task.id}`);
     });
   draft.waitingOnYou = [];
-  draft.siteCards = packet.bySite.map(cardFromSite);
+  draft.doneThisWeek = sortTasksForCategory(packet.completedInPeriod).map((task) =>
+    makeListItem(formatTaskLine(task), `done-${task.id}`, taskClientLabel(task) || undefined),
+  );
+  draft.inProgress = sortTasksForCategory(packet.activeInHand).map((task) =>
+    makeListItem(
+      formatTaskLine(task, { includeDueDate: true }),
+      `inprog-${task.id}`,
+      taskClientLabel(task) || undefined,
+    ),
+  );
 
   return draft;
 }

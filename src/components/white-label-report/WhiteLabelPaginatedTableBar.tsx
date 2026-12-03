@@ -9,6 +9,21 @@ import { cn } from "@/lib/utils";
 
 export const WL_PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 
+/**
+ * Keep real rows only. Reserve a short empty skeleton when the page has no rows
+ * so the empty-state overlay still has a stable height (no trailing phantom rows).
+ */
+export function padWhiteLabelPageSlots<T>(
+  pageRows: readonly T[],
+  pageSize: number,
+): Array<T | null> {
+  if (pageRows.length > 0) {
+    return [...pageRows];
+  }
+  const emptySlots = Math.max(1, Math.min(3, Math.max(1, pageSize)));
+  return Array.from({ length: emptySlots }, () => null);
+}
+
 export function useWhiteLabelPaginatedList<T>(
   rows: readonly T[],
   matchesQuery: (row: T, normalizedQuery: string) => boolean,
@@ -148,7 +163,7 @@ export function WhiteLabelTableToolbar({
             disabled={page <= 1}
             onClick={() => onPageChange(Math.max(1, page - 1))}
             aria-label="Previous page"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-white text-[var(--wl-ink)] hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -160,7 +175,7 @@ export function WhiteLabelTableToolbar({
             disabled={page >= totalPages}
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             aria-label="Next page"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-white text-[var(--wl-ink)] hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>

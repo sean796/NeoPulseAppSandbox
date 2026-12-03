@@ -8,6 +8,7 @@
  *   npm run generate:local-app-secrets
  */
 
+import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -124,8 +125,40 @@ function resolveOpenRouterApiKey(dotenv, local) {
   return fromEnv || fromWorker;
 }
 
+function ghCliToken() {
+  try {
+    const out = execFileSync("gh", ["auth", "token"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    });
+    return String(out || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function resolveGithubToken(dotenv) {
+  const fromProcess = pick(process.env, "NEO_PULSE_SEO_DATA_GITHUB_TOKEN", "NEO_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN");
+  if (fromProcess) return fromProcess;
+  // Prefer live `gh auth` over a stale PAT left in .env.local.
+  const fromGh = ghCliToken();
+  if (fromGh) return fromGh;
+  return pick(
+    dotenv,
+    "NEO_PULSE_SEO_DATA_GITHUB_TOKEN",
+    "NEO_GITHUB_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "NEO_GITHUB_PAT",
+  );
+}
+
 function main() {
-  const dotenv = loadDotEnv(path.join(ROOT, ".env"));
+  const dotenv = {
+    ...loadDotEnv(path.join(ROOT, ".env")),
+    ...loadDotEnv(path.join(ROOT, ".env.local")),
+  };
   const local = loadLocalConfig();
   const siteUrl = String(local.siteUrl || "https://neopulse.local").replace(/\/+$/, "");
   const frontendUrl = String(local.viteDevUrl || "http://localhost:8080/").replace(/(?<!\/)$/, "/");
@@ -138,6 +171,7 @@ function main() {
 
   const gscJson = resolveGscServiceAccountJson(dotenv);
   const openRouterKey = resolveOpenRouterApiKey(dotenv, local);
+  const githubToken = resolveGithubToken(dotenv);
   const nodeBinary = process.execPath.replace(/\\/g, "/");
   const ldExportScript = path
     .join(ROOT, "scripts", "research", "local-dominator", "export-grid.mjs")
@@ -222,6 +256,9 @@ function main() {
     "}",
     `if ( ! defined( 'NEO_PULSE_APP_SEMRUSH_API_KEY' ) ) {`,
     `\tdefine( 'NEO_PULSE_APP_SEMRUSH_API_KEY', ${phpString(pick(dotenv, "NEO_PULSE_APP_SEMRUSH_API_KEY", "SEMRUSH_API_KEY"))} );`,
+    "}",
+    `if ( ! defined( 'GITHUB_TOKEN' ) ) {`,
+    `\tdefine( 'GITHUB_TOKEN', ${phpString(githubToken)} );`,
     "}",
     `if ( ! defined( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY' ) ) {`,
     `\tdefine( 'NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY', ${phpString(pick(dotenv, "NEO_PULSE_APP_PROMPTWATCH_ORG_API_KEY", "PROMPTWATCH_ORG_API_KEY", "VITE_PROMPTWATCH_API_KEY", "PROMPTWATCH_API_KEY"))} );`,

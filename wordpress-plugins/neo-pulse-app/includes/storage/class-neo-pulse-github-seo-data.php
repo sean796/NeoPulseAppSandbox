@@ -333,7 +333,7 @@ class Neo_Pulse_App_Github_Seo_Data {
 	 */
 	public static function snapshot_for_period( array $client, string $start, string $end ): ?array {
 		$paths = is_array( $client['paths']['snapshots'] ?? null ) ? $client['paths']['snapshots'] : array();
-		foreach ( array( 'last_30', 'last_90', 'last_12_months' ) as $preset ) {
+		foreach ( array( 'last_7', 'last_30', 'last_90', 'last_12_months' ) as $preset ) {
 			$rel = isset( $paths[ $preset ] ) ? (string) $paths[ $preset ] : '';
 			if ( $rel === '' ) {
 				continue;

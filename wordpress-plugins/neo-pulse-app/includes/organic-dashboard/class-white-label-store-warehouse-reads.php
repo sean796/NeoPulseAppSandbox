@@ -130,6 +130,15 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 		);
 	}
 
+	/** @return array{status:string,payload:array<string,mixed>} */
+	public static function gbp_payload( string $site_id, string $start, string $end ): array {
+		$site = Neo_Pulse_App_Organic_Dashboard_White_Label::find_site_for_read_api( null, $site_id, null );
+		if ( ! is_array( $site ) ) {
+			return self::skipped( 'warehouse_empty', 'Site not found in Integrations for GBP.' );
+		}
+		return Neo_Pulse_App_Github_Google_Data::gbp_payload_for_site( $site, $start, $end );
+	}
+
 	/**
 	 * Warehouse calendar bounds from sync_log earliest/latest dates.
 	 *

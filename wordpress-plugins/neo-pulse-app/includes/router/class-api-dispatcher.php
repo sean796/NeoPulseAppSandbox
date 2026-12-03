@@ -119,8 +119,6 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'POST', 'auth/forgot' ),
 			array( 'POST', 'auth/reset' ),
 			array( 'GET', 'teams/invites/accept' ),
-			array( 'GET', 'organic-dashboard/client-report/load' ),
-			array( 'GET', 'organic-dashboard/client-report/open' ),
 			array( 'GET', 'organic-dashboard/white-label/client' ),
 			array( 'GET', 'organic-dashboard/white-label/accounts' ),
 			array( 'GET', 'organic-dashboard/white-label/v1/*' ),
@@ -149,7 +147,6 @@ class Neo_Pulse_App_Api_Dispatcher {
 		return array(
 			array( 'POST', 'integrations/hub-data-export' ),
 			array( 'POST', 'integrations/hub-data-import' ),
-			array( 'POST', 'organic-dashboard/client-report/save' ),
 		);
 	}
 

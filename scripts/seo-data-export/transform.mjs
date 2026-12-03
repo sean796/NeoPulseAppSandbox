@@ -433,7 +433,7 @@ export function buildLlmsTxt(catalog) {
     lines.push(`- Summary: clients/${c.slug}/SUMMARY.md`);
     lines.push(`- Profile: clients/${c.slug}/profile.json`);
     lines.push(
-      `- Snapshots: clients/${c.slug}/snapshots/last_30.json | last_90.json | last_12_months.json`,
+      `- Snapshots: clients/${c.slug}/snapshots/last_7.json | last_30.json | last_90.json | last_12_months.json`,
     );
     lines.push(
       `- Timeseries: clients/${c.slug}/timeseries/ga4-daily.jsonl | gsc-daily.jsonl | promptwatch-daily.jsonl`,
@@ -766,6 +766,7 @@ export function clientPaths(slug) {
     summary: `${base}/SUMMARY.md`,
     profile: `${base}/profile.json`,
     snapshots: {
+      last_7: `${base}/snapshots/last_7.json`,
       last_30: `${base}/snapshots/last_30.json`,
       last_90: `${base}/snapshots/last_90.json`,
       last_12_months: `${base}/snapshots/last_12_months.json`,

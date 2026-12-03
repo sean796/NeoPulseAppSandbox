@@ -26,7 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { WordPressSite } from "@/components/integrations/types";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
-import { navigateToOrganicReporting } from "@/lib/organic-dashboard/organic-reporting-nav";
+import { navigateToOrganicReporting } from "@/lib/reporting-nav";
 import { useSitePrefetchState } from "@/hooks/use-site-prefetch-state";
 import {
   getEntitySiteWarmCacheIfReady,

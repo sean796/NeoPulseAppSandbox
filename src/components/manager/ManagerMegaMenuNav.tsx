@@ -1,12 +1,10 @@
 import { useCallback, useMemo } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import type { WordPressSite } from "@/components/integrations/types";
-import { prefetchOrganicDashboardBundle } from "@/lib/organic-dashboard/organic-dashboard-prefetch";
-import { openOrganicReporting } from "@/lib/organic-dashboard/organic-reporting-nav";
+import { openOrganicReporting } from "@/lib/reporting-nav";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/ui";
 
 import {
@@ -83,7 +81,6 @@ export function ManagerMegaMenuNav({
   const location = useLocation();
   const { sites } = useWordPressSites();
   const { activeWordPressSiteId } = useActiveWordPressSite();
-  const queryClient = useQueryClient();
   const isOrganicDashboardRoute =
     /^\/sites\/[^/]+\/organic\/?$/.test(location.pathname) ||
     managerTab === "organic-reporting" ||
@@ -99,20 +96,12 @@ export function ManagerMegaMenuNav({
     return enabled[0];
   }, [activeWordPressSiteId, sites]);
 
-  const warmOrganicReportingRoute = useCallback(
-    (site: WordPressSite) => {
-      prefetchOrganicDashboardBundle(queryClient, site);
-    },
-    [queryClient],
-  );
-
   const applyNavItemSelection = useCallback(
     (item: ManagerNavItem) => {
       if (item.children?.length) return;
       if (item.organicDashboard) {
         const site = resolveOrganicNavSite();
         if (site) {
-          warmOrganicReportingRoute(site);
           openOrganicReporting(navigate, location.pathname, site.id);
         } else {
           onDashboardClusterChange("properties");
@@ -146,7 +135,6 @@ export function ManagerMegaMenuNav({
       onGeneratorSectionChange,
       onManagerTabChange,
       resolveOrganicNavSite,
-      warmOrganicReportingRoute,
       location.pathname,
     ],
   );
@@ -209,19 +197,10 @@ export function ManagerMegaMenuNav({
                 activeGeneratorSection,
                 location.pathname,
               );
-              const prefetchOnHover =
-                child.organicDashboard === true
-                  ? () => {
-                      const site = resolveOrganicNavSite();
-                      if (site) warmOrganicReportingRoute(site);
-                    }
-                  : undefined;
               return (
                 <DropdownMenuItem
                   key={child.id ?? child.value}
                   className={dropdownItemClass(childIndex, selected)}
-                  onPointerEnter={prefetchOnHover}
-                  onFocus={prefetchOnHover}
                   onSelect={() => applyNavItemSelection(child)}
                 >
                   <div className="flex w-full items-center gap-2.5">

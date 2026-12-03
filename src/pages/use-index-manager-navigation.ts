@@ -24,12 +24,11 @@ import {
   writeStoredBlogGeneratorSection,
 } from "@/components/blog-generator/blog-generator-sections";
 import { writeStoredStudioEditorMode } from "@/components/keyword-research/bulk/studio-editor-modes";
-import { prefetchOrganicDashboardBundle } from "@/lib/organic-dashboard/organic-dashboard-prefetch";
 import {
   NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT,
   ORGANIC_REPORTING_MANAGER_TAB,
   type OpenOrganicReportingDetail,
-} from "@/lib/organic-dashboard/organic-reporting-nav";
+} from "@/lib/reporting-nav";
 import { NEO_PULSE_OPEN_MASTER_RULES_EVENT } from "@/lib/open-master-rules-settings";
 import { NEO_PULSE_OPEN_SKILLS_LIBRARY_EVENT } from "@/lib/open-skills-library";
 import { isApiTabPath } from "@/lib/api-docs/api-docs-route";
@@ -217,11 +216,10 @@ export function useIndexManagerNavigation({
       const enabled = sites.filter((s) => s.enabled !== false);
       const site = enabled.find((s) => s.id === siteId);
       if (!site) return;
-      prefetchOrganicDashboardBundle(queryClient, site);
       setActiveWordPressSiteId(site.id);
       handleManagerTabChange(ORGANIC_REPORTING_MANAGER_TAB);
     },
-    [sites, queryClient, setActiveWordPressSiteId, handleManagerTabChange],
+    [sites, setActiveWordPressSiteId, handleManagerTabChange],
   );
 
   useEffect(() => {

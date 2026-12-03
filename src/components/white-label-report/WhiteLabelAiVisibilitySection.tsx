@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -16,9 +17,8 @@ import type {
 } from "@/lib/white-label-report/white-label-report-types";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
-  WL_BORDER,
+  WL_CARTESIAN_GRID_PROPS,
   WL_GREEN,
-  WL_INK,
   WL_OLIVE,
   WL_PANEL,
   WL_UNAVAILABLE,
@@ -33,17 +33,21 @@ import { cn } from "@/lib/utils";
 type MetricTab = "visibility" | "visibility_over_time" | "share_of_voice" | "position";
 type BrandScope = "all" | "competitors";
 
+/**
+ * Maximally spaced hues for dark charts. One color per hue family so brands never look the same.
+ * No black, no grey, no near-duplicates (two pinks / two oranges / two cyans).
+ */
 const COMPETITOR_PALETTE = [
-  "#111111",
-  "#f97316",
-  "#0ea5e9",
-  "#10b981",
-  "#d7247a",
-  "#6397ad",
-  "#eab308",
-  "#8b5cf6",
-  "#64748b",
-  "#ef4444",
+  "#FF6B00", // orange
+  "#7C3AED", // violet
+  "#FACC15", // yellow
+  "#06B6D4", // cyan
+  "#EF4444", // red
+  "#3B82F6", // blue
+  "#EC4899", // magenta
+  "#D946EF", // fuchsia
+  "#F59E0B", // amber
+  "#14B8A6", // teal
 ] as const;
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -62,7 +66,78 @@ function formatPct(value: number | null | undefined): string {
   return `${formatCanadianNumber(value, 1)}%`;
 }
 
-function DeltaPill({
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
+  const raw = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$|^[0-9a-f]{8}$/i.test(raw)) return null;
+  const body = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw.slice(0, 6);
+  const r = Number.parseInt(body.slice(0, 2), 16);
+  const g = Number.parseInt(body.slice(2, 4), 16);
+  const b = Number.parseInt(body.slice(4, 6), 16);
+  if (![r, g, b].every((n) => Number.isFinite(n))) return null;
+  return { r, g, b };
+}
+
+/** Relative luminance (sRGB). */
+function hexRelativeLuminance(hex: string): number | null {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return null;
+  const channel = (n: number) => {
+    const c = n / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+}
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } | null {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return null;
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const light = (max + min) / 2;
+  let hue = 0;
+  let sat = 0;
+  if (delta !== 0) {
+    sat = light > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+    if (max === r) hue = ((g - b) / delta + (g < b ? 6 : 0)) / 6;
+    else if (max === g) hue = ((b - r) / delta + 2) / 6;
+    else hue = ((r - g) / delta + 4) / 6;
+  }
+  return { h: hue * 360, s: sat, l: light };
+}
+
+/** Reject black/near-black and grey/desaturated series for dark chart tracking. */
+function isChartSeriesColorUnusable(hex: string): boolean {
+  const lum = hexRelativeLuminance(hex);
+  const hsl = hexToHsl(hex);
+  if (lum == null || hsl == null) return true;
+  if (lum < 0.22) return true;
+  if (hsl.s < 0.4) return true;
+  return false;
+}
+
+function hueDistanceDeg(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/** True when candidate sits too close in hue to an already-used series color. */
+function isHueTooClose(candidate: string, usedHexes: Iterable<string>, minDeg = 28): boolean {
+  const cand = hexToHsl(candidate);
+  if (!cand) return true;
+  for (const used of usedHexes) {
+    const other = hexToHsl(used);
+    if (!other) continue;
+    if (hueDistanceDeg(cand.h, other.h) < minDeg) return true;
+  }
+  return false;
+}
+
+/** Plain signed delta next to KPI values. No badge fill (light mint looked wrong on dark studio). */
+function DeltaText({
   value,
   suffix = "%",
 }: {
@@ -73,21 +148,59 @@ function DeltaPill({
   const positive = value > 0;
   return (
     <span
-      className="inline-flex items-center gap-0.5 rounded-[var(--wl-radius)] px-1.5 py-0.5 text-base font-medium tabular-nums"
-      style={{
-        color: positive ? "var(--wl-positive)" : "var(--wl-negative)",
-        backgroundColor: positive ? "#f0fdf4" : "#fef2f2",
-      }}
+      className="tabular-nums text-base font-medium"
+      style={{ color: positive ? "var(--wl-positive)" : "var(--wl-negative)" }}
     >
-      {positive ? "▲" : "▼"} {formatCanadianNumber(Math.abs(value), 1)}
+      {positive ? "+" : "−"}
+      {formatCanadianNumber(Math.abs(value), 1)}
       {suffix}
     </span>
   );
 }
 
-function colorForBrand(brand: WhiteLabelBrandRow, index: number): string {
-  if (brand.isSelf) return WL_GREEN;
-  if (brand.color && /^#[0-9a-f]{3,8}$/i.test(brand.color)) return brand.color;
+function normalizeHex(hex: string): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return hex.trim().toLowerCase();
+  return `#${[rgb.r, rgb.g, rgb.b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function colorForBrand(
+  brand: WhiteLabelBrandRow,
+  index: number,
+  used: Set<string>,
+  forceSelf: boolean,
+): string {
+  if (forceSelf || brand.isSelf) {
+    used.add(normalizeHex(WL_GREEN));
+    return WL_GREEN;
+  }
+  // Palette only: API brand colors often collide (two pinks / two oranges) and look identical.
+  for (let i = 0; i < COMPETITOR_PALETTE.length; i++) {
+    const candidate = COMPETITOR_PALETTE[(index + i) % COMPETITOR_PALETTE.length];
+    const key = normalizeHex(candidate);
+    if (
+      !isChartSeriesColorUnusable(candidate) &&
+      !used.has(key) &&
+      !isHueTooClose(candidate, used)
+    ) {
+      used.add(key);
+      return candidate;
+    }
+  }
+  for (const candidate of COMPETITOR_PALETTE) {
+    const key = normalizeHex(candidate);
+    if (!used.has(key) && !isHueTooClose(candidate, used, 18)) {
+      used.add(key);
+      return candidate;
+    }
+  }
+  for (const candidate of COMPETITOR_PALETTE) {
+    const key = normalizeHex(candidate);
+    if (!used.has(key)) {
+      used.add(key);
+      return candidate;
+    }
+  }
   return COMPETITOR_PALETTE[index % COMPETITOR_PALETTE.length];
 }
 
@@ -142,22 +255,23 @@ export function WhiteLabelAiVisibilitySection({
     return map;
   }, [visibleBrands]);
 
+  const selfBrand = useMemo(
+    () => scopedBrands.find((b) => b.isSelf) ?? scopedBrands[0] ?? null,
+    [scopedBrands],
+  );
+
   const brandColorMap = useMemo(() => {
     const map: Record<string, string> = {};
+    const used = new Set<string>();
     scopedBrands.forEach((b, idx) => {
-      map[b.name] = colorForBrand(b, idx);
+      map[b.name] = colorForBrand(b, idx, used, selfBrand?.name === b.name);
     });
     return map;
-  }, [scopedBrands]);
+  }, [scopedBrands, selfBrand?.name]);
 
   const scopedMentionsTotal = useMemo(
     () => visibleBrands.reduce((acc, b) => acc + (b.mentions ?? 0), 0),
     [visibleBrands],
-  );
-
-  const selfBrand = useMemo(
-    () => scopedBrands.find((b) => b.isSelf) ?? scopedBrands[0] ?? null,
-    [scopedBrands],
   );
 
   const visibleShareByName = useMemo(() => {
@@ -318,8 +432,8 @@ export function WhiteLabelAiVisibilitySection({
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex min-h-[84px] flex-col justify-between border-b border-r border-[var(--wl-border)] border-t-[3px] px-3.5 py-2.5 text-left transition-colors lg:col-span-2 lg:border-b-0",
-                  active ? "bg-white" : "bg-zinc-50/70 hover:bg-white",
+                  "flex min-h-[84px] flex-col justify-between border-b border-r border-[var(--wl-border)] border-t-2 px-3.5 py-2.5 text-left transition-colors lg:col-span-2 lg:border-b-0",
+                  active ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] hover:bg-[var(--wl-card-bg)]",
                 )}
                 style={{
                   borderTopColor: active ? "var(--wl-accent)" : "transparent",
@@ -332,13 +446,13 @@ export function WhiteLabelAiVisibilitySection({
                   <span className="text-2xl font-bold tabular-nums text-[var(--wl-ink)]">
                     {tab.value}
                   </span>
-                  <DeltaPill value={tab.delta} suffix={tab.deltaSuffix ?? "%"} />
+                  <DeltaText value={tab.delta} suffix={tab.deltaSuffix ?? "%"} />
                 </div>
               </button>
             );
           })}
 
-          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 lg:col-span-4">
+          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--wl-card-bg)] px-4 py-2.5 lg:col-span-4">
             <div className="min-w-0">
               <p className="truncate text-base font-medium text-[var(--wl-muted)]">
                 {activeMetricHeading}
@@ -357,7 +471,7 @@ export function WhiteLabelAiVisibilitySection({
                 setScope((prev) => (prev === "all" ? "competitors" : "all"));
                 setFocusedBrand(null);
               }}
-              className="h-8 shrink-0 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-white px-3 text-base font-medium text-[var(--wl-ink)] hover:bg-zinc-50"
+              className="h-8 shrink-0 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-3 text-base font-medium text-[var(--wl-ink)] hover:bg-white/5"
             >
               {scope === "all" ? "All brands" : "Direct competitors"}
             </button>
@@ -408,7 +522,7 @@ export function WhiteLabelAiVisibilitySection({
 
         {/* Flush 2-column chart + interactive brand list */}
         <div className="grid items-stretch lg:grid-cols-12">
-          <div className="grid min-h-[320px] min-w-0 p-4 lg:col-span-7">
+          <div className="grid min-h-[320px] min-w-0 bg-[var(--wl-card-bg)] p-4 lg:col-span-7">
               {activeTab === "share_of_voice" ? (
                 stackedData.length === 0 || visibleBrandNames.length === 0 ? (
                   <div className={cn(WL_UNAVAILABLE, "h-full")}>
@@ -417,19 +531,29 @@ export function WhiteLabelAiVisibilitySection({
                 ) : (
                   <ResponsiveContainer width="100%" height="100%" minHeight={300}>
                     <BarChart data={stackedData} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={WL_BORDER} vertical={false} />
-                      <XAxis dataKey="date" tick={{ fontSize: 13 }} />
+                      <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
+                      <XAxis dataKey="date" tick={{ fontSize: 13, fill: "var(--wl-muted)" }} axisLine={false} tickLine={false} />
                       <YAxis
                         domain={[0, 100]}
                         ticks={[0, 25, 50, 75, 100]}
                         tickFormatter={(v: number) => `${v}%`}
-                        tick={{ fontSize: 13 }}
+                        tick={{ fontSize: 13, fill: "var(--wl-muted)" }}
+                        axisLine={false}
+                        tickLine={false}
                       />
                       <Tooltip
+                        cursor={false}
                         formatter={(v: number, name: string) => [
                           `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                           name,
                         ]}
+                        contentStyle={{
+                          borderRadius: 2,
+                          borderColor: "var(--wl-border)",
+                          backgroundColor: "var(--wl-card-bg)",
+                          color: "var(--wl-ink)",
+                          fontSize: 14,
+                        }}
                       />
                       {stackedBarOrder.map((name) => {
                         const dimmed = focusedBrand !== null && focusedBrand !== name;
@@ -438,10 +562,10 @@ export function WhiteLabelAiVisibilitySection({
                             key={name}
                             dataKey={name}
                             stackId="sov"
-                            fill={brandColorMap[name] || WL_INK}
+                            fill={brandColorMap[name] || COMPETITOR_PALETTE[0]}
                             fillOpacity={dimmed ? 0.18 : 1}
-                            stroke="#ffffff"
-                            strokeWidth={1}
+                            stroke="var(--wl-canvas)"
+                            strokeWidth={0.5}
                             maxBarSize={64}
                             onClick={() =>
                               setFocusedBrand((prev) => (prev === name ? null : name))
@@ -460,29 +584,48 @@ export function WhiteLabelAiVisibilitySection({
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%" minHeight={300}>
-                    <LineChart data={selfVisSeries} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={WL_BORDER} vertical={false} />
-                      <XAxis dataKey="date" tick={{ fontSize: 13 }} />
+                    <LineChart data={selfVisSeries} margin={{ left: 0, right: 8, top: 18, bottom: 0 }}>
+                      <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
+                      <XAxis dataKey="date" tick={{ fontSize: 13, fill: "var(--wl-muted)" }} axisLine={false} tickLine={false} />
                       <YAxis
                         domain={[0, 100]}
                         ticks={[0, 25, 50, 75, 100]}
                         tickFormatter={(v: number) => `${v}%`}
-                        tick={{ fontSize: 13 }}
+                        tick={{ fontSize: 13, fill: "var(--wl-muted)" }}
+                        axisLine={false}
+                        tickLine={false}
                       />
                       <Tooltip
+                        cursor={false}
                         formatter={(v: number) => [
                           `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                           "Visibility",
                         ]}
+                        contentStyle={{
+                          borderRadius: 2,
+                          borderColor: "var(--wl-border)",
+                          backgroundColor: "var(--wl-card-bg)",
+                          color: "var(--wl-ink)",
+                          fontSize: 14,
+                        }}
                       />
                       <Line
                         type="monotone"
                         dataKey="value"
                         stroke={WL_GREEN}
                         strokeWidth={2.5}
-                        dot={{ r: 3, fill: WL_GREEN }}
-                        activeDot={{ r: 5 }}
-                      />
+                        dot={{ r: 4, fill: WL_GREEN, stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
+                        activeDot={{ r: 6 }}
+                      >
+                        <LabelList
+                          dataKey="value"
+                          position="top"
+                          offset={8}
+                          fill="var(--wl-ink)"
+                          fontSize={12}
+                          formatter={(v: number) => formatCanadianNumber(Number(v) || 0, 1)}
+                        />
+                      </Line>
                     </LineChart>
                   </ResponsiveContainer>
                 )
@@ -493,23 +636,33 @@ export function WhiteLabelAiVisibilitySection({
               ) : (
                 <ResponsiveContainer width="100%" height="100%" minHeight={300}>
                   <LineChart data={multiBrandLineData} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={WL_BORDER} vertical={false} />
-                    <XAxis dataKey="date" tick={{ fontSize: 13 }} />
+                    <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
+                    <XAxis dataKey="date" tick={{ fontSize: 13, fill: "var(--wl-muted)" }} axisLine={false} tickLine={false} />
                     <YAxis
                       reversed={activeTab === "position"}
                       domain={activeTab === "position" ? [1, "auto"] : [0, 100]}
                       tickFormatter={(v: number) =>
                         activeTab === "position" ? `#${v}` : `${v}%`
                       }
-                      tick={{ fontSize: 13 }}
+                      tick={{ fontSize: 13, fill: "var(--wl-muted)" }}
+                      axisLine={false}
+                      tickLine={false}
                     />
                     <Tooltip
+                      cursor={false}
                       formatter={(v: number, name: string) => [
                         activeTab === "position"
                           ? `#${formatCanadianNumber(Number(v) || 0, 1)}`
                           : `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                         name,
                       ]}
+                      contentStyle={{
+                        borderRadius: 2,
+                        borderColor: "var(--wl-border)",
+                        backgroundColor: "var(--wl-card-bg)",
+                        color: "var(--wl-ink)",
+                        fontSize: 14,
+                      }}
                     />
                     {visibleBrandNames.map((name) => {
                       const dimmed = focusedBrand !== null && focusedBrand !== name;
@@ -519,7 +672,7 @@ export function WhiteLabelAiVisibilitySection({
                           key={name}
                           type="monotone"
                           dataKey={name}
-                          stroke={brandColorMap[name] || WL_INK}
+                          stroke={brandColorMap[name] || COMPETITOR_PALETTE[0]}
                           strokeWidth={isSelf ? 2.5 : 1.75}
                           strokeOpacity={dimmed ? 0.18 : 1}
                           dot={false}
@@ -536,8 +689,8 @@ export function WhiteLabelAiVisibilitySection({
             {visibleBrands.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "flex-1")}>No brands match this query.</div>
             ) : (
-              <ul className="flex flex-1 flex-col justify-between divide-y divide-zinc-100">
-                {visibleBrands.map((b) => {
+              <ul className="flex flex-1 flex-col justify-between">
+                {visibleBrands.map((b, brandIndex) => {
                   const activeFocus = focusedBrand === b.name;
                   const dimmed = focusedBrand !== null && !activeFocus;
                   const metricDisplay =
@@ -556,22 +709,25 @@ export function WhiteLabelAiVisibilitySection({
                         : b.visibilityDelta;
 
                   return (
-                    <li key={b.name}>
+                    <li
+                      key={b.name}
+                      className={cn(brandIndex > 0 && "border-t border-[var(--wl-grid)]")}
+                    >
                       <button
                         type="button"
                         onClick={() =>
                           setFocusedBrand((prev) => (prev === b.name ? null : b.name))
                         }
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 px-1.5 py-1.5 text-left text-base transition-opacity hover:bg-zinc-50",
-                          activeFocus && "bg-zinc-50",
+                          "flex w-full items-center justify-between gap-2 px-1.5 py-1.5 text-left text-base transition-opacity hover:bg-white/5",
+                          activeFocus && "bg-white/5",
                           dimmed && "opacity-45",
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: brandColorMap[b.name] || WL_INK }}
+                            className="h-3.5 w-3.5 shrink-0 rounded-none"
+                            style={{ backgroundColor: brandColorMap[b.name] || COMPETITOR_PALETTE[0] }}
                             aria-hidden
                           />
                           <span
@@ -588,7 +744,7 @@ export function WhiteLabelAiVisibilitySection({
                           <span className="font-semibold text-[var(--wl-ink)]">
                             {metricDisplay}
                           </span>
-                          <DeltaPill
+                          <DeltaText
                             value={deltaValue}
                             suffix={activeTab === "position" ? "" : "%"}
                           />
@@ -619,7 +775,7 @@ export function WhiteLabelAiVisibilitySection({
                     : "-"}
                 </span>
               </div>
-              <div className="h-2 w-full bg-zinc-100">
+              <div className="h-2 w-full bg-[var(--wl-border)]">
                 <div
                   className="h-2"
                   style={{
@@ -631,16 +787,22 @@ export function WhiteLabelAiVisibilitySection({
             </div>
 
             {byType.length > 0 ? (
-              <ul className="space-y-2.5">
-                {byType.map((row) => (
-                  <li key={row.type} className="space-y-1">
-                    <div className="flex justify-between text-base">
-                      <span className="text-[var(--wl-muted)]">{row.label || row.type}</span>
-                      <span className="font-semibold tabular-nums text-[var(--wl-ink)]">
+              <ul className="mt-1">
+                {byType.map((row, index) => (
+                  <li
+                    key={row.type}
+                    className={cn(
+                      "space-y-1.5 py-2.5",
+                      index > 0 && "border-t border-[var(--wl-grid)]",
+                    )}
+                  >
+                    <div className="flex justify-between gap-3 text-base">
+                      <span className="font-medium text-[var(--wl-ink)]">{row.label || row.type}</span>
+                      <span className="shrink-0 font-semibold tabular-nums text-[var(--wl-ink)]">
                         {row.score != null ? formatCanadianNumber(row.score, 0) : "-"}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-zinc-100">
+                    <div className="h-1.5 w-full bg-[var(--wl-grid)]">
                       <div
                         className="h-1.5"
                         style={{
@@ -655,27 +817,51 @@ export function WhiteLabelAiVisibilitySection({
             ) : null}
           </div>
 
-          <div className="grid min-h-[200px] border-t border-[var(--wl-border)] p-4 lg:col-span-7 lg:border-l lg:border-t-0">
+          <div className="grid min-h-[200px] border-t border-[var(--wl-border)] bg-[var(--wl-card-bg)] p-4 lg:col-span-7 lg:border-l lg:border-t-0">
             {sentimentSeries.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "h-full")}>
                 No sentiment trend for this period.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%" minHeight={180}>
-                <LineChart data={sentimentSeries} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={WL_BORDER} vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 13 }} />
-                  <YAxis tick={{ fontSize: 13 }} domain={[0, 100]} />
+                <LineChart data={sentimentSeries} margin={{ left: 0, right: 8, top: 18, bottom: 0 }}>
+                  <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
+                  <XAxis dataKey="date" tick={{ fontSize: 13, fill: "var(--wl-muted)" }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fontSize: 13, fill: "var(--wl-muted)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
+                  />
                   <Tooltip
+                    cursor={false}
                     formatter={(v: number) => [formatCanadianNumber(v, 0), "Sentiment"]}
+                    contentStyle={{
+                      borderRadius: 2,
+                      borderColor: "var(--wl-border)",
+                      backgroundColor: "var(--wl-card-bg)",
+                      color: "var(--wl-ink)",
+                      fontSize: 14,
+                    }}
                   />
                   <Line
                     type="monotone"
                     dataKey="score"
                     stroke={WL_GREEN}
-                    strokeWidth={2}
-                    dot={false}
-                  />
+                    strokeWidth={2.5}
+                    dot={{ r: 4, fill: WL_GREEN, stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
+                    activeDot={{ r: 6 }}
+                  >
+                    <LabelList
+                      dataKey="score"
+                      position="top"
+                      offset={8}
+                      fill="var(--wl-ink)"
+                      fontSize={12}
+                      formatter={(v: number) => formatCanadianNumber(Number(v) || 0, 0)}
+                    />
+                  </Line>
                 </LineChart>
               </ResponsiveContainer>
             )}

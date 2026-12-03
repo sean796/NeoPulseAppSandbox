@@ -8,7 +8,8 @@ export type TaskSummarySectionId =
   | "executive"
   | "lookingAtNext"
   | "waitingOnYou"
-  | "siteCards"
+  | "doneThisWeek"
+  | "inProgress"
   | "changelog"
   | "seoUpdates"
   | "footer";
@@ -17,7 +18,8 @@ export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
   "executive",
   "lookingAtNext",
   "waitingOnYou",
-  "siteCards",
+  "doneThisWeek",
+  "inProgress",
   "changelog",
   "seoUpdates",
   "footer",
@@ -54,20 +56,8 @@ export type TaskSummaryListItem = {
   id: string;
   text: string;
   enabled: boolean;
-};
-
-export type TaskSummarySiteCard = {
-  id: string;
-  siteId: string;
-  siteName: string;
-  enabled: boolean;
-  tone: TaskSummaryHighlightTone;
-  statusLabel: string;
-  subtitle: string;
-  metricLines: string[];
-  callout: string;
-  inHand: TaskSummaryListItem[];
-  doneThisWeek: TaskSummaryListItem[];
+  /** Optional client / Neo Pulse heading. Rendered once above consecutive rows that share it. */
+  group?: string;
 };
 
 export type TaskSummaryDeliveryDefaults = {
@@ -91,7 +81,8 @@ export type TaskSummaryEmailDraft = {
   rollupLine: string;
   lookingAtNext: TaskSummaryListItem[];
   waitingOnYou: TaskSummaryListItem[];
-  siteCards: TaskSummarySiteCard[];
+  doneThisWeek: TaskSummaryListItem[];
+  inProgress: TaskSummaryListItem[];
   changelogEntries: TaskSummaryChangelogEntry[];
   /** 1 to 3 concise partner-facing Google SEO update bullets written by the summary agent. */
   seoUpdates: TaskSummaryListItem[];
@@ -157,7 +148,8 @@ export function emptyTaskSummaryDraft(
     rollupLine: "",
     lookingAtNext: [],
     waitingOnYou: [],
-    siteCards: [],
+    doneThisWeek: [],
+    inProgress: [],
     changelogEntries: [],
     seoUpdates: [],
     footerText: "Sent from Neo Pulse · Manager → Tasks",
@@ -167,7 +159,8 @@ export function emptyTaskSummaryDraft(
       executive: true,
       lookingAtNext: true,
       waitingOnYou: true,
-      siteCards: true,
+      doneThisWeek: true,
+      inProgress: true,
       changelog: true,
       seoUpdates: true,
       footer: true,
@@ -181,13 +174,14 @@ export function emptyTaskSummaryDraft(
   };
 }
 
-/** Keep saved drafts compatible when the changelog or SEO updates sections are added. */
+/** Keep saved drafts compatible across section updates. */
 export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSummaryEmailDraft {
   const sectionEnabled: Record<TaskSummarySectionId, boolean> = {
     executive: draft.sectionEnabled?.executive !== false,
     lookingAtNext: draft.sectionEnabled?.lookingAtNext !== false,
     waitingOnYou: draft.sectionEnabled?.waitingOnYou !== false,
-    siteCards: draft.sectionEnabled?.siteCards !== false,
+    doneThisWeek: draft.sectionEnabled?.doneThisWeek !== false,
+    inProgress: draft.sectionEnabled?.inProgress !== false,
     changelog: draft.sectionEnabled?.changelog !== false,
     seoUpdates: draft.sectionEnabled?.seoUpdates !== false,
     footer: draft.sectionEnabled?.footer !== false,
@@ -198,39 +192,45 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
           TASK_SUMMARY_SECTION_ORDER.includes(id),
         )
       : [...TASK_SUMMARY_SECTION_ORDER];
-  if (!sectionOrder.includes("changelog")) {
-    const footerIdx = sectionOrder.indexOf("footer");
-    if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "changelog", ...sectionOrder.slice(footerIdx)];
-    else sectionOrder = [...sectionOrder, "changelog"];
-  }
-  if (!sectionOrder.includes("seoUpdates")) {
-    const footerIdx = sectionOrder.indexOf("footer");
-    if (footerIdx >= 0) sectionOrder = [...sectionOrder.slice(0, footerIdx), "seoUpdates", ...sectionOrder.slice(footerIdx)];
-    else sectionOrder = [...sectionOrder, "seoUpdates"];
-  }
+  const insertBefore = (list: TaskSummarySectionId[], item: TaskSummarySectionId, anchor: TaskSummarySectionId) => {
+    if (list.includes(item)) return list;
+    const idx = list.indexOf(anchor);
+    if (idx >= 0) return [...list.slice(0, idx), item, ...list.slice(idx)];
+    return [...list, item];
+  };
+  sectionOrder = insertBefore(sectionOrder, "doneThisWeek", "changelog");
+  sectionOrder = insertBefore(sectionOrder, "inProgress", "changelog");
+  sectionOrder = insertBefore(sectionOrder, "changelog", "footer");
+  sectionOrder = insertBefore(sectionOrder, "seoUpdates", "footer");
   const subjectRaw = (draft.subject ?? "").trim();
   const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Neo Digital Weekly";
   const subject = subjectHead.split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || "Neo Digital Weekly";
-  const rawSummary = (draft as { executiveSummary?: unknown }).executiveSummary;
-  let executiveSummary: TaskSummaryListItem[] = [];
-  if (Array.isArray(rawSummary)) {
-    executiveSummary = rawSummary
+  const normalizeList = (raw: unknown, prefix: string): TaskSummaryListItem[] => {
+    if (!Array.isArray(raw)) return [];
+    return raw
       .map((row, index) => {
-        if (typeof row === "string") return makeListItem(row, `exec-mig-${index}`);
+        if (typeof row === "string") return makeListItem(row, `${prefix}-${index}`);
         if (row && typeof row === "object" && "text" in row) {
           const item = row as Partial<TaskSummaryListItem>;
+          const group =
+            typeof item.group === "string" && item.group.trim() ? item.group.trim() : undefined;
           return {
-            id: String(item.id ?? `exec-mig-${index}`),
+            id: String(item.id ?? `${prefix}-${index}`),
             text: String(item.text ?? "").trim(),
             enabled: item.enabled !== false,
+            ...(group ? { group } : {}),
           };
         }
         return null;
       })
       .filter((row): row is TaskSummaryListItem => Boolean(row && row.text));
-  } else if (typeof rawSummary === "string" && rawSummary.trim()) {
-    executiveSummary = [makeListItem(rawSummary.trim(), "exec-mig-0")];
-  }
+  };
+  const rawSummary = (draft as { executiveSummary?: unknown }).executiveSummary;
+  const executiveSummary = Array.isArray(rawSummary)
+    ? normalizeList(rawSummary, "exec-mig")
+    : typeof rawSummary === "string" && rawSummary.trim()
+      ? [makeListItem(rawSummary.trim(), "exec-mig-0")]
+      : [];
   return {
     ...draft,
     subject,
@@ -238,30 +238,56 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     executiveSummary,
     executiveGoogleNews:
       typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",
+    doneThisWeek: normalizeList(draft.doneThisWeek, "done"),
+    inProgress: normalizeList(draft.inProgress, "inprog"),
     htmlOverride: typeof draft.htmlOverride === "string" ? draft.htmlOverride : "",
     changelogEntries: Array.isArray(draft.changelogEntries)
       ? draft.changelogEntries.slice(0, 1)
       : [],
-    seoUpdates: Array.isArray(draft.seoUpdates)
-      ? draft.seoUpdates
-          .map((row, index) => ({
-            id: String(row?.id ?? `seo-${index}`),
-            text: String(row?.text ?? "").trim(),
-            enabled: row?.enabled !== false,
-          }))
-          .filter((row) => row.text.length > 0)
-      : [],
+    seoUpdates: normalizeList(draft.seoUpdates, "seo"),
     sectionOrder,
     sectionEnabled,
   };
 }
 
-export function makeListItem(text: string, id?: string): TaskSummaryListItem {
+export function makeListItem(
+  text: string,
+  id?: string,
+  group?: string,
+): TaskSummaryListItem {
+  const cleanGroup = typeof group === "string" ? group.trim() : "";
   return {
     id: id ?? `item-${Math.random().toString(36).slice(2, 10)}`,
     text,
     enabled: true,
+    ...(cleanGroup ? { group: cleanGroup } : {}),
   };
+}
+
+export type TaskSummaryGroupedRows = {
+  group?: string;
+  items: TaskSummaryListItem[];
+};
+
+/** Merge enabled rows that share the same group label; ungrouped rows keep no heading. */
+export function groupTaskSummaryListItems(
+  items: TaskSummaryListItem[],
+): TaskSummaryGroupedRows[] {
+  const enabled = items.filter((item) => item.enabled && item.text.trim());
+  const order: string[] = [];
+  const buckets = new Map<string, TaskSummaryListItem[]>();
+  for (const item of enabled) {
+    const key = item.group?.trim() || "";
+    if (!buckets.has(key)) {
+      order.push(key);
+      buckets.set(key, []);
+    }
+    buckets.get(key)!.push(item);
+  }
+  return order.map((key) => ({
+    ...(key ? { group: key } : {}),
+    items: buckets.get(key)!,
+  }));
 }
 
 export function toneMeta(tone: TaskSummaryHighlightTone) {

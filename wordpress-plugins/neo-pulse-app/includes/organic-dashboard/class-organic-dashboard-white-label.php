@@ -70,6 +70,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'clientSlug'    => $slug,
 				'siteId'        => $site_id,
 				'siteName'      => trim( (string) ( $site['name'] ?? $slug ) ),
+				'siteUrl'       => trim( (string) ( $site['siteUrl'] ?? '' ) ),
 				'token'         => $token,
 				'agencyToken'   => $agency_tok,
 				'adsUrl'        => $ads_url !== '' ? $ads_url : null,
@@ -78,7 +79,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	}
 
 	/**
-	 * Live single-client white-label report (token-gated, no Pulse login).
+	 * Live single-client white-label report (share token OR authenticated Pulse session).
 	 *
 	 * @return array{statusCode:int,body:array<string,mixed>}
 	 */
@@ -86,10 +87,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		$token = self::request_token();
 		$slug  = isset( $_GET['clientSlug'] ) ? trim( (string) wp_unslash( $_GET['clientSlug'] ) ) : '';
 		$site_id_hint = isset( $_GET['siteId'] ) ? trim( (string) wp_unslash( $_GET['siteId'] ) ) : '';
-
-		if ( $token === '' ) {
-			return self::unauthorized( 'Missing share token.' );
-		}
+		$session_ok = false;
 
 		$site = null;
 		if ( $site_id_hint !== '' ) {
@@ -109,8 +107,16 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		$site_id = trim( (string) ( $site['id'] ?? '' ) );
-		if ( $site_id === '' || ! self::verify_token( $token, $site_id ) ) {
-			return self::unauthorized( 'Invalid share token for this client.' );
+		if ( $token !== '' ) {
+			if ( $site_id === '' || ! self::verify_token( $token, $site_id ) ) {
+				return self::unauthorized( 'Invalid share token for this client.' );
+			}
+		} else {
+			$user = class_exists( 'Neo_Pulse_App_Auth_Session' ) ? Neo_Pulse_App_Auth_Session::require_user() : null;
+			if ( ! is_array( $user ) || empty( $user['id'] ) ) {
+				return self::unauthorized( 'Missing share token.' );
+			}
+			$session_ok = true;
 		}
 
 		$dates   = self::resolve_dates_from_request();
@@ -124,8 +130,8 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 		$sections = $tab_raw !== ''
 			? $tab_res['sections']
-			: array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' );
-		$body     = self::resolve_client_payload( $site, $dates, $sections, true, $tab_res['tab'] );
+			: array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp' );
+		$body     = self::resolve_client_payload( $site, $dates, $sections, ! $session_ok, $tab_res['tab'] );
 
 		return array(
 			'statusCode' => 200,
@@ -134,18 +140,27 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	}
 
 	/**
-	 * All-accounts overview grid (agency token).
+	 * All-accounts overview grid (agency token OR authenticated Pulse session).
 	 *
 	 * @return array{statusCode:int,body:array<string,mixed>}
 	 */
 	public static function fetch_accounts(): array {
 		$token = self::request_token();
-		if ( $token === '' || ! self::verify_token( $token, self::AGENCY_SUBJECT ) ) {
-			return self::unauthorized( 'Invalid agency share token.' );
+		$session_ok = false;
+		if ( $token !== '' ) {
+			if ( ! self::verify_token( $token, self::AGENCY_SUBJECT ) ) {
+				return self::unauthorized( 'Invalid agency share token.' );
+			}
+		} else {
+			$user = class_exists( 'Neo_Pulse_App_Auth_Session' ) ? Neo_Pulse_App_Auth_Session::require_user() : null;
+			if ( ! is_array( $user ) || empty( $user['id'] ) ) {
+				return self::unauthorized( 'Invalid agency share token.' );
+			}
+			$session_ok = true;
 		}
 
 		$dates = self::resolve_dates_from_request();
-		$body  = self::resolve_accounts_payload( $dates, true, true );
+		$body  = self::resolve_accounts_payload( $dates, true, ! $session_ok );
 
 		return array(
 			'statusCode' => 200,
@@ -232,7 +247,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 *
 	 * @param array<string,mixed> $site
 	 * @param array{startDate:string,endDate:string} $dates
-	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc|spend
+	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc|gbp|spend
 	 * @param bool $include_agency_url Include portal agency share URL (portal only).
 	 * @param string $tab ai|seo|spend|all
 	 * @param array<string,mixed>|null $calendar_meta Optional calendar block (preset, comparePeriod, bounds).
@@ -247,6 +262,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			'ndusLeads'   => 'ndus_payload',
 			'ga4'         => 'ga4_payload',
 			'gsc'         => 'gsc_payload',
+			'gbp'         => 'gbp_payload',
 		);
 		$want = array_values( array_intersect( array_keys( $readers ), $section_list ) );
 		if ( empty( $want ) && ! $want_spend ) {

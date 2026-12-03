@@ -4,6 +4,7 @@ import {
   buildWhiteLabelClientPath,
   buildWhiteLabelClientShareUrl,
   fetchWhiteLabelClientReport,
+  getCachedWhiteLabelClientReport,
   isWhiteLabelCustomHost,
   isWhiteLabelOk,
   issueWhiteLabelShareLink,
@@ -162,6 +163,68 @@ describe("white-label-report-api", () => {
       expect(result.site.slug).toBe("blind-magic");
       expect(result.promptwatch.skipped).toBe(true);
     }
+  });
+
+  it("seeds ai/seo/spend caches when fetching tab=all", async () => {
+    const payload: WhiteLabelClientReport = {
+      ok: true,
+      site: {
+        id: "wp-1",
+        name: "Blind Magic",
+        siteUrl: "https://blindmagic.com",
+        slug: "blind-magic",
+        clientLogoUrl: null,
+      },
+      period: { startDate: "2026-03-01", endDate: "2026-03-07" },
+      promptwatch: { skipped: true, reason: "missing_project" },
+      gsc: { skipped: true, reason: "missing_site_url" },
+      ndusLeads: { skipped: true, reason: "ndus_unavailable" },
+      ga4: { skipped: true, reason: "missing_ga4_property_id" },
+      sources: {
+        promptwatch: "skipped",
+        gsc: "skipped",
+        ndusLeads: "skipped",
+        ga4: "skipped",
+      },
+      fetchedAt: "2026-03-08T00:00:00Z",
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    await fetchWhiteLabelClientReport({
+      token: "secret-token",
+      clientSlug: "blind-magic",
+      startDate: "2026-03-01",
+      endDate: "2026-03-07",
+      tab: "all",
+    });
+
+    expect(
+      getCachedWhiteLabelClientReport({
+        token: "secret-token",
+        clientSlug: "blind-magic",
+        startDate: "2026-03-01",
+        endDate: "2026-03-07",
+        tab: "seo",
+      })?.site.slug,
+    ).toBe("blind-magic");
+    expect(
+      getCachedWhiteLabelClientReport({
+        token: "secret-token",
+        clientSlug: "blind-magic",
+        startDate: "2026-03-01",
+        endDate: "2026-03-07",
+        tab: "ai",
+      })?.promptwatch?.skipped,
+    ).toBe(true);
   });
 
   it("surfaces unauthorized errors without fabricating a report", async () => {

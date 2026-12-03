@@ -7,7 +7,7 @@ import {
   TaskSummaryEmailModelSchema,
   taskSummaryEmailAgent,
 } from "@/lib/task-summary-email/task-summary-email-agent";
-import { emptyTaskSummaryDraft } from "@/lib/task-summary-email/task-summary-email-types";
+import { emptyTaskSummaryDraft, makeListItem } from "@/lib/task-summary-email/task-summary-email-types";
 import type { TaskSummarySourcePacket } from "@/lib/task-summary-email/task-summary-email-types";
 
 const validModel = {
@@ -24,7 +24,6 @@ const validModel = {
   rollupLine: "3 completed",
   lookingAtNext: ["Let Blind Magic's reworked blogs settle through the core update window."],
   waitingOnYou: [],
-  siteCards: [],
   seoUpdates: [
     "November 2026 core update: Rollout finished globally; we are holding steady on helpful client content and monitoring rankings.",
   ],
@@ -44,8 +43,8 @@ describe("task-summary-email-agent contract", () => {
     expect(TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties.seoUpdates.type).toBe("array");
     expect(TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties.seoUpdates.maxItems).toBe(3);
     expect(
-      TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties.siteCards.items.properties.doneThisWeek.type,
-    ).toBe("array");
+      Object.prototype.hasOwnProperty.call(TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties, "siteCards"),
+    ).toBe(false);
   });
 
   it("rejects string values where arrays are required", () => {
@@ -54,19 +53,6 @@ describe("task-summary-email-agent contract", () => {
       executiveSummary:
         "Blind Magic reworked blogs. Blind Spot published posts. DM Interiors refreshed titles.",
       lookingAtNext: "Check Blind Magic blogs after they index.",
-      siteCards: [
-        {
-          siteId: "site-blind-magic",
-          siteName: "Blind Magic",
-          tone: "improving",
-          statusLabel: "Update",
-          subtitle: "",
-          metricLines: [],
-          callout: "",
-          inHand: [],
-          doneThisWeek: "Reworked and optimized Blind Magic's blog posts.",
-        },
-      ],
     };
     const result = TaskSummaryEmailModelSchema.safeParse(bad);
     expect(result.success).toBe(false);
@@ -74,7 +60,6 @@ describe("task-summary-email-agent contract", () => {
     const paths = result.error.issues.map((issue) => issue.path.join("."));
     expect(paths.some((path) => path.startsWith("executiveSummary"))).toBe(true);
     expect(paths.some((path) => path.startsWith("lookingAtNext"))).toBe(true);
-    expect(paths.some((path) => path.includes("doneThisWeek"))).toBe(true);
   });
 
   it("rejects executive headlines longer than 90 characters", () => {
@@ -99,22 +84,13 @@ describe("task-summary-email-agent contract", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts array-shaped model output and maps into the draft", () => {
+  it("accepts array-shaped model output and preserves baseline task lists", () => {
     const baseline = emptyTaskSummaryDraft("2026-11-25", "2026-12-01", "Nov 25, 2026 – Dec 1, 2026");
-    baseline.siteCards = [
-      {
-        id: "card-1",
-        siteId: "site-blind-magic",
-        siteName: "Blind Magic",
-        enabled: true,
-        tone: "unclear",
-        statusLabel: "Update",
-        subtitle: "",
-        metricLines: [],
-        callout: "",
-        inHand: [],
-        doneThisWeek: [{ id: "d1", text: "Blog optimization", enabled: true }],
-      },
+    baseline.doneThisWeek = [
+      makeListItem("Blog optimization", "d1", "Blind Magic"),
+    ];
+    baseline.inProgress = [
+      makeListItem("FAQ rewrite (Due Dec 8, 2026)", "ih1", "Blind Magic"),
     ];
     const parsed = TaskSummaryEmailModelSchema.parse(validModel);
     const draft = applyAgentDraftToBaseline(baseline, parsed);
@@ -124,30 +100,21 @@ describe("task-summary-email-agent contract", () => {
     expect(draft.lookingAtNext).toHaveLength(1);
     expect(draft.seoUpdates).toHaveLength(1);
     expect(draft.seoUpdates[0]?.text).toContain("November 2026 core update");
-    expect(draft.siteCards).toHaveLength(1);
-    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Blog optimization");
+    expect(draft.doneThisWeek).toHaveLength(1);
+    expect(draft.doneThisWeek[0]?.text).toBe("Blog optimization");
+    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
+    expect(draft.inProgress[0]?.text).toBe("FAQ rewrite (Due Dec 8, 2026)");
   });
 
-  it("keeps baseline task lists when the model returns empty siteCards", () => {
+  it("keeps baseline doneThisWeek and inProgress when the model omits task inventory", () => {
     const baseline = emptyTaskSummaryDraft("2026-11-25", "2026-12-01", "Nov 25, 2026 – Dec 1, 2026");
-    baseline.siteCards = [
-      {
-        id: "card-1",
-        siteId: "site-blind-magic",
-        siteName: "Blind Magic",
-        enabled: true,
-        tone: "unclear",
-        statusLabel: "Update",
-        subtitle: "",
-        metricLines: [],
-        callout: "",
-        inHand: [],
-        doneThisWeek: [{ id: "d1", text: "Blog optimization", enabled: true }],
-      },
+    baseline.doneThisWeek = [
+      makeListItem("Blog optimization", "d1", "Blind Magic"),
     ];
     const draft = applyAgentDraftToBaseline(baseline, TaskSummaryEmailModelSchema.parse(validModel));
-    expect(draft.siteCards).toHaveLength(1);
-    expect(draft.siteCards[0]?.doneThisWeek.map((row) => row.text)).toEqual(["Blog optimization"]);
+    expect(draft.doneThisWeek).toHaveLength(1);
+    expect(draft.doneThisWeek.map((row) => row.text)).toEqual(["Blog optimization"]);
+    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
   });
 
   it("calls the agent without a local API key (server key path)", async () => {

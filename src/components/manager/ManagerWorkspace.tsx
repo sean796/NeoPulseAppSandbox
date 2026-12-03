@@ -10,7 +10,7 @@ import { UsersTabContent } from "@/components/manager/UsersTabContent";
 import { SupportTabContent } from "@/components/manager/support/SupportTabContent";
 import { ImageStudioTabContent } from "@/components/video-generator/ImageStudioTabContent";
 import { VideoGeneratorTabContent } from "@/components/video-generator/VideoGeneratorTabContent";
-import { OrganicReportingEmbeddedPanel } from "@/components/organic-dashboard/OrganicReportingEmbeddedPanel";
+import { WhiteLabelEmbeddedHub } from "@/components/white-label-report/WhiteLabelEmbeddedHub";
 import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
 import { ApiDocsTabContent } from "@/components/api-docs/ApiDocsTabContent";
 import { cn } from "@/lib/utils";
@@ -198,7 +198,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
             embedded && "overflow-hidden",
           )}
         >
-          {managerTab === "organic-reporting" ? <OrganicReportingEmbeddedPanel /> : null}
+          {managerTab === "organic-reporting" ? <WhiteLabelEmbeddedHub /> : null}
         </TabsContent>
 
         <TabsContent

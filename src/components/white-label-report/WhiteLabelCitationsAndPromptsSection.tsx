@@ -45,7 +45,7 @@ function DeltaCell({ value }: { value: number | null }) {
 function Badge({ children }: { children: string }) {
   const label = children.replace(/_/g, " ").toLowerCase();
   return (
-    <span className="inline-flex rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-zinc-50 px-2 py-0.5 text-base capitalize text-zinc-700">
+    <span className="inline-flex rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2 py-0.5 text-base capitalize text-[var(--wl-ink)]">
       {label}
     </span>
   );

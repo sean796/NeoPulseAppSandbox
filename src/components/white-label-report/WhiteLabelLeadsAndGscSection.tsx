@@ -11,11 +11,14 @@ import {
 } from "recharts";
 import type {
   WhiteLabelGa4Payload,
+  WhiteLabelGbpPayload,
   WhiteLabelGscPayload,
   WhiteLabelNdusLeadsPayload,
   WhiteLabelPeriod,
 } from "@/lib/white-label-report/white-label-report-types";
 import { WhiteLabelGa4OrganicSection } from "@/components/white-label-report/WhiteLabelGa4OrganicSection";
+import { WhiteLabelGbpPerformanceSection } from "@/components/white-label-report/WhiteLabelGbpPerformanceSection";
+import { WhiteLabelGscTopPagesTable } from "@/components/white-label-report/WhiteLabelTopPagesTable";
 import {
   WhiteLabelMonthlySummaryTable,
   type WhiteLabelMonthlySummaryColumn,
@@ -25,10 +28,12 @@ import {
   formatCanadianNumber,
 } from "@/lib/gsc-reporting/gsc-number-format";
 import {
-  WL_BORDER,
+  WL_CARTESIAN_GRID_PROPS,
+  WL_CHART_AMBER,
+  WL_CHART_BLUE,
   WL_CHART_H,
+  WL_CHART_SKY,
   WL_GREEN,
-  WL_INK,
   WL_KPI_CARD,
   WL_KPI_CARD_STYLE,
   WL_KPI_LABEL,
@@ -36,11 +41,14 @@ import {
   WL_OLIVE,
   WL_PANEL,
   WL_TABLE,
+  WL_TABLE_HEAD_ROW,
+  WL_TABLE_ROW,
   WL_TD,
   WL_TH,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
+  padWhiteLabelPageSlots,
   useWhiteLabelPaginatedList,
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
@@ -76,7 +84,7 @@ const GSC_METRIC_META: Record<
   },
   impressions: {
     label: "Impressions",
-    color: WL_INK,
+    color: WL_CHART_SKY,
     format: (v) => formatCanadianNumber(v, 0),
     axisFormat: (v) => formatCanadianCompactNumber(v),
   },
@@ -88,7 +96,7 @@ const GSC_METRIC_META: Record<
   },
   avgPosition: {
     label: "Avg Position",
-    color: "#2563eb",
+    color: WL_CHART_BLUE,
     format: (v) => `#${formatCanadianNumber(v, 1)}`,
     axisFormat: (v) => `#${formatCanadianNumber(v, 0)}`,
   },
@@ -97,6 +105,8 @@ const GSC_METRIC_META: Record<
 const GSC_METRIC_ORDER: GscMetricKey[] = ["clicks", "impressions", "ctr", "avgPosition"];
 const GSC_CHART_AXIS_W = 56;
 const GSC_CHART_MARGIN = { top: 8, right: GSC_CHART_AXIS_W, left: 8, bottom: 4 } as const;
+/** Organic + GBP only; fixed slot count so filter/empty never changes panel height. */
+const LEAD_BREAKDOWN_SLOTS = 2;
 
 function gscSeriesAxis(
   key: GscMetricKey,
@@ -105,6 +115,9 @@ function gscSeriesAxis(
 ): "left" | "right" {
   return right === key ? "right" : "left";
 }
+
+const KPI_TILE_CLASS =
+  "flex h-[92px] flex-col justify-between p-3.5 text-left";
 
 function ToggleKpiTile({
   label,
@@ -126,18 +139,19 @@ function ToggleKpiTile({
       aria-pressed={active}
       className={cn(
         WL_KPI_CARD,
-        "flex min-h-[92px] flex-col justify-between p-3.5 text-left transition-colors",
-        active ? "bg-white" : "bg-zinc-50/70 opacity-75 hover:bg-white hover:opacity-100",
+        KPI_TILE_CLASS,
+        "transition-colors",
+        active ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] opacity-75 hover:bg-[var(--wl-card-bg)] hover:opacity-100",
       )}
       style={{
-        borderTopWidth: "3px",
+        borderTopWidth: "2px",
         borderTopColor: active ? accentColor : "transparent",
       }}
     >
-      <span className={cn(WL_KPI_LABEL, "flex items-center gap-2")}>
+      <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: active ? accentColor : "#cbd5e1" }}
+          style={{ backgroundColor: active ? accentColor : "#a1a1aa" }}
           aria-hidden
         />
         <span>{label}</span>
@@ -150,10 +164,13 @@ function ToggleKpiTile({
 function StaticKpiTile({ label, value }: { label: string; value: string }) {
   return (
     <div
-      className={cn(WL_KPI_CARD, "flex min-h-[92px] flex-col justify-between p-3.5")}
+      className={cn(WL_KPI_CARD, KPI_TILE_CLASS)}
       style={WL_KPI_CARD_STYLE}
     >
-      <p className={WL_KPI_LABEL}>{label}</p>
+      <p className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-transparent" aria-hidden />
+        <span>{label}</span>
+      </p>
       <p className={WL_KPI_VALUE}>{value}</p>
     </div>
   );
@@ -199,11 +216,13 @@ export function WhiteLabelLeadsAndGscSection({
   ndusLeads,
   ga4,
   gsc,
+  gbp,
   period,
 }: {
   ndusLeads: WhiteLabelNdusLeadsPayload;
   ga4: WhiteLabelGa4Payload;
   gsc: WhiteLabelGscPayload;
+  gbp?: WhiteLabelGbpPayload | null;
   period: WhiteLabelPeriod;
 }) {
   const [activeMetrics, setActiveMetrics] = useState<GscMetricKey[]>(["clicks"]);
@@ -341,109 +360,133 @@ export function WhiteLabelLeadsAndGscSection({
     <section className="space-y-6">
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Organic & GBP Leads" />
-        {ndusLeads.skipped ? (
-          <div className={WL_UNAVAILABLE}>
-            Leads unavailable
-            {ndusLeads.error ? `: ${ndusLeads.error}` : ndusLeads.reason ? ` (${ndusLeads.reason})` : ""}
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <ToggleKpiTile
-                label="Organic Leads"
-                value={organicLeads != null ? formatCanadianNumber(organicLeads, 0) : "-"}
-                active={leadFilter === "organic"}
-                accentColor={WL_GREEN}
-                onClick={() =>
-                  setLeadFilter((prev) => (prev === "organic" ? "all" : "organic"))
-                }
-              />
-              <ToggleKpiTile
-                label="GBP Leads"
-                value={gbpLeads != null ? formatCanadianNumber(gbpLeads, 0) : "-"}
-                active={leadFilter === "gbp"}
-                accentColor={WL_OLIVE}
-                onClick={() => setLeadFilter((prev) => (prev === "gbp" ? "all" : "gbp"))}
-              />
-              <ToggleKpiTile
-                label="Total Organic Leads"
-                value={
-                  totalOrganicGbpLeads != null
-                    ? formatCanadianNumber(totalOrganicGbpLeads, 0)
-                    : "-"
-                }
-                active={leadFilter === "all"}
-                accentColor={WL_INK}
-                onClick={() => setLeadFilter("all")}
-              />
-              <StaticKpiTile
-                label="Spam Filtered"
-                value={formatCanadianNumber(ndusLeads.primary?.spam ?? 0, 0)}
-              />
-            </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ToggleKpiTile
+            label="Organic Leads"
+            value={
+              ndusLeads.skipped || organicLeads == null
+                ? "-"
+                : formatCanadianNumber(organicLeads, 0)
+            }
+            active={leadFilter === "organic"}
+            accentColor={WL_GREEN}
+            onClick={() =>
+              setLeadFilter((prev) => (prev === "organic" ? "all" : "organic"))
+            }
+          />
+          <ToggleKpiTile
+            label="GBP Leads"
+            value={
+              ndusLeads.skipped || gbpLeads == null
+                ? "-"
+                : formatCanadianNumber(gbpLeads, 0)
+            }
+            active={leadFilter === "gbp"}
+            accentColor={WL_OLIVE}
+            onClick={() => setLeadFilter((prev) => (prev === "gbp" ? "all" : "gbp"))}
+          />
+          <ToggleKpiTile
+            label="Total Organic Leads"
+            value={
+              ndusLeads.skipped || totalOrganicGbpLeads == null
+                ? "-"
+                : formatCanadianNumber(totalOrganicGbpLeads, 0)
+            }
+            active={leadFilter === "all"}
+            accentColor={WL_CHART_AMBER}
+            onClick={() => setLeadFilter("all")}
+          />
+          <StaticKpiTile
+            label="Spam Filtered"
+            value={
+              ndusLeads.skipped
+                ? "-"
+                : formatCanadianNumber(ndusLeads.primary?.spam ?? 0, 0)
+            }
+          />
+        </div>
 
-            <div className="space-y-2.5">
-              <WhiteLabelSectionHeading title="Organic & GBP Lead Breakdown" />
-              <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
-                <WhiteLabelTableToolbar
-                  query={sourcesPager.query}
-                  onQueryChange={sourcesPager.setQuery}
-                  searchPlaceholder="Filter organic sources..."
-                  pageSize={sourcesPager.pageSize}
-                  onPageSizeChange={sourcesPager.setPageSize}
-                  page={sourcesPager.page}
-                  totalPages={sourcesPager.totalPages}
-                  startIdx={sourcesPager.startIdx}
-                  endIdx={sourcesPager.endIdx}
-                  totalFiltered={sourcesPager.totalFiltered}
-                  onPageChange={sourcesPager.setPage}
-                />
+        <div className="space-y-2.5">
+          <WhiteLabelSectionHeading title="Organic & GBP Lead Breakdown" />
+          <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+            <WhiteLabelTableToolbar
+              query={sourcesPager.query}
+              onQueryChange={sourcesPager.setQuery}
+              searchPlaceholder="Filter organic sources..."
+              pageSize={sourcesPager.pageSize}
+              onPageSizeChange={sourcesPager.setPageSize}
+              page={sourcesPager.page}
+              totalPages={sourcesPager.totalPages}
+              startIdx={sourcesPager.startIdx}
+              endIdx={sourcesPager.endIdx}
+              totalFiltered={sourcesPager.totalFiltered}
+              onPageChange={sourcesPager.setPage}
+            />
 
-                {sourcesPager.pageRows.length === 0 ? (
-                  <div className={WL_UNAVAILABLE}>
-                    {sourceRows.length === 0
+            <div className="relative overflow-x-auto">
+              <table className={WL_TABLE}>
+                <thead>
+                  <tr className={WL_TABLE_HEAD_ROW}>
+                    <th className={WL_TH}>Organic Channel</th>
+                    <th className={cn(WL_TH, "text-right")}>Share</th>
+                    <th className={cn(WL_TH, "text-right")}>Leads</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {padWhiteLabelPageSlots(
+                    sourcesPager.pageRows,
+                    LEAD_BREAKDOWN_SLOTS,
+                  ).map((row, slot) => {
+                    if (!row) {
+                      return (
+                        <tr key={`source-pad-${slot}`} className={WL_TABLE_ROW} aria-hidden>
+                          <td className={cn(WL_TD, "invisible")} colSpan={3}>
+                            .
+                          </td>
+                        </tr>
+                      );
+                    }
+                    const share =
+                      totalOrganicGbpLeads && totalOrganicGbpLeads > 0
+                        ? (row.count / totalOrganicGbpLeads) * 100
+                        : 0;
+                    return (
+                      <tr key={row.key} className={WL_TABLE_ROW}>
+                        <td className={WL_TD}>{row.label}</td>
+                        <td className={cn(WL_TD, "text-right")}>
+                          {formatCanadianNumber(share, 1)}%
+                        </td>
+                        <td className={cn(WL_TD, "text-right")}>
+                          {formatCanadianNumber(row.count, 0)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {sourcesPager.pageRows.length === 0 ? (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 top-9 flex items-center justify-center px-4 text-center text-base text-[var(--wl-muted)]">
+                  {ndusLeads.skipped
+                    ? `Leads unavailable${
+                        ndusLeads.error
+                          ? `: ${ndusLeads.error}`
+                          : ndusLeads.reason
+                            ? ` (${ndusLeads.reason})`
+                            : ""
+                      }`
+                    : sourceRows.length === 0
                       ? "No organic or GBP leads recorded for this period."
                       : "No organic sources match this filter."}
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className={WL_TABLE}>
-                      <thead>
-                        <tr>
-                          <th className={WL_TH}>Organic Channel</th>
-                          <th className={cn(WL_TH, "text-right")}>Share</th>
-                          <th className={cn(WL_TH, "text-right")}>Leads</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sourcesPager.pageRows.map((row) => {
-                          const share =
-                            totalOrganicGbpLeads && totalOrganicGbpLeads > 0
-                              ? (row.count / totalOrganicGbpLeads) * 100
-                              : 0;
-                          return (
-                            <tr key={row.key}>
-                              <td className={WL_TD}>{row.label}</td>
-                              <td className={cn(WL_TD, "text-right")}>
-                                {formatCanadianNumber(share, 1)}%
-                              </td>
-                              <td className={cn(WL_TD, "text-right")}>
-                                {formatCanadianNumber(row.count, 0)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : null}
             </div>
-          </>
-        )}
+          </div>
+        </div>
       </div>
 
       <WhiteLabelGa4OrganicSection ga4={ga4} period={period} />
+
+      <WhiteLabelGbpPerformanceSection gbp={gbp} />
 
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Google Search Console" />
@@ -498,8 +541,8 @@ export function WhiteLabelLeadsAndGscSection({
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={timeseries} margin={GSC_CHART_MARGIN}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={WL_BORDER} />
-                        <XAxis dataKey="date" tick={{ fontSize: 13 }} />
+                        <CartesianGrid {...WL_CARTESIAN_GRID_PROPS} />
+                          <XAxis dataKey="date" tick={{ fontSize: 13 }} />
                         <YAxis
                           yAxisId="left"
                           width={GSC_CHART_AXIS_W}
@@ -526,6 +569,7 @@ export function WhiteLabelLeadsAndGscSection({
                           }
                         />
                         <Tooltip
+                          cursor={false}
                           formatter={(v: number, name: string) => {
                             const meta = GSC_METRIC_META[name as GscMetricKey];
                             if (!meta) return [String(v), name];
@@ -601,6 +645,10 @@ export function WhiteLabelLeadsAndGscSection({
               />
             ) : null}
 
+            {(gsc.topPages?.length ?? 0) > 0 ? (
+              <WhiteLabelGscTopPagesTable pages={gsc.topPages ?? []} />
+            ) : null}
+
             <div className="space-y-2.5">
               <WhiteLabelSectionHeading title="Top Queries" />
               <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
@@ -618,103 +666,114 @@ export function WhiteLabelLeadsAndGscSection({
                   onPageChange={queriesPager.setPage}
                 />
 
-                {queriesPager.pageRows.length === 0 ? (
-                  <div className={WL_UNAVAILABLE}>
-                    {sortedQueries.length === 0
-                      ? "No top queries for this period."
-                      : "No queries match this filter."}
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className={WL_TABLE}>
-                      <thead>
-                        <tr>
-                          <th className={WL_TH}>
-                            <button
-                              type="button"
-                              onClick={() => toggleQuerySort("query")}
-                              className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
-                            >
-                              Query{sortIndicator("query")}
-                            </button>
-                          </th>
-                          <th className={cn(WL_TH, "text-right")}>
-                            <button
-                              type="button"
-                              onClick={() => toggleQuerySort("currentClicks")}
-                              className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
-                            >
-                              Clicks{sortIndicator("currentClicks")}
-                            </button>
-                          </th>
-                          <th className={cn(WL_TH, "text-right")}>
-                            <button
-                              type="button"
-                              onClick={() => toggleQuerySort("currentImpressions")}
-                              className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
-                            >
-                              Impressions{sortIndicator("currentImpressions")}
-                            </button>
-                          </th>
-                          <th className={cn(WL_TH, "text-right")}>
-                            <button
-                              type="button"
-                              onClick={() => toggleQuerySort("currentRanking")}
-                              className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
-                            >
-                              Position{sortIndicator("currentRanking")}
-                            </button>
-                          </th>
-                          <th className={cn(WL_TH, "text-right")}>
-                            <button
-                              type="button"
-                              onClick={() => toggleQuerySort("rankingChange")}
-                              className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
-                            >
-                              Δ Pos{sortIndicator("rankingChange")}
-                            </button>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {queriesPager.pageRows.map((row) => {
-                          const improved = row.rankingChange > 0;
-                          const dropped = row.rankingChange < 0;
+                <div className="relative overflow-x-auto">
+                  <table className={WL_TABLE}>
+                    <thead>
+                      <tr className={WL_TABLE_HEAD_ROW}>
+                        <th className={WL_TH}>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuerySort("query")}
+                            className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
+                          >
+                            Query{sortIndicator("query")}
+                          </button>
+                        </th>
+                        <th className={cn(WL_TH, "text-right")}>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuerySort("currentClicks")}
+                            className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
+                          >
+                            Clicks{sortIndicator("currentClicks")}
+                          </button>
+                        </th>
+                        <th className={cn(WL_TH, "text-right")}>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuerySort("currentImpressions")}
+                            className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
+                          >
+                            Impressions{sortIndicator("currentImpressions")}
+                          </button>
+                        </th>
+                        <th className={cn(WL_TH, "text-right")}>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuerySort("currentRanking")}
+                            className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
+                          >
+                            Position{sortIndicator("currentRanking")}
+                          </button>
+                        </th>
+                        <th className={cn(WL_TH, "text-right")}>
+                          <button
+                            type="button"
+                            onClick={() => toggleQuerySort("rankingChange")}
+                            className="font-semibold uppercase tracking-wider hover:text-[var(--wl-ink)]"
+                          >
+                            Δ Pos{sortIndicator("rankingChange")}
+                          </button>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {padWhiteLabelPageSlots(
+                        queriesPager.pageRows,
+                        queriesPager.pageSize,
+                      ).map((row, slot) => {
+                        if (!row) {
                           return (
-                            <tr key={row.query}>
-                              <td className={cn(WL_TD, "max-w-[24rem]")}>
-                                <span className="line-clamp-2">{row.query}</span>
-                              </td>
-                              <td className={cn(WL_TD, "text-right")}>
-                                {formatCanadianNumber(row.currentClicks, 0)}
-                              </td>
-                              <td className={cn(WL_TD, "text-right")}>
-                                {formatCanadianNumber(row.currentImpressions, 0)}
-                              </td>
-                              <td className={cn(WL_TD, "text-right")}>
-                                {formatCanadianNumber(row.currentRanking, 1)}
-                              </td>
-                              <td
-                                className={cn(WL_TD, "text-right font-medium")}
-                                style={{
-                                  color: improved
-                                    ? "var(--wl-positive)"
-                                    : dropped
-                                      ? "var(--wl-negative)"
-                                      : "var(--wl-muted)",
-                                }}
-                              >
-                                {row.rankingChange === 0
-                                  ? "0"
-                                  : `${improved ? "▲ " : "▼ "}${formatCanadianNumber(Math.abs(row.rankingChange), 1)}`}
+                            <tr key={`query-pad-${slot}`} className={WL_TABLE_ROW} aria-hidden>
+                              <td className={cn(WL_TD, "invisible")} colSpan={5}>
+                                .
                               </td>
                             </tr>
                           );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        }
+                        const improved = row.rankingChange > 0;
+                        const dropped = row.rankingChange < 0;
+                        return (
+                          <tr key={row.query} className={WL_TABLE_ROW}>
+                            <td className={cn(WL_TD, "max-w-[24rem]")}>
+                              <span className="line-clamp-1">{row.query}</span>
+                            </td>
+                            <td className={cn(WL_TD, "text-right")}>
+                              {formatCanadianNumber(row.currentClicks, 0)}
+                            </td>
+                            <td className={cn(WL_TD, "text-right")}>
+                              {formatCanadianNumber(row.currentImpressions, 0)}
+                            </td>
+                            <td className={cn(WL_TD, "text-right")}>
+                              {formatCanadianNumber(row.currentRanking, 1)}
+                            </td>
+                            <td
+                              className={cn(WL_TD, "text-right font-medium")}
+                              style={{
+                                color: improved
+                                  ? "var(--wl-positive)"
+                                  : dropped
+                                    ? "var(--wl-negative)"
+                                    : "var(--wl-muted)",
+                              }}
+                            >
+                              {row.rankingChange === 0
+                                ? "0"
+                                : `${improved ? "▲ " : "▼ "}${formatCanadianNumber(Math.abs(row.rankingChange), 1)}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {queriesPager.pageRows.length === 0 ? (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 top-9 flex items-center justify-center px-4 text-center text-base text-[var(--wl-muted)]">
+                      {sortedQueries.length === 0
+                        ? "No top queries for this period."
+                        : "No queries match this filter."}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </>

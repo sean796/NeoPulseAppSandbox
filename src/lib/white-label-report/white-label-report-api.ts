@@ -1,9 +1,10 @@
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
-import { clientReportSitePathSegmentFromDisplayName } from "@/lib/organic-dashboard/organic-client-report-site-path";
+import { clientReportSitePathSegmentFromDisplayName } from "@/lib/white-label-report/white-label-slug";
 import type {
   WhiteLabelAccountsOverview,
   WhiteLabelApiError,
+  WhiteLabelBulkShareSheetResult,
   WhiteLabelClientReport,
   WhiteLabelIssueLinkResult,
 } from "@/lib/white-label-report/white-label-report-types";
@@ -154,8 +155,31 @@ export async function issueWhiteLabelShareLink(args: {
   };
 }
 
+export async function issueWhiteLabelBulkShareSheet(args: {
+  siteIds: string[];
+  startDate?: string;
+  endDate?: string;
+}): Promise<WhiteLabelBulkShareSheetResult | WhiteLabelApiError> {
+  const siteIds = args.siteIds.map((id) => id.trim()).filter(Boolean);
+  if (siteIds.length === 0) {
+    return { ok: false, error: "siteIds is required." };
+  }
+  const response = await fetch(backendApiUrl("/organic-dashboard/white-label/bulk-share-sheet"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      siteIds,
+      startDate: args.startDate,
+      endDate: args.endDate,
+    }),
+  });
+  return parseJson<WhiteLabelBulkShareSheetResult>(response);
+}
+
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const SESSION_PREFIX = "wl-report-cache:v1:";
+/** Bump when report payload shape/fields change so stale session rows cannot hide new scores. */
+const SESSION_PREFIX = "wl-report-cache:v3:";
 
 type CacheEntry<T> = { data: T; expiresAt: number };
 
@@ -171,7 +195,7 @@ const accountsOverviewInflight = new Map<
 >();
 
 function clientCacheKey(args: {
-  token: string;
+  token?: string;
   clientSlug: string;
   siteId?: string;
   startDate?: string;
@@ -179,7 +203,7 @@ function clientCacheKey(args: {
   tab?: string | null;
 }): string {
   return [
-    args.token,
+    args.token?.trim() || "session",
     args.clientSlug.trim().toLowerCase(),
     args.siteId ?? "",
     args.startDate ?? "",
@@ -189,11 +213,11 @@ function clientCacheKey(args: {
 }
 
 function accountsCacheKey(args: {
-  token: string;
+  token?: string;
   startDate?: string;
   endDate?: string;
 }): string {
-  return [args.token, args.startDate ?? "", args.endDate ?? ""].join("|");
+  return [args.token?.trim() || "session", args.startDate ?? "", args.endDate ?? ""].join("|");
 }
 
 function readSessionCache<T>(key: string): CacheEntry<T> | null {
@@ -222,10 +246,31 @@ function writeSessionCache<T>(key: string, entry: CacheEntry<T>): void {
   }
 }
 
-function rememberClientReport(key: string, data: WhiteLabelClientReport): void {
+function writeClientReportEntry(key: string, data: WhiteLabelClientReport): void {
   const entry = { data, expiresAt: Date.now() + CACHE_TTL_MS };
   clientReportCache.set(key, entry);
   writeSessionCache(key, entry);
+}
+
+/** Persist a client report. `tab=all` also seeds ai/seo/spend keys so tab switches stay warm. */
+function rememberClientReport(
+  args: {
+    token?: string;
+    clientSlug: string;
+    siteId?: string;
+    startDate?: string;
+    endDate?: string;
+    tab?: string | null;
+  },
+  data: WhiteLabelClientReport,
+): void {
+  const tab = (args.tab ?? "").trim().toLowerCase();
+  writeClientReportEntry(clientCacheKey(args), data);
+  if (tab === "all" || tab === "") {
+    for (const sibling of ["ai", "seo", "spend", "all"] as const) {
+      writeClientReportEntry(clientCacheKey({ ...args, tab: sibling }), data);
+    }
+  }
 }
 
 function rememberAccountsOverview(key: string, data: WhiteLabelAccountsOverview): void {
@@ -235,7 +280,7 @@ function rememberAccountsOverview(key: string, data: WhiteLabelAccountsOverview)
 }
 
 export function getCachedWhiteLabelClientReport(args: {
-  token: string;
+  token?: string;
   clientSlug: string;
   siteId?: string;
   startDate?: string;
@@ -258,7 +303,7 @@ export function getCachedWhiteLabelClientReport(args: {
 }
 
 export function getCachedWhiteLabelAccountsOverview(args: {
-  token: string;
+  token?: string;
   startDate?: string;
   endDate?: string;
 }): WhiteLabelAccountsOverview | null {
@@ -278,7 +323,7 @@ export function getCachedWhiteLabelAccountsOverview(args: {
 }
 
 export async function fetchWhiteLabelClientReport(args: {
-  token: string;
+  token?: string;
   clientSlug: string;
   siteId?: string;
   startDate?: string;
@@ -286,30 +331,33 @@ export async function fetchWhiteLabelClientReport(args: {
   tab?: string | null;
 }): Promise<WhiteLabelClientReport | WhiteLabelApiError> {
   const params = new URLSearchParams();
-  params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  const token = args.token?.trim() || "";
+  if (token) params.set(WHITE_LABEL_TOKEN_PARAM, token);
   params.set("clientSlug", args.clientSlug);
   if (args.siteId) params.set("siteId", args.siteId);
   if (args.startDate) params.set("startDate", args.startDate);
   if (args.endDate) params.set("endDate", args.endDate);
   if (args.tab?.trim()) params.set("tab", args.tab.trim().toLowerCase());
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (token) headers["X-White-Label-Token"] = token;
   const response = await fetch(
     backendApiUrl(`/organic-dashboard/white-label/client?${params.toString()}`),
     {
       method: "GET",
-      credentials: "omit",
+      credentials: token ? "omit" : "include",
       cache: "no-store",
-      headers: { Accept: "application/json", "X-White-Label-Token": args.token },
+      headers: token ? headers : neoPulseApiHeaders(headers),
     },
   );
   const parsed = await parseJson<WhiteLabelClientReport>(response);
   if (isWhiteLabelOk(parsed)) {
-    rememberClientReport(clientCacheKey(args), parsed);
+    rememberClientReport(args, parsed);
   }
   return parsed;
 }
 
 export function loadWhiteLabelClientReport(args: {
-  token: string;
+  token?: string;
   clientSlug: string;
   siteId?: string;
   startDate?: string;
@@ -329,33 +377,37 @@ export function loadWhiteLabelClientReport(args: {
 }
 
 export function preloadWhiteLabelClientReport(args: {
-  token: string;
+  token?: string;
   clientSlug: string;
   siteId?: string;
   startDate?: string;
   endDate?: string;
   tab?: string | null;
 }): void {
-  if (!args.token || !args.clientSlug) return;
+  if (!args.clientSlug) return;
+  if (!args.token?.trim() && !args.siteId) return;
   void loadWhiteLabelClientReport(args).catch(() => {});
 }
 
 export async function fetchWhiteLabelAccountsOverview(args: {
-  token: string;
+  token?: string;
   startDate?: string;
   endDate?: string;
 }): Promise<WhiteLabelAccountsOverview | WhiteLabelApiError> {
   const params = new URLSearchParams();
-  params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  const token = args.token?.trim() || "";
+  if (token) params.set(WHITE_LABEL_TOKEN_PARAM, token);
   if (args.startDate) params.set("startDate", args.startDate);
   if (args.endDate) params.set("endDate", args.endDate);
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (token) headers["X-White-Label-Token"] = token;
   const response = await fetch(
     backendApiUrl(`/organic-dashboard/white-label/accounts?${params.toString()}`),
     {
       method: "GET",
-      credentials: "omit",
+      credentials: token ? "omit" : "include",
       cache: "no-store",
-      headers: { Accept: "application/json", "X-White-Label-Token": args.token },
+      headers: token ? headers : neoPulseApiHeaders(headers),
     },
   );
   const parsed = await parseJson<WhiteLabelAccountsOverview>(response);
@@ -366,7 +418,7 @@ export async function fetchWhiteLabelAccountsOverview(args: {
 }
 
 export function loadWhiteLabelAccountsOverview(args: {
-  token: string;
+  token?: string;
   startDate?: string;
   endDate?: string;
 }): Promise<WhiteLabelAccountsOverview | WhiteLabelApiError> {
@@ -383,11 +435,10 @@ export function loadWhiteLabelAccountsOverview(args: {
 }
 
 export function preloadWhiteLabelAccountsOverview(args: {
-  token: string;
+  token?: string;
   startDate?: string;
   endDate?: string;
 }): void {
-  if (!args.token) return;
   void loadWhiteLabelAccountsOverview(args).catch(() => {});
 }
 

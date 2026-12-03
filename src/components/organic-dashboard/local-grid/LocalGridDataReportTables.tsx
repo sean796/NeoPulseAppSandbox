@@ -5,7 +5,7 @@ import {
   ORGANIC_DASHBOARD_ICON_BADGE_CLASS,
   ORGANIC_DASHBOARD_SECTION_PANEL_CLASS,
   ORGANIC_DASHBOARD_SECTION_TITLE_CLASS,
-} from "@/components/organic-dashboard/organic-dashboard-styles";
+} from "@/lib/local-grid-studio/local-grid-styles";
 import type { WordPressSite } from "@/components/integrations/types";
 import type {
   LocalGridAggregatedView,

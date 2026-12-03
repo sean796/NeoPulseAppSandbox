@@ -62,7 +62,7 @@ describe("neo-pulse-app route registry", () => {
     expect(firstBranch).toBeGreaterThan(gateCall);
   });
 
-  it("keeps the exact Wave 0 public and machine route lists", () => {
+  it("keeps the Wave 0 public and machine route lists without legacy client-report routes", () => {
     const publicBlock = dispatcherSource.slice(
       dispatcherSource.indexOf("function public_routes"),
       dispatcherSource.indexOf("function machine_routes"),
@@ -73,8 +73,9 @@ describe("neo-pulse-app route registry", () => {
     );
     const publicEntries = publicBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
     const machineEntries = machineBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
-    expect(publicEntries.length).toBe(26);
-    expect(machineEntries.length).toBe(3);
+    expect(publicEntries.length).toBe(25);
+    expect(machineEntries.length).toBe(2);
+    expect(dispatcherSource).not.toContain("organic-dashboard/client-report/");
     for (const entry of [
       "'GET', 'auth/me'",
       "'GET', 'auth/users'",
@@ -86,8 +87,6 @@ describe("neo-pulse-app route registry", () => {
       "'POST', 'auth/forgot'",
       "'POST', 'auth/reset'",
       "'GET', 'teams/invites/accept'",
-      "'GET', 'organic-dashboard/client-report/load'",
-      "'GET', 'organic-dashboard/client-report/open'",
       "'GET', 'organic-dashboard/white-label/client'",
       "'GET', 'organic-dashboard/white-label/accounts'",
       "'GET', 'organic-dashboard/white-label/v1/*'",
@@ -104,10 +103,20 @@ describe("neo-pulse-app route registry", () => {
       "'POST', 'careers/submit'",
       "'POST', 'integrations/hub-data-export'",
       "'POST', 'integrations/hub-data-import'",
-      "'POST', 'organic-dashboard/client-report/save'",
     ]) {
       expect(dispatcherSource).toContain(entry);
     }
+  });
+
+  it("registers white-label hub routes and drops legacy organic-dashboard fetch routes", () => {
+    const registryPath = join(__dirname, "../includes/router/class-api-route-registry.php");
+    const registrySource = readFileSync(registryPath, "utf8");
+    expect(registrySource).toContain("organic-dashboard/white-label/client");
+    expect(registrySource).toContain("organic-dashboard/white-label/accounts");
+    expect(registrySource).not.toContain("organic-dashboard/fetch");
+    expect(registrySource).not.toContain("organic-dashboard/reporting-highlights");
+    expect(registrySource).not.toContain("organic-dashboard/client-report/");
+    expect(registrySource).not.toContain("local-grid/report-narrative");
   });
 
   it("has no open REST permission stubs left", () => {

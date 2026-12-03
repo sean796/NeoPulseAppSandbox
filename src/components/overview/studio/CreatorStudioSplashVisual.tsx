@@ -4,7 +4,14 @@ import { CreatorStudioFileTypeChips } from "@/components/overview/studio/Creator
  * Creator Studio empty-state graphic: architectural pipeline SVG language
  * (flat zinc panels, silver bar sheen, primary accents) unique to compose.
  */
-export function CreatorStudioSplashVisual({ className }: { className?: string }) {
+export function CreatorStudioSplashVisual({
+  className,
+  hideChips = false,
+}: {
+  className?: string;
+  /** When true, omit the CSV/DOCX/MD chip row (e.g. Reporting splash). */
+  hideChips?: boolean;
+}) {
   return (
     <div
       className={
@@ -130,7 +137,7 @@ export function CreatorStudioSplashVisual({ className }: { className?: string })
           <rect x="232" y="96" width="30" height="4" rx="2" fill="#52525b" />
         </svg>
       </div>
-      <CreatorStudioFileTypeChips />
+      {hideChips ? null : <CreatorStudioFileTypeChips />}
     </div>
   );
 }

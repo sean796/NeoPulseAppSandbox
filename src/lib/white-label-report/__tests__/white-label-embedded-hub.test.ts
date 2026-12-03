@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+describe("WhiteLabelEmbeddedHub wiring", () => {
+  it("is mounted from ManagerWorkspace organic-reporting tab", () => {
+    const workspace = readFileSync(
+      join(process.cwd(), "src/components/manager/ManagerWorkspace.tsx"),
+      "utf8",
+    );
+    expect(workspace).toContain("WhiteLabelEmbeddedHub");
+    expect(workspace).not.toContain("OrganicReportingEmbeddedPanel");
+  });
+
+  it("uses StudioLeftDock site chrome and dark embedded theme", () => {
+    const hub = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/WhiteLabelEmbeddedHub.tsx"),
+      "utf8",
+    );
+    expect(hub).toContain("StudioLeftDock");
+    expect(hub).toContain("StudioSplitShell");
+    expect(hub).toContain("Search ${sites.length} items…");
+    expect(hub).toContain("setActiveWordPressSiteId");
+    expect(hub).toContain("issueWhiteLabelBulkShareSheet");
+    expect(hub).toContain("Bulk share sheet");
+    expect(hub).toContain("Share link");
+    expect(hub).not.toContain("PROPERTIES_DOCK_CLASS");
+    expect(hub).not.toContain("bg-white");
+    expect(hub).not.toContain("forceAccounts");
+    expect(hub).not.toContain("onEmbeddedShowAccounts");
+
+    const page = readFileSync(join(process.cwd(), "src/pages/WhiteLabelReportPage.tsx"), "utf8");
+    expect(page).toContain("embedded?: boolean");
+    expect(page).toContain("embeddedSiteId");
+    expect(page).toContain("EMBEDDED_PULSE_THEME");
+    expect(page).toContain("UniversalStudioHeader");
+    expect(page).toContain("reportingSplashVisible");
+    expect(page).toContain("clientReportMatchesRequest");
+    expect(page).not.toContain("WhiteLabelStudioToolbar");
+    expect(page).not.toContain("onEmbeddedSelectAccount");
+    expect(page).not.toContain("embeddedForceAccounts");
+    expect(page).not.toContain("onEmbeddedShowAccounts");
+    expect(page).toContain('embedded ? false : forceAccounts');
+
+    const theme = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/white-label-report-theme.ts"),
+      "utf8",
+    );
+    expect(theme).toContain("EMBEDDED_PULSE_THEME");
+    expect(theme).toContain('canvasBg: "#000000"');
+    expect(theme).toContain('cardBg: "#18181b"');
+    expect(theme).toContain("WL_REPORT_PULSE_SKIN_VALUE");
+    expect(theme).toContain('gridline: "rgba(255,255,255,0.22)"');
+    expect(theme).toContain("WL_CARTESIAN_GRID_PROPS");
+    expect(theme).toContain("WL_CHART_SKY");
+    expect(theme).toContain("WL_CHART_SERIES");
+    expect(theme).toContain('"wl-panel ');
+    expect(theme).not.toContain("WL_CANVAS_GRID_STYLE");
+    expect(theme).not.toContain("WL_REPORT_NO_CHART_GRID_CLASS");
+  });
+});
+
+describe("Reporting chart series colors", () => {
+  it("does not use near-black ink as a GBP or GSC stroke", () => {
+    const gbp = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/WhiteLabelGbpPerformanceSection.tsx"),
+      "utf8",
+    );
+    expect(gbp).toContain("WL_CHART_SKY");
+    expect(gbp).not.toContain("color: WL_INK");
+    expect(gbp).not.toContain("#111111");
+    expect(gbp).not.toContain("#000000");
+
+    const gsc = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/WhiteLabelLeadsAndGscSection.tsx"),
+      "utf8",
+    );
+    expect(gsc).toContain("WL_CHART_SKY");
+    expect(gsc).not.toContain("color: WL_INK");
+    expect(gsc).not.toContain("accentColor={WL_INK}");
+  });
+});
+

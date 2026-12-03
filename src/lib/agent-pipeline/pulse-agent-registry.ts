@@ -323,14 +323,6 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "src/lib/gsc-reporting/gsc-reporting-agent-harness.ts",
   },
   {
-    id: "reporting.organic.highlights",
-    label: "Organic Dashboard Highlights Agent",
-    category: "report",
-    domain: "reporting",
-    reason: "Summarizes GA4 + GSC + WordPress publishing velocity into client-ready organic highlights.",
-    sourceModule: "src/lib/organic-dashboard/organic-reporting-highlights.ts",
-  },
-  {
     id: "reporting.chat.call-summary",
     label: "Workplace Call Transcript Summarizer",
     category: "report",

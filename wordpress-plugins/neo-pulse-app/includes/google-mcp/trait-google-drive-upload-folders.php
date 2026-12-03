@@ -272,6 +272,50 @@ trait Neo_Pulse_App_Google_Drive_Upload_Trait_Folders {
 	}
 
 	/**
+	 * Resolve (or create) the team shared-drive NEO Pulse workspace folder.
+	 *
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function resolve_neo_pulse_workspace_folder(): array {
+		$settings  = Neo_Pulse_App_Google_Drive_Settings::get();
+		$team_root = self::resolve_team_root_folder_id( $settings );
+		$workspace = self::resolve_folder_path(
+			array(
+				'rootFolderId'  => $team_root,
+				'segments'      => array( self::NEO_PULSE_WORKSPACE_FOLDER_NAME ),
+				'createMissing' => true,
+			)
+		);
+		if ( (int) ( $workspace['statusCode'] ?? 500 ) !== 200 ) {
+			return $workspace;
+		}
+		$workspace_body = isset( $workspace['body'] ) && is_array( $workspace['body'] ) ? $workspace['body'] : array();
+		$folder_id      = (string) ( $workspace_body['folderId'] ?? '' );
+		if ( strlen( $folder_id ) < 10 ) {
+			return array(
+				'statusCode' => 502,
+				'body'       => array(
+					'success' => false,
+					'error'   => 'Could not resolve NEO Pulse workspace folder.',
+				),
+			);
+		}
+		$folder_link = (string) ( $workspace_body['webViewLink'] ?? '' );
+		if ( $folder_link === '' ) {
+			$folder_link = 'https://drive.google.com/drive/folders/' . rawurlencode( $folder_id );
+		}
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'success'     => true,
+				'folderId'    => $folder_id,
+				'folderLink'  => $folder_link,
+				'webViewLink' => $folder_link,
+			),
+		);
+	}
+
+	/**
 	 * @return array{statusCode:int,body:array<string,mixed>}
 	 */
 	public static function ensure_child_folder( string $parent_folder_id, string $folder_name ): array {

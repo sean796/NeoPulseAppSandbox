@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_WHITE_LABEL_THEME,
@@ -12,6 +13,8 @@ export type WhiteLabelReportHeaderProps = {
   onTabChange: (tab: WhiteLabelReportTab) => void;
   adsUrl?: string | null;
   theme?: WhiteLabelThemeConfig;
+  /** Fixed right-side slot (e.g. Share link in embedded mode). Always reserves width. */
+  headerEnd?: ReactNode;
 };
 
 function BrandWordmark({ theme }: { theme: WhiteLabelThemeConfig }) {
@@ -46,6 +49,7 @@ export function WhiteLabelReportHeader({
   onTabChange,
   adsUrl,
   theme = DEFAULT_WHITE_LABEL_THEME,
+  headerEnd,
 }: WhiteLabelReportHeaderProps) {
   return (
     <header
@@ -61,83 +65,72 @@ export function WhiteLabelReportHeader({
           <BrandWordmark theme={theme} />
         </div>
 
-        <nav className="flex h-full items-stretch gap-1" aria-label="Report sections">
-          {mode === "client" ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onTabChange("ai")}
-                aria-current={activeTab === "ai" ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
-                  activeTab === "ai"
-                    ? "text-white"
-                    : "border-transparent text-white/70 hover:text-white",
-                )}
-                style={
-                  activeTab === "ai"
-                    ? { borderBottomColor: "var(--wl-accent)" }
-                    : undefined
-                }
+        <div className="flex h-full min-w-0 items-stretch gap-3">
+          <nav className="flex h-full items-stretch gap-1" aria-label="Report sections">
+            {mode === "client" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("ai")}
+                  aria-current={activeTab === "ai" ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
+                    activeTab === "ai"
+                      ? "text-white"
+                      : "border-transparent text-white/70 hover:text-white",
+                  )}
+                  style={
+                    activeTab === "ai"
+                      ? { borderBottomColor: "var(--wl-accent)" }
+                      : undefined
+                  }
+                >
+                  AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("seo")}
+                  aria-current={activeTab === "seo" ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
+                    activeTab === "seo"
+                      ? "text-white"
+                      : "border-transparent text-white/70 hover:text-white",
+                  )}
+                  style={
+                    activeTab === "seo"
+                      ? { borderBottomColor: "var(--wl-accent)" }
+                      : undefined
+                  }
+                >
+                  SEO
+                </button>
+              </>
+            ) : (
+              <span
+                className="inline-flex h-full items-center border-b-[3px] px-3 text-base font-semibold text-white"
+                style={{ borderBottomColor: "var(--wl-accent)" }}
+                aria-current="page"
               >
-                AI
-              </button>
-              <button
-                type="button"
-                onClick={() => onTabChange("seo")}
-                aria-current={activeTab === "seo" ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
-                  activeTab === "seo"
-                    ? "text-white"
-                    : "border-transparent text-white/70 hover:text-white",
-                )}
-                style={
-                  activeTab === "seo"
-                    ? { borderBottomColor: "var(--wl-accent)" }
-                    : undefined
-                }
-              >
-                SEO
-              </button>
-              <button
-                type="button"
-                onClick={() => onTabChange("spend")}
-                aria-current={activeTab === "spend" ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
-                  activeTab === "spend"
-                    ? "text-white"
-                    : "border-transparent text-white/70 hover:text-white",
-                )}
-                style={
-                  activeTab === "spend"
-                    ? { borderBottomColor: "var(--wl-accent)" }
-                    : undefined
-                }
-              >
-                Spend
-              </button>
-            </>
-          ) : (
-            <span
-              className="inline-flex h-full items-center border-b-[3px] px-3 text-base font-semibold text-white"
-              style={{ borderBottomColor: "var(--wl-accent)" }}
-              aria-current="page"
-            >
-              Accounts
-            </span>
-          )}
+                Accounts
+              </span>
+            )}
 
-          {adsUrl ? (
-            <a
-              href={adsUrl}
-              className="inline-flex h-full items-center border-b-[3px] border-transparent px-3 text-base text-white/70 underline-offset-4 hover:text-white hover:underline"
-            >
-              Google Ads
-            </a>
+            {adsUrl ? (
+              <a
+                href={adsUrl}
+                className="inline-flex h-full items-center border-b-[3px] border-transparent px-3 text-base text-white/70 underline-offset-4 hover:text-white hover:underline"
+              >
+                Google Ads
+              </a>
+            ) : null}
+          </nav>
+          {headerEnd ? (
+            <div className="flex h-full w-[19rem] shrink-0 items-center justify-end">
+              {headerEnd}
+            </div>
           ) : null}
-        </nav>
+        </div>
       </div>
     </header>
   );

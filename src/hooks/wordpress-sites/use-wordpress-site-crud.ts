@@ -14,7 +14,7 @@ import {
   invalidateEntitySiteWarmCacheIfCredentialsChanged,
   warmEntitySiteCache,
 } from "@/lib/local-analysis/entity-site-warm-cache";
-import { normalizeClientLogoBoxTheme } from "@/lib/organic-dashboard/organic-client-report-property-branding";
+import { normalizeClientLogoBoxTheme } from "@/lib/integrations/client-logo-box-theme";
 
 export function useWordPressSiteCrud({ sites, setSites, runAutoSetupForNewSite }: {
   sites: WordPressSite[];

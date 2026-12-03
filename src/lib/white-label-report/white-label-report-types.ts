@@ -162,6 +162,7 @@ export type WhiteLabelGscPayload = {
   property?: string;
   timeseries?: WhiteLabelGscTimeseriesPoint[];
   monthly?: WhiteLabelGscMonthRow[];
+  topPages?: WhiteLabelGscTopPageRow[];
   stats?: {
     currentPeriod: {
       startDate: string;
@@ -208,6 +209,52 @@ export type WhiteLabelGa4OrganicMetrics = {
   eventsPerSession?: number;
   eventCount?: number;
   keyEvents?: number;
+  activeUsers?: number;
+  newUsers?: number;
+  screenPageViews?: number;
+};
+
+export type WhiteLabelGscTopPageRow = {
+  page: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+};
+
+export type WhiteLabelGa4TopPageRow = {
+  page: string;
+  views: number;
+  users: number;
+};
+
+export type WhiteLabelGbpTotals = {
+  searchImpressions: number;
+  mapsImpressions: number;
+  callClicks: number;
+  websiteClicks: number;
+  directionRequests: number;
+  conversations: number;
+  bookings: number;
+};
+
+export type WhiteLabelGbpDailyPoint = WhiteLabelGbpTotals & {
+  date: string;
+};
+
+export type WhiteLabelGbpLocationRow = WhiteLabelGbpTotals & {
+  locationId: string;
+  locationTitle: string;
+};
+
+export type WhiteLabelGbpPayload = {
+  success?: true;
+  skipped?: true;
+  reason?: string;
+  error?: string;
+  totals?: WhiteLabelGbpTotals;
+  daily?: WhiteLabelGbpDailyPoint[];
+  locations?: WhiteLabelGbpLocationRow[];
 };
 
 export type WhiteLabelGa4DailyPoint = WhiteLabelGa4OrganicMetrics & {
@@ -231,6 +278,7 @@ export type WhiteLabelGa4Payload = {
   totals?: WhiteLabelGa4OrganicMetrics;
   daily?: WhiteLabelGa4DailyPoint[];
   monthly?: WhiteLabelGa4MonthRow[];
+  topPages?: WhiteLabelGa4TopPageRow[];
 };
 
 export type WhiteLabelClientReport = {
@@ -243,12 +291,14 @@ export type WhiteLabelClientReport = {
   gsc?: WhiteLabelGscPayload;
   ndusLeads?: WhiteLabelNdusLeadsPayload;
   ga4?: WhiteLabelGa4Payload;
+  gbp?: WhiteLabelGbpPayload;
   spend?: WhiteLabelSpendPayload;
   sources: {
     promptwatch?: string;
     gsc?: string;
     ndusLeads?: string;
     ga4?: string;
+    gbp?: string;
     spend?: string;
   };
   fetchedAt: string;
@@ -288,9 +338,18 @@ export type WhiteLabelIssueLinkResult = {
   clientSlug: string;
   siteId: string;
   siteName: string;
+  siteUrl?: string;
   token: string;
   agencyToken: string;
   adsUrl: string | null;
+};
+
+export type WhiteLabelBulkShareSheetResult = {
+  ok: true;
+  webViewLink: string;
+  fileId: string;
+  rowCount: number;
+  folderId?: string;
 };
 
 export type WhiteLabelApiError = {

@@ -5,8 +5,6 @@ import App from "./App.tsx";
 import { initOverviewStudioInventoryOnce } from "@/lib/overview/overview-studio-inventory-init";
 import "./index.css";
 import "@/components/pulse-assist/pulse-assist-theme.css";
-import "@/components/organic-dashboard/organic-reporting-print.css";
-import "@/components/organic-dashboard/organic-reporting-client-deck.css";
 
 hydrateSitesBootstrap(BOOTSTRAP_SITES);
 

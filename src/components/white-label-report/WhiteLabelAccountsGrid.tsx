@@ -47,11 +47,14 @@ export function WhiteLabelAccountsGrid({
   agencyToken,
   startDate,
   endDate,
+  onSelectAccount,
 }: {
   overview: WhiteLabelAccountsOverview;
-  agencyToken: string;
+  agencyToken?: string;
   startDate: string;
   endDate: string;
+  /** When set (embedded hub), select in-place instead of navigating to a share URL. */
+  onSelectAccount?: (card: WhiteLabelAccountCard) => void;
 }) {
   const matchAccount = useCallback(
     (card: WhiteLabelAccountCard, q: string) =>
@@ -100,29 +103,25 @@ export function WhiteLabelAccountsGrid({
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {accountsPager.pageRows.map((card) => {
-                const cardToken = card.clientToken || agencyToken;
-                const href = `${buildWhiteLabelClientPath(card.site.slug)}?${new URLSearchParams({
-                  [WHITE_LABEL_TOKEN_PARAM]: cardToken,
-                  startDate,
-                  endDate,
-                }).toString()}`;
+                const cardToken = card.clientToken || agencyToken || "";
+                const href = cardToken
+                  ? `${buildWhiteLabelClientPath(card.site.slug)}?${new URLSearchParams({
+                      [WHITE_LABEL_TOKEN_PARAM]: cardToken,
+                      startDate,
+                      endDate,
+                    }).toString()}`
+                  : buildWhiteLabelClientPath(card.site.slug);
                 const preload = () => {
                   preloadWhiteLabelClientReport({
-                    token: cardToken,
+                    token: cardToken || undefined,
+                    siteId: card.site.id,
                     clientSlug: card.site.slug,
                     startDate,
                     endDate,
                   });
                 };
-                return (
-                  <Link
-                    key={card.site.id}
-                    to={href}
-                    onMouseEnter={preload}
-                    onFocus={preload}
-                    className={cn(WL_KPI_CARD, "block p-3.5 transition-colors hover:bg-zinc-50")}
-                    style={WL_KPI_CARD_STYLE}
-                  >
+                const body = (
+                  <>
                     <div className="mb-2.5 flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-base font-bold text-[var(--wl-ink)]">
@@ -170,6 +169,36 @@ export function WhiteLabelAccountsGrid({
                         </p>
                       </div>
                     </div>
+                  </>
+                );
+                if (onSelectAccount) {
+                  return (
+                    <button
+                      key={card.site.id}
+                      type="button"
+                      onMouseEnter={preload}
+                      onFocus={preload}
+                      onClick={() => onSelectAccount(card)}
+                      className={cn(
+                        WL_KPI_CARD,
+                        "block w-full p-3.5 text-left transition-colors hover:bg-white/5",
+                      )}
+                      style={WL_KPI_CARD_STYLE}
+                    >
+                      {body}
+                    </button>
+                  );
+                }
+                return (
+                  <Link
+                    key={card.site.id}
+                    to={href}
+                    onMouseEnter={preload}
+                    onFocus={preload}
+                    className={cn(WL_KPI_CARD, "block p-3.5 transition-colors hover:bg-white/5")}
+                    style={WL_KPI_CARD_STYLE}
+                  >
+                    {body}
                   </Link>
                 );
               })}

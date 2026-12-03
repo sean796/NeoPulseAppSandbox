@@ -74,53 +74,63 @@ function sampleDraft(): TaskSummaryEmailDraft {
       "seo-1",
     ),
   ];
-  draft.siteCards = [
-    {
-      id: "card-1",
-      siteId: "site-blind-spot",
-      siteName: "Blind Spot",
-      enabled: true,
-      tone: "improving",
-      statusLabel: "Improving",
-      subtitle: "Content and local pages",
-      metricLines: ["2 posts optimized"],
-      callout: "Keep FAQ live this week.",
-      inHand: [makeListItem("FAQ rewrite", "ih1")],
-      doneThisWeek: [makeListItem("Motorization guide", "d1")],
-    },
+  draft.doneThisWeek = [
+    makeListItem("Motorization guide", "d1", "Blind Spot"),
+    makeListItem("Complete data repo for all analytic platforms that updates nightly", "d2", "Neo Pulse"),
+    makeListItem("Created a report hub that pulls in all data", "d3", "Neo Pulse"),
+  ];
+  draft.inProgress = [
+    makeListItem("FAQ rewrite (Due May 4, 2026)", "ih1", "Blind Spot"),
   ];
   return draft;
 }
 
 describe("task summary email builder", () => {
-  it("renders dark-card HTML with site highlight colors and lists", () => {
+  it("renders dark-card HTML with grouped Done this week and In progress cards", () => {
     const html = buildTaskSummaryEmailHtml(sampleDraft());
     expect(html).toContain("#0a0a0a");
     expect(html).toContain("#141416");
-    expect(html).toContain("Blind Spot");
     expect(html).toContain("In progress");
     expect(html).toContain("Done this week");
-    expect(html).toContain("FAQ rewrite");
+    expect(html).toContain("FAQ rewrite (Due May 4, 2026)");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Neo Digital Changelog");
     expect(html).toContain("Pulse Tasks Gallery ships");
     expect(html).toContain("Google News");
     expect(html).toContain("April 2026 core update:");
     expect(html).toContain("color:#84bd00;line-height:1.55;\">•</td>");
-    expect(html).not.toContain("Content and local pages");
-    expect(html).not.toContain("Keep FAQ live this week.");
-    expect(html).not.toContain("2 posts optimized");
     expect(html).not.toContain("UPDATE");
     expect(html).toContain("color-scheme:dark");
     expect(html).toContain("scrollbar-color: hsl(78 100% 37% / 0.85) hsl(0 0% 8% / 0.95)");
     expect(html).not.toContain("—");
+    expect(html).toContain(">Neo Pulse</div>");
+    expect(html).toContain(">Blind Spot</div>");
+    expect(html).toContain("Motorization guide");
+    expect(html).not.toContain("Neo Pulse:");
+    expect(html).not.toContain("Blind Spot:");
+  });
+
+  it("prints each client heading once in plain text", () => {
+    const text = buildTaskSummaryEmailText(sampleDraft());
+    expect(text).toContain("DONE THIS WEEK");
+    expect(text).toContain("  Neo Pulse");
+    expect(text).toContain("  - Complete data repo for all analytic platforms that updates nightly");
+    expect(text).toContain("  - Created a report hub that pulls in all data");
+    expect(text).not.toContain("Neo Pulse:");
+    expect(text).not.toContain("Blind Spot:");
+    const doneBlock = text.slice(text.indexOf("DONE THIS WEEK"), text.indexOf("IN PROGRESS"));
+    expect(doneBlock.match(/^ {2}Neo Pulse$/m)?.length).toBe(1);
+    expect(text).toContain("IN PROGRESS");
+    expect(text).toContain("  Blind Spot");
+    expect(text).toContain("  - FAQ rewrite (Due May 4, 2026)");
   });
 
   it("honors section toggles and order", () => {
     const draft = sampleDraft();
     draft.sectionEnabled.waitingOnYou = false;
     draft.sectionOrder = [
-      "siteCards",
+      "doneThisWeek",
+      "inProgress",
       "executive",
       "lookingAtNext",
       "waitingOnYou",
@@ -131,7 +141,7 @@ describe("task summary email builder", () => {
     const html = buildTaskSummaryEmailHtml(draft);
     expect(html).not.toContain("Waiting on you");
     expect(html).not.toContain("Across all accounts");
-    expect(html.indexOf("Blind Spot")).toBeLessThan(html.indexOf("Executive summary"));
+    expect(html.indexOf("Done this week")).toBeLessThan(html.indexOf("Executive summary"));
     expect(html.indexOf("Neo Digital Changelog")).toBeLessThan(html.indexOf("April 2026 core update:"));
   });
 
@@ -140,11 +150,12 @@ describe("task summary email builder", () => {
     expect(parts.subject).toBe("Neo Digital Weekly · test");
     expect(parts.text).toContain("EXECUTIVE SUMMARY");
     expect(parts.text).toContain("- Blind Spot completed content work");
-    expect(parts.text).toContain("Blind Spot · Improving");
+    expect(parts.text).toContain("DONE THIS WEEK");
+    expect(parts.text).toContain("IN PROGRESS");
     expect(parts.text).toContain("NEO DIGITAL CHANGELOG");
     expect(parts.text).toContain("GOOGLE NEWS");
     expect(parts.text).toContain("April 2026 core update:");
-    expect(buildTaskSummaryEmailText(sampleDraft())).toContain("Done this week:");
+    expect(buildTaskSummaryEmailText(sampleDraft())).toContain("DONE THIS WEEK");
   });
 
   it("renders executive summary as divider bullets not a paragraph", () => {
@@ -187,7 +198,7 @@ describe("task summary email sources", () => {
     expect(converted.find((row) => row.id === "manager-10")?.siteName).toBe("Blind Spot");
   });
 
-  it("builds a baseline draft grouped by site for the date range", () => {
+  it("builds a baseline draft with doneThisWeek and inProgress groups", () => {
     const packet = buildTaskSummarySourcePacket({
       managerTasks: [
         managerTask({
@@ -212,9 +223,11 @@ describe("task summary email sources", () => {
     const draft = buildBaselineTaskSummaryDraft({ packet });
     expect(packet.completedInPeriod).toHaveLength(1);
     expect(packet.activeInHand).toHaveLength(1);
-    expect(draft.siteCards).toHaveLength(1);
-    expect(draft.siteCards[0]?.siteName).toBe("Blind Spot");
-    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Publish Blind Spot post");
+    expect(draft.doneThisWeek).toHaveLength(1);
+    expect(draft.doneThisWeek[0]?.group).toBe("Blind Spot");
+    expect(draft.doneThisWeek[0]?.text).toBe("Publish Blind Spot post");
+    expect(draft.inProgress).toHaveLength(1);
+    expect(draft.inProgress[0]?.group).toBe("Blind Spot");
     expect(draft.rollupLine).toBe("");
   });
 
@@ -267,10 +280,11 @@ describe("task summary email sources", () => {
     expect(packet.crossAccount.activeInHand).toHaveLength(1);
     const draft = buildBaselineTaskSummaryDraft({ packet });
     expect(draft.rollupLine).toBe("");
-    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe("Optimized Blog Posts For BM");
+    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
+    expect(draft.doneThisWeek[0]?.text).toBe("Optimized Blog Posts For BM");
   });
 
-  it("includes task description context on site cards and renders bold lead-in", () => {
+  it("keeps description context on task text under a client group heading", () => {
     const packet = buildTaskSummaryPacketFromSelection({
       selectedTasks: [
         {
@@ -289,10 +303,14 @@ describe("task summary email sources", () => {
       rangeEndIso: "2026-12-01",
     });
     const draft = buildBaselineTaskSummaryDraft({ packet });
-    expect(draft.siteCards[0]?.doneThisWeek[0]?.text).toBe(
+    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
+    expect(draft.doneThisWeek[0]?.text).toBe(
       "Blog optimization: Reworked and optimized the client's blog posts using the new Pulse optimization flow.",
     );
     const html = buildTaskSummaryEmailHtml(draft);
-    expect(html).toContain(">Blog optimization:</strong> Reworked and optimized");
+    expect(html).toContain(">Blind Magic</div>");
+    expect(html).toContain("Blog optimization: Reworked and optimized");
+    expect(html).not.toContain(">Blind Magic:</");
+    expect(html).not.toContain("Blind Magic: Blog optimization");
   });
 });

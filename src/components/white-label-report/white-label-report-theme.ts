@@ -20,6 +20,10 @@ export type WhiteLabelThemeConfig = {
     cardBg: string;
     border: string;
     gridline: string;
+    /** Subtle even-row zebra fill (no pill wells or cell borders). */
+    tableStripe: string;
+    /** Header-row pill: one separator band above the body. */
+    tableHeaderPill: string;
     mutedText: string;
     dashedSeries: string;
     statusPositive: string;
@@ -45,12 +49,46 @@ export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
     cardBg: "#ffffff",
     border: "#e5e7eb",
     gridline: "#e5e7eb",
+    tableStripe: "rgba(0,0,0,0.03)",
+    tableHeaderPill: "rgba(0,0,0,0.06)",
     mutedText: "#71717a",
     dashedSeries: "#9ca3af",
     statusPositive: "#4d7c0f",
     statusNegative: "#dc2626",
   },
   radius: "2px",
+  fontFamily: '"Lato", "Inter", system-ui, -apple-system, sans-serif',
+};
+
+/** Pulse manager shell skin for embedded Reporting Studio only. Share links stay light. */
+export const EMBEDDED_PULSE_THEME: WhiteLabelThemeConfig = {
+  brand: {
+    name: "Reporting",
+    accentPrefix: "",
+    logoUrl: null,
+  },
+  colors: {
+    topBarBg: "#000000",
+    topBarInk: "#fafafa",
+    primaryInk: "#fafafa",
+    accentPrimary: "#84bd00",
+    accentSecondary: "#a3e635",
+    /** Page canvas black; widget/panel foreground grey for contrast. */
+    canvasBg: "#000000",
+    cardBg: "#18181b",
+    border: "rgba(255,255,255,0.08)",
+    /** Visible horizontal chart guides so series are not washed out on solid card fills. */
+    gridline: "rgba(255,255,255,0.22)",
+    /** Soft zebra only; keep contrast low so rows do not look boxed. */
+    tableStripe: "rgba(255,255,255,0.04)",
+    /** Header pill separator (stronger than zebra, not a full black well). */
+    tableHeaderPill: "rgba(255,255,255,0.08)",
+    mutedText: "#a1a1aa",
+    dashedSeries: "#71717a",
+    statusPositive: "#84bd00",
+    statusNegative: "#f87171",
+  },
+  radius: "0px",
   fontFamily: '"Lato", "Inter", system-ui, -apple-system, sans-serif',
 };
 
@@ -63,13 +101,14 @@ export type WhiteLabelThemeOverrides = {
 
 export function resolveWhiteLabelTheme(
   overrides?: WhiteLabelThemeOverrides,
+  base: WhiteLabelThemeConfig = DEFAULT_WHITE_LABEL_THEME,
 ): WhiteLabelThemeConfig {
-  if (!overrides) return DEFAULT_WHITE_LABEL_THEME;
+  if (!overrides) return base;
   return {
-    brand: { ...DEFAULT_WHITE_LABEL_THEME.brand, ...overrides.brand },
-    colors: { ...DEFAULT_WHITE_LABEL_THEME.colors, ...overrides.colors },
-    radius: overrides.radius ?? DEFAULT_WHITE_LABEL_THEME.radius,
-    fontFamily: overrides.fontFamily ?? DEFAULT_WHITE_LABEL_THEME.fontFamily,
+    brand: { ...base.brand, ...overrides.brand },
+    colors: { ...base.colors, ...overrides.colors },
+    radius: overrides.radius ?? base.radius,
+    fontFamily: overrides.fontFamily ?? base.fontFamily,
   };
 }
 
@@ -84,6 +123,8 @@ export function whiteLabelThemeCssVars(theme: WhiteLabelThemeConfig): CSSPropert
     "--wl-card-bg": theme.colors.cardBg,
     "--wl-border": theme.colors.border,
     "--wl-grid": theme.colors.gridline,
+    "--wl-table-stripe": theme.colors.tableStripe,
+    "--wl-table-header-pill": theme.colors.tableHeaderPill,
     "--wl-muted": theme.colors.mutedText,
     "--wl-dashed": theme.colors.dashedSeries,
     "--wl-positive": theme.colors.statusPositive,
@@ -105,14 +146,41 @@ export const WL_POSITIVE = DEFAULT_WHITE_LABEL_THEME.colors.statusPositive;
 export const WL_NEGATIVE = DEFAULT_WHITE_LABEL_THEME.colors.statusNegative;
 export const WL_PAGE_BG = DEFAULT_WHITE_LABEL_THEME.colors.canvasBg;
 
-/** KPI card: pure white, thin 1px gray border, sharp top lime accent line, flat surface. */
+/**
+ * Chart / KPI series colors for grey card fills (#18181b).
+ * Never use black, near-black, or DEFAULT primaryInk (#111) as a stroke.
+ */
+export const WL_CHART_SKY = "#38bdf8";
+export const WL_CHART_BLUE = "#60a5fa";
+export const WL_CHART_VIOLET = "#c084fc";
+export const WL_CHART_AMBER = "#fbbf24";
+export const WL_CHART_ROSE = "#fb7185";
+export const WL_CHART_CYAN = "#22d3ee";
+export const WL_CHART_ZINC = "#e4e4e7";
+export const WL_CHART_SERIES = [
+  WL_GREEN,
+  WL_CHART_SKY,
+  WL_OLIVE,
+  WL_CHART_BLUE,
+  WL_CHART_VIOLET,
+  WL_CHART_AMBER,
+  WL_CHART_ROSE,
+  WL_CHART_CYAN,
+  WL_CHART_ZINC,
+] as const;
+
+/** KPI card: card surface, thin border, sharp top lime accent line, flat surface. */
 export const WL_KPI_CARD =
-  "rounded-[var(--wl-radius)] border border-[var(--wl-border)] border-t-[3px] bg-[var(--wl-card-bg)] shadow-none";
+  "wl-kpi-card rounded-[var(--wl-radius)] border border-[var(--wl-border)] border-t-2 bg-[var(--wl-card-bg)] shadow-none";
 export const WL_KPI_CARD_STYLE = { borderTopColor: "var(--wl-accent)" } as const;
 
-/** Chart / table panel: pure white, thin 1px gray border, sharp minimal corners, no shadow. */
+/** Chart / table panel: card surface, thin border, sharp minimal corners, no shadow. */
 export const WL_PANEL =
-  "rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] shadow-none";
+  "wl-panel rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] shadow-none";
+
+/** Root skin for embedded Pulse reporting (pure black widget fills). */
+export const WL_REPORT_PULSE_SKIN_ATTR = "data-wl-skin";
+export const WL_REPORT_PULSE_SKIN_VALUE = "pulse";
 
 /** Backwards-compatible aliases used by existing subcomponents. */
 export const WL_CARD = WL_KPI_CARD;
@@ -125,16 +193,43 @@ export const WL_KPI_LABEL =
 export const WL_SECTION_TITLE =
   "text-base font-bold uppercase tracking-wider text-[var(--wl-ink)]";
 
+/** Collapsed table; header pill separator + subtle even-row stripe. */
 export const WL_TABLE =
-  "w-full border-collapse text-left text-base text-[var(--wl-ink)]";
+  "w-full border-collapse text-left text-base text-[var(--wl-ink)] [&_tbody_tr:nth-child(even)_td]:bg-[var(--wl-table-stripe)]";
+/** First row = separator pill; white ink headers. */
 export const WL_TH =
-  "border-b border-[var(--wl-border)] px-2.5 py-1.5 font-semibold uppercase tracking-wider text-[var(--wl-muted)]";
+  "bg-[var(--wl-table-header-pill)] px-2.5 py-1.5 font-semibold uppercase tracking-wider text-[var(--wl-ink)] first:rounded-l-[var(--wl-radius)] last:rounded-r-[var(--wl-radius)]";
 export const WL_TD =
-  "border-b border-zinc-100 px-2.5 py-1.5 tabular-nums text-[var(--wl-ink)]";
+  "px-2.5 py-1.5 tabular-nums text-[var(--wl-ink)]";
+/** Fixed table row box so empty/filter/page swaps cannot change panel height (zero CLS). */
+export const WL_TABLE_ROW =
+  "h-9 align-middle";
+/** Header row matches body row height for stable thead+tbody math. */
+export const WL_TABLE_HEAD_ROW =
+  "h-9 align-middle";
 
 export const WL_INPUT =
-  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-white px-2.5 text-base text-[var(--wl-ink)] placeholder:text-[var(--wl-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
+  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2.5 text-base text-[var(--wl-ink)] placeholder:text-[var(--wl-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
 export const WL_SELECT =
-  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-white px-2 text-base text-[var(--wl-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
+  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2 text-base text-[var(--wl-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
 export const WL_UNAVAILABLE =
-  "flex min-h-[96px] items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-zinc-50 px-4 text-base text-[var(--wl-muted)]";
+  "flex min-h-[96px] items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-4 text-base text-[var(--wl-muted)]";
+
+/** Metric / series tiles that toggle active state. */
+export const WL_TILE_ACTIVE = "bg-[var(--wl-card-bg)]";
+export const WL_TILE_IDLE =
+  "bg-[var(--wl-canvas)] opacity-75 hover:bg-[var(--wl-card-bg)] hover:opacity-100";
+export const WL_SKELETON = "animate-pulse bg-[var(--wl-border)]";
+export const WL_HOVER_ROW = "hover:bg-white/5";
+
+/** Axis tick/label color follows the active theme (light share or dark studio). */
+export const WL_CHART_GRID = "var(--wl-grid)";
+export const WL_CHART_AXIS = "var(--wl-muted)";
+
+/** Shared Recharts full grid (horizontal + vertical) for reporting charts. */
+export const WL_CARTESIAN_GRID_PROPS = {
+  stroke: WL_CHART_GRID,
+  strokeWidth: 1,
+  horizontal: true as const,
+  vertical: true as const,
+};

@@ -41,7 +41,7 @@ describe("task-summary-email-sources multi-client", () => {
     expect(packet.bySite.every((s) => s.completedInPeriod.length === 1)).toBe(true);
   });
 
-  it("keeps unique task counts in the rollup line", () => {
+  it("stores client names once in group with clean task text", () => {
     const selected: TaskSummarySourceTask[] = [
       task({
         id: "manager-1",
@@ -60,9 +60,12 @@ describe("task-summary-email-sources multi-client", () => {
     const draft = buildBaselineTaskSummaryDraft({ packet });
     expect(packet.bySite).toHaveLength(3);
     expect(draft.rollupLine).toBe("");
+    expect(draft.doneThisWeek).toHaveLength(1);
+    expect(draft.doneThisWeek[0]?.group).toBe("Client A, Client B, Client C");
+    expect(draft.doneThisWeek[0]?.text).toBe("Shared SEO pass");
   });
 
-  it("includes formatted due date on in-progress site card items and lookingAtNext", () => {
+  it("includes formatted due date on inProgress items and lookingAtNext", () => {
     const selected: TaskSummarySourceTask[] = [
       task({
         id: "manager-2",
@@ -72,8 +75,8 @@ describe("task-summary-email-sources multi-client", () => {
         dueDate: "2026-12-08",
         siteId: "site-blind-spot",
         siteName: "Blind Spot",
-        siteIds: ["site-blind-spot"],
-        siteNames: ["Blind Spot"],
+        siteIds: ["site-blind-spot", "site-blinds-west"],
+        siteNames: ["Blind Spot", "Blinds West"],
       }),
       task({
         id: "manager-3",
@@ -94,9 +97,15 @@ describe("task-summary-email-sources multi-client", () => {
       rangeEndIso: "2026-12-07",
     });
     const draft = buildBaselineTaskSummaryDraft({ packet });
-    expect(draft.siteCards[0]?.inHand.map((row) => row.text)).toEqual([
-      "Blog audit and optimize (Due Dec 8, 2026)",
-      "FAQ refresh: Update schema and headings (Due Dec 10, 2026)",
+    expect(draft.inProgress.map((row) => ({ group: row.group, text: row.text }))).toEqual([
+      {
+        group: "Blind Spot",
+        text: "FAQ refresh: Update schema and headings (Due Dec 10, 2026)",
+      },
+      {
+        group: "Blind Spot, Blinds West",
+        text: "Blog audit and optimize (Due Dec 8, 2026)",
+      },
     ]);
     expect(draft.lookingAtNext.map((row) => row.text)).toEqual([
       "Blog audit and optimize (Due Dec 8, 2026)",

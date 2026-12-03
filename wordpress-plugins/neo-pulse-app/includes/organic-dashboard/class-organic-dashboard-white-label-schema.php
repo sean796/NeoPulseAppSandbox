@@ -31,7 +31,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 	public const TABS = array( 'ai', 'seo', 'spend', 'all' );
 
 	/** @var list<string> */
-	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'spend' );
+	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp', 'spend' );
 
 	/**
 	 * @return list<string>
@@ -42,7 +42,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			return array( 'promptwatch' );
 		}
 		if ( $tab === 'seo' ) {
-			return array( 'ndusLeads', 'ga4', 'gsc' );
+			return array( 'ndusLeads', 'ga4', 'gsc', 'gbp' );
 		}
 		if ( $tab === 'spend' ) {
 			return array( 'spend' );

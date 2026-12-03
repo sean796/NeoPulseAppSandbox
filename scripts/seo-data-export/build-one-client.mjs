@@ -42,10 +42,18 @@ export async function buildOneClient(hub, site, opts) {
   const paths = clientPaths(site.slug);
   const syncBounds = boundsFromSyncSources(site.sources);
 
+  const range7 = resolvePresetRange("last_7");
   const range30 = resolvePresetRange("last_30");
   const range90 = resolvePresetRange("last_90");
   const range12 = resolvePresetRange("last_12_months");
-  const [snap30Raw, snap90Raw, snap12Raw] = await Promise.all([
+  const [snap7Raw, snap30Raw, snap90Raw, snap12Raw] = await Promise.all([
+    hub.getClient({
+      siteId: site.siteId,
+      preset: "custom",
+      startDate: range7.startDate,
+      endDate: range7.endDate,
+      tab: "all",
+    }),
     hub.getClient({
       siteId: site.siteId,
       preset: "custom",
@@ -69,6 +77,11 @@ export async function buildOneClient(hub, site, opts) {
     }),
   ]);
 
+  const snap7 = preferWiderSnapshot(
+    loadExistingJson(opts.existingRoot, paths.snapshots.last_7),
+    snap7Raw,
+    7,
+  );
   const snap30 = preferWiderSnapshot(
     loadExistingJson(opts.existingRoot, paths.snapshots.last_30),
     snap30Raw,
@@ -171,6 +184,7 @@ export async function buildOneClient(hub, site, opts) {
   /** @type {Map<string, string>} */
   const files = new Map();
   files.set(paths.profile, stableStringify(profile));
+  files.set(paths.snapshots.last_7, stableStringify(stripFetchedAt(snap7)));
   files.set(paths.snapshots.last_30, stableStringify(stripFetchedAt(snap30)));
   files.set(paths.snapshots.last_90, stableStringify(stripFetchedAt(snap90)));
   files.set(paths.snapshots.last_12_months, stableStringify(stripFetchedAt(snap12)));

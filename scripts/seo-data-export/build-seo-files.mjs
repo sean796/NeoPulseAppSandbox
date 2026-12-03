@@ -20,7 +20,7 @@ import {
 
 const CONCURRENCY = 2;
 const SCHEMA_VERSION = "1.0.0";
-const PRESETS = ["last_30", "last_90", "last_12_months"];
+const PRESETS = ["last_7", "last_30", "last_90", "last_12_months"];
 
 /**
  * @param {{

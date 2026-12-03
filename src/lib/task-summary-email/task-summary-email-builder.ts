@@ -3,12 +3,11 @@
  */
 
 import {
-  toneMeta,
+  groupTaskSummaryListItems,
   type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
   type TaskSummaryListItem,
   type TaskSummarySectionId,
-  type TaskSummarySiteCard,
 } from "@/lib/task-summary-email/task-summary-email-types";
 
 export const TASK_SUMMARY_SHELL_BG = "#0a0a0a";
@@ -38,7 +37,7 @@ function enabledItems(items: TaskSummaryListItem[]): TaskSummaryListItem[] {
 function formatLeadInHtml(raw: string): string {
   const text = raw.trim();
   const colonIdx = text.indexOf(": ");
-  if (colonIdx > 0 && colonIdx <= 100 && colonIdx < text.length - 2) {
+  if (colonIdx > 0 && colonIdx <= 160 && colonIdx < text.length - 2) {
     const lead = text.slice(0, colonIdx + 1);
     const rest = text.slice(colonIdx + 1);
     return `<strong style="color:${TASK_SUMMARY_TEXT};font-weight:700;">${escapeHtml(lead)}</strong>${escapeHtml(rest)}`;
@@ -88,6 +87,36 @@ function bulletListText(items: TaskSummaryListItem[], indent = "  "): string {
     .join("\n");
 }
 
+function groupedBulletListHtml(items: TaskSummaryListItem[]): string {
+  const buckets = groupTaskSummaryListItems(items);
+  if (buckets.length === 0) return "";
+  return buckets
+    .map((bucket, bucketIndex) => {
+      const heading = bucket.group
+        ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:${bucketIndex > 0 ? "14px" : "0"} 0 6px 0;line-height:1.4;">${escapeHtml(bucket.group)}</div>`
+        : bucketIndex > 0
+          ? `<div style="height:10px;line-height:10px;font-size:0;">&nbsp;</div>`
+          : "";
+      return `${heading}${dividerListHtml(bucket.items)}`;
+    })
+    .join("");
+}
+
+function groupedBulletListText(items: TaskSummaryListItem[], indent = "  "): string {
+  const buckets = groupTaskSummaryListItems(items);
+  if (buckets.length === 0) return "";
+  return buckets
+    .map((bucket) => {
+      const lines: string[] = [];
+      if (bucket.group) lines.push(`${indent}${bucket.group}`);
+      for (const item of bucket.items) {
+        lines.push(`${indent}- ${item.text.trim()}`);
+      }
+      return lines.join("\n");
+    })
+    .join("\n");
+}
+
 function cardShell(inner: string, borderColor?: string): string {
   const border = borderColor
     ? `border-left:4px solid ${borderColor};`
@@ -128,30 +157,23 @@ ${googleNewsBlock}`,
 function renderListSection(
   label: string,
   items: TaskSummaryListItem[],
-  opts?: { borderColor?: string; headingColor?: string; numbered?: boolean; boldLeadIn?: boolean },
+  opts?: {
+    borderColor?: string;
+    headingColor?: string;
+    numbered?: boolean;
+    boldLeadIn?: boolean;
+    grouped?: boolean;
+  },
 ): string {
   const list = opts?.numbered
     ? numberedListHtml(items)
-    : bulletListHtml(items, opts?.boldLeadIn ?? false);
+    : opts?.grouped
+      ? groupedBulletListHtml(items)
+      : bulletListHtml(items, opts?.boldLeadIn ?? false);
   if (!list) return "";
   return cardShell(
     `${sectionHeading(label, opts?.headingColor)}${list}`,
     opts?.borderColor,
-  );
-}
-
-function renderSiteCard(card: TaskSummarySiteCard): string {
-  if (!card.enabled) return "";
-  const inHand = dividerListHtml(card.inHand, { boldLeadIn: true });
-  const done = dividerListHtml(card.doneThisWeek, { boldLeadIn: true });
-  const blocks: string[] = [];
-  if (inHand) blocks.push(`${sectionHeading("In progress")}${inHand}`);
-  if (done) blocks.push(`${sectionHeading("Done this week")}${done}`);
-  if (blocks.length === 0) return "";
-
-  return cardShell(
-    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 12px 0;line-height:1.25;">${escapeHtml(card.siteName)}</div>
-${blocks.join(`<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>`)}`,
   );
 }
 
@@ -215,7 +237,8 @@ function orderedEnabledSections(draft: TaskSummaryEmailDraft): TaskSummarySectio
           "executive",
           "lookingAtNext",
           "waitingOnYou",
-          "siteCards",
+          "doneThisWeek",
+          "inProgress",
           "changelog",
           "seoUpdates",
           "footer",
@@ -245,10 +268,22 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
         }),
       );
     }
-    if (section === "siteCards") {
-      for (const card of draft.siteCards) {
-        parts.push(renderSiteCard(card));
-      }
+    if (section === "doneThisWeek") {
+      parts.push(
+        renderListSection("Done this week", draft.doneThisWeek, {
+          borderColor: TASK_SUMMARY_ACCENT,
+          headingColor: TASK_SUMMARY_ACCENT,
+          grouped: true,
+        }),
+      );
+    }
+    if (section === "inProgress") {
+      parts.push(
+        renderListSection("In progress", draft.inProgress, {
+          borderColor: "#52525b",
+          grouped: true,
+        }),
+      );
     }
     if (section === "changelog") parts.push(renderChangelog(draft));
     if (section === "seoUpdates") {
@@ -353,21 +388,19 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
         lines.push("");
       }
     }
-    if (section === "siteCards") {
-      for (const card of draft.siteCards) {
-        if (!card.enabled) continue;
-        const tone = toneMeta(card.tone);
-        lines.push(`${card.siteName} · ${card.statusLabel.trim() || tone.label}`);
-        const inHand = bulletListText(card.inHand, "    ");
-        if (inHand) {
-          lines.push("  In progress:");
-          lines.push(inHand);
-        }
-        const done = bulletListText(card.doneThisWeek, "    ");
-        if (done) {
-          lines.push("  Done this week:");
-          lines.push(done);
-        }
+    if (section === "doneThisWeek") {
+      const body = groupedBulletListText(draft.doneThisWeek);
+      if (body) {
+        lines.push("DONE THIS WEEK");
+        lines.push(body);
+        lines.push("");
+      }
+    }
+    if (section === "inProgress") {
+      const body = groupedBulletListText(draft.inProgress);
+      if (body) {
+        lines.push("IN PROGRESS");
+        lines.push(body);
         lines.push("");
       }
     }

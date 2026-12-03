@@ -1,11 +1,17 @@
 import type { WhiteLabelSpendPayload } from "@/lib/white-label-report/white-label-report-types";
 import {
-  WL_BORDER,
-  WL_INK,
+  WL_CHART_AMBER,
+  WL_CHART_SKY,
+  WL_CHART_VIOLET,
+  WL_GREEN,
+  WL_KPI_CARD,
+  WL_KPI_LABEL,
+  WL_KPI_VALUE,
   WL_PANEL,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import { WhiteLabelSectionHeading } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import { cn } from "@/lib/utils";
 
 function formatUsd(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -17,11 +23,16 @@ function formatUsd(value: number | null | undefined): string {
   }).format(value);
 }
 
-const METRICS: Array<{ key: keyof WhiteLabelSpendPayload; label: string; hint: string }> = [
-  { key: "usageDailyUsd", label: "Today", hint: "UTC day" },
-  { key: "usageWeeklyUsd", label: "This week", hint: "UTC Mon–Sun" },
-  { key: "usageMonthlyUsd", label: "This month", hint: "UTC calendar month" },
-  { key: "usageLifetimeUsd", label: "Lifetime", hint: "All time on this key" },
+const METRICS: Array<{
+  key: keyof WhiteLabelSpendPayload;
+  label: string;
+  hint: string;
+  accent: string;
+}> = [
+  { key: "usageDailyUsd", label: "Today", hint: "UTC day", accent: WL_GREEN },
+  { key: "usageWeeklyUsd", label: "This week", hint: "UTC Mon-Sun", accent: WL_CHART_SKY },
+  { key: "usageMonthlyUsd", label: "This month", hint: "UTC calendar month", accent: WL_CHART_AMBER },
+  { key: "usageLifetimeUsd", label: "Lifetime", hint: "All time on this key", accent: WL_CHART_VIOLET },
 ];
 
 export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPayload | null }) {
@@ -35,15 +46,16 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
           ? `Key ${spend.keyHint}`
           : "Configured OpenRouter key");
 
+  const showUnavailable = Boolean(spend?.error || (spend && !spend.configured));
+
   return (
     <section className="space-y-4" aria-label="OpenRouter spend">
-      <WhiteLabelSectionHeading title="OpenRouter spend" />
-      <p className="h-5 truncate text-base tabular-nums text-[var(--wl-muted)]" title={statusLine}>
-        {statusLine}
-      </p>
-      <p className="text-base text-[var(--wl-muted)]">
-        Credit usage for this client key. Windows are OpenRouter UTC counters, not the report date picker.
-      </p>
+      <div className="space-y-1">
+        <WhiteLabelSectionHeading title="OpenRouter spend" />
+        <p className="h-6 truncate text-base tabular-nums text-[var(--wl-muted)]" title={statusLine}>
+          {statusLine}
+        </p>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {METRICS.map((metric) => {
@@ -52,36 +64,38 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
           return (
             <div
               key={metric.key}
-              className="min-h-[92px] p-4"
-              style={{ backgroundColor: WL_PANEL, border: `1px solid ${WL_BORDER}` }}
+              className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between p-3.5 text-left")}
+              style={{ borderTopColor: metric.accent }}
             >
-              <div className="text-base text-[var(--wl-muted)]">{metric.label}</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: WL_INK }}>
+              <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: metric.accent }}
+                  aria-hidden
+                />
+                <span>{metric.label}</span>
+              </span>
+              <div className={WL_KPI_VALUE}>
                 {spend?.configured && !spend.error ? formatUsd(value) : "—"}
               </div>
-              <div className="mt-1 text-base text-[var(--wl-muted)]">{metric.hint}</div>
+              <div className="text-base text-[var(--wl-muted)]">{metric.hint}</div>
             </div>
           );
         })}
       </div>
 
-      <div
-        className="min-h-[56px] p-4 text-base"
-        style={{ backgroundColor: WL_PANEL, border: `1px solid ${WL_BORDER}` }}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-[var(--wl-muted)]">Key limit</span>
-          <span className="tabular-nums font-semibold" style={{ color: WL_INK }}>
-            {spend?.configured && !spend.error
-              ? `${formatUsd(spend.limitRemainingUsd)} remaining of ${formatUsd(spend.limitUsd)}${
-                  spend.limitReset ? ` (${spend.limitReset})` : ""
-                }`
-              : "—"}
-          </span>
-        </div>
+      <div className={cn(WL_PANEL, "flex min-h-[56px] flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-base")}>
+        <span className={WL_KPI_LABEL}>Key limit</span>
+        <span className="font-bold tabular-nums text-[var(--wl-ink)]">
+          {spend?.configured && !spend.error
+            ? `${formatUsd(spend.limitRemainingUsd)} remaining of ${formatUsd(spend.limitUsd)}${
+                spend.limitReset ? ` (${spend.limitReset})` : ""
+              }`
+            : "—"}
+        </span>
       </div>
 
-      <div className={`min-h-[48px] ${spend?.error || (spend && !spend.configured) ? WL_UNAVAILABLE : "invisible"}`} role="status">
+      <div className={showUnavailable ? WL_UNAVAILABLE : "invisible min-h-[48px]"} role="status">
         {spend?.error || (spend && !spend.configured ? "No per-site OpenRouter key configured." : "\u00a0")}
       </div>
     </section>

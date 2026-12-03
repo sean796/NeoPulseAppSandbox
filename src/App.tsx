@@ -17,8 +17,7 @@ import { MANAGER_TAB_ROUTES } from "@/lib/manager-tab-routes";
 const SUBPATH_TABS = new Set(["dashboard", "generator", "pulse-host", "api"]);
 
 import HuddlePopupPage from "./pages/HuddlePopupPage";
-import OrganicDashboardPage from "./pages/OrganicDashboardPage";
-import OrganicClientReportPreviewPage from "./pages/OrganicClientReportPreviewPage";
+import OrganicReportingSiteRedirect from "./pages/OrganicReportingSiteRedirect";
 import WhiteLabelReportPage from "./pages/WhiteLabelReportPage";
 import HostingManagerPage from "./pages/manager/HostingManagerPage";
 import CareerApplyPage from "./pages/CareerApplyPage";
@@ -150,19 +149,13 @@ const App = () => {
                       />
                       <Route
                         path="/sites/:siteId/organic/client-report"
-                        element={
-                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto bg-[#f4f4f5]">
-                            <OrganicClientReportPreviewPage />
-                          </div>
-                        }
+                        element={<Navigate to="/organic-reporting" replace />}
                       />
                       <Route
                         path="/sites/:siteId/organic"
                         element={
                           <ProtectedRoute>
-                            <div className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden">
-                              <OrganicDashboardPage />
-                            </div>
+                            <OrganicReportingSiteRedirect />
                           </ProtectedRoute>
                         }
                       />
