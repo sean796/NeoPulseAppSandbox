@@ -298,6 +298,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( $want_grid ) {
 				$repo_sections[] = 'localGrid';
 			}
+			if ( $want_spend ) {
+				$repo_sections[] = 'spend';
+			}
 			self::prefetch_repo_files( array( $site ), $dates, $repo_sections );
 		}
 		foreach ( $want as $key ) {
@@ -307,16 +310,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		if ( $want_spend ) {
-			$spend = class_exists( 'Neo_Pulse_App_Openrouter_Site_Spend' )
-				? Neo_Pulse_App_Openrouter_Site_Spend::for_site( $site )
-				: array(
-					'configured' => false,
-					'keyHint'    => '',
-					'error'      => 'OpenRouter spend helper is not loaded.',
-					'fetchedAt'  => gmdate( 'c' ),
-				);
+			$spend            = Neo_Pulse_App_White_Label_Store::spend_payload( $site_id, $dates['startDate'], $dates['endDate'] );
 			$body['spend']    = $spend;
-			$sources['spend'] = empty( $spend['error'] ) ? 'live' : 'error';
+			$sources['spend'] = empty( $spend['error'] ) ? 'ok' : 'error';
 		}
 
 		if ( $want_ppc ) {
@@ -392,6 +388,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			}
 			if ( isset( $want['localGrid'] ) ) {
 				$paths[] = (string) ( $p['localGridIndex'] ?? '' );
+			}
+			if ( isset( $want['spend'] ) ) {
+				$paths[] = Neo_Pulse_App_Openrouter_Spend_Archive::path_for_slug( (string) ( $client['slug'] ?? '' ) );
 			}
 		}
 		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( $paths );

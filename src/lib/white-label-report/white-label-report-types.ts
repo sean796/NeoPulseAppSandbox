@@ -25,6 +25,10 @@ export type WhiteLabelSpendPayload = {
   limitUsd: number | null;
   limitRemainingUsd: number | null;
   limitReset: string | null;
+  /** Spend on the client key inside the requested date range (from repo daily snapshots). */
+  periodUsd?: number | null;
+  /** First date the period figure covers (later than startDate when snapshots begin mid-range). */
+  periodCoverageStart?: string | null;
   fetchedAt: string;
   error?: string;
 };

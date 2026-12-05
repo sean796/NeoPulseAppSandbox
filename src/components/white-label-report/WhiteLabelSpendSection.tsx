@@ -29,6 +29,7 @@ const METRICS: Array<{
   hint: string;
   accent: string;
 }> = [
+  { key: "periodUsd", label: "Selected period", hint: "Date range above", accent: WL_GREEN },
   { key: "usageDailyUsd", label: "Today", hint: "UTC day", accent: WL_GREEN },
   { key: "usageWeeklyUsd", label: "This week", hint: "UTC Mon-Sun", accent: WL_CHART_SKY },
   { key: "usageMonthlyUsd", label: "This month", hint: "UTC calendar month", accent: WL_CHART_AMBER },
@@ -43,7 +44,7 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
       : !spend.configured
         ? "No per-site OpenRouter key configured."
         : spend.keyHint
-          ? `Key ${spend.keyHint}`
+          ? `Client key ${spend.keyHint}`
           : "Configured OpenRouter key");
 
   const showUnavailable = Boolean(spend?.error || (spend && !spend.configured));
@@ -57,7 +58,7 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {METRICS.map((metric) => {
           const raw = spend ? spend[metric.key] : null;
           const value = typeof raw === "number" ? raw : null;
@@ -78,7 +79,11 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
               <div className={WL_KPI_VALUE}>
                 {spend?.configured && !spend.error ? formatUsd(value) : "—"}
               </div>
-              <div className="text-base text-[var(--wl-muted)]">{metric.hint}</div>
+              <div className="truncate text-base tabular-nums text-[var(--wl-muted)]">
+                {metric.key === "periodUsd" && spend?.periodCoverageStart
+                  ? `Since ${spend.periodCoverageStart}`
+                  : metric.hint}
+              </div>
             </div>
           );
         })}

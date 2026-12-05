@@ -366,6 +366,81 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 	}
 
 	/**
+	 * Spend tab: dedicated client OpenRouter key snapshots in clients/{slug}/openrouter/spend.jsonl.
+	 * Period spend = lifetime at the last snapshot on/before end minus lifetime before start
+	 * (or the first in-range snapshot's lifetime minus its own UTC-day spend).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function spend_payload( string $site_id, string $start, string $end ): array {
+		$out = array(
+			'configured'        => false,
+			'keyHint'           => '',
+			'usageDailyUsd'     => null,
+			'usageWeeklyUsd'    => null,
+			'usageMonthlyUsd'   => null,
+			'usageLifetimeUsd'  => null,
+			'limitUsd'          => null,
+			'limitRemainingUsd' => null,
+			'limitReset'        => null,
+			'periodUsd'         => null,
+			'periodCoverageStart' => null,
+			'fetchedAt'         => '',
+		);
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			if ( ! is_array( $client ) ) {
+				return $out + array( 'error' => 'Site not found in neo-pulse-seo-data catalog.' );
+			}
+			$rows = Neo_Pulse_App_Github_Seo_Data::get_jsonl( Neo_Pulse_App_Openrouter_Spend_Archive::path_for_slug( (string) $client['slug'] ) );
+			usort( $rows, static fn( $a, $b ) => strcmp( (string) $a['date'], (string) $b['date'] ) );
+			if ( count( $rows ) === 0 ) {
+				return $out + array( 'error' => 'No OpenRouter spend snapshots in neo-pulse-seo-data for this client yet.' );
+			}
+			$latest   = $rows[ count( $rows ) - 1 ];
+			$before   = null;
+			$first_in = null;
+			$end_row  = null;
+			foreach ( $rows as $row ) {
+				$d = (string) $row['date'];
+				if ( $d < $start ) {
+					$before = $row;
+				} elseif ( $d <= $end ) {
+					$first_in = $first_in ?? $row;
+					$end_row  = $row;
+				}
+			}
+			$period   = null;
+			$coverage = null;
+			if ( $end_row !== null ) {
+				$base     = $before !== null
+					? (float) $before['usageLifetimeUsd']
+					: (float) $first_in['usageLifetimeUsd'] - (float) $first_in['usageDailyUsd'];
+				$period   = round( (float) $end_row['usageLifetimeUsd'] - $base, 4 );
+				$coverage = $before !== null ? $start : (string) $first_in['date'];
+			}
+			return array_merge(
+				$out,
+				array(
+					'configured'          => true,
+					'keyHint'             => (string) ( $latest['keyHint'] ?? '' ),
+					'usageDailyUsd'       => $latest['usageDailyUsd'] ?? null,
+					'usageWeeklyUsd'      => $latest['usageWeeklyUsd'] ?? null,
+					'usageMonthlyUsd'     => $latest['usageMonthlyUsd'] ?? null,
+					'usageLifetimeUsd'    => $latest['usageLifetimeUsd'] ?? null,
+					'limitUsd'            => $latest['limitUsd'] ?? null,
+					'limitRemainingUsd'   => $latest['limitRemainingUsd'] ?? null,
+					'periodUsd'           => $period,
+					'periodCoverageStart' => $coverage,
+					'fetchedAt'           => (string) ( $latest['fetchedAt'] ?? '' ),
+				)
+			);
+		} catch ( Throwable $e ) {
+			return $out + array( 'error' => $e->getMessage() );
+		}
+	}
+
+	/**
 	 * Local Grid tab: newest scan saved in clients/{slug}/local-grid (index is newest-first).
 	 *
 	 * @return array{status:string,payload:array<string,mixed>}

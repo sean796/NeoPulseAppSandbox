@@ -32,10 +32,14 @@ describe("white-label spend tab", () => {
     expect(spend).not.toMatch(/'apiKey'\s*=>/);
   });
 
-  it("attaches spend only when the spend section is requested", () => {
+  it("attaches spend only when the spend section is requested, read from the repo archive", () => {
     const wl = read("organic-dashboard/class-organic-dashboard-white-label.php");
-    expect(wl).toContain("Neo_Pulse_App_Openrouter_Site_Spend::for_site");
+    expect(wl).toContain("Neo_Pulse_App_White_Label_Store::spend_payload");
+    expect(wl).not.toContain("Neo_Pulse_App_Openrouter_Site_Spend::for_site");
     expect(wl).toContain("$want_spend");
+    const archive = read("openrouter/class-openrouter-spend-archive.php");
+    expect(archive).toContain("/openrouter/spend.jsonl");
+    expect(archive).toContain("Neo_Pulse_App_Openrouter_Site_Spend::for_site");
     expect(wl).toContain("resolve_tab");
   });
 
