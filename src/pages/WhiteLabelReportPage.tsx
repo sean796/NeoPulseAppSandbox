@@ -525,22 +525,22 @@ export default function WhiteLabelReportPage({
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                {!isAccounts && clientReport?.site.clientLogoUrl ? (
-                  <img
-                    src={clientReport.site.clientLogoUrl}
-                    alt=""
-                    width={32}
-                    height={32}
-                    className="h-8 w-8 shrink-0 object-contain"
-                  />
-                ) : null}
-                <h1 className="truncate text-3xl font-bold tracking-tight text-[var(--wl-ink)]">
-                  {pageTitle}
-                </h1>
-              </div>
+            <div className="flex min-w-0 items-center gap-3">
+              {!isAccounts && clientReport?.site.clientLogoUrl ? (
+                <img
+                  src={clientReport.site.clientLogoUrl}
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 shrink-0 object-contain"
+                />
+              ) : null}
+              <h1 className="truncate text-3xl font-bold tracking-tight text-[var(--wl-ink)]">
+                {pageTitle}
+              </h1>
+            </div>
 
+            <div className="flex h-8 items-center gap-3 text-base tabular-nums text-[var(--wl-muted)]">
               <div className="shrink-0 bg-zinc-900 text-white">
                 <Ga4ReportingDateRangePopover
                   busy={loading}
@@ -549,12 +549,8 @@ export default function WhiteLabelReportPage({
                   todayYmdMax={maxEndDate}
                 />
               </div>
+              <span className="truncate">{fetchedDate ? `Data as of ${fetchedDate}.` : ""}</span>
             </div>
-
-            <p className="text-base tabular-nums text-[var(--wl-muted)]">
-              {appliedStart} to {appliedEnd}
-              {fetchedDate ? ` · Data as of ${fetchedDate}.` : ""}
-            </p>
           </div>
         ) : null}
 
