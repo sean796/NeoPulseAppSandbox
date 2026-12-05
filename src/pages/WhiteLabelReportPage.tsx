@@ -203,28 +203,18 @@ export default function WhiteLabelReportPage({
     [searchParams, setSearchParams],
   );
 
-  /** Share client report → Pulse Reporting Studio for that site (not the WL accounts grid). */
-  const studioBackHref = useMemo(() => {
-    if (embedded || isAccounts) return null;
-    const id = (clientReport?.site?.id || siteId || "").trim();
-    if (!id) return "/organic-reporting";
-    const params = new URLSearchParams();
-    if (activeTab !== "ai") {
-      params.set("tab", activeTab);
+  /** Share client report → agency hub grid, carrying the current date range. */
+  const hubBackHref = useMemo(() => {
+    if (embedded || isAccounts || !clientReport?.agencyUrl) return null;
+    try {
+      const u = new URL(clientReport.agencyUrl, window.location.origin);
+      if (appliedStart) u.searchParams.set("startDate", appliedStart);
+      if (appliedEnd) u.searchParams.set("endDate", appliedEnd);
+      return `${u.pathname}?${u.searchParams.toString()}`;
+    } catch {
+      return null;
     }
-    if (appliedStart) params.set("startDate", appliedStart);
-    if (appliedEnd) params.set("endDate", appliedEnd);
-    const q = params.toString();
-    return `/sites/${encodeURIComponent(id)}/organic${q ? `?${q}` : ""}`;
-  }, [
-    activeTab,
-    appliedEnd,
-    appliedStart,
-    clientReport?.site?.id,
-    embedded,
-    isAccounts,
-    siteId,
-  ]);
+  }, [appliedEnd, appliedStart, clientReport?.agencyUrl, embedded, isAccounts]);
 
   const applyDateHarness = useCallback(
     (nextHarness: Ga4ReportingDateHarness) => {
@@ -517,15 +507,21 @@ export default function WhiteLabelReportPage({
         >
         {!embedded ? (
           <div className="space-y-2.5">
-            {!isAccounts && studioBackHref ? (
-              <div>
-                <Link
-                  to={studioBackHref}
-                  className="text-base underline underline-offset-4 hover:opacity-80"
-                  style={{ color: "var(--wl-accent-secondary)" }}
-                >
-                  ← Reporting
-                </Link>
+            {!isAccounts ? (
+              <div className="h-6">
+                {hubBackHref ? (
+                  <Link
+                    to={hubBackHref}
+                    className="text-base underline underline-offset-4 hover:opacity-80"
+                    style={{ color: "var(--wl-accent-secondary)" }}
+                  >
+                    ← Reporting
+                  </Link>
+                ) : (
+                  <span className="text-base" style={{ color: "var(--wl-accent-secondary)" }}>
+                    ← Reporting
+                  </span>
+                )}
               </div>
             ) : null}
 
@@ -545,12 +541,14 @@ export default function WhiteLabelReportPage({
                 </h1>
               </div>
 
-              <Ga4ReportingDateRangePopover
-                busy={loading}
-                value={dateHarness}
-                onApply={applyDateHarness}
-                todayYmdMax={maxEndDate}
-              />
+              <div className="shrink-0 bg-zinc-900 text-white">
+                <Ga4ReportingDateRangePopover
+                  busy={loading}
+                  value={dateHarness}
+                  onApply={applyDateHarness}
+                  todayYmdMax={maxEndDate}
+                />
+              </div>
             </div>
 
             <p className="text-base tabular-nums text-[var(--wl-muted)]">
