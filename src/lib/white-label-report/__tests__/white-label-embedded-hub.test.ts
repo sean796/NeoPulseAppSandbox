@@ -27,7 +27,8 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(hub).toContain("setActiveWordPressSiteId");
     expect(hub).not.toContain("issueWhiteLabelBulkShareSheet");
     expect(hub).not.toContain("Bulk share sheet");
-    expect(hub).toContain("Share link");
+    expect(hub).toContain("Share hub");
+    expect(hub).not.toContain("headerEnd={headerEnd}");
     expect(hub).toContain("result.accountsUrl");
     expect(hub).not.toContain("PROPERTIES_DOCK_CLASS");
     expect(hub).not.toContain("bg-white");

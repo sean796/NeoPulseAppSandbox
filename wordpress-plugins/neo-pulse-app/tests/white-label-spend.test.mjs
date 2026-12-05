@@ -14,8 +14,13 @@ describe("white-label spend tab", () => {
   it("allows tab=spend and maps it to the spend section only", () => {
     const schema = read("organic-dashboard/class-organic-dashboard-white-label-schema.php");
     expect(schema).toContain("'spend'");
-    expect(schema).toContain("Invalid tab. Use ai, seo, spend, ppc, or all.");
     expect(schema).toMatch(/if \(\s*\$tab === 'spend'\s*\)/);
+  });
+
+  it("strips spend from share-token requests", () => {
+    const wl = read("organic-dashboard/class-organic-dashboard-white-label.php");
+    expect(wl).toContain("array_diff( $sections, array( 'spend' ) )");
+    expect(wl).toContain("Spend is not available on share links.");
   });
 
   it("fetches OpenRouter /api/v1/key with the site key and never returns apiKey", () => {

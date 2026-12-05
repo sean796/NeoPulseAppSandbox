@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Link2, Search, X } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
 import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
@@ -30,6 +30,7 @@ export function WhiteLabelEmbeddedHub() {
   const [siteSearchQuery, setSiteSearchQuery] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const activeSite = useMemo(
     () => sites.find((s) => s.id === activeWordPressSiteId) ?? null,
     [activeWordPressSiteId, sites],
@@ -55,6 +56,7 @@ export function WhiteLabelEmbeddedHub() {
     if (!siteId || shareBusy) return;
     setShareBusy(true);
     setShareFailed(false);
+    setShareCopied(false);
     try {
       const result = await issueWhiteLabelShareLink({ siteId });
       if (!isWhiteLabelOk(result) || !result.accountsUrl) {
@@ -62,6 +64,8 @@ export function WhiteLabelEmbeddedHub() {
         return;
       }
       await navigator.clipboard.writeText(result.accountsUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
     } catch {
       setShareFailed(true);
     } finally {
@@ -99,19 +103,6 @@ export function WhiteLabelEmbeddedHub() {
       };
     });
   }, [activeWordPressSiteId, filteredSites, setActiveWordPressSiteId]);
-
-  const headerEnd = (
-    <div className="flex shrink-0 items-center gap-2">
-      <Button
-        variant={shareFailed ? "danger" : "run"}
-        disabled={sites.length === 0 || shareBusy}
-        aria-busy={shareBusy}
-        onClick={() => void handleShare()}
-      >
-        Share link
-      </Button>
-    </div>
-  );
 
   const dock = (
     <StudioLeftDock
@@ -168,6 +159,16 @@ export function WhiteLabelEmbeddedHub() {
               <span>{filteredSites.length} items</span>
             </span>
           </div>
+          <Button
+            variant={shareFailed ? "danger" : "run"}
+            icon={shareFailed ? X : shareCopied ? Check : Link2}
+            disabled={sites.length === 0 || shareBusy}
+            aria-busy={shareBusy}
+            title="Copy one link to the all-clients grid; each client opens its own report (no Spend)"
+            onClick={() => void handleShare()}
+          >
+            Share hub
+          </Button>
         </>
       }
     />
@@ -181,7 +182,6 @@ export function WhiteLabelEmbeddedHub() {
           embedded
           embeddedSiteId={activeSite?.id ?? null}
           embeddedClientSlug={clientSlug}
-          headerEnd={headerEnd}
           localGridContent={
             <OrganicReportingLocalGridSection siteId={activeSite?.id ?? null} />
           }

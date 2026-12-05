@@ -127,9 +127,9 @@ export default function WhiteLabelReportPage({
   const needsSite = embedded && !clientSlug && !siteId;
 
   const urlTab = (searchParams.get("tab") || "").trim().toLowerCase();
-  // Share links expose AI, SEO, Local Grid, and PPC. Ranked and Spend stay Pulse-studio only.
-  const activeTab: WhiteLabelReportTab = embedded
-    ? urlTab === "seo"
+  // Share links expose every tab except Spend, which stays Pulse-studio only.
+  const activeTab: WhiteLabelReportTab =
+    urlTab === "seo"
       ? "seo"
       : urlTab === "local-grid"
         ? "local-grid"
@@ -137,16 +137,9 @@ export default function WhiteLabelReportPage({
           ? "ranked"
           : urlTab === "ppc"
             ? "ppc"
-            : urlTab === "spend"
+            : urlTab === "spend" && embedded
               ? "spend"
-              : "ai"
-    : urlTab === "seo"
-      ? "seo"
-      : urlTab === "local-grid"
-        ? "local-grid"
-        : urlTab === "ppc"
-          ? "ppc"
-          : "ai";
+              : "ai";
   const isLocalGridTab = embedded && activeTab === "local-grid";
   /** Each tab fetches only its own sections, so live PPC / Spend calls never block AI or SEO. */
   const apiTab = activeTab;
@@ -258,7 +251,7 @@ export default function WhiteLabelReportPage({
   useEffect(() => {
     if (embedded) return;
     const raw = (searchParams.get("tab") || "").trim().toLowerCase();
-    if (raw !== "spend" && raw !== "ranked") return;
+    if (raw !== "spend") return;
     const next = new URLSearchParams(searchParams);
     next.set("tab", "seo");
     setSearchParams(next, { replace: true });

@@ -131,6 +131,12 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		$sections = $tab_raw !== ''
 			? $tab_res['sections']
 			: array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp' );
+		if ( ! $session_ok ) {
+			$sections = array_values( array_diff( $sections, array( 'spend' ) ) );
+			if ( $tab_res['tab'] === 'spend' ) {
+				return self::unauthorized( 'Spend is not available on share links.' );
+			}
+		}
 		$body     = self::resolve_client_payload( $site, $dates, $sections, ! $session_ok, $tab_res['tab'] );
 
 		return array(
