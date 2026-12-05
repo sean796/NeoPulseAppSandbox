@@ -37,11 +37,11 @@ describe("bulk row research one brief pass", () => {
     expect(contentMedia).toMatch(/applyProductFactCheckResearchAndHtmlAudit/);
     expect(contentMedia).toMatch(/runMetaAndFaqTask/);
     const prep = readFileSync(join(dir, "../../content-generation/harness-upload-prep.ts"), "utf8");
-    expect(prep).toMatch(/collectMaterialClaimsFromArticleHtml/);
     expect(prep).toMatch(/runProductFactChecker/);
     expect(prep).toMatch(/promoteFactSourceMarkdownLinks/);
     expect(prep).toMatch(/insertResearchAndFactCheckingDisclosure/);
     expect(prep).toMatch(/runHarnessHtmlQualityControl/);
+    expect(prep).toMatch(/applyLinkTargetsPlanToHtml/);
     const draft = readFileSync(blueprintDraftPath, "utf8");
     expect(draft).toMatch(/Blueprint\.\.\./);
     expect(draft).not.toMatch(/Blueprint \+ SEO draft/);
@@ -94,9 +94,12 @@ describe("bulk row research one brief pass", () => {
   it("keeps Studio parallel harness Promise.all by default", () => {
     const harness = readFileSync(harnessPath, "utf8");
     expect(harness).toMatch(
-      /const \[answerIsolated, overviewIsolated, \.\.\.bodyIsolated\] = await Promise\.all/,
+      /const \[overviewIsolated, \.\.\.bodyIsolated\] = await Promise\.all/,
     );
     expect(harness).toMatch(/sequentialHarnessSections/);
+    expect(harness).toMatch(/finalizeStitchedHarnessHtml/);
+    expect(harness).toMatch(/runDeterministicHarnessHtmlCleanup/);
+    expect(harness).not.toMatch(/await runHarnessHtmlQualityControl\(/);
   });
 
   it("uses the same OpenRouter key path for featured image as chat", () => {

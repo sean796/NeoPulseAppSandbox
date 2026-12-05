@@ -204,6 +204,10 @@ export async function buildOneClient(hub, site, opts) {
   for (const [scanId, doc] of scanDocs) {
     files.set(`${paths.localGridScansDir}/${scanId}.json`, stableStringify(doc));
   }
+  const archiveManifest = opts.existingRoot
+    ? loadExistingJson(opts.existingRoot, paths.archive.manifest)
+    : null;
+
   files.set(
     paths.summary,
     buildClientSummaryMd({
@@ -213,6 +217,7 @@ export async function buildOneClient(hub, site, opts) {
       snap12,
       localGridIndex,
       calendarBounds,
+      archiveManifest,
     }),
   );
 
@@ -226,6 +231,14 @@ export async function buildOneClient(hub, site, opts) {
       calendarBounds,
       syncStatus: site.sources,
       paths,
+      siteArchive: archiveManifest
+        ? {
+            manifestPath: paths.archive.manifest,
+            lastPulledAt: archiveManifest.lastPulledAt || null,
+            lastPullStatus: archiveManifest.lastPullStatus || null,
+            totalItems: archiveManifest.totalItems ?? null,
+          }
+        : null,
     },
   };
 }

@@ -293,18 +293,12 @@ class Neo_Pulse_App_Platform_Data_Orchestrator {
 
 	/** @param array<string,mixed> $body */
 	private static function ga_available( array $body ): bool {
-		$tools = Neo_Pulse_App_Platform_Data_Tools::available_tools( $body );
-		foreach ( $tools as $tool ) {
-			if ( ( $tool['id'] ?? '' ) === 'ga_organic_summary' ) {
-				return true;
-			}
-		}
-		return false;
+		unset( $body );
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::is_configured();
 	}
 
 	private static function gsc_available(): bool {
-		$creds = Neo_Pulse_App_Gsc_Service_Account::get_credentials();
-		return ! is_wp_error( $creds );
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::is_configured();
 	}
 
 	/**
@@ -389,11 +383,19 @@ class Neo_Pulse_App_Platform_Data_Orchestrator {
 			}
 
 			$result = Neo_Pulse_App_Platform_Data_Tools::fetch_raw_tool( $tool_id, $body, $params, $message );
-			if ( empty( $result['ok'] ) ) {
-				continue;
-			}
 			$tool_ids[] = $tool_id;
 			$raw[ $tool_id ] = $result;
+
+			if ( empty( $result['ok'] ) ) {
+				$slice_key = self::analytics_slice_for_tool( $tool_id );
+				if ( $slice_key !== '' ) {
+					$analytics[ $slice_key ] = array(
+						'lines' => array( 'Error: ' . (string) ( $result['note'] ?? ( $tool_id . ' failed.' ) ) ),
+						'error' => (string) ( $result['note'] ?? ( $tool_id . ' failed.' ) ),
+					);
+				}
+				continue;
+			}
 
 			if ( $tool_id === 'gsc_performance_summary' ) {
 				$analytics['gsc_summary'] = array(
@@ -441,6 +443,60 @@ class Neo_Pulse_App_Platform_Data_Orchestrator {
 					'lines' => $result['lines'] ?? array(),
 				);
 			}
+			if ( $tool_id === 'seo_repo_summary' ) {
+				$analytics['seo_summary'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_gbp_summary' ) {
+				$analytics['gbp'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_promptwatch' ) {
+				$analytics['promptwatch'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_ndus_leads' ) {
+				$analytics['ndus_leads'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_local_grid' ) {
+				$analytics['local_grid'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_semrush' ) {
+				$analytics['semrush'] = array(
+					'rows'  => $result['rows'] ?? array(),
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_portfolio' ) {
+				$analytics['portfolio'] = array(
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_site_changes' ) {
+				$analytics['site_changes'] = array(
+					'rows'  => $result['rows'] ?? array(),
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_url_revisions' ) {
+				$analytics['url_revisions'] = array(
+					'rows'  => $result['rows'] ?? array(),
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
+			if ( $tool_id === 'seo_repo_wayback_diff' ) {
+				$analytics['wayback_diff'] = array(
+					'rows'  => $result['rows'] ?? array(),
+					'lines' => $result['lines'] ?? array(),
+				);
+			}
 		}
 
 		if ( count( $analytics ) > 0 ) {
@@ -455,6 +511,31 @@ class Neo_Pulse_App_Platform_Data_Orchestrator {
 			'acfComplete'     => $acf_done,
 			'raw'             => $raw,
 		);
+	}
+
+	private static function analytics_slice_for_tool( string $tool_id ): string {
+		$map = array(
+			'gsc_performance_summary'       => 'gsc_summary',
+			'gsc_reporting_compare_summary' => 'gsc_reporting',
+			'gsc_reporting_status'          => 'gsc_reporting',
+			'ads_reporting_compare_summary' => 'ads_reporting',
+			'gsc_top_queries'               => 'gsc_queries',
+			'gsc_page_queries'              => 'gsc_queries',
+			'gsc_top_pages'                 => 'gsc_pages',
+			'gsc_blog_performers'           => 'gsc_blog_performers',
+			'ga_organic_summary'            => 'ga_organic',
+			'seo_repo_summary'              => 'seo_summary',
+			'seo_repo_gbp_summary'          => 'gbp',
+			'seo_repo_promptwatch'          => 'promptwatch',
+			'seo_repo_ndus_leads'           => 'ndus_leads',
+			'seo_repo_local_grid'           => 'local_grid',
+			'seo_repo_semrush'              => 'semrush',
+			'seo_repo_portfolio'            => 'portfolio',
+			'seo_repo_site_changes'         => 'site_changes',
+			'seo_repo_url_revisions'        => 'url_revisions',
+			'seo_repo_wayback_diff'         => 'wayback_diff',
+		);
+		return $map[ $tool_id ] ?? '';
 	}
 
 	/** @param array<string,mixed> $plan */

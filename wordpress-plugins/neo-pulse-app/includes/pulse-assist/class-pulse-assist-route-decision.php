@@ -38,7 +38,7 @@ class Neo_Pulse_App_Pulse_Assist_Route_Decision {
 		$location = ! empty( $pulse['locationSummary'] ) ? sanitize_text_field( (string) $pulse['locationSummary'] ) : '';
 		$system   = 'Return JSON only: {"route":"product_help|site_data","targetIds":["id1"],"reason":"brief"}. '
 			. 'route=product_help when the user asks what a screen, studio, skill, agent, or feature does, or how to use NEO Pulse UI. '
-			. 'route=site_data when the user asks about live WordPress inventory, GSC, GA, page SEO fields, or site content data. '
+			. 'route=site_data when the user asks about WordPress inventory, GSC, GA4, GBP, PromptWatch or AI visibility, SEO leads, Local Grid ranks, Semrush keyword archives, client SEO summaries, portfolio performance, page SEO fields, or site content data. '
 			. 'For product_help, targetIds must be 1-4 ids from the Module ids and Feature/skill ids lists. Prefer skill ids when the user names a skill or agent such as Semrush Safe Fix. '
 			. 'For site_data, leave targetIds empty.';
 		$user     = 'Module ids: ' . implode( ', ', $module_ids )

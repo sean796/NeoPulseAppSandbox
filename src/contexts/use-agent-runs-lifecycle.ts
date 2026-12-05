@@ -81,6 +81,7 @@ export function useAgentRunsLifecycle({
         resolveAgentRunRecipeKey(run) !== "fact_checker" &&
         resolveAgentRunRecipeKey(run) !== "html_proof" &&
         resolveAgentRunRecipeKey(run) !== "originality_authority" &&
+        resolveAgentRunRecipeKey(run) !== "aiseo_blog_audit" &&
         resolveAgentRunRecipeKey(run) !== "cannibalization_audit" &&
         resolveAgentRunRecipeKey(run) !== "nap_contact_link_check" &&
         !serverProcessInFlight.current.has(run.id)
@@ -115,6 +116,7 @@ export function useAgentRunsLifecycle({
           resolveAgentRunRecipeKey(run) !== "fact_checker" &&
           resolveAgentRunRecipeKey(run) !== "html_proof" &&
           resolveAgentRunRecipeKey(run) !== "originality_authority" &&
+          resolveAgentRunRecipeKey(run) !== "aiseo_blog_audit" &&
           resolveAgentRunRecipeKey(run) !== "cannibalization_audit" &&
           resolveAgentRunRecipeKey(run) !== "nap_contact_link_check" &&
           (run.status === "queued" || run.status === "running"),

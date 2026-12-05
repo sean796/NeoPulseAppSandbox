@@ -3,33 +3,11 @@
  * Write googleAdsCustomerId onto reporting/PPC properties (MCC roster + Advance + aliases).
  * Usage: node scripts/seed-google-ads-customer-ids.mjs [--base http://127.0.0.1:8080]
  */
+import { MCC_NAME_TO_PROPERTY_NAME } from "./google-ads-client-aliases.mjs";
 
-/** Same roster as REPORTING_SHORTCUT_CLIENT_LABELS in wordpress-property-profile-tags.ts */
-const REPORTING_PPC_CLIENT_LABELS = [
-  "Tailored Interiors",
-  "Blinds West",
-  "Blind Magic",
-  "In The Shade",
-  "DM Interiors",
-  "Superior Blinds",
-  "Blind Spot",
-  "Interiors By Laura",
-  "KWB",
-  "You Junk It",
-];
-
-/** Property mirror `name` → customer id when MCC descriptive name differs. */
+/** Property mirror `name` → customer id when MCC descriptive name differs (Advance Blinds only). */
 const EXTRA_ADS_ID_BY_SITE_NAME = {
-  "Shutter Spot": "7454061453",
-  "You Junk It... I Dump It": "6293305294",
-};
-
-/** MCC Google Ads descriptive name → Integrations property `name`. */
-const MCC_NAME_TO_PROPERTY_NAME = {
-  "Blind Spot": ["Shutter Spot"],
-  "Lindsey Blinds Etc": ["Lindsey Blinds"],
-  "Interiors By Laura": ["Interiors by Laura"],
-  "You Junk It": ["You Junk It... I Dump It"],
+  "Advance Blinds": "2960792256",
 };
 
 function parseBase(argv) {
@@ -66,7 +44,7 @@ function propertyNamesForMccRow(mccName) {
   return [mccName];
 }
 
-/** property name → 10-digit id from MCC + extras (reporting roster only). */
+/** property name → 10-digit id from MCC + extras. */
 function buildPropertyAdsIdMap(mccByNorm) {
   const map = new Map();
   for (const [mccNorm, row] of mccByNorm) {
@@ -80,28 +58,19 @@ function buildPropertyAdsIdMap(mccByNorm) {
   return map;
 }
 
-function siteMatchesReportingRoster(siteName) {
-  const n = normName(siteName);
-  for (const label of REPORTING_PPC_CLIENT_LABELS) {
-    const labelNorm = normName(label);
-    if (labelNorm === "you junk it" && n.includes("you junk it")) return true;
-    if (labelNorm === "in the shade" && n.includes("in the shade")) return true;
-    if (labelNorm === "interiors by laura" && n.includes("interiors by laura")) return true;
-    if (labelNorm === "blind spot" && (n === "shutter spot" || n === "blind spot")) return true;
-    if (n === labelNorm) return true;
-  }
-  return false;
-}
-
 const base = parseBase(process.argv);
 const loadUrl = `${base}/api/manager-wordpress-properties/load`;
 const saveUrl = `${base}/api/manager-wordpress-properties/save`;
 const mccUrl = `${base}/api/google-ads/list-mcc-clients`;
 
+const hostToken = (process.env.PULSE_HOST_API_TOKEN || "").trim();
 const mccRes = await fetch(mccUrl, {
   method: "POST",
   credentials: "include",
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    "Content-Type": "application/json",
+    ...(hostToken ? { "X-Pulse-Host-Api-Token": hostToken } : {}),
+  },
   body: "{}",
 });
 let mccByNorm = new Map();
@@ -126,7 +95,6 @@ const sites = Array.isArray(loadJson.sites) ? loadJson.sites : [];
 let updated = 0;
 const nextSites = sites.map((site) => {
   const name = String(site.name ?? "").trim();
-  if (!siteMatchesReportingRoster(name)) return site;
   const id = adsIdByPropertyNorm.get(normName(name)) ?? "";
   if (id.length !== 10) return site;
   const current = String(site.googleAdsCustomerId ?? "").replace(/\D/g, "");
@@ -136,7 +104,7 @@ const nextSites = sites.map((site) => {
 });
 
 if (updated === 0) {
-  console.log("No reporting properties needed googleAdsCustomerId updates.");
+  console.log("No Integrations properties needed googleAdsCustomerId updates.");
   process.exit(0);
 }
 
@@ -150,4 +118,4 @@ if (!saveRes.ok) {
   console.error(`Save failed: ${saveRes.status}`);
   process.exit(1);
 }
-console.log(`Updated googleAdsCustomerId on ${updated} reporting property(ies).`);
+console.log(`Updated googleAdsCustomerId on ${updated} property(ies).`);

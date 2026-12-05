@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 describe("buildFaqSectionHtml", () => {
-  it("wraps H2 FAQ, intro, and semantic details/summary h3 blocks in flo-faq", () => {
+  it("wraps H2 FAQ, intro, and semantic details/summary blocks in flo-faq", () => {
     const html = buildFaqSectionHtml(
       [
         { question: "What is X?", answer: "X is a product." },
@@ -28,9 +28,9 @@ describe("buildFaqSectionHtml", () => {
     expect(html).toContain("<p>Common questions about solar panels.</p>");
     expect(html).not.toContain("<table");
     expect(html).toContain("<details open>");
-    expect(html).toContain("<summary><h3>What is X?</h3></summary>");
+    expect(html).toContain("<summary>What is X?</summary>");
     expect(html).toContain("<p>X is a product.</p>");
-    expect(html).toContain("<summary><h3>How does Y work?</h3></summary>");
+    expect(html).toContain("<summary>How does Y work?</summary>");
     expect(html).toContain("<p>Y works simply.</p>");
   });
 
@@ -39,7 +39,7 @@ describe("buildFaqSectionHtml", () => {
       [{ question: "Is <script> bad?", answer: 'Use & "quotes".' }],
       'About <b>cost</b> & "price".',
     );
-    expect(html).toContain("<summary><h3>Is &lt;script&gt; bad?</h3></summary>");
+    expect(html).toContain("<summary>Is &lt;script&gt; bad?</summary>");
     expect(html).toContain("<p>Use &amp; &quot;quotes&quot;.</p>");
     expect(html).toContain("<p>About &lt;b&gt;cost&lt;/b&gt; &amp; &quot;price&quot;.</p>");
     expect(html).not.toContain("<script>");
@@ -63,7 +63,7 @@ describe("buildFaqSectionHtml", () => {
       "Common questions about Alberta physician privatization.",
     );
     expect(html).toContain(
-      "<summary><h3>What are the main goals of the 2026 Alberta physician privatization changes?</h3></summary>",
+      "<summary>What are the main goals of the 2026 Alberta physician privatization changes?</summary>",
     );
     expect(html).toContain(`<p>${longAnswer}</p>`);
     expect(html).toContain(
@@ -89,7 +89,7 @@ describe("buildFaqSectionHtml", () => {
     const html = buildFaqSectionHtml([{ question: "Ok?", answer: "Yes." }], "");
     expect(html).toContain(`class="${FLO_FAQ_CLASS}"`);
     expect(html).not.toContain("<table");
-    expect(html).toContain("<summary><h3>Ok?</h3></summary>");
+    expect(html).toContain("<summary>Ok?</summary>");
     expect(html).toContain("<p>Yes.</p>");
   });
 
@@ -284,7 +284,7 @@ describe("appendFaqSectionToPostHtml", () => {
     expect(appended!.html).toContain("Body");
     expect(appended!.html).toContain(`class="${FLO_FAQ_CLASS}"`);
     expect(appended!.html).not.toContain("<table");
-    expect(appended!.html).toContain("<summary><h3>Q?</h3></summary>");
+    expect(appended!.html).toContain("<summary>Q?</summary>");
     expect(appended!.html).toContain("<p>A.</p>");
   });
 });
@@ -319,9 +319,9 @@ describe("upgradeLegacyFloFaqTableHtml", () => {
     expect(upgraded).not.toContain("<th>Question</th>");
     expect(upgraded).not.toContain("Explore the table below");
     expect(upgraded).toContain(`<div class="${FLO_FAQ_CLASS}">`);
-    expect(upgraded).toContain("<details open>\n<summary><h3>Why avoid glue?</h3></summary>");
+    expect(upgraded).toContain("<details open>\n<summary>Why avoid glue?</summary>");
     expect(upgraded).toContain("<p>Glue locks internal gears in Hunter Douglas® headrails.</p>");
-    expect(upgraded).toContain("<summary><h3>Repair or replace?</h3></summary>");
+    expect(upgraded).toContain("<summary>Repair or replace?</summary>");
     // Trailing Research & Fact-Checking section stays intact
     expect(upgraded).toContain("flo-research-disclosure");
   });
@@ -330,10 +330,10 @@ describe("upgradeLegacyFloFaqTableHtml", () => {
     const withCleanIntro = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><p>Common questions about blind repair.</p><table><tbody><tr><td>How long?</td><td>Same week.</td></tr></tbody></table></div>`;
     const upgraded = upgradeLegacyFloFaqTableHtml(withCleanIntro);
     expect(upgraded).toContain("<p>Common questions about blind repair.</p>");
-    expect(upgraded).toContain("<summary><h3>How long?</h3></summary>");
+    expect(upgraded).toContain("<summary>How long?</summary>");
     expect(upgraded).not.toContain("<table");
 
-    const alreadyModern = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>Q?</h3></summary><p>A.</p></details></div>`;
+    const alreadyModern = `<p>Body</p><div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Q?</summary><p>A.</p></details></div>`;
     expect(upgradeLegacyFloFaqTableHtml(alreadyModern)).toBe(alreadyModern);
   });
 
@@ -350,15 +350,22 @@ describe("upgradeLegacyFloFaqTableHtml", () => {
     expect(upgraded).not.toContain("<th>Question</th>");
     expect(upgraded).toContain("<details open>");
     expect(upgraded).toContain(
-      "<summary><h3>Do Calgary winters crack faux wood blinds?</h3></summary>",
+      "<summary>Do Calgary winters crack faux wood blinds?</summary>",
     );
     expect(upgraded).toContain("<h2>Get a Free Quote!</h2>");
   });
 
-  it("forces closed FAQ details open and drops prompt-leak FAQ pairs", () => {
+  it("forces closed FAQ details open, unwraps legacy summary h3, and drops prompt-leak FAQ pairs", () => {
     const closed =
-      `<div class="flo-faq"><h2 id="faq">FAQ</h2><details><summary><h3>How long do shades last?</h3></summary><p>Usually 7 to 10 years with care.</p></details></div>`;
+      `<div class="flo-faq"><h2 id="faq">FAQ</h2><details><summary>How long do shades last?</summary><p>Usually 7 to 10 years with care.</p></details></div>`;
     expect(upgradeLegacyFloFaqTableHtml(closed)).toContain("<details open>");
+
+    const legacyH3 =
+      `<div class="flo-faq"><h2 id="faq">FAQ</h2><details><summary><h3>How long do shades last?</h3></summary><p>Usually 7 to 10 years with care.</p></details></div>`;
+    const unwrapped = upgradeLegacyFloFaqTableHtml(legacyH3);
+    expect(unwrapped).toContain("<details open>");
+    expect(unwrapped).toContain("<summary>How long do shades last?</summary>");
+    expect(unwrapped).not.toContain("<summary><h3>");
 
     const leaked = appendFaqSectionToPostHtml({
       sourceHtml: "<p>Body</p>",

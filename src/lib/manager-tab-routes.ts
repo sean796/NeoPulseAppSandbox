@@ -15,15 +15,9 @@ const TAB_IDS = [
   "generator",
   "chat",
   "tasks",
-  "support",
   "users",
   "sitemap-optimizer",
-  "gbp-post",
-  "content-calendar",
-  "social-creator",
   "vertical-benchmarks",
-  "ppc-google",
-  "ppc-meta",
   "api",
   "organic-reporting",
   "local-dominator",
@@ -52,11 +46,12 @@ export function managerTabFromPathname(pathname: string): string {
   return TAB_ID_SET.has(first) ? first : "dashboard";
 }
 
-/** Route path for a tab. Generator needs its section; retired SEO tabs land on Creator. */
+/** Route path for a tab. Generator needs its section; retired tabs redirect to their studio host. */
 export function managerTabPath(tabId: string, generatorSection?: string): string {
   if (tabId === "vertical-benchmarks" || tabId === "sitemap-optimizer") {
     return "/generator/creator-studio";
   }
+  if (tabId === "local-dominator") return "/organic-reporting?tab=local-grid";
   if (tabId === "generator") return `/generator/${generatorSection || "creator-studio"}`;
   if (TAB_ID_SET.has(tabId)) return `/${tabId}`;
   return "/dashboard";
@@ -73,7 +68,7 @@ export function legacyHashToPath(rawHash: string): string | null {
   if (body === "" || body === "settings" || body === "dashboard" || body === "neo-emcp-legacy") {
     return "/dashboard";
   }
-  if (body === "local-grid" || body === "local-dominator") return "/local-dominator";
+  if (body === "local-grid" || body === "local-dominator") return "/organic-reporting?tab=local-grid";
   if (
     body === "vertical-benchmarks" ||
     body === "generator/vertical-benchmarks" ||

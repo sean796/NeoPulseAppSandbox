@@ -34,12 +34,15 @@ import { updateWordPressPost } from '@/lib/wordpress-api';
 import { updateOverviewSeoItem } from '@/lib/wordpress-api/meta';
 import { NEO_PULSE_DEFAULT_FIELD_MAPPING } from '@/lib/content-generation/post-field-mapper';
 import { buildFAQSchemaScriptFromEntries, parseFaqEntries } from '@/lib/faq-entries';
+import { buildFaqPageSchemaJsonFromDetailsHtml } from '@/lib/content-generation/harness-upload-prep';
 import { extractOriginFromSapTitle } from '@/lib/sap-origin-from-title';
 import { postFieldsOriginAppliesForRow } from '@/lib/post-fields-origin-applies';
 import { acfCompetitorAppliesForRow } from '@/lib/post-fields-competitor-applies';
 import { addBulkSeoResearchArtifact } from '@/lib/bulk/bulk-wordpress-publish-artifacts';
 import type { BulkFileManager } from '@/lib/bulk-file-manager';
 import { logger } from "@/lib/logger";
+
+const FAQ_PAGE_SCHEMA_META_KEY = 'neo_pulse_seo_schema_FAQPage';
 
 export type SyncBulkRowAcfResult = {
   acfUpdatedList: string[] | undefined;
@@ -318,6 +321,11 @@ export async function syncBulkRowAcfForPost(args: {
               }
               if (faqForAcf) {
                 acfWritePayload[fieldNames.faq] = faqForAcf;
+              }
+              // A5: persist FAQPage JSON-LD 1:1 from finalized on-page <details> accordions.
+              const faqPageSchemaJson = buildFaqPageSchemaJsonFromDetailsHtml(contentForUpload);
+              if (faqPageSchemaJson) {
+                acfWritePayload[FAQ_PAGE_SCHEMA_META_KEY] = faqPageSchemaJson;
               }
               const mappedMetaFields = buildAcfPayload(
                 fieldMapping,

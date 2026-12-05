@@ -28,10 +28,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 	);
 
 	/** @var list<string> */
-	public const TABS = array( 'ai', 'seo', 'spend', 'all' );
+	public const TABS = array( 'ai', 'seo', 'spend', 'ppc', 'ranked', 'local-grid', 'all' );
 
 	/** @var list<string> */
-	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp', 'spend' );
+	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp', 'spend', 'ppc', 'ranked', 'localGrid' );
 
 	/**
 	 * @return list<string>
@@ -46,6 +46,15 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		}
 		if ( $tab === 'spend' ) {
 			return array( 'spend' );
+		}
+		if ( $tab === 'ppc' ) {
+			return array( 'ppc' );
+		}
+		if ( $tab === 'ranked' ) {
+			return array( 'ranked' );
+		}
+		if ( $tab === 'local-grid' ) {
+			return array( 'localGrid' );
 		}
 		return self::SECTIONS;
 	}
@@ -66,7 +75,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		if ( ! in_array( $raw, self::TABS, true ) ) {
 			return array(
 				'ok'    => false,
-				'error' => 'Invalid tab. Use ai, seo, spend, or all.',
+				'error' => 'Invalid tab. Use ai, seo, spend, ppc, ranked, local-grid, or all.',
 			);
 		}
 		return array(
@@ -313,7 +322,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			$base['properties']['tab'] = array(
 				'type'        => 'string',
 				'enum'        => self::TABS,
-				'description' => 'Report tab: ai (PromptWatch), seo (leads+GA4+GSC), spend (OpenRouter), or all.',
+				'description' => 'Report tab: ai (PromptWatch), seo (leads+GA4+GSC), spend (OpenRouter), ppc (Google Ads), ranked (Semrush organic positions), local-grid (latest Local Grid scan), or all.',
 			);
 			$base['properties']['sections'] = array(
 				'type'        => 'array',
@@ -403,6 +412,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 			$props['ga4']         = array( 'type' => 'object' );
 			$props['gsc']         = array( 'type' => 'object' );
 			$props['spend']       = array( 'type' => 'object' );
+			$props['ppc']         = array( 'type' => 'object' );
+			$props['ranked']      = array( 'type' => 'object' );
+			$props['localGrid']   = array( 'type' => 'object' );
 			$props['sources']     = array( 'type' => 'object' );
 		}
 		return array(

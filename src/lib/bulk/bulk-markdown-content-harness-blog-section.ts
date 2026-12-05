@@ -91,6 +91,7 @@ export function createBlogHarnessSectionRuntime(args: {
     llmAuditSummary: promptEnv?.llmAuditSummary,
     dfsArticleAuditBlock: promptEnv?.dfsArticleAuditBlock,
     firstPartyAuthorityBlock: promptEnv?.firstPartyAuthorityBlock,
+    clientSeoWarehouseBlock: promptEnv?.clientSeoWarehouseBlock,
     harnessPageLocalBlock,
     competitorComparisonHarness,
     isPressReleaseHarness: promptEnv?.contentKind === "press_release",
@@ -185,7 +186,17 @@ export function createBlogHarnessSectionRuntime(args: {
             : undefined,
         ),
       ].join("\n\n");
-      cachedOverviewPersonaTeaser = formatOverviewPersonaTeaserBlock(persona.situationOpener ?? "");
+      const scenarioSummary = [persona.householdProfile, persona.situationHook, persona.scenarioNarrative]
+        .map((part) => (typeof part === "string" ? part.trim() : ""))
+        .filter(Boolean)
+        .join(" ")
+        .slice(0, 320)
+        .trim();
+      cachedOverviewPersonaTeaser = formatOverviewPersonaTeaserBlock({
+        situationOpener: persona.situationOpener ?? "",
+        recommendationTitle: persona.recommendationTitle ?? "",
+        scenarioSummary,
+      });
     } else {
       cachedIllustrativePersonaBlock = [
         formatPageLocalContextPromptBlock(pageCtx),

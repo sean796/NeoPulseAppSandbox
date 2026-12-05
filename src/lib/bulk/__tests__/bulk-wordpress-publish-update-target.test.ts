@@ -175,7 +175,7 @@ describe("publishBulkRowToWordPressSites updateTargetPostId contract", () => {
     const callArgs = updateWordPressPostMock.mock.calls[0];
     expect(callArgs[3]).toBe(5554);
     expect(callArgs[5]).toContain("<details open>");
-    expect(callArgs[5]).toContain("<summary><h3>Do cellular shades fit french doors?</h3></summary>");
+    expect(callArgs[5]).toContain("<summary>Do cellular shades fit french doors?</summary>");
     expect(callArgs[5]).not.toContain("<table");
     expect(callArgs[8]).toBe("service-area");
     expect(callArgs[12]).toBe("french-door-blinds-narrow-windows-sidelights");

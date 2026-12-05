@@ -3,7 +3,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ActionBut
 import { Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WordPressSite } from "../types";
-import { persistGbpLocationIdInput } from "@/lib/gbp-post/normalize-gbp-location-id";
+import { persistGbpLocationIdInput } from "@/lib/gbp/normalize-gbp-location-id";
 import { isOptimizationPackageTier } from "@/lib/wordpress-optimization-package";
 import { PropertyProfileTagPills } from "./PropertyProfileTagPills";
 import { normalizeProfileTags } from "@/lib/wordpress-property-profile-tags";

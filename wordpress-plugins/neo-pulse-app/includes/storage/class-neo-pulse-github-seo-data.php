@@ -10,10 +10,9 @@
 defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Github_Seo_Data {
+	use Neo_Pulse_App_Github_Seo_Data_Batch;
 
 	public const DEFAULT_REPO = 'neodigitalca/neo-pulse-seo-data';
-	private const CACHE_GROUP = 'neo_pulse_seo_data';
-	private const CACHE_TTL   = 120;
 
 	/** @var array<string,mixed>|null */
 	private static $catalog_mem = null;
@@ -148,47 +147,19 @@ class Neo_Pulse_App_Github_Seo_Data {
 	}
 
 	public static function get_text( string $path ): ?string {
-		$path = ltrim( str_replace( '\\', '/', $path ), '/' );
+		$path = self::normalize_path( $path );
 		if ( $path === '' ) {
 			return null;
 		}
-		$cache_key = 'txt_' . md5( self::repo() . ':' . $path );
-		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
-		if ( is_string( $cached ) ) {
-			return $cached;
+		$body = self::recall( $path );
+		if ( $body === null ) {
+			self::prefetch_texts( array( $path ) );
+			if ( isset( self::$failed[ $path ] ) ) {
+				throw new RuntimeException( self::$failed[ $path ] );
+			}
+			$body = self::recall( $path );
 		}
-
-		$token = self::token();
-		if ( $token === '' ) {
-			throw new RuntimeException( 'GitHub token missing for neo-pulse-seo-data (set NEO_PULSE_SEO_DATA_GITHUB_TOKEN or GITHUB_TOKEN).' );
-		}
-
-		$url  = 'https://api.github.com/repos/' . self::repo() . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
-		$res  = wp_remote_get(
-			$url,
-			array(
-				'timeout' => 45,
-				'headers' => array(
-					'Accept'               => 'application/vnd.github.raw+json',
-					'Authorization'        => 'Bearer ' . $token,
-					'User-Agent'           => 'NeoPulseGithubSeoData',
-					'X-GitHub-Api-Version' => '2022-11-28',
-				),
-			)
-		);
-		if ( is_wp_error( $res ) ) {
-			throw new RuntimeException( 'GitHub SEO data fetch failed: ' . $res->get_error_message() );
-		}
-		$code = (int) wp_remote_retrieve_response_code( $res );
-		$body = (string) wp_remote_retrieve_body( $res );
-		if ( $code === 404 ) {
-			return null;
-		}
-		if ( $code < 200 || $code >= 300 ) {
-			throw new RuntimeException( 'GitHub SEO data HTTP ' . $code . ' for ' . $path );
-		}
-		wp_cache_set( $cache_key, $body, self::CACHE_GROUP, self::CACHE_TTL );
-		return $body;
+		return $body === self::$missing ? null : $body;
 	}
 
 	/**
@@ -247,7 +218,7 @@ class Neo_Pulse_App_Github_Seo_Data {
 		if ( $code < 200 || $code >= 300 ) {
 			throw new RuntimeException( 'GitHub put HTTP ' . $code . ' for ' . $path . ': ' . substr( $raw, 0, 300 ) );
 		}
-		wp_cache_delete( 'txt_' . md5( self::repo() . ':' . $path ), self::CACHE_GROUP );
+		self::forget( $path );
 		self::$catalog_mem = null;
 		$decoded = json_decode( $raw, true );
 		return array(
@@ -263,6 +234,147 @@ class Neo_Pulse_App_Github_Seo_Data {
 	 */
 	public static function put_json( string $path, array $data, string $message = '' ): array {
 		return self::put_text( $path, wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) . "\n", $message );
+	}
+
+	/**
+	 * Atomically create or update many text files in one Git Data API commit.
+	 *
+	 * @param array<string,string> $files Relative path => UTF-8 content.
+	 * @return array{ok:bool,commitSha:string,changed:int}
+	 */
+	public static function commit_files( array $files, string $message = '', string $branch = 'main' ): array {
+		if ( count( $files ) === 0 ) {
+			return array( 'ok' => true, 'commitSha' => '', 'changed' => 0 );
+		}
+		$token = self::token();
+		if ( $token === '' ) {
+			throw new RuntimeException( 'GitHub token missing for neo-pulse-seo-data commits.' );
+		}
+		$headers = array(
+			'Accept'               => 'application/vnd.github+json',
+			'Authorization'        => 'Bearer ' . $token,
+			'User-Agent'           => 'NeoPulseGithubSeoData',
+			'X-GitHub-Api-Version' => '2022-11-28',
+			'Content-Type'         => 'application/json',
+		);
+		$repo = self::repo();
+		$base = 'https://api.github.com/repos/' . $repo;
+
+		$ref = self::github_json(
+			$base . '/git/ref/heads/' . rawurlencode( $branch ),
+			'GET',
+			$headers
+		);
+		$parent_sha = (string) ( $ref['object']['sha'] ?? '' );
+		if ( $parent_sha === '' ) {
+			throw new RuntimeException( 'GitHub ref missing sha for ' . $branch );
+		}
+		$commit = self::github_json( $base . '/git/commits/' . rawurlencode( $parent_sha ), 'GET', $headers );
+		$base_tree = (string) ( $commit['tree']['sha'] ?? '' );
+		if ( $base_tree === '' ) {
+			throw new RuntimeException( 'GitHub commit missing tree sha.' );
+		}
+
+		$tree = array();
+		foreach ( $files as $path => $content ) {
+			$rel = ltrim( str_replace( '\\', '/', (string) $path ), '/' );
+			if ( $rel === '' ) {
+				continue;
+			}
+			$blob = self::github_json(
+				$base . '/git/blobs',
+				'POST',
+				$headers,
+				array(
+					'content'  => (string) $content,
+					'encoding' => 'utf-8',
+				)
+			);
+			$blob_sha = (string) ( $blob['sha'] ?? '' );
+			if ( $blob_sha === '' ) {
+				throw new RuntimeException( 'GitHub blob create failed for ' . $rel );
+			}
+			$tree[] = array(
+				'path' => $rel,
+				'mode' => '100644',
+				'type' => 'blob',
+				'sha'  => $blob_sha,
+			);
+			self::forget( $rel );
+		}
+		if ( count( $tree ) === 0 ) {
+			return array( 'ok' => true, 'commitSha' => '', 'changed' => 0 );
+		}
+
+		$new_tree = self::github_json(
+			$base . '/git/trees',
+			'POST',
+			$headers,
+			array(
+				'base_tree' => $base_tree,
+				'tree'      => $tree,
+			)
+		);
+		$tree_sha = (string) ( $new_tree['sha'] ?? '' );
+		if ( $tree_sha === '' ) {
+			throw new RuntimeException( 'GitHub tree create failed.' );
+		}
+
+		$msg = $message !== '' ? $message : ( 'chore: site archive update ' . gmdate( 'Y-m-d\TH:i:s\Z' ) );
+		$new_commit = self::github_json(
+			$base . '/git/commits',
+			'POST',
+			$headers,
+			array(
+				'message' => $msg,
+				'tree'    => $tree_sha,
+				'parents' => array( $parent_sha ),
+			)
+		);
+		$commit_sha = (string) ( $new_commit['sha'] ?? '' );
+		if ( $commit_sha === '' ) {
+			throw new RuntimeException( 'GitHub commit create failed.' );
+		}
+
+		self::github_json(
+			$base . '/git/refs/heads/' . rawurlencode( $branch ),
+			'PATCH',
+			$headers,
+			array( 'sha' => $commit_sha )
+		);
+		self::$catalog_mem = null;
+		return array(
+			'ok'        => true,
+			'commitSha' => $commit_sha,
+			'changed'   => count( $tree ),
+		);
+	}
+
+	/**
+	 * @param array<string,string>      $headers
+	 * @param array<string,mixed>|null  $body
+	 * @return array<string,mixed>
+	 */
+	private static function github_json( string $url, string $method, array $headers, ?array $body = null ): array {
+		$args = array(
+			'method'  => $method,
+			'timeout' => 60,
+			'headers' => $headers,
+		);
+		if ( $body !== null ) {
+			$args['body'] = wp_json_encode( $body );
+		}
+		$res = wp_remote_request( $url, $args );
+		if ( is_wp_error( $res ) ) {
+			throw new RuntimeException( 'GitHub request failed: ' . $res->get_error_message() );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $res );
+		$raw  = (string) wp_remote_retrieve_body( $res );
+		if ( $code < 200 || $code >= 300 ) {
+			throw new RuntimeException( 'GitHub HTTP ' . $code . ': ' . substr( $raw, 0, 300 ) );
+		}
+		$decoded = json_decode( $raw, true );
+		return is_array( $decoded ) ? $decoded : array();
 	}
 
 	/**
@@ -321,7 +433,7 @@ class Neo_Pulse_App_Github_Seo_Data {
 		if ( $del_code < 200 || $del_code >= 300 ) {
 			throw new RuntimeException( 'GitHub delete HTTP ' . $del_code . ' for ' . $path );
 		}
-		wp_cache_delete( 'txt_' . md5( self::repo() . ':' . $path ), self::CACHE_GROUP );
+		self::forget( $path );
 		return array( 'ok' => true, 'deleted' => true, 'path' => $path );
 	}
 
@@ -332,23 +444,39 @@ class Neo_Pulse_App_Github_Seo_Data {
 	 * @return array<string,mixed>|null
 	 */
 	public static function snapshot_for_period( array $client, string $start, string $end ): ?array {
-		$paths = is_array( $client['paths']['snapshots'] ?? null ) ? $client['paths']['snapshots'] : array();
-		foreach ( array( 'last_7', 'last_30', 'last_90', 'last_12_months' ) as $preset ) {
-			$rel = isset( $paths[ $preset ] ) ? (string) $paths[ $preset ] : '';
-			if ( $rel === '' ) {
-				continue;
-			}
-			$snap = self::get_json( $rel );
-			if ( ! is_array( $snap ) ) {
-				continue;
-			}
-			$p_start = (string) ( $snap['period']['startDate'] ?? '' );
-			$p_end   = (string) ( $snap['period']['endDate'] ?? '' );
-			if ( $p_start === $start && $p_end === $end ) {
-				return $snap;
-			}
+		$rel = self::snapshot_path_for_period( $client, $start, $end );
+		if ( $rel === '' ) {
+			return null;
 		}
-		return null;
+		$snap = self::get_json( $rel );
+		if ( ! is_array( $snap ) ) {
+			return null;
+		}
+		$p_start = (string) ( $snap['period']['startDate'] ?? '' );
+		$p_end   = (string) ( $snap['period']['endDate'] ?? '' );
+		return ( $p_start === $start && $p_end === $end ) ? $snap : null;
+	}
+
+	/**
+	 * The one preset snapshot path whose window length matches the request ('' when none can).
+	 *
+	 * @param array<string,mixed> $client
+	 */
+	public static function snapshot_path_for_period( array $client, string $start, string $end ): string {
+		$from = strtotime( $start . ' 00:00:00 UTC' );
+		$to   = strtotime( $end . ' 00:00:00 UTC' );
+		if ( $from === false || $to === false || $to < $from ) {
+			return '';
+		}
+		$days   = (int) round( ( $to - $from ) / 86400 ) + 1;
+		$preset = match ( true ) {
+			$days === 7 => 'last_7',
+			$days === 30 => 'last_30',
+			$days === 90 => 'last_90',
+			$days >= 365 && $days <= 366 => 'last_12_months',
+			default => '',
+		};
+		return $preset === '' ? '' : (string) ( $client['paths']['snapshots'][ $preset ] ?? '' );
 	}
 
 	/**

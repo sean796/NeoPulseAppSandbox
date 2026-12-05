@@ -227,6 +227,46 @@ describe("white-label-report-api", () => {
     ).toBe(true);
   });
 
+  it("sends a single tab and caches only that tab, so other tabs still fetch their own sections", async () => {
+    const payload: WhiteLabelClientReport = {
+      ok: true,
+      site: {
+        id: "wp-1",
+        name: "Blind Magic",
+        siteUrl: "https://blindmagic.com",
+        slug: "blind-magic",
+        clientLogoUrl: null,
+      },
+      period: { startDate: "2026-04-01", endDate: "2026-04-07" },
+      promptwatch: { skipped: true, reason: "missing_project" },
+      ndusLeads: { skipped: true, reason: "ndus_unavailable" },
+      sources: { promptwatch: "skipped", ndusLeads: "skipped" },
+      fetchedAt: "2026-04-08T00:00:00Z",
+    } as WhiteLabelClientReport;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(new URL(String(input), "http://x").searchParams.get("tab")).toBe("ai");
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const args = {
+      siteId: "wp-1",
+      clientSlug: "blind-magic",
+      startDate: "2026-04-01",
+      endDate: "2026-04-07",
+    };
+    await fetchWhiteLabelClientReport({ ...args, tab: "ai" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getCachedWhiteLabelClientReport({ ...args, tab: "ai" })?.site.slug).toBe("blind-magic");
+    expect(getCachedWhiteLabelClientReport({ ...args, tab: "seo" })).toBeNull();
+    expect(getCachedWhiteLabelClientReport({ ...args, tab: "ppc" })).toBeNull();
+  });
+
   it("surfaces unauthorized errors without fabricating a report", async () => {
     vi.stubGlobal(
       "fetch",

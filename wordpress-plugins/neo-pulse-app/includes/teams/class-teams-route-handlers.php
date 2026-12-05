@@ -334,12 +334,6 @@ class Neo_Pulse_App_Teams_Route_Handlers {
 			return;
 		}
 
-		if ( $sub === 'support' || str_starts_with( $sub, 'support/' ) ) {
-			$support_sub = $sub === 'support' ? '' : substr( $sub, 8 );
-			Neo_Pulse_App_Support_Route_Handlers::dispatch( $team, $member, $support_sub, $method, $body, $user_id );
-			return;
-		}
-
 		Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 	}
 

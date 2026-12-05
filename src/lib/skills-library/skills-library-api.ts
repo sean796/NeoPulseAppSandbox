@@ -22,6 +22,7 @@ export function skillsLibraryPathSlug(skillId: string): string {
   if (skillId === "content.product.fact-check") return "fact-checker";
   if (skillId === "content.html.proof") return "html-proof";
   if (skillId === "content.editorial.originality") return "originality-authority";
+  if (skillId === "content.aiseo.audit") return "aiseo-blog-audit";
   if (skillId === "content.blog.cannibalization-audit") return "cannibalization-audit";
   if (skillId === "content.press-release.draft") return "press-release";
   if (skillId === "content.research.brief") return "research";

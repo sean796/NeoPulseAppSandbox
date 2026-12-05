@@ -146,7 +146,7 @@ ${siteBlock}${postsBlock}${h2Section}${paaBlock}${modifierBlock}${semrushBlock}
 ${buildArticleLengthChecklistBlock(isServiceArea)}
 
 Harness contract: Each checklist item = exactly one H2 harness pass (~${Math.floor(ARTICLE_MAX_WORDS / 6)} words). Max 2 [TABLE] in entire article.
-Post generation date: ${formatResearchAsOfLabel(new Date())}. Every checklist item must include [WRITING DATE]: all section prose is published on this date.
+Post generation date: ${formatResearchAsOfLabel(new Date())} (background orientation only — do not stamp this month/year into evergreen sentence openers). Every checklist item must include [WRITING DATE]: all section prose is published on this date.
 Each item must include [STRUCTURE], [EXACT PRIMARY PER H2], [FOCUS KEYWORD DENSITY], [PARAGRAPH LENGTH], [WRITING DATE], and [LINK]: 3-5 [[LINK:query|anchor]].
 Include at least one [TABLE], one [LIST]: bullet, and one [LIST]: number across the article.
 Put [DECISION] on exactly one item and [TRADEOFF] on exactly one item.

@@ -7,15 +7,12 @@ import { IntegrationsTab } from "@/components/IntegrationsTab";
 import { ChatTabContent } from "@/components/chat/ChatTabContent";
 import { TasksTabContent } from "@/components/manager/tasks/TasksTabContent";
 import { UsersTabContent } from "@/components/manager/UsersTabContent";
-import { SupportTabContent } from "@/components/manager/support/SupportTabContent";
 import { ImageStudioTabContent } from "@/components/video-generator/ImageStudioTabContent";
 import { VideoGeneratorTabContent } from "@/components/video-generator/VideoGeneratorTabContent";
 import { WhiteLabelEmbeddedHub } from "@/components/white-label-report/WhiteLabelEmbeddedHub";
-import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
 import { ApiDocsTabContent } from "@/components/api-docs/ApiDocsTabContent";
 import { cn } from "@/lib/utils";
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
-import { ManagerTopBarDisplayConsole } from "@/components/manager/ManagerTopBarDisplayConsole";
 import { ManagerSeedWorkspaceProvider } from "@/contexts/ManagerSeedWorkspaceProvider";
 import { ManagerErrorLogProvider } from "@/contexts/ManagerErrorLogProvider";
 import { PulseAssistContextProvider } from "@/contexts/PulseAssistContextProvider";
@@ -25,7 +22,6 @@ import { Button, Tabs, TabsContent } from "@/ui";
 import type { ManagerWorkspaceProps } from "@/components/manager/manager-workspace-props";
 import { useManagerWorkspaceApiKeys } from "@/components/manager/use-manager-workspace-api-keys";
 import {
-  ManagerWorkspacePlatformTabs,
   ManagerWorkspaceSettingsTab,
   ManagerWorkspaceStickyHeader,
 } from "@/components/manager/ManagerWorkspaceSections";
@@ -75,7 +71,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
   const { dataForSEOApiKey, setDataForSEOApiKey, semrushApiKey, setSemrushApiKey } =
     useManagerWorkspaceApiKeys(setApiKey);
   const embedded = variant === "embedded";
-  const displayConsole = <ManagerTopBarDisplayConsole variant="embedded" />;
   /** Tabs that own the full-bleed studio layout (no 10% side inset). */
   const fullBleedTab =
     embedded &&
@@ -86,7 +81,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
       managerTab === "image-generator" ||
       managerTab === "video-generator" ||
       managerTab === "generator" ||
-      managerTab === "local-dominator" ||
       managerTab === "organic-reporting" ||
       managerTab === "api");
   /** Radix tabpanel must participate in flex-1 chain when embedded; parent-only selectors are unreliable. */
@@ -105,7 +99,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
         managerTab={managerTab} onManagerTabChange={onManagerTabChange}
         onGeneratorSectionChange={onGeneratorSectionChange} managerDashboardCluster={managerDashboardCluster}
         onManagerDashboardClusterChange={onManagerDashboardClusterChange} embeddedTopBarStart={embeddedTopBarStart}
-        embeddedTopBarProgress={embeddedTopBarProgress} displayConsole={displayConsole}
+        embeddedTopBarProgress={embeddedTopBarProgress}
       />
     ) : null;
 
@@ -134,7 +128,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
       <Tabs value={managerTab} onValueChange={onManagerTabChange} className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
         {embedded && showResetToolbar ? null : (
           <div className="mb-2 flex shrink-0 flex-col gap-1.5 text-foreground">
-            <div className="flex flex-wrap items-center gap-2.5 justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="min-w-0 flex-1 overflow-x-auto px-1">
                 <ManagerMegaMenuNav
                   managerTab={managerTab}
@@ -144,9 +138,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
                   dashboardCluster={managerDashboardCluster}
                   onDashboardClusterChange={onManagerDashboardClusterChange}
                 />
-              </div>
-              <div className="flex shrink-0">
-                <ManagerTopBarDisplayConsole variant="compact" />
               </div>
             </div>
           </div>
@@ -179,7 +170,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
                   managerTab === "image-generator" ||
                   managerTab === "video-generator" ||
                   managerTab === "api" ||
-                  managerTab === "local-dominator" ||
                   managerTab === "pulse-host" ||
                   managerTab === "organic-reporting"
                   ? "overflow-y-hidden"
@@ -199,18 +189,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           )}
         >
           {managerTab === "organic-reporting" ? <WhiteLabelEmbeddedHub /> : null}
-        </TabsContent>
-
-        <TabsContent
-          value="local-dominator"
-          className={cn(
-            embeddedTabPanelTopClass,
-            "data-[state=inactive]:hidden",
-            embeddedTabPanelStretch,
-            embedded && "overflow-hidden",
-          )}
-        >
-          {managerTab === "local-dominator" ? <OrganicReportingLocalGridSection /> : null}
         </TabsContent>
 
         <TabsContent
@@ -268,10 +246,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           {managerTab === "tasks" ? <TasksTabContent /> : null}
         </TabsContent>
 
-        <TabsContent value="support" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
-          {managerTab === "support" ? <SupportTabContent /> : null}
-        </TabsContent>
-
         <TabsContent value="users" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
           {managerTab === "users" ? <UsersTabContent /> : null}
         </TabsContent>
@@ -291,13 +265,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           maxTokens={maxTokens} setMaxTokens={setMaxTokens} topP={topP} setTopP={setTopP}
           managerDashboardCluster={managerDashboardCluster}
           onManagerDashboardClusterChange={onManagerDashboardClusterChange}
-        />
-
-        <ManagerWorkspacePlatformTabs
-          embedded={embedded} embeddedTabPanelTopClass={embeddedTabPanelTopClass}
-          embeddedTabPanelStretch={embeddedTabPanelStretch} managerTab={managerTab}
-          apiKey={apiKey} selectedModel={selectedModel} temperature={temperature}
-          maxTokens={maxTokens} topP={topP} onManagerTabChange={onManagerTabChange}
         />
 
         <TabsContent

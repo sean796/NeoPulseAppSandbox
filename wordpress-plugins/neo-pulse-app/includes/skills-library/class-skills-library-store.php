@@ -1131,7 +1131,7 @@ How to apply:
 
 AISEO: A table can help search and AI systems extract a structured comparison. A table is not a ranking requirement. Clear headings, a direct answer, accurate information, useful explanation, and clear organization matter more.
 
-Keep tables the prompt already requires: a service-area local recommendation table, a when-it-matters matrix, and a pros/cons table when the section is actually pros and cons. Never use a <table> for FAQ; FAQ uses semantic <details open><summary><h3>Question</h3></summary><p>Answer</p></details> blocks. Do not invent an extra comparison table to fill a quota. Zero comparison tables is correct when the article type does not need one. At most two comparison tables in one article.
+Keep tables the prompt already requires: a service-area local recommendation table, a when-it-matters matrix, and a pros/cons table when the section is actually pros and cons. Never use a <table> for FAQ; FAQ uses semantic <details open><summary>Question</summary><p>Answer</p></details> blocks. Do not invent an extra comparison table to fill a quota. Zero comparison tables is correct when the article type does not need one. At most two comparison tables in one article.
 
 When you do use a table: real comparison columns only, no link-only column, and qualified claims (may, when, depending on). Do not put a table in a title or meta description. If this request asks for JSON ideas only, return only that JSON. Choose idea types that match these rules. Do not add a table to the JSON.
 PROMPT;

@@ -16,6 +16,7 @@ import { writeSidebarOpen, writeSidebarPanel } from "@/lib/pulse-assist/storage"
 import { useOverviewSiteWarmDetails } from "@/hooks/overview/use-overview-site-warm-details";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
 import { OverviewStudioGeneratedFilesBand } from "@/components/overview/studio/OverviewStudioGeneratedFilesBand";
+import { ManagerTopBarDisplayConsole } from "@/components/manager/ManagerTopBarDisplayConsole";
 import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { OverviewStudioDetailsDrawerContent } from "@/components/overview/studio/OverviewStudioDetailsDrawerContent";
 import { useOverviewStudioDrawerSteps } from "@/components/overview/studio/use-overview-studio-drawer-steps";
@@ -436,6 +437,7 @@ export function OverviewVisualDocCanvas({
         studioEditorMode={studioEditorMode}
         onStudioEditorModeChange={onStudioEditorModeChange}
         bulkWorkspaceBusy={bulkWorkspaceBusy}
+        band1Start={<ManagerTopBarDisplayConsole variant="studio" />}
         activeUrl={row?.url ?? null}
         publicUrl={(() => {
           if (!row) return c.site?.siteUrl ?? null;

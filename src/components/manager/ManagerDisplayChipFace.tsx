@@ -17,6 +17,10 @@ export type ManagerDisplayChipFaceProps = {
   squareClassName?: string;
   warmingSquareClassName?: string;
   nameBandClassName?: string;
+  /** Ellipsize long site names (dock / narrow widths). */
+  truncateLabel?: boolean;
+  /** Override the default h-9 bar height (e.g. h-full inside an h-8 studio header control). */
+  heightClassName?: string;
 };
 
 export function ManagerDisplayChipFace({
@@ -26,9 +30,11 @@ export function ManagerDisplayChipFace({
   squareClassName = MANAGER_DISPLAY_SQUARE_POWER,
   warmingSquareClassName = MANAGER_DISPLAY_SQUARE_POWER_WARMING,
   nameBandClassName,
+  truncateLabel = false,
+  heightClassName = "h-9",
 }: ManagerDisplayChipFaceProps) {
   return (
-    <span className="flex h-9 w-full min-w-0 shrink-0 items-stretch overflow-visible">
+    <span className={cn("flex w-full min-w-0 shrink-0 items-stretch overflow-visible", heightClassName)}>
       {Icon ? (
         <span
           className={cn(
@@ -43,13 +49,14 @@ export function ManagerDisplayChipFace({
       <span
         className={cn(
           MANAGER_DISPLAY_NAME_BAND,
+          heightClassName,
           "min-w-0 flex-1",
           !Icon && "rounded-none",
           isWarming && MANAGER_DISPLAY_NAME_BAND_WARMING,
           nameBandClassName,
         )}
       >
-        <span className={MANAGER_DISPLAY_NAME_LABEL}>{label}</span>
+        <span className={cn(MANAGER_DISPLAY_NAME_LABEL, truncateLabel && "truncate")}>{label}</span>
         <span className={MANAGER_DISPLAY_NAME_CHEVRON_SLOT} aria-hidden>
           <ChevronDown className="h-4 w-4 shrink-0" />
         </span>

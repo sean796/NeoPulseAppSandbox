@@ -1,14 +1,14 @@
 /** Keep AISEO-useful numbers when current and defensible; never blind-copy stale page figures. */
 export const DEFENSIBLE_SPECIFICITY_RULE = `**DEFENSIBLE SPECIFICITY (NON-NEGOTIABLE)**:
-1. **Keep numbers when defensible**: Specific CAD bands, payback years, kWh usage, ¢/kWh rates, efficiency %, setback distances, and permit rules make the article more useful. Do not strip specificity to stay vague.
-2. **Tier 1 (preferred)**: Use figures from VERIFIED FACTS with status confirmed (official government, utility, regulator, or authoritative spec sources). Publish prominently in the matching H2 and in Answer when relevant.
-3. **Tier 2 (economic bands only)**: When official verification is not_found but FIRST-PARTY CLAIMS or QFO ChatGPT facts list an install cost, payback, or production band with source, you may use it as an **illustrative range** with explicit CAD/USD, units, and variance drivers (system size, equipment, roof, usage). Never use Tier 2 for program open/closed status or rebate eligibility.
+1. **Keep numbers when defensible**: Specific CAD/USD unit prices, payback years, kWh usage, ¢/kWh rates, efficiency %, setback distances, and permit rules make the article more useful when Tier 1 verified. Do not strip confirmed specificity to stay vague.
+2. **Tier 1 (preferred)**: Use figures from VERIFIED FACTS with status confirmed (official government, utility, regulator, manufacturer MSRP, or authoritative spec sources). Publish prominently in the matching H2 and in Answer when relevant. Only Tier 1 may publish exact dollar amounts or CAD/USD price bands.
+3. **Unverified or Tier 2 cost claims**: Forbidden to publish illustrative CAD/USD dollar ranges, average project totals, or per-window prices from unverified snippets, FIRST-PARTY CLAIMS, or QFO ChatGPT facts. Replace with project-scope language: what drives cost (window count, material grade, mount type, automation, labor), plus in-home consultation / custom quote framing. Never invent dollar amounts.
 4. **contradicted**: Replace the stale page figure with the official current fact in the same paragraph (e.g. provincial rebate closed as of researchAsOf). Do not imply the old incentive still applies.
-5. **not_found (no Tier 2)**: Do not copy the stale excerpt number. Name what drives variance for that claim only; keep other confirmed figures in the section.
-6. **Forbidden**: Stale existing page HTML figures, contradicted claims restated as active, or model-invented dollar amounts, rates, payback periods, or resale premiums.
-7. **Numeric density**: When VERIFIED FACTS has two or more confirmed economic figures (cost, rate, payback, kWh, export), cost/ROI/savings sections must include at least two with units and explicit CAD or USD.`;
+5. **not_found**: Do not copy the stale excerpt number. Name what drives variance for that claim only; keep other Tier 1 confirmed figures in the section.
+6. **Forbidden**: Stale existing page HTML figures, contradicted claims restated as active, model-invented dollar amounts, Tier 2 or unverified CAD/USD ranges, rates, payback periods, or resale premiums.
+7. **Numeric density**: When VERIFIED FACTS has two or more Tier 1 confirmed economic figures (cost, rate, payback, kWh, export), cost/ROI/savings sections must include at least two with units and explicit CAD or USD. Never pad with invented or Tier 2 dollar figures.`;
 
-export const NUMERIC_DENSITY_TARGET_RULE = `**NUMERIC DENSITY (cost/ROI/solar topics)**: When the VERIFIED FACTS block lists two or more confirmed economic figures, the cost, savings, or ROI H2 must weave at least two distinct confirmed numbers with units and CAD or USD. Qualify ranges as illustrative when Tier 2. Never pad with invented figures.`;
+export const NUMERIC_DENSITY_TARGET_RULE = `**NUMERIC DENSITY (cost/ROI/solar topics)**: When the VERIFIED FACTS block lists two or more Tier 1 confirmed economic figures, the cost, savings, or ROI H2 must weave at least two distinct confirmed numbers with units and CAD or USD. Forbidden: padding with unverified or Tier 2 dollar ranges. Prefer cost-factor and consultation-quote language when Tier 1 dollars are absent.`;
 
 /** Answer sets the topic contract and economic qualification ceiling; [ILLUSTRATIVE] must not exceed it. */
 export const ILLUSTRATIVE_ANSWER_GROUNDING_RULE = `**ILLUSTRATIVE ↔ ANSWER GROUNDING (NON-NEGOTIABLE)**:

@@ -242,13 +242,17 @@
 	}
 }
 
-/* Semantic post-body .flo-faq <details>/<summary><h3> inline alignment */
+/* Semantic post-body .flo-faq <details>/<summary> inline alignment */
 .flo-faq summary {
 	display: flex;
 	align-items: baseline;
 	gap: 0.6rem;
 	cursor: pointer;
 	list-style: none;
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.35;
+	margin: 0;
 }
 
 .flo-faq summary::-webkit-details-marker {
@@ -266,7 +270,38 @@
 	transform: rotate(90deg);
 }
 
+/* Legacy posts that still nest <h3> inside <summary> */
 .flo-faq summary h3 {
 	margin: 0;
 	display: inline;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+}
+
+/* Compact editorial note + References (replaces Research & Fact-Checking H2) */
+.pulse-editorial-note {
+	margin: 1.5rem 0;
+	padding: 0.85rem 1rem;
+	background: #f4f4f5;
+	color: #18181b;
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+.pulse-editorial-note p {
+	margin: 0 0 0.5rem;
+}
+
+.pulse-editorial-note p:last-child {
+	margin-bottom: 0;
+}
+
+.pulse-editorial-note ul {
+	margin: 0.35rem 0 0;
+	padding-left: 1.25rem;
+}
+
+.pulse-editorial-note li {
+	margin: 0.2rem 0;
 }

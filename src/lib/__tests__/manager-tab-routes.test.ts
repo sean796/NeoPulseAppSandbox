@@ -8,9 +8,9 @@ import {
 } from "@/lib/manager-tab-routes";
 
 describe("manager tab routes", () => {
-  it("registers 23 unique tabs", () => {
-    expect(MANAGER_TAB_ROUTES).toHaveLength(23);
-    expect(new Set(MANAGER_TAB_ROUTES.map((r) => r.id)).size).toBe(23);
+  it("registers 17 unique tabs", () => {
+    expect(MANAGER_TAB_ROUTES).toHaveLength(17);
+    expect(new Set(MANAGER_TAB_ROUTES.map((r) => r.id)).size).toBe(17);
   });
 
   it("routes the changelog tab at /changelog", () => {
@@ -19,9 +19,15 @@ describe("manager tab routes", () => {
     expect(isManagerTabId("changelog")).toBe(true);
   });
 
-  it("round-trips every tab id through its path (except retired SEO redirects)", () => {
+  it("round-trips every tab id through its path (except retired redirects)", () => {
     for (const route of MANAGER_TAB_ROUTES) {
-      if (route.id === "vertical-benchmarks" || route.id === "sitemap-optimizer") continue;
+      if (
+        route.id === "vertical-benchmarks" ||
+        route.id === "sitemap-optimizer" ||
+        route.id === "local-dominator"
+      ) {
+        continue;
+      }
       expect(managerTabFromPathname(managerTabPath(route.id))).toBe(route.id);
     }
     // Retired SEO tabs redirect into Creator Studio.
@@ -29,6 +35,8 @@ describe("manager tab routes", () => {
     expect(managerTabFromPathname(managerTabPath("vertical-benchmarks"))).toBe("generator");
     expect(managerTabPath("sitemap-optimizer")).toBe("/generator/creator-studio");
     expect(managerTabFromPathname(managerTabPath("sitemap-optimizer"))).toBe("generator");
+    // Local Grid lives inside the Reporting Hub.
+    expect(managerTabPath("local-dominator")).toBe("/organic-reporting?tab=local-grid");
   });
 
   it("builds generator paths with and without a section", () => {
@@ -73,7 +81,8 @@ describe("legacyHashToPath", () => {
   });
 
   it("maps renamed and nested legacy hashes", () => {
-    expect(legacyHashToPath("local-grid")).toBe("/local-dominator");
+    expect(legacyHashToPath("local-grid")).toBe("/organic-reporting?tab=local-grid");
+    expect(legacyHashToPath("local-dominator")).toBe("/organic-reporting?tab=local-grid");
     expect(legacyHashToPath("generator/vertical-benchmarks")).toBe("/generator/creator-studio");
     expect(legacyHashToPath("sitemap-optimizer")).toBe("/generator/creator-studio");
     expect(legacyHashToPath("generator/flow")).toBe("/generator/creator-studio");

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { AgentConfig } from "@/types/agent-config";
-import { prepareHarnessContentForUpload } from "../harness-upload-prep";
+import {
+  applyProductFactCheckResearchAndHtmlAudit,
+  buildFaqPageSchemaJsonFromDetailsHtml,
+  extractFaqEntriesFromDetailsHtml,
+  prepareHarnessContentForUpload,
+} from "../harness-upload-prep";
 
 vi.mock("@/lib/competitor-research/competitor-report-openrouter", () => ({
   callOpenRouterChatCompletion: vi.fn(),
@@ -12,10 +17,36 @@ vi.mock("@/lib/content-generation/product-fact-checker", () => ({
   runProductFactChecker: vi.fn(async ({ html }: { html: string }) => html),
 }));
 
+vi.mock("@/lib/content-generation/ai-weave-section-internal-link", () => ({
+  aiWeaveInternalLinkInSectionHtml: vi.fn(async (section: string) => section),
+}));
+
+vi.mock("@/lib/content-generation/harness-html-quality-control", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../harness-html-quality-control")>();
+  return {
+    ...actual,
+    runHarnessHtmlQualityControl: vi.fn(async ({ html }: { html: string }) => html),
+  };
+});
+
+vi.mock("@/lib/content-generation/ensure-links-per-section", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../ensure-links-per-section")>();
+  return {
+    ...actual,
+    applyLinkTargetsPlanToHtml: vi.fn(async ({ htmlContent }: { htmlContent: string }) => htmlContent),
+  };
+});
+
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
+import { applyLinkTargetsPlanToHtml } from "../ensure-links-per-section";
+import { runHarnessHtmlQualityControl } from "../harness-html-quality-control";
 
 beforeEach(() => {
   vi.mocked(callOpenRouterChatCompletion).mockReset();
+  vi.mocked(applyLinkTargetsPlanToHtml).mockReset();
+  vi.mocked(applyLinkTargetsPlanToHtml).mockImplementation(async ({ htmlContent }) => htmlContent);
+  vi.mocked(runHarnessHtmlQualityControl).mockReset();
+  vi.mocked(runHarnessHtmlQualityControl).mockImplementation(async ({ html }) => html);
 });
 
 const BODY_AGENTS: AgentConfig[] = [
@@ -217,7 +248,7 @@ Contact section.
 
     vi.mocked(callOpenRouterChatCompletion).mockResolvedValueOnce({
       raw: {},
-      content: "1",
+      content: JSON.stringify({ matches: [{ id: "1", numbers: [1] }] }),
     });
 
     const html = await prepareHarnessContentForUpload({
@@ -229,6 +260,7 @@ Contact section.
       siteId: "site-1",
       siteUrl: "https://example.com",
       apiKey: "test-key",
+      skipHtmlQualityControl: true,
       wordPressPosts: [
         {
           id: 42,
@@ -237,6 +269,7 @@ Contact section.
           excerpt: "Smart blinds",
           link: "https://example.com/motorized-blinds/",
           date_gmt: "2026-01-01",
+          collection: "pages",
         },
       ],
     });
@@ -247,15 +280,15 @@ Contact section.
   });
 
   it("keeps Answer before Overview on onePassOptimize when order is reversed", async () => {
-    const markdown = `## Overview
+    const markdown = `## Answer
+
+Smart blinds automation costs more upfront but saves energy over time.
+
+## Overview
 
 Lead paragraph about blinds.
 
 - **Cost:** See [[SCROLL:#cost-comparison|cost comparison]] below.
-
-## Answer
-
-Smart blinds automation costs more upfront but saves energy over time.
 
 ## Cost Comparison
 
@@ -269,6 +302,7 @@ Body section with details.
         { id: "section-1", step: 1, title: "Cost Comparison", description: "", features: [] },
       ],
       onePassOptimize: true,
+      skipHtmlQualityControl: true,
     });
 
     const answerPos = html.toLowerCase().indexOf('id="answer"');
@@ -289,10 +323,12 @@ Review [[LINK:Energy Efficiency|energy efficiency]] before you buy.
 
     vi.mocked(callOpenRouterChatCompletion).mockResolvedValueOnce({
       raw: {},
-      content: "1",
-    }).mockResolvedValueOnce({
-      raw: {},
-      content: "2",
+      content: JSON.stringify({
+        matches: [
+          { id: "1", numbers: [1] },
+          { id: "2", numbers: [2] },
+        ],
+      }),
     });
 
     const html = await prepareHarnessContentForUpload({
@@ -306,6 +342,7 @@ Review [[LINK:Energy Efficiency|energy efficiency]] before you buy.
       siteUrl: "https://blindmagic.com",
       apiKey: "test-key",
       onePassOptimize: true,
+      skipHtmlQualityControl: true,
       wordPressPosts: [
         {
           id: 21,
@@ -369,5 +406,92 @@ Review [[LINK:Energy Efficiency|energy efficiency]] before you buy.
     expect((html.match(/id="answer"/g) ?? []).length).toBe(1);
     expect(html).toContain('<th scope="col">Service Factor</th>');
     expect(html).toContain('<th scope="col">Detail</th>');
+  });
+});
+
+describe("applyProductFactCheckResearchAndHtmlAudit post-QC floor", () => {
+  it("runs a post-QC applyLinkTargetsPlanToHtml pass when inventory exists", async () => {
+    const html = [
+      "<h2>Body Topic</h2>",
+      "<p>Compare banded shades and sheer shades for living rooms.</p>",
+    ].join("\n");
+    const posts = [
+      {
+        id: 1,
+        slug: "banded-shades",
+        title: "Banded Shades",
+        excerpt: "",
+        link: "https://shutterspot.com/banded-shades/",
+        date_gmt: "2026-01-01",
+        collection: "pages",
+      },
+      {
+        id: 2,
+        slug: "sheer-shades",
+        title: "Sheer Shades",
+        excerpt: "",
+        link: "https://shutterspot.com/sheer-shades/",
+        date_gmt: "2026-01-01",
+        collection: "pages",
+      },
+    ];
+
+    vi.mocked(applyLinkTargetsPlanToHtml).mockResolvedValueOnce(
+      `${html}<p><a href="https://shutterspot.com/banded-shades/">banded shades</a> and <a href="https://shutterspot.com/sheer-shades/">sheer shades</a>.</p>`,
+    );
+
+    const out = await applyProductFactCheckResearchAndHtmlAudit({
+      html,
+      siteUrl: "https://shutterspot.com",
+      wordPressPosts: posts,
+      postsForInternalLinks: posts,
+      skipProductFactCheck: true,
+      apiKey: "test-key",
+    });
+
+    expect(runHarnessHtmlQualityControl).toHaveBeenCalled();
+    expect(applyLinkTargetsPlanToHtml).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteUrl: "https://shutterspot.com",
+        apiKey: "test-key",
+        wordPressPosts: posts,
+      }),
+    );
+    expect(out).toContain("banded-shades");
+    expect(out).toContain("sheer-shades");
+  });
+});
+
+describe("buildFaqPageSchemaJsonFromDetailsHtml", () => {
+  it("builds FAQPage JSON 1:1 from finalized details accordions", () => {
+    const html = [
+      '<div class="flo-faq">',
+      '<h2 id="faq">FAQ</h2>',
+      "<details open><summary>Do cellular shades fit french doors?</summary>",
+      "<p>Yes, low-profile mounts clear handles.</p></details>",
+      "<details open><summary>How long does install take?</summary>",
+      "<p>Most rooms finish the same day.</p></details>",
+      "</div>",
+    ].join("\n");
+    const entries = extractFaqEntriesFromDetailsHtml(html);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.question).toBe("Do cellular shades fit french doors?");
+    const json = buildFaqPageSchemaJsonFromDetailsHtml(html);
+    expect(json).toContain('"@type":"FAQPage"');
+    const parsed = JSON.parse(json) as {
+      "@type": string;
+      mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>;
+    };
+    expect(parsed["@type"]).toBe("FAQPage");
+    expect(parsed.mainEntity).toHaveLength(2);
+    expect(parsed.mainEntity[0]?.name).toBe("Do cellular shades fit french doors?");
+    expect(parsed.mainEntity[0]?.acceptedAnswer.text).toBe(
+      "Yes, low-profile mounts clear handles.",
+    );
+  });
+
+  it("returns empty string when there are no usable FAQ details", () => {
+    expect(buildFaqPageSchemaJsonFromDetailsHtml("<p>No FAQ here.</p>")).toBe("");
+    expect(extractFaqEntriesFromDetailsHtml("")).toEqual([]);
   });
 });

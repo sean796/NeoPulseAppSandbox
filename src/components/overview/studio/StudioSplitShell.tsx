@@ -39,20 +39,20 @@ export function StudioSplitShell({
         className,
       )}
     >
-      <div className="relative flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-black">
-        <ContentOptimizerSplashOverlay
-          visible={splashVisible}
-          statusText={splashStatusText}
-          statusVisual={splashStatusVisual}
-        />
-        <div
-          className={cn(
-            "flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden",
-            splashVisible && "invisible pointer-events-none",
-          )}
-        >
-          {dockNode}
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+      <div className="flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-black">
+        {dockNode}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+          <ContentOptimizerSplashOverlay
+            visible={splashVisible}
+            statusText={splashStatusText}
+            statusVisual={splashStatusVisual}
+          />
+          <div
+            className={cn(
+              "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+              splashVisible && "invisible pointer-events-none",
+            )}
+          >
             {main}
           </div>
         </div>

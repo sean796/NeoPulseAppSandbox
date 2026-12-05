@@ -6,7 +6,7 @@ import {
 
 /** Shared writer + resolver contract. No named brands or verticals. */
 export const INTERNAL_LINK_ANCHOR_MATCH_RULE =
-  "Anchor text must share at least one distinctive word from the resolved destination page title, rewritten into natural grammatical English in sentence case (lowercase generic words; capitalize proper nouns/brands only; add natural prepositions like 'in' or 'for' so it never reads like a raw SEO keyword such as 'blinds repairs Denver'). Copy each [[LINK]] query EXACTLY from the plan. Forbidden: Title Case generic anchors mid-sentence; anchor naming one product line while the plan URL is a different product page unless the destination title includes that brand term; raw same-site <a href> in body sections. " +
+  "Anchor text must share at least one distinctive word from the resolved destination page title, rewritten into natural grammatical English in sentence case (lowercase generic words; capitalize proper nouns/brands only; add natural prepositions like 'in' or 'for' so it never reads like a raw SEO keyword such as 'blinds repairs Denver'). Prefer concise natural 2-4 word noun-phrase anchors woven mid-sentence. Copy each [[LINK]] query EXACTLY from the plan. Forbidden: Title Case generic anchors mid-sentence; stiff exact-match keyword wrappers; meta-link scaffolding such as 'explained on our site', 'detailed on our page', 'featured on our website', or 'in our guide'; anchor naming one product line while the plan URL is a different product page unless the destination title includes that brand term; raw same-site <a href> in body sections. " +
   INTERNAL_LINK_ANCHOR_CASE_RULE.replace(/\*\*/g, "");
 
 export const INTERNAL_LINK_INTENT_ROUTING_RULE =

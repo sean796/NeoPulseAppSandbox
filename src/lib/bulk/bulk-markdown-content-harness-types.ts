@@ -20,6 +20,8 @@ export type HarnessPromptEnv = {
   llmAuditSummary?: string;
   dfsArticleAuditBlock?: string;
   firstPartyAuthorityBlock?: string;
+  /** neo-pulse-seo-data warehouse block (White Label client, last 30 days). */
+  clientSeoWarehouseBlock?: string;
   llmAuditAuthorityExternalPairs?: import("@/lib/content-generation/external-link-placeholders").ExternalLinkPair[];
   /** Full site record for primary city resolution (not { name, siteUrl } alone). */
   wordpressSite?: WordPressSite;

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyFinalHtmlDefectSafetyNet,
@@ -286,6 +288,24 @@ describe("harness-html-quality-control", () => {
     );
   });
 
+  it("audits factual consistency with a 48k article slice and rule (7)", () => {
+    const qcSrc = readFileSync(
+      resolve(__dirname, "../harness-html-quality-control.ts"),
+      "utf8",
+    );
+    expect(qcSrc).toContain(
+      "(7) Factual Consistency, Multi-Brand Parity, Recommendation Alignment & Spec Grounding",
+    );
+    expect(qcSrc).toContain("out.slice(0, 48000)");
+    expect(qcSrc).not.toContain("out.slice(0, 24000)");
+    expect(qcSrc).toContain("Prose and tables must agree on physical specs");
+    expect(qcSrc).toContain("ALWAYS repoint its href");
+    expect(qcSrc).toContain("never strip a body H2 down to 0 links");
+    expect(qcSrc).toContain("isExcludedBlogPlayLinkUrl");
+    expect(qcSrc).toContain(".slice(0, 100)");
+    expect(qcSrc).toContain("prefer repointing over unwrapping");
+  });
+
   it("unwraps self-links, normalizes body H2/H3 Standard Title Case while preserving FAQ questions, and flags repeated pricing boilerplate", () => {
     const html = [
       '<h2 id="how-to-evaluate">How To Evaluate Indoor Window Coverings For Florida Heat And Glare</h2>',
@@ -294,7 +314,7 @@ describe("harness-html-quality-control", () => {
       '<p>We recommend 1-3% openness solar shades for west rooms.</p>',
       '<h2 id="selecting-by-room">Selecting Indoor Window Coverings By Room</h2>',
       '<p>Pricing for indoor window coverings typically ranges from $150 to $600 per window installed.</p>',
-      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary><h3>How do solar shades handle salt air?</h3></summary><p>Composite and PVC-coated fabrics resist coastal humidity.</p></details></div>',
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>How do solar shades handle salt air?</summary><p>Composite and PVC-coated fabrics resist coastal humidity.</p></details></div>',
     ].join("\n");
 
     const cleaned = runDeterministicHarnessHtmlCleanup(html, {
@@ -305,9 +325,31 @@ describe("harness-html-quality-control", () => {
     expect(cleaned).toContain("How to Evaluate Indoor Window Coverings for Florida Heat and Glare");
     expect(cleaned).toContain("Selecting Indoor Window Coverings by Room");
     expect(cleaned).toContain("Our Recommendation: Room-by-Room Indoor Window Covering Plan");
-    expect(cleaned).toContain("<h3>How do solar shades handle salt air?</h3>");
+    expect(cleaned).toContain("<summary>How do solar shades handle salt air?</summary>");
+    expect(cleaned).not.toContain("<summary><h3>");
 
     const defects = scanHarnessHtmlContentDefects(cleaned);
     expect(defects.some((d) => d.kind === "repeated_pricing_boilerplate")).toBe(true);
+  });
+
+  it("flags date-token evergreen openers and meta-link scaffolding", () => {
+    const html = [
+      "<p>In December 2026, many shoppers ask about cellular shades for west-facing rooms.</p>",
+      "<p>Hunter Douglas features explained on our site, such as PowerView motorization.</p>",
+    ].join("");
+    const defects = scanHarnessHtmlContentDefects(html);
+    expect(defects.some((d) => d.kind === "date_token_opener")).toBe(true);
+    expect(defects.some((d) => d.kind === "meta_link_scaffolding")).toBe(true);
+  });
+
+  it("requires multi-brand parity and natural-anchor language in the QC system prompt", () => {
+    const qcSrc = readFileSync(
+      resolve(__dirname, "../harness-html-quality-control.ts"),
+      "utf8",
+    );
+    expect(qcSrc).toContain("Multi-Brand Parity");
+    expect(qcSrc).toContain("explained on our site");
+    expect(qcSrc).toContain("date-token evergreen openers");
+    expect(qcSrc).toContain("pulse-editorial-note");
   });
 });

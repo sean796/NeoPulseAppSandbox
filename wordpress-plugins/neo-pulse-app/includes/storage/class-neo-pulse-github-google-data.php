@@ -325,6 +325,36 @@ class Neo_Pulse_App_Github_Google_Data {
 		);
 	}
 
+	/**
+	 * Repo files the gsc / ga4 / gbp payloads will read for this site and window (for one parallel prefetch).
+	 *
+	 * @param array<string,mixed> $site
+	 * @param list<string>        $sections Any of gsc, ga4, gbp.
+	 * @return list<string>
+	 */
+	public static function repo_paths_for_site( array $site, string $start, string $end, array $sections ): array {
+		$resolved = self::resolve_folders_for_site( $site );
+		$months   = array_slice( self::months_in_range( $start, $end ), -self::MAX_MONTHLY_FILES );
+		$paths    = array();
+		$folders  = array(
+			'gsc' => array( $resolved['gscFolder'], 'gsc-daily.csv', true ),
+			'ga4' => array( $resolved['gaFolder'], 'ga-daily.csv', true ),
+			'gbp' => array( $resolved['gbpFolder'] ?? $resolved['gaFolder'], 'gbp-daily.csv', false ),
+		);
+		foreach ( $folders as $section => list( $folder, $file, $monthly ) ) {
+			if ( $folder === null || ! in_array( $section, $sections, true ) ) {
+				continue;
+			}
+			$paths[] = $folder . '/' . $file;
+			if ( $monthly ) {
+				foreach ( $months as $ym ) {
+					$paths[] = $folder . '/monthly/' . $ym . '.json';
+				}
+			}
+		}
+		return $paths;
+	}
+
 	/* ---------------------------------------------------------------- readers */
 
 	/**

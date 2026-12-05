@@ -30,6 +30,8 @@ export interface UniversalStudioHeaderProps {
 
   /** Band 1 right zone: primary icon actions (Auto SEO, Publish). */
   titleActions?: ReactNode;
+  /** Optional Band 1 leading control rendered as a separate slot to the left of the URL/page path. */
+  band1Start?: ReactNode;
   /**
    * Optional Band 1 left override (defaults to URL pill + prompt log).
    * Task Manager passes a path-style scope pill here.
@@ -74,6 +76,7 @@ export function UniversalStudioHeader({
   siteUrl,
   promptLogFile = null,
   titleActions,
+  band1Start,
   band1Left,
   hideDetailsPortal = false,
   filters,
@@ -124,8 +127,9 @@ export function UniversalStudioHeader({
     >
       {/* BAND 1: Studio Dropdown + External Live URL New Tab Link */}
       <div className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between border-b border-white/10 bg-black px-3 overflow-x-auto scrollbar-none">
-        {/* Left: Studio Select + Vertical Separator + Live URL Link Out (Locked min/max to prevent CLS) */}
+        {/* Left: Connected Site Dropdown (optional) + Live URL Link Out (Locked min/max to prevent CLS) */}
         <div className="flex min-w-0 shrink-0 items-center gap-2">
+          {band1Start ?? null}
           {band1Left != null ? (
             band1Left
           ) : (

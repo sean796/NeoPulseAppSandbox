@@ -24,6 +24,10 @@ import { loadApiKey } from "@/lib/api";
 import { Button, FileInput, RowButton, Progress } from "@/ui";
 import { MasterRulesFilesDialog } from "./MasterRulesFilesDialog";
 import { PROPERTIES_OVERVIEW_PANEL_TITLE_CLASS } from "./wordpress-properties-surfaces";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 
 const COPY = "font-sans text-base text-white";
 
@@ -366,7 +370,7 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
   }
 
   return (
-    <div className={`space-y-4 ${COPY}`}>
+    <div className={`space-y-3 ${COPY}`}>
       <FileInput
         ref={inputRef}
         accept=".txt,.md,.markdown,.docx,.pdf,application/pdf"
@@ -394,9 +398,11 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
         onDragLeave={onDropZoneDragLeave}
         onDragOver={onDropZoneDragOver}
         onDrop={onDropZoneDrop}
-        className={`flex min-h-[9rem] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 bg-ui-field/50 px-4 py-8 text-center ${COPY} ${disabled || busy ? "cursor-not-allowed" : ""}`}
+        className={`flex min-h-[9rem] cursor-pointer flex-col items-center justify-center gap-2 rounded-none border-0 bg-black px-4 py-8 text-center ${COPY} ${
+          isDragging ? "ring-2 ring-primary" : ""
+        } ${disabled || busy ? "cursor-not-allowed" : ""}`}
       >
-        <Upload className="h-8 w-8 text-white" aria-hidden />
+        <Upload className="h-8 w-8 text-primary" aria-hidden />
         <div className="font-semibold text-white">
           {busy
             ? summarizingPhase
@@ -406,11 +412,11 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
               ? "Drop to add"
               : "Drop files here or click to browse"}
         </div>
-        <p className="text-white">.txt, .md, .docx, .pdf</p>
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>.txt, .md, .docx, .pdf</p>
         {busy && (
           <div className="mt-2 w-full max-w-md px-1">
             <Progress value={progressValue} className="h-2 w-full bg-white/10" />
-            <p className="mt-1 text-white">
+            <p className={`mt-1 ${SETTINGS_STUDIO_DESC_CLASS}`}>
               {summarizingPhase ? "Extracting nested triples…" : "Reading file…"}
             </p>
           </div>
@@ -422,13 +428,15 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
           {sources.map((s, i) => (
             <li
               key={`${s.name}-${s.uploadedAt}-${i}`}
-              className={`flex items-center justify-between gap-3 rounded-md bg-black px-3 py-2 ${COPY}`}
+              className={`${SETTINGS_STUDIO_SUBPANEL_CLASS} flex-row items-center justify-between gap-3 py-2`}
             >
               <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <FileText className="h-4 w-4 shrink-0 text-white" />
+                  <FileText className="h-4 w-4 shrink-0 text-primary" />
                   <span className="break-words font-medium text-white">{s.name}</span>
-                  <span className="shrink-0 text-white">({s.content.length.toLocaleString()} chars)</span>
+                  <span className="shrink-0 tabular-nums text-zinc-400">
+                    ({s.content.length.toLocaleString()} chars)
+                  </span>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -451,13 +459,15 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
                   </Button>
                 ) : null}
                 <Button
-                  size="icon" icon={Trash2} aria-label="Remove file"
+                  size="icon"
+                  icon={Trash2}
+                  aria-label="Remove file"
                   variant="quiet"
                   type="button"
                   disabled={disabled || busy}
                   onClick={() => removeAt(i)}
                   title="Remove file"
-                ></Button>
+                />
               </div>
             </li>
           ))}
@@ -465,16 +475,19 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
       )}
 
       {sources.length > 0 && (
-        <div className="pt-3">
-          <RowButton
-            type="button"
-            onClick={() => setPreviewOpen((o) => !o)}
-          >
+        <div className="bg-black">
+          <RowButton type="button" onClick={() => setPreviewOpen((o) => !o)}>
             Combined text preview
-            {previewOpen ? <ChevronUp className="h-4 w-4 text-white" /> : <ChevronDown className="h-4 w-4 text-white" />}
+            {previewOpen ? (
+              <ChevronUp className="h-4 w-4 text-white" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-white" />
+            )}
           </RowButton>
           {previewOpen && (
-            <pre className={`mt-2 max-h-64 overflow-auto rounded-md bg-black p-3 leading-snug whitespace-pre-wrap break-words ${COPY}`}>
+            <pre
+              className={`max-h-64 overflow-auto rounded-none bg-zinc-950 p-3 leading-snug whitespace-pre-wrap break-words ${COPY}`}
+            >
               {combinedPreview}
             </pre>
           )}

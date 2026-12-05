@@ -111,8 +111,14 @@ export function useIndexManagerNavigation({
     };
   }, [handleManagerDashboardClusterChange, navigate]);
 
-  /** Legacy Studio / Flow / PR / Sitemap / Industry URLs → Creator Studio. */
+  /** Legacy Studio / Flow / PR / Sitemap / Industry / Local Grid URLs → their studio hosts. */
   useEffect(() => {
+    if (location.pathname === "/local-dominator") {
+      const params = new URLSearchParams(location.search);
+      params.set("tab", "local-grid");
+      navigate(`/organic-reporting?${params.toString()}${location.hash}`, { replace: true });
+      return;
+    }
     if (
       location.pathname === "/sitemap-optimizer" ||
       location.pathname === "/vertical-benchmarks"
@@ -160,6 +166,11 @@ export function useIndexManagerNavigation({
 
   const handleManagerTabChange = useCallback(
     (tab: string) => {
+      if (tab === "local-dominator") {
+        clearAgentRunOptimizerScope();
+        navigate("/organic-reporting?tab=local-grid");
+        return;
+      }
       if (tab === "vertical-benchmarks" || tab === "sitemap-optimizer") {
         clearAgentRunOptimizerScope();
         writeStoredStudioEditorMode("creator");

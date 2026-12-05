@@ -115,4 +115,19 @@ describe("UniversalStudioHeader", () => {
     expect(html).not.toContain("No active URL");
     expect(html).not.toContain('aria-label="Download prompt log"');
   });
+
+  it("renders band1Start as a separate slot to the left of the live URL pill", () => {
+    const html = renderToStaticMarkup(
+      createElement(UniversalStudioHeader, {
+        band1Start: createElement("button", { type: "button", "data-site-picker": "true" }, "Blinds West"),
+        activeUrl: "https://blindswest.ca/blog/french-door-blinds/",
+        urlDisplayLabel: "/blog/french-door-blinds/",
+      }),
+    );
+
+    const siteIdx = html.indexOf('data-site-picker="true"');
+    const urlIdx = html.indexOf("/blog/french-door-blinds/");
+    expect(siteIdx).toBeGreaterThanOrEqual(0);
+    expect(urlIdx).toBeGreaterThan(siteIdx);
+  });
 });

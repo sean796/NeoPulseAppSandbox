@@ -90,6 +90,9 @@ class Neo_Pulse_App_Agent_Run_Worker {
 			if ( $recipe === 'html_proof' && class_exists( 'Neo_Pulse_App_Html_Proof_Runner' ) ) {
 				Neo_Pulse_App_Html_Proof_Runner::resume( $run );
 			}
+			if ( $recipe === 'aiseo_blog_audit' && class_exists( 'Neo_Pulse_App_Aiseo_Audit_Runner' ) ) {
+				Neo_Pulse_App_Aiseo_Audit_Runner::resume( $run );
+			}
 			if ( $recipe === 'originality_authority' && class_exists( 'Neo_Pulse_App_Originality_Authority_Runner' ) ) {
 				Neo_Pulse_App_Originality_Authority_Runner::resume( $run );
 			}

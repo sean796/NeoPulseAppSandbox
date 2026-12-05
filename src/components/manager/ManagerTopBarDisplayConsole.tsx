@@ -143,11 +143,14 @@ function downloadSitePrefetchBundle(site: WordPressSite): boolean {
 export function ManagerTopBarDisplayConsole({
   variant,
 }: {
-  variant: "embedded" | "compact";
+  variant: "embedded" | "compact" | "dock" | "studio";
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const isOrganicDashboardRoute = /^\/sites\/[^/]+\/organic\/?$/.test(location.pathname);
+  const isDock = variant === "dock";
+  const isStudio = variant === "studio";
+  const isCompactSlot = isDock || isStudio;
   const { sites, handleConnectSite, handlePatchSite } = useWordPressSites();
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
   const measureRef = useRef<HTMLDivElement>(null);
@@ -187,10 +190,11 @@ export function ManagerTopBarDisplayConsole({
     setSiteMenuWidthPx((prev) => (prev === nextWidth ? prev : nextWidth));
   };
   useLayoutEffect(() => {
+    if (isCompactSlot) return;
     syncSiteMenuWidth();
-  }, [measureKey]);
+  }, [measureKey, isCompactSlot]);
   useLayoutEffect(() => {
-    if (!siteMenuOpen) return;
+    if (isCompactSlot || !siteMenuOpen) return;
     syncSiteMenuWidth();
     const menu = menuContentRef.current;
     if (!menu) return;
@@ -198,20 +202,25 @@ export function ManagerTopBarDisplayConsole({
     if (contentW > 0) {
       setSiteMenuWidthPx((prev) => (contentW > prev ? contentW : prev));
     }
-  }, [siteMenuOpen, measureKey]);
+  }, [siteMenuOpen, measureKey, isCompactSlot]);
 
   const siteChipWidthPx = siteMenuWidthPx > 0 ? siteMenuWidthPx : 120;
   const consoleWidthPx = siteChipWidthPx;
 
-  const siteMenuWidthStyle: CSSProperties | undefined =
-    siteMenuWidthPx > 0 ? { width: siteMenuWidthPx, minWidth: siteMenuWidthPx } : undefined;
-  const consoleWidthStyle: CSSProperties = { width: consoleWidthPx, minWidth: consoleWidthPx };
+  const siteMenuWidthStyle: CSSProperties | undefined = isCompactSlot
+    ? { minWidth: "var(--radix-dropdown-menu-trigger-width)" }
+    : siteMenuWidthPx > 0
+      ? { width: siteMenuWidthPx, minWidth: siteMenuWidthPx }
+      : undefined;
+  const consoleWidthStyle: CSSProperties | undefined = isCompactSlot
+    ? undefined
+    : { width: consoleWidthPx, minWidth: consoleWidthPx };
 
   const dropdownAnimateClass =
     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 duration-200";
 
   const dropdownItemClass = (index: number, selected = false) =>
-    variant === "embedded"
+    variant === "embedded" || isCompactSlot
       ? cn(
           MANAGER_NAV_DROPDOWN_ITEM_BASE,
           SITE_MENU_ITEM_INSET,
@@ -223,7 +232,7 @@ export function ManagerTopBarDisplayConsole({
         );
 
   const triggerHoverClass =
-    variant === "embedded"
+    variant === "embedded" || isCompactSlot
       ? "rounded-none hover:bg-ui-field-hover data-[state=open]:bg-ui-field-hover"
       : "hover:bg-ui-field-hover data-[state=open]:bg-ui-field-hover";
 
@@ -286,15 +295,24 @@ export function ManagerTopBarDisplayConsole({
           </div>
         ) : null}
       </div>
-      <div className={MANAGER_DISPLAY_CONSOLE_ROW} style={consoleWidthStyle}>
+      <div
+        className={cn(
+          MANAGER_DISPLAY_CONSOLE_ROW,
+          isDock && "w-full min-w-0",
+          isStudio && "h-8 w-[13.5rem] min-w-[13.5rem] max-w-[13.5rem]",
+        )}
+        style={consoleWidthStyle}
+      >
         {sites.length === 0 || !activeSite ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <span
                 className={cn(
-                  MANAGER_HEADER_BADGE_SIZE,
+                  isStudio ? "h-8 min-h-8 border border-white/10" : MANAGER_HEADER_BADGE_SIZE,
                   MANAGER_DISPLAY_NAME_BAND,
-                  "inline-flex min-w-[7rem] items-center px-2.5 text-muted-foreground opacity-60",
+                  isStudio && "h-8",
+                  "inline-flex items-center px-2.5 text-muted-foreground opacity-60",
+                  isCompactSlot ? "w-full min-w-0 truncate" : "min-w-[7rem]",
                 )}
                 aria-label="None connected"
               >
@@ -308,10 +326,14 @@ export function ManagerTopBarDisplayConsole({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                style={siteMenuWidthStyle}
+                style={isCompactSlot ? undefined : siteMenuWidthStyle}
                 className={cn(
-                  "inline-flex h-9 shrink-0 cursor-pointer items-stretch overflow-visible border-0 bg-transparent p-0 text-left shadow-none outline-none transition-colors",
+                  "inline-flex shrink-0 cursor-pointer items-stretch overflow-visible bg-transparent p-0 text-left shadow-none outline-none transition-colors",
+                  isStudio
+                    ? "h-8 w-full min-w-0 border border-white/10 hover:border-white/20"
+                    : "h-9 border-0",
                   "focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-0",
+                  isDock && "w-full min-w-0",
                   triggerHoverClass,
                   isSiteWarmLoading && MANAGER_DISPLAY_SITE_WARMING,
                 )}
@@ -323,6 +345,8 @@ export function ManagerTopBarDisplayConsole({
                   label={wordpressSiteMenuDisplayName(activeSite)}
                   isWarming={isSiteWarmLoading}
                   nameBandClassName={nameBandAlertClass || undefined}
+                  truncateLabel={isCompactSlot}
+                  heightClassName={isStudio ? "h-full" : undefined}
                 />
               </button>
             </DropdownMenuTrigger>
@@ -335,6 +359,7 @@ export function ManagerTopBarDisplayConsole({
                 MANAGER_DISPLAY_DROPDOWN_PANEL,
                 dropdownAnimateClass,
                 "!overflow-y-auto !overflow-x-clip p-0",
+                isCompactSlot && "z-[100]",
               )}
             >
               <DropdownMenuItem

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, CircleHelp, Download, Sparkles, Trash2, X } from "lucide-react";
+import { ChevronRight, Download, Sparkles, Trash2, X } from "lucide-react";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { useTaskManagerOptional } from "@/contexts/task-manager-context";
 import { cn } from "@/lib/utils";
@@ -292,14 +292,6 @@ function SidebarIconCluster({
   return (
     <div className="flex h-8 shrink-0 items-center gap-1">
       <PulseAssistClock className="shrink-0" />
-      <Button
-        size="icon"
-        icon={CircleHelp}
-        variant="tool"
-        aria-label="Create a ticket"
-        title="Create a ticket"
-        onClick={() => actions?.get().createTicket()}
-      />
       <Button
         size="icon"
         icon={Download}

@@ -7,9 +7,11 @@ import { DecisionAuditRowBadge } from "@/components/keyword-research/bulk/Decisi
 import {
   contentOptimizerRowStripeClass,
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
-import { PPC_CAMPAIGN_ROW_FIELD_CELL } from "@/components/ppc/google/google-ads-row-constants";
 import { Field } from "@/ui";
 import { cn } from "@/lib/utils";
+
+const BLOG_IDEA_ROW_FIELD_CELL =
+  "flex min-w-0 w-full items-center border-0 bg-transparent px-0 py-0";
 import {
   BLOG_IDEA_ROW_GRID_CLASS,
   BLOG_IDEA_ROW_GRID_NO_SELECT_CLASS,
@@ -177,7 +179,7 @@ export function BlogIdeaRowCompact({
 
     const slotFields = (
       <>
-        <div className={cn(PPC_CAMPAIGN_ROW_FIELD_CELL, "pl-[5px]")}>
+        <div className={cn(BLOG_IDEA_ROW_FIELD_CELL, "pl-[5px]")}>
           <Field
             type="text"
             value={row.keyword ?? ""}
@@ -188,7 +190,7 @@ export function BlogIdeaRowCompact({
             onChange={(e) => onRowChange({ keyword: e.target.value })}
           />
         </div>
-        <div className={PPC_CAMPAIGN_ROW_FIELD_CELL}>
+        <div className={BLOG_IDEA_ROW_FIELD_CELL}>
           <Field
             type="text"
             value={row.modifier ?? ""}

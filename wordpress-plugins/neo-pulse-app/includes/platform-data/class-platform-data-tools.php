@@ -75,7 +75,17 @@ class Neo_Pulse_App_Platform_Data_Tools {
 		self::register_tool( 'ads_reporting_status', array( __CLASS__, 'tool_ads_reporting_status' ), 'Google Ads reporting connection status for the active property. Requires a 10-digit googleAdsCustomerId.' );
 		self::register_tool( 'ads_reporting_compare_summary', array( __CLASS__, 'tool_ads_reporting_compare_summary' ), 'PPC MoM or YoY compare summary from the Ads reporting bundle. Params: comparePreset (mom|yoy).' );
 		self::register_tool( 'post_creator_status', array( __CLASS__, 'tool_post_creator_status' ), 'Post creator readiness for a WordPress site (credentials, scheduling hints).' );
-		self::register_tool( 'ga_organic_summary', array( __CLASS__, 'tool_ga_organic_summary' ), 'GA4 organic traffic and conversions vs comparison period.' );
+		self::register_tool( 'ga_organic_summary', array( __CLASS__, 'tool_ga_organic_summary' ), 'GA4 organic traffic from neo-pulse-seo-data vs comparison period.' );
+		self::register_tool( 'seo_repo_summary', array( __CLASS__, 'tool_seo_repo_summary' ), 'Client SUMMARY.md overview from neo-pulse-seo-data (GA4, GSC, leads, PromptWatch, Local Grid).' );
+		self::register_tool( 'seo_repo_gbp_summary', array( __CLASS__, 'tool_seo_repo_gbp_summary' ), 'Google Business Profile performance from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_promptwatch', array( __CLASS__, 'tool_seo_repo_promptwatch' ), 'PromptWatch AI visibility, SoV, sentiment, brands, and cited URLs from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_ndus_leads', array( __CLASS__, 'tool_seo_repo_ndus_leads' ), 'NDUS SEO and GBP lead totals from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_local_grid', array( __CLASS__, 'tool_seo_repo_local_grid' ), 'Local Grid rank scans from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_semrush', array( __CLASS__, 'tool_seo_repo_semrush' ), 'Semrush organic keywords and competitors archive from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_portfolio', array( __CLASS__, 'tool_seo_repo_portfolio' ), 'Cross-client portfolio overview from neo-pulse-seo-data.' );
+		self::register_tool( 'seo_repo_site_changes', array( __CLASS__, 'tool_seo_repo_site_changes' ), 'Wayback site changelog from neo-pulse-seo-data archive. Params: startDate, endDate, url?, postId?, event?, limit.' );
+		self::register_tool( 'seo_repo_url_revisions', array( __CLASS__, 'tool_seo_repo_url_revisions' ), 'Wayback revision timeline for one URL or postId from neo-pulse-seo-data archive. Params: url or postId, postType?, limit.' );
+		self::register_tool( 'seo_repo_wayback_diff', array( __CLASS__, 'tool_seo_repo_wayback_diff' ), 'Field-level Wayback diff between two archive blobs or dates. Params: url or postId, fromSha/toSha or fromDate/toDate.' );
 	}
 
 	/**
@@ -97,8 +107,28 @@ class Neo_Pulse_App_Platform_Data_Tools {
 			}
 		}
 
-		if ( self::gsc_configured() ) {
-			foreach ( array( 'gsc_status', 'gsc_top_queries', 'gsc_top_pages', 'gsc_blog_performers', 'gsc_page_queries', 'gsc_performance_summary', 'gsc_reporting_status', 'gsc_reporting_compare_summary' ) as $id ) {
+		if ( self::seo_repo_configured() ) {
+			foreach ( array(
+				'gsc_status',
+				'gsc_top_queries',
+				'gsc_top_pages',
+				'gsc_blog_performers',
+				'gsc_page_queries',
+				'gsc_performance_summary',
+				'gsc_reporting_status',
+				'gsc_reporting_compare_summary',
+				'ga_organic_summary',
+				'seo_repo_summary',
+				'seo_repo_gbp_summary',
+				'seo_repo_promptwatch',
+				'seo_repo_ndus_leads',
+				'seo_repo_local_grid',
+				'seo_repo_semrush',
+				'seo_repo_portfolio',
+				'seo_repo_site_changes',
+				'seo_repo_url_revisions',
+				'seo_repo_wayback_diff',
+			) as $id ) {
 				if ( isset( self::$descriptions[ $id ] ) ) {
 					$tools[] = array(
 						'id'          => $id,
@@ -116,15 +146,6 @@ class Neo_Pulse_App_Platform_Data_Tools {
 						'description' => self::$descriptions[ $id ],
 					);
 				}
-			}
-		}
-
-		if ( self::ga_configured( $body ) ) {
-			if ( isset( self::$descriptions['ga_organic_summary'] ) ) {
-				$tools[] = array(
-					'id'          => 'ga_organic_summary',
-					'description' => self::$descriptions['ga_organic_summary'],
-				);
 			}
 		}
 
@@ -170,14 +191,13 @@ class Neo_Pulse_App_Platform_Data_Tools {
 		if ( Neo_Pulse_App_Platform_Inventory::inventory_configured( $body ) ) {
 			$sources[] = 'inventory';
 		}
-		if ( self::gsc_configured() ) {
+		if ( self::seo_repo_configured() ) {
+			$sources[] = 'seo_repo';
 			$sources[] = 'gsc';
+			$sources[] = 'ga';
 		}
 		if ( self::ads_configured() ) {
 			$sources[] = 'ads';
-		}
-		if ( self::ga_configured( $body ) ) {
-			$sources[] = 'ga';
 		}
 
 		$system = 'Return JSON only: {"tools":[{"id":"inventory_grade","params":{"post_type":"post","limit":10}}],"reason":"brief"}. Pick 0-' . self::MAX_TOOLS . ' read-only data tools. Use inventory_grade for grade, score, rate, or "out of ten" post/page quality requests and for why/explain-grade follow-ups. Use inventory_audit for broken, incomplete, missing meta/keyword/SEO questions. Use inventory_recent for latest post lists without scoring. Use inventory_grep only for literal title/URL/keyword search. Do not leave tools empty when the user asks to grade or score posts. Leave tools empty only for pure UI/how-to with no site data need.';
@@ -762,127 +782,59 @@ class Neo_Pulse_App_Platform_Data_Tools {
 
 	/** @param array<string,mixed> $body @param array<string,mixed> $params @return array{ok:bool,note?:string,lines?:array<int,string>,rows?:array<int,array<string,mixed>>} */
 	public static function tool_ga_organic_summary( array $body, array $params, string $message ): array {
-		$site_url    = self::resolve_site_url( $body, $params, $message );
-		$property_id = self::resolve_ga_property_id( $body, $params, $site_url );
-		if ( $property_id === '' ) {
-			return array( 'ok' => false, 'note' => 'No GA4 propertyId for this site.' );
-		}
-		$current = self::resolve_gsc_dates( $params );
-		$compare = self::resolve_compare_dates( $params, $current );
-		$result  = Neo_Pulse_App_Ga_Api::report_data(
-			array(
-				'propertyId'       => $property_id,
-				'startDate'        => $current['startDate'],
-				'endDate'          => $current['endDate'],
-				'compareStartDate' => $compare['compareStartDate'],
-				'compareEndDate'   => $compare['compareEndDate'],
-			)
-		);
-		$body_data = isset( $result['body'] ) && is_array( $result['body'] ) ? $result['body'] : array();
-		if ( empty( $body_data['success'] ) ) {
-			return array(
-				'ok'   => false,
-				'note' => isset( $body_data['error'] ) ? (string) $body_data['error'] : 'GA organic summary failed.',
-			);
-		}
-		$organic = isset( $body_data['organicTraffic'] ) && is_array( $body_data['organicTraffic'] ) ? $body_data['organicTraffic'] : array();
-		$conv    = isset( $body_data['conversions'] ) && is_array( $body_data['conversions'] ) ? $body_data['conversions'] : array();
-		$lines   = array(
-			'Property: ' . $property_id,
-			'Period: ' . $current['startDate'] . ' to ' . $current['endDate'],
-			'Organic sessions current: ' . (int) ( $organic['current'] ?? 0 ) . ' | compare: ' . (int) ( $organic['compare'] ?? 0 ),
-			'Conversions current: ' . (int) ( $conv['current'] ?? 0 ) . ' | compare: ' . (int) ( $conv['compare'] ?? 0 ),
-		);
-		return array(
-			'ok'    => true,
-			'lines' => $lines,
-		);
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_ga_organic_summary( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_summary( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_summary( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_gbp_summary( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_gbp_summary( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_promptwatch( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_promptwatch( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_ndus_leads( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_ndus_leads( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_local_grid( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_local_grid( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_semrush( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_semrush( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_portfolio( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::tool_seo_repo_portfolio( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_site_changes( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Archive_Tools::tool_seo_repo_site_changes( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_url_revisions( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Archive_Tools::tool_seo_repo_url_revisions( $body, $params, $message );
+	}
+
+	public static function tool_seo_repo_wayback_diff( array $body, array $params, string $message ): array {
+		return Neo_Pulse_App_Platform_Data_Archive_Tools::tool_seo_repo_wayback_diff( $body, $params, $message );
+	}
+
+	private static function seo_repo_configured(): bool {
+		return Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::is_configured();
 	}
 
 	private static function gsc_configured(): bool {
-		return Neo_Pulse_App_Platform_Data_Gsc_Tools::configured();
+		return self::seo_repo_configured();
 	}
 
 	private static function ads_configured(): bool {
 		return Neo_Pulse_App_Google_Ads_Oauth::is_configured();
-	}
-
-	/** @param array<string,mixed> $body */
-	private static function ga_configured( array $body ): bool {
-		$status = Neo_Pulse_App_Ga_Credentials::credentials_status();
-		if ( empty( $status['configured'] ) ) {
-			return false;
-		}
-		return self::resolve_ga_property_id( $body, array(), self::resolve_site_url( $body, array(), '' ) ) !== '';
-	}
-
-	/** @param array<string,mixed> $body @param array<string,mixed> $params */
-	private static function resolve_site_url( array $body, array $params, string $message ): string {
-		if ( ! empty( $params['siteUrl'] ) ) {
-			return esc_url_raw( trim( (string) $params['siteUrl'] ) );
-		}
-
-		$ctx   = isset( $body['properties_context'] ) && is_array( $body['properties_context'] ) ? $body['properties_context'] : array();
-		$props = isset( $ctx['properties'] ) && is_array( $ctx['properties'] ) ? $ctx['properties'] : array();
-		$msg   = strtolower( $message );
-
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['name'] ) || empty( $prop['siteUrl'] ) ) {
-				continue;
-			}
-			$name = strtolower( trim( (string) $prop['name'] ) );
-			if ( $name !== '' && $msg !== '' && strpos( $msg, $name ) !== false ) {
-				return esc_url_raw( trim( (string) $prop['siteUrl'] ) );
-			}
-		}
-
-		$active_id = isset( $ctx['activePropertyId'] ) ? sanitize_text_field( (string) $ctx['activePropertyId'] ) : '';
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['siteUrl'] ) ) {
-				continue;
-			}
-			if ( $active_id !== '' && isset( $prop['id'] ) && sanitize_text_field( (string) $prop['id'] ) === $active_id ) {
-				return esc_url_raw( trim( (string) $prop['siteUrl'] ) );
-			}
-		}
-
-		if ( ! empty( $body['siteUrl'] ) ) {
-			return esc_url_raw( trim( (string) $body['siteUrl'] ) );
-		}
-
-		return '';
-	}
-
-	/** @param array<string,mixed> $body @param array<string,mixed> $params */
-	private static function resolve_ga_property_id( array $body, array $params, string $site_url ): string {
-		if ( ! empty( $params['propertyId'] ) ) {
-			return trim( (string) $params['propertyId'] );
-		}
-
-		$ctx    = isset( $body['properties_context'] ) && is_array( $body['properties_context'] ) ? $body['properties_context'] : array();
-		$props  = isset( $ctx['properties'] ) && is_array( $ctx['properties'] ) ? $ctx['properties'] : array();
-		$target = self::normalize_url_host( $site_url );
-
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['ga4PropertyId'] ) ) {
-				continue;
-			}
-			if ( $target !== '' && ! empty( $prop['siteUrl'] ) && self::normalize_url_host( (string) $prop['siteUrl'] ) === $target ) {
-				return trim( (string) $prop['ga4PropertyId'] );
-			}
-		}
-
-		$active_id = isset( $ctx['activePropertyId'] ) ? sanitize_text_field( (string) $ctx['activePropertyId'] ) : '';
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['ga4PropertyId'] ) ) {
-				continue;
-			}
-			if ( $active_id !== '' && isset( $prop['id'] ) && sanitize_text_field( (string) $prop['id'] ) === $active_id ) {
-				return trim( (string) $prop['ga4PropertyId'] );
-			}
-		}
-
-		return '';
 	}
 
 	/** @param array<string,mixed> $body */
@@ -904,60 +856,6 @@ class Neo_Pulse_App_Platform_Data_Tools {
 			return esc_url_raw( (string) $body['siteUrl'] );
 		}
 		return 'none';
-	}
-
-	/** @param array<string,mixed> $params */
-	private static function resolve_gsc_dates( array $params ): array {
-		$def = self::default_gsc_dates();
-		return array(
-			'startDate' => ! empty( $params['startDate'] ) ? sanitize_text_field( (string) $params['startDate'] ) : $def['startDate'],
-			'endDate'   => ! empty( $params['endDate'] ) ? sanitize_text_field( (string) $params['endDate'] ) : $def['endDate'],
-		);
-	}
-
-	/** @param array<string,mixed> $params @param array{startDate:string,endDate:string} $current */
-	private static function resolve_compare_dates( array $params, array $current ): array {
-		if ( ! empty( $params['compareStartDate'] ) && ! empty( $params['compareEndDate'] ) ) {
-			return array(
-				'compareStartDate' => sanitize_text_field( (string) $params['compareStartDate'] ),
-				'compareEndDate'   => sanitize_text_field( (string) $params['compareEndDate'] ),
-			);
-		}
-		return self::default_compare_dates( $current );
-	}
-
-	/** @return array{startDate:string,endDate:string} */
-	private static function default_gsc_dates(): array {
-		$end = new DateTimeImmutable( '-3 days', new DateTimeZone( 'UTC' ) );
-		return array(
-			'startDate' => $end->modify( '-27 days' )->format( 'Y-m-d' ),
-			'endDate'   => $end->format( 'Y-m-d' ),
-		);
-	}
-
-	/** @param array{startDate:string,endDate:string} $current @return array{compareStartDate:string,compareEndDate:string} */
-	private static function default_compare_dates( array $current ): array {
-		$start     = new DateTimeImmutable( $current['startDate'], new DateTimeZone( 'UTC' ) );
-		$end       = new DateTimeImmutable( $current['endDate'], new DateTimeZone( 'UTC' ) );
-		$days      = (int) $start->diff( $end )->days + 1;
-		$cmp_end   = $start->modify( '-1 day' );
-		$cmp_start = $cmp_end->modify( '-' . ( $days - 1 ) . ' days' );
-		return array(
-			'compareStartDate' => $cmp_start->format( 'Y-m-d' ),
-			'compareEndDate'   => $cmp_end->format( 'Y-m-d' ),
-		);
-	}
-
-	private static function normalize_url_host( string $url ): string {
-		$parts = wp_parse_url( trim( $url ) );
-		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
-			return '';
-		}
-		$host = strtolower( (string) $parts['host'] );
-		if ( str_starts_with( $host, 'www.' ) ) {
-			$host = substr( $host, 4 );
-		}
-		return $host;
 	}
 
 	/** @return array<string,mixed>|null */

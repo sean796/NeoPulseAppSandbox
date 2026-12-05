@@ -14,7 +14,7 @@ describe("white-label spend tab", () => {
   it("allows tab=spend and maps it to the spend section only", () => {
     const schema = read("organic-dashboard/class-organic-dashboard-white-label-schema.php");
     expect(schema).toContain("'spend'");
-    expect(schema).toContain("Invalid tab. Use ai, seo, spend, or all.");
+    expect(schema).toContain("Invalid tab. Use ai, seo, spend, ppc, or all.");
     expect(schema).toMatch(/if \(\s*\$tab === 'spend'\s*\)/);
   });
 

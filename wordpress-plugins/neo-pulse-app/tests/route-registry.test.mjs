@@ -19,40 +19,38 @@ describe("neo-pulse-app route registry", () => {
     expect(NEO_PULSE_APP_VISIBLE_TAB_ROUTES.length).toBeGreaterThanOrEqual(8);
     const gmb = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "gmb/config-status");
     expect(gmb?.method).toBe("GET");
-    const publish = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/publish-campaign");
-    expect(publish?.method).toBe("POST");
+    const adsReporting = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/fetch-reporting-bundle");
+    expect(adsReporting?.method).toBe("POST");
+    expect(NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/publish-campaign")).toBeUndefined();
+    expect(NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/fetch-ppc-research-signals")).toBeUndefined();
+    expect(NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/fetch-campaign-insights")).toBeUndefined();
+    expect(NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/import-search-campaigns")).toBeUndefined();
   });
 
-  it("registers the Google Ads publish-campaign handler", () => {
+  it("keeps Google Ads reporting without PPC campaign module handlers", () => {
     const handlerPath = join(__dirname, "../includes/google-ads/class-google-ads-route-handlers.php");
     const handlerSource = readFileSync(handlerPath, "utf8");
-    expect(handlerSource).toContain("publish-campaign");
-    expect(handlerSource).toContain("Neo_Pulse_App_Google_Ads_Campaign_Publisher::publish_campaign");
+    expect(handlerSource).toContain("fetch-reporting-bundle");
+    expect(handlerSource).toContain("Neo_Pulse_App_Google_Ads_Reporting_Bundle::fetch_reporting_bundle");
+    expect(handlerSource).not.toContain("publish-campaign");
+    expect(handlerSource).not.toContain("fetch-ppc-research-signals");
+    expect(handlerSource).not.toContain("fetch-campaign-insights");
+    expect(handlerSource).not.toContain("import-search-campaigns");
+    expect(handlerSource).not.toContain("Campaign_Publisher");
+    expect(handlerSource).not.toContain("Ppc_Research");
+    expect(handlerSource).not.toContain("Campaign_Insights");
+    expect(handlerSource).not.toContain("Campaign_Import");
   });
 
-  it("registers fetch-ppc-research-signals", () => {
-    const fetchRoute = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/fetch-ppc-research-signals");
-    expect(fetchRoute?.method).toBe("POST");
-    const handlerPath = join(__dirname, "../includes/google-ads/class-google-ads-route-handlers.php");
+  it("keeps GMB OAuth, performance, and categories without posts handlers", () => {
+    const handlerPath = join(__dirname, "../includes/gmb/class-gmb-route-handlers.php");
     const handlerSource = readFileSync(handlerPath, "utf8");
-    expect(handlerSource).toContain("fetch-ppc-research-signals");
-    expect(handlerSource).toContain("Neo_Pulse_App_Google_Ads_Ppc_Research::fetch_signals");
-  });
-
-  it("registers fetch-campaign-insights", () => {
-    const fetchRoute = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/fetch-campaign-insights");
-    expect(fetchRoute?.method).toBe("POST");
-    const handlerPath = join(__dirname, "../includes/google-ads/class-google-ads-route-handlers.php");
-    const handlerSource = readFileSync(handlerPath, "utf8");
-    expect(handlerSource).toContain("fetch-campaign-insights");
-    expect(handlerSource).toContain("Neo_Pulse_App_Google_Ads_Campaign_Insights::fetch_campaign_insights");
-    const insightsSource = readFileSync(
-      join(__dirname, "../includes/google-ads/class-google-ads-campaign-insights.php"),
-      "utf8",
-    );
-    expect(insightsSource).toContain("adGroupDailySeriesById");
-    expect(insightsSource).toContain("keywordDailySeriesByKey");
-    expect(insightsSource).toContain("recommendations");
+    expect(handlerSource).toContain("performance");
+    expect(handlerSource).toContain("recommend-categories");
+    expect(handlerSource).not.toContain("posts-inventory");
+    expect(handlerSource).not.toContain("publish-from-harness");
+    expect(handlerSource).not.toContain("process-schedule-queue");
+    expect(handlerSource).not.toContain("Gmb_Posts");
   });
 
   it("runs the Wave 0 auth gate before any handler branch", () => {
@@ -73,7 +71,7 @@ describe("neo-pulse-app route registry", () => {
     );
     const publicEntries = publicBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
     const machineEntries = machineBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
-    expect(publicEntries.length).toBe(25);
+    expect(publicEntries.length).toBe(26);
     expect(machineEntries.length).toBe(2);
     expect(dispatcherSource).not.toContain("organic-dashboard/client-report/");
     for (const entry of [
@@ -103,6 +101,7 @@ describe("neo-pulse-app route registry", () => {
       "'POST', 'careers/submit'",
       "'POST', 'integrations/hub-data-export'",
       "'POST', 'integrations/hub-data-import'",
+      "'POST', 'site-archive/pull'",
     ]) {
       expect(dispatcherSource).toContain(entry);
     }
@@ -152,14 +151,5 @@ describe("neo-pulse-app route registry", () => {
     );
     expect(chatRoute).not.toContain("body['apiKey']");
     expect(chatRoute).not.toContain("use_request_api_key( $api_key");
-  });
-
-  it("registers import-search-campaigns", () => {
-    const fetchRoute = NEO_PULSE_APP_VISIBLE_TAB_ROUTES.find((r) => r.path === "google-ads/import-search-campaigns");
-    expect(fetchRoute?.method).toBe("POST");
-    const handlerPath = join(__dirname, "../includes/google-ads/class-google-ads-route-handlers.php");
-    const handlerSource = readFileSync(handlerPath, "utf8");
-    expect(handlerSource).toContain("import-search-campaigns");
-    expect(handlerSource).toContain("Neo_Pulse_App_Google_Ads_Campaign_Import::import_search_campaigns");
   });
 });

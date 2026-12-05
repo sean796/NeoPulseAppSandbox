@@ -74,30 +74,6 @@ class Neo_Pulse_App_Gmb_Route_Handlers {
 			return;
 		}
 
-		if ( $subpath === 'posts-inventory' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Gmb_Posts::posts_inventory( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'pick-blog-post' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Gmb_Posts::pick_blog_post( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'publish-from-harness' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Gmb_Posts::publish_from_harness( $body );
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'process-schedule-queue' && $method === 'POST' ) {
-			$result = Neo_Pulse_App_Gmb_Posts::process_schedule_queue();
-			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
 		if ( $subpath === 'recommend-categories' && $method === 'POST' ) {
 			$result = Neo_Pulse_App_Gmb_Categories::recommend( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
@@ -113,17 +89,6 @@ class Neo_Pulse_App_Gmb_Route_Handlers {
 		if ( $subpath === 'write-categories' && $method === 'POST' ) {
 			$result = Neo_Pulse_App_Gmb_Categories::write( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
-			return;
-		}
-
-		if ( $subpath === 'generate-social-copy' && $method === 'POST' ) {
-			Neo_Pulse_App_Api_Dispatcher::send_json(
-				array(
-					'success' => false,
-					'error'   => 'generate-social-copy is not implemented in neo-pulse-app yet.',
-				),
-				501
-			);
 			return;
 		}
 

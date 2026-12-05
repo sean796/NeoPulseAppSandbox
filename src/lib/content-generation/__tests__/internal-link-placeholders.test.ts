@@ -76,6 +76,8 @@ describe("INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK", () => {
     expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).toContain("table cells");
     expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).toContain("[text](https://...)");
     expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).toContain(". durable window coverings");
+    expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).toContain("explained on our site");
+    expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).toContain("Forbidden meta-link scaffolding");
     expect(INTERNAL_LINK_PLACEHOLDER_PROMPT_BLOCK).not.toMatch(/\bEnergy Efficiency\b/);
   });
 });
@@ -388,6 +390,68 @@ describe("resolveInternalLinkPlaceholdersInHtml", () => {
     });
     expect(out).toContain('href="https://blindmagic.com/operating-systems/powerview-automation/"');
     expect(out).not.toContain("softtouch");
+  });
+
+  it("resolves duplicate plan URLs across sections to distinct unused catalog URLs", async () => {
+    const catalog = [
+      {
+        id: 31,
+        slug: "banded-shades",
+        title: "Banded Shades",
+        excerpt: "",
+        link: "https://shutterspot.com/banded-shades/",
+        date_gmt: "2026-01-01",
+        collection: "pages",
+        postType: "page" as const,
+      },
+      {
+        id: 32,
+        slug: "sheer-shades",
+        title: "Sheer Shades",
+        excerpt: "",
+        link: "https://shutterspot.com/sheer-shades/",
+        date_gmt: "2026-01-01",
+        collection: "pages",
+        postType: "page" as const,
+      },
+      {
+        id: 33,
+        slug: "blinds-vs-shades",
+        title: "Blinds vs Shades",
+        excerpt: "",
+        link: "https://shutterspot.com/blog/blinds-vs-shades/",
+        date_gmt: "2026-01-01",
+        collection: "posts",
+        postType: "post" as const,
+      },
+    ];
+    const html = [
+      "<h2>Compare</h2><p>See [[LINK:blinds vs shades|blinds vs shades]] for context.</p>",
+      "<h2>Choose</h2><p>Also review [[LINK:blinds vs shades|blinds vs shades]] when picking sheer options.</p>",
+    ].join("");
+    const out = await resolveInternalLinkPlaceholdersInHtml(html, {
+      siteUrl: "https://shutterspot.com",
+      wordPressPosts: catalog,
+      linkTargetsPlan: {
+        pageTargets: [],
+        blogTargets: [
+          {
+            url: "https://shutterspot.com/blog/blinds-vs-shades/",
+            title: "Blinds vs Shades",
+            query: "blinds vs shades",
+            suggestedAnchor: "blinds vs shades",
+            sectionHints: ["Compare", "Choose"],
+          },
+        ],
+      },
+      matchQueriesToUrls: matchInOrder([
+        "https://shutterspot.com/sheer-shades/",
+      ]),
+    });
+    expect(out).toContain('href="https://shutterspot.com/blog/blinds-vs-shades/"');
+    expect(out).toContain('href="https://shutterspot.com/sheer-shades/"');
+    expect((out.match(/blinds-vs-shades/g) ?? []).length).toBe(1);
+    expect(out).not.toContain("[[LINK:");
   });
 });
 

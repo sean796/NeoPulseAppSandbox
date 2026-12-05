@@ -233,3 +233,18 @@ export const WL_CARTESIAN_GRID_PROPS = {
   horizontal: true as const,
   vertical: true as const,
 };
+
+/** Shared Recharts tooltip styling (follows active dark Pulse studio or light share theme). */
+export const WL_CHART_TOOLTIP_PROPS = {
+  cursor: false as const,
+  contentStyle: {
+    borderRadius: "var(--wl-radius)",
+    border: "1px solid var(--wl-border)",
+    backgroundColor: "var(--wl-canvas)",
+    color: "var(--wl-ink)",
+    fontSize: "1rem",
+  },
+  labelStyle: {
+    color: "var(--wl-ink)",
+  },
+};

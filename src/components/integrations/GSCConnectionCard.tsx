@@ -1,6 +1,14 @@
 import React, { useState, useCallback } from "react";
 import { notify } from "@/lib/app-notifications";
-import { NOTIFY_FAILED_TO_COPY_EMAIL_TO_CLIPBOARD, NOTIFY_FAILED_TO_COPY_LIST, NOTIFY_GSC_EMAIL_COPIED_TO_CLIPBOARD, NOTIFY_GSC_NO_PROPERTIES_RETURNED, NOTIFY_PROPERTY_LIST_COPIED_TO_CLIPBOARD, NOTIFY_TESTING_GSC_CONNECTION, notifyGscConnectedXProperties } from "@/lib/notify-messages";
+import {
+  NOTIFY_FAILED_TO_COPY_EMAIL_TO_CLIPBOARD,
+  NOTIFY_FAILED_TO_COPY_LIST,
+  NOTIFY_GSC_EMAIL_COPIED_TO_CLIPBOARD,
+  NOTIFY_GSC_NO_PROPERTIES_RETURNED,
+  NOTIFY_PROPERTY_LIST_COPIED_TO_CLIPBOARD,
+  NOTIFY_TESTING_GSC_CONNECTION,
+  notifyGscConnectedXProperties,
+} from "@/lib/notify-messages";
 import { TestTube, Copy, Check, Search } from "lucide-react";
 import { BACKEND_API_BASE } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
@@ -11,6 +19,11 @@ import {
 } from "@/hooks/use-gsc-service-account-identity";
 import { logger } from "@/lib/logger";
 import type { GscTestSiteRow } from "./gsc-feature-types";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 
 /** Service account email, copy, and test connection - use on Settings or inside {@link GSCFeature}. */
 export const GSCConnectionCard: React.FC<{ identity: GscServiceAccountIdentity }> = ({ identity }) => {
@@ -59,9 +72,9 @@ export const GSCConnectionCard: React.FC<{ identity: GscServiceAccountIdentity }
     try {
       notify.info(NOTIFY_TESTING_GSC_CONNECTION);
       const response = await fetch(`${BACKEND_API_BASE}/api/gsc/test-connection`, {
-        method: 'GET',
+        method: "GET",
         credentials: "include",
-        headers: neoPulseApiHeaders({ 'Content-Type': 'application/json' }),
+        headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
       });
       if (!response.ok) {
         let errorData;
@@ -70,8 +83,9 @@ export const GSCConnectionCard: React.FC<{ identity: GscServiceAccountIdentity }
         } catch {
           errorData = { error: `HTTP ${response.status}: ${response.statusText}` };
         }
-        logger.error('[GSC Test] API Error Response:', errorData);
-        let errorMessage = errorData.error || errorData.message || `HTTP ${response.status}: ${response.statusText}`;
+        logger.error("[GSC Test] API Error Response:", errorData);
+        let errorMessage =
+          errorData.error || errorData.message || `HTTP ${response.status}: ${response.statusText}`;
         if (errorData.details) {
           errorMessage += `\n\nDetails: ${errorData.details}`;
         }
@@ -85,17 +99,16 @@ export const GSCConnectionCard: React.FC<{ identity: GscServiceAccountIdentity }
       }
       const data = await response.json();
       if (!data.success) {
-        let errorMessage = data.error || data.message || 'GSC connection test failed';
+        let errorMessage = data.error || data.message || "GSC connection test failed";
         if (data.details) {
           errorMessage += `\n\nDetails: ${data.details}`;
         }
-        logger.error('[GSC Test] API returned error:', data);
+        logger.error("[GSC Test] API returned error:", data);
         throw new Error(errorMessage);
       }
       const credentialsInUse = (data as { credentialsInUse?: string | null }).credentialsInUse ?? null;
       const rawSites = Array.isArray(data.sites) ? (data.sites as GscTestSiteRow[]) : [];
-      const siteCount =
-        typeof data.siteCount === "number" ? data.siteCount : rawSites.length;
+      const siteCount = typeof data.siteCount === "number" ? data.siteCount : rawSites.length;
       setSitesListSnapshot({
         sites: rawSites,
         credentialsInUse,
@@ -127,118 +140,115 @@ export const GSCConnectionCard: React.FC<{ identity: GscServiceAccountIdentity }
         });
       }
     } catch (error) {
-      logger.error('[GSC Test] Error testing connection:', error);
-      let errorMessage = 'Failed to test GSC connection';
-      let errorDetails = '';
+      logger.error("[GSC Test] Error testing connection:", error);
+      let errorMessage = "Failed to test GSC connection";
+      let errorDetails = "";
       if (error instanceof Error) {
         errorMessage = error.message;
-        if (error.message.includes('\n')) {
-          const lines = error.message.split('\n');
+        if (error.message.includes("\n")) {
+          const lines = error.message.split("\n");
           errorMessage = lines[0];
-          errorDetails = lines.slice(1).join('\n');
+          errorDetails = lines.slice(1).join("\n");
         }
-      } else if (typeof error === 'string') {
+      } else if (typeof error === "string") {
         errorMessage = error;
       }
-      if (errorDetails) logger.error('[GSC Test] Error details:', errorDetails);
-      const shortErr =
-        errorMessage.length > 120 ? `${errorMessage.slice(0, 117)}...` : errorMessage;
+      if (errorDetails) logger.error("[GSC Test] Error details:", errorDetails);
+      const shortErr = errorMessage.length > 120 ? `${errorMessage.slice(0, 117)}...` : errorMessage;
       notify.error(shortErr, { duration: 10000 });
-      logger.error('[GSC Test] Full error details:', { message: errorMessage, details: errorDetails, error });
+      logger.error("[GSC Test] Full error details:", {
+        message: errorMessage,
+        details: errorDetails,
+        error,
+      });
     } finally {
       setIsTestingGSC(false);
     }
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
+    <div className="space-y-3">
+      <div className="flex h-8 items-center gap-2">
         <Search className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-        <h3 id="gsc-heading" className="text-base font-semibold text-white">
+        <h3 id="gsc-heading" className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>
           Google Search Console
         </h3>
       </div>
-      <p className="text-base text-white">
+      <p className={SETTINGS_STUDIO_DESC_CLASS}>
         Add this email in Search Console → Settings → Users for each property (Full access).
       </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="flex min-w-0 max-w-full flex-1 items-center gap-2 rounded-lg border border-white/[0.08] bg-ui-field/50 px-3 py-2 sm:flex-initial sm:max-w-[min(100%,42rem)]">
-          <span className="shrink-0 text-base text-white">API identity</span>
-          <code className="min-w-0 flex-1 select-all break-words font-mono text-base text-white" title={gscEmail}>
-            {gscEmail}
-          </code>
-          <Button
-            variant="quiet"
-            onClick={handleCopyGSCEmail}
-            title="Copy email"
-            type="button"
-          >
-            {gscEmailCopied ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex min-w-0 max-w-full flex-1 items-center gap-2 bg-ui-field px-3 py-2 sm:flex-initial sm:max-w-[min(100%,42rem)]">
+            <span className="shrink-0 text-base text-white">API identity</span>
+            <code
+              className="min-w-0 flex-1 select-all break-words font-mono text-base text-white"
+              title={gscEmail}
+            >
+              {gscEmail}
+            </code>
+            <Button variant="quiet" onClick={handleCopyGSCEmail} title="Copy email" type="button">
+              {gscEmailCopied ? (
+                <Check className="h-3 w-3 text-primary" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </Button>
+          </div>
+          <Button type="button" onClick={handleTestGSCConnection} disabled={isTestingGSC}>
+            {isTestingGSC ? (
+              <>Testing...</>
+            ) : (
+              <>
+                <TestTube className="mr-2 h-4 w-4" />
+                Test GSC Connection
+              </>
+            )}
           </Button>
         </div>
-        <Button
-          type="button"
-          onClick={handleTestGSCConnection}
-          disabled={isTestingGSC}
-        >
-          {isTestingGSC ? (
-            <>
-              
-              Testing...
-            </>
-          ) : (
-            <>
-              <TestTube className="mr-2 h-4 w-4" />
-              Test GSC Connection
-            </>
-          )}
-        </Button>
       </div>
       {sitesListSnapshot ? (
-        <div className="space-y-2 rounded-lg border border-white/[0.08] bg-ui-field/50 p-3">
+        <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-base font-semibold text-white">
+            <span className="text-base font-semibold tabular-nums text-white">
               Properties from Google ({sitesListSnapshot.siteCount})
             </span>
-            <Button
-              type="button"
-              onClick={handleCopySitesList}
-            >
+            <Button type="button" onClick={handleCopySitesList}>
               <Copy className="mr-1.5 h-3.5 w-3.5" />
               Copy list
             </Button>
           </div>
           {sitesListSnapshot.credentialsInUse ? (
-            <p className="text-xs text-muted-foreground">
+            <p className={SETTINGS_STUDIO_DESC_CLASS}>
               JWT used for this call:{" "}
-              <code className="break-all rounded bg-black/25 px-1 py-0.5 text-base">
+              <code className="break-all bg-ui-field px-1 py-0.5 font-mono text-base text-white">
                 {sitesListSnapshot.credentialsInUse}
               </code>
             </p>
           ) : null}
           <ul
-            className="max-h-52 list-none space-y-1 overflow-y-auto rounded border border-border/60 bg-background/60 p-2 text-xs font-mono leading-relaxed"
+            className="max-h-52 list-none space-y-1 overflow-y-auto bg-ui-field p-2 font-mono text-base leading-relaxed"
             aria-label="Google Search Console properties returned for this service account"
           >
             {sitesListSnapshot.sites.length === 0 ? (
-              <li className="italic text-muted-foreground">
-                No rows: Google returned an empty sites.list for this JWT. If a domain is missing, add this user in
-                Search Console or align the deployed service account JSON.
+              <li className="italic text-zinc-400">
+                No rows: Google returned an empty sites.list for this JWT. If a domain is missing, add
+                this user in Search Console or align the deployed service account JSON.
               </li>
             ) : (
               sitesListSnapshot.sites.map((s, i) => (
-                <li key={`${s.siteUrl}-${i}`} className="break-all border-b border-border/40 pb-1.5 last:border-0 last:pb-0">
-                  <span className="text-foreground">{s.originalFormat || s.siteUrl}</span>
+                <li key={`${s.siteUrl}-${i}`} className="break-all border-b border-white/10 pb-1.5 last:border-0 last:pb-0">
+                  <span className="text-white">{s.originalFormat || s.siteUrl}</span>
                   {s.permissionLevel ? (
-                    <span className="ml-1 text-muted-foreground">({s.permissionLevel})</span>
+                    <span className="ml-1 text-zinc-400">({s.permissionLevel})</span>
                   ) : null}
                 </li>
               ))
             )}
           </ul>
-          <p className="text-base text-muted-foreground">
-            Values above are Google&apos;s raw <code className="text-base">siteUrl</code> strings; the app normalizes
-            them when matching your WordPress site URL.
+          <p className={SETTINGS_STUDIO_DESC_CLASS}>
+            Values above are Google&apos;s raw <code className="text-base">siteUrl</code> strings; the
+            app normalizes them when matching your WordPress site URL.
           </p>
         </div>
       ) : null}

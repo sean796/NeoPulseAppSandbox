@@ -38,6 +38,13 @@ class Neo_Pulse_App_Wp_Bulk_Overview_Seo {
 		}
 
 		$normalized = Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url );
+		$before     = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
 		$run_item   = array(
 			'index'            => 0,
 			'postId'           => $post_id,
@@ -51,15 +58,32 @@ class Neo_Pulse_App_Wp_Bulk_Overview_Seo {
 		$results = self::bulk_write_items( $normalized, $username, $app_password, array( $run_item ) );
 		$r       = isset( $results[0] ) ? $results[0] : array( 'ok' => false, 'error' => 'No result returned.' );
 
+		$archive_sync = null;
+		if ( ! empty( $r['ok'] ) ) {
+			$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+				array(
+					'siteUrl'     => $normalized,
+					'username'    => $username,
+					'appPassword' => $app_password,
+					'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+					'postId'      => $post_id,
+					'action'      => 'update',
+					'actor'       => 'pulse_update_overview_seo_item',
+					'before'      => $before,
+				)
+			);
+		}
+
 		return array(
 			200,
 			array(
-				'success'    => ! empty( $r['ok'] ),
-				'ok'         => ! empty( $r['ok'] ),
-				'postId'     => $post_id,
-				'error'      => isset( $r['error'] ) ? $r['error'] : null,
-				'method'     => isset( $r['method'] ) ? $r['method'] : 'batch_v1',
-				'httpStatus' => isset( $r['httpStatus'] ) ? $r['httpStatus'] : null,
+				'success'     => ! empty( $r['ok'] ),
+				'ok'          => ! empty( $r['ok'] ),
+				'postId'      => $post_id,
+				'error'       => isset( $r['error'] ) ? $r['error'] : null,
+				'method'      => isset( $r['method'] ) ? $r['method'] : 'batch_v1',
+				'httpStatus'  => isset( $r['httpStatus'] ) ? $r['httpStatus'] : null,
+				'archiveSync' => $archive_sync,
 			),
 		);
 	}
@@ -108,6 +132,20 @@ class Neo_Pulse_App_Wp_Bulk_Overview_Seo {
 			);
 		}
 
+		$befores = array();
+		foreach ( $to_run as $run_item ) {
+			$pid = (int) ( $run_item['postId'] ?? 0 );
+			if ( $pid > 0 ) {
+				$befores[ $pid ] = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+					array(
+						'siteUrl' => $normalized,
+						'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+						'postId'  => $pid,
+					)
+				);
+			}
+		}
+
 		$run_results = self::bulk_write_items( $normalized, $username, $app_password, $to_run );
 
 		$results = array();
@@ -120,6 +158,21 @@ class Neo_Pulse_App_Wp_Bulk_Overview_Seo {
 			);
 		}
 		foreach ( $run_results as $r ) {
+			if ( ! empty( $r['ok'] ) && ! empty( $r['postId'] ) ) {
+				$pid = (int) $r['postId'];
+				$r['archiveSync'] = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+					array(
+						'siteUrl'     => $normalized,
+						'username'    => $username,
+						'appPassword' => $app_password,
+						'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+						'postId'      => $pid,
+						'action'      => 'update',
+						'actor'       => 'pulse_bulk_update_overview_seo',
+						'before'      => $befores[ $pid ] ?? null,
+					)
+				);
+			}
 			$results[] = $r;
 		}
 		usort(
@@ -228,6 +281,17 @@ class Neo_Pulse_App_Wp_Bulk_Overview_Seo {
 					'postId' => (int) $item['postId'],
 					'meta'   => $meta,
 					'acf'    => $allowed_acf,
+				);
+			}
+
+			// A5: FAQPage schema is not a whitelist ACF field; write via Neo MCP meta helper.
+			if ( ! empty( $acf['neo_pulse_seo_schema_FAQPage'] ) ) {
+				Neo_Pulse_App_Wp_Post_Fields::write_faq_page_schema_meta(
+					$normalized,
+					$username,
+					$app_password,
+					(int) $item['postId'],
+					$acf['neo_pulse_seo_schema_FAQPage']
 				);
 			}
 		}

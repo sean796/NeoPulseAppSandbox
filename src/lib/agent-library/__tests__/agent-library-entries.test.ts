@@ -131,6 +131,20 @@ describe("agent library entries", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.editorial.originality")).toBe(true);
   });
 
+  it("lists AISEO Blog Audit as an assignable site agent", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.aiseo.audit")).toBe(true);
+  });
+
+  it("keeps AISEO Blog Audit out of the agent library and in the skills library", () => {
+    const agents = buildUnifiedAgentLibraryEntries([], {});
+    const skills = buildSkillsLibraryEntries([], {});
+    expect(agents.some((e) => e.id === "content.aiseo.audit")).toBe(false);
+    const skill = skills.find((e) => e.id === "content.aiseo.audit");
+    expect(skill).toBeDefined();
+    expect(skill?.label).toBe("AISEO Blog Audit");
+    expect(skill?.appPath).toBeUndefined();
+  });
+
   it("keeps Cannibalization Audit out of the agent library and in the skills library", () => {
     const agents = buildUnifiedAgentLibraryEntries([], {});
     const skills = buildSkillsLibraryEntries([], {});

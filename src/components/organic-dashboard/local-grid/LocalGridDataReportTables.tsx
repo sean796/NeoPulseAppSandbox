@@ -13,8 +13,8 @@ import type {
   LocalGridDistanceMeasure,
 } from "@/lib/local-grid-studio/local-grid-types";
 import { cn } from "@/lib/utils";
-import { GbpConnectGoogleBusinessButton } from "@/components/gbp-post/GbpConnectGoogleBusinessButton";
-import { writeGbpCategories } from "@/lib/gbp-post/gbp-categories-api";
+import { GbpConnectGoogleBusinessButton } from "@/components/organic-dashboard/local-grid/GbpConnectGoogleBusinessButton";
+import { writeGbpCategories } from "@/lib/gbp/gbp-categories-api";
 import { Button, Field } from "@/ui";
 
 export type LocalGridDataReportTablesProps = {

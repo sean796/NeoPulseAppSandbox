@@ -95,6 +95,10 @@ class Neo_Pulse_App_Agent_Runs_Recipe_Registry {
 			'title'       => 'Originality and Authority',
 			'managerTabs' => array( 'dashboard' ),
 		),
+		'aiseo_blog_audit'          => array(
+			'title'       => 'AISEO Blog Audit',
+			'managerTabs' => array( 'dashboard' ),
+		),
 		'cannibalization_audit'     => array(
 			'title'       => 'Cannibalization Audit',
 			'managerTabs' => array( 'dashboard' ),

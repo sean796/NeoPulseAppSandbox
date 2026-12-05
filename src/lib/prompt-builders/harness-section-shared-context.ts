@@ -36,6 +36,8 @@ export type HarnessSectionSharedContextArgs = {
   llmAuditSummary?: string;
   dfsArticleAuditBlock?: string;
   firstPartyAuthorityBlock?: string;
+  /** neo-pulse-seo-data warehouse ground-truth block. */
+  clientSeoWarehouseBlock?: string;
   harnessPageLocalBlock?: string;
   competitorComparisonHarness?: boolean;
   /** Press releases omit blog AISO/authority rule stacks. */
@@ -140,6 +142,9 @@ export function buildHarnessSharedResearchContextBlock(
   const firstParty = args.firstPartyAuthorityBlock?.trim()
     ? args.firstPartyAuthorityBlock.trim()
     : "";
+  const warehouse = args.clientSeoWarehouseBlock?.trim()
+    ? args.clientSeoWarehouseBlock.trim()
+    : "";
   const outline =
     args.outlineBlock?.trim()
       ? [
@@ -153,6 +158,7 @@ export function buildHarnessSharedResearchContextBlock(
   return [
     "=== SHARED ARTICLE CONTEXT (READ ONLY; identical for every harness section) ===",
     outline,
+    warehouse,
     acfBlock,
     llmAuditBlock,
     dfsArticleAuditHarnessBlock,

@@ -77,6 +77,40 @@ class Neo_Pulse_App_Google_Ads_Reporting_Bundle {
 	}
 
 	/**
+	 * White Label / Reporting Spend tab: account compare, daily series, and campaign breakdown.
+	 *
+	 * @param array<string,mixed> $body
+	 * @return array<string,mixed>
+	 */
+	public static function fetch_white_label_ppc_dashboard( array $body ): array {
+		$dash = self::fetch_organic_dashboard_google_ads( $body );
+		if ( empty( $dash['success'] ) ) {
+			return array(
+				'error' => (string) ( $dash['error'] ?? 'Google Ads fetch failed' ),
+			);
+		}
+
+		$customer_id = (string) ( $dash['customerId'] ?? '' );
+		$start       = Neo_Pulse_App_Google_Ads_Credentials::validate_ymd( (string) ( $body['startDate'] ?? '' ) );
+		$end         = Neo_Pulse_App_Google_Ads_Credentials::validate_ymd( (string) ( $body['endDate'] ?? '' ) );
+		if ( strlen( $customer_id ) !== 10 || $start === '' || $end === '' ) {
+			return array( 'error' => 'Invalid Google Ads dashboard request.' );
+		}
+
+		$date_where = "segments.date BETWEEN '" . $start . "' AND '" . $end . "'";
+		$campaign_q = 'SELECT campaign.id, campaign.name, campaign.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.ctr, metrics.average_cpc, metrics.conversions, metrics.conversions_value FROM campaign WHERE ' . $date_where . " AND campaign.status != 'REMOVED'";
+		$campaigns  = Neo_Pulse_App_Google_Ads_Api::search( $customer_id, $campaign_q );
+		if ( empty( $campaigns['ok'] ) ) {
+			return array(
+				'error' => (string) ( $campaigns['error'] ?? 'Campaign fetch failed' ),
+			);
+		}
+
+		$dash['campaigns'] = self::map_campaigns( isset( $campaigns['results'] ) ? $campaigns['results'] : array() );
+		return $dash;
+	}
+
+	/**
 	 * @return array{ok:bool,statusCode?:int,error?:string,account?:array<string,mixed>,dailySeries?:array<int,array<string,mixed>>}
 	 */
 	private static function fetch_account_period( string $customer_id, string $start, string $end ): array {

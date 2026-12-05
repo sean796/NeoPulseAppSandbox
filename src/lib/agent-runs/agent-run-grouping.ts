@@ -80,6 +80,7 @@ function recipeBucketKey(run: AgentRun): AgentRunRecipeBucketKey | null {
   if (recipe === "fact_checker") return "editorial";
   if (recipe === "html_proof") return "editorial";
   if (recipe === "originality_authority") return "editorial";
+  if (recipe === "aiseo_blog_audit") return "editorial";
   if (recipe === "cannibalization_audit") return "editorial";
   if (recipe === "nap_contact_link_check") return "editorial";
   if (recipe === "post_creator") return "editorial";

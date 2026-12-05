@@ -81,6 +81,19 @@ describe("white-label-report-cover", () => {
     ).toBe(false);
   });
 
+  it("shows splash on the share-link local-grid tab until the scan payload loads", () => {
+    expect(
+      reportingSplashVisible({
+        loading: true,
+        isAccounts: false,
+        accountsOverview: null,
+        clientReport: null,
+        activeTab: "local-grid",
+        identity: { siteId: "site-a", clientSlug: "alpha" },
+      }),
+    ).toBe(true);
+  });
+
   it("shows splash for accounts when overview is null while loading", () => {
     expect(
       reportingSplashVisible({

@@ -1,0 +1,73 @@
+{
+  "pulledAt": "2026-12-05T15:06:48.111Z",
+  "source": "http://127.0.0.1:8080/api/google-ads/list-mcc-clients",
+  "mccClientCount": 15,
+  "clients": [
+    {
+      "name": "Blind Magic",
+      "customerId": "5619137403"
+    },
+    {
+      "name": "Blind Spot",
+      "customerId": "7454061453"
+    },
+    {
+      "name": "Blinds West",
+      "customerId": "5889119713"
+    },
+    {
+      "name": "Custom Shades",
+      "customerId": "4023782023"
+    },
+    {
+      "name": "DM Interiors",
+      "customerId": "9440085146"
+    },
+    {
+      "name": "Elite Shutters & Shadings",
+      "customerId": "7397824856"
+    },
+    {
+      "name": "In the Shade",
+      "customerId": "3177712331"
+    },
+    {
+      "name": "Interiors By Laura",
+      "customerId": "8948662247"
+    },
+    {
+      "name": "Lindsey Blinds Etc",
+      "customerId": "7933269170"
+    },
+    {
+      "name": "Neo Digital",
+      "customerId": "4542208772"
+    },
+    {
+      "name": "Night and Day Decor",
+      "customerId": "8292350321"
+    },
+    {
+      "name": "Superior Blinds",
+      "customerId": "7543287148"
+    },
+    {
+      "name": "Superior Tent Rentals",
+      "customerId": "4884118190"
+    },
+    {
+      "name": "Westhillhurst Paint",
+      "customerId": "8878304813"
+    },
+    {
+      "name": "You Junk It",
+      "customerId": "6293305294"
+    }
+  ],
+  "nonMccClients": [
+    {
+      "name": "Advance Blinds",
+      "customerId": "2960792256"
+    }
+  ]
+}

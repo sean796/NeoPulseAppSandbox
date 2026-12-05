@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
@@ -11,7 +11,6 @@ import { clearPulseAssistHistory } from "@/lib/pulse-assist/storage";
 import {
   buildPulseAssistDebugLog,
   downloadPulseAssistDebugLog,
-  type PulseAssistDebugLog,
   type PulseAssistDebugTurn,
 } from "@/lib/pulse-assist/debug-log";
 import { BACKEND_STARTERS, SUBMODE_GREETING } from "@/lib/pulse-assist/types";
@@ -24,7 +23,6 @@ import {
 } from "./PulseAssistCard";
 import { PulseAssistThinkingCard } from "./PulseAssistThinkingCard";
 import { PulseAssistAgentsAccordion } from "./PulseAssistAgentsAccordion";
-import { CreateSupportTicketDialog } from "./CreateSupportTicketDialog";
 import { Button } from "@/ui";
 import { usePulseAssistChatPanelController } from "./use-pulse-assist-chat-panel-controller";
 
@@ -39,8 +37,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
   const openRouterApiKey = loadApiKey();
   const hasOpenRouterKey = Boolean(openRouterApiKey.trim());
   const messagesScrollRef = useRef<HTMLDivElement>(null);
-  const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
-  const [ticketChatLog, setTicketChatLog] = useState<PulseAssistDebugLog | null>(null);
 
   const {
     submode,
@@ -134,56 +130,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
     history,
   ]);
 
-  const handleCreateTicket = useCallback(() => {
-    const debugTurns: PulseAssistDebugTurn[] = turns.map((turn) => {
-      if (turn.kind === "user") return { kind: "user", text: turn.text };
-      if (turn.kind === "ack") return { kind: "ack", text: turn.text };
-      if (turn.kind === "thinking") return { kind: "thinking", title: turn.title, steps: turn.steps };
-      return appendResearchMetaToTurn(
-        { kind: "card", card: turn.card },
-        {
-          researchedDataToolIds: turn.researchedDataToolIds,
-          dataToolClassifierReason: turn.dataToolClassifierReason,
-          researchedDataBlock: turn.researchedDataBlock,
-          inventorySource: turn.inventorySource,
-          acfComplete: turn.acfComplete,
-          sliceTeam: turn.sliceTeam,
-          leadAgentUsed: turn.leadAgentUsed,
-          intentSummary: turn.intentSummary,
-          researchArtifacts: turn.researchArtifacts,
-        },
-      ) as PulseAssistDebugTurn;
-    });
-    setTicketChatLog(
-      buildPulseAssistDebugLog({
-        userId,
-        submode,
-        managerTab,
-        generatorSection,
-        overview,
-        activeSite,
-        siteDisplayName,
-        allSites,
-        activeSiteId,
-        history,
-        turns: debugTurns,
-      }),
-    );
-    setTicketDialogOpen(true);
-  }, [
-    turns,
-    userId,
-    submode,
-    managerTab,
-    generatorSection,
-    overview,
-    activeSite,
-    siteDisplayName,
-    allSites,
-    activeSiteId,
-    history,
-  ]);
-
   const clearChat = useCallback(() => {
     clearPulseAssistHistory(userId);
     setHistory([]);
@@ -194,18 +140,16 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
   useEffect(() => {
     if (!headerActions) return;
     headerActions.set({
-      createTicket: handleCreateTicket,
       downloadDebug: handleDownloadDebug,
       clearChat,
     });
     return () => {
       headerActions.set({
-        createTicket: () => {},
         downloadDebug: () => {},
         clearChat: () => {},
       });
     };
-  }, [clearChat, handleCreateTicket, handleDownloadDebug, headerActions]);
+  }, [clearChat, handleDownloadDebug, headerActions]);
 
   if (!canAssist) {
     return (
@@ -227,12 +171,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
 
   return (
     <>
-      <CreateSupportTicketDialog
-        open={ticketDialogOpen}
-        onOpenChange={setTicketDialogOpen}
-        chatLog={ticketChatLog}
-      />
-
       <div className="fcw-body pulse-assist-body">
         {buildProgress ? (
           <div className="fcw-harness-progress">

@@ -36,6 +36,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Fact_Checker_Cron::init();
 		Neo_Pulse_App_Html_Proof_Cron::init();
 		Neo_Pulse_App_Originality_Authority_Cron::init();
+		Neo_Pulse_App_Aiseo_Audit_Cron::init();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::init();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::init();
 		if ( class_exists( 'Neo_Pulse_App_Agent_Run_Worker_Cron' ) ) {
@@ -50,7 +51,6 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Tasks_Store::install_tables();
 		Neo_Pulse_App_Task_Execution_Store::install_tables();
 		Neo_Pulse_App_Agent_Runs_Store::install_tables();
-		Neo_Pulse_App_Support_Store::install_tables();
 		Neo_Pulse_App_White_Label_Store::install_tables();
 		if ( class_exists( 'Neo_Pulse_App_Chat_Flo' ) ) {
 			Neo_Pulse_App_Chat_Flo::ensure_global_user();
@@ -64,7 +64,6 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Data_Paths::subdir( 'vertical-benchmarks' );
 		Neo_Pulse_App_Data_Paths::subdir( 'knowledge-model-jobs' );
 		Neo_Pulse_App_Data_Paths::subdir( 'local-grid' );
-		Neo_Pulse_App_Data_Paths::subdir( 'support' );
 		Neo_Pulse_App_Api_Dispatcher::register_rewrites();
 		Neo_Pulse_App_Task_Trigger_Cron::activate();
 		Neo_Pulse_App_Task_Schedule_Cron::activate();
@@ -78,6 +77,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Fact_Checker_Cron::activate();
 		Neo_Pulse_App_Html_Proof_Cron::activate();
 		Neo_Pulse_App_Originality_Authority_Cron::activate();
+		Neo_Pulse_App_Aiseo_Audit_Cron::activate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::activate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::activate();
 		flush_rewrite_rules();
@@ -96,6 +96,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Fact_Checker_Cron::deactivate();
 		Neo_Pulse_App_Html_Proof_Cron::deactivate();
 		Neo_Pulse_App_Originality_Authority_Cron::deactivate();
+		Neo_Pulse_App_Aiseo_Audit_Cron::deactivate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::deactivate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::deactivate();
 		flush_rewrite_rules();
@@ -107,9 +108,14 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/config/class-site-openrouter-keys.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-data-paths.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-data-migration.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/trait-neo-pulse-github-seo-data-batch.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-github-seo-data.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-neo-pulse-github-google-data.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/storage/class-json-file-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-diff.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-pull.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-write-hook.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-endpoint.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/http/class-http-transient-retry.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/http/class-ssrf-guard.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/router/class-api-dispatcher.php';
@@ -193,6 +199,12 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/originality-authority/class-originality-authority-cron.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-schedule.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-worker.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-mail.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-runner.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/aiseo-audit/class-aiseo-audit-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-schedule.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-pipeline.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/cannibalization-audit/class-cannibalization-audit-mail.php';
@@ -257,8 +269,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-oauth.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-tokens.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-performance.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-posts-api.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-posts.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-location-resolver.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-categories.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/gmb/class-gmb-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-oauth.php';
@@ -266,10 +277,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-credentials.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-api.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-reporting-bundle.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-campaign-publisher.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-ppc-research.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-campaign-insights.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-campaign-import.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-historical-export.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-ads/class-google-ads-route-handlers.php';
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-mcp/class-google-mcp-oauth.php';
@@ -361,9 +369,6 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-triggers/class-task-trigger-evaluator.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-triggers/class-task-trigger-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-triggers/class-task-schedule-cron.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/support/class-support-store.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/support/class-support-ai.php';
-		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/support/class-support-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/teams/class-teams-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-inventory.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-inventory-seo-signals.php';
@@ -372,6 +377,8 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-parallel-team.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-lead-agent.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-orchestrator.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-seo-repo-tools.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-archive-tools.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-gsc-tools.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-gsc-reporting-tools.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/platform-data/class-platform-data-ads-reporting-tools.php';

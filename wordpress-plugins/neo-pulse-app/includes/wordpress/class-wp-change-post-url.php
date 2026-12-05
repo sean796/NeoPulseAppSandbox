@@ -34,6 +34,13 @@ class Neo_Pulse_App_Wp_Change_Post_Url {
 		}
 
 		$normalized = Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url );
+		$before     = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
 		$neo_pulse_url = $normalized . '/wp-json/neo-pulse/v1/ai/change-url';
 
 		$neo_pulse_res = Neo_Pulse_App_Wp_Rest_Client::request(
@@ -56,7 +63,19 @@ class Neo_Pulse_App_Wp_Change_Post_Url {
 			$st = (int) $neo_pulse_res['status'];
 			if ( $st >= 200 && $st < 300 ) {
 				$data = is_array( $neo_pulse_res['body'] ) ? $neo_pulse_res['body'] : array();
-				return array( 200, array_merge( array( 'ok' => true, 'method' => 'neo-pulse' ), $data ) );
+				$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+					array(
+						'siteUrl'     => $normalized,
+						'username'    => $username,
+						'appPassword' => $app_password,
+						'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+						'postId'      => $post_id,
+						'action'      => 'update',
+						'actor'       => 'pulse_change_post_url',
+						'before'      => $before,
+					)
+				);
+				return array( 200, array_merge( array( 'ok' => true, 'method' => 'neo-pulse', 'archiveSync' => $archive_sync ), $data ) );
 			}
 			if ( $st !== 404 ) {
 				$err_data = is_array( $neo_pulse_res['body'] ) ? $neo_pulse_res['body'] : array();
@@ -115,13 +134,26 @@ class Neo_Pulse_App_Wp_Change_Post_Url {
 		$cst = (int) $core_res['status'];
 		if ( $cst >= 200 && $cst < 300 && is_array( $core_res['body'] ) ) {
 			$link = isset( $core_res['body']['link'] ) ? (string) $core_res['body']['link'] : '';
+			$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+				array(
+					'siteUrl'     => $normalized,
+					'username'    => $username,
+					'appPassword' => $app_password,
+					'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+					'postId'      => $post_id,
+					'action'      => 'update',
+					'actor'       => 'pulse_change_post_url',
+					'before'      => $before,
+				)
+			);
 			return array(
 				200,
 				array(
-					'ok'        => true,
-					'method'    => 'rest',
-					'slug'      => isset( $core_res['body']['slug'] ) ? (string) $core_res['body']['slug'] : $slug_trim,
-					'permalink' => $link,
+					'ok'          => true,
+					'method'      => 'rest',
+					'slug'        => isset( $core_res['body']['slug'] ) ? (string) $core_res['body']['slug'] : $slug_trim,
+					'permalink'   => $link,
+					'archiveSync' => $archive_sync,
 				),
 			);
 		}

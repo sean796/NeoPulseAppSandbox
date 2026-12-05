@@ -48,12 +48,80 @@ class Neo_Pulse_App_Wp_Post_Fields {
 	 * @param array<string,mixed> $fields       Custom fields map.
 	 * @return array{ok:bool,error?:string}
 	 */
+	/**
+	 * Persist FAQPage schema meta as a PHP array (Neo Pulse WP SEO prints neo_pulse_seo_schema_* as-is).
+	 * Accepts a JSON string or already-decoded array; skips empty mainEntity.
+	 *
+	 * @param string               $normalized   Site URL.
+	 * @param string               $username     Username.
+	 * @param string               $app_password Application password.
+	 * @param int                  $post_id      Post ID.
+	 * @param string|array<mixed>  $schema       FAQPage JSON string or array.
+	 * @return array{ok:bool,error?:string}
+	 */
+	public static function write_faq_page_schema_meta( string $normalized, string $username, string $app_password, int $post_id, $schema ): array {
+		$decoded = null;
+		if ( is_array( $schema ) ) {
+			$decoded = $schema;
+		} elseif ( is_string( $schema ) ) {
+			$trim = trim( $schema );
+			if ( '' === $trim ) {
+				return array( 'ok' => true );
+			}
+			// Allow full <script type="application/ld+json">…</script> or bare JSON.
+			if ( preg_match( '#<script[^>]*>([\s\S]*?)</script>#i', $trim, $m ) ) {
+				$trim = trim( $m[1] );
+			}
+			$decoded = json_decode( $trim, true );
+		}
+		if ( ! is_array( $decoded ) || empty( $decoded['@type'] ) ) {
+			return array( 'ok' => false, 'error' => 'Invalid FAQPage schema JSON' );
+		}
+		$main = isset( $decoded['mainEntity'] ) && is_array( $decoded['mainEntity'] ) ? $decoded['mainEntity'] : array();
+		if ( array() === $main ) {
+			// Murphy: never write empty mainEntity: [].
+			return array( 'ok' => true );
+		}
+		if ( empty( $decoded['metadata'] ) || ! is_array( $decoded['metadata'] ) ) {
+			$decoded['metadata'] = array(
+				'title'     => 'FAQ',
+				'type'      => 'template',
+				'isPrimary' => false,
+			);
+		}
+
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP client is not loaded' );
+		}
+
+		$payload_json = wp_json_encode( $decoded );
+		$code         = 'return (function(){ $post_id=' . (int) $post_id . '; $schema=json_decode(' . wp_json_encode( $payload_json ) . ', true); if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ return array("ok"=>false,"error"=>"Empty or invalid FAQPage schema"); } update_post_meta($post_id,"neo_pulse_seo_schema_FAQPage",wp_slash($schema)); return array("ok"=>true,"updated"=>array("neo_pulse_seo_schema_FAQPage")); })();';
+
+		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array(
+				'ok'    => false,
+				'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP FAQPage schema write failed',
+			);
+		}
+		return array( 'ok' => true );
+	}
+
 	public static function write_via_pulse_overview_bulk( string $normalized, string $username, string $app_password, int $post_id, array $fields ): array {
 		$meta   = array();
 		$custom = array();
+		$faq_page_schema = null;
 
 		foreach ( $fields as $k => $v ) {
-			if ( null === $v || ! is_scalar( $v ) ) {
+			if ( null === $v || ( ! is_scalar( $v ) && ! is_array( $v ) ) ) {
+				continue;
+			}
+			if ( 'neo_pulse_seo_schema_FAQPage' === (string) $k ) {
+				$faq_page_schema = $v;
+				continue;
+			}
+			if ( ! is_scalar( $v ) ) {
 				continue;
 			}
 			$str = trim( (string) $v );
@@ -87,6 +155,13 @@ class Neo_Pulse_App_Wp_Post_Fields {
 				case 'seo_research':
 					$custom['seo_research'] = $str;
 					break;
+			}
+		}
+
+		if ( null !== $faq_page_schema && ( is_array( $faq_page_schema ) || ( is_string( $faq_page_schema ) && '' !== trim( $faq_page_schema ) ) ) ) {
+			$schema_res = self::write_faq_page_schema_meta( $normalized, $username, $app_password, $post_id, $faq_page_schema );
+			if ( empty( $schema_res['ok'] ) ) {
+				return $schema_res;
 			}
 		}
 
@@ -253,6 +328,14 @@ class Neo_Pulse_App_Wp_Post_Fields {
 			return array( 200, array_merge( $results, array( 'success' => false, 'error' => 'No valid fields to update' ) ) );
 		}
 
+		$before = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
+
 		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
 			return array(
 				200,
@@ -273,7 +356,7 @@ class Neo_Pulse_App_Wp_Post_Fields {
 		}
 
 		$fields_json = wp_json_encode( $acf_payload );
-		$code        = 'return (function(){ $post_id=' . (int) $post_id . '; $fields=json_decode(' . wp_json_encode( $fields_json ) . ', true); if(!is_array($fields)||!$fields){ return array("ok"=>false,"error"=>"No fields","updated"=>array()); } $updated=array(); foreach($fields as $name=>$value){ $name=(string)$name; if(function_exists("update_field")){ update_field($name,$value,$post_id); } update_post_meta($post_id,$name,$value); if($name==="seo_title"||$name==="neo_pulse_seo_title"){ update_post_meta($post_id,"neo_pulse_seo_title",$value); } if($name==="meta_description"||$name==="seo_meta_description"||$name==="neo_pulse_seo_description"){ update_post_meta($post_id,"neo_pulse_seo_description",$value); } if($name==="keyword_focus"||$name==="focus_keyword"||$name==="neo_pulse_seo_focus_keyword"){ update_post_meta($post_id,"neo_pulse_seo_focus_keyword",$value); update_post_meta($post_id,"keyword_focus",$value); } $updated[]=$name; } return array("ok"=>true,"updated"=>$updated,"method"=>"neo-mcp"); })();';
+		$code        = 'return (function(){ $post_id=' . (int) $post_id . '; $fields=json_decode(' . wp_json_encode( $fields_json ) . ', true); if(!is_array($fields)||!$fields){ return array("ok"=>false,"error"=>"No fields","updated"=>array()); } $updated=array(); foreach($fields as $name=>$value){ $name=(string)$name; if($name==="neo_pulse_seo_schema_FAQPage"){ $schema=$value; if(is_string($schema)){ $trim=trim($schema); if(preg_match("#<script[^>]*>([\\s\\S]*?)</script>#i",$trim,$m)){ $trim=trim($m[1]); } $schema=json_decode($trim,true); } if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ continue; } if(empty($schema["metadata"])||!is_array($schema["metadata"])){ $schema["metadata"]=array("title"=>"FAQ","type"=>"template","isPrimary"=>false); } update_post_meta($post_id,"neo_pulse_seo_schema_FAQPage",wp_slash($schema)); $updated[]=$name; continue; } if(function_exists("update_field")){ update_field($name,$value,$post_id); } update_post_meta($post_id,$name,$value); if($name==="seo_title"||$name==="neo_pulse_seo_title"){ update_post_meta($post_id,"neo_pulse_seo_title",$value); } if($name==="meta_description"||$name==="seo_meta_description"||$name==="neo_pulse_seo_description"){ update_post_meta($post_id,"neo_pulse_seo_description",$value); } if($name==="keyword_focus"||$name==="focus_keyword"||$name==="neo_pulse_seo_focus_keyword"){ update_post_meta($post_id,"neo_pulse_seo_focus_keyword",$value); update_post_meta($post_id,"keyword_focus",$value); } $updated[]=$name; } return array("ok"=>true,"updated"=>$updated,"method"=>"neo-mcp"); })();';
 
 		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
 		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
@@ -325,6 +408,18 @@ class Neo_Pulse_App_Wp_Post_Fields {
 		$results['updated'] = isset( $data['updated'] ) && is_array( $data['updated'] ) ? $data['updated'] : array_keys( $fields );
 		$results['method']  = 'neo-mcp';
 		$results['success'] = true;
+		$results['archiveSync'] = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+			array(
+				'siteUrl'     => $normalized,
+				'username'    => $username,
+				'appPassword' => $app_password,
+				'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'      => $post_id,
+				'action'      => 'update',
+				'actor'       => 'pulse_update_post_fields',
+				'before'      => $before,
+			)
+		);
 		return array( 200, $results );
 	}
 

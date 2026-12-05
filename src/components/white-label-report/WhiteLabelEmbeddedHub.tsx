@@ -2,11 +2,11 @@ import { useCallback, useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
+import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import {
   isWhiteLabelOk,
-  issueWhiteLabelBulkShareSheet,
   issueWhiteLabelShareLink,
 } from "@/lib/white-label-report/white-label-report-api";
 import { clientReportSitePathSegmentFromDisplayName } from "@/lib/white-label-report/white-label-slug";
@@ -29,10 +29,7 @@ export function WhiteLabelEmbeddedHub() {
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
   const [siteSearchQuery, setSiteSearchQuery] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
-  const [shareLabel, setShareLabel] = useState("Share link");
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkLabel, setBulkLabel] = useState("Bulk share sheet");
-
+  const [shareFailed, setShareFailed] = useState(false);
   const activeSite = useMemo(
     () => sites.find((s) => s.id === activeWordPressSiteId) ?? null,
     [activeWordPressSiteId, sites],
@@ -52,47 +49,25 @@ export function WhiteLabelEmbeddedHub() {
     return clientReportSitePathSegmentFromDisplayName(siteLabel(activeSite));
   }, [activeSite]);
 
+  /** Copies the agency hub URL: grid of every client, each card opens that client's report. */
   const handleShare = useCallback(async () => {
-    if (!activeSite?.id || shareBusy || bulkBusy) return;
+    const siteId = activeSite?.id ?? sites[0]?.id;
+    if (!siteId || shareBusy) return;
     setShareBusy(true);
-    setShareLabel("Sharing…");
+    setShareFailed(false);
     try {
-      const result = await issueWhiteLabelShareLink({ siteId: activeSite.id });
-      if (!isWhiteLabelOk(result) || !result.shareUrl) {
-        setShareLabel("Share failed");
+      const result = await issueWhiteLabelShareLink({ siteId });
+      if (!isWhiteLabelOk(result) || !result.accountsUrl) {
+        setShareFailed(true);
         return;
       }
-      await navigator.clipboard.writeText(result.shareUrl);
-      setShareLabel("Copied");
+      await navigator.clipboard.writeText(result.accountsUrl);
     } catch {
-      setShareLabel("Share failed");
+      setShareFailed(true);
     } finally {
       setShareBusy(false);
-      window.setTimeout(() => setShareLabel("Share link"), 1800);
     }
-  }, [activeSite?.id, bulkBusy, shareBusy]);
-
-  const handleBulkShareSheet = useCallback(async () => {
-    if (sites.length === 0 || bulkBusy || shareBusy) return;
-    setBulkBusy(true);
-    setBulkLabel("Creating sheet…");
-    try {
-      const result = await issueWhiteLabelBulkShareSheet({
-        siteIds: sites.map((site) => site.id),
-      });
-      if (!isWhiteLabelOk(result) || !result.webViewLink) {
-        setBulkLabel("Sheet failed");
-        return;
-      }
-      window.open(result.webViewLink, "_blank", "noopener,noreferrer");
-      setBulkLabel("Sheet ready");
-    } catch {
-      setBulkLabel("Sheet failed");
-    } finally {
-      setBulkBusy(false);
-      window.setTimeout(() => setBulkLabel("Bulk share sheet"), 1800);
-    }
-  }, [bulkBusy, shareBusy, sites]);
+  }, [activeSite?.id, shareBusy, sites]);
 
   const items = useMemo((): StudioLeftDockItem[] => {
     return filteredSites.map((site) => {
@@ -128,20 +103,12 @@ export function WhiteLabelEmbeddedHub() {
   const headerEnd = (
     <div className="flex shrink-0 items-center gap-2">
       <Button
-        variant="secondary"
-        className="min-w-[10.5rem]"
-        disabled={sites.length === 0 || bulkBusy || shareBusy}
-        onClick={() => void handleBulkShareSheet()}
-      >
-        {bulkLabel}
-      </Button>
-      <Button
-        variant="run"
-        className="min-w-[7.5rem]"
-        disabled={!activeSite?.id || shareBusy || bulkBusy}
+        variant={shareFailed ? "danger" : "run"}
+        disabled={sites.length === 0 || shareBusy}
+        aria-busy={shareBusy}
         onClick={() => void handleShare()}
       >
-        {shareLabel}
+        Share link
       </Button>
     </div>
   );
@@ -215,6 +182,9 @@ export function WhiteLabelEmbeddedHub() {
           embeddedSiteId={activeSite?.id ?? null}
           embeddedClientSlug={clientSlug}
           headerEnd={headerEnd}
+          localGridContent={
+            <OrganicReportingLocalGridSection siteId={activeSite?.id ?? null} />
+          }
         />
       }
     />

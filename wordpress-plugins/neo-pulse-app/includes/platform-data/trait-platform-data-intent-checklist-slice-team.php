@@ -54,6 +54,36 @@ trait Neo_Pulse_App_Platform_Data_Intent_Checklist_Trait_Slice_Team {
 		if ( $slice === 'ga_organic' ) {
 			return 'You are a GA organic traffic specialist. Review organic sessions and conversions from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
 		}
+		if ( $slice === 'seo_summary' ) {
+			return 'You are a client SEO summary specialist. Use SUMMARY.md lines from the analytics payload covering GA4, GSC, leads, PromptWatch, and Local Grid. Cite exact figures and date windows. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'gbp' ) {
+			return 'You are a Google Business Profile specialist. Summarize search/maps impressions, calls, website clicks, and directions from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'promptwatch' ) {
+			return 'You are a PromptWatch AI visibility specialist. Summarize visibility %, share of voice, sentiment, top brands, cited URLs, and tracked prompts from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'ndus_leads' ) {
+			return 'You are an SEO leads specialist. Summarize organic and GBP lead totals, spam, and form breakdowns from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'local_grid' ) {
+			return 'You are a Local Grid ranking specialist. Summarize keyword, avgRank, TARP, and recent scans from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'semrush' ) {
+			return 'You are a Semrush archive specialist. Summarize organic keywords, positions, volume, and competitors from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'portfolio' ) {
+			return 'You are a portfolio overview specialist. Summarize cross-client performance from the analytics payload. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'site_changes' ) {
+			return 'You are a site change timeline specialist. Use archive changelog lines and rows from the analytics payload. Cite timestamps, events, URLs, and changed fields. Pair with GSC/GA4/PromptWatch when diagnosing traffic or visibility shifts. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'url_revisions' ) {
+			return 'You are a URL revision history specialist. Use Wayback revision timeline lines from the analytics payload. Cite timestamps, blob SHAs, actors, and changed fields. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
+		if ( $slice === 'wayback_diff' ) {
+			return 'You are a Wayback field-diff specialist. Use field-level before/after diffs from the analytics payload. Cite exact fields that changed between the two archive states. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
+		}
 		return 'You are a ' . $slice . ' analytics specialist. Review the analytics payload for this slice. Return JSON: {"findings":["string"],"score":null,"notes":"string","byUrl":{}}.';
 	}
 
@@ -227,13 +257,23 @@ trait Neo_Pulse_App_Platform_Data_Intent_Checklist_Trait_Slice_Team {
 			'seo_research'   => 'SEO research brief reviewer',
 			'body'           => 'Body content reviewer',
 			'featured_image' => 'Featured image reviewer',
-			'gsc_summary'    => 'GSC performance reviewer',
-			'gsc_reporting'  => 'GSC reporting compare reviewer',
-			'ads_reporting'  => 'PPC Ads reporting compare reviewer',
-			'gsc_queries'    => 'GSC top queries reviewer',
-			'gsc_pages'      => 'GSC top pages reviewer',
+			'gsc_summary'         => 'GSC performance reviewer',
+			'gsc_reporting'       => 'GSC reporting compare reviewer',
+			'ads_reporting'       => 'PPC Ads reporting compare reviewer',
+			'gsc_queries'         => 'GSC top queries reviewer',
+			'gsc_pages'           => 'GSC top pages reviewer',
 			'gsc_blog_performers' => 'GSC blog performer finder',
-			'ga_organic'     => 'GA organic traffic reviewer',
+			'ga_organic'          => 'GA organic traffic reviewer',
+			'seo_summary'         => 'Client SEO summary reviewer',
+			'gbp'                 => 'GBP performance reviewer',
+			'promptwatch'         => 'PromptWatch AI visibility reviewer',
+			'ndus_leads'          => 'SEO leads reviewer',
+			'local_grid'          => 'Local Grid ranking reviewer',
+			'semrush'             => 'Semrush archive reviewer',
+			'portfolio'           => 'Portfolio overview reviewer',
+			'site_changes'        => 'Site change timeline reviewer',
+			'url_revisions'       => 'URL revision history reviewer',
+			'wayback_diff'        => 'Wayback field diff reviewer',
 		);
 	}
 

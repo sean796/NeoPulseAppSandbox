@@ -31,7 +31,7 @@ describe("resolveFaqEntriesForVisibleTable", () => {
     expect(html).not.toContain("<table");
     expect(html).toContain("<details open>");
     expect(html).toContain(
-      "<summary><h3>When will the BC PST expansion rules for businesses take effect?</h3></summary>",
+      "<summary>When will the BC PST expansion rules for businesses take effect?</summary>",
     );
     expect(html).toContain(
       "<p>The BC PST expansion rules for businesses take effect in 2026.</p>",

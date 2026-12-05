@@ -21,16 +21,23 @@ export function buildLinkTargetsQueryUrlMap(plan: LinkTargetsPlan): Map<string, 
 /**
  * Resolve [[LINK:query|anchor]] slots using the link targets plan only (no catalog re-match).
  * Query must match a plan entry exactly (case-insensitive, whitespace-normalized).
+ * When the same URL would be reused, leave the query unmatched so the caller can pick a distinct catalog URL.
  */
 export function matchInternalLinkQueriesFromPlan(
   queries: InternalLinkQuery[],
   plan: LinkTargetsPlan,
+  usedUrls?: Set<string>,
 ): Map<string, string> {
   const queryUrlMap = buildLinkTargetsQueryUrlMap(plan);
+  const claimed = usedUrls ?? new Set<string>();
   const out = new Map<string, string>();
   for (const q of queries) {
     const url = queryUrlMap.get(normalizeLinkQuery(q.query));
-    if (url) out.set(q.id, url);
+    if (!url) continue;
+    const key = normalizeInternalLinkUrl(url);
+    if (claimed.has(key)) continue;
+    claimed.add(key);
+    out.set(q.id, url);
   }
   return out;
 }

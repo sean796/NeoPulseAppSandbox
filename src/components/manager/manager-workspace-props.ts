@@ -68,17 +68,7 @@ export interface ManagerWorkspaceStickyHeaderProps {
   onManagerDashboardClusterChange: (id: ManagerSettingsClusterId) => void;
   embeddedTopBarStart?: React.ReactNode;
   embeddedTopBarProgress?: React.ReactNode;
-  displayConsole: React.ReactNode;
 }
-
-export type ManagerWorkspacePlatformTabsProps = Pick<
-  ManagerWorkspaceProps,
-  "managerTab" | "onManagerTabChange" | "apiKey" | "selectedModel" | "temperature" | "maxTokens" | "topP"
-> & {
-  embedded: boolean;
-  embeddedTabPanelTopClass: string;
-  embeddedTabPanelStretch: string | undefined;
-};
 
 export type ManagerWorkspaceSettingsTabProps = Pick<
   ManagerWorkspaceProps,

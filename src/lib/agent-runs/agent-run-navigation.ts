@@ -37,6 +37,7 @@ export function resolveAgentRunRecipeKey(
     key === "fact_checker" ||
     key === "html_proof" ||
     key === "originality_authority" ||
+    key === "aiseo_blog_audit" ||
     key === "cannibalization_audit" ||
     key === "nap_contact_link_check" ||
     key === "content_optimizer_bulk" ||
@@ -85,6 +86,7 @@ export function agentRunProgressHeading(recipeKey: string): string {
   if (recipeKey === "fact_checker") return "Fact Checker";
   if (recipeKey === "html_proof") return "HTML Proof";
   if (recipeKey === "originality_authority") return "Originality and Authority";
+  if (recipeKey === "aiseo_blog_audit") return "AISEO Blog Audit";
   if (recipeKey === "cannibalization_audit") return "Cannibalization Audit";
   if (recipeKey === "nap_contact_link_check") return "NAP contact links";
   if (recipeKey === "entity_page_creator" || recipeKey === "entity_generator" || recipeKey === "sap_generator") return "Progress";
@@ -125,6 +127,7 @@ function isKnownNonOptimizerRecipe(recipeKey: string): recipeKey is AgentRunReci
     recipeKey === "fact_checker" ||
     recipeKey === "html_proof" ||
     recipeKey === "originality_authority" ||
+    recipeKey === "aiseo_blog_audit" ||
     recipeKey === "cannibalization_audit" ||
     recipeKey === "nap_contact_link_check" ||
     recipeKey === "content_optimizer_bulk" ||

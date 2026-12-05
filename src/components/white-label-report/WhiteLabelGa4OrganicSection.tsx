@@ -24,6 +24,7 @@ import {
   WL_CHART_BLUE,
   WL_CHART_GRID,
   WL_CHART_H,
+  WL_CHART_TOOLTIP_PROPS,
   WL_CHART_ZINC,
   WL_GREEN,
   WL_KPI_CARD,
@@ -340,19 +341,11 @@ export function WhiteLabelGa4OrganicSection({
                     }
                   />
                   <Tooltip
-                    cursor={false}
+                    {...WL_CHART_TOOLTIP_PROPS}
                     formatter={(value: number, name: string) => {
                       const key = name as Ga4MetricKey;
                       const meta = GA4_METRIC_META[key];
                       return [meta ? meta.format(value) : value, meta?.label ?? name];
-                    }}
-                    labelStyle={{ color: "var(--wl-ink)" }}
-                    contentStyle={{
-                      borderRadius: 2,
-                      borderColor: "var(--wl-border)",
-                      backgroundColor: "var(--wl-card-bg)",
-                      color: "var(--wl-ink)",
-                      fontSize: 14,
                     }}
                   />
                   <Legend

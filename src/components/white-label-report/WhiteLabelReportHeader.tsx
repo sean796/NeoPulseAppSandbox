@@ -5,7 +5,16 @@ import {
   type WhiteLabelThemeConfig,
 } from "@/components/white-label-report/white-label-report-theme";
 
-export type WhiteLabelReportTab = "ai" | "seo" | "spend";
+import type { WhiteLabelReportTab } from "@/lib/white-label-report/white-label-report-types";
+
+export type { WhiteLabelReportTab };
+
+const CLIENT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
+  { id: "ai", label: "AI" },
+  { id: "seo", label: "SEO" },
+  { id: "local-grid", label: "Local Grid" },
+  { id: "ppc", label: "PPC" },
+];
 
 export type WhiteLabelReportHeaderProps = {
   mode: "accounts" | "client";
@@ -68,44 +77,27 @@ export function WhiteLabelReportHeader({
         <div className="flex h-full min-w-0 items-stretch gap-3">
           <nav className="flex h-full items-stretch gap-1" aria-label="Report sections">
             {mode === "client" ? (
-              <>
+              CLIENT_TABS.map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() => onTabChange("ai")}
-                  aria-current={activeTab === "ai" ? "page" : undefined}
+                  onClick={() => onTabChange(tab.id)}
+                  aria-current={activeTab === tab.id ? "page" : undefined}
                   className={cn(
                     "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
-                    activeTab === "ai"
+                    activeTab === tab.id
                       ? "text-white"
                       : "border-transparent text-white/70 hover:text-white",
                   )}
                   style={
-                    activeTab === "ai"
+                    activeTab === tab.id
                       ? { borderBottomColor: "var(--wl-accent)" }
                       : undefined
                   }
                 >
-                  AI
+                  {tab.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onTabChange("seo")}
-                  aria-current={activeTab === "seo" ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
-                    activeTab === "seo"
-                      ? "text-white"
-                      : "border-transparent text-white/70 hover:text-white",
-                  )}
-                  style={
-                    activeTab === "seo"
-                      ? { borderBottomColor: "var(--wl-accent)" }
-                      : undefined
-                  }
-                >
-                  SEO
-                </button>
-              </>
+              ))
             ) : (
               <span
                 className="inline-flex h-full items-center border-b-[3px] px-3 text-base font-semibold text-white"

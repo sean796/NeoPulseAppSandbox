@@ -1,7 +1,11 @@
 import { extractInternalLinksFromContent } from "@/lib/wordpress-api/validate-internal-links";
 import { aiWeaveInternalLinkInSectionHtml } from "@/lib/content-generation/ai-weave-section-internal-link";
 import { getMetaModel } from "@/lib/optimization-settings-storage";
-import type { LinkTargetsPlan } from "@/lib/bulk/bulk-generation-wp-inventory";
+import {
+  blogPlayLinkInventoryLabel,
+  normLinkPlanSectionTitleKey,
+  type LinkTargetsPlan,
+} from "@/lib/bulk/bulk-generation-wp-inventory";
 import { normalizeInternalLinkUrl } from "@/lib/content-generation/internal-link-intent-match";
 import {
   MIN_INTERNAL_LINKS_PER_BODY_H2,
@@ -138,7 +142,21 @@ export interface EnsureMinimumLinksInHtmlOptions {
 }
 
 function normSectionTitleKey(title: string): string {
-  return title.trim().toLowerCase().replace(/\s+/g, " ");
+  return normLinkPlanSectionTitleKey(title);
+}
+
+/** Pages first, then blogs — keeps commercial money pages ahead of editorial posts in backfill. */
+function prioritizePagesInPool(posts: WordPressPost[]): WordPressPost[] {
+  const pages: WordPressPost[] = [];
+  const blogs: WordPressPost[] = [];
+  const other: WordPressPost[] = [];
+  for (const post of posts) {
+    const label = blogPlayLinkInventoryLabel(post.collection, post.postType);
+    if (label === "PAGE") pages.push(post);
+    else if (label === "BLOG") blogs.push(post);
+    else other.push(post);
+  }
+  return [...pages, ...blogs, ...other];
 }
 
 function sectionHeadingPlainTitle(sectionHtml: string): string {
@@ -156,27 +174,6 @@ function postsForIntentWeave(
   return matched.length
     ? matched
     : [{ id: 0, slug: "", title: pick.title, excerpt: "", link: pick.link, date_gmt: "" }];
-}
-
-function allPlannedLinksForSection(
-  sectionTitle: string,
-  plan: LinkTargetsPlan,
-): Array<{ title: string; link: string }> {
-  const key = normSectionTitleKey(sectionTitle);
-  if (!key) return [];
-
-  const picks: Array<{ title: string; link: string }> = [];
-  const seen = new Set<string>();
-  for (const entry of [...plan.pageTargets, ...plan.blogTargets]) {
-    const url = entry.url?.trim();
-    if (!url) continue;
-    if (!entry.sectionHints.some((hint) => normSectionTitleKey(hint) === key)) continue;
-    const urlKey = normalizeInternalLinkUrl(url);
-    if (seen.has(urlKey)) continue;
-    seen.add(urlKey);
-    picks.push({ title: entry.title.trim() || sectionTitle, link: url });
-  }
-  return picks;
 }
 
 function plannedLinksForSection(
@@ -220,8 +217,7 @@ export function applyLinkTargetsPlanToHtmlDeterministic(
   const allowedForLinking = blogPlayLinkPool(wordPressPosts, currentPageUrl);
   if (!allowedForLinking.length) return htmlContent;
 
-  const siteHost = getSiteHost(siteUrl);
-  const validUrls = buildValidInternalUrlSet(allowedForLinking, siteHost);
+  const usedUrls = new Set(extractInternalLinksFromContent(htmlContent, siteUrl));
 
   let currentHtml = htmlContent;
   const headingSections = splitHtmlByHeadingSections(currentHtml);
@@ -233,13 +229,14 @@ export function applyLinkTargetsPlanToHtmlDeterministic(
     const sectionTitle = sectionHeadingPlainTitle(section);
     if (!sectionTitle.trim()) continue;
 
-    const planned = allPlannedLinksForSection(sectionTitle, linkTargetsPlan).slice(
+    const planned = plannedLinksForSection(sectionTitle, linkTargetsPlan, usedUrls).slice(
       0,
       TARGET_INTERNAL_LINKS_PER_BODY_H2,
     );
 
     for (const pick of planned) {
       section = insertOneInternalLinkIntoHtml(section, pick);
+      usedUrls.add(normalizeInternalLinkUrl(pick.link));
     }
 
     headingSections[i] = section;
@@ -251,7 +248,8 @@ export function applyLinkTargetsPlanToHtmlDeterministic(
 
 export interface ApplyLinkTargetsPlanToHtmlOptions {
   htmlContent: string;
-  linkTargetsPlan: LinkTargetsPlan;
+  /** When omitted or empty, still backfills every eligible body H2 from unused inventory. */
+  linkTargetsPlan?: LinkTargetsPlan;
   wordPressPosts: WordPressPost[];
   currentPageUrl?: string;
   siteUrl: string;
@@ -264,11 +262,7 @@ export interface ApplyLinkTargetsPlanToHtmlOptions {
 
 /**
  * One pass: weave each planned link target into its section via AI.
- * Plan URLs only — no catalog round-robin, no deterministic fallback, no throws.
-
-/**
- * One pass: weave each planned link target into its section via AI.
- * Plan URLs only — no catalog round-robin, no deterministic fallback, no throws.
+ * Backfills any eligible body H2 still under MIN_INTERNAL_LINKS_PER_BODY_H2 from unused inventory.
  */
 export async function applyLinkTargetsPlanToHtml(
   options: ApplyLinkTargetsPlanToHtmlOptions,
@@ -289,6 +283,9 @@ export async function applyLinkTargetsPlanToHtml(
 
   const allowedForLinking = blogPlayLinkPool(wordPressPosts, currentPageUrl);
   if (!allowedForLinking.length) return htmlContent;
+
+  const emptyPlan: LinkTargetsPlan = { pageTargets: [], blogTargets: [] };
+  const plan = linkTargetsPlan ?? emptyPlan;
 
   const normPostLink = (link: string): string => {
     try {
@@ -319,7 +316,7 @@ export async function applyLinkTargetsPlanToHtml(
     const existingSectionCount = countInternalLinksInHtml(section, siteHost, validUrls);
     if (existingSectionCount >= TARGET_INTERNAL_LINKS_PER_BODY_H2) continue;
 
-    const planned = plannedLinksForSection(sectionTitle, linkTargetsPlan, usedUrls).slice(
+    const planned = plannedLinksForSection(sectionTitle, plan, usedUrls).slice(
       0,
       TARGET_INTERNAL_LINKS_PER_BODY_H2 - existingSectionCount,
     );
@@ -340,9 +337,11 @@ export async function applyLinkTargetsPlanToHtml(
     }
 
     let sectionLinksNow = countInternalLinksInHtml(section, siteHost, validUrls);
-    if (planned.length > 0 && sectionLinksNow < MIN_INTERNAL_LINKS_PER_BODY_H2) {
-      const remainingPool = allowedForLinking.filter(
-        (p) => p.link?.trim() && !usedUrls.has(normPostLink(p.link)),
+    if (sectionLinksNow < MIN_INTERNAL_LINKS_PER_BODY_H2) {
+      const remainingPool = prioritizePagesInPool(
+        allowedForLinking.filter(
+          (p) => p.link?.trim() && !usedUrls.has(normPostLink(p.link)),
+        ),
       );
       while (sectionLinksNow < MIN_INTERNAL_LINKS_PER_BODY_H2 && remainingPool.length > 0) {
         const before = section;
@@ -356,6 +355,10 @@ export async function applyLinkTargetsPlanToHtml(
         sectionLinksNow = nextCount;
         for (const u of extractInternalLinksFromContent(section, siteUrl)) {
           usedUrls.add(u);
+        }
+        for (let ri = remainingPool.length - 1; ri >= 0; ri--) {
+          const link = remainingPool[ri]?.link?.trim();
+          if (link && usedUrls.has(normPostLink(link))) remainingPool.splice(ri, 1);
         }
       }
     }
@@ -371,21 +374,18 @@ export async function applyLinkTargetsPlanToHtml(
 export async function ensureMinimumLinksInHtml(
   options: EnsureMinimumLinksInHtmlOptions
 ): Promise<string> {
-  if (options.linkTargetsPlan) {
-    return applyLinkTargetsPlanToHtml({
-      htmlContent: options.htmlContent,
-      linkTargetsPlan: options.linkTargetsPlan,
-      wordPressPosts: options.wordPressPosts,
-      currentPageUrl: options.currentPageUrl,
-      siteUrl: options.siteUrl,
-      apiKey: options.apiKey,
-      siteId: options.siteId,
-      model: options.model,
-      signal: options.signal,
-      setProgress: options.setProgress,
-    });
-  }
-  return options.htmlContent;
+  return applyLinkTargetsPlanToHtml({
+    htmlContent: options.htmlContent,
+    linkTargetsPlan: options.linkTargetsPlan,
+    wordPressPosts: options.wordPressPosts,
+    currentPageUrl: options.currentPageUrl,
+    siteUrl: options.siteUrl,
+    apiKey: options.apiKey,
+    siteId: options.siteId,
+    model: options.model,
+    signal: options.signal,
+    setProgress: options.setProgress,
+  });
 }
 
 /**

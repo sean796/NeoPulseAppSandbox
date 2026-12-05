@@ -1,3 +1,5 @@
+import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-types";
+
 export type WhiteLabelSiteMeta = {
   id: string;
   name: string;
@@ -11,7 +13,7 @@ export type WhiteLabelPeriod = {
   endDate: string;
 };
 
-export type WhiteLabelReportTab = "ai" | "seo" | "spend" | "all";
+export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "all";
 
 export type WhiteLabelSpendPayload = {
   configured: boolean;
@@ -25,6 +27,87 @@ export type WhiteLabelSpendPayload = {
   limitReset: string | null;
   fetchedAt: string;
   error?: string;
+};
+
+export type WhiteLabelPpcMetrics = {
+  impressions: number;
+  clicks: number;
+  costMicros: number;
+  ctr: number;
+  averageCpc: number;
+  conversions: number;
+  conversionsValue: number;
+};
+
+export type WhiteLabelPpcDailyPoint = {
+  date: string;
+  costMicros: number;
+  clicks: number;
+  conversions: number;
+};
+
+export type WhiteLabelPpcCampaignRow = WhiteLabelPpcMetrics & {
+  id: string;
+  name: string;
+  status: string;
+};
+
+export type WhiteLabelPpcBudgetPacing = {
+  budgetMicros: number;
+  spendMicros: number;
+  periodStart: string;
+  periodEnd: string;
+};
+
+export type WhiteLabelPpcPayload = {
+  success?: true;
+  skipped?: true;
+  reason?: string;
+  error?: string;
+  customerId?: string;
+  currencyCode?: string;
+  account?: WhiteLabelPpcMetrics;
+  compareAccount?: WhiteLabelPpcMetrics;
+  dailySeries?: WhiteLabelPpcDailyPoint[];
+  campaigns?: WhiteLabelPpcCampaignRow[];
+  budgetPacing?: WhiteLabelPpcBudgetPacing;
+};
+
+export type WhiteLabelRankedMetrics = {
+  organicKeywords: number;
+  organicTraffic: number;
+  trafficCost: number;
+};
+
+export type WhiteLabelRankedIntent = "commercial" | "informational" | "navigational" | "transactional";
+
+export type WhiteLabelRankedPosition = {
+  keyword: string;
+  position: number | null;
+  previousPosition: number | null;
+  volume: number | null;
+  url: string;
+  trafficPct: number | null;
+  traffic: number;
+  kd: number | null;
+  intents: WhiteLabelRankedIntent[];
+};
+
+export type WhiteLabelRankedPayload = {
+  success?: true;
+  skipped?: true;
+  reason?: string;
+  error?: string;
+  domain?: string;
+  database?: string;
+  metrics?: WhiteLabelRankedMetrics;
+  compareMetrics?: WhiteLabelRankedMetrics | null;
+  compareDate?: string | null;
+  trafficSeries?: { date: string; traffic: number }[];
+  historyError?: string | null;
+  positions?: WhiteLabelRankedPosition[];
+  displayLimit?: number;
+  fetchedAt?: string;
 };
 
 export type WhiteLabelCalendarMonth = {
@@ -281,6 +364,14 @@ export type WhiteLabelGa4Payload = {
   topPages?: WhiteLabelGa4TopPageRow[];
 };
 
+export type WhiteLabelLocalGridPayload = {
+  success?: true;
+  skipped?: true;
+  reason?: string;
+  error?: string;
+  scan?: LocalGridScanDocument;
+};
+
 export type WhiteLabelClientReport = {
   ok: true;
   site: WhiteLabelSiteMeta;
@@ -293,6 +384,9 @@ export type WhiteLabelClientReport = {
   ga4?: WhiteLabelGa4Payload;
   gbp?: WhiteLabelGbpPayload;
   spend?: WhiteLabelSpendPayload;
+  ppc?: WhiteLabelPpcPayload;
+  ranked?: WhiteLabelRankedPayload;
+  localGrid?: WhiteLabelLocalGridPayload;
   sources: {
     promptwatch?: string;
     gsc?: string;
@@ -300,6 +394,9 @@ export type WhiteLabelClientReport = {
     ga4?: string;
     gbp?: string;
     spend?: string;
+    ppc?: string;
+    ranked?: string;
+    localGrid?: string;
   };
   fetchedAt: string;
   agencyUrl?: string;

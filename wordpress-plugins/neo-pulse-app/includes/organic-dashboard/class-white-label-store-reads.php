@@ -309,6 +309,94 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 		}
 	}
 
+	/**
+	 * Ranked tab: Semrush overview, history, and top positions harvested into clients/{slug}/semrush/ranked.json.
+	 *
+	 * @return array{status:string,payload:array<string,mixed>}
+	 */
+	public static function ranked_payload( string $site_id, string $start, string $end ): array {
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			if ( ! is_array( $client ) ) {
+				return self::skipped( 'seo_data_missing', 'Site not found in neo-pulse-seo-data catalog.' );
+			}
+			$doc = Neo_Pulse_App_Github_Seo_Data::get_json( (string) ( $client['paths']['semrush']['ranked'] ?? '' ) );
+			if ( ! is_array( $doc ) || ! is_array( $doc['metrics'] ?? null ) ) {
+				return self::skipped( 'seo_data_empty', 'No Semrush Ranked data in neo-pulse-seo-data for this client yet.' );
+			}
+			$history = is_array( $doc['history'] ?? null ) ? $doc['history'] : array();
+			$compare = null;
+			foreach ( $history as $snap ) {
+				if ( (string) ( $snap['date'] ?? '' ) <= $start ) {
+					$compare = $snap;
+				}
+			}
+			$positions = is_array( $doc['positions'] ?? null ) ? $doc['positions'] : array();
+			return array(
+				'status'  => 'ok',
+				'payload' => array(
+					'success'        => true,
+					'domain'         => (string) ( $doc['domain'] ?? '' ),
+					'database'       => (string) ( $doc['database'] ?? '' ),
+					'metrics'        => $doc['metrics'],
+					'compareMetrics' => $compare === null ? null : array(
+						'organicKeywords' => (float) ( $compare['organicKeywords'] ?? 0 ),
+						'organicTraffic'  => (float) ( $compare['organicTraffic'] ?? 0 ),
+						'trafficCost'     => (float) ( $compare['trafficCost'] ?? 0 ),
+					),
+					'compareDate'    => $compare['date'] ?? null,
+					'trafficSeries'  => array_map(
+						static function ( $snap ) {
+							return array(
+								'date'    => (string) ( $snap['date'] ?? '' ),
+								'traffic' => (float) ( $snap['organicTraffic'] ?? 0 ),
+							);
+						},
+						$history
+					),
+					'historyError'   => null,
+					'positions'      => $positions,
+					'displayLimit'   => count( $positions ),
+					'fetchedAt'      => (string) ( $doc['fetchedAt'] ?? '' ),
+				),
+			);
+		} catch ( Throwable $e ) {
+			return self::skipped( 'seo_data_error', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Local Grid tab: newest scan saved in clients/{slug}/local-grid (index is newest-first).
+	 *
+	 * @return array{status:string,payload:array<string,mixed>}
+	 */
+	public static function local_grid_payload( string $site_id ): array {
+		try {
+			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			if ( ! is_array( $client ) ) {
+				return self::skipped( 'seo_data_missing', 'Site not found in neo-pulse-seo-data catalog.' );
+			}
+			$slug  = (string) ( $client['slug'] ?? '' );
+			$index = Neo_Pulse_App_Github_Seo_Data::get_json( (string) ( $client['paths']['localGridIndex'] ?? ( 'clients/' . $slug . '/local-grid/index.json' ) ) );
+			$scans = is_array( $index ) && is_array( $index['scans'] ?? null ) ? $index['scans'] : array();
+			$scan_id = (string) ( $scans[0]['scanId'] ?? '' );
+			if ( $scan_id === '' ) {
+				return self::skipped( 'seo_data_empty', 'No Local Grid scans saved for this client yet.' );
+			}
+			$dir = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $slug . '/local-grid/scans' ) );
+			$doc = Neo_Pulse_App_Github_Seo_Data::get_json( rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json' );
+			if ( ! is_array( $doc ) || ! is_array( $doc['points'] ?? null ) ) {
+				return self::skipped( 'seo_data_empty', 'Latest Local Grid scan file is missing.' );
+			}
+			return array(
+				'status'  => 'ok',
+				'payload' => array( 'success' => true, 'scan' => $doc ),
+			);
+		} catch ( Throwable $e ) {
+			return self::skipped( 'seo_data_error', $e->getMessage() );
+		}
+	}
+
 	/** @return array{status:string,payload:array<string,mixed>} */
 	public static function promptwatch_payload( string $site_id, string $start, string $end ): array {
 		try {

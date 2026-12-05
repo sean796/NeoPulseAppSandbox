@@ -95,11 +95,12 @@ describe("manager nav sections", () => {
     expect(typeof childActive).toBe("boolean");
   });
 
-  it("selects the organic item on its tab or a site organic path", () => {
+  it("selects the organic item on its tab or a site organic path and omits standalone Local Grid", () => {
     const item = allItems().find((i) => i.organicDashboard);
     expect(item).toBeDefined();
     expect(isManagerNavItemSelected("organic-reporting", item!, undefined)).toBe(true);
     expect(isManagerNavItemSelected("dashboard", item!, undefined, undefined, "/sites/abc/organic")).toBe(true);
     expect(isManagerNavItemSelected("dashboard", item!, undefined, undefined, "/sites/abc")).toBe(false);
+    expect(allItems().some((i) => i.value === "local-dominator")).toBe(false);
   });
 });

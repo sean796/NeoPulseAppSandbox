@@ -7,7 +7,13 @@ import { resolveOrganicDashboardSite } from "@/lib/local-grid-studio/resolve-loc
 import { LocalGridWorkspaceShell } from "./LocalGridWorkspaceShell";
 import "./local-grid-studio.css";
 
-export function OrganicReportingLocalGridSection() {
+export type OrganicReportingLocalGridSectionProps = {
+  siteId?: string | null;
+};
+
+export function OrganicReportingLocalGridSection({
+  siteId,
+}: OrganicReportingLocalGridSectionProps = {}) {
   const { sites: sitesFromHook } = useWordPressSites();
   const { activeWordPressSiteId } = useActiveWordPressSite();
   const { reportError } = useManagerErrorLog();
@@ -17,15 +23,17 @@ export function OrganicReportingLocalGridSection() {
     [sitesFromHook],
   );
 
+  const preferredSiteId = siteId !== undefined ? siteId : activeWordPressSiteId;
+
   const defaultSite = useMemo(
-    () => resolveOrganicDashboardSite(sites, undefined, activeWordPressSiteId) ?? null,
-    [sites, activeWordPressSiteId],
+    () => resolveOrganicDashboardSite(sites, undefined, preferredSiteId) ?? null,
+    [sites, preferredSiteId],
   );
 
   if (!defaultSite || sites.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-8 text-base text-muted-foreground">
-        Select a connected property in the top console to open Local Grid.
+        Select a site from the list to open Local Grid.
       </div>
     );
   }

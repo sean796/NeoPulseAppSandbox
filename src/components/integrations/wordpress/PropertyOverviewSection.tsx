@@ -12,6 +12,7 @@ import { runEditorialContentAudit } from "@/lib/editorial-content-audit/editoria
 import { runFactChecker } from "@/lib/fact-checker/fact-checker-api";
 import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
 import { runOriginalityAuthority } from "@/lib/originality-authority/originality-authority-api";
+import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
 import { runCannibalizationAudit } from "@/lib/cannibalization-audit/cannibalization-audit-api";
 import { runBlogIdeasStudioBackgroundJob } from "@/lib/bulk/blog-ideas-studio-background-job";
 import { fetchAgentRun } from "@/lib/agent-runs-api";
@@ -64,7 +65,7 @@ import {
   readSiteLocalKeywords,
   type SiteLocalKeyword,
 } from "@/lib/wordpress-api/site-local-keywords";
-import { persistGbpLocationIdInput } from "@/lib/gbp-post/normalize-gbp-location-id";
+import { persistGbpLocationIdInput } from "@/lib/gbp/normalize-gbp-location-id";
 import {
   inferServiceCountry,
   isServiceCountry,
@@ -878,6 +879,79 @@ export function PropertyOverviewSection({
         const task = registerWorkspaceTask({
           title: "HTML Proof",
           kind: "html_proof",
+          siteId: client.id,
+          href: location.pathname,
+        });
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: message,
+          step: "Failed",
+        });
+      });
+  };
+
+  const startAiseoAudit = () => {
+    const client = clientFromUrl;
+    if (!client) {
+      throw new Error("Unknown client URL. Open a client profile to run this skill.");
+    }
+    const pending = registerWorkspaceTask({
+      title: "AISEO Blog Audit",
+      kind: "aiseo_blog_audit",
+      siteId: client.id,
+      href: location.pathname,
+    });
+    patchWorkspaceTask(pending.id, { status: "running", step: "Started" });
+    void runAiseoAudit({
+      siteId: client.id,
+      siteName: client.name,
+      siteUrl: client.siteUrl,
+      username: client.username,
+      appPassword: client.appPassword,
+      teamId: activeTeam?.id,
+      site: client,
+    })
+      .then(async (result) => {
+        dismissWorkspaceTask(pending.id);
+        if (!result.ok || !result.runId) {
+          const task = registerWorkspaceTask({
+            title: "AISEO Blog Audit",
+            kind: "aiseo_blog_audit",
+            siteId: client.id,
+            href: location.pathname,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: result.error?.trim() || "AISEO Blog Audit failed to start.",
+            step: "Failed",
+          });
+          return;
+        }
+        const run = await pollStartedRun(result.runId, "AISEO Blog Audit", "aiseo_blog_audit");
+        if (!run) {
+          const task = registerWorkspaceTask({
+            title: "AISEO Blog Audit",
+            kind: "aiseo_blog_audit",
+            siteId: client.id,
+            href: location.pathname,
+            agentRunId: result.runId,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: "AISEO Blog Audit run was not found.",
+            step: "Failed",
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        dismissWorkspaceTask(pending.id);
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : "AISEO Blog Audit request failed.";
+        const task = registerWorkspaceTask({
+          title: "AISEO Blog Audit",
+          kind: "aiseo_blog_audit",
           siteId: client.id,
           href: location.pathname,
         });
@@ -1756,6 +1830,10 @@ export function PropertyOverviewSection({
               }
               if (agent.id === "content.editorial.originality") {
                 startOriginalityAuthority();
+                return;
+              }
+              if (agent.id === "content.aiseo.audit") {
+                startAiseoAudit();
                 return;
               }
               if (agent.id === "content.blog.cannibalization-audit") {

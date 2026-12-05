@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alignLinkTargetsPlanToBlueprintTitles,
   buildLinkTargetQueries,
   buildLinkTargetsPlanFromMatches,
   linkRowsToCatalogItems,
@@ -43,6 +44,59 @@ describe("overview-content-link-targets-harness-run", () => {
     expect(queries.find((q) => q.id === "global-page")?.query).toBe("Smart Blinds");
     expect(queries.some((q) => q.query.includes("product service"))).toBe(false);
     expect(queries.length).toBe(11);
+  });
+
+  it("orders queries round-robin so every section gets page-a and blog-a before any 3rd pick", () => {
+    const queries = buildLinkTargetQueries({
+      primaryKeyword: "Smart Blinds",
+      bodySectionTitles: ["Upgrade Your Home", "Compare Features", "Cost Factors"],
+    });
+    const ids = queries.map((q) => q.id);
+    expect(ids.slice(0, 3)).toEqual([
+      "section-0-page-a",
+      "section-1-page-a",
+      "section-2-page-a",
+    ]);
+    expect(ids.slice(3, 6)).toEqual([
+      "section-0-blog-a",
+      "section-1-blog-a",
+      "section-2-blog-a",
+    ]);
+    expect(ids.indexOf("section-0-page-b")).toBeGreaterThan(ids.indexOf("section-2-blog-a"));
+  });
+
+  it("aligns plan sectionHints from checklist titles onto blueprint titles", () => {
+    const plan = {
+      pageTargets: [
+        {
+          url: "https://example.com/operating-systems/powerview-automation/",
+          title: "PowerView Automation",
+          query: "Upgrade Your Home",
+          sectionHints: ["Upgrade Your Home!"],
+          suggestedAnchor: "PowerView Automation",
+        },
+      ],
+      blogTargets: [
+        {
+          url: "https://example.com/blog/motorized-blinds-vs-manual/",
+          title: "Motorized Blinds Vs Manual",
+          query: "Compare Features",
+          sectionHints: ["Compare Features"],
+          suggestedAnchor: "Motorized Blinds",
+        },
+      ],
+    };
+    const aligned = alignLinkTargetsPlanToBlueprintTitles(
+      plan,
+      ["Upgrade Your Home!", "Compare Features"],
+      ["Upgrade your home with PowerView", "Compare motorized features"],
+    );
+    expect(aligned.pageTargets[0]?.sectionHints).toEqual([
+      "Upgrade your home with PowerView",
+    ]);
+    expect(aligned.blogTargets[0]?.sectionHints).toEqual([
+      "Compare motorized features",
+    ]);
   });
 
   it("builds plan from intent match URLs by bucket", () => {

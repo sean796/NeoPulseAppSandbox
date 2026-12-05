@@ -1,6 +1,6 @@
 /**
  * Content Optimizer + bulk upload: append a visible FAQ H2 + open accordion
- * (`<details open><summary><h3>…</h3></summary><p>…</p></details>`) from schema entries.
+ * (`<details open><summary>…</summary><p>…</p></details>`) from schema entries.
  * Stages on the grid / post HTML; WordPress write happens via Upload.
  */
 
@@ -234,14 +234,20 @@ export function ensureFloFaqWrapper(html: string): string {
   return src;
 }
 
-/** Force FAQ accordion rows to stay expanded (`open`) Blind Magic style. */
+/** Force FAQ accordion rows to stay expanded (`open`) and unwrap legacy `<summary><h3>`. */
 export function ensureOpenAccordionFaqDetails(html: string): string {
   const wrapped = ensureFloFaqWrapper(html ?? "");
   if (!wrapped || !/<details\b/i.test(wrapped)) return wrapped;
-  return wrapped.replace(
-    /<details(?![^>]*\bopen\b)(\s[^>]*)?>\s*<summary>\s*<h3\b/gi,
-    "<details open$1>\n<summary><h3",
+  let out = wrapped.replace(
+    /<details(?![^>]*\bopen\b)(\s[^>]*)?>\s*<summary\b/gi,
+    "<details open$1>\n<summary",
   );
+  // Legacy migration: strip nested <h3> inside <summary>…</summary>.
+  out = out.replace(
+    /<summary(\b[^>]*)>\s*<h3\b[^>]*>([\s\S]*?)<\/h3>\s*<\/summary>/gi,
+    "<summary$1>$2</summary>",
+  );
+  return out;
 }
 
 /** Build visible FAQ section HTML from backend Q/A entries + optional intro using open accordion markup. */
@@ -263,7 +269,7 @@ export function buildFaqSectionHtml(
   const itemsHtml = cleaned
     .map(
       (e) =>
-        `<details open>\n<summary><h3>${escapeHtml(e.question)}</h3></summary>\n<p>${escapeHtml(e.answer)}</p>\n</details>`,
+        `<details open>\n<summary>${escapeHtml(e.question)}</summary>\n<p>${escapeHtml(e.answer)}</p>\n</details>`,
     )
     .join("\n");
 
@@ -310,7 +316,7 @@ function decodeHtmlToPlainText(raw: string): string {
 
 /**
  * Upgrade any legacy `.flo-faq` / `#faq` / exact FAQ-title `<table>` block in place to
- * open accordion `<details open><summary><h3>Question</h3></summary><p>Answer</p></details>`.
+ * open accordion `<details open><summary>Question</summary><p>Answer</p></details>`.
  * Exact FAQ titles convert even when more H2s follow (quote forms, etc.). Leaves non-FAQ
  * body comparison tables untouched.
  */

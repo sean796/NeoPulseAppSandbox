@@ -22,7 +22,7 @@ export type PulseAgentDomain =
   | "competitor-research"
   | "reporting"
   | "ppc-ads"
-  | "social"
+  | "tasks"
   | "video"
   | "wikipedia";
 

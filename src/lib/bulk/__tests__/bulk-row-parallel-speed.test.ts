@@ -22,6 +22,23 @@ describe("Auto SEO parallel speed and instant publish completion", () => {
     expect(src).not.toContain("if (options.sequentialHarnessSections !== false)");
   });
 
+  it("grounds parallel Overview and body sections on Answer before Promise.all", () => {
+    const src = readWorkspaceFile("src/lib/bulk/bulk-markdown-content-harness.ts");
+    const sequentialEnd = src.indexOf("return finalizeStitchedHarnessHtml(sequentialHtml);");
+    expect(sequentialEnd).toBeGreaterThan(-1);
+    const parallelBranch = src.slice(sequentialEnd);
+    const answerIdx = parallelBranch.indexOf('title: "Answer"');
+    const personaIdx = parallelBranch.indexOf("await ensureIllustrativePersonaCached(answerMd)");
+    const promiseAllIdx = parallelBranch.indexOf("const [overviewIsolated, ...bodyIsolated] = await Promise.all([");
+    expect(answerIdx).toBeGreaterThan(-1);
+    expect(personaIdx).toBeGreaterThan(answerIdx);
+    expect(promiseAllIdx).toBeGreaterThan(personaIdx);
+    expect(parallelBranch).toContain("answerSectionHtml: answerMd");
+    expect(parallelBranch).not.toMatch(
+      /await ensureIllustrativePersonaCached\(\);\s*\n\s*\/\/ Warm OpenRouter/,
+    );
+  });
+
   it("starts FAQ bundle and SEO meta generation before awaiting blueprint drafting so FAQ runs in parallel", () => {
     const checklistPhaseSrc = readWorkspaceFile(
       "src/lib/bulk/bulk-row-checklist-blueprint-phase.ts",
@@ -65,11 +82,13 @@ describe("Auto SEO parallel speed and instant publish completion", () => {
   });
 
   it("clears Auto SEO row status and batch completion immediately in onRowPublished and ignores trailing updated status", () => {
+    const batchRunnerSrc = readWorkspaceFile("src/lib/overview/auto-seo-batch-runner.ts");
+    expect(batchRunnerSrc).toContain("sequentialHarnessSections: false");
+    expect(batchRunnerSrc).toContain('lower.includes("post updated")');
+
     const hookSrc = readWorkspaceFile(
       "src/hooks/overview/use-overview-tab-auto-seo-optimize-all.ts",
     );
-    expect(hookSrc).toContain("sequentialHarnessSections: false");
-    expect(hookSrc).toContain('lower.includes("post updated")');
     expect(hookSrc).toContain('status: "idle"');
     expect(hookSrc).toContain('[url]: "completed" as const');
 

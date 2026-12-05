@@ -1,14 +1,8 @@
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
 import { ManagerSettingsContent } from "@/components/manager/ManagerSettingsContent";
-import { PpcTabContent } from "@/components/ppc/PpcTabContent";
-import { MetaAdsCampaignWorkspace } from "@/components/ppc/meta/MetaAdsCampaignWorkspace";
-import { GbpPostShell } from "@/components/gbp-post/GbpPostShell";
-import { ContentCreatorCampaignWorkspace } from "@/components/social/content-creator/ContentCreatorCampaignWorkspace";
-import { SocialCreatorCampaignWorkspace } from "@/components/social/creator/SocialCreatorCampaignWorkspace";
 import { saveDataForSEOApiKey, saveSemrushApiKey } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
-  MANAGER_SITE_CONSOLE_DOCK_CLASS,
   MANAGER_TOP_BAR_CLASS,
   MANAGER_TOP_BAR_EDGE_INSET_CLASS,
   MANAGER_TOP_BAR_MENU_RAIL_RESERVE_CLASS,
@@ -16,7 +10,6 @@ import {
 } from "@/components/manager/manager-top-bar-nav-styles";
 import { TabsContent } from "@/ui";
 import type {
-  ManagerWorkspacePlatformTabsProps,
   ManagerWorkspaceSettingsTabProps,
   ManagerWorkspaceStickyHeaderProps,
 } from "@/components/manager/manager-workspace-props";
@@ -29,7 +22,6 @@ export function ManagerWorkspaceStickyHeader({
   onManagerDashboardClusterChange,
   embeddedTopBarStart,
   embeddedTopBarProgress,
-  displayConsole,
 }: ManagerWorkspaceStickyHeaderProps) {
   return (
       <div className="neo-pulse-embedded-sticky-chrome sticky top-0 z-[60] w-full shrink-0 bg-[#09090b]">
@@ -58,7 +50,6 @@ export function ManagerWorkspaceStickyHeader({
               />
             </div>
           </div>
-          <div className={MANAGER_SITE_CONSOLE_DOCK_CLASS}>{displayConsole}</div>
         </div>
         {embeddedTopBarProgress ? (
           <div className="relative z-[1] shrink-0 bg-ui-field px-3 py-1.5 md:px-5 md:py-2">
@@ -149,105 +140,6 @@ export function ManagerWorkspaceSettingsTab({
       <TabsContent value="pulse-host" className={panelClass}>
         {managerTab === "pulse-host" ? settingsContent : null}
       </TabsContent>
-    </>
-  );
-}
-
-export function ManagerWorkspacePlatformTabs({
-  embedded,
-  embeddedTabPanelTopClass,
-  embeddedTabPanelStretch,
-  managerTab,
-  apiKey,
-  selectedModel,
-  temperature,
-  maxTokens,
-  topP,
-  onManagerTabChange,
-}: ManagerWorkspacePlatformTabsProps) {
-  return (
-    <>
-        <TabsContent
-          value="ppc-google"
-          className={cn(
-            embeddedTabPanelTopClass,
-            "data-[state=inactive]:hidden",
-            embeddedTabPanelStretch,
-            embedded && "overflow-hidden",
-          )}
-        >
-          {managerTab === "ppc-google" ? (
-            <PpcTabContent
-              apiKey={apiKey}
-              selectedModel={selectedModel}
-              temperature={temperature}
-              maxTokens={maxTokens}
-              topP={topP}
-              onPlatformChange={onManagerTabChange}
-            />
-          ) : null}
-        </TabsContent>
-
-        <TabsContent
-          value="ppc-meta"
-          className={cn(
-            embeddedTabPanelTopClass,
-            "data-[state=inactive]:hidden",
-            embeddedTabPanelStretch,
-            embedded && "overflow-hidden",
-          )}
-        >
-          {managerTab === "ppc-meta" ? (
-            <MetaAdsCampaignWorkspace
-              apiKey={apiKey}
-              selectedModel={selectedModel}
-              onPlatformChange={onManagerTabChange}
-            />
-          ) : null}
-        </TabsContent>
-
-        <TabsContent
-          value="gbp-post"
-          className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}
-        >
-          {managerTab === "gbp-post" ? <GbpPostShell onPlatformChange={onManagerTabChange} /> : null}
-        </TabsContent>
-
-        <TabsContent
-          value="content-calendar"
-          className={cn(
-            embeddedTabPanelTopClass,
-            "data-[state=inactive]:hidden",
-            embeddedTabPanelStretch,
-            embedded && "overflow-hidden",
-          )}
-        >
-          {managerTab === "content-calendar" ? (
-            <ContentCreatorCampaignWorkspace
-              apiKey={apiKey}
-              selectedModel={selectedModel}
-              onPlatformChange={onManagerTabChange}
-            />
-          ) : null}
-        </TabsContent>
-
-        <TabsContent
-          value="social-creator"
-          className={cn(
-            embeddedTabPanelTopClass,
-            "data-[state=inactive]:hidden",
-            embeddedTabPanelStretch,
-            embedded && "overflow-hidden",
-          )}
-        >
-          {managerTab === "social-creator" ? (
-            <SocialCreatorCampaignWorkspace
-              apiKey={apiKey}
-              selectedModel={selectedModel}
-              onPlatformChange={onManagerTabChange}
-            />
-          ) : null}
-        </TabsContent>
     </>
   );
 }

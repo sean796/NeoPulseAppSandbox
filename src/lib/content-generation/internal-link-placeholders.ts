@@ -148,23 +148,36 @@ async function resolveQueryUrls(
   opts: ResolveInternalLinkPlaceholdersOptions,
 ): Promise<Map<string, string>> {
   if (!queries.length) return new Map();
+  const usedUrls = new Set<string>();
   if (opts.linkTargetsPlan) {
-    const planMatches = matchInternalLinkQueriesFromPlan(queries, opts.linkTargetsPlan);
+    const planMatches = matchInternalLinkQueriesFromPlan(
+      queries,
+      opts.linkTargetsPlan,
+      usedUrls,
+    );
     const unmatched = queries.filter((q) => !planMatches.has(q.id));
     if (unmatched.length === 0 || !catalog.length) {
       return planMatches;
     }
+    // Prefer unused catalog URLs so duplicate plan queries across parallel sections stay distinct.
+    const unusedCatalog = catalog.filter((post) => {
+      const key = normalizeInternalLinkUrl(post.link);
+      return key && !usedUrls.has(key);
+    });
     const catalogMatches = opts.matchQueriesToUrls
-      ? await opts.matchQueriesToUrls(unmatched, catalog)
+      ? await opts.matchQueriesToUrls(unmatched, unusedCatalog.length ? unusedCatalog : catalog)
       : await matchInternalLinkQueriesToCatalog({
           queries: unmatched,
-          catalog: linkCatalogFromPosts(catalog),
+          catalog: linkCatalogFromPosts(unusedCatalog.length ? unusedCatalog : catalog),
           apiKey: opts.apiKey?.trim() ?? "",
           model: opts.model,
           siteId: opts.siteId,
           signal: opts.signal,
         });
     for (const [id, url] of catalogMatches) {
+      const key = normalizeInternalLinkUrl(url);
+      if (key && usedUrls.has(key)) continue;
+      if (key) usedUrls.add(key);
       planMatches.set(id, url);
     }
     return planMatches;
@@ -322,6 +335,7 @@ ${INTERNAL_LINK_INTENT_ROUTING_RULE}
 - informational [[LINK]] slots may use BLOG POSTS title words in addition to PAGES
 - anchor text must share at least one distinctive word from the destination page title
 - anchor text MUST be a natural grammatical noun phrase in sentence case that reads smoothly BOTH as a link AND as plain prose — NEVER paste a raw post title, question clause, or "what happens at..." / "finding a..." / "how to..." title fragment into prose (write "during an in-home consultation" NOT "during what happens at a consultation"; write "working with a local Hunter Douglas dealer" NOT "working through finding a Hunter Douglas dealer")
+- Forbidden meta-link scaffolding around anchors: "explained on our site", "detailed on our page", "featured on our website", "in our guide". Forbidden stiff exact-match keyword wrappers. Prefer concise natural 2-4 word anchors woven mid-sentence.
 - use ONLY this section's assigned LINK TARGETS PLAN queries (never reuse another section's assigned destination URL)
 - place each token in the middle of a sentence that already has words before and after it
 FORBIDDEN: raw same-site <a href="https://..."> in body sections. Emit [[LINK:plan-query|anchor]] only

@@ -16,6 +16,9 @@ import {
 import {
   COMPETITOR_COLUMNS,
   DOMAIN_ORGANIC_COLUMNS,
+  DOMAIN_RANK_COLUMNS,
+  DOMAIN_RANK_HISTORY_COLUMNS,
+  buildRankedDoc,
   PHRASE_FULLSEARCH_COLUMNS,
   PHRASE_QUESTIONS_COLUMNS,
   estimateUnits,
@@ -43,6 +46,7 @@ import {
 export const PAGE_SIZE = 500;
 export const MIN_VOLUME = 10;
 export const CLIENT_ORGANIC_LIMIT = 500;
+export const RANKED_HISTORY_MONTHS = 24;
 export const COMPETITORS_PER_CLIENT = 25;
 export const SEEDS_PER_DB_PER_RUN = 12;
 export const QUESTION_SEEDS_PER_DB = 8;
@@ -176,6 +180,26 @@ export async function runWave1(ctx) {
         guard.recordSpend(estimateUnits("domain_organic", Math.max(parsed.length, 1)));
         writeJsonl(paths.organic, organicRows, (r) => String(r.keywordKey || ""));
         writeDomainSnapshot(root, database, domain, organicRows);
+        try {
+          guard.assertAfford(estimateUnits("domain_rank", 1) + estimateUnits("domain_rank_history", RANKED_HISTORY_MONTHS));
+          const [rankCsv, historyCsv] = await Promise.all([
+            requestReport(apiKey, { type: "domain_rank", database, domain, display_limit: 1, export_columns: DOMAIN_RANK_COLUMNS }),
+            requestReport(apiKey, {
+              type: "domain_rank_history",
+              database,
+              domain,
+              display_limit: RANKED_HISTORY_MONTHS,
+              display_sort: "dt_desc",
+              export_columns: DOMAIN_RANK_HISTORY_COLUMNS,
+            }),
+          ]);
+          const ranked = buildRankedDoc({ domain, database, rankCsv, historyCsv, organicRows, nowIso });
+          guard.recordSpend(estimateUnits("domain_rank", 1) + estimateUnits("domain_rank_history", Math.max(ranked.history.length, 1)));
+          writeJson(paths.ranked, ranked);
+        } catch (err) {
+          if (String(err?.message || "").startsWith("Budget guard stop:")) throw err;
+          log(`    ranked error: ${err.message || err}`);
+        }
         rowsAdded += mergeKeywordRows(kwMap, organicRows, nowIso);
         setCursor(cursors, organicCursorKey, {
           nextOffset: CLIENT_ORGANIC_LIMIT,

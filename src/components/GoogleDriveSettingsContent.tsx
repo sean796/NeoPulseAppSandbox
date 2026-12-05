@@ -28,6 +28,12 @@ import {
   openGoogleDriveAuthorize,
   useGoogleDriveConnectionStatus,
 } from "@/hooks/use-google-drive-connection-status";
+import {
+  SETTINGS_STUDIO_CODE_CLASS,
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 
 const SAVE_STATES = ["Test and save", "Saving"] as const;
 const VALIDATE_STATES = ["Test and save", "Validating"] as const;
@@ -217,8 +223,7 @@ export function GoogleDriveSettingsContent() {
     }
   };
 
-  const canSave =
-    clientIdLooksValid && clientSecret.trim().length > 0;
+  const canSave = clientIdLooksValid && clientSecret.trim().length > 0;
 
   const clientForm = (states: readonly string[], busyLabel: string) => (
     <>
@@ -229,7 +234,7 @@ export function GoogleDriveSettingsContent() {
         placeholder="Client ID (xxxxx.apps.googleusercontent.com)"
         required
       />
-      <p className="min-h-6 text-base text-semantic-warning">
+      <p className="min-h-6 text-base text-amber-300">
         {clientIdTrimmed && !clientIdLooksValid
           ? "Use the full Client ID from Google Cloud (ends in .apps.googleusercontent.com)."
           : ""}
@@ -255,40 +260,40 @@ export function GoogleDriveSettingsContent() {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
+    <div className="space-y-3">
+      <div className="flex h-8 items-center gap-2">
         <FolderOpen className="h-5 w-5 text-primary" aria-hidden />
-        <h3 id="drive-heading" className="text-base font-semibold text-foreground">
+        <h3 id="drive-heading" className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>
           Google Drive
         </h3>
       </div>
-      <p className="text-base text-foreground">
+      <p className={SETTINGS_STUDIO_DESC_CLASS}>
         Connect your Google account to save workflow reports as Google Docs and share links with your team.
       </p>
 
       {!loading && !configured ? (
-        <form onSubmit={handleTestAndSave} className="space-y-3 bg-ui-field p-4">
-          <p className="text-base font-medium text-foreground">OAuth client (Google Cloud)</p>
+        <form onSubmit={handleTestAndSave} className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+          <p className="font-medium text-white">OAuth client (Google Cloud)</p>
           {clientForm(SAVE_STATES, "Saving")}
         </form>
       ) : null}
 
       {!loading && configured && !connected ? (
-        <form onSubmit={handleTestAndSave} className="space-y-3 bg-ui-field p-4">
-          <p className="text-base font-medium text-foreground">Update OAuth client secret</p>
-          <p className="text-base text-semantic-warning">
-            Connect is failing because the saved Google client secret is invalid or expired. Copy a fresh secret
-            from Google Cloud Console, then Test and save before Connect.
+        <form onSubmit={handleTestAndSave} className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+          <p className="font-medium text-white">Update OAuth client secret</p>
+          <p className="text-base text-amber-300">
+            Connect is failing because the saved Google client secret is invalid or expired. Copy a fresh secret from
+            Google Cloud Console, then Test and save before Connect.
           </p>
           {clientForm(VALIDATE_STATES, "Validating")}
         </form>
       ) : null}
 
       {loading ? (
-        <p className="flex h-8 items-center text-base text-muted-foreground">Checking</p>
+        <p className="flex h-8 items-center text-base text-zinc-400">Checking</p>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={`${SETTINGS_STUDIO_SUBPANEL_CLASS} flex-row flex-wrap items-center`}>
             {connected ? (
               <span className="inline-flex h-8 items-center gap-1.5 bg-ui-field px-3 text-base font-medium text-primary">
                 <CheckCircle className="h-4 w-4 shrink-0" aria-hidden />
@@ -309,20 +314,20 @@ export function GoogleDriveSettingsContent() {
           </div>
 
           {!connected && configured ? (
-            <p className="text-base text-semantic-warning">
-              OAuth client is saved but Google Drive is not connected yet. Fix the client secret above if needed,
-              then click Connect Google Drive and finish the Google sign-in popup.
+            <p className="text-base text-amber-300">
+              OAuth client is saved but Google Drive is not connected yet. Fix the client secret above if needed, then
+              click Connect Google Drive and finish the Google sign-in popup.
             </p>
           ) : null}
 
-          <p className="min-h-6 text-base text-ui-danger">{connectionError}</p>
-          <p className="min-h-6 text-base text-ui-danger">{testError}</p>
+          <p className="min-h-6 text-base text-ui-danger-hover">{connectionError}</p>
+          <p className="min-h-6 text-base text-ui-danger-hover">{testError}</p>
 
           {testResult?.webViewLink ? (
-            <div className="space-y-2 bg-ui-field p-3">
-              <p className="text-base font-medium text-foreground">Test upload succeeded</p>
+            <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+              <p className="font-medium text-white">Test upload succeeded</p>
               {testResult.fileName ? (
-                <p className="text-base text-muted-foreground">File: {testResult.fileName}</p>
+                <p className={SETTINGS_STUDIO_DESC_CLASS}>File: {testResult.fileName}</p>
               ) : null}
               <a
                 href={testResult.webViewLink}
@@ -349,20 +354,18 @@ export function GoogleDriveSettingsContent() {
       )}
 
       {redirectUri ? (
-        <div className="bg-ui-field p-3">
-          <p className="text-base font-medium text-foreground">Redirect URI (add this in Google Cloud)</p>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 break-all bg-black px-2 py-1 text-base text-foreground">
-              {redirectUri}
-            </code>
+        <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+          <p className="font-medium text-white">Redirect URI (add this in Google Cloud)</p>
+          <div className="flex items-center gap-2">
+            <code className={`${SETTINGS_STUDIO_CODE_CLASS} min-w-0 flex-1 break-all`}>{redirectUri}</code>
             <Button onClick={copyRedirectUri}>Copy</Button>
           </div>
         </div>
       ) : null}
 
-      <div className="space-y-3 bg-ui-field p-4">
-        <p className="text-base font-medium text-foreground">Team folder hierarchy</p>
-        <p className="text-base text-muted-foreground">
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <p className="font-medium text-white">Team folder hierarchy</p>
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>
           Shared drive root for client auto-find. Flowbie creates a NEO Pulse workspace folder there, then client and
           purpose folders underneath it.
         </p>
@@ -375,7 +378,7 @@ export function GoogleDriveSettingsContent() {
         <div className="grid gap-2">
           {teamSettings.folderAliases.map((alias) => (
             <div key={alias.key} className="grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center">
-              <span className="text-base capitalize text-foreground">{alias.key}</span>
+              <span className="text-base capitalize text-white">{alias.key}</span>
               <Field
                 value={alias.folderName}
                 disabled={teamSettingsLoading || teamSettingsSaving}
@@ -394,16 +397,16 @@ export function GoogleDriveSettingsContent() {
         />
       </div>
 
-      <div className="space-y-3 bg-ui-field p-4">
-        <p className="text-base font-medium text-foreground">Folder presets</p>
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <p className="font-medium text-white">Folder presets</p>
         <ul className="space-y-2">
           {folderPresets.map((preset) => (
-            <li key={preset.id} className="flex items-center justify-between gap-2 text-base text-foreground">
+            <li key={preset.id} className="flex items-center justify-between gap-2 text-base text-white">
               <span>
                 {preset.label}
                 {preset.builtin ? " (built-in)" : ""}
               </span>
-              <span className="min-w-0 break-all text-muted-foreground">{preset.folderId}</span>
+              <span className="min-w-0 break-all text-zinc-400">{preset.folderId}</span>
               {!preset.builtin ? (
                 <Button
                   size="icon"

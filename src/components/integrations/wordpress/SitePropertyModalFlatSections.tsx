@@ -3,7 +3,7 @@ import { ActionButton, Button, Field, RadioGroup, RadioGroupItem, SelectField, S
 import { Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WordPressSite } from "../types";
-import { persistGbpLocationIdInput } from "@/lib/gbp-post/normalize-gbp-location-id";
+import { persistGbpLocationIdInput } from "@/lib/gbp/normalize-gbp-location-id";
 import { isEditorialContentPackageTier } from "@/lib/editorial-content-package";
 import { isOptimizationPackageTier } from "@/lib/wordpress-optimization-package";
 import { PropertyProfileTagPills } from "./PropertyProfileTagPills";

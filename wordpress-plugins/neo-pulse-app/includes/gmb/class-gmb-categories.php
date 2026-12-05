@@ -47,7 +47,7 @@ class Neo_Pulse_App_Gmb_Categories {
 			return self::error( 401, $access_token->get_error_message() );
 		}
 
-		$location_resource = Neo_Pulse_App_Gmb_Posts_Api::resolve_business_info_location(
+		$location_resource = Neo_Pulse_App_Gmb_Location_Resolver::resolve_business_info_location(
 			$access_token,
 			$raw_location,
 			$site_name,
@@ -239,7 +239,7 @@ class Neo_Pulse_App_Gmb_Categories {
 			return self::error( 401, $access_token->get_error_message() );
 		}
 
-		$location_resource = Neo_Pulse_App_Gmb_Posts_Api::resolve_business_info_location(
+		$location_resource = Neo_Pulse_App_Gmb_Location_Resolver::resolve_business_info_location(
 			$access_token,
 			$raw_location,
 			$site_name,

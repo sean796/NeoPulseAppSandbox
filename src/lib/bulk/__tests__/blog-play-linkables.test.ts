@@ -3,8 +3,10 @@ import {
   formatBlogPlayLinkTargetsPrompt,
   inventoryRowsToBlogPlayLinkables,
   isBlogPlayLinkCollection,
+  isExcludedBlogPlayLinkUrl,
   keepBlogPlayLinkTargets,
   mergePageSitemapUrlsIntoBlogPlayLinkables,
+  normLinkPlanSectionTitleKey,
 } from "@/lib/bulk/bulk-generation-wp-inventory";
 import type { SiteInventoryBulkRow } from "@/lib/wordpress-api/types";
 import { removeInvalidInternalLinks } from "@/lib/content-generation/content-sanitizer";
@@ -51,6 +53,22 @@ describe("keepBlogPlayLinkTargets", () => {
       "https://example.com/hunter-douglas/",
       "https://example.com/blog/powerview/",
     ]);
+  });
+
+  it("drops video galleries and utility pages from the link pool", () => {
+    const out = keepBlogPlayLinkTargets([
+      { title: "Videos", link: "https://example.com/videos/install/", collection: "pages" },
+      { title: "Thank You", link: "https://example.com/thank-you/", collection: "pages" },
+      { title: "Cart", link: "https://example.com/cart/", collection: "pages" },
+      { title: "Privacy", link: "https://example.com/privacy-policy/", collection: "pages" },
+      { title: "Terms", link: "https://example.com/terms-of-service/", collection: "pages" },
+      { title: "Banded Shades", link: "https://example.com/banded-shades/", collection: "pages" },
+    ]);
+    expect(out.map((item) => item.link)).toEqual([
+      "https://example.com/banded-shades/",
+    ]);
+    expect(isExcludedBlogPlayLinkUrl("https://example.com/videos/")).toBe(true);
+    expect(normLinkPlanSectionTitleKey("Upgrade Your Home!")).toBe("upgrade your home");
   });
 });
 

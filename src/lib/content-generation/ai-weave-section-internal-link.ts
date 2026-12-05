@@ -17,6 +17,7 @@ Rules:
 - NEVER pick the last words of the sentence as the anchor
 - NEVER pick text that is bold (** or <strong>)
 - NEVER link a product name to an unrelated page when a matching product URL exists in allowedUrls
+- Prefer concise natural 2-4 word noun-phrase anchors; NEVER pick awkward meta-link phrases ("explained on our site", "detailed on our page", "featured on our website", "in our guide") or stiff exact-match keyword wrappers
 
 If no natural fit: {"anchorText":"","destinationUrl":""}`;
 

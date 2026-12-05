@@ -1,5 +1,4 @@
 import { LLMSettingsTabContent } from "@/components/LLMSettingsTabContent";
-import { SETTINGS_STUDIO_PANEL_CLASS } from "@/components/manager/settings/settings-studio-surfaces";
 
 export type AiModelsSettingsContentProps = {
   researchModel: string;
@@ -28,7 +27,7 @@ export type AiModelsSettingsContentProps = {
 
 export function AiModelsSettingsContent(props: AiModelsSettingsContentProps) {
   return (
-    <section className={SETTINGS_STUDIO_PANEL_CLASS} aria-label="AI and Models">
+    <div className="flex w-full min-w-0 flex-col gap-4" aria-label="AI and Models">
       <LLMSettingsTabContent
         researchModel={props.researchModel}
         onResearchModelChange={props.setResearchModel}
@@ -53,6 +52,6 @@ export function AiModelsSettingsContent(props: AiModelsSettingsContentProps) {
         topP={props.topP}
         onTopPChange={props.setTopP}
       />
-    </section>
+    </div>
   );
 }

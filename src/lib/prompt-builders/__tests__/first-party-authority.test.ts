@@ -18,8 +18,10 @@ import {
   formatChatGptBusinessFactsPromptBlock,
   formatIllustrativeExamplePromptBlock,
   formatIllustrativePersonaPromptBlock,
+  formatOverviewPersonaTeaserBlock,
   formatVerifiedFactsPromptBlock,
   formatSiteUsedOpenersPromptBlock,
+  FACTUAL_VERIFICATION_SOURCE_RULE,
   swotTextFromResearchFields,
 } from "@/lib/content-optimization/first-party-authority-prompt";
 import { AUTHENTICITY_WRITER_RULE } from "@/lib/prompt-builders/core";
@@ -241,6 +243,9 @@ describe("opener contract", () => {
     expect(FIELD_OBSERVATION_RULE).not.toContain("Ridgeline");
     expect(INSTALLER_EXPERTISE_GATE_RULE).toContain("FIELD OBSERVATION");
     expect(NAMED_PRODUCT_LINE_RULE).toContain("at least twice");
+    expect(NAMED_PRODUCT_LINE_RULE).toContain("MULTI-BRAND PARITY");
+    expect(NAMED_PRODUCT_LINE_RULE).toContain("balanced body coverage");
+    expect(NAMED_PRODUCT_LINE_RULE).toContain("Never invent brands, SKUs, or model names");
     expect(NAMED_PRODUCT_LINE_RULE).toContain("If no named line appears in sources, omit");
     expect(FIRST_PARTY_AUTHORITY_WRITING_RULE).toContain("NAMED PRODUCT LINES");
     expect(AISO_DEPTH_RULE).toContain("FIELD OBSERVATION");
@@ -411,6 +416,36 @@ describe("buildChatGptCompanyAuthorityUserPrompt", () => {
     expect(prompt.toLowerCase()).toContain("same-name");
     expect(prompt.toLowerCase()).not.toContain("no businesses");
     expect(prompt.toLowerCase()).toContain("no invented numbers");
+  });
+});
+
+describe("formatOverviewPersonaTeaserBlock recommendation lock", () => {
+  it("locks Overview to the assigned recommendationTitle and scenario summary", () => {
+    const block = formatOverviewPersonaTeaserBlock({
+      situationOpener: "In a west-facing living room",
+      recommendationTitle: "Banded shades",
+      scenarioSummary: "A homeowner needs glare control without blackout.",
+    });
+    expect(block).toContain("situationOpener: In a west-facing living room");
+    expect(block).toContain("recommendationTitle (exact product/method pick for this scenario): Banded shades");
+    expect(block).toContain("scenarioSummary (room/job/constraint only): A homeowner needs glare control without blackout.");
+    expect(block).toContain("use recommendationTitle verbatim");
+    expect(block).toContain("Forbidden: naming a different product");
+  });
+
+  it("forbids inventing a product SKU when recommendationTitle is absent", () => {
+    const block = formatOverviewPersonaTeaserBlock("On a typical job");
+    expect(block).toContain("situationOpener: On a typical job");
+    expect(block).not.toContain("recommendationTitle (exact product/method pick");
+    expect(block).toContain("Forbidden: inventing a specific product SKU");
+  });
+});
+
+describe("FACTUAL_VERIFICATION_SOURCE_RULE zero self-contradiction", () => {
+  it("requires cross-section recommendation parity and prose-vs-table spec grounding", () => {
+    expect(FACTUAL_VERIFICATION_SOURCE_RULE).toContain("Zero self-contradiction & spec parity");
+    expect(FACTUAL_VERIFICATION_SOURCE_RULE).toContain("mounting depth");
+    expect(FACTUAL_VERIFICATION_SOURCE_RULE).toContain("prose warning against an assumption");
   });
 });
 

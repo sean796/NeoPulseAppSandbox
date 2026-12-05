@@ -64,7 +64,17 @@ export function resolveAgentTargets(
     return { label: loc, urls: [] };
   }
 
-  if (slice.startsWith("gsc_") || slice === "ga_organic") {
+  if (
+    slice.startsWith("gsc_") ||
+    slice === "ga_organic" ||
+    slice === "seo_summary" ||
+    slice === "gbp" ||
+    slice === "promptwatch" ||
+    slice === "ndus_leads" ||
+    slice === "local_grid" ||
+    slice === "semrush" ||
+    slice === "portfolio"
+  ) {
     return { label: gscTargetLabel(slice, toolIds), urls: [] };
   }
 

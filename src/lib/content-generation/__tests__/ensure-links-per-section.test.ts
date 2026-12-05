@@ -169,8 +169,8 @@ describe("applyLinkTargetsPlanToHtml", () => {
     expect(out).not.toContain(`${SITE_URL}/roman-shade/`);
   });
 
-  it("returns html unchanged when plan has no targets for a section", async () => {
-    const html = "<h2>Unplanned Section</h2><p>Body copy.</p>";
+  it("backfills an unplanned body H2 from unused inventory when under the link floor", async () => {
+    const html = "<h2>Unplanned Section</h2><p>Body copy about motorized blinds and window shades options.</p>";
     const out = await applyLinkTargetsPlanToHtml({
       htmlContent: html,
       linkTargetsPlan: planForSections([
@@ -180,7 +180,45 @@ describe("applyLinkTargetsPlanToHtml", () => {
       siteUrl: SITE_URL,
       apiKey: "test-key",
     });
-    expect(out).toBe(html);
+    expect(countInternalLinksInHtmlContent(out, INVENTORY, SITE_URL)).toBeGreaterThanOrEqual(2);
+    expect(aiWeaveInternalLinkInSectionHtml).toHaveBeenCalled();
+  });
+
+  it("backfills every eligible body H2 when linkTargetsPlan is omitted", async () => {
+    const html = [
+      "<h2>First Topic</h2><p>Body about motorized blinds installation.</p>",
+      "<h2>Second Topic</h2><p>Body about window shades and custom drapes.</p>",
+    ].join("");
+    const out = await applyLinkTargetsPlanToHtml({
+      htmlContent: html,
+      wordPressPosts: INVENTORY,
+      siteUrl: SITE_URL,
+      apiKey: "test-key",
+    });
+    expect(countInternalLinksInHtmlContent(out, INVENTORY, SITE_URL)).toBeGreaterThanOrEqual(4);
+  });
+
+  it("keeps distinct destination URLs across sections during weave", async () => {
+    const html = [
+      "<h2>Service Area</h2><p>We cover the region with blinds installation support.</p>",
+      "<h2>Product Range</h2><p>Many window shades options available.</p>",
+    ].join("");
+    const plan = planForSections([
+      { section: "Service Area", slug: "blinds-installation", title: "Blinds Installation Guide", bucket: "posts" },
+      { section: "Service Area", slug: "motorized-blinds", title: "Motorized Blinds Overview" },
+      { section: "Product Range", slug: "blinds-installation", title: "Blinds Installation Guide", bucket: "posts" },
+      { section: "Product Range", slug: "window-shades", title: "Window Shades Options" },
+    ]);
+    const out = await applyLinkTargetsPlanToHtml({
+      htmlContent: html,
+      linkTargetsPlan: plan,
+      wordPressPosts: INVENTORY,
+      siteUrl: SITE_URL,
+      apiKey: "test-key",
+    });
+    const blindsMatches = out.match(/blinds-installation/g) ?? [];
+    expect(blindsMatches.length).toBe(1);
+    expect(out).toContain("window-shades");
   });
 
   it("returns html unchanged when api key is missing", async () => {

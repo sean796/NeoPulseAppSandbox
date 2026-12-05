@@ -582,6 +582,13 @@ class Neo_Pulse_App_Platform_Inventory {
 			case 'gsc_pages':
 			case 'gsc_blog_performers':
 			case 'ga_organic':
+			case 'seo_summary':
+			case 'gbp':
+			case 'promptwatch':
+			case 'ndus_leads':
+			case 'local_grid':
+			case 'semrush':
+			case 'portfolio':
 				return is_array( $entity[ $slice ] ?? null ) ? $entity[ $slice ] : array( 'lines' => $entity['lines'] ?? array() );
 			default:
 				return array( 'raw' => $entity );

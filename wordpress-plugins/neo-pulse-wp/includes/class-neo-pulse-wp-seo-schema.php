@@ -165,8 +165,9 @@ class Neo_Pulse_Wp_Seo_Schema {
 		}
 
 		$snippets = self::stored_snippets( $post, $ctx );
-		// Videos Neo Pulse found on its own sit next to the post's default Article, not in place of it.
-		if ( $snippets === array() || self::stored_only_neo_pulse_videos( $post ) ) {
+		// Default Article/BlogPosting still prints when stored snippets are empty, video-only,
+		// or lack an Article-family node (FAQPage alone must never suppress Article).
+		if ( $snippets === array() || self::stored_only_neo_pulse_videos( $post ) || ! self::snippets_have_article_family( $snippets ) ) {
 			$default = self::default_snippet( $post, $ctx );
 			if ( $default !== array() ) {
 				array_unshift( $snippets, $default );
@@ -575,6 +576,21 @@ class Neo_Pulse_Wp_Seo_Schema {
 	private static function is_article( array $schema ): bool {
 		$types = (array) $schema['@type'];
 		return (bool) array_intersect( $types, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle', 'Report', 'ScholarlyArticle' ) );
+	}
+
+	/**
+	 * True when stored snippets already include an Article-family type
+	 * (so default_snippet should not be prepended again).
+	 *
+	 * @param array<int, array<string, mixed>> $snippets Stored schema nodes (metadata already stripped).
+	 */
+	private static function snippets_have_article_family( array $snippets ): bool {
+		foreach ( $snippets as $snippet ) {
+			if ( is_array( $snippet ) && self::is_article( $snippet ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

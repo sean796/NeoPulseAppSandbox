@@ -122,7 +122,7 @@ function extractFaqEntriesFromFloFaqTableHtml(html: string): string | undefined 
   const slice = html.slice(faqStart);
   const entries: Array<{ question: string; answer: string }> = [];
 
-  // 1) Semantic <details><summary><h3>Q</h3></summary><p>A</p></details>
+  // 1) Semantic <details><summary>Q</summary><p>A</p></details>
   if (/<details\b/i.test(slice)) {
     const detailsRe = /<details\b[^>]*>([\s\S]*?)<\/details>/gi;
     let dm: RegExpExecArray | null;

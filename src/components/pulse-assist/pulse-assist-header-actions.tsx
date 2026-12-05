@@ -1,7 +1,6 @@
 import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
 
 export type PulseAssistHeaderActions = {
-  createTicket: () => void;
   downloadDebug: () => void;
   clearChat: () => void;
 };
@@ -9,7 +8,6 @@ export type PulseAssistHeaderActions = {
 const noop = () => {};
 
 const EMPTY_ACTIONS: PulseAssistHeaderActions = {
-  createTicket: noop,
   downloadDebug: noop,
   clearChat: noop,
 };

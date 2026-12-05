@@ -1,0 +1,49 @@
+{
+  "pulledAt": "2026-12-05T15:43:51.191Z",
+  "source": "http://127.0.0.1:8080/api/google-ads/fetch-historical-export",
+  "startDate": "2010-01-01",
+  "endDate": "2026-12-05",
+  "clientCount": 3,
+  "yearChunked": true,
+  "results": [
+    {
+      "customerId": "5619137403",
+      "names": [
+        "Blind Magic"
+      ],
+      "ok": true,
+      "path": "data/google-ads/historical/2010-01-01_to_2026-12-05/5619137403-blind-magic/historical-export.json",
+      "accountDailyRows": 3578,
+      "accountMonthlyRows": 124,
+      "campaignMonthlyRows": 342,
+      "keywordMonthlyRows": 9553,
+      "searchTermMonthlyRows": 142117
+    },
+    {
+      "customerId": "8292350321",
+      "names": [
+        "Night and Day Decor"
+      ],
+      "ok": true,
+      "path": "data/google-ads/historical/2010-01-01_to_2026-12-05/8292350321-night-and-day-decor/historical-export.json",
+      "accountDailyRows": 2767,
+      "accountMonthlyRows": 94,
+      "campaignMonthlyRows": 274,
+      "keywordMonthlyRows": 31101,
+      "searchTermMonthlyRows": 79154
+    },
+    {
+      "customerId": "8878304813",
+      "names": [
+        "Westhillhurst Paint"
+      ],
+      "ok": true,
+      "path": "data/google-ads/historical/2010-01-01_to_2026-12-05/8878304813-westhillhurst-paint/historical-export.json",
+      "accountDailyRows": 871,
+      "accountMonthlyRows": 32,
+      "campaignMonthlyRows": 109,
+      "keywordMonthlyRows": 431,
+      "searchTermMonthlyRows": 111529
+    }
+  ]
+}

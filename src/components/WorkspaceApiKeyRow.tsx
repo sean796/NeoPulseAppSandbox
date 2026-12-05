@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiKeyCopyButton } from "@/components/ApiKeyCopyButton";
 import { maskStoredSecretForDisplay } from "@/lib/mask-stored-secret-display";
-import { DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { Field } from "@/ui";
 import { cn } from "@/lib/utils";
 
 const MASKED_WELL_CLASS = cn(
-  DASHBOARD_SETTINGS_FIELD_CLASS,
-  "flex h-10 min-h-10 max-w-md flex-1 cursor-text items-center px-3 font-mono tracking-tight",
+  "flex h-8 min-h-8 max-w-md flex-1 cursor-text items-center rounded-none border-0 bg-ui-field px-2 font-mono tracking-tight text-foreground shadow-none",
 );
 
 export type WorkspaceApiKeyRowProps = {
@@ -50,9 +52,9 @@ export function WorkspaceApiKeyRow({
   const showMasked = value.length > 0 && !editing;
 
   return (
-    <div className="space-y-2">
+    <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
       <p className="font-semibold text-white">{title}</p>
-      <div className="text-base text-white">{description}</div>
+      <div className={SETTINGS_STUDIO_DESC_CLASS}>{description}</div>
 
       <div className="flex items-center gap-2">
         {showMasked ? (

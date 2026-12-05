@@ -18,6 +18,7 @@ import type {
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_CARTESIAN_GRID_PROPS,
+  WL_CHART_TOOLTIP_PROPS,
   WL_GREEN,
   WL_OLIVE,
   WL_PANEL,
@@ -542,18 +543,11 @@ export function WhiteLabelAiVisibilitySection({
                         tickLine={false}
                       />
                       <Tooltip
-                        cursor={false}
+                        {...WL_CHART_TOOLTIP_PROPS}
                         formatter={(v: number, name: string) => [
                           `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                           name,
                         ]}
-                        contentStyle={{
-                          borderRadius: 2,
-                          borderColor: "var(--wl-border)",
-                          backgroundColor: "var(--wl-card-bg)",
-                          color: "var(--wl-ink)",
-                          fontSize: 14,
-                        }}
                       />
                       {stackedBarOrder.map((name) => {
                         const dimmed = focusedBrand !== null && focusedBrand !== name;
@@ -596,18 +590,11 @@ export function WhiteLabelAiVisibilitySection({
                         tickLine={false}
                       />
                       <Tooltip
-                        cursor={false}
+                        {...WL_CHART_TOOLTIP_PROPS}
                         formatter={(v: number) => [
                           `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                           "Visibility",
                         ]}
-                        contentStyle={{
-                          borderRadius: 2,
-                          borderColor: "var(--wl-border)",
-                          backgroundColor: "var(--wl-card-bg)",
-                          color: "var(--wl-ink)",
-                          fontSize: 14,
-                        }}
                       />
                       <Line
                         type="monotone"
@@ -649,20 +636,13 @@ export function WhiteLabelAiVisibilitySection({
                       tickLine={false}
                     />
                     <Tooltip
-                      cursor={false}
+                      {...WL_CHART_TOOLTIP_PROPS}
                       formatter={(v: number, name: string) => [
                         activeTab === "position"
                           ? `#${formatCanadianNumber(Number(v) || 0, 1)}`
                           : `${formatCanadianNumber(Number(v) || 0, 1)}%`,
                         name,
                       ]}
-                      contentStyle={{
-                        borderRadius: 2,
-                        borderColor: "var(--wl-border)",
-                        backgroundColor: "var(--wl-card-bg)",
-                        color: "var(--wl-ink)",
-                        fontSize: 14,
-                      }}
                     />
                     {visibleBrandNames.map((name) => {
                       const dimmed = focusedBrand !== null && focusedBrand !== name;
@@ -740,14 +720,16 @@ export function WhiteLabelAiVisibilitySection({
                             {b.name}
                           </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                          <span className="font-semibold text-[var(--wl-ink)]">
+                        <span className="grid shrink-0 grid-cols-[minmax(3.25rem,auto)_minmax(4rem,auto)] items-center gap-x-2 tabular-nums">
+                          <span className="text-right font-semibold text-[var(--wl-ink)]">
                             {metricDisplay}
                           </span>
-                          <DeltaText
-                            value={deltaValue}
-                            suffix={activeTab === "position" ? "" : "%"}
-                          />
+                          <span className="text-right">
+                            <DeltaText
+                              value={deltaValue}
+                              suffix={activeTab === "position" ? "" : "%"}
+                            />
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -765,11 +747,11 @@ export function WhiteLabelAiVisibilitySection({
         <div className={cn(WL_PANEL, "grid items-stretch lg:grid-cols-12")}>
           <div className="flex flex-col justify-between gap-3 p-4 lg:col-span-5">
             <div>
-              <div className="mb-1 flex items-center justify-between text-base">
+              <div className="mb-1 grid grid-cols-[1fr_2.75rem] items-center gap-3 text-base">
                 <span className="font-medium uppercase tracking-wider text-[var(--wl-muted)]">
                   Score
                 </span>
-                <span className="font-bold tabular-nums text-[var(--wl-ink)]">
+                <span className="text-right font-bold tabular-nums text-[var(--wl-ink)]">
                   {promptwatch.sentimentScore != null
                     ? formatCanadianNumber(promptwatch.sentimentScore, 0)
                     : "-"}
@@ -796,9 +778,9 @@ export function WhiteLabelAiVisibilitySection({
                       index > 0 && "border-t border-[var(--wl-grid)]",
                     )}
                   >
-                    <div className="flex justify-between gap-3 text-base">
+                    <div className="grid grid-cols-[1fr_2.75rem] items-center gap-3 text-base">
                       <span className="font-medium text-[var(--wl-ink)]">{row.label || row.type}</span>
-                      <span className="shrink-0 font-semibold tabular-nums text-[var(--wl-ink)]">
+                      <span className="text-right font-semibold tabular-nums text-[var(--wl-ink)]">
                         {row.score != null ? formatCanadianNumber(row.score, 0) : "-"}
                       </span>
                     </div>
@@ -835,15 +817,8 @@ export function WhiteLabelAiVisibilitySection({
                     ticks={[0, 25, 50, 75, 100]}
                   />
                   <Tooltip
-                    cursor={false}
+                    {...WL_CHART_TOOLTIP_PROPS}
                     formatter={(v: number) => [formatCanadianNumber(v, 0), "Sentiment"]}
-                    contentStyle={{
-                      borderRadius: 2,
-                      borderColor: "var(--wl-border)",
-                      backgroundColor: "var(--wl-card-bg)",
-                      color: "var(--wl-ink)",
-                      fontSize: 14,
-                    }}
                   />
                   <Line
                     type="monotone"

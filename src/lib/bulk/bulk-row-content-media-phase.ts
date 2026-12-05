@@ -64,7 +64,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
     rowExplicitExternalPairs, pipelineBlogModel, pipelineResearchModel, pipelineImageModel,
     serpSite, serpLlmBriefJson, llmAuditSummaryPrompt, dfsArticleAuditBlock,
     firstPartyAuthorityBlock, llmAuditAuthorityLinks, semrushKeywordsContext,
-    semrushScatterContext, rowExternalUrlsForSanitize, draft,
+    semrushScatterContext, rowExternalUrlsForSanitize, semrushCitationForAcf, draft,
   } = input;
 
   const {
@@ -93,6 +93,10 @@ export async function runBulkRowContentAndMediaPhase(input: {
     llmAuditSummary: llmAuditSummaryPrompt || undefined,
     dfsArticleAuditBlock: dfsArticleAuditBlock || undefined,
     firstPartyAuthorityBlock: firstPartyAuthorityBlock || undefined,
+    clientSeoWarehouseBlock:
+      options.clientSeoWarehouseBlock?.trim() ||
+      bulkOptions.clientSeoWarehouseBlock?.trim() ||
+      undefined,
     llmAuditAuthorityExternalPairs: llmAuditAuthorityLinks.map((link) => ({
       url: link.url,
       anchor: link.anchorText,
@@ -306,7 +310,7 @@ export async function runBulkRowContentAndMediaPhase(input: {
   }
   markdownContent = ensureOpenAccordionFaqDetails(upgradeLegacyFloFaqTableHtml(markdownContent));
 
-  // Single final pass: fact checker + Research & Fact-Checking disclosure + HTML cleanup (LLM repair only when defects exist on Auto SEO).
+  // Single final pass: fact checker + pulse-editorial-note disclosure + HTML cleanup (LLM repair only when defects exist on Auto SEO).
   if (markdownContent.trim()) {
     markdownContent = await applyProductFactCheckResearchAndHtmlAudit({
       html: markdownContent,
@@ -321,6 +325,8 @@ export async function runBulkRowContentAndMediaPhase(input: {
       keyword: bulkPrimaryKwResolved,
       articleTitle: bulkResolvedPostTitle,
       savedClaims: savedFactClaims,
+      externalUrlPairs: rowExplicitExternalPairs,
+      verifiedSourceUrls: semrushCitationForAcf ? [semrushCitationForAcf] : undefined,
       apiKey: options.openRouterApiKey || loadApiKey(),
       model: pipelineBlogModel,
       onProgress: (message) => options.onProgress?.(rowIndex, 0, message),

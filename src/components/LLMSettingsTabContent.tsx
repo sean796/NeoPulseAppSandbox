@@ -3,6 +3,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Field, Slider } from "@/ui";
 import { DashboardAgentModelSelect } from "@/components/manager/DashboardAgentModelSelect";
 import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
+import {
   DECISION_AGENT_MODEL_PRESETS,
   IMAGE_MODEL_PRESETS,
   TEXT_AGENT_MODEL_PRESETS,
@@ -72,12 +77,15 @@ export const LLMParameterControls: React.FC<{
     }
   };
 
-  const tileClass = "flex min-w-0 flex-col gap-2 bg-ui-field p-2";
+  const tileClass = "flex min-w-0 flex-col gap-2 bg-black p-3";
 
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <div className={tileClass}>
-        <p className="text-base font-semibold text-foreground">Temperature</p>
+        <div className="flex h-8 items-center justify-between gap-2">
+          <p className="text-base font-semibold text-white">Temperature</p>
+          <span className="tabular-nums text-base text-white">{props.temperature.toFixed(2)}</span>
+        </div>
         <Slider
           min={0.0}
           max={2.0}
@@ -100,7 +108,10 @@ export const LLMParameterControls: React.FC<{
       </div>
 
       <div className={tileClass}>
-        <p className="text-base font-semibold text-foreground">Top P</p>
+        <div className="flex h-8 items-center justify-between gap-2">
+          <p className="text-base font-semibold text-white">Top P</p>
+          <span className="tabular-nums text-base text-white">{props.topP.toFixed(2)}</span>
+        </div>
         <Slider
           min={0.0}
           max={1.0}
@@ -123,7 +134,10 @@ export const LLMParameterControls: React.FC<{
       </div>
 
       <div className={tileClass}>
-        <p className="text-base font-semibold text-foreground">Max tokens</p>
+        <div className="flex h-8 items-center justify-between gap-2">
+          <p className="text-base font-semibold text-white">Max tokens</p>
+          <span className="tabular-nums text-base text-white">{props.maxTokens.toLocaleString()}</span>
+        </div>
         <div className="flex">
           <Field
             type="number"
@@ -296,30 +310,28 @@ export const LLMSettingsTabContent: React.FC<LLMSettingsTabContentProps> = ({
   );
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-4">
-        <div>
-          <p className="text-base font-semibold text-foreground">Pipeline agents</p>
-          <p className="mt-1 text-base text-foreground">
-            Pick a different OpenRouter model for each agent. Per-site Optimization Settings override these when set.
+    <>
+      <section className={SETTINGS_STUDIO_PANEL_CLASS}>
+        <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Pipeline agents</h2>
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>
+          Pick a different OpenRouter model for each agent. Per-site Optimization Settings override these when set.
+        </p>
+        {catalogError ? (
+          <p className="min-h-6 bg-black px-3 py-2 text-base text-amber-300">
+            OpenRouter catalog unavailable ({catalogError}). Presets still work; add an API key or retry.
           </p>
-          {catalogError ? (
-            <p className="mt-2 text-base text-semantic-warning">
-              OpenRouter catalog unavailable ({catalogError}). Presets still work; add an API key or retry.
-            </p>
-          ) : null}
-          {modelValidationMessage ? (
-            <p
-              className={
-                modelValidation?.status === "invalid"
-                  ? "mt-2 text-base text-destructive"
-                  : "mt-2 text-base text-semantic-warning"
-              }
-            >
-              {modelValidationMessage}
-            </p>
-          ) : null}
-        </div>
+        ) : null}
+        {modelValidationMessage ? (
+          <p
+            className={
+              modelValidation?.status === "invalid"
+                ? "min-h-6 bg-black px-3 py-2 text-base text-ui-danger-hover"
+                : "min-h-6 bg-black px-3 py-2 text-base text-amber-300"
+            }
+          >
+            {modelValidationMessage}
+          </p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <DashboardAgentModelSelect
             tile
@@ -418,13 +430,11 @@ export const LLMSettingsTabContent: React.FC<LLMSettingsTabContentProps> = ({
             workloadHint={`${formatDecisionTokenWorkloadHint()} · ${decisionWorkloadHint}`}
           />
         </div>
-      </div>
+      </section>
 
-      <div className="space-y-4 pt-6">
-        <div>
-          <p className="text-base font-semibold text-foreground">Sampling defaults</p>
-          <p className="mt-1 text-base text-foreground">Shared temperature, Top P, and max tokens.</p>
-        </div>
+      <section className={SETTINGS_STUDIO_PANEL_CLASS}>
+        <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Sampling defaults</h2>
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>Shared temperature, Top P, and max tokens.</p>
         <LLMParameterControls
           temperature={temperature}
           onTemperatureChange={onTemperatureChange}
@@ -433,7 +443,7 @@ export const LLMSettingsTabContent: React.FC<LLMSettingsTabContentProps> = ({
           topP={topP}
           onTopPChange={onTopPChange}
         />
-      </div>
-    </div>
+      </section>
+    </>
   );
 };

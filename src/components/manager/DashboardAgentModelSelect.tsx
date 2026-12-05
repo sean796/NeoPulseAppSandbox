@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
 import type { OpenRouterModelCatalogEntry } from "@/lib/openrouter-app-api";
 import {
   catalogEntryById,
@@ -13,6 +12,7 @@ import { estimateImageOutputCostUsd } from "@/lib/image-model-defaults";
 import { estimateVideoCostUsd } from "@/lib/video-generator/video-model-defaults";
 import { cn } from "@/lib/utils";
 import { Field, RowButton } from "@/ui";
+import { ChevronDown } from "lucide-react";
 
 type Preset = { value: string; label: string; priceHint?: string };
 
@@ -184,7 +184,7 @@ export function DashboardAgentModelSelect({
     <div
       className={cn(
         "flex min-w-0 flex-col",
-        tile ? "items-start gap-1.5 bg-ui-field p-2 text-left" : "gap-2",
+        tile ? "items-start gap-1.5 bg-black p-3 text-left" : "gap-2",
       )}
       ref={rootRef}
     >
@@ -192,49 +192,55 @@ export function DashboardAgentModelSelect({
         {label}
       </label>
       {description?.trim() ? (
-        <p className="text-base text-white/80">{description.trim()}</p>
+        <p className="text-base text-zinc-400">{description.trim()}</p>
       ) : null}
       <div className="relative w-full min-w-0 self-stretch">
-        <Field
-          id={id}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          autoComplete="off"
-          value={inputValue}
-          placeholder={inputPlaceholder}
-          disabled={catalogLoading}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setOpen(false);
-              setQuery("");
-              return;
-            }
-            if (!open || rows.length === 0) return;
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setActiveIndex((i) => Math.min(i + 1, rows.length - 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActiveIndex((i) => Math.max(i - 1, 0));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              const row = rows[activeIndex];
-              if (row) pick(row.value);
-            }
-          }}
-        />
+        <div className="relative [&_input]:pr-8">
+          <Field
+            id={id}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            autoComplete="off"
+            value={inputValue}
+            placeholder={inputPlaceholder}
+            disabled={catalogLoading}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setOpen(false);
+                setQuery("");
+                return;
+              }
+              if (!open || rows.length === 0) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActiveIndex((i) => Math.min(i + 1, rows.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveIndex((i) => Math.max(i - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const row = rows[activeIndex];
+                if (row) pick(row.value);
+              }
+            }}
+          />
+          <ChevronDown
+            className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden
+          />
+        </div>
         {open && rows.length > 0 ? (
           <div
             id={listId}
             role="listbox"
-            className="absolute z-50 mt-1 max-h-[min(24rem,70vh)] w-full overflow-y-auto border-0 bg-black py-1 text-base text-white shadow-lg"
+            className="absolute z-50 mt-1 max-h-[min(24rem,70vh)] w-full overflow-y-auto border-0 bg-zinc-950 py-1 text-base text-white shadow-lg"
           >
             {rows.map((row, index) => {
               const showHeading = row.group !== lastGroup;
@@ -242,7 +248,7 @@ export function DashboardAgentModelSelect({
               return (
                 <React.Fragment key={`${row.group}-${row.value}-${index}`}>
                   {showHeading ? (
-                    <p className="px-3 py-1.5 text-base text-white/70">{row.group}</p>
+                    <p className="px-3 py-1.5 text-base text-zinc-400">{row.group}</p>
                   ) : null}
                   <RowButton
                     selected={index === activeIndex}
@@ -261,13 +267,13 @@ export function DashboardAgentModelSelect({
           </div>
         ) : null}
         {open && !catalogLoading && rows.length === 0 && query.trim() ? (
-          <div className="absolute z-50 mt-1 w-full border-0 bg-black px-3 py-2 text-base text-white/70">
+          <div className="absolute z-50 mt-1 w-full border-0 bg-zinc-950 px-3 py-2 text-base text-zinc-400">
             No models match “{query.trim()}”.
           </div>
         ) : null}
       </div>
       {!tile && workloadHint ? (
-        <p className="min-h-8 text-base tabular-nums text-white/70">{workloadHint}</p>
+        <p className="min-h-8 text-base tabular-nums text-zinc-400">{workloadHint}</p>
       ) : null}
     </div>
   );

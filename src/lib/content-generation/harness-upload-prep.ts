@@ -47,6 +47,7 @@ import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview
 import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
+import type { FaqEntry } from "@/lib/faq-entries";
 export type HarnessUploadPrepWordPressPost = {
   id: number;
   slug: string;
@@ -175,14 +176,16 @@ export async function prepareHarnessContentForUpload(
 
   htmlContent = finalizeExternalLinksInHtml(htmlContent, externalUrlPairs);
 
-  if (linkTargetsPlan && siteUrl && linkCatalog?.length) {
-    htmlContent = applyLinkTargetsPlanToHtmlDeterministic({
-      htmlContent,
-      linkTargetsPlan,
-      wordPressPosts: linkCatalog,
-      currentPageUrl,
-      siteUrl,
-    });
+  if (siteUrl && linkCatalog?.length) {
+    if (linkTargetsPlan) {
+      htmlContent = applyLinkTargetsPlanToHtmlDeterministic({
+        htmlContent,
+        linkTargetsPlan,
+        wordPressPosts: linkCatalog,
+        currentPageUrl,
+        siteUrl,
+      });
+    }
     if (apiKey?.trim()) {
       htmlContent = await applyLinkTargetsPlanToHtml({
         htmlContent,
@@ -236,6 +239,7 @@ export async function prepareHarnessContentForUpload(
     keyword: args.keyword,
     articleTitle: args.articleTitle,
     savedClaims: args.savedClaims,
+    externalUrlPairs,
     apiKey,
     model,
     signal,
@@ -245,7 +249,67 @@ export async function prepareHarnessContentForUpload(
 }
 
 /**
- * Blog Ideas / Auto SEO close: fact checker, Research & Fact-Checking block, then HTML audit.
+ * Parse finalized on-page FAQ accordion rows (`<details><summary>Q</summary>…`)
+ * into FAQ entries. Empty when no usable pairs exist (Murphy: skip empty FAQPage schema).
+ */
+export function extractFaqEntriesFromDetailsHtml(html: string): FaqEntry[] {
+  const src = html ?? "";
+  if (!src.trim() || !/<details\b/i.test(src)) return [];
+  const entries: FaqEntry[] = [];
+  const re =
+    /<details\b[^>]*>[\s\S]*?<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(src)) !== null) {
+    const question = String(match[1] ?? "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+    const answer = String(match[2] ?? "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!question || !answer) continue;
+    entries.push({ question, answer });
+  }
+  return entries;
+}
+
+/**
+ * FAQPage JSON object (stringified) 1:1 from finalized `<details>` FAQs.
+ * Returns "" when there are no usable pairs so callers skip writing empty schema.
+ */
+export function buildFaqPageSchemaJsonFromDetailsHtml(html: string): string {
+  const entries = extractFaqEntriesFromDetailsHtml(html);
+  if (!entries.length) return "";
+  const schema = {
+    "@type": "FAQPage",
+    metadata: {
+      title: "FAQ",
+      type: "template",
+      isPrimary: false,
+    },
+    mainEntity: entries.map((e) => ({
+      "@type": "Question",
+      name: e.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: e.answer,
+      },
+    })),
+  };
+  return JSON.stringify(schema);
+}
+
+/**
+ * Blog Ideas / Auto SEO close: fact checker, pulse-editorial-note block, then HTML audit.
  * Empty HTML is returned unchanged (no disclosure insert).
  */
 export async function applyProductFactCheckResearchAndHtmlAudit(args: {
@@ -261,6 +325,9 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   keyword?: string;
   articleTitle?: string;
   savedClaims?: import("@/lib/content-generation/product-fact-checker").SavedFactClaim[];
+  /** Verified primary-source URLs from research / explicit external pairs for D1 disclosure. */
+  verifiedSourceUrls?: string[];
+  externalUrlPairs?: ExternalLinkPair[];
   apiKey?: string;
   model?: string;
   signal?: AbortSignal;
@@ -269,6 +336,14 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
 }): Promise<string> {
   let htmlContent = args.html;
   if (!htmlContent?.trim()) return htmlContent;
+
+  const verifiedFromPairs = (args.externalUrlPairs ?? [])
+    .map((p) => p.url?.trim())
+    .filter((u): u is string => Boolean(u && /^https?:\/\//i.test(u)));
+  const verifiedSourceUrls = [
+    ...(args.verifiedSourceUrls ?? []),
+    ...verifiedFromPairs,
+  ];
 
   if (!args.skipProductFactCheck && args.site) {
     // Pass undefined when no section claims were pre-saved so runProductFactChecker collects
@@ -292,11 +367,13 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       topic,
       author: args.site.name?.trim() || "the author",
       clientSiteUrl: args.site.siteUrl,
+      verifiedSourceUrls,
     });
   }
 
   if (!args.skipHtmlQualityControl && isGeneratedContentHtml(htmlContent)) {
-    const validInternalLinks = (args.postsForInternalLinks ?? args.wordPressPosts ?? [])
+    const linkCatalog = args.postsForInternalLinks ?? args.wordPressPosts ?? [];
+    const validInternalLinks = linkCatalog
       .filter((p) => p.link?.trim())
       .map((p) => ({ url: p.link.trim(), title: p.title?.trim() || undefined }));
     htmlContent = await runHarnessHtmlQualityControl({
@@ -310,6 +387,20 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       alwaysRunEditorialAudit: args.alwaysRunEditorialAudit,
       signal: args.signal,
     });
+    // Post-QC floor: restore any eligible body H2 that QC unwrapped below MIN links.
+    const siteUrlForFloor = args.site?.siteUrl || args.siteUrl;
+    if (args.apiKey?.trim() && siteUrlForFloor?.trim() && linkCatalog.length) {
+      htmlContent = await applyLinkTargetsPlanToHtml({
+        htmlContent,
+        wordPressPosts: linkCatalog,
+        currentPageUrl: args.currentPageUrl,
+        siteUrl: siteUrlForFloor,
+        apiKey: args.apiKey,
+        siteId: args.site?.id,
+        model: args.model,
+        signal: args.signal,
+      });
+    }
   }
   htmlContent = repairHarnessHtmlForUpload(htmlContent, args.linkLeakOpts);
   htmlContent = reviewBlogHtmlBeforeUpload(htmlContent).html;

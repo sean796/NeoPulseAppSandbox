@@ -4,7 +4,7 @@ import { NOTIFY_ENTER_A_SITE_NAME, NOTIFY_SITE_CONNECTION_DELETED, notifyDeleted
 import { recordDeletedSite, saveSites } from "@/components/integrations/storage";
 import { type WordPressSite } from "@/components/integrations/types";
 import { readSiteServiceCity, readSiteServiceState, readSiteServiceCountry, buildSiteLocationsPatch } from "@/lib/wordpress-api/site-service-area";
-import { persistGbpLocationIdInput } from "@/lib/gbp-post/normalize-gbp-location-id";
+import { persistGbpLocationIdInput } from "@/lib/gbp/normalize-gbp-location-id";
 import { isEditorialContentPackageTier } from "@/lib/editorial-content-package";
 import { isOptimizationPackageTier } from "@/lib/wordpress-optimization-package";
 import { normalizeProfileTags } from "@/lib/wordpress-property-profile-tags";

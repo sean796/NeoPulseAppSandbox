@@ -48,10 +48,6 @@ export const NOTIFY_ADD_GA4_PROPERTY_ID_FOR_THIS_SITE_CLICK_ = "Add GA4 Property
 export const NOTIFY_ENTITY_POST_CREATED_DATE_MODIFIER = "Entity post created (date_modifier)";
 export const NOTIFY_POST_CREATED_NO_DATE_MODIFIER = "Post created, no date_modifier";
 export const NOTIFY_PROPERTY_DISABLED_ENABLE_IN_INTEGRATIONS = "Property disabled, enable in Integrations";
-export const NOTIFY_GBP_POST_PUBLISHED = "GBP post published.";
-export const NOTIFY_GBP_POST_QUEUED = "GBP post queued for schedule.";
-export const NOTIFY_GBP_POST_FAILED = "GBP post failed";
-export const NOTIFY_GBP_BATCH_COMPLETE = "GBP batch complete";
 export const NOTIFY_ALL_VISIBLE_SITE_NAMES_ALREADY_MATCHED_G = "All sites matched GBP";
 export const NOTIFY_FAILED_TO_CONTINUE_OPTIMIZATION_PLEASE_T = "Optimization continue failed";
 export const NOTIFY_KEYWORD_SELECTION_CANCELLED = "Keyword selection cancelled";
@@ -301,11 +297,6 @@ export function notifyFoundXFuturePostxInSitemap(resultFuturecount: string | num
 
 export function notifyEntitySitemapSetToX(tail: string | number): string {
   return `Entity sitemap set to: ${tail}`;
-}
-
-export function notifyGbpPostsFailedForXPropertxCheckCo(failed: string | number, _failed1YIes: string | number): string {
-  const n = Number(failed);
-  return n === 1 ? NOTIFY_GBP_POST_FAILED : `${n} GBP posts failed`;
 }
 
 export function notifySuccessfullyAddedXUrlxFromXToKnow(newfilesLength: string | number, newfilesLength1S: string | number, childSitemapUrl: string | number): string {

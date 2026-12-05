@@ -1,6 +1,6 @@
 <?php
 /**
- * GSC reporting read-only tools for Pulse Assist platform data.
+ * GSC reporting read-only tools for Pulse Assist, backed by neo-pulse-seo-data.
  *
  * @package Neo_Pulse_App
  */
@@ -16,76 +16,96 @@ class Neo_Pulse_App_Platform_Data_Gsc_Reporting_Tools {
 
 	/** @param array<string,mixed> $body @param array<string,mixed> $params @return array{ok:bool,note?:string,lines?:array<int,string>} */
 	public static function tool_gsc_reporting_compare_summary( array $body, array $params, string $message ): array {
-		$site_url = self::resolve_site_url( $body, $params, $message );
-		if ( $site_url === '' ) {
-			return array( 'ok' => false, 'note' => 'No siteUrl for GSC reporting compare summary.' );
+		$resolved = Neo_Pulse_App_Platform_Data_Seo_Repo_Tools::resolve_site( $body, $params, $message );
+		if ( empty( $resolved['ok'] ) ) {
+			return array( 'ok' => false, 'note' => (string) ( $resolved['note'] ?? 'No site for GSC reporting compare summary.' ) );
 		}
 
 		$preset = sanitize_key( (string) ( $params['comparePreset'] ?? 'mom' ) );
 		$preset = $preset === 'yoy' ? 'yoy' : 'mom';
 		$ranges = $preset === 'yoy' ? self::yoy_ranges() : self::mom_ranges();
 
-		$result = Neo_Pulse_App_Gsc_Reporting_Bundle::fetch_reporting_bundle(
-			array(
-				'siteUrl'          => $site_url,
-				'startDate'        => $ranges['primary']['startDate'],
-				'endDate'          => $ranges['primary']['endDate'],
-				'compareStartDate' => $ranges['compare']['startDate'],
-				'compareEndDate'   => $ranges['compare']['endDate'],
-			)
+		$primary_result = Neo_Pulse_App_White_Label_Store::gsc_payload(
+			(string) $resolved['siteId'],
+			$ranges['primary']['startDate'],
+			$ranges['primary']['endDate']
+		);
+		$compare_result = Neo_Pulse_App_White_Label_Store::gsc_payload(
+			(string) $resolved['siteId'],
+			$ranges['compare']['startDate'],
+			$ranges['compare']['endDate']
 		);
 
-		$status = (int) ( $result['statusCode'] ?? 500 );
-		$payload = is_array( $result['body'] ?? null ) ? $result['body'] : array();
-		if ( $status >= 400 || empty( $payload['success'] ) ) {
+		if ( ( $primary_result['status'] ?? '' ) !== 'ok' ) {
+			$payload = is_array( $primary_result['payload'] ?? null ) ? $primary_result['payload'] : array();
 			return array(
 				'ok'   => false,
-				'note' => (string) ( $payload['error'] ?? 'GSC reporting bundle failed.' ),
+				'note' => (string) ( $payload['error'] ?? 'GSC reporting compare unavailable in neo-pulse-seo-data.' ),
 			);
 		}
 
-		$primary  = is_array( $payload['aggregatePrimary'] ?? null ) ? $payload['aggregatePrimary'] : array();
-		$compare  = is_array( $payload['aggregateCompare'] ?? null ) ? $payload['aggregateCompare'] : array();
-		$queries  = is_array( $payload['queries'] ?? null ) ? $payload['queries'] : array();
-		$cmp_q    = is_array( $payload['compareQueries'] ?? null ) ? $payload['compareQueries'] : array();
-		$lines    = array(
+		$primary = self::totals_from_payload( is_array( $primary_result['payload'] ?? null ) ? $primary_result['payload'] : array() );
+		$compare = ( ( $compare_result['status'] ?? '' ) === 'ok' )
+			? self::totals_from_payload( is_array( $compare_result['payload'] ?? null ) ? $compare_result['payload'] : array() )
+			: array(
+				'clicks'      => 0,
+				'impressions' => 0,
+				'ctr'         => 0.0,
+				'position'    => 0.0,
+				'queryCount'  => 0,
+			);
+
+		$lines = array(
+			'Source: neo-pulse-seo-data',
 			'Compare preset: ' . strtoupper( $preset ),
 			'Period A: ' . $ranges['primary']['startDate'] . ' to ' . $ranges['primary']['endDate'],
 			'Period B: ' . $ranges['compare']['startDate'] . ' to ' . $ranges['compare']['endDate'],
+			self::format_totals_line( 'Period A', $primary ),
+			self::format_totals_line( 'Period B', $compare ),
+			self::format_delta_line( 'Clicks', (float) $primary['clicks'], (float) $compare['clicks'] ),
+			self::format_delta_line( 'Impressions', (float) $primary['impressions'], (float) $compare['impressions'] ),
+			self::format_delta_line( 'Search queries', (float) $primary['queryCount'], (float) $compare['queryCount'] ),
+			self::format_delta_line( 'CTR', (float) $primary['ctr'], (float) $compare['ctr'], true ),
+			self::format_delta_line( 'Avg position', (float) $primary['position'], (float) $compare['position'], false, true ),
 		);
 
-		if ( count( $primary ) > 0 && count( $compare ) > 0 ) {
-			$lines[] = self::format_totals_line( 'Period A', $primary );
-			$lines[] = self::format_totals_line( 'Period B', $compare );
-			$lines[] = self::format_delta_line( 'Clicks', (int) ( $primary['clicks'] ?? 0 ), (int) ( $compare['clicks'] ?? 0 ) );
-			$lines[] = self::format_delta_line( 'Impressions', (int) ( $primary['impressions'] ?? 0 ), (int) ( $compare['impressions'] ?? 0 ) );
-			$lines[] = self::format_delta_line( 'Search queries', (float) count( $queries ), (float) count( $cmp_q ) );
-			$lines[] = self::format_delta_line( 'CTR', (float) ( $primary['ctr'] ?? 0 ), (float) ( $compare['ctr'] ?? 0 ), true );
-			$lines[] = self::format_delta_line( 'Avg position', (float) ( $primary['position'] ?? 0 ), (float) ( $compare['position'] ?? 0 ), false, true );
-
-			$pattern = self::classify_compare_pattern(
-				(int) ( $primary['clicks'] ?? 0 ),
-				(int) ( $compare['clicks'] ?? 0 ),
-				(int) ( $primary['impressions'] ?? 0 ),
-				(int) ( $compare['impressions'] ?? 0 ),
-				count( $queries ),
-				count( $cmp_q ),
-				(float) ( $primary['ctr'] ?? 0 ),
-				(float) ( $compare['ctr'] ?? 0 ),
-				(float) ( $primary['position'] ?? 0 ),
-				(float) ( $compare['position'] ?? 0 )
-			);
-			$lines[] = 'Interpretation: ' . $pattern['interpretation'];
-			if ( $pattern['forbidden'] !== '' ) {
-				$lines[] = 'Do not: ' . $pattern['forbidden'];
-			}
-		} else {
-			$lines[] = 'Site totals unavailable for this compare window.';
+		$pattern = self::classify_compare_pattern(
+			(int) $primary['clicks'],
+			(int) $compare['clicks'],
+			(int) $primary['impressions'],
+			(int) $compare['impressions'],
+			(int) $primary['queryCount'],
+			(int) $compare['queryCount'],
+			(float) $primary['ctr'],
+			(float) $compare['ctr'],
+			(float) $primary['position'],
+			(float) $compare['position']
+		);
+		$lines[] = 'Interpretation: ' . $pattern['interpretation'];
+		if ( $pattern['forbidden'] !== '' ) {
+			$lines[] = 'Do not: ' . $pattern['forbidden'];
 		}
 
 		return array(
 			'ok'    => true,
 			'lines' => $lines,
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $payload
+	 * @return array{clicks:int,impressions:int,ctr:float,position:float,queryCount:int}
+	 */
+	private static function totals_from_payload( array $payload ): array {
+		$stats   = is_array( $payload['stats'] ?? null ) ? $payload['stats'] : array();
+		$cur     = is_array( $stats['currentPeriod'] ?? null ) ? $stats['currentPeriod'] : array();
+		$queries = is_array( $stats['topKeywords'] ?? null ) ? $stats['topKeywords'] : array();
+		return array(
+			'clicks'      => (int) ( $cur['clicks'] ?? 0 ),
+			'impressions' => (int) ( $cur['impressions'] ?? 0 ),
+			'ctr'         => (float) ( $cur['ctr'] ?? 0 ),
+			'position'    => (float) ( $cur['avgPosition'] ?? $cur['position'] ?? 0 ),
+			'queryCount'  => count( $queries ),
 		);
 	}
 
@@ -111,7 +131,7 @@ class Neo_Pulse_App_Platform_Data_Gsc_Reporting_Tools {
 
 	/** @return array{primary:array{startDate:string,endDate:string},compare:array{startDate:string,endDate:string}} */
 	private static function yoy_ranges(): array {
-		$mom = self::mom_ranges();
+		$mom           = self::mom_ranges();
 		$primary_start = new DateTimeImmutable( $mom['primary']['startDate'], new DateTimeZone( 'UTC' ) );
 		$primary_end   = new DateTimeImmutable( $mom['primary']['endDate'], new DateTimeZone( 'UTC' ) );
 		$cmp_start     = $primary_start->modify( '-1 year' );
@@ -160,8 +180,6 @@ class Neo_Pulse_App_Platform_Data_Gsc_Reporting_Tools {
 	}
 
 	/**
-	 * Mirror TS compare-signal classification for Pulse Assist summaries.
-	 *
 	 * @return array{pattern:string,interpretation:string,forbidden:string}
 	 */
 	private static function classify_compare_pattern(
@@ -209,42 +227,5 @@ class Neo_Pulse_App_Platform_Data_Gsc_Reporting_Tools {
 			'interpretation' => 'Mixed period signals; qualify claims and avoid a single visibility headline from position alone.',
 			'forbidden'      => '',
 		);
-	}
-
-	/** @param array<string,mixed> $body @param array<string,mixed> $params */
-	private static function resolve_site_url( array $body, array $params, string $message ): string {
-		if ( ! empty( $params['siteUrl'] ) ) {
-			return esc_url_raw( trim( (string) $params['siteUrl'] ) );
-		}
-
-		$ctx   = isset( $body['properties_context'] ) && is_array( $body['properties_context'] ) ? $body['properties_context'] : array();
-		$props = isset( $ctx['properties'] ) && is_array( $ctx['properties'] ) ? $ctx['properties'] : array();
-		$msg   = strtolower( $message );
-
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['name'] ) || empty( $prop['siteUrl'] ) ) {
-				continue;
-			}
-			$name = strtolower( trim( (string) $prop['name'] ) );
-			if ( $name !== '' && $msg !== '' && strpos( $msg, $name ) !== false ) {
-				return esc_url_raw( trim( (string) $prop['siteUrl'] ) );
-			}
-		}
-
-		$active_id = isset( $ctx['activePropertyId'] ) ? sanitize_text_field( (string) $ctx['activePropertyId'] ) : '';
-		foreach ( $props as $prop ) {
-			if ( ! is_array( $prop ) || empty( $prop['siteUrl'] ) ) {
-				continue;
-			}
-			if ( $active_id !== '' && isset( $prop['id'] ) && sanitize_text_field( (string) $prop['id'] ) === $active_id ) {
-				return esc_url_raw( trim( (string) $prop['siteUrl'] ) );
-			}
-		}
-
-		if ( ! empty( $body['siteUrl'] ) ) {
-			return esc_url_raw( trim( (string) $body['siteUrl'] ) );
-		}
-
-		return '';
 	}
 }

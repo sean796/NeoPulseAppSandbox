@@ -8,10 +8,10 @@ import {
 } from "@/lib/manager-tab-routes";
 
 describe("manager tab routes (Wave 4)", () => {
-  it("registers all 23 manager tabs with a unique segment each", () => {
-    expect(MANAGER_TAB_ROUTES).toHaveLength(23);
+  it("registers all 17 manager tabs with a unique segment each", () => {
+    expect(MANAGER_TAB_ROUTES).toHaveLength(17);
     const segments = MANAGER_TAB_ROUTES.map((r) => r.segment);
-    expect(new Set(segments).size).toBe(23);
+    expect(new Set(segments).size).toBe(17);
     for (const route of MANAGER_TAB_ROUTES) {
       expect(isManagerTabId(route.id)).toBe(true);
       expect(managerTabFromPathname(`/${route.segment}`)).toBe(route.id);
@@ -32,7 +32,8 @@ describe("manager tab routes (Wave 4)", () => {
     expect(legacyHashToPath("")).toBe("/dashboard");
     expect(legacyHashToPath("#settings")).toBe("/dashboard");
     expect(legacyHashToPath("#neo-emcp-legacy")).toBe("/dashboard");
-    expect(legacyHashToPath("#local-grid")).toBe("/local-dominator");
+    expect(legacyHashToPath("#local-grid")).toBe("/organic-reporting?tab=local-grid");
+    expect(legacyHashToPath("#local-dominator")).toBe("/organic-reporting?tab=local-grid");
     expect(legacyHashToPath("#generator/bulk-prompt")).toBe("/generator/creator-studio");
     expect(legacyHashToPath("#generator/opt/agent-run/42")).toBe("/generator/opt/agent-run/42");
     expect(legacyHashToPath("#api-docs/getting-started")).toBe("/api/getting-started");

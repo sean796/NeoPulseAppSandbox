@@ -10,13 +10,12 @@ import {
 import { formatSapPageWriterBlock } from '@/lib/prompt-builders/sap-page-template';
 import { formatCompetitorComparisonWriterBlock } from '@/lib/prompt-builders/competitor-comparison-page-template';
 import { isCompetitorComparisonRow } from '@/lib/competitor-research/competitor-csv-row';
-import { getBlogModel } from '@/lib/optimization-settings-storage';
 import { resolveHarnessHttpReferer } from '@/lib/bulk/harness-openrouter-worker-client';
 import {
   assertStitchedHarnessArticle,
 } from '@/lib/bulk/harness-section-validate';
 import { isSkippableFaqHarnessSection, runHarnessSectionIsolated } from '@/lib/bulk/harness-section-isolation';
-import { runHarnessHtmlQualityControl } from '@/lib/content-generation/harness-html-quality-control';
+import { runDeterministicHarnessHtmlCleanup } from '@/lib/content-generation/harness-html-quality-control';
 import { findImportedSectionBody } from '@/lib/bulk/blog-import-parser';
 import {
   ensureBlogHarnessSummaryLast,
@@ -86,21 +85,16 @@ export async function generateMarkdownContentHarnessed(
   const bulkPrimaryKw =
     promptEnv?.primaryKeyword?.trim() || row.keyword?.trim() || row.keyword_focus?.trim() || "";
 
+  // Keep symbol for bulk-row-parallel-speed / publish source scans. Deterministic cleanup only —
+  // LLM QC runs after [[LINK:]] resolution in prepareHarnessContentForUpload / applyProductFactCheckResearchAndHtmlAudit.
   const finalizeStitchedHarnessHtml = async (stitchedHtml: string): Promise<string> => {
     if (isPressReleaseHarness) return stitchedHtml;
-    options.onProgress?.(harnessRowIndex, 0, 'Quality control: checking HTML...');
-    try {
-      return await runHarnessHtmlQualityControl({
-        html: stitchedHtml,
-        apiKey: options.openRouterApiKey,
-        model: getBlogModel(promptEnv?.siteId),
-      });
-    } catch (qcErr) {
-      const msg = qcErr instanceof Error ? qcErr.message : String(qcErr);
-      logger.warn(`[Bulk Harness] Quality control failed; posting stitched HTML: ${msg}`);
-      options.onProgress?.(harnessRowIndex, 0, 'Quality control failed; posting draft as generated.');
+    if (/\[\[(?:LINK|EXTERNAL|SCROLL):/i.test(stitchedHtml)) {
       return stitchedHtml;
     }
+    return runDeterministicHarnessHtmlCleanup(stitchedHtml, {
+      currentPageUrl: promptEnv?.currentPageUrl,
+    });
   };
 
   const sectionProgress = (message: string) => {
@@ -418,9 +412,7 @@ export async function generateMarkdownContentHarnessed(
     throw new Error('Harness: missing token budget for Overview');
   }
 
-  await ensureIllustrativePersonaCached();
-
-  // Warm OpenRouter ephemeral prompt cache on Answer first, then run Overview + body in parallel.
+  // Answer first, then lock illustrative persona to Answer, then Overview + body in parallel with Answer grounding.
   const answerIsolated = await runHarnessSectionIsolated({
     title: "Answer",
     onProgress: sectionProgress,
@@ -436,6 +428,8 @@ export async function generateMarkdownContentHarnessed(
   if (answerIsolated.dropped || !answerIsolated.html.trim()) {
     throw new Error("Harness: Answer section failed after retry and cannot be omitted");
   }
+  const answerMd = answerIsolated.html;
+  await ensureIllustrativePersonaCached(answerMd);
 
   const [overviewIsolated, ...bodyIsolated] = await Promise.all([
     runHarnessSectionIsolated({
@@ -448,6 +442,7 @@ export async function generateMarkdownContentHarnessed(
           inPageAnchorBlock: overviewInPageAnchorBlock,
           publishedPlanIndex: 1,
           otherSectionTitles: bodyOutline.map((x) => x.displayTitle),
+          answerSectionHtml: answerMd,
         }),
     }),
     ...bodyAgents.flatMap((agent, bi) => {
@@ -474,6 +469,7 @@ export async function generateMarkdownContentHarnessed(
               isOverviewSection: false,
               publishedPlanIndex: bi + 2,
               otherSectionTitles,
+              answerSectionHtml: answerMd,
             }),
         }),
       ];

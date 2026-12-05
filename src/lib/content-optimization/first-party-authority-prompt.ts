@@ -31,7 +31,7 @@ export function stripLegacyScenarioPhrasesFromExistingPageText(text: string): st
 
 export const FIRST_PARAGRAPH_AUTHORITY_RULE = `**FIRST PARAGRAPH RULE (MANDATORY)**: Stat and fact first. Sentence one opens with a sourced number, range, named spec, process constraint, or installer measurement from FIRST-PARTY AUTHORITY, VERIFIED FACTS, audit blocks, or MANDATORY CHATGPT BUSINESS FACTS that belongs to THIS heading. Then the topic. When ANSWER GROUNDING / published Answer is in this prompt, do not reuse Answer's opening dates, rates, or first-sentence shape. Do not open with the company name as a greeting. Do not put the exact primary keyword as the subject of sentence one. At most one exact primary in the intro. Never stack the keyword at the start of consecutive sentences. Forbidden intro families (samey/templated): "{topic} offer(s)/provide(s)/are {generic benefit}"; "This article/guide provides/explores/covers/outlines"; "We often find/observe/recommend that homeowners"; hollow "our team/experts/professionals"; "functional and aesthetic benefits"; "tailored to your needs"; generic privacy + light control + energy efficiency stacks with no number. When ALREADY USED OPENERS are listed, do not reuse those stems or sentence shapes. Unique every post is not required; sounding the same as other posts on this site is forbidden.`;
 
-export const NAMED_PRODUCT_LINE_RULE = `**NAMED PRODUCT LINES**: When FIRST-PARTY CLAIMS, GBP, inventory, existing HTML, or audit blocks name a manufacturer or product line, use that exact name at least twice in body prose instead of category-only wording. If no named line appears in sources, omit. Never invent brands.`;
+export const NAMED_PRODUCT_LINE_RULE = `**NAMED PRODUCT LINES (MULTI-BRAND PARITY)**: When FIRST-PARTY CLAIMS, GBP, inventory, existing HTML, Answer, FAQ, or site context name one or more carried manufacturers or product lines, use each exact verified name in body prose instead of category-only wording. If Answer, FAQ, or site context names two or more carried partner brands (for example Hunter Douglas and ALTA), give balanced body coverage across those brands in eligible body H2s (not only Answer/FAQ), using only product lines already present in sources or inventory. Mention each verified carried brand at least twice across the article body when two or more are named. If no named line appears in sources, omit. Never invent brands, SKUs, or model names.`;
 
 export const FIRST_PARTY_AUTHORITY_WRITING_RULE = `**FIRST-PARTY AUTHORITY (MANDATORY)**: Write as we / the company. Include every listed first-party claim except ChatGPT street address, headquarters, phone, and hours. Use 2-4 sourced we/company statements per article spread across sections — each must name a concrete field detail (see FORBIDDEN HOLLOW AUTHORITY and FIELD OBSERVATION). When FIRST-PARTY CLAIMS or audit blocks list project scale, years operating, MW/volume, or regional experience, weave at least one into body copy (not only the intro). Prefer: real project examples from listed claims; regional install or campaign patterns with a named mechanism (winter light angle, cord safety, bracket depth, room glare, market, budget, competition); common mistakes observed in the field; cost or production ranges only when a listed source gives them. ${NAMED_PRODUCT_LINE_RULE} Definitive voice. Never invent install counts, years, MW figures, project names, or program details. Street address, headquarters, phone, and hours only if a listed claim has source gbp or master, and only inside the BUSINESS CONTACT CAP slots. Never copy a ChatGPT street address. Ignore ChatGPT facts about a different company with a similar name. Grants, loans, rates, payback, and tax classes only from FIRST-PARTY CLAIMS, QFO, LLM/DFS audit, or MANDATORY CHATGPT BUSINESS FACTS for this connected site's city. Forbidden: another province or country's programs. If a source says a program is closed, say it is closed. Never invent payback figures. If a source asserts experience or volume without a figure, use qualitative wording only (years of experience, lots of installs). If a listed non-NAP claim is missing from the draft, the draft is incomplete. Forbidden: encyclopedia-style topic explainers with no we/field voice when claims exist.`;
 
@@ -138,15 +138,45 @@ export const INTERNAL_LINK_ANCHOR_MATCH_RULE = `**INTERNAL LINK ANCHOR MATCH (NO
 ${INTERNAL_LINK_ANCHOR_CASE_RULE}
 ${INTERNAL_LINKS_PER_SECTION_RULE}`;
 
-export function formatOverviewPersonaTeaserBlock(situationOpener?: string): string {
-  const opener = situationOpener?.trim() || "On a typical job";
-  return [
+export type OverviewPersonaTeaserInput = {
+  situationOpener?: string;
+  recommendationTitle?: string;
+  scenarioSummary?: string;
+};
+
+export function formatOverviewPersonaTeaserBlock(
+  situationOpenerOrInput?: string | OverviewPersonaTeaserInput,
+): string {
+  const input: OverviewPersonaTeaserInput =
+    typeof situationOpenerOrInput === "string" || situationOpenerOrInput == null
+      ? { situationOpener: situationOpenerOrInput }
+      : situationOpenerOrInput;
+  const opener = input.situationOpener?.trim() || "On a typical job";
+  const recommendation = input.recommendationTitle?.trim() || "";
+  const scenario = input.scenarioSummary?.trim() || "";
+  const lines = [
     "--- ASSIGNED ILLUSTRATIVE SITUATION (Overview only — do not paste full scenario) ---",
     `situationOpener: ${opener}`,
-    "When the Overview mentions the later example, state the job in plain language. Do not call it a hypothetical, case study, or scenario.",
+  ];
+  if (scenario) {
+    lines.push(`scenarioSummary (room/job/constraint only): ${scenario}`);
+  }
+  if (recommendation) {
+    lines.push(`recommendationTitle (exact product/method pick for this scenario): ${recommendation}`);
+    lines.push(
+      "When Overview names the recommendation for this Real-World Example, use recommendationTitle verbatim. Forbidden: naming a different product, brand SKU, or shade type for the same room/job.",
+    );
+  } else {
+    lines.push(
+      "When the Overview mentions the later example, state the job and constraint in plain language only. Forbidden: inventing a specific product SKU or brand line for that teaser.",
+    );
+  }
+  lines.push(
+    "Do not call it a hypothetical, case study, or scenario.",
     "Forbidden: inventing a homeowner first name. Forbidden: invented street addresses or hyper-specific building descriptions.",
     "--- END ASSIGNED ILLUSTRATIVE SITUATION ---",
-  ].join("\n");
+  );
+  return lines.join("\n");
 }
 
 /** Short sentence-case anchor (2-3 words) from destination page title for link plan prompts. */
@@ -247,14 +277,15 @@ The full labeled hypothetical with a situation opener and site recommendations l
 
 /** Verified facts from QFO official-source pass are the source of truth for checkable claims. */
 export const FACTUAL_VERIFICATION_SOURCE_RULE = `**FACTUAL VERIFICATION (NON-NEGOTIABLE — EVERY CHECKABLE CLAIM)**:
-1. **Scope**: ANY specific number, percentage, dollar amount, rate, date, program name, open/closed status, sun-hour or daylight statistic, efficiency band, kWh/kW/$/W figure, payback period, export rate, resale premium, setback distance, or permit rule is a checkable claim.
+1. **Scope**: ANY specific number, percentage, dollar amount, rate, date, program name, open/closed status, sun-hour or daylight statistic, efficiency band, kWh/kW/$/W figure, payback period, export rate, resale premium, setback distance, mounting depth, clearance, or permit rule is a checkable claim.
 2. **Publish confirmed**: VERIFIED FACTS status confirmed is Tier 1. Use the figure prominently in the matching H2 and in Answer when relevant. Specificity helps AISEO when defensible.
 3. **Tier 2 (economic only)**: FIRST-PARTY CLAIMS or QFO facts with source may supply illustrative install/payback/production bands when not_found officially. Label illustrative, add variance drivers. Never for program status.
 4. **contradicted**: Replace the stale page figure with the official current fact in prose. Do not restate the old number as active.
 5. **not_found (no Tier 2)**: Do not copy the stale excerpt figure for that claim. Name drivers or verify-with-installer wording for that claim only.
 6. **Forbidden**: Stale existing page HTML, contradicted claims, or model-invented figures.
 7. **Answer**: When VERIFIED FACTS has confirmed cost, efficiency, or rate rows, Answer sentence 2 must include one confirmed numeric anchor with units and CAD or USD.
-8. **asOf**: Tie program status to queryFanout.researchAsOf when stating open/closed/waitlist.`;
+8. **asOf**: Tie program status to queryFanout.researchAsOf when stating open/closed/waitlist.
+9. **Zero self-contradiction & spec parity (NON-NEGOTIABLE)**: Product picks, brand SKUs, and physical specs (mounting depth, clearance, casing size, ratings) must match across Answer, Overview, body H2s, tables, and FAQ. Forbidden: Overview recommending a different product than the [ILLUSTRATIVE] recommendation for the same room/job; prose warning against an assumption then asserting that exact unverified measurement in the next sentence or table cell; inventing exact mounting depths, clearances, or casing sizes not present in VERIFIED FACTS / FIRST-PARTY CLAIMS / Answer.`;
 import {
   PHRASE_VARIATION_RULE,
   SERVICE_AREA_DENSITY_RULE,

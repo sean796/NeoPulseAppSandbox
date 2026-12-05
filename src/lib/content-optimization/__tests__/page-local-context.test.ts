@@ -65,6 +65,9 @@ describe("formatPageLocalContextPromptBlock", () => {
     expect(block).toContain("Duette Cellular Shades");
     expect(block).toContain("never a city");
     expect(block).toContain("must use the primary service city only");
+    expect(block).toContain("weave the primary service city");
+    expect(block).toContain("climate");
+    expect(block).toContain("consultation framing");
   });
 
   it("forbids inventing a city when the site has none", () => {

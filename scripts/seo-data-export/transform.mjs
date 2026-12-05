@@ -326,6 +326,18 @@ export function buildClientSummaryMd(input) {
     lines.push(`- Saved scans: ${scans.length}`);
   }
   lines.push("");
+  const archiveManifest = input.archiveManifest;
+  lines.push("## Site archive");
+  lines.push("");
+  if (!archiveManifest || typeof archiveManifest !== "object") {
+    lines.push("- No Wayback site archive yet.");
+  } else {
+    lines.push(
+      `- Last pull: ${archiveManifest.lastPulledAt || "?"} (${archiveManifest.lastPullStatus || "?"}) · items ${fmtNum(archiveManifest.totalItems)} · blobs ${fmtNum(archiveManifest.totalBlobs)} · changes ${fmtNum(archiveManifest.totalChanges)}`,
+    );
+    lines.push(`- Path: clients/${profile?.slug || ""}/archive/`);
+  }
+  lines.push("");
   return lines.join("\n");
 }
 
@@ -419,6 +431,7 @@ export function buildLlmsTxt(catalog) {
     "- schemas/white-label-v1.schema.json — hub schema document",
     "- schemas/catalog.schema.json — catalog contract",
     "- schemas/semrush-archive-v1.schema.json — Semrush keyword archive contract",
+    "- schemas/site-archive-v1.schema.json — Wayback site archive contract (Pulse SEO only, zero ACF)",
     "- semrush/manifest.json — Semrush keyword archive totals + spend",
     "- semrush/keywords/us.jsonl | ca.jsonl — deduped keyword warehouse",
     "- semrush/questions/us.jsonl | ca.jsonl — FAQ / question keywords",
@@ -445,6 +458,9 @@ export function buildLlmsTxt(catalog) {
     lines.push(`- Local Grid: clients/${c.slug}/local-grid/index.json`);
     lines.push(
       `- Semrush: clients/${c.slug}/semrush/organic-keywords.jsonl | position-tracking.jsonl | competitors.json`,
+    );
+    lines.push(
+      `- Site archive: clients/${c.slug}/archive/manifest.json | index.jsonl | items/ | blobs/ | revisions/ | changes.jsonl`,
     );
     lines.push("");
   }
@@ -787,6 +803,15 @@ export function clientPaths(slug) {
       organic: `${base}/semrush/organic-keywords.jsonl`,
       positionTracking: `${base}/semrush/position-tracking.jsonl`,
       competitors: `${base}/semrush/competitors.json`,
+      ranked: `${base}/semrush/ranked.json`,
+    },
+    archive: {
+      manifest: `${base}/archive/manifest.json`,
+      index: `${base}/archive/index.jsonl`,
+      itemsDir: `${base}/archive/items`,
+      blobsDir: `${base}/archive/blobs`,
+      revisionsDir: `${base}/archive/revisions`,
+      changes: `${base}/archive/changes.jsonl`,
     },
   };
 }

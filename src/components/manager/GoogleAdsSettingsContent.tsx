@@ -9,6 +9,11 @@ import {
   openGoogleAdsAuthorize,
   useGoogleAdsConnectionStatus,
 } from "@/hooks/use-google-ads-connection-status";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 
 const SAVE_STATES = ["Save", "Saving"] as const;
 const TEST_STATES = ["Test connection", "Testing"] as const;
@@ -100,30 +105,35 @@ export function GoogleAdsSettingsContent() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Megaphone className="h-5 w-5 text-foreground" aria-hidden />
-        <h3 id="ads-heading" className="text-base font-semibold text-foreground">
+    <div className="space-y-3">
+      <div className="flex h-8 items-center gap-2">
+        <Megaphone className="h-5 w-5 text-primary" aria-hidden />
+        <h3 id="ads-heading" className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>
           Google Ads
         </h3>
       </div>
+      <p className={SETTINGS_STUDIO_DESC_CLASS}>
+        Save the developer token and MCC ID, then connect with Google OAuth to authorize Ads API access.
+      </p>
 
-      <form onSubmit={handleSave} className="grid gap-2 sm:grid-cols-2">
-        <Field
-          type="password"
-          autoComplete="off"
-          value={developerToken}
-          onChange={(e) => setDeveloperToken(e.target.value)}
-          placeholder={hasDeveloperToken ? "Developer token (optional, saved)" : "Developer token (optional)"}
-          aria-label="Developer token"
-        />
-        <Field
-          value={mccInput}
-          onChange={(e) => setMccInput(e.target.value)}
-          placeholder="MCC ID (393-713-6350)"
-          aria-label="MCC ID"
-        />
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+      <form onSubmit={handleSave} className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field
+            type="password"
+            autoComplete="off"
+            value={developerToken}
+            onChange={(e) => setDeveloperToken(e.target.value)}
+            placeholder={hasDeveloperToken ? "Developer token (optional, saved)" : "Developer token (optional)"}
+            aria-label="Developer token"
+          />
+          <Field
+            value={mccInput}
+            onChange={(e) => setMccInput(e.target.value)}
+            placeholder="MCC ID (393-713-6350)"
+            aria-label="MCC ID"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             icon={Save}
             states={SAVE_STATES}
@@ -138,9 +148,9 @@ export function GoogleAdsSettingsContent() {
       </form>
 
       {loading ? (
-        <p className="flex h-8 items-center text-base text-muted-foreground">Checking</p>
+        <p className="flex h-8 items-center text-base text-zinc-400">Checking</p>
       ) : (
-        <div className="flex min-h-8 flex-wrap items-center gap-2">
+        <div className={`${SETTINGS_STUDIO_SUBPANEL_CLASS} flex-row flex-wrap items-center`}>
           {connected ? (
             <span className="inline-flex h-8 items-center gap-1.5 bg-ui-field px-3 text-base font-medium text-primary">
               <CheckCircle className="h-4 w-4 shrink-0" aria-hidden />
@@ -165,8 +175,8 @@ export function GoogleAdsSettingsContent() {
         </div>
       )}
 
-      <p className="min-h-6 text-base text-ui-danger">{connectionError}</p>
-      <p className="min-h-6 text-base text-ui-danger">{testError}</p>
+      <p className="min-h-6 text-base text-ui-danger-hover">{connectionError}</p>
+      <p className="min-h-6 text-base text-ui-danger-hover">{testError}</p>
       <p className="min-h-6 text-base text-primary">{testMessage}</p>
     </div>
   );

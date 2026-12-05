@@ -83,8 +83,7 @@ export function ManagerMegaMenuNav({
   const { activeWordPressSiteId } = useActiveWordPressSite();
   const isOrganicDashboardRoute =
     /^\/sites\/[^/]+\/organic\/?$/.test(location.pathname) ||
-    managerTab === "organic-reporting" ||
-    managerTab === "local-dominator";
+    managerTab === "organic-reporting";
 
   const resolveOrganicNavSite = useCallback((): WordPressSite | undefined => {
     const enabled = sites.filter((s) => s.enabled !== false);

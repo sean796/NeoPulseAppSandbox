@@ -85,7 +85,7 @@ ${importedOutlineOverride}
 ${checklistCountInstruction} Each item must include:
 
 **Harness contract (mandatory)**:
-- Post generation date: ${formatResearchAsOfLabel(new Date())}. Every checklist item must include **[WRITING DATE]**: all section prose is published on this date.
+- Post generation date: ${formatResearchAsOfLabel(new Date())} (background orientation only — do not stamp this month/year into evergreen sentence openers). Every checklist item must include **[WRITING DATE]**: all section prose is published on this date.
 - Each checklist line starts with the **exact published H2 heading text**, then [STRUCTURE] and other markers on the same line.
 - Each checklist item becomes **exactly one H2** written in a **separate harness pass**. State: "Output is ONLY this H2 block (~${Math.floor(ARTICLE_MAX_WORDS / 6)} words)." **Never** instruct writing other H2 sections in the same pass.
 - **FORBIDDEN checklist phrasing**: Never write "Create an agent", "Create a first section agent", "Create an H2 section agent", or similar meta-instructions. The H2 title is always the first words on the line.

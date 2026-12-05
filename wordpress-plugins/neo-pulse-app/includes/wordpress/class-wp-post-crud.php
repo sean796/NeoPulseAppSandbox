@@ -99,15 +99,29 @@ class Neo_Pulse_App_Wp_Post_Crud {
 			);
 		}
 
+		$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+			array(
+				'siteUrl'       => $normalized,
+				'username'      => $username,
+				'appPassword'   => $app_password,
+				'siteId'        => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'        => (int) $write['postId'],
+				'createdPostId' => (int) $write['postId'],
+				'action'        => 'create',
+				'actor'         => 'pulse_create_post',
+			)
+		);
+
 		return array(
 			200,
 			array(
-				'success' => true,
-				'postId'  => (int) $write['postId'],
-				'link'    => (string) ( $write['link'] ?? '' ),
-				'status'  => (string) ( $write['status'] ?? $status ),
-				'date'    => (string) ( $write['date'] ?? $date_gmt ),
-				'title'   => (string) ( $write['title'] ?? $title ),
+				'success'     => true,
+				'postId'      => (int) $write['postId'],
+				'link'        => (string) ( $write['link'] ?? '' ),
+				'status'      => (string) ( $write['status'] ?? $status ),
+				'date'        => (string) ( $write['date'] ?? $date_gmt ),
+				'title'       => (string) ( $write['title'] ?? $title ),
+				'archiveSync' => $archive_sync,
 			),
 		);
 	}
@@ -174,6 +188,14 @@ class Neo_Pulse_App_Wp_Post_Crud {
 		$categories  = array_key_exists( 'categories', $body ) && is_array( $body['categories'] ) ? array_map( 'intval', $body['categories'] ) : null;
 		$tags        = array_key_exists( 'tags', $body ) && is_array( $body['tags'] ) ? array_map( 'intval', $body['tags'] ) : null;
 
+		$before = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
+
 		$write = self::write_post_via_neo_mcp(
 			$normalized,
 			$username,
@@ -205,15 +227,29 @@ class Neo_Pulse_App_Wp_Post_Crud {
 			return $clone;
 		}
 
+		$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+			array(
+				'siteUrl'     => $normalized,
+				'username'    => $username,
+				'appPassword' => $app_password,
+				'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'      => (int) $write['postId'],
+				'action'      => 'update',
+				'actor'       => 'pulse_update_post',
+				'before'      => $before,
+			)
+		);
+
 		return array(
 			200,
 			array(
-				'success' => true,
-				'postId'  => (int) $write['postId'],
-				'link'    => $link,
-				'status'  => (string) ( $write['status'] ?? $status ),
-				'date'    => (string) ( $write['date'] ?? '' ),
-				'title'   => (string) ( $write['title'] ?? $title ),
+				'success'     => true,
+				'postId'      => (int) $write['postId'],
+				'link'        => $link,
+				'status'      => (string) ( $write['status'] ?? $status ),
+				'date'        => (string) ( $write['date'] ?? '' ),
+				'title'       => (string) ( $write['title'] ?? $title ),
+				'archiveSync' => $archive_sync,
 			),
 		);
 	}
@@ -244,6 +280,14 @@ class Neo_Pulse_App_Wp_Post_Crud {
 			$api_url = add_query_arg( 'force', 'true', $api_url );
 		}
 
+		$before = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
+
 		$resp = Neo_Pulse_App_Wp_Rest_Client::request(
 			'DELETE',
 			$api_url,
@@ -259,18 +303,31 @@ class Neo_Pulse_App_Wp_Post_Crud {
 		$status = (int) $resp['status'];
 		if ( $status === 200 || $status === 204 ) {
 			$deleted = is_array( $resp['body'] ) ? $resp['body'] : array();
+			$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+				array(
+					'siteUrl'     => $normalized,
+					'username'    => $username,
+					'appPassword' => $app_password,
+					'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+					'postId'      => $post_id,
+					'action'      => 'delete',
+					'actor'       => 'pulse_delete_post',
+					'before'      => $before,
+				)
+			);
 			return array(
 				200,
 				array(
-					'success'  => true,
-					'postId'   => $post_id,
-					'deleted'  => $force,
-					'trashed'  => ! $force,
-					'previous' => array(
+					'success'     => true,
+					'postId'      => $post_id,
+					'deleted'     => $force,
+					'trashed'     => ! $force,
+					'previous'    => array(
 						'link'   => (string) ( $deleted['link'] ?? '' ),
 						'status' => (string) ( $deleted['status'] ?? '' ),
 						'title'  => Neo_Pulse_App_Wp_Url_Normalize::rendered_text( $deleted['title'] ?? '' ),
 					),
+					'archiveSync' => $archive_sync,
 				),
 			);
 		}

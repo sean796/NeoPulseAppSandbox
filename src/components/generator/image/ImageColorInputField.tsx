@@ -1,16 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
 import { HexColorPicker } from "react-colorful";
-import { cn } from "@/lib/utils";
-import {
-  META_VISUAL_COLOR_CELL_GRID_CLASS,
-  META_VISUAL_COLOR_HEX_CLASS,
-  META_VISUAL_CONTROL_SURFACE_CLASS,
-  META_VISUAL_FIELD_COL,
-  META_VISUAL_LABEL_COL,
-  META_VISUAL_TOOL_LABEL_CLASS,
-} from "@/components/ppc/meta/meta-ads-visual-settings-layout";
 import { Button, Field, Popover, PopoverContent, PopoverTrigger } from "@/ui";
+
+const IMAGE_COLOR_CELL_GRID_CLASS =
+  "min-w-0 grid w-full grid-cols-[minmax(5.5rem,7rem)_minmax(0,1fr)] items-center gap-x-2";
+const IMAGE_COLOR_TOOL_LABEL_CLASS = "text-base font-semibold text-foreground";
+const IMAGE_COLOR_LABEL_COL = "w-[7.5rem] shrink-0 text-base text-muted-foreground";
+const IMAGE_COLOR_FIELD_COL = "w-[min(100%,14rem)] shrink-0";
 
 type ImageColorInputFieldProps = {
   label: string;
@@ -120,8 +117,8 @@ export function ImageColorInputField({
 
   if (layout === "cell") {
     return (
-      <div className={META_VISUAL_COLOR_CELL_GRID_CLASS}>
-        <span className={META_VISUAL_TOOL_LABEL_CLASS}>{label}</span>
+      <div className={IMAGE_COLOR_CELL_GRID_CLASS}>
+        <span className={IMAGE_COLOR_TOOL_LABEL_CLASS}>{label}</span>
         <div className="flex min-w-0 justify-end">{picker}</div>
       </div>
     );
@@ -130,8 +127,8 @@ export function ImageColorInputField({
   if (layout === "inline") {
     return (
       <div className="flex items-center gap-2">
-        <span className={META_VISUAL_LABEL_COL}>{label}</span>
-        <div className={META_VISUAL_FIELD_COL}>{picker}</div>
+        <span className={IMAGE_COLOR_LABEL_COL}>{label}</span>
+        <div className={IMAGE_COLOR_FIELD_COL}>{picker}</div>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -9,25 +9,52 @@ import {
   ShieldCheck,
   Zap,
   Info,
-} from 'lucide-react';
-import { VendorButton as Button, Input, Label, Textarea, Badge } from "@/ui";
+} from "lucide-react";
+import { Badge, Button, Field, TextareaField } from "@/ui";
 
-import { SETTINGS_STUDIO_PANEL_CLASS } from '@/components/manager/settings/settings-studio-surfaces';
-import { runDecisionTreePipeline } from '@/lib/decision-tree/decision-tree-runner';
-import { DEFAULT_DECISION_THRESHOLDS } from '@/lib/decision-tree/decision-tree-defaults';
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_ROW_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
+import { runDecisionTreePipeline } from "@/lib/decision-tree/decision-tree-runner";
+import { DEFAULT_DECISION_THRESHOLDS } from "@/lib/decision-tree/decision-tree-defaults";
 import { logger } from "@/lib/logger";
 import type {
   DecisionTreeAuditEntry,
-  DecisionTreeState,
   DecisionTreeThresholds,
   TerminalState,
-} from '@/lib/decision-tree/decision-tree-types';
+} from "@/lib/decision-tree/decision-tree-types";
+import { cn } from "@/lib/utils";
+
+function ThresholdRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn(SETTINGS_STUDIO_ROW_CLASS, "h-11")}>
+      <span className="min-w-0 flex-1 truncate text-left text-base font-semibold uppercase tracking-wider text-white">
+        {label}
+      </span>
+      <div className="w-[5.5rem] shrink-0 [&_input]:text-right [&_input]:tabular-nums">{children}</div>
+    </div>
+  );
+}
 
 export function DecisionTreeManagerContent() {
   const [thresholds, setThresholds] = useState<DecisionTreeThresholds>(DEFAULT_DECISION_THRESHOLDS);
-  const [topicTitle, setTopicTitle] = useState('10 Best Treadmills for Small Apartments (2026 Guide)');
-  const [primaryKeyword, setPrimaryKeyword] = useState('best treadmills for small apartments');
-  const [mustInclude, setMustInclude] = useState('noise levels, foldability, incline, under-desk options');
+  const [topicTitle, setTopicTitle] = useState(
+    "10 Best Treadmills for Small Apartments (2026 Guide)",
+  );
+  const [primaryKeyword, setPrimaryKeyword] = useState("best treadmills for small apartments");
+  const [mustInclude, setMustInclude] = useState(
+    "noise levels, foldability, incline, under-desk options",
+  );
   const [sampleDraft, setSampleDraft] = useState(
     `Looking for the best treadmills for small apartments? If you're short on square footage, choosing the right folding or under-desk treadmill can transform your daily fitness routine without dominating your living room.
 
@@ -40,21 +67,24 @@ The PureStride Compact features an ultra-quiet 2.5 HP brushless motor that stays
   const [isRunning, setIsRunning] = useState(false);
   const [auditLog, setAuditLog] = useState<DecisionTreeAuditEntry[]>([]);
   const [terminalState, setTerminalState] = useState<TerminalState | null>(null);
-  const [activeStep, setActiveStep] = useState<string>('IDLE');
+  const [activeStep, setActiveStep] = useState<string>("IDLE");
 
   const handleRunPipeline = async () => {
     setIsRunning(true);
     setAuditLog([]);
     setTerminalState(null);
-    setActiveStep('START');
+    setActiveStep("START");
 
     try {
       const state = await runDecisionTreePipeline({
         brief: {
           topicTitle,
           primaryKeyword,
-          mustIncludePoints: mustInclude.split(',').map((s) => s.trim()).filter(Boolean),
-          searchIntent: 'informational',
+          mustIncludePoints: mustInclude
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          searchIntent: "informational",
           existingDraft: sampleDraft,
         },
         draftText: sampleDraft,
@@ -67,7 +97,7 @@ The PureStride Compact features an ultra-quiet 2.5 HP brushless motor that stays
 
       setTerminalState(state.terminalState ?? null);
     } catch (err) {
-      logger.error('Decision tree run error:', err);
+      logger.error("Decision tree run error:", err);
     } finally {
       setIsRunning(false);
     }
@@ -75,225 +105,262 @@ The PureStride Compact features an ultra-quiet 2.5 HP brushless motor that stays
 
   const getTerminalBadge = (terminal: TerminalState | null) => {
     if (!terminal) return null;
-    if (terminal === 'READY_AUTO_PUBLISH' || terminal === 'READY_FOR_SCHEDULING') {
+    if (terminal === "READY_AUTO_PUBLISH" || terminal === "READY_FOR_SCHEDULING") {
       return (
-        <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 px-3 py-1">
+        <Badge className="flex items-center gap-1.5 border-0 bg-emerald-500/20 px-3 py-1 text-emerald-400">
           <CheckCircle2 className="h-4 w-4" />
           {terminal}
         </Badge>
       );
     }
-    if (terminal.startsWith('HUMAN_REVIEW')) {
+    if (terminal.startsWith("HUMAN_REVIEW")) {
       return (
-        <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 px-3 py-1">
+        <Badge className="flex items-center gap-1.5 border-0 bg-amber-500/20 px-3 py-1 text-amber-300">
           <AlertTriangle className="h-4 w-4" />
           {terminal}
         </Badge>
       );
     }
     return (
-      <Badge className="bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center gap-1.5 px-3 py-1">
+      <Badge className="flex items-center gap-1.5 border-0 bg-rose-500/20 px-3 py-1 text-rose-400">
         <XCircle className="h-4 w-4" />
         {terminal}
       </Badge>
     );
   };
 
+  const steps = [
+    { id: "INTAKE", title: "1. INTAKE", detail: "Required fields", accent: "primary" as const },
+    { id: "CONTENT_TYPE", title: "2. PROFILE", detail: "Content profile", accent: "primary" as const },
+    { id: "CORE", title: "3. CORE QA", detail: "d1.1 Policy & Brief", accent: "primary" as const },
+    { id: "BRAND", title: "4. BRAND & SEO", detail: "d1.1 Voice Rubric", accent: "primary" as const },
+    { id: "FIX", title: "5. FIX ROUTER", detail: "Gemini Targeted Fix", accent: "amber" as const },
+    {
+      id: "PUBLISH",
+      title: "6. TERMINAL",
+      detail: "Auto / Review / Reject",
+      accent: "emerald" as const,
+      alsoActive: Boolean(terminalState),
+    },
+  ];
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3 text-white" aria-label="Decision Tree">
-      <div className={SETTINGS_STUDIO_PANEL_CLASS}>
-        <div className="flex items-center gap-2 mb-3">
-          <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-sm font-semibold text-zinc-200">Active Decision Tree Playbook</h3>
+    <div className="flex w-full min-w-0 flex-col gap-4 text-white" aria-label="Decision Tree">
+      <section className={SETTINGS_STUDIO_PANEL_CLASS}>
+        <div className="flex h-8 items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />
+          <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Active Decision Tree Playbook</h2>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('INTAKE') ? 'border-indigo-500 bg-indigo-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">1. INTAKE</span>
-            <span>Required fields</span>
-          </div>
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('CONTENT_TYPE') ? 'border-indigo-500 bg-indigo-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">2. PROFILE</span>
-            <span>Content profile</span>
-          </div>
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('CORE') ? 'border-indigo-500 bg-indigo-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">3. CORE QA</span>
-            <span>d1.1 Policy &amp; Brief</span>
-          </div>
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('BRAND') ? 'border-indigo-500 bg-indigo-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">4. BRAND &amp; SEO</span>
-            <span>d1.1 Voice Rubric</span>
-          </div>
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('FIX') ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">5. FIX ROUTER</span>
-            <span>Gemini Targeted Fix</span>
-          </div>
-          <div className={`p-2.5 rounded-lg border transition-colors ${activeStep.includes('PUBLISH') || terminalState ? 'border-emerald-500 bg-emerald-500/20 text-white' : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'}`}>
-            <span className="font-semibold block text-zinc-300">6. TERMINAL</span>
-            <span>Auto / Review / Reject</span>
-          </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+          {steps.map((step) => {
+            const active =
+              activeStep.includes(step.id) || Boolean(step.alsoActive && step.id === "PUBLISH");
+            return (
+              <div
+                key={step.id}
+                className={cn(
+                  "bg-black p-2.5 text-base transition-colors",
+                  active
+                    ? step.accent === "amber"
+                      ? "border-l-2 border-l-amber-400 text-white"
+                      : step.accent === "emerald"
+                        ? "border-l-2 border-l-emerald-400 text-white"
+                        : "border-l-2 border-l-primary text-white"
+                    : "border-l-2 border-l-transparent text-zinc-400",
+                )}
+              >
+                <span className="block font-semibold text-white">{step.title}</span>
+                <span className={SETTINGS_STUDIO_DESC_CLASS}>{step.detail}</span>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Thresholds & Config */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className={SETTINGS_STUDIO_PANEL_CLASS}>
-            <div className="flex items-center gap-2 mb-3">
-              <Sliders className="h-4 w-4 text-zinc-300" />
-              <h3 className="text-sm font-semibold text-white">Configurable Policy Thresholds</h3>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <section className={SETTINGS_STUDIO_PANEL_CLASS}>
+            <div className="flex h-8 items-center gap-2">
+              <Sliders className="h-4 w-4 text-white" aria-hidden />
+              <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Configurable Policy Thresholds</h2>
             </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <Label className="text-zinc-300">Policy Safe Floor (Reject if below)</Label>
-                <Input
+            <div className="flex flex-col gap-1">
+              <ThresholdRow label="Policy Safe Floor">
+                <Field
                   type="number"
                   step="0.05"
                   min="0.0"
                   max="1.0"
-                  value={thresholds.policySafeFloor}
-                  onChange={(e) => setThresholds({ ...thresholds, policySafeFloor: parseFloat(e.target.value) || 0.15 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.policySafeFloor)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      policySafeFloor: parseFloat(e.target.value) || 0.15,
+                    })
+                  }
+                  placeholder="0.15"
                 />
-              </div>
-
-              <div>
-                <Label className="text-zinc-300">On-Brief Min Probability</Label>
-                <Input
+              </ThresholdRow>
+              <ThresholdRow label="On-Brief Min">
+                <Field
                   type="number"
                   step="0.05"
                   min="0.0"
                   max="1.0"
-                  value={thresholds.onBriefFloor}
-                  onChange={(e) => setThresholds({ ...thresholds, onBriefFloor: parseFloat(e.target.value) || 0.35 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.onBriefFloor)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      onBriefFloor: parseFloat(e.target.value) || 0.35,
+                    })
+                  }
+                  placeholder="0.35"
                 />
-              </div>
-
-              <div>
-                <Label className="text-zinc-300">Thin Content Min Score (0-3)</Label>
-                <Input
+              </ThresholdRow>
+              <ThresholdRow label="Thin Content Min">
+                <Field
                   type="number"
                   step="0.5"
                   min="0"
                   max="3"
-                  value={thresholds.thinContentFloor}
-                  onChange={(e) => setThresholds({ ...thresholds, thinContentFloor: parseFloat(e.target.value) || 1.5 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.thinContentFloor)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      thinContentFloor: parseFloat(e.target.value) || 1.5,
+                    })
+                  }
+                  placeholder="1.5"
                 />
-              </div>
-
-              <div>
-                <Label className="text-zinc-300">Brand Voice Min Rubric Score (0-4)</Label>
-                <Input
+              </ThresholdRow>
+              <ThresholdRow label="Brand Voice Min">
+                <Field
                   type="number"
                   step="0.5"
                   min="0"
                   max="4"
-                  value={thresholds.brandVoiceFloor}
-                  onChange={(e) => setThresholds({ ...thresholds, brandVoiceFloor: parseFloat(e.target.value) || 2.0 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.brandVoiceFloor)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      brandVoiceFloor: parseFloat(e.target.value) || 2.0,
+                    })
+                  }
+                  placeholder="2.0"
                 />
-              </div>
-
-              <div>
-                <Label className="text-zinc-300">Auto-Publish Ready Gate Threshold</Label>
-                <Input
+              </ThresholdRow>
+              <ThresholdRow label="Publish Ready">
+                <Field
                   type="number"
                   step="0.05"
                   min="0.0"
                   max="1.0"
-                  value={thresholds.publishReadyThreshold}
-                  onChange={(e) => setThresholds({ ...thresholds, publishReadyThreshold: parseFloat(e.target.value) || 0.85 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.publishReadyThreshold)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      publishReadyThreshold: parseFloat(e.target.value) || 0.85,
+                    })
+                  }
+                  placeholder="0.85"
                 />
-              </div>
-
-              <div>
-                <Label className="text-zinc-300">Max Fix Loop Cap (before human escalation)</Label>
-                <Input
+              </ThresholdRow>
+              <ThresholdRow label="Max Fix Loops">
+                <Field
                   type="number"
                   min="1"
                   max="5"
-                  value={thresholds.maxFixLoops}
-                  onChange={(e) => setThresholds({ ...thresholds, maxFixLoops: parseInt(e.target.value, 10) || 3 })}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
+                  size="count"
+                  value={String(thresholds.maxFixLoops)}
+                  onChange={(e) =>
+                    setThresholds({
+                      ...thresholds,
+                      maxFixLoops: parseInt(e.target.value, 10) || 3,
+                    })
+                  }
+                  placeholder="3"
                 />
-              </div>
+              </ThresholdRow>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Right Column: Draft Test Simulator & Audit Stream */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className={SETTINGS_STUDIO_PANEL_CLASS}>
-            <div className="flex items-center justify-between mb-3">
+        <div className="lg:col-span-7">
+          <section className={SETTINGS_STUDIO_PANEL_CLASS}>
+            <div className="flex h-8 items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-400" />
-                <h3 className="text-sm font-semibold text-white">Live Decision Tree Simulator</h3>
+                <Zap className="h-4 w-4 text-amber-400" aria-hidden />
+                <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Live Decision Tree Simulator</h2>
               </div>
               <Button
-                size="sm"
-                onClick={handleRunPipeline}
+                variant="run"
+                type="button"
+                icon={isRunning ? RotateCcw : Play}
                 disabled={isRunning}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs h-8 flex items-center gap-1.5"
+                onClick={() => void handleRunPipeline()}
               >
-                {isRunning ? <RotateCcw className="h-3.5 w-3.5 animate-pulse" /> : <Play className="h-3.5 w-3.5" />}
-                {isRunning ? 'Evaluating...' : 'Run Decision Tree QA'}
+                {isRunning ? "Evaluating…" : "Run Decision Tree QA"}
               </Button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <Label className="text-xs text-zinc-300">Primary Keyword &amp; Title</Label>
-                <Input
-                  value={primaryKeyword}
-                  onChange={(e) => setPrimaryKeyword(e.target.value)}
-                  placeholder="Primary keyword"
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs h-8"
-                />
-              </div>
+            <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+              <Field
+                value={primaryKeyword}
+                onChange={(e) => setPrimaryKeyword(e.target.value)}
+                placeholder="Primary keyword"
+              />
+              <Field
+                value={topicTitle}
+                onChange={(e) => setTopicTitle(e.target.value)}
+                placeholder="Topic title"
+              />
+              <Field
+                value={mustInclude}
+                onChange={(e) => setMustInclude(e.target.value)}
+                placeholder="Must include (comma-separated)"
+              />
+              <TextareaField
+                rows={5}
+                value={sampleDraft}
+                onChange={(e) => setSampleDraft(e.target.value)}
+                placeholder="Draft content excerpt"
+              />
 
-              <div>
-                <Label className="text-xs text-zinc-300">Draft Content Excerpt</Label>
-                <Textarea
-                  rows={5}
-                  value={sampleDraft}
-                  onChange={(e) => setSampleDraft(e.target.value)}
-                  className="mt-1 bg-zinc-900 border-zinc-800 text-white text-xs font-mono"
-                />
-              </div>
-
-              {/* Terminal Verdict Banner */}
               {terminalState ? (
-                <div className="p-3 rounded-lg border border-white/10 bg-zinc-950/80 flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 bg-zinc-950 px-3 py-3">
                   <div>
-                    <span className="text-xs text-zinc-400 block">Final Tree Verdict:</span>
-                    <span className="text-sm font-semibold text-white">{terminalState}</span>
+                    <span className="block text-base text-zinc-400">Final Tree Verdict</span>
+                    <span className="text-base font-semibold text-white">{terminalState}</span>
                   </div>
                   <div>{getTerminalBadge(terminalState)}</div>
                 </div>
               ) : null}
 
-              {/* Audit Trail Log Stream */}
               {auditLog.length > 0 ? (
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                    <Info className="h-3.5 w-3.5" />
-                    <span>Real-Time Audit Trail ({auditLog.length} steps):</span>
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-1.5 text-base text-zinc-400">
+                    <Info className="h-4 w-4" aria-hidden />
+                    <span className="tabular-nums">
+                      Real-Time Audit Trail ({auditLog.length} steps)
+                    </span>
                   </div>
-                  <div className="max-h-60 overflow-y-auto space-y-1.5 p-2 rounded-lg bg-black/60 border border-zinc-800/80 font-mono text-base">
+                  <div className="max-h-60 space-y-1.5 overflow-y-auto bg-zinc-950 p-2 font-mono text-base">
                     {auditLog.map((entry, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-zinc-300">
-                        <span className="text-zinc-500 shrink-0">[{entry.nodeId}]</span>
-                        <span className="text-zinc-200">{entry.summary}</span>
+                      <div key={idx} className="flex items-start gap-2 text-white">
+                        <span className="shrink-0 text-zinc-400">[{entry.nodeId}]</span>
+                        <span>{entry.summary}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               ) : null}
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

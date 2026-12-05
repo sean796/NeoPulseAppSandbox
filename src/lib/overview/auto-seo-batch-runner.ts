@@ -29,6 +29,10 @@ import {
   markAutoSeoBatchUrlFailed,
   type AutoSeoBatchJobSnapshot,
 } from "@/lib/overview/auto-seo-batch-checkpoint";
+import {
+  runAiseoAudit,
+  type AiseoAuditPostInput,
+} from "@/lib/aiseo-audit/aiseo-audit-api";
 
 export const AUTO_SEO_STEPS_PER_POST = 2;
 export const AUTO_SEO_STEP_OPTIMIZING = "Optimizing content";
@@ -215,6 +219,9 @@ export function buildWordPressInternalLinkCatalogFromJobs(
 export async function runAutoSeoBlogBatch(args: RunAutoSeoBlogBatchArgs): Promise<{
   publishedCount: number;
   failedCount: number;
+  auditedPosts: AiseoAuditPostInput[];
+  auditRunId?: number;
+  auditError?: string;
 }> {
   const {
     jobs,
@@ -232,6 +239,7 @@ export async function runAutoSeoBlogBatch(args: RunAutoSeoBlogBatchArgs): Promis
   const appPassword = site.appPassword?.trim() || "";
   let publishedCount = 0;
   let failedCount = 0;
+  const auditedPosts: AiseoAuditPostInput[] = [];
   const workingJobs = jobs.map((job) => ({ ...job }));
 
   const stillCurrent = () => {
@@ -483,6 +491,14 @@ export async function runAutoSeoBlogBatch(args: RunAutoSeoBlogBatchArgs): Promis
             onRowPublished: (published) => {
               publishedThisRow = true;
               publishedCount += 1;
+              if (published.postId > 0) {
+                auditedPosts.push({
+                  postId: published.postId,
+                  url,
+                  title: forceAllTitleCase(published.title) || job.title || "",
+                  beforeHtml: resolvedHtml,
+                });
+              }
               recordOverviewStudioRevision({
                 pageUrl: url,
                 stepLabel: "Creator Studio Rewrite",
@@ -556,11 +572,33 @@ export async function runAutoSeoBlogBatch(args: RunAutoSeoBlogBatchArgs): Promis
     },
   });
 
+  let auditRunId: number | undefined;
+  let auditError: string | undefined;
+
   if (stillCurrent()) {
     logger.done(
       `[Auto SEO] Batch finished: ${workingJobs.length} item(s) processed, ${publishedCount} published to WordPress for ${site.name || site.siteUrl}`,
     );
+    if (auditedPosts.length > 0 && username && appPassword) {
+      const audit = await runAiseoAudit({
+        siteId: site.id,
+        siteName: site.name,
+        siteUrl: site.siteUrl,
+        username,
+        appPassword,
+        posts: auditedPosts,
+      });
+      if (!audit.ok || !audit.runId) {
+        auditError = audit.error || "AISEO Blog Audit failed to start.";
+        logger.error(`[Auto SEO] ${auditError}`);
+      } else {
+        auditRunId = audit.runId;
+        logger.success(
+          `[Auto SEO] AISEO Blog Audit started run ${auditRunId} for ${auditedPosts.length} post(s)`,
+        );
+      }
+    }
   }
 
-  return { publishedCount, failedCount };
+  return { publishedCount, failedCount, auditedPosts, auditRunId, auditError };
 }

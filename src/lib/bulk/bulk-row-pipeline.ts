@@ -19,6 +19,7 @@ import { logBulkRunStep } from "@/lib/bulk/bulk-run-step-log";
 import { runBulkRowResearchEnrichmentPhase } from './bulk-row-research-enrichment';
 import { runBulkRowChecklistAndBlueprintPhase } from './bulk-row-checklist-blueprint-phase';
 import { runBulkRowContentAndMediaPhase } from './bulk-row-content-media-phase';
+import { loadClientSeoWarehousePromptBlock } from '@/lib/content-optimization/client-seo-warehouse-prompt';
 
 /**
  * Writes full DataForSEO / keyword-research payload to the bulk file list as soon as research completes,
@@ -174,6 +175,23 @@ export async function generateBlueprintAndContent(
     seenLinkKeys.add(key);
     return true;
   });
+
+  const warehouseSiteId =
+    inventorySiteId ||
+    (connectedSite as { id?: string } | undefined)?.id ||
+    options.wordPressPosting?.site?.id ||
+    "";
+  const warehouseSiteName =
+    options.wordPressPosting?.site?.name?.trim() ||
+    (connectedSite as { name?: string } | undefined)?.name?.trim() ||
+    "";
+  options.onProgress?.(rowIndex, 0, "Loading client SEO warehouse…");
+  const clientSeoWarehouseBlock = await loadClientSeoWarehousePromptBlock({
+    siteId: warehouseSiteId,
+    siteName: warehouseSiteName,
+  });
+  bulkOptions.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
+  options.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
 
   try {
     const researchPhase = await runBulkRowResearchEnrichmentPhase({

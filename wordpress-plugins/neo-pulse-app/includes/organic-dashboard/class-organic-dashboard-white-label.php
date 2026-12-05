@@ -247,7 +247,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 *
 	 * @param array<string,mixed> $site
 	 * @param array{startDate:string,endDate:string} $dates
-	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc|gbp|spend
+	 * @param list<string> $sections promptwatch|ndusLeads|ga4|gsc|gbp|spend|ppc|ranked
 	 * @param bool $include_agency_url Include portal agency share URL (portal only).
 	 * @param string $tab ai|seo|spend|all
 	 * @param array<string,mixed>|null $calendar_meta Optional calendar block (preset, comparePeriod, bounds).
@@ -257,6 +257,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		$site_id = trim( (string) ( $site['id'] ?? '' ) );
 		$section_list = array_values( array_unique( array_map( 'trim', array_map( 'strval', $sections ) ) ) );
 		$want_spend   = in_array( 'spend', $section_list, true );
+		$want_ppc     = in_array( 'ppc', $section_list, true );
+		$want_ranked  = in_array( 'ranked', $section_list, true );
+		$want_grid    = in_array( 'localGrid', $section_list, true );
 		$readers      = array(
 			'promptwatch' => 'promptwatch_payload',
 			'ndusLeads'   => 'ndus_payload',
@@ -265,7 +268,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			'gbp'         => 'gbp_payload',
 		);
 		$want = array_values( array_intersect( array_keys( $readers ), $section_list ) );
-		if ( empty( $want ) && ! $want_spend ) {
+		if ( empty( $want ) && ! $want_spend && ! $want_ppc && ! $want_ranked && ! $want_grid ) {
 			$want = array_keys( $readers );
 		}
 
@@ -277,9 +280,20 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			'tab'    => $tab !== '' ? $tab : 'all',
 		);
 		// Sync-key warehouse export only (X-Neo-Pulse-Warehouse-Read). Portal/MCP/Read API stay on GitHub.
-		$store = self::warehouse_read_requested()
+		$warehouse = self::warehouse_read_requested();
+		$store     = $warehouse
 			? 'Neo_Pulse_App_White_Label_Warehouse_Store'
 			: 'Neo_Pulse_App_White_Label_Store';
+		if ( ! $warehouse ) {
+			$repo_sections = $want;
+			if ( $want_ranked ) {
+				$repo_sections[] = 'ranked';
+			}
+			if ( $want_grid ) {
+				$repo_sections[] = 'localGrid';
+			}
+			self::prefetch_repo_files( array( $site ), $dates, $repo_sections );
+		}
 		foreach ( $want as $key ) {
 			$res             = call_user_func( array( $store, $readers[ $key ] ), $site_id, $dates['startDate'], $dates['endDate'] );
 			$body[ $key ]    = $res['payload'];
@@ -299,6 +313,24 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			$sources['spend'] = empty( $spend['error'] ) ? 'live' : 'error';
 		}
 
+		if ( $want_ppc ) {
+			$ppc              = self::ppc_payload( $site, $dates );
+			$body['ppc']      = $ppc;
+			$sources['ppc']   = self::live_section_status( $ppc );
+		}
+
+		if ( $want_ranked ) {
+			$res               = Neo_Pulse_App_White_Label_Store::ranked_payload( $site_id, $dates['startDate'], $dates['endDate'] );
+			$body['ranked']    = $res['payload'];
+			$sources['ranked'] = $res['status'];
+		}
+
+		if ( $want_grid ) {
+			$res                  = Neo_Pulse_App_White_Label_Store::local_grid_payload( $site_id );
+			$body['localGrid']    = $res['payload'];
+			$sources['localGrid'] = $res['status'];
+		}
+
 		$body['sources']   = $sources;
 		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
 		$body['fetchedAt'] = gmdate( 'c' );
@@ -307,6 +339,56 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		return $body;
+	}
+
+	/**
+	 * Fetch every repo file the requested sections will read, in two parallel batches
+	 * (catalog + sites index, then per-site files), so the readers hit memory or transients.
+	 *
+	 * @param list<array<string,mixed>>              $sites
+	 * @param array{startDate:string,endDate:string} $dates
+	 * @param list<string>                           $sections promptwatch|ndusLeads|ga4|gsc|gbp|ranked|localGrid
+	 */
+	private static function prefetch_repo_files( array $sites, array $dates, array $sections ): void {
+		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( array( 'catalog.json', 'sites.json' ) );
+		$start  = $dates['startDate'];
+		$end    = $dates['endDate'];
+		$google = array_values( array_intersect( array( 'gsc', 'ga4', 'gbp' ), $sections ) );
+		$want   = array_flip( $sections );
+		$paths  = array();
+		foreach ( $sites as $site ) {
+			try {
+				$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( (string) ( $site['id'] ?? '' ) );
+				if ( ! empty( $google ) ) {
+					$paths = array_merge( $paths, Neo_Pulse_App_Github_Google_Data::repo_paths_for_site( $site, $start, $end, $google ) );
+				}
+			} catch ( Throwable $e ) {
+				// catalog.json / sites.json failed: each reader reports that error on its own section.
+				continue;
+			}
+			if ( ! is_array( $client ) ) {
+				continue;
+			}
+			$p       = (array) ( $client['paths'] ?? array() );
+			if ( isset( $want['promptwatch'] ) || isset( $want['ndusLeads'] ) ) {
+				$paths[] = Neo_Pulse_App_Github_Seo_Data::snapshot_path_for_period( $client, $start, $end );
+			}
+			$paths[] = is_array( $client['calendarBounds'] ?? null ) ? '' : (string) ( $p['profile'] ?? '' );
+			if ( isset( $want['promptwatch'] ) ) {
+				$paths[] = (string) ( $p['timeseries']['promptwatch'] ?? '' );
+				$paths[] = (string) ( $p['promptwatchSnapshot'] ?? '' );
+			}
+			if ( isset( $want['ndusLeads'] ) ) {
+				$paths[] = (string) ( $p['monthly']['summary'] ?? '' );
+			}
+			if ( isset( $want['ranked'] ) ) {
+				$paths[] = (string) ( $p['semrush']['ranked'] ?? '' );
+			}
+			if ( isset( $want['localGrid'] ) ) {
+				$paths[] = (string) ( $p['localGridIndex'] ?? '' );
+			}
+		}
+		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( $paths );
 	}
 
 	/**
@@ -364,6 +446,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			);
 		}
 
+		if ( ! self::warehouse_read_requested() ) {
+			self::prefetch_repo_files( array_filter( $sites, 'is_array' ), $dates, array( 'promptwatch', 'ndusLeads' ) );
+		}
 		foreach ( $sites as $site ) {
 			if ( ! is_array( $site ) ) {
 				continue;
@@ -635,6 +720,55 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @param array<string,mixed> $site
 	 * @return array{id:string,name:string,siteUrl:string,slug:string,clientLogoUrl:?string}
 	 */
+	/**
+	 * @param array<string,mixed> $site
+	 * @param array{startDate:string,endDate:string} $dates
+	 * @return array<string,mixed>
+	 */
+	private static function ppc_payload( array $site, array $dates ): array {
+		$customer_id = Neo_Pulse_App_Google_Ads_Credentials::normalize_customer_id( (string) ( $site['googleAdsCustomerId'] ?? '' ) );
+		if ( strlen( $customer_id ) !== 10 ) {
+			return array(
+				'skipped' => true,
+				'reason'  => 'no_google_ads_customer_id',
+			);
+		}
+
+		$compare = Neo_Pulse_App_Organic_Dashboard_White_Label_Schema::previous_period( $dates['startDate'], $dates['endDate'] );
+		$body    = array(
+			'googleAdsCustomerId' => $customer_id,
+			'startDate'           => $dates['startDate'],
+			'endDate'             => $dates['endDate'],
+			'compareStartDate'    => $compare['startDate'],
+			'compareEndDate'      => $compare['endDate'],
+			'reportStructure'     => 'compare',
+		);
+
+		if ( ! class_exists( 'Neo_Pulse_App_Google_Ads_Reporting_Bundle' ) ) {
+			return array(
+				'error' => 'Google Ads reporting is not loaded.',
+			);
+		}
+
+		return Neo_Pulse_App_Google_Ads_Reporting_Bundle::fetch_white_label_ppc_dashboard( $body );
+	}
+
+	/**
+	 * @param array<string,mixed> $section
+	 */
+	private static function live_section_status( array $section ): string {
+		if ( ! empty( $section['skipped'] ) ) {
+			return 'skipped';
+		}
+		if ( ! empty( $section['error'] ) ) {
+			return 'error';
+		}
+		if ( ! empty( $section['success'] ) ) {
+			return 'live';
+		}
+		return 'error';
+	}
+
 	private static function public_site_meta( array $site ): array {
 		return array(
 			'id'            => trim( (string) ( $site['id'] ?? '' ) ),

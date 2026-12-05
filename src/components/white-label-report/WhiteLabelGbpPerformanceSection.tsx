@@ -15,6 +15,7 @@ import {
   WL_CHART_BLUE,
   WL_CHART_H,
   WL_CHART_SKY,
+  WL_CHART_TOOLTIP_PROPS,
   WL_CHART_VIOLET,
   WL_GREEN,
   WL_KPI_CARD,
@@ -205,7 +206,7 @@ export function WhiteLabelGbpPerformanceSection({
                     tickFormatter={(v: number) => formatCanadianCompactNumber(v)}
                   />
                   <Tooltip
-                    cursor={false}
+                    {...WL_CHART_TOOLTIP_PROPS}
                     formatter={(v: number) => [
                       formatCanadianNumber(Number(v) || 0, 0),
                       GBP_METRIC_META[activeMetric].label,

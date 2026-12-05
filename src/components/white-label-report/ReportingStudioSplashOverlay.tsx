@@ -62,10 +62,10 @@ export function ReportingStudioSplashOverlay({
 
         <div className="flex h-14 w-full max-w-lg items-center justify-center px-4">
           <p
-            className="reporting-splash-motion line-clamp-2 text-center text-xl font-semibold uppercase tracking-[0.28em]"
+            className="reporting-splash-motion line-clamp-2 text-center text-xl font-semibold"
             style={{
               backgroundImage:
-                "linear-gradient(100deg, rgb(161 161 170) 35%, rgb(244 244 245) 50%, rgb(161 161 170) 65%)",
+                "linear-gradient(100deg, rgb(228 228 231) 40%, rgb(255 255 255) 50%, rgb(228 228 231) 60%)",
               backgroundSize: "200% 100%",
               WebkitBackgroundClip: "text",
               backgroundClip: "text",

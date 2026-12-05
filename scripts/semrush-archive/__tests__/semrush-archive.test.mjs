@@ -15,6 +15,7 @@ import {
   rotateSeeds,
 } from "../blinds-seeds.mjs";
 import {
+  buildRankedDoc,
   estimateUnits,
   normalizeCompetitorRow,
   normalizeKeywordRow,
@@ -196,6 +197,45 @@ describe("csv + normalize", () => {
     expect(row.volume).toBe(100);
     expect(row.kd).toBe(40);
     expect(row.url).toBe("https://x.com");
+  });
+
+  it("maps Semrush display headers back to column codes", () => {
+    const csv =
+      "Keyword;Position;Previous Position;Search Volume;Url;Traffic (%);Keyword Difficulty;Keyword Intents\n" +
+      "blinds edmonton;3;5;880;https://x.com/;12.5;41;0,3\n";
+    const row = normalizeKeywordRow(parseSemrushCsv(csv)[0], { database: "ca", source: "t", domain: "x.com" });
+    expect(row.position).toBe(3);
+    expect(row.previousPosition).toBe(5);
+    expect(row.volume).toBe(880);
+    expect(row.traffic).toBe(12.5);
+    expect(row.intent).toBe("0,3");
+  });
+
+  it("builds the Ranked doc with top 20 positions by traffic share", () => {
+    const organicRows = Array.from({ length: 25 }, (_, i) => ({
+      keyword: `kw ${i}`,
+      position: i + 1,
+      previousPosition: null,
+      volume: 100,
+      url: "https://x.com/",
+      traffic: i,
+      kd: 30,
+      intent: i === 24 ? "1" : "",
+    }));
+    const doc = buildRankedDoc({
+      domain: "x.com",
+      database: "us",
+      rankCsv: "Domain;Rank;Organic Keywords;Organic Traffic;Organic Cost\nx.com;1;340;200;150\n",
+      historyCsv:
+        "Rank;Organic Keywords;Organic Traffic;Organic Cost;Date\n1;340;200;150;20261115\n1;300;180;120;20261015\n",
+      organicRows,
+      nowIso: "2026-12-05T00:00:00Z",
+    });
+    expect(doc.metrics).toEqual({ organicKeywords: 340, organicTraffic: 200, trafficCost: 150 });
+    expect(doc.history.map((h) => h.date)).toEqual(["2026-10-15", "2026-11-15"]);
+    expect(doc.positions).toHaveLength(20);
+    expect(doc.positions[0]).toMatchObject({ keyword: "kw 24", traffic: 48, intents: ["informational"] });
+    expect(doc.positions[1].intents).toEqual([]);
   });
 
   it("normalizes competitor rows", () => {

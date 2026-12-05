@@ -89,7 +89,7 @@ describe("buildFaqSectionHtml pastes repaired schema fields", () => {
     );
     expect(html).toContain(`class="${FLO_FAQ_CLASS}"`);
     expect(html).toContain(
-      "<summary><h3>What are the 2026 Alberta Physician Privatization Changes?</h3></summary>",
+      "<summary>What are the 2026 Alberta Physician Privatization Changes?</summary>",
     );
     expect(html).toContain("how physicians practice and manage their operations");
     expect(html).not.toContain("<h3>The changes</h3>");

@@ -12,6 +12,8 @@ export const TRACKING_BASE = "https://api.semrush.com/reports/v1/projects/";
 export const UNIT_COST = {
   domain_organic: 10,
   domain_organic_organic: 40,
+  domain_rank: 10,
+  domain_rank_history: 10,
   phrase_fullsearch: 20,
   phrase_questions: 40,
   phrase_these: 10,
@@ -24,6 +26,39 @@ export const DOMAIN_ORGANIC_COLUMNS =
 export const PHRASE_FULLSEARCH_COLUMNS = "Ph,Nq,Cp,Co,Nr,Td,Kd,In,Fk";
 export const PHRASE_QUESTIONS_COLUMNS = "Ph,Nq,Cp,Co,Nr,Td,Kd,In";
 export const COMPETITOR_COLUMNS = "Dn,Cr,Np,Or,Ot,Oc,Ad";
+export const DOMAIN_RANK_COLUMNS = "Dn,Rk,Or,Ot,Oc";
+export const DOMAIN_RANK_HISTORY_COLUMNS = "Rk,Or,Ot,Oc,Dt";
+
+/** Semrush CSV responses use display headers; map them back to export column codes. */
+export const SEMRUSH_HEADER_CODES = {
+  Keyword: "Ph",
+  Position: "Po",
+  "Previous Position": "Pp",
+  "Position Difference": "Pd",
+  "Search Volume": "Nq",
+  CPC: "Cp",
+  Url: "Ur",
+  "Traffic (%)": "Tr",
+  "Traffic Cost (%)": "Tc",
+  Competition: "Co",
+  "Number of Results": "Nr",
+  Trends: "Td",
+  "Keyword Difficulty": "Kd",
+  "Keyword Difficulty Index": "Kd",
+  "Keyword Intents": "In",
+  Intent: "In",
+  Intents: "In",
+  "SERP Features by Keyword": "Fk",
+  Domain: "Dn",
+  "Competitor Relevance": "Cr",
+  "Common Keywords": "Np",
+  "Organic Keywords": "Or",
+  "Organic Traffic": "Ot",
+  "Organic Cost": "Oc",
+  "Adwords Keywords": "Ad",
+  Rank: "Rk",
+  Date: "Dt",
+};
 
 /**
  * @param {string} key
@@ -310,7 +345,7 @@ export function parseSemrushCsv(csv) {
   if (!text) return [];
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (lines.length < 2) return [];
-  const headers = splitCsvLine(lines[0]);
+  const headers = splitCsvLine(lines[0]).map((h) => SEMRUSH_HEADER_CODES[h] || h);
   /** @type {Array<Record<string, string>>} */
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
@@ -339,6 +374,7 @@ export function normalizeKeywordRow(row, meta) {
   const kd = numOrNull(row.Kd ?? row.keyword_difficulty);
   const results = numOrNull(row.Nr ?? row.results);
   const position = numOrNull(row.Po ?? row.position);
+  const previousPosition = numOrNull(row.Pp ?? row.previous_position);
   const traffic = numOrNull(row.Tr ?? row.traffic);
   const trafficCost = numOrNull(row.Tc ?? row.traffic_cost);
   const url = String(row.Ur || row.url || "").trim() || null;
@@ -358,6 +394,7 @@ export function normalizeKeywordRow(row, meta) {
     intent,
     serpFeatures,
     position,
+    previousPosition,
     traffic,
     trafficCost,
     url,
@@ -384,6 +421,53 @@ export function normalizeCompetitorRow(row) {
     organicCost: numOrNull(row.Oc ?? row.organic_traffic_cost),
     paidKeywords: numOrNull(row.Ad ?? row.paid_keywords),
   };
+}
+
+export const RANKED_POSITIONS_LIMIT = 20;
+const INTENT_LABELS = { 0: "commercial", 1: "informational", 2: "navigational", 3: "transactional" };
+
+/**
+ * Reporting "Ranked" tab document: domain overview, monthly history, and the top keywords by traffic share.
+ * @param {{ domain: string, database: string, rankCsv: string, historyCsv: string, organicRows: Array<object>, nowIso: string }} input
+ */
+export function buildRankedDoc({ domain, database, rankCsv, historyCsv, organicRows, nowIso }) {
+  const rank = parseSemrushCsv(rankCsv)[0];
+  if (!rank) throw new Error(`Semrush returned no domain overview for ${domain}`);
+  const metrics = {
+    organicKeywords: numOrNull(rank.Or) ?? 0,
+    organicTraffic: numOrNull(rank.Ot) ?? 0,
+    trafficCost: numOrNull(rank.Oc) ?? 0,
+  };
+  const history = parseSemrushCsv(historyCsv)
+    .filter((r) => /^\d{8}$/.test(String(r.Dt || "")))
+    .map((r) => ({
+      date: `${r.Dt.slice(0, 4)}-${r.Dt.slice(4, 6)}-${r.Dt.slice(6, 8)}`,
+      organicKeywords: numOrNull(r.Or) ?? 0,
+      organicTraffic: numOrNull(r.Ot) ?? 0,
+      trafficCost: numOrNull(r.Oc) ?? 0,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const positions = organicRows
+    .filter((r) => r.position !== null)
+    .sort((a, b) => (b.traffic ?? 0) - (a.traffic ?? 0) || (b.volume ?? 0) - (a.volume ?? 0))
+    .slice(0, RANKED_POSITIONS_LIMIT)
+    .map((r) => ({
+      keyword: r.keyword,
+      position: r.position,
+      previousPosition: r.previousPosition ?? null,
+      volume: r.volume,
+      url: r.url || "",
+      trafficPct: r.traffic,
+      traffic: Math.round(((r.traffic ?? 0) * metrics.organicTraffic) / 100),
+      kd: r.kd,
+      intents: String(r.intent || "")
+        .split(",")
+        .map((c) => c.trim())
+        .filter((c) => c !== "")
+        .map((c) => INTENT_LABELS[/** @type {0|1|2|3} */ (Number(c))])
+        .filter(Boolean),
+    }));
+  return { domain, database, metrics, history, positions, fetchedAt: nowIso };
 }
 
 /**

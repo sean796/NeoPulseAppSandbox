@@ -188,13 +188,11 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
     expect(firstCall.system).toMatch(/WORD BLACKLIST \(mandatory/i);
     expect(firstCall.system).toMatch(/HUMANIZER \(mandatory/i);
     expect(firstCall.system).toContain("[MASTER_RULES]");
-    expect(firstCall.user).toMatch(/WORD BLACKLIST/i);
-    expect(firstCall.user).toMatch(/HUMANIZER/i);
+    // Cost path: Blacklist + Humanizer live on system for prompt caching; user stays task-only.
+    expect(firstCall.user).toContain("URL: https://example.com/blinds");
+    expect(firstCall.user).not.toMatch(/WORD BLACKLIST/i);
     expect(firstCall.system!.indexOf("WORD BLACKLIST (mandatory")).toBeLessThan(
       firstCall.system!.indexOf("HUMANIZER (mandatory"),
-    );
-    expect(firstCall.user!.indexOf("WORD BLACKLIST")).toBeLessThan(
-      firstCall.user!.indexOf("HUMANIZER"),
     );
 
     // Switch Meta model in settings and confirm the same agent instance immediately switches
@@ -340,7 +338,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
   });
 
   it("PULSE_AGENT_REGISTRY is the source of truth: exact count, live source modules, createPulseAgent ids registered", () => {
-    expect(PULSE_AGENT_REGISTRY.length).toBe(57);
+    expect(PULSE_AGENT_REGISTRY.length).toBe(61);
 
     const srcRoot = resolve("src");
     for (const entry of PULSE_AGENT_REGISTRY) {
@@ -368,7 +366,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
     const docsPath = resolve("docs/api/pulse-engine/agent-registry.md");
     const docs = readFileSync(docsPath, "utf8");
     const docIds = new Set(
-      [...docs.matchAll(/^\| `([^`]+)` \| `(?:system|aiseo|blog-generator|competitor-research|entity-sap|ppc-ads|reporting|sitemap-optimizer|video|wikipedia)` \|/gm)].map(
+      [...docs.matchAll(/^\| `([^`]+)` \| `(?:system|aiseo|blog-generator|competitor-research|entity-sap|ppc-ads|reporting|sitemap-optimizer|tasks|video|wikipedia)` \|/gm)].map(
         (m) => m[1],
       ),
     );

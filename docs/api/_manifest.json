@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generatedAt": "2026-11-08T15:42:32.043Z",
-  "routeCount": 337,
+  "routeCount": 332,
   "sections": [
     {
       "id": "getting-started",
@@ -398,52 +398,12 @@
           "order": 30
         },
         {
-          "slug": "gmb/generate-social-copy",
-          "title": "Generate Social Copy",
-          "method": "POST",
-          "path": "/api/gmb/generate-social-copy",
-          "auth": "open",
-          "order": 40
-        },
-        {
           "slug": "gmb/performance",
           "title": "Performance",
           "method": "POST",
           "path": "/api/gmb/performance",
           "auth": "open",
-          "order": 50
-        },
-        {
-          "slug": "gmb/pick-blog-post",
-          "title": "Pick Blog Post",
-          "method": "POST",
-          "path": "/api/gmb/pick-blog-post",
-          "auth": "open",
-          "order": 60
-        },
-        {
-          "slug": "gmb/posts-inventory",
-          "title": "Posts Inventory",
-          "method": "POST",
-          "path": "/api/gmb/posts-inventory",
-          "auth": "open",
-          "order": 70
-        },
-        {
-          "slug": "gmb/process-schedule-queue",
-          "title": "Process Schedule Queue",
-          "method": "POST",
-          "path": "/api/gmb/process-schedule-queue",
-          "auth": "open",
-          "order": 80
-        },
-        {
-          "slug": "gmb/publish-from-harness",
-          "title": "Publish From Harness",
-          "method": "POST",
-          "path": "/api/gmb/publish-from-harness",
-          "auth": "open",
-          "order": 90
+          "order": 40
         },
         {
           "slug": "gmb/save-config",
@@ -451,7 +411,7 @@
           "method": "POST",
           "path": "/api/gmb/save-config",
           "auth": "open",
-          "order": 100
+          "order": 50
         },
         {
           "slug": "gmb/status",
@@ -459,7 +419,7 @@
           "method": "GET",
           "path": "/api/gmb/status",
           "auth": "open",
-          "order": 110
+          "order": 60
         },
         {
           "slug": "gmb/test",
@@ -467,7 +427,7 @@
           "method": "POST",
           "path": "/api/gmb/test",
           "auth": "open",
-          "order": 120
+          "order": 70
         },
         {
           "slug": "gmb/test-and-save",
@@ -475,7 +435,7 @@
           "method": "POST",
           "path": "/api/gmb/test-and-save",
           "auth": "open",
-          "order": 130
+          "order": 80
         }
       ]
     },

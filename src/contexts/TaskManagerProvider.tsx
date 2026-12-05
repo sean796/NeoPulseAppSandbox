@@ -63,6 +63,7 @@ const PROFILE_SKILL_KINDS = new Set([
   "fact_checker",
   "html_proof",
   "originality_authority",
+  "aiseo_blog_audit",
   "cannibalization_audit",
   "nap_contact_link_check",
   "semrush_safe_fix",

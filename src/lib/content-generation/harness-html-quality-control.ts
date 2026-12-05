@@ -3,6 +3,7 @@ import { fixDuplicateBoldColons } from "@/lib/overview/overview-bullet-bold-labe
 import { upgradeLegacyFloFaqTableHtml } from "@/lib/overview/overview-blog-faq-append";
 import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
 import { deduplicateInternalLinksInHtml } from "@/lib/content-generation/sanitizer/link-rules-dedupe";
+import { isExcludedBlogPlayLinkUrl } from "@/lib/bulk/bulk-generation-wp-inventory";
 import { toStandardTitleCase } from "@/lib/prompt-builders/title-rules";
 import {
   DANGLING_SENTENCE_END_RE,
@@ -14,6 +15,7 @@ import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits"
 import { parseModelJson } from "@/lib/model-json";
 import { getMetaModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
+import { MIN_INTERNAL_LINKS_PER_BODY_H2, TARGET_INTERNAL_LINKS_PER_BODY_H2 } from "@/lib/content-generation/link-anchor-text-case";
 
 const BOLD_MARKDOWN_RE = /\*\*[^*]+\*\*/;
 const MARKDOWN_H2_LINE_RE = /(?:^|\n)##\s+/m;
@@ -39,9 +41,19 @@ export type HarnessHtmlContentDefect = {
     | "empty_block"
     | "orphan_div"
     | "repeated_pricing_boilerplate"
-    | "truncated_source_url";
+    | "truncated_source_url"
+    | "date_token_opener"
+    | "meta_link_scaffolding";
   snippet: string;
 };
+
+/** Evergreen filler that stamps a generation month/year into an opening sentence. */
+export const DATE_TOKEN_OPENER_RE =
+  /\b(?:In|As of)\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b/i;
+
+/** Meta-link wrappers that over-optimize anchor phrasing. */
+export const META_LINK_SCAFFOLDING_RE =
+  /\b(?:explained|detailed|featured|covered|outlined)\s+on\s+our\s+(?:site|page|website)\b|\bin\s+our\s+guide\b/i;
 
 const GENERIC_SINGLE_WORD_ANCHOR_RE =
   /<a\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>\s*(window|windows|service|services|repair|repairs|cellular|shade|shades|blind|blinds|product|products|option|options|page|post|link|click|here|more)\s*<\/a>/gi;
@@ -402,6 +414,18 @@ export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentD
     defects.push({ kind: "raw_markdown_leak", snippet: withoutScripts.slice(0, 200) });
   }
 
+  const paragraphRe = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  while ((m = paragraphRe.exec(withoutScripts)) !== null) {
+    const plain = plainHtmlText(m[1] ?? "");
+    if (!plain) continue;
+    if (DATE_TOKEN_OPENER_RE.test(plain)) {
+      defects.push({ kind: "date_token_opener", snippet: m[0].slice(0, 240) });
+    }
+    if (META_LINK_SCAFFOLDING_RE.test(plain)) {
+      defects.push({ kind: "meta_link_scaffolding", snippet: m[0].slice(0, 240) });
+    }
+  }
+
   return defects;
 }
 
@@ -722,7 +746,7 @@ export async function runHarnessHtmlQualityControl(
               .slice(0, 10)
               .map((d, i) => `${i + 1}. [${d.kind}] ${d.snippet}`)
               .join("\n")
-          : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, repeated pricing boilerplate, mismatched or self internal links, unlinked awkward anchor-title phrases, third-person voice switches, misplaced whole-article summary bullet lists, truncated source URL labels, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
+          : "(None flagged by regex — audit the full article yourself as a senior AISEO/GEO & HTML editor for any incomplete/stub sentences, repeated pricing boilerplate, mismatched or self internal links, unlinked awkward anchor-title phrases, date-token evergreen openers, meta-link scaffolding, third-person voice switches, misplaced whole-article summary bullet lists, truncated source URL labels, FAQ Q/A mismatches, geo/city drift, repetitive keyword/SEO phrasing, split brand anchors, generic single-word anchors, broken NAP links, empty cells/bullets, multi-brand product parity gaps, or exposed AI guardrails. Return {\"edits\":[]} only if the article is genuinely 95+ publication-ready.)";
       const internalLinks = extractInternalLinksForAudit(out, args.siteUrl);
       const internalLinkList =
         internalLinks.length > 0
@@ -732,14 +756,19 @@ export async function runHarnessHtmlQualityControl(
               .join("\n")
           : "(None found)";
       const selfKey = args.currentPageUrl ? normalizeComparableUrl(args.currentPageUrl) : "";
-      const validTargetPool = (args.validInternalLinks ?? [])
-        .filter((t) => t?.url?.trim() && (!selfKey || normalizeComparableUrl(t.url) !== selfKey))
-        .slice(0, 60)
-        .map((t) => {
-          const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
-          return `- ${t.url.trim()}${label}`;
-        })
-        .join("\n");
+      const pagePool: string[] = [];
+      const blogPool: string[] = [];
+      for (const t of args.validInternalLinks ?? []) {
+        const url = t?.url?.trim();
+        if (!url) continue;
+        if (selfKey && normalizeComparableUrl(url) === selfKey) continue;
+        if (isExcludedBlogPlayLinkUrl(url)) continue;
+        const label = t.title?.trim() ? ` — ${t.title.trim()}` : "";
+        const line = `- ${url}${label}`;
+        if (/\/blog\//i.test(url)) blogPool.push(line);
+        else pagePool.push(line);
+      }
+      const validTargetPool = [...pagePool, ...blogPool].slice(0, 100).join("\n");
       const { content } = await postOpenRouterAppChat({
         apiKey: args.apiKey.trim(),
         model: args.model?.trim() || getMetaModel(args.siteId ?? undefined),
@@ -754,18 +783,19 @@ export async function runHarnessHtmlQualityControl(
           "(1) Incomplete/stub/truncated sentences and mid-sentence collisions (e.g. 'and cause, so', 'and before recommending', 'here,.', 'complex,.', 'dealing with, corroded', '<p>Brand recommends.</p>', comma-ended paragraphs). Complete them with concrete hardware, repair/install method, why full replacement is or isn't needed, and practical outcome grounded strictly in the article;",
           "(2) AISEO/GEO quality & voice consistency: FAQ answers that do not match the exact room/orientation/subject asked in their question, geo/city drift inside examples or blockquotes (keep aligned to the page's target city), repetitive exact-match keyword stuffing, consecutive-section repetition that adds no new information, third-person voice switches inside recommendation subheadings/paragraphs (use consistent first-person 'Our Recommendation: ...' and 'We recommend ...' when the article speaks as 'we'), misplaced whole-article 'Best for ...' summary bullet lists sitting at the bottom of an unrelated process/measuring/installing section (remove or relocate cleanly), and synthetic prompt-question blockquotes;",
           "(3) Pricing discipline (CRITICAL): NEVER invent dollar ranges or inject pricing boilerplate into sections. If repetitive pricing boilerplate (e.g. 'Pricing for ... typically ranges from $...') appears across multiple sections, REMOVE the redundant copies so pricing appears at most once in a single dedicated cost/pricing section (or remove unsourced pricing boilerplate entirely);",
-          "(4) Internal link topical relevance & unlinked anchor-phrase audit (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated/mismatched page or the article's own URL, EITHER repoint its href to a genuinely relevant unused URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) OR unwrap the mismatched <a> back to plain text. Also scan prose for awkward unlinked link-phrase leftovers where a stripped or missing link left a raw post-title clause in plain text (e.g. 'during what happens at a consultation', 'working through finding a Hunter Douglas dealer', 'or read how to install light filtering shades') and rewrite those phrases into natural grammatical English (or link them to an unused matching URL from VERIFIED SITE URLS). Also fix split brand/product anchors, generic single-word anchors, broken/duplicated NAP links, or stray characters after </a>;",
-          "(5) HTML & structural defects: orphan closing </div> with no matching open (especially around FAQ), missing <div class=\"flo-faq\"> around <h2 id=\"faq\"> + <details>, empty or punctuation-only <td> cells, ragged tables, redundant summary tables above matching <h3> subsections, empty label bullets, invalid JSON-LD, exposed AI editorial guardrails, or raw markdown/template leaks;",
-          "(6) Research & Fact-Checking E-E-A-T: ensure external source bullets display clean human-readable document/source titles rather than raw truncated URL strings (never 'example.gov/path/to/file...'), and strengthen thin attribution lines with concrete local credentials already supported by the article without inventing fake certifications, prices, or URLs;",
-          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, <div class=\"flo-faq\">...</div>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing/unwrapping off-topic internal links and removing redundant boilerplate. Never invent URLs or dollar ranges. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
+          `(4) Internal link topical relevance & natural anchors (CRITICAL): Inspect EVERY internal link in INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE. Compare each anchor text and its surrounding sentence against the destination URL slug/path. Whenever an internal link points to an unrelated/mismatched page or the article's own URL, ALWAYS repoint its href to a genuinely relevant unused URL from VERIFIED SITE URLS AVAILABLE FOR REPOINTING (never invent URLs) — unwrap to plain text ONLY for true self-links (href matches the current page) or broken/placeholder hrefs when no verified unused URL exists. Every eligible body H2 (not Overview, not FAQ, not Answer) must retain at least ${MIN_INTERNAL_LINKS_PER_BODY_H2} relevant internal links when verified URLs exist (target ${TARGET_INTERNAL_LINKS_PER_BODY_H2}); never strip a body H2 down to 0 links. Never strip valid on-topic internal links. Smooth meta-link scaffolding ('explained on our site', 'detailed on our page', 'featured on our website', 'in our guide') and stiff exact-match keyword wrappers into concise natural 2-4 word noun-phrase anchors woven mid-sentence. Also scan prose for awkward unlinked link-phrase leftovers where a stripped or missing link left a raw post-title clause in plain text (e.g. 'during what happens at a consultation') and rewrite those phrases into natural grammatical English (or link them to an unused matching URL from VERIFIED SITE URLS). Also fix split brand/product anchors, generic single-word anchors, broken/duplicated NAP links, or stray characters after </a>;`,
+          "(5) HTML & structural defects: orphan closing </div> with no matching open (especially around FAQ), missing <div class=\"flo-faq\"> around <h2 id=\"faq\"> + <details>, nested <h3> inside <summary> (unwrap to clean <summary>Question</summary>), empty or punctuation-only <td> cells, ragged tables, redundant summary tables above matching <h3> subsections, empty label bullets, invalid JSON-LD, exposed AI editorial guardrails, or raw markdown/template leaks;",
+          "(6) Editorial note E-E-A-T + date-token cleanup: ensure aside.pulse-editorial-note (or legacy Research & Fact-Checking) source bullets display clean human-readable document/source titles rather than raw truncated URL strings (never 'example.gov/path/to/file...'), polish thin attribution lines with concrete local credentials already supported by the article without inventing fake certifications, prices, or URLs, and strip date-token evergreen openers ('In December 2026, many shoppers…', 'As of [Month Year], homeowners…') into timeless prose;",
+          "(7) Factual Consistency, Multi-Brand Parity, Recommendation Alignment & Spec Grounding (CRITICAL): Overview, [ILLUSTRATIVE]/Answer, body H2s, tables, and FAQ must agree on the product/method recommendation for the same room/job. When Answer, FAQ, or site context names two or more carried partner brands (for example Hunter Douglas and ALTA), ensure eligible body H2s give balanced coverage across those verified brands using only product lines already present in the article or inventory — never invent SKUs or drop a secondary carried brand from the body after naming it in Answer/FAQ. Fix Overview or body copy that names a different product or brand SKU than the Real-World Example / Our Recommendation pick for that scenario. Prose and tables must agree on physical specs (mounting depth, clearance, casing size, ratings): never leave a sentence that warns against an assumption then asserts that exact unverified measurement in the next sentence or table cell. Prefer removing or softening invented exact measurements over inventing new numbers. Keep grounded figures that already match across the article;",
+          "Rules: brokenHtml must be an exact contiguous substring of the article HTML (include surrounding <p>...</p>, <li>...</li>, <table>...</table>, <div class=\"flo-faq\">...</div>, or <tr>...</tr> context so it matches uniquely). fixedHtml must be complete, natural, human-sounding grammatical English in valid HTML, keeping genuinely relevant <a> hrefs, headings, and structure intact while repointing mismatched internal links (prefer repoint over unwrap) and removing redundant boilerplate. Never invent URLs or dollar ranges. Return {\"edits\":[]} ONLY when zero AISEO, internal-link-relevance, or HTML defects exist.",
         ].join(" "),
         user: [
           `PRE-FLAGGED DEFECTS:\n${defectList}`,
           `INTERNAL LINKS TO AUDIT FOR TOPICAL RELEVANCE (anchor -> destination):\n${internalLinkList}`,
           validTargetPool
-            ? `VERIFIED SITE URLS AVAILABLE FOR REPOINTING (use ONLY these if repointing a mismatched internal link; otherwise unwrap the off-topic <a> to plain text):\n${validTargetPool}`
+            ? `VERIFIED SITE URLS AVAILABLE FOR REPOINTING (use ONLY these when fixing a mismatched internal link; prefer repointing over unwrapping; never leave a body H2 with 0 internal links when this list is non-empty):\n${validTargetPool}`
             : "",
-          `ARTICLE HTML:\n${out.slice(0, 24000)}`,
+          `ARTICLE HTML:\n${out.slice(0, 48000)}`,
         ]
           .filter(Boolean)
           .join("\n\n"),

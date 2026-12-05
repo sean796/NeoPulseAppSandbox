@@ -222,7 +222,7 @@ trait Neo_Pulse_Wp_Backend_Assist_Pipeline_Content_Prep_Trait_Faq {
 			if ( $question === '' && $answer === '' ) {
 				continue;
 			}
-			$html .= '<details open><summary><h3>' . $question . '</h3></summary><p>' . $answer . '</p></details>';
+			$html .= '<details open><summary>' . $question . '</summary><p>' . $answer . '</p></details>';
 		}
 		$html .= '</div>';
 		return $html;

@@ -40,6 +40,11 @@ import {
   clearAutoSeoBatchCheckpoint,
   writeAutoSeoBatchCheckpoint,
 } from "@/lib/overview/auto-seo-batch-checkpoint";
+import {
+  patchWorkspaceTask,
+  registerWorkspaceTask,
+} from "@/lib/task-manager/runtime-store";
+import { taskIdForAgentRun } from "@/lib/task-manager/adapt-agent-run";
 
 type Args = Pick<
   OverviewTabBase,
@@ -307,7 +312,7 @@ export function useOverviewTabAutoSeoOptimizeAll({
             });
           }
 
-          await runAutoSeoBlogBatch({
+          const batchResult = await runAutoSeoBlogBatch({
             jobs: frozenJobs,
             site: siteForRun,
             sitemapSource,
@@ -385,6 +390,39 @@ export function useOverviewTabAutoSeoOptimizeAll({
           });
           if (taskId && isOptimizeAllRunCurrent(runId) && !signal?.aborted) {
             clearAutoSeoBatchCheckpoint(taskId);
+          }
+          if (
+            batchResult.auditRunId &&
+            isOptimizeAllRunCurrent(runId) &&
+            !signal?.aborted
+          ) {
+            const auditTaskId = taskIdForAgentRun(batchResult.auditRunId);
+            registerWorkspaceTask({
+              id: auditTaskId,
+              title: `AISEO Blog Audit (${batchResult.auditedPosts.length})`,
+              kind: "aiseo_blog_audit",
+              siteId: siteForRun.id,
+              href: buildAutoSeoTaskHref(sitemapSource, wordpressSiteMenuDisplayName(siteForRun)),
+              agentRunId: batchResult.auditRunId,
+            });
+            patchWorkspaceTask(auditTaskId, { status: "running", step: "Auditing" });
+          } else if (
+            batchResult.auditError &&
+            batchResult.auditedPosts.length > 0 &&
+            isOptimizeAllRunCurrent(runId) &&
+            !signal?.aborted
+          ) {
+            const failed = registerWorkspaceTask({
+              title: `AISEO Blog Audit (${batchResult.auditedPosts.length})`,
+              kind: "aiseo_blog_audit",
+              siteId: siteForRun.id,
+              href: buildAutoSeoTaskHref(sitemapSource, wordpressSiteMenuDisplayName(siteForRun)),
+            });
+            patchWorkspaceTask(failed.id, {
+              status: "error",
+              step: "Failed",
+              errorMessage: batchResult.auditError,
+            });
           }
           return;
         }

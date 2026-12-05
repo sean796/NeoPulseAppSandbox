@@ -33,6 +33,7 @@ import {
   WL_CHART_BLUE,
   WL_CHART_H,
   WL_CHART_SKY,
+  WL_CHART_TOOLTIP_PROPS,
   WL_GREEN,
   WL_KPI_CARD,
   WL_KPI_CARD_STYLE,
@@ -569,7 +570,7 @@ export function WhiteLabelLeadsAndGscSection({
                           }
                         />
                         <Tooltip
-                          cursor={false}
+                          {...WL_CHART_TOOLTIP_PROPS}
                           formatter={(v: number, name: string) => {
                             const meta = GSC_METRIC_META[name as GscMetricKey];
                             if (!meta) return [String(v), name];

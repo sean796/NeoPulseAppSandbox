@@ -198,6 +198,143 @@ console.log("Wipe finished ok");
 `;
   fs.writeFileSync(path.join(syncDir, "wipe.mjs"), wipeMjs, "utf8");
   writeSemrushSyncRunner(repoDir);
+  writeSiteArchiveSyncRunner(repoDir);
+}
+
+/**
+ * Nightly Wayback site archive workflow (02:15 UTC + workflow_dispatch).
+ * @returns {string}
+ */
+export function nightlySiteArchiveWorkflowYaml() {
+  return `name: Nightly Site Archive
+
+on:
+  schedule:
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Optional site slug filter"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pull site archives via hub
+        env:
+          NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_READ_API_KEY }}
+          NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY: \${{ secrets.NEO_PULSE_APP_WHITE_LABEL_SYNC_KEY }}
+          PULSE_HOST_API_TOKEN: \${{ secrets.PULSE_HOST_API_TOKEN }}
+          SEO_DATA_OUT: \${{ github.workspace }}
+        run: |
+          SITE="\${{ github.event.inputs.site }}"
+          if [ -n "$SITE" ]; then
+            node .sync/site-archive/archive.mjs --site="$SITE"
+          else
+            node .sync/site-archive/archive.mjs
+          fi
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "neo-pulse-seo-data-bot"
+          git config user.email "pulse@neodigital.ca"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No site archive changes"
+            exit 0
+          fi
+          git commit -m "chore: nightly site archive $(date -u +%Y-%m-%d)"
+          git push
+`;
+}
+
+/**
+ * Bundle site-archive modules into .sync/site-archive/ for Actions.
+ * @param {string} repoDir
+ */
+export function writeSiteArchiveSyncRunner(repoDir) {
+  const syncDir = path.join(repoDir, ".sync", "site-archive");
+  fs.mkdirSync(syncDir, { recursive: true });
+  const archiveSrc = path.join(MODULE_DIR, "..", "site-archive");
+  for (const name of ["diff-engine.mjs", "store.mjs", "run-archive.mjs"]) {
+    const src = path.join(archiveSrc, name);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(syncDir, name));
+    }
+  }
+  const hubSrc = path.join(MODULE_DIR, "hub-client.mjs");
+  const transformSrc = path.join(MODULE_DIR, "transform.mjs");
+  if (fs.existsSync(hubSrc)) {
+    fs.copyFileSync(hubSrc, path.join(repoDir, ".sync", "hub-client.mjs"));
+  }
+  if (fs.existsSync(transformSrc)) {
+    fs.copyFileSync(transformSrc, path.join(repoDir, ".sync", "transform.mjs"));
+  }
+
+  // Patch imports for Actions layout (.sync/site-archive → sibling hub/transform).
+  for (const name of ["store.mjs", "run-archive.mjs"]) {
+    const p = path.join(syncDir, name);
+    if (!fs.existsSync(p)) continue;
+    let src = fs.readFileSync(p, "utf8");
+    src = src.replaceAll(
+      'from "../seo-data-export/transform.mjs"',
+      'from "../transform.mjs"',
+    );
+    src = src.replaceAll(
+      'from "../seo-data-export/hub-client.mjs"',
+      'from "../hub-client.mjs"',
+    );
+    fs.writeFileSync(p, src, "utf8");
+  }
+
+  const archiveMjs = `#!/usr/bin/env node
+/**
+ * In-repo nightly site archive runner.
+ * Writes into SEO_DATA_OUT (repo root). Commit/push is handled by the workflow.
+ */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHubClient, requireHubCredentials } from "../hub-client.mjs";
+import { runSiteArchive } from "./run-archive.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const outDir = (process.env.SEO_DATA_OUT || path.join(__dirname, "..", "..")).replace(/\\/$/, "");
+
+function parseArgs(argv) {
+  const opts = { site: null };
+  for (const arg of argv) {
+    if (arg.startsWith("--site=")) opts.site = arg.slice(7).trim() || null;
+  }
+  return opts;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+const creds = requireHubCredentials(process.env);
+const hub = createHubClient(creds);
+const result = await runSiteArchive({
+  hub,
+  root: outDir,
+  siteFilter: opts.site,
+  includeRevisions: true,
+  dryRun: false,
+  log: (m) => console.log(m),
+});
+console.log(JSON.stringify({ okCount: result.okCount, failCount: result.failCount }, null, 2));
+`;
+  fs.writeFileSync(path.join(syncDir, "archive.mjs"), archiveMjs, "utf8");
 }
 
 /**
@@ -374,11 +511,17 @@ export function publishFileMap(repoDir, files, opts = {}) {
     monthlySemrushWorkflowYaml(),
     "utf8",
   );
+  fs.writeFileSync(
+    path.join(repoDir, ".github", "workflows", "nightly-site-archive.yml"),
+    nightlySiteArchiveWorkflowYaml(),
+    "utf8",
+  );
 
   // Re-check after sync runner + workflow written
   const all = new Map(files);
   all.set(".github/workflows/nightly-seo-sync.yml", nightlyWorkflowYaml());
   all.set(".github/workflows/monthly-semrush-archive.yml", monthlySemrushWorkflowYaml());
+  all.set(".github/workflows/nightly-site-archive.yml", nightlySiteArchiveWorkflowYaml());
   assertNoSecretsInFiles(collectTextFiles(repoDir));
 
   git(repoDir, ["add", "-A"]);

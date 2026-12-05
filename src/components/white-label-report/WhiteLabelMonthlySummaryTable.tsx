@@ -57,11 +57,7 @@ export function WhiteLabelMonthlySummaryTable<T extends WhiteLabelMonthCoverage>
                       col.key === "month" && "font-medium",
                     )}
                   >
-                    {col.key === "month" ? (
-                      <MonthCell row={row} />
-                    ) : (
-                      col.format(row, false)
-                    )}
+                    {col.key === "month" ? row.label : col.format(row, false)}
                   </td>
                 ))}
               </tr>
@@ -84,18 +80,5 @@ export function WhiteLabelMonthlySummaryTable<T extends WhiteLabelMonthCoverage>
         </table>
       </div>
     </div>
-  );
-}
-
-function MonthCell({ row }: { row: WhiteLabelMonthCoverage }) {
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <span>{row.label}</span>
-      {row.isPartial ? (
-        <span className="text-base font-normal tabular-nums text-[var(--wl-muted)]">
-          {row.coveredDays}/{row.totalDays} days ({row.completionPct}%)
-        </span>
-      ) : null}
-    </span>
   );
 }

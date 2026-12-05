@@ -39,6 +39,7 @@ export function clientSemrushPaths(root, slug) {
     organic: path.join(base, "organic-keywords.jsonl"),
     positionTracking: path.join(base, "position-tracking.jsonl"),
     competitors: path.join(base, "competitors.json"),
+    ranked: path.join(base, "ranked.json"),
   };
 }
 

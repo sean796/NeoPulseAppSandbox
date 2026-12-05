@@ -27,6 +27,9 @@ export function clientReportCoversTab(
 ): boolean {
   if (!report) return false;
   if (tab === "ai") return Boolean(report.promptwatch);
+  if (tab === "ranked") return report.ranked !== undefined;
+  if (tab === "local-grid") return report.localGrid !== undefined;
+  if (tab === "ppc") return report.ppc !== undefined;
   if (tab === "spend") return report.spend !== undefined;
   return Boolean(report.ndusLeads && report.ga4 && report.gsc);
 }

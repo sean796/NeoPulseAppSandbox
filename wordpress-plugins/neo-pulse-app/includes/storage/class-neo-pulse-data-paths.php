@@ -217,6 +217,18 @@ class Neo_Pulse_App_Data_Paths {
 		return $dir . '/run-' . max( 0, $run_id ) . '.json';
 	}
 
+	public static function aiseo_audit_schedule_path(): string {
+		return self::root() . '/aiseo-audit.json';
+	}
+
+	public static function aiseo_audit_work_path( int $run_id ): string {
+		$dir = self::root() . '/aiseo-audit';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		return $dir . '/run-' . max( 0, $run_id ) . '.json';
+	}
+
 	public static function cannibalization_audit_schedule_path(): string {
 		return self::root() . '/cannibalization-audit.json';
 	}
@@ -271,10 +283,6 @@ class Neo_Pulse_App_Data_Paths {
 
 	public static function google_ads_api_path(): string {
 		return self::root() . '/google-ads-api.json';
-	}
-
-	public static function gmb_schedule_queue_path(): string {
-		return self::root() . '/gmb-schedule-queue.json';
 	}
 
 	public static function vertical_benchmarks_dir(): string {

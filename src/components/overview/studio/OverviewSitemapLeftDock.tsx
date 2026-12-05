@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, RefreshCw, Search, Sparkles } from "lucide-react";
+import { RefreshCw, Search, Sparkles } from "lucide-react";
 
 import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
 import {
@@ -494,7 +494,7 @@ export function OverviewSitemapLeftDock({
       }}
       row1={
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <div className="relative flex min-w-0 flex-1 items-center">
+          <div className="min-w-0 flex-1">
             <SelectField
               placeholder="Sitemap source"
               tone="data"
@@ -503,7 +503,6 @@ export function OverviewSitemapLeftDock({
               options={sourceOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
               width="full"
             />
-            <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-zinc-400" aria-hidden />
           </div>
           {!isBulkGeneratorDock ? (
             <Button

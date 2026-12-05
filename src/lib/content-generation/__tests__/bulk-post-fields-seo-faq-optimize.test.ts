@@ -66,7 +66,7 @@ describe("buildPostMarkdownAcfSeoFaqBundle forceRegenerateFaq", () => {
     });
     expect(appended?.html.toLowerCase()).toContain(`class="${FLO_FAQ_CLASS}"`);
     expect(appended?.html).toContain("<details open>");
-    expect(appended?.html).toContain("<summary><h3>Fresh Q1?</h3></summary>");
+    expect(appended?.html).toContain("<summary>Fresh Q1?</summary>");
     expect(appended?.html).not.toContain("<table");
   });
 });

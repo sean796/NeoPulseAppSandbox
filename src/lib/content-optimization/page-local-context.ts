@@ -81,6 +81,12 @@ export function formatPageLocalContextPromptBlock(ctx: PageLocalContext): string
       "Cost bands, scenarios, and typical project examples must use the primary service city only.",
     );
     lines.push(
+      "Connected-site articles: weave the primary service city (or its metro) into body prose and consultation framing at least once, not only inside cost bands or persona scenarios.",
+    );
+    lines.push(
+      "Name real local market context that fits this city: climate, sunlight/heat load, humidity or seasonal weather, housing stock, or common architectural styles. Keep it factual and brief; do not invent unrelated cities.",
+    );
+    lines.push(
       "Discard research snippets that cite other cities unless this page explicitly targets that market.",
     );
   } else {

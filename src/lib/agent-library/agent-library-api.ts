@@ -55,6 +55,10 @@ export const ASSIGNABLE_SITE_AGENTS = [
     label: "Originality and Authority",
   },
   {
+    id: "content.aiseo.audit",
+    label: "AISEO Blog Audit",
+  },
+  {
     id: "content.blog.cannibalization-audit",
     label: "Cannibalization Audit",
   },

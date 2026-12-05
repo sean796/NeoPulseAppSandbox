@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } fr
 import { loadApiKey } from "@/lib/api";
 import { notify } from "@/lib/app-notifications";
 import { resolveEditorialContentPackageForSite } from "@/lib/editorial-content-package";
-import { normalizeGbpLocationIdInput } from "@/lib/gbp-post/normalize-gbp-location-id";
+import { normalizeGbpLocationIdInput } from "@/lib/gbp/normalize-gbp-location-id";
 import { applyGbpPropertyWand } from "@/lib/wordpress-site-display-name-from-dfs-gmb";
 import type { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import type { WordPressSiteAdminSectionId } from "./wordpress/WordPressSiteAdminLayout";

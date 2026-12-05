@@ -3,35 +3,43 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 describe("WhiteLabelEmbeddedHub wiring", () => {
-  it("is mounted from ManagerWorkspace organic-reporting tab", () => {
+  it("is mounted from ManagerWorkspace organic-reporting tab without a separate local-dominator panel", () => {
     const workspace = readFileSync(
       join(process.cwd(), "src/components/manager/ManagerWorkspace.tsx"),
       "utf8",
     );
     expect(workspace).toContain("WhiteLabelEmbeddedHub");
     expect(workspace).not.toContain("OrganicReportingEmbeddedPanel");
+    expect(workspace).not.toContain('value="local-dominator"');
+    expect(workspace).not.toContain("OrganicReportingLocalGridSection");
   });
 
-  it("uses StudioLeftDock site chrome and dark embedded theme", () => {
+  it("uses StudioLeftDock site chrome, dark embedded theme, and Local Grid tab next to SEO", () => {
     const hub = readFileSync(
       join(process.cwd(), "src/components/white-label-report/WhiteLabelEmbeddedHub.tsx"),
       "utf8",
     );
     expect(hub).toContain("StudioLeftDock");
     expect(hub).toContain("StudioSplitShell");
+    expect(hub).toContain("OrganicReportingLocalGridSection");
+    expect(hub).toContain("localGridContent=");
     expect(hub).toContain("Search ${sites.length} items…");
     expect(hub).toContain("setActiveWordPressSiteId");
-    expect(hub).toContain("issueWhiteLabelBulkShareSheet");
-    expect(hub).toContain("Bulk share sheet");
+    expect(hub).not.toContain("issueWhiteLabelBulkShareSheet");
+    expect(hub).not.toContain("Bulk share sheet");
     expect(hub).toContain("Share link");
+    expect(hub).toContain("result.accountsUrl");
     expect(hub).not.toContain("PROPERTIES_DOCK_CLASS");
     expect(hub).not.toContain("bg-white");
     expect(hub).not.toContain("forceAccounts");
     expect(hub).not.toContain("onEmbeddedShowAccounts");
 
     const page = readFileSync(join(process.cwd(), "src/pages/WhiteLabelReportPage.tsx"), "utf8");
+    const pageLf = page.replace(/\r\n/g, "\n");
     expect(page).toContain("embedded?: boolean");
     expect(page).toContain("embeddedSiteId");
+    expect(page).toContain("localGridContent?: ReactNode");
+    expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ranked", label: "Ranked" },\n  { id: "ppc", label: "PPC" },');
     expect(page).toContain("EMBEDDED_PULSE_THEME");
     expect(page).toContain("UniversalStudioHeader");
     expect(page).toContain("reportingSplashVisible");

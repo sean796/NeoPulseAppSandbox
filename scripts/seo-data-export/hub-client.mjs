@@ -191,6 +191,27 @@ export function createHubClient(creds) {
       const q = new URLSearchParams({ siteId, scanId });
       return request(`organic-dashboard/local-grid/scan?${q}`, { auth: "host" });
     },
+
+    /**
+     * Pull Pulse-only site archive snapshot via Neo MCP on the hub.
+     * @param {{ siteId: string, postTypes?: string[], includeRevisions?: boolean, postId?: number }} params
+     * @returns {Promise<{ ok?: boolean, site?: object, items?: Array<object>, revisions?: Array<object>, error?: string }>}
+     */
+    pullSiteArchive(params) {
+      const body = {
+        siteId: params.siteId,
+        includeRevisions: params.includeRevisions !== false,
+      };
+      if (Array.isArray(params.postTypes) && params.postTypes.length) {
+        body.postTypes = params.postTypes;
+      }
+      if (params.postId) body.postId = params.postId;
+      return request("site-archive/pull", {
+        method: "POST",
+        auth: "sync",
+        body,
+      });
+    },
   };
 }
 

@@ -8,6 +8,9 @@ import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStu
 import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/WhiteLabelAiVisibilitySection";
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
+import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabelPpcSection";
+import { WhiteLabelRankedSection } from "@/components/white-label-report/WhiteLabelRankedSection";
+import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
 import { ReportingStudioSplashOverlay } from "@/components/white-label-report/ReportingStudioSplashOverlay";
@@ -85,6 +88,9 @@ function clampEndDate(end: string): string {
 const STUDIO_REPORT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
   { id: "ai", label: "AI" },
   { id: "seo", label: "SEO" },
+  { id: "local-grid", label: "Local Grid" },
+  { id: "ranked", label: "Ranked" },
+  { id: "ppc", label: "PPC" },
   { id: "spend", label: "Spend" },
 ];
 
@@ -95,6 +101,7 @@ export type WhiteLabelReportPageProps = {
   embeddedSiteId?: string | null;
   embeddedClientSlug?: string | null;
   headerEnd?: ReactNode;
+  localGridContent?: ReactNode;
 };
 
 export default function WhiteLabelReportPage({
@@ -103,6 +110,7 @@ export default function WhiteLabelReportPage({
   embeddedSiteId = null,
   embeddedClientSlug = null,
   headerEnd,
+  localGridContent,
 }: WhiteLabelReportPageProps) {
   const { clientSlug: routeSlug } = useParams<{ clientSlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -119,24 +127,29 @@ export default function WhiteLabelReportPage({
   const needsSite = embedded && !clientSlug && !siteId;
 
   const urlTab = (searchParams.get("tab") || "").trim().toLowerCase();
-  // Share links only expose AI + SEO. Spend stays Pulse-studio only.
+  // Share links expose AI, SEO, Local Grid, and PPC. Ranked and Spend stay Pulse-studio only.
   const activeTab: WhiteLabelReportTab = embedded
     ? urlTab === "seo"
       ? "seo"
-      : urlTab === "spend"
-        ? "spend"
-        : "ai"
+      : urlTab === "local-grid"
+        ? "local-grid"
+        : urlTab === "ranked"
+          ? "ranked"
+          : urlTab === "ppc"
+            ? "ppc"
+            : urlTab === "spend"
+              ? "spend"
+              : "ai"
     : urlTab === "seo"
       ? "seo"
-      : "ai";
-  /** Studio pulls the warehouse once (`all`); share links stay tab-scoped. */
-  const apiTab = embedded
-    ? "all"
-    : activeTab === "spend"
-      ? "spend"
-      : activeTab === "seo"
-        ? "seo"
-        : "ai";
+      : urlTab === "local-grid"
+        ? "local-grid"
+        : urlTab === "ppc"
+          ? "ppc"
+          : "ai";
+  const isLocalGridTab = embedded && activeTab === "local-grid";
+  /** Each tab fetches only its own sections, so live PPC / Spend calls never block AI or SEO. */
+  const apiTab = activeTab;
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -177,7 +190,7 @@ export default function WhiteLabelReportPage({
       : null,
   );
   const [loading, setLoading] = useState(() => {
-    if (needsSite) return false;
+    if (needsSite || isLocalGridTab) return false;
     return isAccounts ? accountsOverview == null : clientReport == null;
   });
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +216,9 @@ export default function WhiteLabelReportPage({
     const id = (clientReport?.site?.id || siteId || "").trim();
     if (!id) return "/organic-reporting";
     const params = new URLSearchParams();
-    if (activeTab === "seo" || activeTab === "spend") params.set("tab", activeTab);
+    if (activeTab !== "ai") {
+      params.set("tab", activeTab);
+    }
     if (appliedStart) params.set("startDate", appliedStart);
     if (appliedEnd) params.set("endDate", appliedEnd);
     const q = params.toString();
@@ -242,13 +257,19 @@ export default function WhiteLabelReportPage({
 
   useEffect(() => {
     if (embedded) return;
-    if ((searchParams.get("tab") || "").trim().toLowerCase() !== "spend") return;
+    const raw = (searchParams.get("tab") || "").trim().toLowerCase();
+    if (raw !== "spend" && raw !== "ranked") return;
     const next = new URLSearchParams(searchParams);
     next.set("tab", "seo");
     setSearchParams(next, { replace: true });
   }, [embedded, searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (isLocalGridTab) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     async function load() {
       if (!token && !sessionAuth) {
@@ -276,10 +297,10 @@ export default function WhiteLabelReportPage({
           setAccountsOverview(cached);
           setClientReport(null);
           setLoading(false);
-        } else {
-          setLoading(true);
-          setAccountsOverview(null);
+          return;
         }
+        setLoading(true);
+        setAccountsOverview(null);
       } else {
         const cached = getCachedWhiteLabelClientReport({
           token: token || undefined,
@@ -293,13 +314,13 @@ export default function WhiteLabelReportPage({
           setClientReport(cached);
           setAccountsOverview(null);
           setLoading(false);
-        } else {
-          setLoading(true);
-          // Drop other-site stale state so splash can mount; keep same-site for soft date reload.
-          setClientReport((prev) =>
-            clientReportMatchesRequest(prev, { siteId, clientSlug }) ? prev : null,
-          );
+          return;
         }
+        setLoading(true);
+        // Drop other-site stale state so splash can mount; keep same-site for soft date reload.
+        setClientReport((prev) =>
+          clientReportMatchesRequest(prev, { siteId, clientSlug }) ? prev : null,
+        );
       }
 
       try {
@@ -385,6 +406,7 @@ export default function WhiteLabelReportPage({
     clientSlug,
     embedded,
     isAccounts,
+    isLocalGridTab,
     needsSite,
     sessionAuth,
     siteId,
@@ -396,7 +418,7 @@ export default function WhiteLabelReportPage({
     ? "Your accounts"
     : clientReport?.site.name || clientSlug || "Report";
   const reportIdentity = { siteId, clientSlug };
-  const splashVisible = reportingSplashVisible({
+  const splashVisible = !isLocalGridTab && reportingSplashVisible({
     loading,
     isAccounts,
     accountsOverview,
@@ -414,7 +436,7 @@ export default function WhiteLabelReportPage({
     <div
       className={cn(
         "text-base",
-        embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-dvh overflow-auto",
+        embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex min-h-dvh flex-col overflow-auto",
       )}
       {...(embedded
         ? { [WL_REPORT_PULSE_SKIN_ATTR]: WL_REPORT_PULSE_SKIN_VALUE }
@@ -424,7 +446,7 @@ export default function WhiteLabelReportPage({
       {embedded ? (
         <UniversalStudioHeader
           hideDetailsPortal
-          busy={loading}
+          busy={isLocalGridTab ? false : loading}
           band1Left={
             <div
               className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground"
@@ -481,12 +503,17 @@ export default function WhiteLabelReportPage({
         />
       )}
 
+      {isLocalGridTab ? (
+        <main className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+          {localGridContent}
+        </main>
+      ) : (
       <main
         className={cn(
           "relative w-full",
           embedded
             ? "neo-pulse-hide-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
-            : "min-h-[28rem]",
+            : "flex-1",
         )}
       >
         <div
@@ -569,6 +596,16 @@ export default function WhiteLabelReportPage({
                   promptwatchError={clientReport.promptwatch.error}
                 />
               </>
+            ) : activeTab === "local-grid" ? (
+              <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />
+            ) : activeTab === "ranked" ? (
+              <WhiteLabelRankedSection ranked={clientReport.ranked} />
+            ) : activeTab === "ppc" ? (
+              <WhiteLabelPpcSection
+                ppc={clientReport.ppc}
+                period={clientReport.period}
+                comparePeriod={clientReport.calendar?.comparePeriod}
+              />
             ) : activeTab === "spend" ? (
               <WhiteLabelSpendSection spend={clientReport.spend} />
             ) : activeTab === "seo" ? (
@@ -601,6 +638,7 @@ export default function WhiteLabelReportPage({
           ariaLabel={isAccounts ? "Loading accounts" : "Loading report"}
         />
       </main>
+      )}
     </div>
   );
 }

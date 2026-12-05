@@ -100,6 +100,25 @@ export function findServiceAreaPageForPlace<
   return { title: exact.title.trim(), link: exact.link.trim(), anchor: short };
 }
 
+/** Video galleries and utility pages crowd out commercial money pages in the link pool. */
+export function isExcludedBlogPlayLinkUrl(link: string): boolean {
+  const path = (() => {
+    try {
+      return new URL(link).pathname.toLowerCase();
+    } catch {
+      return link.toLowerCase();
+    }
+  })();
+  const segments = path.split("/").filter(Boolean);
+  if (segments.some((s) => s === "videos" || s === "video")) return true;
+  if (segments.some((s) => s === "thank-you" || s.startsWith("thank-you"))) return true;
+  if (segments.some((s) => s === "cart" || s === "checkout")) return true;
+  if (segments.some((s) => s === "privacy-policy" || s === "privacy" || s === "terms" || s.startsWith("terms-"))) {
+    return true;
+  }
+  return false;
+}
+
 export function isBlogPlayLinkTarget(input: {
   link?: string;
   collection?: string;
@@ -107,6 +126,7 @@ export function isBlogPlayLinkTarget(input: {
 }): boolean {
   const link = input.link?.trim() ?? "";
   if (!link || isServiceAreaUrl(link)) return false;
+  if (isExcludedBlogPlayLinkUrl(link)) return false;
   const bucket = (input.collection || input.postType || "").toLowerCase().trim();
   if (!bucket) return true;
   if (
@@ -275,8 +295,14 @@ export type LinkTargetsPlan = {
   blogTargets: LinkTargetPlanEntry[];
 };
 
-function normLinkPlanSectionTitleKey(title: string): string {
-  return title.trim().toLowerCase().replace(/\s+/g, " ");
+/** Punctuation-insensitive heading key so checklist vs blueprint title drift still matches. */
+export function normLinkPlanSectionTitleKey(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function allLinkTargetPlanEntries(plan: LinkTargetsPlan): LinkTargetPlanEntry[] {
@@ -314,7 +340,7 @@ export function formatLinkTargetsPlanForSection(
 === THIS SECTION LINK ASSIGNMENTS (H2: ${sectionTitle.trim()}) ===
 Emit one [[LINK:query|anchor]] placeholder for each genuinely relevant numbered assignment below (copy each query string exactly).
 Do NOT copy or reuse link queries assigned to other H2 sections (each destination URL may appear only once in the whole article).
-Write every anchor as a natural grammatical noun phrase in sentence case (NEVER paste raw question/how-to post titles like "what happens at a consultation" or "how to install..." as anchor text).
+Write every anchor as a natural grammatical noun phrase in sentence case (NEVER paste raw question/how-to post titles like "what happens at a consultation" or "how to install..." as anchor text). Prefer concise natural 2-4 word anchors. Forbidden: meta-link scaffolding ("explained on our site", "detailed on our page", "in our guide") and stiff exact-match keyword wrappers.
 ${lines.join("\n")}
 Weave every [[LINK]] mid-sentence in prose and/or table cells. Spread across the section; never dump links after the final period.
 === END THIS SECTION LINK ASSIGNMENTS ===`;
@@ -392,7 +418,13 @@ export async function ensureBulkGenerationWpInventory(
   if (!force) {
     const existing = getBulkGenerationWpInventoryEntry(site.id);
     if (existing && (existing.rows?.length ?? 0) > 0) {
-      return { ...existing, error: undefined };
+      const pageCount = (existing.rows ?? []).filter((row) =>
+        PAGE_COLLECTIONS.has((row.collection ?? "").toLowerCase()),
+      ).length;
+      // Posts-only caches starve commercial page targets; refresh when pages bucket is empty.
+      if (pageCount > 0) {
+        return { ...existing, error: undefined };
+      }
     }
   } else {
     clearBulkGenerationWpInventory(site.id);

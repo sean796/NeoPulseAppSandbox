@@ -165,6 +165,8 @@ export async function buildSeoDataFiles(opts = {}) {
     }
   }
 
+  const clientsWithArchive = catalogClients.filter((c) => c.siteArchive).length;
+
   const catalog = {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
@@ -179,6 +181,11 @@ export async function buildSeoDataFiles(opts = {}) {
           totals: semrushManifest.totals || null,
         }
       : null,
+    siteArchive: {
+      schemaPath: "schemas/site-archive-v1.schema.json",
+      clientsWithArchive,
+      pathPattern: "clients/<slug>/archive/",
+    },
   };
   files.set("catalog.json", stableStringify(catalog));
   files.set("llms.txt", buildLlmsTxt(catalog));
@@ -206,7 +213,7 @@ Private, agent-optimized mirror of client SEO and AI visibility data from \`puls
 
 ## Per client
 
-\`clients/<slug>/\` contains \`SUMMARY.md\`, \`profile.json\`, Read API snapshots, daily JSONL timeseries, monthly rollups, PromptWatch snapshot, Local Grid scans, and optional \`semrush/\` keyword archives.
+\`clients/<slug>/\` contains \`SUMMARY.md\`, \`profile.json\`, Read API snapshots, daily JSONL timeseries, monthly rollups, PromptWatch snapshot, Local Grid scans, optional \`semrush/\` keyword archives, and optional \`archive/\` Wayback site backups.
 
 ## Semrush keyword archive
 
@@ -215,6 +222,17 @@ Private, agent-optimized mirror of client SEO and AI visibility data from \`puls
 - \`semrush/questions/{us,ca}.jsonl\` — FAQ / question keywords
 - Local: \`npm run harvest:semrush-keywords\` from the Neo Pulse repo
 - Monthly: GitHub Actions on day 2 (\`.github/workflows/monthly-semrush-archive.yml\`)
+
+## Site archive (Wayback)
+
+- \`clients/<slug>/archive/manifest.json\` — last pull status + counts
+- \`clients/<slug>/archive/index.jsonl\` — compact item index
+- \`clients/<slug>/archive/items/\` — latest Pulse-only records (zero ACF)
+- \`clients/<slug>/archive/blobs/\` — content-addressed SHA-256 snapshots
+- \`clients/<slug>/archive/revisions/\` — append-only per-item timelines
+- \`clients/<slug>/archive/changes.jsonl\` — site-wide closed-loop changelog
+- Local: \`npm run archive:sites\` from the Neo Pulse repo
+- Nightly: GitHub Actions at 02:15 UTC (\`.github/workflows/nightly-site-archive.yml\`)
 
 ## Sync
 

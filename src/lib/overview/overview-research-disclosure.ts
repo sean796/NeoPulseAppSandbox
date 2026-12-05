@@ -1,6 +1,6 @@
 /**
- * Insert (or replace) the Research & Fact-Checking H2 immediately before the FAQ.
- * Mirrors the aiseo-blog-review skill disclosure block.
+ * Insert (or replace) a compact editorial note + references block immediately before the FAQ.
+ * Replaces the prior robotic "Research & Fact-Checking" H2 boilerplate.
  */
 
 import { findH2OpenPositions } from "@/lib/overview/overview-blog-overview-prepend";
@@ -13,7 +13,13 @@ import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url"
 import { extractFactSourceMarkdownUrls } from "@/lib/content-generation/fact-source-markdown-link";
 import { toStandardTitleCase } from "@/lib/prompt-builders/title-rules";
 
+/** Legacy H2 id kept for strip/idempotency of older posts. */
 export const RESEARCH_DISCLOSURE_ANCHOR_ID = "research-and-fact-checking";
+
+/** Stable id for the compact editorial note aside. */
+export const EDITORIAL_NOTE_ANCHOR_ID = "editorial-note";
+
+export const PULSE_EDITORIAL_NOTE_CLASS = "pulse-editorial-note";
 
 function escapeHtml(text: string): string {
   return text
@@ -40,9 +46,28 @@ function headingOpenHasId(html: string, openAt: number, id: string): boolean {
   return openTag.includes(`id="${id}"`) || openTag.includes(`id='${id}'`);
 }
 
-/** Remove an existing Research & Fact-Checking H2 block (by id or title). */
-export function stripResearchDisclosureSection(html: string): string {
+/** Specialist editorial byline: "{Brand} Product & Installation Specialists". */
+export function formatSpecialistEditorialAttribution(author: string): string {
+  const brand = author.trim() || "the author";
+  if (/\bspecialists?\b/i.test(brand) || /\beditor\b/i.test(brand) || /\bteam\b/i.test(brand)) {
+    return brand;
+  }
+  return `${brand} Product & Installation Specialists`;
+}
+
+function stripPulseEditorialNoteAside(html: string): string {
   const src = html ?? "";
+  if (!src.trim()) return src;
+  const re = new RegExp(
+    `<aside\\b[^>]*class=["'][^"']*${PULSE_EDITORIAL_NOTE_CLASS}[^"']*["'][^>]*>[\\s\\S]*?<\\/aside>`,
+    "gi",
+  );
+  return src.replace(re, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Remove an existing Research & Fact-Checking H2 block (by id or title) and pulse-editorial-note asides. */
+export function stripResearchDisclosureSection(html: string): string {
+  let src = stripPulseEditorialNoteAside(html ?? "");
   if (!src.trim()) return src;
   const positions = findH2OpenPositions(src);
   const low = src.toLowerCase();
@@ -54,6 +79,7 @@ export function stripResearchDisclosureSection(html: string): string {
     const title = plainTextFromH2InnerHtml(src.slice(gt + 1, closeAt));
     const isDisclosure =
       headingOpenHasId(src, openAt, RESEARCH_DISCLOSURE_ANCHOR_ID) ||
+      headingOpenHasId(src, openAt, EDITORIAL_NOTE_ANCHOR_ID) ||
       isResearchDisclosureTitle(title);
     if (!isDisclosure) continue;
     let end = src.length;
@@ -165,12 +191,50 @@ export function collectExternalSourceUrlsFromHtml(
     seen.add(key);
     out.push(href);
   };
+  // Prefer verified fact-checker evidence links first (data-fact-source="1").
+  const factSourceRe =
+    /<a\b([^>]*\bdata-fact-source\s*=\s*["']1["'][^>]*)>/gi;
+  let factMatch: RegExpExecArray | null;
+  while ((factMatch = factSourceRe.exec(html ?? "")) !== null) {
+    const hrefMatch = (factMatch[1] ?? "").match(
+      /\bhref\s*=\s*["'](https?:\/\/[^"']+)["']/i,
+    );
+    if (hrefMatch?.[1]) push(hrefMatch[1].trim());
+  }
   const re = /href\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html ?? "")) !== null) {
     push((m[1] || "").trim());
   }
   for (const href of extractFactSourceMarkdownUrls(html ?? "")) {
+    push(href);
+  }
+  return out;
+}
+
+/** Merge caller-supplied verified URLs with HTML-collected primary sources (deduped, client host excluded). */
+export function mergeVerifiedPrimarySourceUrls(args: {
+  html: string;
+  clientSiteUrl?: string | null;
+  verifiedSourceUrls?: string[];
+}): string[] {
+  const clientHost = args.clientSiteUrl ? hostFromUrl(args.clientSiteUrl) : "";
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (href: string) => {
+    const raw = href.trim();
+    if (!raw || out.length >= 12) return;
+    if (!/^https?:\/\//i.test(raw)) return;
+    if (raw.includes("\u2026") || raw.endsWith("...") || /%e2%80%a6/i.test(raw)) return;
+    const key = normalizePageUrlKey(raw);
+    if (!key || seen.has(key)) return;
+    const hrefHost = hostFromUrl(raw);
+    if (clientHost && hrefHost && hrefHost === clientHost) return;
+    seen.add(key);
+    out.push(raw);
+  };
+  for (const href of args.verifiedSourceUrls ?? []) push(href);
+  for (const href of collectExternalSourceUrlsFromHtml(args.html, args.clientSiteUrl)) {
     push(href);
   }
   return out;
@@ -183,8 +247,8 @@ export function buildResearchAndFactCheckingHtml(args: {
   sourceUrls: string[];
   sourceTitlesByUrl?: Map<string, string>;
 }): string {
-  const topic = escapeHtml(args.topic.trim() || "this topic");
-  const author = escapeHtml(args.author.trim() || "the author");
+  void args.topic;
+  const attribution = escapeHtml(formatSpecialistEditorialAttribution(args.author));
   const reviewed = escapeHtml(args.reviewedLabel.trim() || "this month");
   const sourceItems = args.sourceUrls
     .map((u) => u.trim())
@@ -197,27 +261,25 @@ export function buildResearchAndFactCheckingHtml(args: {
       return `<li><a href="${safeHref}" data-fact-source="1" rel="nofollow noopener noreferrer" target="_blank">${safeLabel}</a></li>`;
     });
   const hasSources = sourceItems.length > 0;
-  const sourceWord = sourceItems.length === 1 ? "source" : "sources";
   const sourcesBlock = hasSources
-    ? `<p>Primary ${sourceWord} linked in this article:</p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
+    ? `<p><strong>References</strong></p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
     : "";
-  const reviewedLine = hasSources
-    ? `<p>Written by ${author}. Technical claims relating to ${topic} were checked against the primary ${sourceWord} linked below. Research reviewed: ${reviewed}.</p>`
-    : `<p>Written by ${author}. Research reviewed: ${reviewed}.</p>`;
+  const reviewedLine = `<p>${attribution}. Reviewed ${reviewed}.</p>`;
 
   return [
-    `<h2 id="${RESEARCH_DISCLOSURE_ANCHOR_ID}">Research &amp; Fact-Checking</h2>`,
+    `<aside class="${PULSE_EDITORIAL_NOTE_CLASS}" id="${EDITORIAL_NOTE_ANCHOR_ID}">`,
     reviewedLine,
     sourcesBlock,
+    `</aside>`,
   ]
     .filter(Boolean)
     .join("\n");
 }
 
 /**
- * Place Research & Fact-Checking immediately before FAQ (or append when FAQ is absent).
- * Replaces any prior disclosure block. Always emits author + review date, and lists all
- * clickable external manufacturer/government citation links found anywhere in the post (including FAQ).
+ * Place the editorial note immediately before FAQ (or append when FAQ is absent).
+ * Replaces any prior disclosure / pulse-editorial-note block. Always emits specialist
+ * attribution + review date, and lists verified external citation links.
  */
 export function insertResearchAndFactCheckingDisclosure(args: {
   html: string;
@@ -225,6 +287,8 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   author: string;
   reviewedLabel?: string;
   sourceUrls?: string[];
+  /** Extra verified primary-source URLs (research citations, Semrush, fact-check) merged before scrape. */
+  verifiedSourceUrls?: string[];
   sourceTitlesByUrl?: Map<string, string>;
   clientSiteUrl?: string | null;
 }): string {
@@ -244,7 +308,11 @@ export function insertResearchAndFactCheckingDisclosure(args: {
     now.toLocaleString("en-US", { month: "long", year: "numeric" });
   const sourceUrls =
     args.sourceUrls ??
-    collectExternalSourceUrlsFromHtml(withoutOld, args.clientSiteUrl);
+    mergeVerifiedPrimarySourceUrls({
+      html: withoutOld,
+      clientSiteUrl: args.clientSiteUrl,
+      verifiedSourceUrls: args.verifiedSourceUrls,
+    });
   const sourceTitlesByUrl =
     args.sourceTitlesByUrl ?? collectExternalSourceTitlesFromHtml(withoutOld);
 

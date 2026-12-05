@@ -37,7 +37,11 @@ import { runBulkRowBlueprintDraftPhase } from "./bulk-row-blueprint-draft-phase"
 import { keepBlogPlayLinkTargets, inventoryRowsToWordPressLinkables } from "./bulk-generation-wp-inventory";
 import type { LinkTargetsPlan } from "./bulk-generation-wp-inventory";
 import { getBulkGenerationWpInventoryIfReady } from "./bulk-generation-inventory-cache-store";
-import { runContentLinkTargetsHarness } from "../overview/overview-content-link-targets-harness-run";
+import {
+  alignLinkTargetsPlanToBlueprintTitles,
+  runContentLinkTargetsHarness,
+} from "../overview/overview-content-link-targets-harness-run";
+import { buildBulkHarnessOutlineFromAgents, agentHasFaqFeature } from "./bulk-harness-outline";
 import { OptimizationFileManager } from "../optimization-file-manager";
 import { resolveBulkPrimaryKeyword } from "./bulk-primary-keyword";
 import { bulkRowSerpLocationName } from "./bulk-row-research-enrichment";
@@ -445,7 +449,23 @@ export async function runBulkRowChecklistAndBlueprintPhase(input: {
         semrushScatterContext,
       }),
     ]);
-    const linkTargetsPlan = resolvedLinkTargetsPlan;
+    const blueprintBodyTitles = buildBulkHarnessOutlineFromAgents(
+      blueprintDraft.blueprintResult.agents ?? [],
+    )
+      .filter((o) => !o.isFaq && !agentHasFaqFeature(o.agent))
+      .map((o) => o.displayTitle.trim())
+      .filter((title) => {
+        const key = title.toLowerCase();
+        return key && key !== "overview" && key !== "answer" && key !== "faq";
+      });
+    const linkTargetsPlan =
+      resolvedLinkTargetsPlan && blueprintBodyTitles.length > 0
+        ? alignLinkTargetsPlanToBlueprintTitles(
+            resolvedLinkTargetsPlan,
+            bodyTitlesForLinkPlan,
+            blueprintBodyTitles,
+          )
+        : resolvedLinkTargetsPlan;
     enrichedRow = blueprintDraft.enrichedRow;
 
   return {

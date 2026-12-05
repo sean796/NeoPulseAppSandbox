@@ -331,7 +331,7 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "src/lib/chat-call-summary.ts",
   },
 
-  // 8. PPC & Ads
+  // 8. Ads Reporting
   {
     id: "ads.ppc.reporting",
     label: "Google Ads & PPC Reporting Agent",
@@ -339,14 +339,6 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     domain: "ppc-ads",
     reason: "Analyzes Google Ads campaign, ad group, and conversion metrics to write PPC performance reports.",
     sourceModule: "src/lib/ads-reporting/ads-reporting-agent-harness.ts",
-  },
-  {
-    id: "ads.ppc.campaign-copy",
-    label: "Google Ads RSA & Meta Ad Copy Agent",
-    category: "ads",
-    domain: "ppc-ads",
-    reason: "Generates Google Ads responsive search ad headlines/descriptions and Meta ad creative briefs and copy.",
-    sourceModule: "src/lib/ppc/run-google-ads-rsa-copy.ts",
   },
 
   // 9. Video Generator
@@ -403,6 +395,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     reason:
       "Synthesizes a concise parent card title from multiple subtasks combined in Task Studio.",
     sourceModule: "src/lib/tasks-title-agent.ts",
+  },
+  {
+    id: "tasks.meeting-import.extract",
+    label: "Email & Meeting Task Extractor",
+    category: "report",
+    domain: "tasks",
+    reason:
+      "Extracts concrete actionable Manager Tasks that Sean needs to do from Gmail inbox emails and Gemini meeting transcripts.",
+    sourceModule: "src/lib/task-meeting-import/meeting-import-agent.ts",
   },
   {
     id: "workflow.agentmail.intake-classifier",
@@ -500,6 +501,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     reason:
       "Reads every blog post and service-area page on one Integrations property, grades originality and authority, writes one scorecard row plus a revised article into a Google Sheet named originality-authority, and emails sean@neodigital.ca. Does not edit the site.",
     sourceModule: "skills/originality-authority/SKILL.md",
+  },
+  {
+    id: "content.aiseo.audit",
+    label: "AISEO Blog Audit",
+    category: "blog",
+    domain: "aiseo",
+    reason:
+      "Grades blog posts against the A1-G2 AISEO checklist via Neo MCP, surgically fixes remaining fails, publishes a Pre/Post Google Doc snapshot, and emails sean@neodigital.ca. Runs after Auto SEO batches and from Property Skills.",
+    sourceModule: "skills/aiseo-blog-audit/SKILL.md",
   },
   {
     id: "content.blog.cannibalization-audit",

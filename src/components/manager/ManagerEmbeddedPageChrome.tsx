@@ -1,7 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
-import { ManagerTopBarDisplayConsole } from "@/components/manager/ManagerTopBarDisplayConsole";
 import { ManagerAppFooter } from "@/components/manager/ManagerAppFooter";
 import { NeoPulseAppBrand } from "@/components/manager/NeoPulseAppBrand";
 import { ManagerErrorLogProvider } from "@/contexts/ManagerErrorLogProvider";
@@ -12,7 +11,6 @@ import {
   type ManagerSettingsClusterId,
 } from "@/components/manager/manager-settings-cluster";
 import {
-  MANAGER_SITE_CONSOLE_DOCK_CLASS,
   MANAGER_TOP_BAR_CLASS,
   MANAGER_TOP_BAR_EDGE_INSET_CLASS,
   MANAGER_TOP_BAR_MENU_RAIL_RESERVE_CLASS,
@@ -22,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { managerTabPath } from "@/lib/manager-tab-routes";
 
-/** Same sticky mega menu + site console + footer as the main Index shell. */
+/** Same sticky mega menu + footer as the main Index shell (no global site selector). */
 export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [managerDashboardCluster, setManagerDashboardCluster] = useState<ManagerSettingsClusterId>(() =>
@@ -81,9 +79,6 @@ export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode })
                   onDashboardClusterChange={onManagerDashboardClusterChange}
                 />
               </div>
-            </div>
-            <div className={MANAGER_SITE_CONSOLE_DOCK_CLASS}>
-              <ManagerTopBarDisplayConsole variant="embedded" />
             </div>
           </div>
 

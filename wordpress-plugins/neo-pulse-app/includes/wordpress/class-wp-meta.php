@@ -117,6 +117,14 @@ class Neo_Pulse_App_Wp_Meta {
 			$combined['meta_description'] = trim( $post_excerpt );
 		}
 
+		$before = Neo_Pulse_App_Site_Archive_Write_Hook::capture_before(
+			array(
+				'siteUrl' => $normalized,
+				'siteId'  => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'  => $post_id,
+			)
+		);
+
 		$pulse_res = Neo_Pulse_App_Wp_Post_Fields::write_via_pulse_overview_bulk(
 			$normalized,
 			$username,
@@ -155,6 +163,19 @@ class Neo_Pulse_App_Wp_Meta {
 
 		$focus_sent = $combined['keyword_focus'] ?? $combined['focus_keyword'] ?? $combined['neo_pulse_seo_focus_keyword'] ?? null;
 
+		$archive_sync = Neo_Pulse_App_Site_Archive_Write_Hook::after_write(
+			array(
+				'siteUrl'     => $normalized,
+				'username'    => $username,
+				'appPassword' => $app_password,
+				'siteId'      => isset( $body['siteId'] ) ? (string) $body['siteId'] : '',
+				'postId'      => $post_id,
+				'action'      => 'update',
+				'actor'       => 'pulse_update_post_meta',
+				'before'      => $before,
+			)
+		);
+
 		return array(
 			200,
 			array(
@@ -162,6 +183,7 @@ class Neo_Pulse_App_Wp_Meta {
 				'postId'               => $post_id,
 				'updated'              => true,
 				'verifiedFocusKeyword' => is_string( $focus_sent ) ? trim( $focus_sent ) : null,
+				'archiveSync'          => $archive_sync,
 			),
 		);
 	}

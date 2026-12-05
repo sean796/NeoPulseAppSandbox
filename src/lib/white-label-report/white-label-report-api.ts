@@ -179,7 +179,7 @@ export async function issueWhiteLabelBulkShareSheet(args: {
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 /** Bump when report payload shape/fields change so stale session rows cannot hide new scores. */
-const SESSION_PREFIX = "wl-report-cache:v3:";
+const SESSION_PREFIX = "wl-report-cache:v4:";
 
 type CacheEntry<T> = { data: T; expiresAt: number };
 
@@ -252,7 +252,7 @@ function writeClientReportEntry(key: string, data: WhiteLabelClientReport): void
   writeSessionCache(key, entry);
 }
 
-/** Persist a client report. `tab=all` also seeds ai/seo/spend keys so tab switches stay warm. */
+/** Persist a client report. `tab=all` also seeds per-tab keys so tab switches stay warm. */
 function rememberClientReport(
   args: {
     token?: string;
@@ -267,7 +267,7 @@ function rememberClientReport(
   const tab = (args.tab ?? "").trim().toLowerCase();
   writeClientReportEntry(clientCacheKey(args), data);
   if (tab === "all" || tab === "") {
-    for (const sibling of ["ai", "seo", "spend", "all"] as const) {
+    for (const sibling of ["ai", "seo", "local-grid", "ranked", "ppc", "spend", "all"] as const) {
       writeClientReportEntry(clientCacheKey({ ...args, tab: sibling }), data);
     }
   }

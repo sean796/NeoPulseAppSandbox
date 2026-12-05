@@ -9,7 +9,10 @@ import { DataForSEOApiKeyContent } from "@/components/DataForSEOApiKeyContent";
 import { SemrushApiKeyContent } from "@/components/SemrushApiKeyContent";
 import { AgentMailApiKeyContent } from "@/components/AgentMailApiKeyContent";
 import { ResidentialProxySettingsContent } from "@/components/manager/ResidentialProxySettingsContent";
-import { SETTINGS_STUDIO_PANEL_CLASS } from "@/components/manager/settings/settings-studio-surfaces";
+import {
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 
 export type ApiKeysSettingsContentProps = {
   apiKey: string;
@@ -95,9 +98,10 @@ export function ApiKeysSettingsContent({
   ]);
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3" aria-label="API Keys">
+    <div className="flex w-full min-w-0 flex-col gap-4" aria-label="API Keys">
       <section className={SETTINGS_STUDIO_PANEL_CLASS}>
-        <div className="space-y-6">
+        <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>API keys</h2>
+        <div className="flex flex-col gap-2.5">
           <ApiKeyContent apiKey={apiKey} setApiKey={setApiKey} saveApiKey={saveApiKey} />
           <DataForSEOApiKeyContent
             apiKey={dataForSEOApiKey}

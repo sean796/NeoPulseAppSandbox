@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aiseo-blog-audit-report",
+  "title": "AISEO Blog Audit Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "postId", "grade", "rows"],
+  "properties": {
+    "url": { "type": "string" },
+    "postId": { "type": "integer", "minimum": 0 },
+    "grade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "letter"],
+      "properties": {
+        "score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "letter": { "type": "string", "enum": ["A", "B", "C", "D", "F"] }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-G][1-6]$"
+          },
+          "status": { "type": "string", "enum": ["pass", "fail", "na"] },
+          "evidence": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "editsPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edits"],
+      "properties": {
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["search", "replace"],
+            "properties": {
+              "search": { "type": "string", "minLength": 1 },
+              "replace": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

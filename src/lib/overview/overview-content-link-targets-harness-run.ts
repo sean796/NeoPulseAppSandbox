@@ -1,5 +1,6 @@
 import {
   blogPlayLinkInventoryLabel,
+  normLinkPlanSectionTitleKey,
   type LinkTargetsPlan,
 } from "@/lib/bulk/bulk-generation-wp-inventory";
 import { suggestAnchorFromPageTitle } from "@/lib/content-optimization/first-party-authority-prompt";
@@ -52,16 +53,54 @@ function lookupQuery(matchKey: string, queries: InternalLinkQuery[]): InternalLi
   return queries.find((q) => q.id === base);
 }
 
+type LinkTargetQuerySlot = {
+  suffix: "page-a" | "page-b" | "blog-a" | "blog-b" | "page-c";
+  bucket: "PAGE" | "BLOG";
+  queryFor: (ctx: {
+    base: string;
+    headWords: string;
+    tailWords: string;
+    keywordTail: string;
+    keyword: string;
+  }) => string;
+};
+
+/** Pass order: every section gets page-a then blog-a before any section takes a 3rd–5th pick. */
+const LINK_TARGET_QUERY_PASSES: LinkTargetQuerySlot[] = [
+  {
+    suffix: "page-a",
+    bucket: "PAGE",
+    queryFor: ({ headWords }) => headWords,
+  },
+  {
+    suffix: "blog-a",
+    bucket: "BLOG",
+    queryFor: ({ base }) => base,
+  },
+  {
+    suffix: "page-b",
+    bucket: "PAGE",
+    queryFor: ({ keywordTail, base }) => keywordTail || base,
+  },
+  {
+    suffix: "blog-b",
+    bucket: "BLOG",
+    queryFor: ({ tailWords }) => tailWords,
+  },
+  {
+    suffix: "page-c",
+    bucket: "PAGE",
+    queryFor: ({ keyword, headWords }) => keyword || headWords,
+  },
+];
+
 export function buildLinkTargetQueries(args: {
   primaryKeyword: string;
   bodySectionTitles: string[];
 }): InternalLinkQuery[] {
   const keyword = args.primaryKeyword.trim();
   const sections = args.bodySectionTitles.map((t) => t.trim()).filter(Boolean);
-  const queries: InternalLinkQuery[] = [];
-
-  for (let i = 0; i < sections.length; i++) {
-    const sectionTitle = sections[i]!;
+  const perSection = sections.map((sectionTitle, i) => {
     const words = queryWordsFromTitle(sectionTitle);
     const base = words || sectionTitle;
     const tokens = base.split(/\s+/).filter(Boolean);
@@ -71,37 +110,25 @@ export function buildLinkTargetQueries(args: {
       keyword && tokens.length
         ? `${keyword} ${tokens.slice(0, 3).join(" ")}`.trim()
         : base;
+    return { i, sectionTitle, base, headWords, tailWords, keywordTail };
+  });
 
-    queries.push({
-      id: `section-${i}-page-a`,
-      query: headWords,
-      anchor: sectionTitle,
-      bucket: "PAGE",
-    });
-    queries.push({
-      id: `section-${i}-page-b`,
-      query: keywordTail || base,
-      anchor: sectionTitle,
-      bucket: "PAGE",
-    });
-    queries.push({
-      id: `section-${i}-blog-a`,
-      query: base,
-      anchor: sectionTitle,
-      bucket: "BLOG",
-    });
-    queries.push({
-      id: `section-${i}-blog-b`,
-      query: tailWords,
-      anchor: sectionTitle,
-      bucket: "BLOG",
-    });
-    queries.push({
-      id: `section-${i}-page-c`,
-      query: keyword || headWords,
-      anchor: sectionTitle,
-      bucket: "PAGE",
-    });
+  const queries: InternalLinkQuery[] = [];
+  for (const pass of LINK_TARGET_QUERY_PASSES) {
+    for (const section of perSection) {
+      queries.push({
+        id: `section-${section.i}-${pass.suffix}`,
+        query: pass.queryFor({
+          base: section.base,
+          headWords: section.headWords,
+          tailWords: section.tailWords,
+          keywordTail: section.keywordTail,
+          keyword,
+        }),
+        anchor: section.sectionTitle,
+        bucket: pass.bucket,
+      });
+    }
   }
 
   if (keyword) {
@@ -114,6 +141,38 @@ export function buildLinkTargetQueries(args: {
   }
 
   return queries;
+}
+
+/**
+ * Remap plan sectionHints from checklist H2 titles onto finalized blueprint body titles by index.
+ * Punctuation-insensitive match so checklist vs blueprint wording drift still aligns.
+ */
+export function alignLinkTargetsPlanToBlueprintTitles(
+  plan: LinkTargetsPlan,
+  checklistTitles: string[],
+  blueprintTitles: string[],
+): LinkTargetsPlan {
+  if (!checklistTitles.length || !blueprintTitles.length) return plan;
+
+  const checklistKeys = checklistTitles.map((t) => normLinkPlanSectionTitleKey(t));
+  const remapHint = (hint: string): string => {
+    const key = normLinkPlanSectionTitleKey(hint);
+    if (!key) return hint;
+    const idx = checklistKeys.findIndex((k) => k === key);
+    if (idx < 0) return hint;
+    const next = blueprintTitles[idx]?.trim();
+    return next || hint;
+  };
+
+  const remapEntry = (entry: LinkTargetsPlan["pageTargets"][number]) => ({
+    ...entry,
+    sectionHints: entry.sectionHints.map(remapHint),
+  });
+
+  return {
+    pageTargets: plan.pageTargets.map(remapEntry),
+    blogTargets: plan.blogTargets.map(remapEntry),
+  };
 }
 
 export function buildLinkTargetsPlanFromMatches(args: {

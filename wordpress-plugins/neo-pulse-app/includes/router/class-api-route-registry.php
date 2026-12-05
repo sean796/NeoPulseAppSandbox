@@ -58,6 +58,7 @@ class Neo_Pulse_App_Api_Route_Registry {
 			array( 'method' => 'POST', 'path' => 'fact-checker/run' ),
 			array( 'method' => 'POST', 'path' => 'html-proof/run' ),
 			array( 'method' => 'POST', 'path' => 'originality-authority/run' ),
+			array( 'method' => 'POST', 'path' => 'aiseo-audit/run' ),
 			array( 'method' => 'POST', 'path' => 'cannibalization-audit/run' ),
 			array( 'method' => 'POST', 'path' => 'nap-contact-link-check/run' ),
 			array( 'method' => 'GET', 'path' => 'google-seo-updates/archive' ),

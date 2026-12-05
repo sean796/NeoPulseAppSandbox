@@ -8,24 +8,27 @@ import {
 } from "@/lib/content-optimization/defensible-specificity-prompt";
 
 describe("DEFENSIBLE_SPECIFICITY_RULE", () => {
-  it("requires keeping numbers when defensible with tier 1 and tier 2", () => {
+  it("requires Tier 1 verified dollars and forbids Tier 2 illustrative CAD/USD ranges", () => {
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Keep numbers when defensible");
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Tier 1");
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Tier 2");
-    expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("illustrative range");
+    expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Only Tier 1 may publish exact dollar amounts");
+    expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("in-home consultation");
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("contradicted");
   });
 
   it("forbids stale page figures and invented amounts", () => {
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Forbidden");
     expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Stale existing page HTML");
+    expect(DEFENSIBLE_SPECIFICITY_RULE).toContain("Tier 2 or unverified CAD/USD ranges");
   });
 });
 
 describe("NUMERIC_DENSITY_TARGET_RULE", () => {
-  it("requires two confirmed economic figures in cost sections when available", () => {
-    expect(NUMERIC_DENSITY_TARGET_RULE).toContain("two or more confirmed economic figures");
+  it("requires two Tier 1 confirmed economic figures in cost sections when available", () => {
+    expect(NUMERIC_DENSITY_TARGET_RULE).toContain("two or more Tier 1 confirmed economic figures");
     expect(NUMERIC_DENSITY_TARGET_RULE).toContain("CAD or USD");
+    expect(NUMERIC_DENSITY_TARGET_RULE).toContain("consultation-quote");
   });
 });
 

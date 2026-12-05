@@ -129,6 +129,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'GET', 'organic-dashboard/white-label/sync-status' ),
 			array( 'POST', 'organic-dashboard/white-label/prune-queries' ),
 			array( 'POST', 'organic-dashboard/white-label/wipe-reporting-data' ),
+			array( 'POST', 'site-archive/pull' ),
 			array( 'GET', 'manager-wordpress-properties/client-logo/*' ),
 			array( 'GET', 'gmb/callback' ),
 			array( 'GET', 'google-ads/callback' ),
@@ -226,6 +227,12 @@ class Neo_Pulse_App_Api_Dispatcher {
 
 		if ( preg_match( '#^wordpress/([a-z0-9-]+)$#i', $route, $m ) ) {
 			self::send_handler_result( Neo_Pulse_App_Wp_Route_Handlers::handle( $m[1], $method, $body ) );
+			return;
+		}
+
+		if ( 0 === strpos( $route, 'site-archive/' ) ) {
+			@set_time_limit( 300 );
+			Neo_Pulse_App_Site_Archive_Endpoint::dispatch_http( substr( $route, strlen( 'site-archive/' ) ), $method, $body );
 			return;
 		}
 
@@ -343,6 +350,10 @@ class Neo_Pulse_App_Api_Dispatcher {
 		}
 		if ( str_starts_with( $route, 'html-proof/' ) ) {
 			Neo_Pulse_App_Html_Proof_Route::dispatch_http( substr( $route, strlen( 'html-proof/' ) ), $method, $body );
+			return;
+		}
+		if ( str_starts_with( $route, 'aiseo-audit/' ) ) {
+			Neo_Pulse_App_Aiseo_Audit_Route::dispatch_http( substr( $route, strlen( 'aiseo-audit/' ) ), $method, $body );
 			return;
 		}
 		if ( str_starts_with( $route, 'originality-authority/' ) ) {

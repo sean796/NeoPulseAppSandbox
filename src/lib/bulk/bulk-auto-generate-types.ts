@@ -137,6 +137,8 @@ export interface BulkProcessingOptions {
   /** When true, write harness sections one at a time. Default Studio path uses Promise.all. */
   sequentialHarnessSections?: boolean;
   siteSummary?: string;
+  /** neo-pulse-seo-data warehouse block loaded before rewrite (mandatory Opt/Creator path). */
+  clientSeoWarehouseBlock?: string;
   optionalPrompt?: string;
   portfolioBlockedHosts?: string[];
   bulkScheduleSlotIndex?: number;
