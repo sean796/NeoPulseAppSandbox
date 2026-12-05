@@ -429,7 +429,7 @@ export default function WhiteLabelReportPage({
     <div
       className={cn(
         "text-base",
-        embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex min-h-dvh flex-col overflow-auto",
+        embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
       {...(embedded
         ? { [WL_REPORT_PULSE_SKIN_ATTR]: WL_REPORT_PULSE_SKIN_VALUE }
