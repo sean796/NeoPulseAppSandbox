@@ -111,9 +111,17 @@ class Neo_Pulse_Wp_Llms_Txt {
 			)
 		);
 		$front = (int) get_option( 'page_on_front' );
-		$rows  = array( '- [' . ( $name !== '' ? $name : 'Home' ) . '](' . home_url( '/' ) . ')' );
+		$facts = get_page_by_path( 'company-facts' );
+		$facts = ( $facts instanceof WP_Post && $facts->post_status === 'publish' && ! post_password_required( $facts ) ) ? $facts : null;
+		if ( $facts ) {
+			$lines[] = '## Company facts';
+			$lines[] = '';
+			$lines[] = '- [Company facts](' . get_permalink( $facts ) . '): Canonical business name, showroom and service-area locations, offerings, and contact for citation.';
+			$lines[] = '';
+		}
+		$rows = array( '- [' . ( $name !== '' ? $name : 'Home' ) . '](' . home_url( '/' ) . ')' );
 		foreach ( is_array( $pages ) ? $pages : array() as $page ) {
-			if ( (int) $page->ID === $front || post_password_required( $page ) ) {
+			if ( (int) $page->ID === $front || post_password_required( $page ) || ( $facts && (int) $page->ID === (int) $facts->ID ) ) {
 				continue;
 			}
 			$title = trim( wp_strip_all_tags( get_the_title( $page ) ) );
