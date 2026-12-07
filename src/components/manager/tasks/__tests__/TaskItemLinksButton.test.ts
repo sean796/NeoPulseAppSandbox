@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatTaskLinkDisplay,
   normalizeTaskLinkUrl,
-} from "../TaskItemLinksButton";
+} from "../task-link-url";
 
 describe("normalizeTaskLinkUrl", () => {
   it("accepts valid https and http URLs", () => {

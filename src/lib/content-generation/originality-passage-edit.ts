@@ -100,5 +100,9 @@ export async function editRepeatedPassages(input: {
   });
 
   const parsed = parseModelJson(content, ModelSchema, "originality passage edits");
-  return applyOriginalityEdits(html, parsed.edits);
+  const edits = (parsed.edits ?? []).filter(
+    (e): e is { quote: string; replacement: string } =>
+      typeof e.quote === "string" && typeof e.replacement === "string",
+  );
+  return applyOriginalityEdits(html, edits);
 }

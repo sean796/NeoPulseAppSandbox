@@ -33,11 +33,13 @@ import {
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
-  padWhiteLabelPageSlots,
-  useWhiteLabelPaginatedList,
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import {
+  padWhiteLabelPageSlots,
+  useWhiteLabelPaginatedList,
+} from "@/components/white-label-report/white-label-paginated-list";
 import { cn } from "@/lib/utils";
 
 const CHART_MARGIN = { top: 8, right: 24, left: 8, bottom: 4 } as const;

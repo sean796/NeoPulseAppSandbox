@@ -40,8 +40,9 @@ describe("buildBulkGeneratorOverviewRows", () => {
       failedRowIndices: new Set(),
       siteBaseUrl: "https://example.com",
     });
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[0]?.title).toBe("Skylight Blinds Guide");
+    expect(rows[2]?.title).toBe("Blog slot 3");
   });
 
   it("returns zero rows for empty CSV variant", () => {

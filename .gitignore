@@ -29,6 +29,7 @@ wordpress-plugins/Customer List/SFTP Users_Clients List.csv
 gsc-config.local.js
 *-credentials*.json
 *.credentials.json
+src/components/integrations/default-properties-seed.json
 
 # Generated WP plugin credentials (may contain keys)
 wordpress-plugins/flowbie-wp/.env

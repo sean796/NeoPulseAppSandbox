@@ -1,9 +1,9 @@
-import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
-
-export type PulseAssistHeaderActions = {
-  downloadDebug: () => void;
-  clearChat: () => void;
-};
+import { useMemo, useRef, type ReactNode } from "react";
+import {
+  PulseAssistHeaderActionsContext,
+  type PulseAssistHeaderActions,
+  type PulseAssistHeaderActionsApi,
+} from "./pulse-assist-header-actions-context";
 
 const noop = () => {};
 
@@ -11,13 +11,6 @@ const EMPTY_ACTIONS: PulseAssistHeaderActions = {
   downloadDebug: noop,
   clearChat: noop,
 };
-
-type PulseAssistHeaderActionsApi = {
-  get: () => PulseAssistHeaderActions;
-  set: (actions: PulseAssistHeaderActions) => void;
-};
-
-const PulseAssistHeaderActionsContext = createContext<PulseAssistHeaderActionsApi | null>(null);
 
 /** Shell owns the icon buttons. The chat panel registers what they do. */
 export function PulseAssistHeaderActionsProvider({ children }: { children: ReactNode }) {
@@ -36,9 +29,4 @@ export function PulseAssistHeaderActionsProvider({ children }: { children: React
       {children}
     </PulseAssistHeaderActionsContext.Provider>
   );
-}
-
-/** Null when the chat panel is not inside the sidebar shell (mobile assist keeps its own icons). */
-export function usePulseAssistHeaderActions(): PulseAssistHeaderActionsApi | null {
-  return useContext(PulseAssistHeaderActionsContext);
 }

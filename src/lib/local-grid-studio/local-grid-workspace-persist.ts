@@ -111,7 +111,10 @@ export function parsePersistedWorkspace(
   return { panels, activePanelId };
 }
 
-export function createFallbackWorkspace(activeSiteId: string, createId: () => string) {
+export function createFallbackWorkspace(
+  activeSiteId: string,
+  createId: () => string,
+): { panels: LocalGridWorkspacePanel[]; activePanelId: string } {
   const id = createId();
   return {
     panels: [{ id, siteId: activeSiteId, layoutLocked: false }],

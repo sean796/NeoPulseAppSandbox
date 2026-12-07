@@ -143,7 +143,6 @@ export function TasksGalleryDialog({
                 placeholder="Search Pulse tasks…"
                 aria-label="Search gallery tasks"
                 disabled={saving}
-                className="bg-zinc-900/75"
               />
             </div>
 

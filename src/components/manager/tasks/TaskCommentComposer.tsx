@@ -68,7 +68,6 @@ export function TaskCommentComposer({
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Add a comment. Type @ to mention"
         disabled={disabled}
-        className="bg-zinc-900/75"
       />
       {mentionOpen && mentionCandidates.length > 0 ? (
         <ul className="absolute bottom-full left-0 z-10 mb-1 max-h-40 w-full overflow-y-auto bg-zinc-950">
@@ -84,9 +83,9 @@ export function TaskCommentComposer({
       <div className="flex justify-end">
         <Button
           type="button"
+          variant="run"
           disabled={disabled || !body.trim()}
           onClick={handleSubmit}
-          className={cn(STUDIO_ACTION_PILL_CLASS, "bg-primary text-black hover:bg-primary/90 hover:text-black")}
         >
           Comment
         </Button>

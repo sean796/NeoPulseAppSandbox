@@ -424,6 +424,7 @@ export function useOverviewTabSitemapLoad({
     disableAutoSitemapLoad,
     beginUiLoad,
     endUiLoad,
+    rowsRef,
   ]);
 
   return { handleLoadSitemap, overviewSitemapLoadBusy };

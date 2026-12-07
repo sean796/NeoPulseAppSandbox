@@ -66,7 +66,7 @@ describe("BulkPromptComposePanel Universal Layout", () => {
           onTagFilterChange: () => {},
           tagFilterOptions: [],
           rosterSites: [],
-          selectedSiteIds: new Set(),
+          selectedSiteIds: new Set<string>(),
           clientTagLabelBySiteId: {},
           onToggleSite: () => {},
           onSelectAllChange: () => {},

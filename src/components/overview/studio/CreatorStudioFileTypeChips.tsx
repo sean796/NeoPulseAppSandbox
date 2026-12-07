@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export type CreatorStudioFileTypeChipId = "csv" | "docx" | "md" | "html" | "txt";
 
 /** Chips derived from real accept list + CSV for ideas (never invent PDF etc.). */
-export const CREATOR_STUDIO_FILE_TYPE_CHIPS: readonly {
+const CREATOR_STUDIO_FILE_TYPE_CHIPS: readonly {
   id: CreatorStudioFileTypeChipId;
   label: string;
 }[] = [

@@ -126,7 +126,7 @@ function logLinesFromAgentRun(run: AgentRun): string[] {
 }
 
 function patchFromAgentRun(run: AgentRun) {
-  const patch: ReturnType<typeof patchFields> = patchFields(run);
+  const patch: ReturnType<typeof patchFields> & { logLines?: string[] } = patchFields(run);
   if (Array.isArray(run.steps) && run.steps.length > 0) {
     patch.logLines = logLinesFromAgentRun(run);
   }

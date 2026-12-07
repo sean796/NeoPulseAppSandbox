@@ -92,6 +92,7 @@ export type PostCreatorExecutionPayload = {
   scheduleCustomStartDate?: string;
   scheduleDraftOnly?: boolean;
   saveLocalArchive?: boolean;
+  targetBucket?: TaskExecutionTargetBucket;
   useUpstreamContext?: boolean;
   workflowContextBlock?: string;
   sendAutomationEmail?: boolean;

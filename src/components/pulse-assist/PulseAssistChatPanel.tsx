@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions";
+import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { usePulseAssistContext } from "@/contexts/pulse-assist-context";

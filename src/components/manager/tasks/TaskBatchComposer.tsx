@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, Layers } from "lucide-react";
 import { StudioBatchComposer } from "@/components/overview/studio/StudioBatchComposer";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
@@ -100,7 +100,11 @@ export function TaskBatchComposer({
   const [savingCombinedStatus, setSavingCombinedStatus] = useState("");
   const [combineError, setCombineError] = useState<string | null>(null);
 
+  const lastSyncedTaskIdRef = useRef<number | null | undefined>(undefined);
   useEffect(() => {
+    const nextId = selectedTask?.id ?? null;
+    if (lastSyncedTaskIdRef.current === nextId) return;
+    lastSyncedTaskIdRef.current = nextId;
     if (!selectedTask) {
       setEditTitle("");
       setEditDescription("");
@@ -115,7 +119,7 @@ export function TaskBatchComposer({
     setPendingSubtaskDrafts([]);
     setPendingSubtaskLinks([]);
     setCombineError(null);
-  }, [selectedTask?.id]);
+  }, [selectedTask]);
 
   const activeSiteIds = useMemo(
     () => (selectedTask ? taskSiteIds(selectedTask) : c.selectedSiteIds),
@@ -477,6 +481,10 @@ export function TaskBatchComposer({
             {selectedTask ? (
               <div className="border-t border-white/10 pt-3">
                 <TaskDetailActivityPanel
+                  task={selectedTask}
+                  teamId={selectedTask.teamId ?? null}
+                  files={selectedFiles}
+                  commentsOpen
                   notes={selectedNotes}
                   mentionMembers={mentionMembers}
                   memberNames={memberNames}

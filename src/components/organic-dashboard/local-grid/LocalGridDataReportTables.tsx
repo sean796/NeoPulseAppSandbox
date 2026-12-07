@@ -175,7 +175,6 @@ export function LocalGridDataReportTables({
                 <GbpConnectGoogleBusinessButton label="Log in to Google Business" />
                 <Button
                   variant="run"
-                  className="h-8"
                   disabled={gbpWriting}
                   title="Write recommended GBP categories from this grid"
                   onClick={() => void onWriteGbpCategories()}

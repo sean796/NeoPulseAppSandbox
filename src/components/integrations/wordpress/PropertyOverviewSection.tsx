@@ -1210,7 +1210,6 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
-            className="h-8 w-8 shrink-0"
             aria-label="Add keyword"
             onClick={() =>
               commitKeywordRows([
@@ -1267,7 +1266,6 @@ export function PropertyOverviewSection({
               variant="tool"
               size="icon"
               icon={Trash2}
-              className="h-8 w-8 shrink-0"
               aria-label={`Remove keyword ${idx + 1}`}
               onClick={() => commitKeywordRows(keywordRows.filter((_, i) => i !== idx))}
             />
@@ -1277,7 +1275,6 @@ export function PropertyOverviewSection({
                 variant="tool"
                 size="icon"
                 icon={Plus}
-                className="h-8 w-8 shrink-0"
                 aria-label="Add keyword"
                 onClick={() =>
                   commitKeywordRows([
@@ -1321,7 +1318,6 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
-            className="h-8 w-8 shrink-0"
             aria-label="Add location"
             onClick={() => {
               const country = countryDraft.trim();
@@ -1395,7 +1391,6 @@ export function PropertyOverviewSection({
               variant="tool"
               size="icon"
               icon={Trash2}
-              className="h-8 w-8 shrink-0"
               aria-label={`Remove location ${idx + 2}`}
               onClick={() =>
                 commitExtraLocations(extraLocationRows.filter((_, i) => i !== idx))
@@ -1407,7 +1402,6 @@ export function PropertyOverviewSection({
                 variant="tool"
                 size="icon"
                 icon={Plus}
-                className="h-8 w-8 shrink-0"
                 aria-label="Add location"
                 onClick={() => {
                   const nextCountry = row.country?.trim() || countryDraft.trim();

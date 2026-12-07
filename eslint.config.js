@@ -14,7 +14,7 @@ import {
 
 
 export default tseslint.config(
-  { ignores: ["dist", "dist-storybook"] },
+  { ignores: ["dist", "dist-storybook", ".agents", "scratch"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

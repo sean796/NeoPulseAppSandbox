@@ -1,5 +1,4 @@
-import type { ComponentType } from "react";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { Button, Field } from "@/ui";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +18,6 @@ export type AddClientDockPanelProps = {
   onSave: () => void;
   onCancel: () => void;
 };
-
-function SpinningLoader({ className }: { className?: string }) {
-  return <Loader2 className={cn(className, "animate-spin")} />;
-}
 
 /**
  * Left-dock Add Client panel: credentials + spark AI import, then Save.
@@ -48,9 +43,6 @@ export function AddClientDockPanel({
 
   const canSpark =
     Boolean(siteUrl.trim() && username.trim() && appPassword.trim()) && !isImporting;
-  const sparkIcon: ComponentType<{ className?: string }> = isImporting
-    ? SpinningLoader
-    : Sparkles;
 
   return (
     <div
@@ -116,12 +108,12 @@ export function AddClientDockPanel({
           <Button
             variant="tool"
             size="icon"
-            icon={sparkIcon}
+            icon={Sparkles}
             type="button"
             onClick={onAiImport}
             disabled={!canSpark}
-            title="Import with Neo MCP AI"
-            aria-label="Import with Neo MCP AI"
+            title={isImporting ? "Importing..." : "Import with Neo MCP AI"}
+            aria-label={isImporting ? "Importing with Neo MCP AI" : "Import with Neo MCP AI"}
           />
           <Button
             variant="run"

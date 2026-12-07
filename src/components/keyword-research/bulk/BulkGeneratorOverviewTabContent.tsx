@@ -412,7 +412,6 @@ export function BulkGeneratorOverviewTabContent({
     ideationMode,
     hasImportFile,
     bindings,
-    verticalBenchmarkComposeProps,
     verticalPeersSelected,
     bulkWorkspaceBusy,
     activeRowPublishable,

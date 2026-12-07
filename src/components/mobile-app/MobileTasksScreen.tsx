@@ -7,7 +7,6 @@ import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
 import {
   addTaskNote,
   createSubtask,
-  deleteTask,
   fetchTaskDetail,
   fetchTaskProjects,
   updateTask,
@@ -174,10 +173,6 @@ export function MobileTasksScreen({
         saving={saving}
         uploading={uploading}
         onClose={() => setSelectedTaskId(null)}
-        onMarkDone={() => {
-          if (!selectedTask) return;
-          void handleStatusChange(selectedTask.id, "done");
-        }}
         onUpdate={(patch) => {
           if (!teamId || !selectedTask) return;
           setSaving(true);
@@ -206,13 +201,6 @@ export function MobileTasksScreen({
         onToggleSubtask={(taskId, status) => {
           if (!teamId) return;
           void updateTask(teamId, taskId, { status }).then(() => refreshTaskDetail());
-        }}
-        onDelete={() => {
-          if (!teamId || !selectedTask) return;
-          void deleteTask(teamId, selectedTask.id).then(() => {
-            setMyTasks((prev) => prev.filter((task) => task.id !== selectedTask.id));
-            setSelectedTaskId(null);
-          });
         }}
       />
     </div>

@@ -29,8 +29,8 @@ describe("chat log blog CSV template compatibility", () => {
     const rows = parseCsvStaticText(csv);
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.title)).toEqual([
-      "BC PST Changes for 2026: What Businesses Need to Know",
-      "How to Identify Fraudulent CRA and Service Canada Correspondence",
+      "BC PST Changes For 2026: What Businesses Need To Know",
+      "How To Identify Fraudulent CRA And Service Canada Correspondence",
     ]);
   });
 });

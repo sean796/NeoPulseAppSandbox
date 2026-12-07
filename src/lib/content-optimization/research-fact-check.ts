@@ -236,7 +236,7 @@ function phoneDigitSet(card: ResearchFactCheckNapCard): string[] {
 }
 
 function extractPhoneDigitRuns(text: string): string[] {
-  const runs = text.match(/\+?\d[\d\s().\-]{5,}\d/g) ?? [];
+  const runs = text.match(/\+?\d[\d\s().-]{5,}\d/g) ?? [];
   const out: string[] = [];
   for (const run of runs) {
     const d = phoneDigits(run);

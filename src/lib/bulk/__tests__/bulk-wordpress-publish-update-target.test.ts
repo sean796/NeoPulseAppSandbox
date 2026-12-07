@@ -14,7 +14,7 @@ const {
   createWordPressPostMock: vi.fn(),
   updateWordPressPostMock: vi.fn(),
   updateOverviewSeoItemMock: vi.fn(),
-  runAiseoAuditMock: vi.fn(async () => ({ ok: true, started: true, runId: 91 })),
+  runAiseoAuditMock: vi.fn(async (..._args: unknown[]) => ({ ok: true, started: true, runId: 91 })),
 }));
 
 vi.mock("@/lib/wordpress-api", () => ({

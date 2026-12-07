@@ -361,7 +361,6 @@ export function usePromptBulkGenerate({
     }
   }, [
     temperature,
-    maxTokens,
     flowPurpose,
     numberOfBlogs,
     entityMode,

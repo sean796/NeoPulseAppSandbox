@@ -198,7 +198,7 @@ export const INITIAL_FLAWED_ARTIFACT: ProjectRoomArtifact = {
   focusKeyword: "custom plantation shutters calgary",
   seoTitle: "Shutter Spot: Custom Plantation Shutters Calgary",
   metaDescription: "Order shutters from Shutter Spot.",
-  executionRoute: "https://shutterspot.com/wp-json/wp/v2/pages/418",
+  executionRoute: "https://shutterspot.com/wp-json/pages/418",
   targetEnvironment: "production",
   stagingVerificationStep: "",
 };

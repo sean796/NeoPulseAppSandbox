@@ -19,6 +19,7 @@ const siteWithNap: WordPressSite = {
   siteUrl: "https://blindmagic.com",
   username: "",
   appPassword: "",
+  connectedAt: 0,
   napInfo: {
     name: "Blind Magic",
     address: "10615 170 St NW",
@@ -142,6 +143,7 @@ describe("runNapAudit", () => {
       siteUrl: "https://example.com",
       username: "",
       appPassword: "",
+      connectedAt: 0,
     };
     const html =
       "<p>Call (780) 484-2390 or email hello@example.com about 10615 170 St NW.</p>";

@@ -67,7 +67,7 @@ function stripPulseEditorialNoteAside(html: string): string {
 
 /** Remove an existing Research & Fact-Checking H2 block (by id or title) and pulse-editorial-note asides. */
 export function stripResearchDisclosureSection(html: string): string {
-  let src = stripPulseEditorialNoteAside(html ?? "");
+  const src = stripPulseEditorialNoteAside(html ?? "");
   if (!src.trim()) return src;
   const positions = findH2OpenPositions(src);
   const low = src.toLowerCase();

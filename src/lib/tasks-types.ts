@@ -137,7 +137,7 @@ export type TaskExecutionPayload = {
   csvBase64?: string;
   csvFileName?: string;
   csvHeaders?: string[];
-  csvColumnMap?: import("@/lib/workflow/csv-rows-types").CsvRowsColumnMap;
+  csvColumnMap?: Record<string, string>;
   /** Post creator: inject previous-agent / CSV research into article prompts. */
   useUpstreamContext?: boolean;
   gridCsvUrl?: string;
@@ -190,7 +190,7 @@ export type TaskExecutionPayload = {
     autoOptimize?: boolean;
     dfsArticleAuditBlock?: string;
     workflowContextBlock?: string;
-    workflowAuditOutputs?: import("@/lib/workflow/workflow-types").WorkflowStepOutput[];
+    workflowAuditOutputs?: unknown[];
     optionalPrompt?: string;
     /** When true, run live SERP research even if ACF already has a brief. */
     forceNewResearch?: boolean;

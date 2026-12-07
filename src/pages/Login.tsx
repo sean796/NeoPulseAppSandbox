@@ -9,7 +9,7 @@ import { LogIn } from "lucide-react";
 import {
   NEO_PULSE_BRAND_LOCKUP_SRC,
 } from "@/lib/neo-pulse-branding-assets";
-import { Button } from "@/ui";
+import { RowButton } from "@/ui";
 
 export default function Login() {
   const { user, loading, login } = useAuth();
@@ -114,11 +114,9 @@ export default function Login() {
               <p className="text-base text-muted-foreground">Loading users…</p>
             ) : (
               users.map((u) => (
-                <Button
+                <RowButton
                   key={u.email}
                   type="button"
-                  variant="quiet"
-                  className="h-auto w-full justify-start gap-3 bg-black px-3 py-3 text-left"
                   disabled={submittingEmail !== null}
                   onClick={() => void handlePick(u.email)}
                 >
@@ -134,7 +132,7 @@ export default function Login() {
                   {submittingEmail === u.email ? (
                     <span className="shrink-0 text-base text-muted-foreground">Signing in…</span>
                   ) : null}
-                </Button>
+                </RowButton>
               ))
             )}
           </div>

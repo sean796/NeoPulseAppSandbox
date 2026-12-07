@@ -75,6 +75,7 @@ export function buildWordPressPropertySections(
   } = params;
 
   const isModal = shell === "modal";
+  const isEmbedded = shell === "embedded";
   const showSitemapSummary = !!site.sitemaps && shell === "card";
 
   return [

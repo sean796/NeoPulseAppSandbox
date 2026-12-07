@@ -16,10 +16,10 @@ import {
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
-  useWhiteLabelPaginatedList,
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import { useWhiteLabelPaginatedList } from "@/components/white-label-report/white-label-paginated-list";
 import { cn } from "@/lib/utils";
 import {
   buildWhiteLabelClientPath,
@@ -125,7 +125,6 @@ function AccountCardCopyLinkButton({
             : "Copy client report link"
       }
       title="Copy client report link (no dashboard back link)"
-      className="shrink-0"
       onClick={(e) => void handleCopy(e)}
     />
   );

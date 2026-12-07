@@ -175,7 +175,7 @@ describe("agent library entries", () => {
   });
 
   it("does not list NAP contact links as its own profile skill", () => {
-    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.nap.contact-links")).toBe(false);
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => (a.id as string) === "content.nap.contact-links")).toBe(false);
   });
 
   it("keeps Google SEO Updates out of the agent library and in the skills library", () => {
@@ -190,7 +190,7 @@ describe("agent library entries", () => {
   });
 
   it("keeps Google SEO Updates off client profile assignable skills", () => {
-    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "seo.google.updates")).toBe(false);
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => (a.id as string) === "seo.google.updates")).toBe(false);
   });
 
   it("keeps Blog Table Usage in the skills library only", () => {
@@ -200,7 +200,7 @@ describe("agent library entries", () => {
     const skill = skills.find((e) => e.id === "content.blog.table-usage");
     expect(skill).toBeDefined();
     expect(skill?.label).toBe("Blog Table Usage");
-    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.blog.table-usage")).toBe(false);
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => (a.id as string) === "content.blog.table-usage")).toBe(false);
   });
 
   it("keeps Window Treatments Vertical in the skills library only", () => {
@@ -210,7 +210,7 @@ describe("agent library entries", () => {
     const skill = skills.find((e) => e.id === "vertical.window-treatments.guide");
     expect(skill).toBeDefined();
     expect(skill?.label).toBe("Window Treatments Vertical");
-    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "vertical.window-treatments.guide")).toBe(
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => (a.id as string) === "vertical.window-treatments.guide")).toBe(
       false,
     );
   });

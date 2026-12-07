@@ -8,7 +8,6 @@ import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
 import {
   addTaskNote,
   createSubtask,
-  deleteTask,
   fetchTaskDetail,
   updateTask,
   uploadTaskFile,
@@ -183,7 +182,6 @@ export function MobileAutomationsScreen() {
         isAutomationContext
         automationProject={activeProject}
         onClose={() => setSelectedTaskId(null)}
-        onMarkDone={() => undefined}
         onUpdate={(patch) => {
           if (!teamId || !selectedTask) return;
           setSaving(true);
@@ -209,11 +207,6 @@ export function MobileAutomationsScreen() {
           if (!teamId) return;
           void updateTask(teamId, taskId, { status }).then(() => refreshTaskDetail());
         }}
-        onDelete={() => {
-          if (!teamId || !selectedTask) return;
-          void deleteTask(teamId, selectedTask.id).then(() => setSelectedTaskId(null));
-        }}
-        onExecuteAutomationTask={() => void handleAfterAutomationExecute()}
       />
     </div>
   );

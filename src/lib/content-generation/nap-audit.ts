@@ -13,7 +13,7 @@ export const NAP_LINK_ATTR = "data-nap-link";
 
 /** North-American style phones; avoids bare street numbers like "10615 170". */
 const PHONE_RE =
-  /(?:\+?1[\s.\-]?)?(?:\(?\d{3}\)?[\s.\-]?)\d{3}[\s.\-]?\d{4}\b/g;
+  /(?:\+?1[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}\b/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const STREET_SUFFIX =
   "(?:street|st(?!\\.?\\s+(?:albert|paul|john|louis|catharines|charles|clair|james|joseph|thomas|mary|lawrence|vital|boniface)\\b)|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|court|ct|crescent|cres|highway|hwy|place|pl|trail|trl)\\.?";

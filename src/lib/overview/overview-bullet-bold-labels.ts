@@ -220,7 +220,7 @@ function textAfterBoldColon(inner: string): string {
     closeLen = "</b>".length;
   }
   if (closeAt < 0) return plainTextOutsideTags(inner);
-  let rest = inner.slice(closeAt + closeLen).replace(/^\s*[:：]\s*/, "");
+  const rest = inner.slice(closeAt + closeLen).replace(/^\s*[:：]\s*/, "");
   return plainTextOutsideTags(rest);
 }
 

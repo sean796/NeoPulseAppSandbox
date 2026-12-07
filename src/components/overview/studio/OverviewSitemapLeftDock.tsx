@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search, Sparkles } from "lucide-react";
 
 import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
@@ -231,7 +231,7 @@ export function OverviewSitemapLeftDock({
     bulkGeneratorDock.setSelectedBlogIndices(new Set(generatorSelectableIndices));
   };
 
-  const toggleGeneratorRowSelected = (displayIndex: number) => {
+  const toggleGeneratorRowSelected = useCallback((displayIndex: number) => {
     if (!bulkGeneratorDock) return;
     bulkGeneratorDock.setSelectedBlogIndices((prev) => {
       const next = new Set(prev);
@@ -239,7 +239,7 @@ export function OverviewSitemapLeftDock({
       else next.add(displayIndex);
       return next;
     });
-  };
+  }, [bulkGeneratorDock]);
 
   const hasPlaceholderSlots =
     isBulkGeneratorDock &&
@@ -475,6 +475,7 @@ export function OverviewSitemapLeftDock({
     bulkWorkspaceBusy,
     pageKeys,
     onSelectUrl,
+    toggleGeneratorRowSelected,
   ]);
 
   return (

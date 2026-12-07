@@ -208,11 +208,6 @@ export async function buildContinueOptimizationBlueprintPrep(args: {
     String(finalOptimizationOptions?.dfsArticleAuditBlock ?? "").trim()
     || (await resolveDfsArticleAuditBlockForUrl({
       articleUrl: url,
-      workflowOutputs: (
-        finalOptimizationOptions as {
-          workflowAuditOutputs?: import("@/lib/workflow/workflow-types").WorkflowStepOutput[];
-        }
-      )?.workflowAuditOutputs,
       workflowContextBlock: String(finalOptimizationOptions?.workflowContextBlock ?? ""),
     }));
 

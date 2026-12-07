@@ -347,7 +347,7 @@ export function ChangelogTabContent(): React.ReactElement {
                   </span>
                 )}
                 <Button
-                  variant="secondary"
+                  variant="tool"
                   type="button"
                   onClick={() => void handleSaveSchedule()}
                   disabled={savingSchedule || loading}

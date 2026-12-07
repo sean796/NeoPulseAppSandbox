@@ -34,7 +34,9 @@ describe("enforceExactFocusKeyword and natural meta grammar rules", () => {
 
   it("enforces natural grammar in meta rules and forbids estimator 'opening/openings' jargon in tables and prose", () => {
     expect(META_DESCRIPTION_ANTI_CLICKBAIT_RULE).toContain("Grammar and natural flow come first");
-    expect(UNIFIED_COPY_FORMATTING_RULE).toContain("Meta descriptions and body prose (natural grammar + sentence case)");
+    expect(UNIFIED_COPY_FORMATTING_RULE).toContain(
+      "Body prose, bullet labels, and meta descriptions (proper English grammar + sentence case)",
+    );
     expect(GLOBAL_FORBIDDEN_WORDS_PROMPT_BLOCK).toContain("(Single Opening)");
     expect(GLOBAL_FORBIDDEN_WORDS_PROMPT_BLOCK).toContain("single window");
   });

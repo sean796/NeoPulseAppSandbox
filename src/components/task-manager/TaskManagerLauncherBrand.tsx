@@ -1,4 +1,4 @@
-import { ListTodo, Check, Loader2 } from "lucide-react";
+import { ListTodo, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type TaskManagerLauncherBrandProps = {
@@ -18,8 +18,8 @@ export function TaskManagerLauncherBrand({
       <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
         <ListTodo className="pulse-assist-launcher-brand__spark h-4 w-4" aria-hidden />
         {hasRunning ? (
-          <Loader2
-            className="absolute -right-1 -top-1 h-3 w-3 animate-spin text-black"
+          <span
+            className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-black"
             aria-hidden
           />
         ) : showDone ? (

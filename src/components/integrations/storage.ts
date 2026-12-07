@@ -21,7 +21,6 @@ import {
   stripInlineClientLogoFromSite,
 } from "./storage-site-normalize";
 import { fetchWordPressSitesMirror } from "./storage-server-sync";
-import seedFile from "./default-properties-seed.json";
 
 export {
   DELETED_WP_SITES_STORAGE_KEY,
@@ -52,29 +51,6 @@ let memorySitesStore: WordPressSite[] | null = null;
 let sitesServerHydrationDone = false;
 /** Shared in-flight/completed hydration so boot does not flash an empty roster. */
 let sitesServerHydrationPromise: Promise<WordPressSite[]> | null = null;
-
-type SeedPasswordRow = { siteUrl?: string; appPassword?: string };
-
-/** Passwords for rows already on the mirror. Does not add or reshape a property. */
-function seedPasswordRows(): SeedPasswordRow[] {
-  const raw = seedFile as { sites?: SeedPasswordRow[] } | SeedPasswordRow[];
-  if (Array.isArray(raw)) return raw;
-  if (raw && Array.isArray(raw.sites)) return raw.sites;
-  return [];
-}
-
-function seedPasswordByHost(): Map<string, string> {
-  const byHost = new Map<string, string>();
-  for (const site of seedPasswordRows()) {
-    const host = wordPressSiteHostKey(site.siteUrl);
-    const pass = site.appPassword?.trim();
-    if (!host || !pass || byHost.has(host)) continue;
-    byHost.set(host, pass);
-  }
-  return byHost;
-}
-
-const SEED_PASSWORD_BY_HOST = seedPasswordByHost();
 
 function applySiteIntegrationDefaults(site: WordPressSite): WordPressSite {
   return applySemrushProjectDefaults(
@@ -146,12 +122,6 @@ export async function loadSitesFromServerAlways(): Promise<WordPressSite[]> {
         byHost.set(host, { ...cur, appPassword: local.appPassword });
       }
     }
-  }
-  for (const [host, cur] of byHost) {
-    if (cur.appPassword?.trim()) continue;
-    const pass = SEED_PASSWORD_BY_HOST.get(host);
-    if (!pass) continue;
-    byHost.set(host, { ...cur, appPassword: pass });
   }
 
   memorySitesStore = [...byHost.values()];

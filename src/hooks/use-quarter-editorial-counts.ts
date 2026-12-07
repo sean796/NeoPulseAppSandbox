@@ -389,7 +389,8 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
         ...sitemapFetchFields(site),
       });
       if (!result.ok) {
-        throw new Error(result.error || "Could not load month counts.");
+        const errMsg = "error" in result ? result.error : undefined;
+        throw new Error(errMsg || "Could not load month counts.");
       }
       for (const bucket of result.months) {
         writeCache(site.id, bucket.after, bucket.before, {

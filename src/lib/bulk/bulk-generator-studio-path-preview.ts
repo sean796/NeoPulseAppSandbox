@@ -252,7 +252,7 @@ export function bulkGeneratorRowPathPreview(
 }
 
 export function bulkGeneratorSapPathConfigError(
-  site: Pick<WordPressSite, "entitySitemapUrl" | "manualEndpoint" | "sitemaps"> | null | undefined,
+  site: Pick<WordPressSite, "entitySitemapUrl" | "manualEndpoint" | "sitemaps" | "siteUrl"> | null | undefined,
   sitemapSource: OverviewSitemapSource | undefined,
 ): string | null {
   if (sitemapSource !== "sap") return null;

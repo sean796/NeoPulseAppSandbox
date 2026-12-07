@@ -474,7 +474,7 @@ export function TasksImportMeetingDialog({
       keyword: keywordFromTitle(item.title) || "email-import",
       title: item.title.trim(),
       description: item.description.trim(),
-      status: item.status,
+      status: item.status === "blocked" ? "todo" : item.status,
       dueDate: item.dueDate.trim() || undefined,
       wordpressSiteId: item.clientSiteId.trim() || null,
       wordpressSiteIds: item.clientSiteId.trim() ? [item.clientSiteId.trim()] : [],
@@ -723,7 +723,6 @@ export function TasksImportMeetingDialog({
                 onChange={(e) => setPasteText(e.target.value)}
                 rows={12}
                 disabled={busy}
-                className="min-h-0 flex-1 bg-zinc-900"
               />
               <Button
                 type="button"

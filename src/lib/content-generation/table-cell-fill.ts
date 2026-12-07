@@ -85,7 +85,7 @@ function countBrokenBlocks(src: string): number {
       PUNCTUATION_ONLY_RE.test(plain) ||
       DANGLING_SENTENCE_END_RE.test(plain) ||
       MID_SENTENCE_COLLISION_RE.test(plain) ||
-      (plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain))
+      (plain.split(/\s+/).length >= 4 && /[,;:-]\s*$/.test(plain))
     ) {
       broken += 1;
     }

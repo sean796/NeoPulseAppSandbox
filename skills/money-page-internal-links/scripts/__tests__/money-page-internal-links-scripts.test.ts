@@ -92,8 +92,8 @@ describe("money-page-internal-links scripts", () => {
           anchorText: "how to measure blinds",
         },
         {
-          moneyUrl: inventory.moneyUrls[0],
-          targetUrl: inventory.moneyUrls[1],
+          moneyUrl: inventory.moneyUrls[1],
+          targetUrl: inventory.blogUrls[1],
           anchorText: "motorized blinds",
         },
       ],

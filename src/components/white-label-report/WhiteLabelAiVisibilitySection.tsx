@@ -25,10 +25,10 @@ import {
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
-  useWhiteLabelPaginatedList,
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import { useWhiteLabelPaginatedList } from "@/components/white-label-report/white-label-paginated-list";
 import { cn } from "@/lib/utils";
 
 type MetricTab = "visibility" | "visibility_over_time" | "share_of_voice" | "position";
@@ -214,7 +214,7 @@ export function WhiteLabelAiVisibilitySection({
   const [scope, setScope] = useState<BrandScope>("all");
   const [focusedBrand, setFocusedBrand] = useState<string | null>(null);
 
-  const allBrands = promptwatch.topBrands ?? [];
+  const allBrands = useMemo(() => promptwatch.topBrands ?? [], [promptwatch.topBrands]);
   const scopedBrands = useMemo(() => {
     const filtered =
       scope === "all"
@@ -294,7 +294,7 @@ export function WhiteLabelAiVisibilitySection({
       ? visibleShareByName[selfBrand.name]
       : promptwatch.shareOfVoicePct;
 
-  const brandSeries = promptwatch.brandSeries ?? [];
+  const brandSeries = useMemo(() => promptwatch.brandSeries ?? [], [promptwatch.brandSeries]);
   const stackedData = useMemo(() => {
     return brandSeries.map((day) => {
       const entry: Record<string, string | number> = {

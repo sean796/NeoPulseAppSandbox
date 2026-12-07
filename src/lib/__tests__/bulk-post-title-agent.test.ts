@@ -6,6 +6,7 @@ vi.mock("@/lib/competitor-research/competitor-report-openrouter", () => ({
 
 vi.mock("@/lib/optimization-settings-storage", () => ({
   getBlogModel: () => "test-blog-model",
+  getMetaModel: () => "test-meta-model",
 }));
 
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
@@ -36,7 +37,7 @@ describe("resolveBulkWordPressPostTitle", () => {
       },
     });
 
-    expect(result).toBe("How To Choose Between Hunter Douglas And Alta Shades");
+    expect(result).toBe("How To Choose Between Hunter Douglas And ALTA Shades");
     expect(mockCall).toHaveBeenCalledTimes(1);
     const call = mockCall.mock.calls[0]![0];
     expect(call.user).toContain("hunter douglas vs alta");

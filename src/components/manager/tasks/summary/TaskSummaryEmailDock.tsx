@@ -71,7 +71,6 @@ export function TaskSummaryEmailDock({
         <Button
           type="button"
           variant="run"
-          className="h-8 w-full"
           disabled={sendDisabled || sendBusy}
           onClick={onSend}
         >

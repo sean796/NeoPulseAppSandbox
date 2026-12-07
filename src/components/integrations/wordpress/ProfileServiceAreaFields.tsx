@@ -116,7 +116,10 @@ export function ProfileCountrySearchSelect({
   const query = search.trim().toLocaleLowerCase();
 
   const restOptions = useMemo(
-    () => WORLD_COUNTRY_OPTIONS.filter((c) => !WORLD_COUNTRY_NORTH_AMERICA.includes(c)),
+    () =>
+      WORLD_COUNTRY_OPTIONS.filter(
+        (c) => !(WORLD_COUNTRY_NORTH_AMERICA as readonly string[]).includes(c),
+      ),
     [],
   );
 

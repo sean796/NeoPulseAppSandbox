@@ -18,8 +18,8 @@ const SCAN_ROOTS = [
 const EXCLUDED_DIRS = new Set(["node_modules", "vendor", ".deploy", ".git"]);
 
 const PATTERNS = [
-  String.raw`mcp_acf`,
-  String.raw`mcp_elementor`,
+  String.raw`(?<!neo-)mcp_acf`,
+  String.raw`(?<!neo-)mcp_elementor`,
   String.raw`Neo_Pulse_App_Wp_Acf`,
   String.raw`class-wp-acf`,
 ];

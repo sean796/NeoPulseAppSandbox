@@ -148,9 +148,9 @@ export function formatOverviewPersonaTeaserBlock(
   situationOpenerOrInput?: string | OverviewPersonaTeaserInput,
 ): string {
   const input: OverviewPersonaTeaserInput =
-    typeof situationOpenerOrInput === "string" || situationOpenerOrInput == null
+    typeof situationOpenerOrInput === "string"
       ? { situationOpener: situationOpenerOrInput }
-      : situationOpenerOrInput;
+      : (situationOpenerOrInput ?? {});
   const opener = input.situationOpener?.trim() || "On a typical job";
   const recommendation = input.recommendationTitle?.trim() || "";
   const scenario = input.scenarioSummary?.trim() || "";

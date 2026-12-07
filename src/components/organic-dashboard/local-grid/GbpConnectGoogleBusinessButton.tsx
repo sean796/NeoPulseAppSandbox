@@ -40,7 +40,6 @@ export function GbpConnectGoogleBusinessButton({
   return (
     <Button
       variant="quiet"
-      className="h-8"
       onClick={() => {
         window.open("/api/gmb/authorize", "_blank", "noopener,noreferrer");
         window.setTimeout(() => refresh(), 1500);

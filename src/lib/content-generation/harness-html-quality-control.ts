@@ -336,7 +336,7 @@ export function scanHarnessHtmlContentDefects(html: string): HarnessHtmlContentD
       MID_SENTENCE_COLLISION_RE.test(plain)
     ) {
       defects.push({ kind: "dangling_sentence", snippet: m[0] });
-    } else if (tag === "p" && plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain)) {
+    } else if (tag === "p" && plain.split(/\s+/).length >= 4 && /[,;:-]\s*$/.test(plain)) {
       defects.push({ kind: "dangling_sentence", snippet: m[0] });
     }
     if (TEMPLATE_OR_CODE_LEAK_RE.test(plain)) {
@@ -592,13 +592,13 @@ export function applyFinalHtmlDefectSafetyNet(html: string): string {
     const isBroken =
       !plain ||
       DANGLING_SENTENCE_END_RE.test(plain) ||
-      (plain.split(/\s+/).length >= 4 && /[,;:\-]\s*$/.test(plain));
+      (plain.split(/\s+/).length >= 4 && /[,;:-]\s*$/.test(plain));
     if (!isBroken) return full;
     const sentences = inner.split(/(?<=[.!?]["']?)\s+(?=[A-Z<])/);
     if (sentences.length > 1) {
       const kept = sentences.slice(0, -1).join(" ").trim();
       const keptPlain = plainHtmlText(kept);
-      if (kept && !DANGLING_SENTENCE_END_RE.test(keptPlain) && !/[,;:\-]\s*$/.test(keptPlain)) {
+      if (kept && !DANGLING_SENTENCE_END_RE.test(keptPlain) && !/[,;:-]\s*$/.test(keptPlain)) {
         return `<p${attrs}>${kept}</p>`;
       }
     }

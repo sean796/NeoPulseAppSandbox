@@ -553,7 +553,7 @@ export function parseChangelogNewsletterNewsSeeds(raw: string): ChangelogNewslet
 export function buildChangelogNewsletterUserPrompt(
   entry: ChangelogNewsletterHighlights,
 ): string {
-  return buildChangelogNewsletterReadingUserPrompt(entry);
+  return buildChangelogNewsletterReadingUserPrompt(entry, []);
 }
 
 export function parseChangelogNewsletterIntroDraft(raw: string): ChangelogNewsletterIntroDraft {

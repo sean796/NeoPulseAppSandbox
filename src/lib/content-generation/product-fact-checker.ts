@@ -308,7 +308,7 @@ export function validateProductFactEdit(
   }
   assertPlainFactText("replacement", replacement, quote);
   assertPlainFactText("anchor", anchor, quote);
-  if (/[\[\]]/.test(anchor)) {
+  if (/[[\]]/.test(anchor)) {
     throw new Error(
       `Fact checker failed: anchor must not contain brackets (quote: ${quote.slice(0, 80)}).`,
     );

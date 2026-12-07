@@ -54,6 +54,10 @@ export function resolveEntityEndpointForRow(
   if (sitemapType !== 'entity') {
     return 'posts';
   }
+  if (isCompetitorCsvKeyword(row.keyword)) {
+    const sitemapUrl = requireEntitySitemapUrlForRow(site, row);
+    return extractEndpointFromEntitySitemapUrl(sitemapUrl) || 'competitor';
+  }
   // Always service-area for SAP (never Locations CPT, never blog posts).
   const fromOverview = overviewEntityRestCollectionForSite(site);
   if (fromOverview) return fromOverview;

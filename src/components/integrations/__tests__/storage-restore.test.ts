@@ -216,9 +216,11 @@ describe("loadSitesFromServerAlways credential merge", () => {
   });
 
   it("keeps a password on a saved property when the mirror omits it", async () => {
-    const row = site("advance", "Advance Blinds");
-    row.siteUrl = "https://advanceblindsanddrapery.com";
-    row.appPassword = "";
+    const saved = site("advance", "Advance Blinds");
+    saved.siteUrl = "https://advanceblindsanddrapery.com";
+    saved.appPassword = "saved-app-password";
+
+    const mirrorRow = { ...saved, appPassword: "" };
 
     vi.stubGlobal(
       "fetch",
@@ -227,18 +229,19 @@ describe("loadSitesFromServerAlways credential merge", () => {
         if (url.includes("/api/manager-wordpress-properties/load")) {
           return {
             ok: true,
-            json: async () => ({ sites: [row] }),
+            json: async () => ({ sites: [mirrorRow] }),
           };
         }
         return { ok: true, json: async () => ({}) };
       }),
     );
 
-    const { loadSitesFromServerAlways, getStoredSites } = await import("../storage");
+    const { saveSites, loadSitesFromServerAlways, getStoredSites } = await import("../storage");
+    saveSites([saved]);
     const loaded = await loadSitesFromServerAlways();
 
     expect(loaded).toHaveLength(1);
     expect(getStoredSites()[0]?.name).toBe("Advance Blinds");
-    expect(getStoredSites()[0]?.appPassword?.trim().length).toBeGreaterThan(0);
+    expect(getStoredSites()[0]?.appPassword).toBe("saved-app-password");
   });
 });

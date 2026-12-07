@@ -2,6 +2,11 @@ import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import { logger } from "@/lib/logger";
 import type { WordPressSite } from "@/components/integrations/types-wordpress-site";
+import {
+  readSiteServiceCity,
+  readSiteServiceCountry,
+  readSiteServiceState,
+} from "@/lib/wordpress-api/site-service-area";
 
 export type CannibalizationAuditRunResult = {
   ok?: boolean;
@@ -38,9 +43,9 @@ export async function runCannibalizationAudit(opts: {
       to: opts.to,
       entitySitemapUrl: site?.entitySitemapUrl,
       manualEndpoint: site?.manualEndpoint,
-      serviceCity: site?.serviceCity,
-      serviceState: site?.serviceState,
-      serviceCountry: site?.serviceCountry,
+      serviceCity: site ? readSiteServiceCity(site) || undefined : undefined,
+      serviceState: site ? readSiteServiceState(site) || undefined : undefined,
+      serviceCountry: site ? readSiteServiceCountry(site) || undefined : undefined,
       locations: site?.locations,
       napInfo: site?.napInfo,
     }),

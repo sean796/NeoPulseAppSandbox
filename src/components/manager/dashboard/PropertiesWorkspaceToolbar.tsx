@@ -80,7 +80,6 @@ export function PropertiesWorkspaceToolbar({
           size="icon"
           icon={RotateCcw}
           type="button"
-          className="h-8 w-8 shrink-0"
           disabled={credentialedSiteCount === 0}
           onClick={() =>
             void (OPTIMIZATION_TILE_COUNTS_ENABLED
@@ -105,7 +104,6 @@ export function PropertiesWorkspaceToolbar({
           value={siteSearchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           aria-label="Search sites by name"
-          className="h-8 w-full"
         />
       </div>
     </div>
@@ -138,7 +136,6 @@ export function PropertiesDockFooterActions({
         size="icon"
         icon={Upload}
         type="button"
-        className="h-8 w-8 shrink-0"
         onClick={onBulkImport}
         title="Bulk import properties from CSV"
         aria-label="Import properties"
@@ -148,7 +145,6 @@ export function PropertiesDockFooterActions({
         size="icon"
         icon={Download}
         type="button"
-        className="h-8 w-8 shrink-0"
         onClick={onExportAllSitesCsv}
         disabled={sitesCount === 0}
         title="Download all properties as a CSV spreadsheet (includes credentials - store securely)"

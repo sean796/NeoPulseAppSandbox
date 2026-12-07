@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { padWhiteLabelPageSlots } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import { padWhiteLabelPageSlots } from "@/components/white-label-report/white-label-paginated-list";
 
 describe("padWhiteLabelPageSlots", () => {
   it("does not add trailing phantom rows when the page has data", () => {

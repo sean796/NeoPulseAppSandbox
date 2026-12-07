@@ -45,7 +45,7 @@ export async function resolveInitialBulkFeaturedImage(args: {
   void args.bulkPrimaryKw;
   void args.useAiImagePath;
 
-  let featuredImageLink: string | null = null;
+  const featuredImageLink: string | null = null;
   let directFeaturedPayload: { imageBase64: string; filename: string } | undefined;
   let imageFile: { fileName: string; content: string } | undefined;
 

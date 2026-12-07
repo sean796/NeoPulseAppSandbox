@@ -194,7 +194,7 @@ export async function runBulkRowBlueprintDraftPhase(input: {
   let blueprintResultRaw: Awaited<ReturnType<typeof generateBlueprintFromTemplate>>;
   let precomputedImageChecklist: ImageChecklistItem[];
 
-  if (Boolean(options.sequentialHarnessSections)) {
+  if (options.sequentialHarnessSections) {
     blueprintResultRaw = await generateBlueprintFromTemplate(pipelineChecklist, context, blueprintTemplateArgs);
     precomputedImageChecklist = useAiImagePath
       ? await generateImageChecklist(

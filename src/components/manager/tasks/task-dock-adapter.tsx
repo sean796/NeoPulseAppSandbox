@@ -381,10 +381,13 @@ export function TaskDockAdapter({
     };
   }, [openMenu]);
 
-  const sectionList =
-    sections.length > 0
-      ? sections
-      : [{ id: 0, teamId: 0, projectId: 0, sortOrder: 0, createdAt: "", payload: {}, keyword: "default", title: "Tasks" }];
+  const sectionList = useMemo(
+    () =>
+      sections.length > 0
+        ? sections
+        : [{ id: 0, teamId: 0, projectId: 0, sortOrder: 0, createdAt: "", payload: {}, keyword: "default", title: "Tasks" }],
+    [sections],
+  );
 
   const doneTasks = tasks.filter((t) => t.status === "done");
   const showActiveSections = filterMode !== "completed";
@@ -627,8 +630,7 @@ export function TaskDockAdapter({
             <Button
               variant="quiet"
               type="button"
-              aria-pressed={activeToolPane === "gallery"}
-              className={activeToolPane === "gallery" ? "text-primary" : undefined}
+              pressed={activeToolPane === "gallery"}
               onClick={() => {
                 setOpenMenu(null);
                 onOpenGalleryClick?.();
@@ -639,8 +641,7 @@ export function TaskDockAdapter({
             <Button
               variant="quiet"
               type="button"
-              aria-pressed={activeToolPane === "import"}
-              className={activeToolPane === "import" ? "text-primary" : undefined}
+              pressed={activeToolPane === "import"}
               onClick={() => {
                 setOpenMenu(null);
                 onOpenImportClick?.();

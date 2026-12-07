@@ -49,11 +49,13 @@ import {
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
-  padWhiteLabelPageSlots,
-  useWhiteLabelPaginatedList,
   WhiteLabelSectionHeading,
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
+import {
+  padWhiteLabelPageSlots,
+  useWhiteLabelPaginatedList,
+} from "@/components/white-label-report/white-label-paginated-list";
 import {
   buildGscMonthlyRows,
   sumGscMonthlyRows,
@@ -251,8 +253,8 @@ export function WhiteLabelLeadsAndGscSection({
     );
   }, []);
 
-  const labels = ndusLeads.labels ?? {};
-  const bySource = ndusLeads.primary?.by_source ?? {};
+  const labels = useMemo(() => ndusLeads.labels ?? {}, [ndusLeads.labels]);
+  const bySource = useMemo(() => ndusLeads.primary?.by_source ?? {}, [ndusLeads.primary?.by_source]);
 
   const organicLeads = ndusLeads.skipped ? null : Number(bySource.google_organic ?? 0);
   const gbpLeads = ndusLeads.skipped ? null : Number(bySource.google_business ?? 0);

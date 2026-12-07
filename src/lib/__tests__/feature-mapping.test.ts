@@ -12,7 +12,7 @@ describe("mapFeatureToInstruction [DECISION]/[TRADEOFF]", () => {
   it("maps recommendation marker to a Best-for extractable list", () => {
     const out = mapFeatureToInstruction("[RECOMMENDATION]: explicit site recommendation", "html");
     expect(out).toContain("[RECOMMENDATION]");
-    expect(out).toContain("so what should I actually buy");
+    expect(out).toContain("Answer what to choose for this section's specific topic");
     expect(out).toContain("Best for {job}: {option}");
     expect(out).not.toMatch(/^\[RECOMMENDATION\]: explicit site recommendation$/i);
   });
