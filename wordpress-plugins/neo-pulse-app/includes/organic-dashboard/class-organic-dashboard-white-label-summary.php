@@ -1,9 +1,9 @@
 <?php
 /**
  * Weekly Summary email metrics: every client, 7-day window + last full calendar month
- * (compared YoY to the same month last year when available, otherwise MoM to the prior full month),
+ * compared month-over-month to the previous full calendar month (e.g. Nov vs Oct),
  * plus onboarding warming-phase status (added within the last 3 months).
- * Organic only (GSC, GA4, GBP, PromptWatch, NDUS leads). Google Ads stays out.
+ * Organic only (GA4, GSC, GBP, PromptWatch, NDUS leads). Google Ads stays out.
  *
  * @package Neo_Pulse_App
  */
@@ -112,32 +112,25 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Last full calendar month, plus both its YoY (same month last year) and MoM (prior full month) bounds.
-	 * Example on 2026-12-06: current 2026-11-01..2026-11-30, yoy 2025-11-01..2025-11-30, mom 2026-10-01..2026-10-31.
+	 * Last full calendar month vs previous full calendar month.
+	 * Example on 2026-12-06: current 2026-11-01..2026-11-30, prior 2026-10-01..2026-10-31.
 	 *
-	 * @return array{start:string,end:string,yoyStart:string,yoyEnd:string,momStart:string,momEnd:string}
+	 * @return array{start:string,end:string,priorStart:string,priorEnd:string}
 	 */
 	private static function full_month_bounds( string $end ): array {
-		$ts        = strtotime( $end . ' 00:00:00 UTC' );
-		$cur_end   = ( gmdate( 'Y-m-t', $ts ) === $end )
+		$ts          = strtotime( $end . ' 00:00:00 UTC' );
+		$cur_end     = ( gmdate( 'Y-m-t', $ts ) === $end )
 			? $end
 			: gmdate( 'Y-m-d', strtotime( gmdate( 'Y-m-01', $ts ) . ' 00:00:00 UTC' ) - DAY_IN_SECONDS );
-		$cur_start = substr( $cur_end, 0, 7 ) . '-01';
-
-		$yoy_year  = (int) substr( $cur_start, 0, 4 ) - 1;
-		$yoy_start = sprintf( '%04d-%s-01', $yoy_year, substr( $cur_start, 5, 2 ) );
-		$yoy_end   = gmdate( 'Y-m-t', strtotime( $yoy_start . ' 00:00:00 UTC' ) );
-
-		$mom_end   = gmdate( 'Y-m-d', strtotime( $cur_start . ' 00:00:00 UTC' ) - DAY_IN_SECONDS );
-		$mom_start = substr( $mom_end, 0, 7 ) . '-01';
+		$cur_start   = substr( $cur_end, 0, 7 ) . '-01';
+		$prior_end   = gmdate( 'Y-m-d', strtotime( $cur_start . ' 00:00:00 UTC' ) - DAY_IN_SECONDS );
+		$prior_start = substr( $prior_end, 0, 7 ) . '-01';
 
 		return array(
-			'start'    => $cur_start,
-			'end'      => $cur_end,
-			'yoyStart' => $yoy_start,
-			'yoyEnd'   => $yoy_end,
-			'momStart' => $mom_start,
-			'momEnd'   => $mom_end,
+			'start'      => $cur_start,
+			'end'        => $cur_end,
+			'priorStart' => $prior_start,
+			'priorEnd'   => $prior_end,
 		);
 	}
 
@@ -433,38 +426,30 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Last full calendar month compared YoY (same month last year) when GA4 full-month data exists
-	 * for both periods, otherwise MoM (prior full calendar month).
+	 * Last full calendar month compared month-over-month against the previous full calendar month.
 	 *
-	 * @param array<string,array{sessions:int,keyEvents:int}>                                                $ga4_days
-	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}>                              $gsc_days
-	 * @param array{start:string,end:string,yoyStart:string,yoyEnd:string,momStart:string,momEnd:string}     $month
+	 * @param array<string,array{sessions:int,keyEvents:int}>                   $ga4_days
+	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $gsc_days
+	 * @param array{start:string,end:string,priorStart:string,priorEnd:string}  $month
 	 * @return array<string,mixed>
 	 */
 	private static function monthly_window( string $site_id, array $ga4_days, array $gsc_days, array $month ): array {
-		$ga4_cur = self::ga4_from_days( $ga4_days, $month['start'], $month['end'], true );
-		$ga4_yoy = self::ga4_from_days( $ga4_days, $month['yoyStart'], $month['yoyEnd'], true );
-		$ga4_mom = self::ga4_from_days( $ga4_days, $month['momStart'], $month['momEnd'], true );
-
-		$use_yoy     = ( $ga4_cur !== null && $ga4_yoy !== null );
-		$prior_start = $use_yoy ? $month['yoyStart'] : $month['momStart'];
-		$prior_end   = $use_yoy ? $month['yoyEnd'] : $month['momEnd'];
-		$ga4_prior   = $use_yoy ? $ga4_yoy : $ga4_mom;
-
+		$ga4_cur   = self::ga4_from_days( $ga4_days, $month['start'], $month['end'], true );
+		$ga4_prior = self::ga4_from_days( $ga4_days, $month['priorStart'], $month['priorEnd'], true );
 		$gsc_cur   = self::gsc_from_days( $gsc_days, $month['start'], $month['end'], self::MIN_MONTHLY_DAYS );
-		$gsc_prior = self::gsc_from_days( $gsc_days, $prior_start, $prior_end, self::MIN_MONTHLY_DAYS );
+		$gsc_prior = self::gsc_from_days( $gsc_days, $month['priorStart'], $month['priorEnd'], self::MIN_MONTHLY_DAYS );
 
 		return array(
 			'startDate'      => $month['start'],
 			'endDate'        => $month['end'],
-			'priorStartDate' => $prior_start,
-			'priorEndDate'   => $prior_end,
-			'comparison'     => $use_yoy ? 'yoy' : 'mom',
+			'priorStartDate' => $month['priorStart'],
+			'priorEndDate'   => $month['priorEnd'],
+			'comparison'     => 'mom',
 			'gsc'            => self::pair( $gsc_cur, $gsc_prior ),
 			'ga4'            => self::pair( $ga4_cur, $ga4_prior ),
-			'gbp'            => self::pair( self::gbp( $site_id, $month['start'], $month['end'] ), self::gbp( $site_id, $prior_start, $prior_end ) ),
+			'gbp'            => self::pair( self::gbp( $site_id, $month['start'], $month['end'] ), self::gbp( $site_id, $month['priorStart'], $month['priorEnd'] ) ),
 			'ai'             => self::ai( $site_id, $month['start'], $month['end'] ),
-			'leads'          => self::pair( self::leads( $site_id, $month['start'], $month['end'] ), self::leads( $site_id, $prior_start, $prior_end ) ),
+			'leads'          => self::pair( self::leads( $site_id, $month['start'], $month['end'] ), self::leads( $site_id, $month['priorStart'], $month['priorEnd'] ) ),
 		);
 	}
 
