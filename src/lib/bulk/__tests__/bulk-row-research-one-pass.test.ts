@@ -52,7 +52,8 @@ describe("bulk row research one brief pass", () => {
 
   it("keeps DataForSEO and skips OpenRouter keyword analysis", () => {
     const keywordAnalyze = readFileSync(keywordAnalyzePath, "utf8");
-    expect(keywordAnalyze).toMatch(/fan-out brief path/);
+    expect(keywordAnalyze).toMatch(/emptyKeywordAiAnalysis/);
+    expect(keywordAnalyze).not.toMatch(/fan-out brief path/);
     expect(keywordAnalyze).not.toMatch(/analyzeKeywordWithAI/);
     expect(keywordAnalyze).not.toMatch(/OpenRouter keyword analysis started/);
   });

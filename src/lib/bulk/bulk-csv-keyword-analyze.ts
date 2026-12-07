@@ -81,7 +81,7 @@ export type AnalyzeBulkCsvKeywordInput = {
   connectedSite?: ConnectedSiteSummary;
 };
 
-/** Stateless bulk CSV keyword research: DataForSEO only. Fan-out owns the brief. */
+/** Stateless bulk CSV keyword research: DataForSEO only (brief runs in research enrichment). */
 export async function analyzeBulkCsvKeyword(
   input: AnalyzeBulkCsvKeywordInput,
 ): Promise<KeywordAnalysisComplete> {
@@ -133,7 +133,6 @@ export async function analyzeBulkCsvKeyword(
     serpError: Boolean(serpRaw && typeof serpRaw === "object" && "error" in (serpRaw as object)),
   });
 
-  logBulkRunStep("keyword research skipping OpenRouter (fan-out brief path)");
   const keywordResult: KeywordResearchResult = {
     primaryKeyword: formattedPrimaryKeyword,
     keywordData: keywordDataForPipeline,
