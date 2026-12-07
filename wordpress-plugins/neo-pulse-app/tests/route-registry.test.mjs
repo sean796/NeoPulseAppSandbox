@@ -71,12 +71,11 @@ describe("neo-pulse-app route registry", () => {
     );
     const publicEntries = publicBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
     const machineEntries = machineBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
-    expect(publicEntries.length).toBe(26);
+    expect(publicEntries.length).toBe(25);
     expect(machineEntries.length).toBe(2);
     expect(dispatcherSource).not.toContain("organic-dashboard/client-report/");
     for (const entry of [
       "'GET', 'auth/me'",
-      "'GET', 'auth/users'",
       "'POST', 'auth/login'",
       "'POST', 'auth/logout'",
       "'POST', 'auth/register'",

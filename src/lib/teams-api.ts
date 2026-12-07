@@ -74,33 +74,9 @@ export async function fetchAuthMe(): Promise<AuthMeResponse> {
   }
 }
 
-export type AuthPickerUser = {
-  email: string;
-  displayName: string;
-};
-
-export async function fetchAuthUsers(): Promise<{
-  ok: boolean;
-  users?: AuthPickerUser[];
-  error?: string;
-}> {
-  const res = await api(`/auth/users?_=${Date.now()}`);
-  const raw = stripJsonBom(await res.text());
-  let data: { ok?: boolean; users?: AuthPickerUser[]; error?: string } = {};
-  try {
-    data = JSON.parse(raw) as { ok?: boolean; users?: AuthPickerUser[]; error?: string };
-  } catch {
-    return { ok: false, error: formatApiTransportError(raw, res) };
-  }
-  if (!res.ok || !data.ok) {
-    return { ok: false, error: data.error || res.statusText || "Could not load users" };
-  }
-  return { ok: true, users: Array.isArray(data.users) ? data.users : [] };
-}
-
-/** Email picker sign-in. No password. */
+/** Default-email sign-in. No password. */
 export async function loginWithEmail(
-  email: string,
+  email: string = "sean@neodigital.ca",
 ): Promise<{ ok: boolean; error?: string; sessionToken?: string }> {
   const res = await api("/auth/login", {
     method: "POST",

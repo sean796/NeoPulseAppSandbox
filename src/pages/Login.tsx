@@ -4,12 +4,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearLegacyDeviceAuth } from "@/lib/auth-device";
 import { AUTH_DISABLED } from "@/lib/auth-disabled";
-import { fetchAuthUsers, type AuthPickerUser } from "@/lib/teams-api";
 import { LogIn } from "lucide-react";
 import {
   NEO_PULSE_BRAND_LOCKUP_SRC,
 } from "@/lib/neo-pulse-branding-assets";
 import { RowButton } from "@/ui";
+
+const DEFAULT_LOGIN_EMAIL = "sean@neodigital.ca";
 
 export default function Login() {
   const { user, loading, login } = useAuth();
@@ -22,10 +23,8 @@ export default function Login() {
     from?.pathname && from.pathname !== "/login" && from.pathname !== "/register"
       ? `${from.pathname}${from.search ?? ""}`
       : "/";
-  const [users, setUsers] = useState<AuthPickerUser[]>([]);
   const [error, setError] = useState("");
-  const [listLoading, setListLoading] = useState(true);
-  const [submittingEmail, setSubmittingEmail] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     clearLegacyDeviceAuth();
@@ -39,53 +38,20 @@ export default function Login() {
     if (!loading && user) navigate(returnTo, { replace: true });
   }, [user, loading, navigate, returnTo]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadUsers() {
-      setListLoading(true);
-      setError("");
-      try {
-        const result = await fetchAuthUsers();
-        if (cancelled) return;
-        if (!result.ok) {
-          setUsers([]);
-          setError(result.error || "Could not load users");
-          return;
-        }
-        const list = result.users ?? [];
-        setUsers(list);
-        if (list.length === 0) {
-          setError("No users available");
-        }
-      } catch {
-        if (!cancelled) {
-          setUsers([]);
-          setError("Could not load users");
-        }
-      } finally {
-        if (!cancelled) setListLoading(false);
-      }
-    }
-    void loadUsers();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function handlePick(email: string) {
+  async function handleSignIn() {
     setError("");
-    setSubmittingEmail(email);
+    setSubmitting(true);
     try {
-      const result = await login(email);
+      const result = await login(DEFAULT_LOGIN_EMAIL);
       if (result.ok) {
         navigate(returnTo, { replace: true });
       } else {
-        setError(result.error || "Unknown email");
+        setError(result.error || "Could not sign in");
       }
     } catch {
       setError("Something went wrong. Try again.");
     } finally {
-      setSubmittingEmail(null);
+      setSubmitting(false);
     }
   }
 
@@ -106,41 +72,23 @@ export default function Login() {
             alt="NEO Pulse"
             className="h-10 w-auto"
           />
-          <p className="text-muted-foreground">Choose your email</p>
         </div>
         <div className="space-y-dashboard">
-          <div className="min-h-[12rem] space-y-2">
-            {listLoading ? (
-              <p className="text-base text-muted-foreground">Loading users…</p>
-            ) : (
-              users.map((u) => (
-                <RowButton
-                  key={u.email}
-                  type="button"
-                  disabled={submittingEmail !== null}
-                  onClick={() => void handlePick(u.email)}
-                >
-                  <LogIn className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-base text-foreground">
-                      {u.displayName || u.email}
-                    </span>
-                    <span className="block truncate text-base text-muted-foreground tabular-nums">
-                      {u.email}
-                    </span>
-                  </span>
-                  {submittingEmail === u.email ? (
-                    <span className="shrink-0 text-base text-muted-foreground">Signing in…</span>
-                  ) : null}
-                </RowButton>
-              ))
-            )}
+          <div className="min-h-[3rem]">
+            <RowButton
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleSignIn()}
+            >
+              <LogIn className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate text-base text-foreground">
+                {submitting ? "Signing in…" : "Sign in"}
+              </span>
+            </RowButton>
           </div>
-          {error ? (
-            <p className="text-base text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
+          <p className="min-h-[1.5rem] text-base text-destructive" role="alert">
+            {error || "\u00a0"}
+          </p>
           <p className="text-center text-base text-muted-foreground">
             <a href="/terms-of-service" className="hover:underline">
               Terms of Service

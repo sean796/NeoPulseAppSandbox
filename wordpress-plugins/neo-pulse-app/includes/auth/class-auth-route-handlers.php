@@ -23,10 +23,6 @@ class Neo_Pulse_App_Auth_Route_Handlers {
 			self::me();
 			return;
 		}
-		if ( $subpath === 'users' && $method === 'GET' ) {
-			self::users();
-			return;
-		}
 		if ( $subpath === 'login' && $method === 'POST' ) {
 			self::login( $body );
 			return;
@@ -76,6 +72,9 @@ class Neo_Pulse_App_Auth_Route_Handlers {
 		$user = Neo_Pulse_App_Auth_Session::require_user();
 		if ( ! $user ) {
 			$user = self::bridge_wordpress_user();
+		}
+		if ( ! $user ) {
+			$user = Neo_Pulse_App_Auth_Session::sign_in_default_user();
 		}
 		if ( ! $user ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'username' => null, 'user' => null ) );
@@ -162,23 +161,22 @@ class Neo_Pulse_App_Auth_Route_Handlers {
 		return $user;
 	}
 
-	private static function users(): void {
-		Neo_Pulse_App_Api_Dispatcher::send_json(
-			array(
-				'ok'    => true,
-				'users' => Neo_Pulse_App_Teams_Store::list_users_for_picker(),
-			)
-		);
-	}
-
 	/**
-	 * Email picker sign-in. No password. Bearer token only (no cookie).
+	 * Default-email sign-in. No password. Bearer token only (no cookie).
 	 *
 	 * @param array<string,mixed> $body
 	 */
 	private static function login( array $body ): void {
 		$login = isset( $body['email'] ) ? (string) $body['email'] : ( isset( $body['username'] ) ? (string) $body['username'] : '' );
-		$user  = Neo_Pulse_App_Teams_Store::get_user_by_email( $login );
+		$login = sanitize_email( strtolower( trim( $login ) ) );
+		if ( $login === '' ) {
+			$login = Neo_Pulse_App_Auth_Session::DEFAULT_LOGIN_EMAIL;
+		}
+		if ( $login !== Neo_Pulse_App_Auth_Session::DEFAULT_LOGIN_EMAIL ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unknown email' ), 401 );
+			return;
+		}
+		$user = Neo_Pulse_App_Teams_Store::get_user_by_email( $login );
 		if ( ! $user ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unknown email' ), 401 );
 			return;

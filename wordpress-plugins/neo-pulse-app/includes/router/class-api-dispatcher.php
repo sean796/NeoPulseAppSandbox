@@ -110,7 +110,6 @@ class Neo_Pulse_App_Api_Dispatcher {
 	private static function public_routes(): array {
 		return array(
 			array( 'GET', 'auth/me' ),
-			array( 'GET', 'auth/users' ),
 			array( 'POST', 'auth/login' ),
 			array( 'POST', 'auth/logout' ),
 			array( 'POST', 'auth/register' ),

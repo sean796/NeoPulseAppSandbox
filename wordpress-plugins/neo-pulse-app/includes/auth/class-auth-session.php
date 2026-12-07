@@ -11,6 +11,9 @@ class Neo_Pulse_App_Auth_Session {
 
 	const COOKIE_NAME = 'neo_pulse_session';
 
+	/** Sole allowed browser sign-in email (local + live). */
+	const DEFAULT_LOGIN_EMAIL = 'sean@neodigital.ca';
+
 	public static function start(): void {
 		// Kept for callers; signed cookies do not need PHP sessions.
 	}
@@ -203,9 +206,6 @@ class Neo_Pulse_App_Auth_Session {
 		unset( $_COOKIE[ self::COOKIE_NAME ] );
 	}
 
-	/**
-	 * @return array<string,mixed>|null
-	 */
 	private static function is_local_dev_host(): bool {
 		$host = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		$host = (string) preg_replace( '/:\d+$/', '', $host );
@@ -213,31 +213,27 @@ class Neo_Pulse_App_Auth_Session {
 	}
 
 	/**
-	 * Local Docker only. Production hosts never take this path.
+	 * Sign in as DEFAULT_LOGIN_EMAIL and write the session cookie.
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	private static function local_dev_user(): ?array {
-		foreach ( array( 'sean@neodigital.ca' ) as $email ) {
-			$user = Neo_Pulse_App_Teams_Store::get_user_by_email( $email );
-			if ( $user ) {
-				return $user;
-			}
+	public static function sign_in_default_user(): ?array {
+		$user = Neo_Pulse_App_Teams_Store::get_user_by_email( self::DEFAULT_LOGIN_EMAIL );
+		if ( ! $user ) {
+			return null;
 		}
-		$picker = Neo_Pulse_App_Teams_Store::list_users_for_picker();
-		$email  = isset( $picker[0]['email'] ) ? (string) $picker[0]['email'] : '';
-		return $email !== '' ? Neo_Pulse_App_Teams_Store::get_user_by_email( $email ) : null;
+		$user_id = (int) $user['id'];
+		$teams   = Neo_Pulse_App_Teams_Store::list_teams_for_user( $user_id );
+		$team_id = count( $teams ) > 0 ? (int) $teams[0]['id'] : null;
+		self::set_session( $user_id, $team_id );
+		return $user;
 	}
 
 	public static function require_user(): ?array {
 		$user_id = self::user_id();
 		if ( $user_id === null && self::is_local_dev_host() ) {
-			$user = self::local_dev_user();
+			$user = self::sign_in_default_user();
 			if ( $user ) {
-				$user_id = (int) $user['id'];
-				$teams   = Neo_Pulse_App_Teams_Store::list_teams_for_user( $user_id );
-				$team_id = count( $teams ) > 0 ? (int) $teams[0]['id'] : null;
-				self::set_session( $user_id, $team_id );
 				return $user;
 			}
 		}
