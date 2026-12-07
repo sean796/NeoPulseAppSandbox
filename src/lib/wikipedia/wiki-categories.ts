@@ -1,5 +1,5 @@
 import type { GetPagesInCategoryOptions } from "./types";
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { logger } from "@/lib/logger";
 
 /**
@@ -40,11 +40,7 @@ export async function searchWikipediaCategories(
       const apiUrl = getMediaWikiApiUrlWithQuery(params);
       const titles: string[] = [];
       try {
-        const response = await fetch(apiUrl, {
-          method: "GET",
-          headers: { Accept: "application/json" },
-          mode: "cors",
-        });
+        const response = await fetch(apiUrl, mediaWikiApiFetchInit());
         if (!response.ok) return titles;
         const data = await response.json();
         const rows = data?.query?.search;
@@ -106,11 +102,7 @@ export async function getPagesInCategory(
     const apiUrl = getMediaWikiApiUrlWithQuery(params);
 
     try {
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const response = await fetch(apiUrl, mediaWikiApiFetchInit());
 
       if (!response.ok) break;
 
@@ -154,11 +146,7 @@ export async function getSubcategoriesInCategory(
   const apiUrl = getMediaWikiApiUrlWithQuery(params);
 
   try {
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const response = await fetch(apiUrl, mediaWikiApiFetchInit());
     if (!response.ok) return [];
     const data = await response.json();
     const members = data.query?.categorymembers ?? [];

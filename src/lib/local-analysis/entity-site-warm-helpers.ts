@@ -113,14 +113,20 @@ export function buildBundleFromLegs(
   inventory: LoadBulkSitemapInventoryResult,
   gscRes: FetchCompetitorGscQueriesResult,
   bulkInventoryRows: SiteInventoryBulkRow[],
+  inventoryError?: string,
 ): EntitySiteWarmBundle {
   const dateRange = gscRes.dateRange ?? getDefaultGscCompetitorDateRange();
 
   if (inventory.totalRows === 0 && canWarmEntitySite(site)) {
+    const detail =
+      inventoryError?.trim() ||
+      Object.values(inventory.errors ?? {}).find((v) => typeof v === "string" && v.trim())?.trim();
     return {
       ...emptyWarmBundle(
         site,
-        "WordPress sitemap inventory is empty. Connect the site and ensure Pages, Posts, and SAP sitemaps return URLs.",
+        detail
+          ? `WordPress sitemap inventory request failed: ${detail}`
+          : "WordPress sitemap inventory is empty. Connect the site and ensure Pages, Posts, and SAP sitemaps return URLs.",
       ),
       inventory,
       credentialsKey: credKey,

@@ -1,7 +1,7 @@
 /**
  * Harvest article titles linked from Wikipedia "List of neighbourhoods in …" pages (generic; no gazetteers).
  */
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { checkWikipediaPageExists } from "./mediawiki-search";
 
 const MAX_TITLE_LEN = 120;
@@ -51,9 +51,7 @@ export async function fetchMainNamespaceLinksFromPageTitle(
     let data: QueryLinksBatch;
     try {
       const url = getMediaWikiApiUrlWithQuery(params);
-      const res = await fetch(url, {
-        headers: { Accept: "application/json" },
-      });
+      const res = await fetch(url, mediaWikiApiFetchInit());
       if (!res.ok) break;
       data = (await res.json()) as QueryLinksBatch;
     } catch {

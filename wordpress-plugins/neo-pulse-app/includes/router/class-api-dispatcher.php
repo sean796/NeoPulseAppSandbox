@@ -672,7 +672,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 		header( 'Access-Control-Allow-Origin: ' . $origin );
 		header( 'Vary: Origin' );
 		header( 'Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS' );
-		header( 'Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, X-Requested-With, X-DataForSEO-Api-Key, Mcp-Session-Id, MCP-Protocol-Version' );
+		header( 'Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, X-Requested-With, X-DataForSEO-Api-Key, X-OpenRouter-Api-Key, X-Pulse-Host-Api-Token, Mcp-Session-Id, MCP-Protocol-Version' );
 		header( 'Access-Control-Allow-Credentials: true' );
 	}
 }

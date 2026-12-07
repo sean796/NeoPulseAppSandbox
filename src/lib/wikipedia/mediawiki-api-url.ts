@@ -1,3 +1,4 @@
+import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import { backendApiUrl } from "../wordpress-api/connection";
 
 /**
@@ -6,4 +7,13 @@ import { backendApiUrl } from "../wordpress-api/connection";
  */
 export function getMediaWikiApiUrlWithQuery(params: URLSearchParams): string {
   return `${backendApiUrl("/wikipedia/api")}?${params.toString()}`;
+}
+
+export function mediaWikiApiFetchInit(): RequestInit {
+  return {
+    method: "GET",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ Accept: "application/json" }),
+    mode: "cors",
+  };
 }

@@ -120,6 +120,7 @@ async function runWarmFetch(site: WordPressSite): Promise<EntitySiteWarmBundle> 
   const hasWpCreds = canWarmEntitySite(site);
 
   let inventory = emptyInventoryResult();
+  let inventoryError: string | undefined;
   let gscRes: FetchCompetitorGscQueriesResult = {
     ok: false,
     dateRange,
@@ -166,7 +167,11 @@ async function runWarmFetch(site: WordPressSite): Promise<EntitySiteWarmBundle> 
           resolveInventoryLeg(site.id);
           return inv;
         })
-        .catch(() => {
+        .catch((err: unknown) => {
+          inventoryError =
+            err instanceof Error && err.message.trim()
+              ? err.message.trim()
+              : "WordPress sitemap inventory request failed.";
           resolveInventoryLeg(site.id);
           return inventory;
         })
@@ -176,7 +181,7 @@ async function runWarmFetch(site: WordPressSite): Promise<EntitySiteWarmBundle> 
   resolveInventoryLeg(site.id);
 
   const bulkInventoryRows = hasWpCreds ? (getBulkGenerationWpInventoryIfReady(site.id) ?? []) : [];
-  return buildBundleFromLegs(site, credKey, inventory, gscRes, bulkInventoryRows);
+  return buildBundleFromLegs(site, credKey, inventory, gscRes, bulkInventoryRows, inventoryError);
 }
 
 function startBackgroundRefresh(site: WordPressSite): void {

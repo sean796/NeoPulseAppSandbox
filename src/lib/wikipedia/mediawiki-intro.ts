@@ -1,4 +1,4 @@
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 
 /** ~max chars per intro from the MediaWiki extracts API (before prompt clamp). */
 export const SAP_WIKI_INTRO_EXCHARS = 1200;
@@ -26,11 +26,7 @@ export async function fetchWikipediaIntroPlainText(
     origin: "*",
   });
   try {
-    const response = await fetch(getMediaWikiApiUrlWithQuery(params), {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const response = await fetch(getMediaWikiApiUrlWithQuery(params), mediaWikiApiFetchInit());
     if (!response.ok) return "";
     const data = await response.json();
     const page = data?.query?.pages?.[0];

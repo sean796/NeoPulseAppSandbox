@@ -1,5 +1,5 @@
 import type { ValidatedEntityResult } from "./types";
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { logger } from "@/lib/logger";
 
 const WIKI_BATCH_SIZE = 50;
@@ -44,11 +44,7 @@ export async function filterOrderedTitlesToExistingCanonical(orderedTitles: stri
     });
     const apiUrl = getMediaWikiApiUrlWithQuery(params);
     try {
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const response = await fetch(apiUrl, mediaWikiApiFetchInit());
       if (!response.ok) continue;
       const data = await response.json();
       if (!data.query?.pages) continue;
@@ -95,11 +91,7 @@ export async function validateEntitiesExist(candidates: string[]): Promise<Valid
     });
     const apiUrl = getMediaWikiApiUrlWithQuery(params);
     try {
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const response = await fetch(apiUrl, mediaWikiApiFetchInit());
       if (!response.ok) continue;
       const data = await response.json();
       if (!data.query?.pages) continue;

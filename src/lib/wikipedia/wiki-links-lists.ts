@@ -1,4 +1,4 @@
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { logger } from "@/lib/logger";
 
 /**
@@ -37,11 +37,7 @@ export async function getLinksFromWikipediaPage(
     const linksApiUrl = getMediaWikiApiUrlWithQuery(linksParams);
 
     try {
-      const linksResponse = await fetch(linksApiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const linksResponse = await fetch(linksApiUrl, mediaWikiApiFetchInit());
 
       if (!linksResponse.ok) {
         break;
@@ -106,11 +102,7 @@ export async function extractEntitiesFromWikipediaList(pageTitle: string): Promi
   const linksApiUrl = getMediaWikiApiUrlWithQuery(linksParams);
 
   try {
-    const linksResponse = await fetch(linksApiUrl, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const linksResponse = await fetch(linksApiUrl, mediaWikiApiFetchInit());
 
     if (linksResponse.ok) {
       const linksData = await linksResponse.json();
@@ -156,11 +148,7 @@ export async function extractEntitiesFromWikipediaList(pageTitle: string): Promi
   const apiUrl = getMediaWikiApiUrlWithQuery(params);
 
   try {
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const response = await fetch(apiUrl, mediaWikiApiFetchInit());
 
     if (!response.ok) {
       return [];

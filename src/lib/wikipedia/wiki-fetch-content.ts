@@ -1,6 +1,6 @@
 import { summarizeContentWithAI, type SummarizationOptions } from "../content-summarizer";
 import type { WikipediaChunk, WikipediaFetchOptions } from "./types";
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { resolveModelForAgentCategory } from "@/lib/openrouter-agent-category-api";
 import { logger } from "@/lib/logger";
 
@@ -247,11 +247,7 @@ export async function fetchWikipediaContent(
   while (attempts < retries) {
     try {
       attempts++;
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const response = await fetch(apiUrl, mediaWikiApiFetchInit());
 
 
       if (!response.ok) {

@@ -1,6 +1,6 @@
 import { isLocalGridWikiConsoleTraceActive, localGridWikiConsoleLog, localGridWikiConsoleWarn } from "@/lib/local-grid-studio/local-grid-wiki-console-trace";
 import { logger } from "@/lib/logger";
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 
 /**
  * Checks if a Wikipedia page exists for an entity (lightweight check, no content fetch)
@@ -33,11 +33,7 @@ export async function checkWikipediaPageExists(
   while (attempts < retries) {
     try {
       attempts++;
-      const response = await fetch(apiUrl, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        mode: "cors",
-      });
+      const response = await fetch(apiUrl, mediaWikiApiFetchInit());
 
       if (!response.ok) {
         if (response.status >= 500 && attempts < retries) {
@@ -122,11 +118,7 @@ export async function searchWikipediaPages(query: string, limit: number = 50): P
   }
 
   try {
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const response = await fetch(apiUrl, mediaWikiApiFetchInit());
 
     if (!response.ok) {
       if (trace) {

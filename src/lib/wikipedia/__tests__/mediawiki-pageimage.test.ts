@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setSessionToken } from "@/lib/auth-device";
+import { mediaWikiApiFetchInit } from "../mediawiki-api-url";
 import {
   fetchWikipediaPageImageUrl,
   fetchWikipediaPageLeadImage,
@@ -188,5 +190,20 @@ describe("fetchWikipediaPageLeadImage", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await fetchWikipediaPageLeadImage("Some Place")).toBeNull();
+  });
+});
+
+describe("mediaWikiApiFetchInit", () => {
+  afterEach(() => {
+    setSessionToken(null);
+  });
+
+  it("includes credentials and Bearer session header for authenticated proxy calls", () => {
+    setSessionToken("test-session-token");
+    const init = mediaWikiApiFetchInit();
+    expect(init.credentials).toBe("include");
+    const headers = new Headers(init.headers);
+    expect(headers.get("Accept")).toBe("application/json");
+    expect(headers.get("Authorization")).toBe("Bearer test-session-token");
   });
 });

@@ -1,4 +1,4 @@
-import { getMediaWikiApiUrlWithQuery } from "./mediawiki-api-url";
+import { getMediaWikiApiUrlWithQuery, mediaWikiApiFetchInit } from "./mediawiki-api-url";
 import { checkWikipediaPageExists, searchWikipediaPages } from "./mediawiki-search";
 import { wikipediaArticleUrl } from "./wiki-urls";
 import { logger } from "@/lib/logger";
@@ -66,11 +66,7 @@ export async function fetchWikipediaPageImageUrl(
 
   const apiUrl = getMediaWikiApiUrlWithQuery(params);
   try {
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      mode: "cors",
-    });
+    const response = await fetch(apiUrl, mediaWikiApiFetchInit());
     if (!response.ok) return null;
 
     const data = (await response.json()) as {

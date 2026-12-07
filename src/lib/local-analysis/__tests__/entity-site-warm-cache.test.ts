@@ -262,10 +262,11 @@ describe("entity-site-warm-cache", () => {
     expect(getEntitySiteWarmCacheIfReady(site.id)?.counts.inventoryTotal).toBe(45);
   });
 
-  it("ensureEntitySiteWarmCache resolves when inventory load fails", async () => {
+  it("ensureEntitySiteWarmCache resolves when inventory load fails and preserves error detail", async () => {
     loadInventoryMock.mockRejectedValueOnce(new Error("<html>504 Gateway Time-out</html>"));
     await expect(ensureEntitySiteWarmCache(site)).resolves.toMatchObject({
       counts: { inventoryTotal: 0 },
+      error: expect.stringContaining("504 Gateway Time-out"),
     });
     expect(fetchGscMock).toHaveBeenCalled();
   });

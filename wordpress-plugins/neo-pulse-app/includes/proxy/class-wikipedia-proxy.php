@@ -36,15 +36,14 @@ class Neo_Pulse_App_Wikipedia_Proxy {
 			return;
 		}
 
-		$status = (int) wp_remote_retrieve_response_code( $response );
-		$body   = wp_remote_retrieve_body( $response );
-		$ct     = wp_remote_retrieve_header( $response, 'content-type' );
-		status_header( $status );
-		if ( is_string( $ct ) && $ct !== '' ) {
-			header( 'Content-Type: ' . $ct );
-		} else {
-			header( 'Content-Type: application/json; charset=utf-8' );
-		}
-		echo $body;
+		$status       = (int) wp_remote_retrieve_response_code( $response );
+		$body         = wp_remote_retrieve_body( $response );
+		$ct           = wp_remote_retrieve_header( $response, 'content-type' );
+		$content_type = ( is_string( $ct ) && $ct !== '' ) ? $ct : 'application/json; charset=utf-8';
+		Neo_Pulse_App_Api_Dispatcher::send_raw(
+			$status > 0 ? $status : 502,
+			$body,
+			array( 'Content-Type' => $content_type )
+		);
 	}
 }
