@@ -7,6 +7,7 @@ import {
   type TaskSummaryClientCard,
   type TaskSummaryEmailDraft,
   type TaskSummaryHighlightTone,
+  type TaskSummarySeasonLabel,
 } from "@/lib/task-summary-email/task-summary-email-types";
 
 const FONT = "font-family:Arial,Helvetica,sans-serif;";
@@ -85,6 +86,14 @@ export function aiDeltaPill(delta: number | null): DeltaPill | null {
   const signed = `${delta > 0 ? "+" : ""}${delta} pts`;
   if (delta > 0) return { label: signed, bg: "#14532d", fg: "#4ade80" };
   return { label: signed, bg: "#27272a", fg: "#d4d4d8" };
+}
+
+export function seasonLabelPill(
+  seasonLabel: TaskSummarySeasonLabel | null | undefined,
+): DeltaPill | null {
+  if (seasonLabel === "Busy season") return { label: "Busy season", bg: "#0c4a6e", fg: "#7dd3fc" };
+  if (seasonLabel === "Off season") return { label: "Off season", bg: "#27272a", fg: "#d4d4d8" };
+  return null;
 }
 
 function escapeHtml(value: string): string {
@@ -225,11 +234,12 @@ ${bullets}`;
 
 function renderClientCard(card: TaskSummaryClientCard): string {
   const tone = toneMeta(card.tone);
+  const seasonPill = seasonLabelPill(card.metrics.seasonLabel);
   const subtitle = card.subtitle.trim();
   const callout = card.callout.trim();
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-left:4px solid ${tone.border};border-radius:6px;margin:0 0 14px 0;">
 <tr><td style="padding:18px 20px;">
-<div style="${FONT}font-size:17px;font-weight:700;color:${TEXT};line-height:1.3;margin:0 0 4px 0;"><span style="color:${tone.dot};">&#9679;</span> ${escapeHtml(card.name)} <span style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:${tone.dot};">${escapeHtml(tone.label)}</span></div>
+<div style="${FONT}font-size:17px;font-weight:700;color:${TEXT};line-height:1.3;margin:0 0 4px 0;"><span style="color:${tone.dot};">&#9679;</span> ${escapeHtml(card.name)} <span style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:${tone.dot};">${escapeHtml(tone.label)}</span>${seasonPill ? `&nbsp;&nbsp;${pillHtml(seasonPill)}` : ""}</div>
 ${subtitle ? `<div style="${FONT}font-size:14px;color:${MUTED};line-height:1.5;margin:0 0 12px 0;">${escapeHtml(subtitle)}</div>` : `<div style="height:8px;line-height:8px;font-size:1px;">&nbsp;</div>`}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
 <tr>
@@ -263,8 +273,9 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
   const body = cards
     .map((card) => {
       const m = card.metrics;
+      const seasonSuffix = m.seasonLabel ? ` (${m.seasonLabel})` : "";
       const lines = [
-        `${card.name} - ${toneMeta(card.tone).label.toUpperCase()}`,
+        `${card.name} - ${toneMeta(card.tone).label.toUpperCase()}${seasonSuffix}`,
         card.subtitle.trim(),
       ];
       const nowLabel = m.monthLabel || "Last month";

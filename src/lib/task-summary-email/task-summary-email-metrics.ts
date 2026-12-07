@@ -9,7 +9,12 @@ import type {
   TaskSummaryClientCard,
   TaskSummaryClientMetrics,
   TaskSummaryHighlightTone,
+  TaskSummarySeasonLabel,
 } from "@/lib/task-summary-email/task-summary-email-types";
+import {
+  resolveClientSeasonLabel,
+  seasonalityProfileForSite,
+} from "@/lib/task-summary-email/task-summary-email-seasonality";
 
 export const WEEKLY_WINDOW_LABEL = "7 days";
 export const MONTHLY_WINDOW_LABEL = "last full month";
@@ -97,7 +102,11 @@ function shortMonthLabel(ymd: string, includeYear = false): string | undefined {
 export function buildClientMetrics(
   weekly: SummaryWindow,
   monthly: SummaryWindow,
-  onboarding?: { addedDate?: string | null; warmingPhase?: boolean },
+  onboarding?: {
+    addedDate?: string | null;
+    warmingPhase?: boolean;
+    seasonLabel?: TaskSummarySeasonLabel | null;
+  },
 ): TaskSummaryClientMetrics {
   const sessionsMonthly = monthly.ga4 ? monthly.ga4.current.sessions : null;
   const sessionsMonthlyPrior = monthly.ga4?.prior ? monthly.ga4.prior.sessions : null;
@@ -118,6 +127,7 @@ export function buildClientMetrics(
     comparison: monthly.comparison,
     addedDate: onboarding?.addedDate ?? null,
     warmingPhase: Boolean(onboarding?.warmingPhase),
+    seasonLabel: onboarding?.seasonLabel ?? null,
     aiVisibilityPct: ai ? ai.visibilityPct : null,
     aiVisibilityDelta: ai ? ai.visibilityDelta : null,
   };
@@ -145,13 +155,22 @@ export function baselineClientCards(metrics: WeeklySummaryMetrics): TaskSummaryC
   return metrics.clients.map((client) => {
     const addedDate = client.addedDate ?? client.site.addedDate ?? null;
     const warmingPhase = Boolean(client.warmingPhase);
+    const seasonLabel = resolveClientSeasonLabel(
+      client.site.siteUrl,
+      client.site.name,
+      client.monthly.startDate,
+    );
     return {
       id: `client-${client.site.id}`,
       siteId: client.site.id,
       name: client.site.name,
       tone: toneFromMonthlyGa4(client.monthly, warmingPhase),
       subtitle: "",
-      metrics: buildClientMetrics(client.weekly, client.monthly, { addedDate, warmingPhase }),
+      metrics: buildClientMetrics(client.weekly, client.monthly, {
+        addedDate,
+        warmingPhase,
+        seasonLabel,
+      }),
       doneTasks: [],
       callout: "",
       enabled: true,
@@ -219,13 +238,24 @@ export function metricsPacketForPrompt(metrics: WeeklySummaryMetrics): string {
       weekly: portfolioTotals(metrics.clients, "weekly"),
       monthly: portfolioTotals(metrics.clients, "monthly"),
     },
-    clients: metrics.clients.map((client) => ({
-      siteId: client.site.id,
-      name: client.site.name,
-      addedDate: client.addedDate ?? client.site.addedDate ?? null,
-      warmingPhase: Boolean(client.warmingPhase),
-      weekly: windowForPrompt(client.weekly),
-      monthly: windowForPrompt(client.monthly),
-    })),
+    clients: metrics.clients.map((client) => {
+      const profile = seasonalityProfileForSite(client.site.siteUrl, client.site.name);
+      const seasonLabel = resolveClientSeasonLabel(
+        client.site.siteUrl,
+        client.site.name,
+        client.monthly.startDate,
+      );
+      return {
+        siteId: client.site.id,
+        name: client.site.name,
+        addedDate: client.addedDate ?? client.site.addedDate ?? null,
+        warmingPhase: Boolean(client.warmingPhase),
+        seasonLabel,
+        vertical: profile?.vertical ?? null,
+        region: profile?.region ?? null,
+        weekly: windowForPrompt(client.weekly),
+        monthly: windowForPrompt(client.monthly),
+      };
+    }),
   });
 }

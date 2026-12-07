@@ -57,6 +57,7 @@ describe("task-summary-email-metrics", () => {
       comparison: undefined,
       addedDate: null,
       warmingPhase: false,
+      seasonLabel: null,
       aiVisibilityPct: 34,
       aiVisibilityDelta: -3,
     });
@@ -69,12 +70,14 @@ describe("task-summary-email-metrics", () => {
     const mYoy = buildClientMetrics(blindMagic!.weekly, yoyMonthly, {
       addedDate: "2026-11-10",
       warmingPhase: true,
+      seasonLabel: "Off season",
     });
     expect(mYoy.monthLabel).toBe("Nov '26");
     expect(mYoy.priorMonthLabel).toBe("Nov '25");
     expect(mYoy.comparison).toBe("yoy");
     expect(mYoy.addedDate).toBe("2026-11-10");
     expect(mYoy.warmingPhase).toBe(true);
+    expect(mYoy.seasonLabel).toBe("Off season");
     expect(buildClientMetrics(blindSpot!.weekly, blindSpot!.monthly)).toEqual({
       sessionsMonthly: null,
       sessionsMonthlyPrior: null,
@@ -85,6 +88,7 @@ describe("task-summary-email-metrics", () => {
       comparison: undefined,
       addedDate: null,
       warmingPhase: false,
+      seasonLabel: null,
       aiVisibilityPct: null,
       aiVisibilityDelta: null,
     });
@@ -105,6 +109,7 @@ describe("task-summary-email-metrics", () => {
     expect(cards.map((card) => card.siteId)).toEqual(["site-bm", "site-bs"]);
     expect(cards[0]?.tone).toBe("neutral");
     expect(cards[0]?.metrics.sessionsMonthly).toBe(1050);
+    expect(cards[0]?.metrics.seasonLabel).toBe("Off season");
     expect(cards[0]?.doneTasks).toEqual([]);
     expect(cards[1]?.tone).toBe("neutral");
     expect(cards[1]?.metrics.sessionsMonthly).toBeNull();

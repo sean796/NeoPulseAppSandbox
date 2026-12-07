@@ -13,6 +13,7 @@ import {
   formatCount,
   gaugeWidthPct,
   portfolioToneCounts,
+  seasonLabelPill,
   sessionsDeltaPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
@@ -98,6 +99,7 @@ export function TaskSummaryClientCard({
     monthLabel,
     priorMonthLabel,
     addedDate,
+    seasonLabel,
     aiVisibilityPct,
     aiVisibilityDelta,
   } = card.metrics;
@@ -159,6 +161,7 @@ export function TaskSummaryClientCard({
               </span>
             )}
           </div>
+          <MetricPill pill={seasonLabelPill(seasonLabel)} />
         </div>
         <CardHeaderActions editing={cardEditing} onToggleEdit={onToggleEdit} />
       </div>

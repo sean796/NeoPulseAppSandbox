@@ -3,6 +3,7 @@
  */
 
 export type TaskSummaryHighlightTone = "improving" | "warming" | "neutral" | "declining";
+export type TaskSummarySeasonLabel = "Busy season" | "Off season";
 
 export type TaskSummarySectionId =
   | "executive"
@@ -73,6 +74,7 @@ export type TaskSummaryClientMetrics = {
   comparison?: "yoy" | "mom";
   addedDate?: string | null;
   warmingPhase?: boolean;
+  seasonLabel?: TaskSummarySeasonLabel | null;
   aiVisibilityPct: number | null;
   aiVisibilityDelta: number | null;
 };
@@ -344,6 +346,10 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
             comparison: m.comparison === "yoy" || m.comparison === "mom" ? m.comparison : undefined,
             addedDate: typeof m.addedDate === "string" ? m.addedDate.trim() || null : null,
             warmingPhase: Boolean(m.warmingPhase),
+            seasonLabel:
+              m.seasonLabel === "Busy season" || m.seasonLabel === "Off season"
+                ? m.seasonLabel
+                : null,
             aiVisibilityPct: finiteOrNull(m.aiVisibilityPct),
             aiVisibilityDelta: finiteOrNull(m.aiVisibilityDelta),
           }
