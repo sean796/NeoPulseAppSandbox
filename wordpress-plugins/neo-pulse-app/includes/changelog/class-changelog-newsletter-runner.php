@@ -179,14 +179,15 @@ class Neo_Pulse_App_Changelog_Newsletter_Runner {
 		}
 		$lines = array();
 		foreach ( $commits as $c ) {
-			$files = ! empty( $c['files'] ) ? ' [files: ' . implode( ', ', array_slice( (array) $c['files'], 0, 8 ) ) . ']' : '';
-			$lines[] = '- ' . $c['date'] . ' ' . $c['subject'] . $files;
+			$files   = ! empty( $c['files'] ) ? ' [files: ' . implode( ', ', array_slice( (array) $c['files'], 0, 8 ) ) . ']' : '';
+			$body    = trim( (string) ( $c['body'] ?? '' ) );
+			$lines[] = '- ' . $c['date'] . ' ' . $c['subject'] . $files . ( $body !== '' ? "\n  " . substr( $body, 0, 1200 ) : '' );
 		}
 		$from = (string) $commits[0]['date'];
 		$to   = (string) $commits[ count( $commits ) - 1 ]['date'];
 		$user = "Covered period: {$from} to {$to} (" . count( $commits ) . " commits this week). Previous archive coverage ended: " . ( $covered ?? 'never (first entry)' ) . ".\n\nCommit pack (oldest first):\n" . implode( "\n", $lines ) . "\n\nWrite the weekly highlights changelog JSON now.\nCover the ENTIRE week pack. Pick the 3 to 5 MOST SIGNIFICANT product wins for a CEO.\nDo not write about the changelog newsletter, AgentMail, or email section tweaks.\nDo not fixate on the newest commits.";
 
-		$system = 'You write one weekly changelog entry for Neo Pulse. The commit pack is the FULL WEEK. Recency bias forbidden. Rank real product wins first: client reports that still ship when a source fails, Integrations/add-client workflows, GMB/website leads, deep links, API Keys, major reliability. BAN from highlights/title: this newsletter, AgentMail, AISEO/Google email sections, weekly-highlights format, changelog studio Friday auto-send meta, wave/audit/CI chore language. No intro paragraph. 3 to 5 most significant wins, different themes. Sections New/Improved/Fixed/Behind the scenes only when needed, max 2 to 4 bullets each. Never em dash. Output JSON only: {"title":"...","highlights":["..."],"sections":[{"heading":"New","items":["..."]}]}';
+		$system = 'You write one weekly changelog entry for Neo Pulse. The commit pack is the FULL WEEK and the ONLY source of facts. A commit body lists every feature in that ship; read subjects AND bodies. Recency bias forbidden. Rank by user impact in THIS pack (new screens, client-facing report features, new skills and agents first). Never name a feature that is not in the pack. BAN from highlights/title: this newsletter, AgentMail, AISEO/Google email sections, weekly-highlights format, changelog studio Friday auto-send meta, wave/audit/CI chore language. No intro paragraph. 3 to 5 most significant wins, different themes. Sections New/Improved/Fixed/Behind the scenes only when needed, max 2 to 4 bullets each. Never em dash. Output JSON only: {"title":"...","highlights":["..."],"sections":[{"heading":"New","items":["..."]}]}';
 
 		$raw = self::openrouter_json( self::WRITER_MODEL, $system, $user, 0.3, 4096 );
 		$title = isset( $raw['title'] ) ? trim( (string) $raw['title'] ) : '';

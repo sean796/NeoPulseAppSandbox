@@ -100,7 +100,7 @@ function formatPriorBlock(priorEntries: ChangelogPriorEntry[]): string {
 function buildUserPrompt(input: ChangelogAgentInput): string {
   const lines = input.commits.map((c) => {
     const files = c.files.length > 0 ? ` [files: ${c.files.slice(0, 8).join(", ")}]` : "";
-    const body = c.body.trim() ? `\n  ${c.body.trim().replace(/\s+/g, " ").slice(0, 400)}` : "";
+    const body = c.body.trim() ? `\n  ${c.body.trim().replace(/\s+/g, " ").slice(0, 1200)}` : "";
     return `- ${c.date} ${c.subject}${files}${body}`;
   });
   const from = input.commits[0]?.date ?? "";

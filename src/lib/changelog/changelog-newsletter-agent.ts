@@ -180,7 +180,7 @@ Perspective (non-negotiable):
 - This is a WEEKLY letter about MAJOR FEATURES only. Talk about what the feature is and what you can do with it.
 
 Audience:
-- Daily Pulse users. They care about big new product capabilities: Changelog, Integrations add-client, Google Business leads, Organic Website Leads.
+- Daily Pulse users. They care about big new product capabilities named in THIS week's pack (new screens, client-facing report features, new skills and agents).
 - Never write about small fixes, keys, deep links, or what something is "not".
 
 Banned jargon and topics (never in hook, body, or highlights):
