@@ -90,12 +90,10 @@ export async function generateRowOutputs(
 
   try {
     const runWikipediaLookup = async (): Promise<void> => {
-      if (
-        !options.skipWikipediaLookup
-        && row.entity
-        && row.entity.trim()
-        && !hasCsvFilledWikipediaUrl(row)
-      ) {
+      if (options.skipWikipediaLookup || hasCsvFilledWikipediaUrl(row)) {
+        return;
+      }
+      if (row.entity && row.entity.trim()) {
         options.onProgress?.(rowIndex, 0, `Fetching Wikipedia content for "${row.entity}"...`);
 
         try {
@@ -159,8 +157,6 @@ export async function generateRowOutputs(
           logger.error(`[Bulk Generator] Error fetching Wikipedia content for "${row.entity}":`, errorMessage);
           options.onProgress?.(rowIndex, 0, `Error fetching Wikipedia content for "${row.entity}", continuing without it...`);
         }
-      } else if (hasCsvFilledWikipediaUrl(row)) {
-        options.onProgress?.(rowIndex, 0, `Using CSV wikipedia_url; skipping Wikipedia KB fetch`);
       }
     };
 

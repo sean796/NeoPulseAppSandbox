@@ -544,6 +544,9 @@ export function PropertyOverviewSection({
                 `Blog Ideas Studio created ${result.created}/${postCount} posts.`,
               );
             }
+            if (result.created > 0) {
+              window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
+            }
             await auditCreatedPages(
               ctx,
               client,
@@ -630,6 +633,9 @@ export function PropertyOverviewSection({
                 ctx.patch({ step, progress });
               },
             });
+            if (fill.created > 0) {
+              window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
+            }
             await auditCreatedPages(
               ctx,
               client,

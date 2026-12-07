@@ -193,12 +193,25 @@ export function TaskSummaryEmailStudio({
     void loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso)
       .then((changelogEntries) => {
         if (cancelled || changelogEntries.length === 0) return;
-        setDraft((prev) =>
-          normalizeTaskSummaryDraft({
+        const nextEntry = changelogEntries[0];
+        setDraft((prev) => {
+          const current = prev.changelogEntries[0];
+          if (
+            current?.id === nextEntry.id &&
+            current.title === nextEntry.title &&
+            current.date === nextEntry.date
+          ) {
+            return prev;
+          }
+          return normalizeTaskSummaryDraft({
             ...prev,
             changelogEntries,
-          }),
-        );
+            htmlOverride: prev.htmlOverride ? buildTaskSummaryEmailHtml({
+              ...prev,
+              changelogEntries,
+            }) : "",
+          });
+        });
       })
       .catch(() => {
         /* keep prior changelogEntries */

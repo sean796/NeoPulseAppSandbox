@@ -26,8 +26,12 @@ export function mapChangelogEntryForSummary(entry: ChangelogEntry): TaskSummaryC
 }
 
 /**
- * Pick the single newest changelog entry inside the weekly range.
- * If none overlap, append the newest entry overall so the weekly still includes Pulse product news.
+ * Pick one changelog entry for the weekly Summary.
+ *
+ * Normally use the newest entry whose date falls inside the task report week.
+ * If a newer archive entry was published after the week ended (for example
+ * Generate ran on Monday for last week's git pack), show that entry so the
+ * Summary matches the latest git summary the user asked for.
  */
 export function selectChangelogEntriesForSummary(
   entries: ChangelogEntry[],
@@ -41,12 +45,22 @@ export function selectChangelogEntriesForSummary(
     if (byDate !== 0) return byDate;
     return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
   });
+  if (sorted.length === 0) return [];
+
+  const globalNewest = sorted[0];
+  const globalDay = toIsoDay(globalNewest.date);
+  const globalRangeFrom = toIsoDay(globalNewest.rangeFrom ?? globalNewest.date);
+  // Changelog published after the report week but covering work from that week (git summary).
+  if (globalDay > end && globalRangeFrom <= end) {
+    const mapped = mapChangelogEntryForSummary(globalNewest);
+    return mapped.title.length > 0 ? [mapped] : [];
+  }
+
   const inRange = sorted.filter((entry) => {
     const day = toIsoDay(entry.date);
     return day >= start && day <= end;
   });
-  const candidates = (inRange.length > 0 ? inRange : sorted)
-    .map(mapChangelogEntryForSummary)
-    .filter((entry) => entry.title.length > 0);
-  return candidates.slice(0, 1);
+  const pick = inRange[0] ?? globalNewest;
+  const mapped = mapChangelogEntryForSummary(pick);
+  return mapped.title.length > 0 ? [mapped] : [];
 }

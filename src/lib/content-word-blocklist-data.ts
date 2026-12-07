@@ -127,7 +127,7 @@ ${UNDERSTAND_FORMS_USAGE_RULE}
 
 export const FORBIDDEN_WORDS_MANDATORY_TAG = "[FORBIDDEN_WORDS - MANDATORY GLOBAL]";
 
-export const FORBIDDEN_WORDS_USER_PROMPT_REMINDER = `[WORD BLACKLIST - NON-NEGOTIABLE]: Obey the full WORD BLACKLIST in the system prompt. Zero banned words in this section (headings, body, lists, link text). Never use crucial, vital, navigate, navigating, understand, understanding, or any word or phrase listed in the system blacklist.`;
+export const FORBIDDEN_WORDS_USER_PROMPT_REMINDER = `[WORD BLACKLIST - NON-NEGOTIABLE]: Obey the full WORD BLACKLIST in the system prompt. Zero banned words in this section (headings, body, lists, FAQ, link text). Never use crucial, vital, navigate, navigating, understand, understanding, or any word or phrase listed in the system blacklist. Punctuation: NEVER use em dash (U+2014) or en dash (U+2013) or &mdash;/&ndash; anywhere; use commas, periods, parentheses, or hyphens instead.`;
 
 export const FORBIDDEN_WORDS_CHECKLIST_SUFFIX = `${FORBIDDEN_WORDS_MANDATORY_TAG}: ${GLOBAL_FORBIDDEN_WORDS_PROMPT_BLOCK}`;
 

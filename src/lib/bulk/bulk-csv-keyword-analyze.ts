@@ -42,7 +42,10 @@ async function fetchSerpOrganicRaw(
     keyword: primaryKeyword.trim(),
     location: serpRequestPayload.location_name,
   });
-  const serpResponse = await fetch(serpUrl, mcpPostInit(serpRequestPayload));
+  const serpResponse = await fetch(
+    serpUrl,
+    mcpPostInit(serpRequestPayload, { signal: AbortSignal.timeout(45_000) }),
+  );
   logBulkRunStep("DataForSEO SERP response", {
     status: serpResponse.status,
     ok: serpResponse.ok,

@@ -28,8 +28,8 @@
         "required": ["photoId", "placement", "targetHeading", "altText", "caption"],
         "properties": {
           "photoId": { "type": "string", "pattern": "^(CA|US)[0-9]{3}$" },
-          "placement": { "enum": ["featured", "after_h2"] },
-          "targetHeading": { "type": "string", "description": "H2 the photo goes under; empty for featured." },
+          "placement": { "enum": ["after_h2"] },
+          "targetHeading": { "type": "string", "minLength": 1, "description": "Exact H2 text the inline photo goes under." },
           "altText": { "type": "string", "minLength": 1 },
           "caption": { "type": "string" }
         }

@@ -247,7 +247,7 @@ export function buildResearchAndFactCheckingHtml(args: {
   sourceUrls: string[];
   sourceTitlesByUrl?: Map<string, string>;
 }): string {
-  void args.topic;
+  const safeTopic = escapeHtml(args.topic.trim() || "this topic");
   const attribution = escapeHtml(formatSpecialistEditorialAttribution(args.author));
   const reviewed = escapeHtml(args.reviewedLabel.trim() || "this month");
   const sourceItems = args.sourceUrls
@@ -265,10 +265,12 @@ export function buildResearchAndFactCheckingHtml(args: {
     ? `<p><strong>References</strong></p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
     : "";
   const reviewedLine = `<p>${attribution}. Reviewed ${reviewed}.</p>`;
+  const researchParagraph = `<p>This guide on ${safeTopic} was researched and verified against current manufacturer specifications, local installation standards, and field experience by ${attribution}.</p>`;
 
   return [
     `<aside class="${PULSE_EDITORIAL_NOTE_CLASS}" id="${EDITORIAL_NOTE_ANCHOR_ID}">`,
     reviewedLine,
+    researchParagraph,
     sourcesBlock,
     `</aside>`,
   ]

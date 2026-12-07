@@ -131,12 +131,8 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			if ( $photo_url === '' && ! empty( $media['url'] ) ) {
 				$photo_url = (string) $media['url'];
 			}
-			if ( $placement['placement'] === 'featured' ) {
-				$fields['featured_media'] = $media['id'];
-			} else {
-				$html = self::insert_after_h2( $html, (string) $placement['targetHeading'], self::figure( $html, $media, $placement ) );
-			}
-			$row['photos'][] = array( 'photoId' => (string) $placement['photoId'], 'placement' => (string) $placement['placement'], 'path' => (string) $photo['path'] );
+			$html = self::insert_after_h2( $html, (string) ( $placement['targetHeading'] ?? '' ), self::figure( $html, $media, $placement ) );
+			$row['photos'][] = array( 'photoId' => (string) $placement['photoId'], 'placement' => 'after_h2', 'path' => (string) $photo['path'] );
 		}
 		foreach ( $plan['videoPlacements'] as $placement ) {
 			$video = $ctx['videos'][ (string) $placement['videoId'] ];
@@ -296,7 +292,7 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			. 'REGION VIDEOS (id | product | label):' . "\n" . $ctx['videoList'] . "\n\n"
 			. 'PAGE: ' . $page['postType'] . ' | ' . $page['url'] . ' | ' . $page['title'] . "\n"
 			. "LIVE HTML (find strings are exact substrings of this):\n" . $html . "\n\n"
-			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo (placement: "after_h2") and one ' . $ctx['region'] . ' video (prefer horizontal/landscape 16:9 over vertical 9x16 reels) that suit this page reasonably well, and place them under two DIFFERENT H2 sections. Add a spec guide PDF link (catalog guide id) only when this page is about that exact product (PD1); otherwise pdfLinks is empty. Use ' . $ctx['region'] . ' catalog facts. Cite a rule id on every edit.';
+			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo (placement: "after_h2", inserted inline in the body under a targetHeading H2; never use "featured") and one ' . $ctx['region'] . ' video (prefer horizontal/landscape 16:9 over vertical 9x16 reels) that suit this page reasonably well, and place them under two DIFFERENT H2 sections. Add a spec guide PDF link (catalog guide id) only when this page is about that exact product (PD1); otherwise pdfLinks is empty. Use ' . $ctx['region'] . ' catalog facts. Cite a rule id on every edit.';
 		return self::openrouter_json( $ctx['system'], $user );
 	}
 

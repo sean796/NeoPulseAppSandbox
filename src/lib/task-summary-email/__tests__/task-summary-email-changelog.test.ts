@@ -3,8 +3,11 @@ import type { ChangelogEntry } from "@/lib/changelog/changelog-api";
 import { selectChangelogEntriesForSummary } from "@/lib/task-summary-email/task-summary-email-changelog";
 
 function entry(partial: Partial<ChangelogEntry> & Pick<ChangelogEntry, "id" | "date" | "title">): ChangelogEntry {
+  const date = partial.date;
   return {
     commitCount: 3,
+    rangeFrom: date,
+    rangeTo: date,
     sections: [{ heading: "Manager", items: ["Shipped something useful."] }],
     highlights: ["Highlight one"],
     summary: "Summary line",
@@ -39,6 +42,31 @@ describe("selectChangelogEntriesForSummary", () => {
     );
     expect(picked).toHaveLength(1);
     expect(picked[0]?.id).toBe("b");
+  });
+
+  it("uses a post-week changelog when git summary was published after rangeEnd", () => {
+    const picked = selectChangelogEntriesForSummary(
+      [
+        entry({
+          id: "in-week",
+          date: "2026-12-01",
+          createdAt: "2026-12-01T18:00:00Z",
+          title: "Per-client OpenRouter keys and Reporting Hub Spend",
+        }),
+        entry({
+          id: "after-week",
+          date: "2026-12-07",
+          rangeFrom: "2026-12-01",
+          rangeTo: "2026-12-07",
+          createdAt: "2026-12-07T12:00:00Z",
+          title: "Meeting import, Hunter Douglas skills, and real task deletes",
+        }),
+      ],
+      "2026-11-25",
+      "2026-12-01",
+    );
+    expect(picked).toHaveLength(1);
+    expect(picked[0]?.id).toBe("after-week");
   });
 
   it("returns only the single newest entry when multiple entries fall in the same week", () => {

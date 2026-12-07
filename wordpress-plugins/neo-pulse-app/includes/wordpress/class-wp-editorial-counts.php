@@ -60,24 +60,15 @@ class Neo_Pulse_App_Wp_Editorial_Counts {
 		// Pin strip = Service Areas CPT on every Neo Digital site (never location).
 		$entity_pt         = self::SAP_REST_COLLECTION;
 
-		$post_pub = $mcp->list_post_dates_wp_cli( 'post', 'publish' );
-		if ( empty( $post_pub['ok'] ) ) {
-			return array( 200, self::quarter_error( (string) $post_pub['error'], $entity_configured ) );
+		$list = $mcp->list_editorial_posts_wp_cli( $entity_pt );
+		if ( empty( $list['ok'] ) ) {
+			return array( 200, self::quarter_error( (string) $list['error'], $entity_configured ) );
 		}
-		$post_sched = $mcp->list_post_dates_wp_cli( 'post', 'future' );
-		if ( empty( $post_sched['ok'] ) ) {
-			return array( 200, self::quarter_error( (string) $post_sched['error'], $entity_configured ) );
-		}
-
 		$entity_counts_available = true;
-		$ent_pub = $mcp->list_post_dates_wp_cli( $entity_pt, 'publish' );
-		if ( empty( $ent_pub['ok'] ) ) {
-			$entity_pub_dates = array();
-		} else {
-			$entity_pub_dates = $ent_pub['dates'];
-		}
-		$ent_sched         = $mcp->list_post_dates_wp_cli( $entity_pt, 'future' );
-		$entity_sched_dates = empty( $ent_sched['ok'] ) ? array() : $ent_sched['dates'];
+		$post_pub_dates          = $list['dates']['post']['publish'];
+		$post_sched_dates        = $list['dates']['post']['future'];
+		$entity_pub_dates        = $list['dates']['entity']['publish'];
+		$entity_sched_dates      = $list['dates']['entity']['future'];
 
 		$months = array();
 		foreach ( $ranges as $range ) {
@@ -87,8 +78,8 @@ class Neo_Pulse_App_Wp_Editorial_Counts {
 			if ( $month_key === '' || trim( (string) $before ) === '' ) {
 				return array( 200, self::quarter_error( 'Invalid after/before for month count', $entity_configured ) );
 			}
-			$posts_pub   = self::count_dates_in_month( $post_pub['dates'], $month_key );
-			$posts_sched = self::count_dates_in_month( $post_sched['dates'], $month_key );
+			$posts_pub   = self::count_dates_in_month( $post_pub_dates, $month_key );
+			$posts_sched = self::count_dates_in_month( $post_sched_dates, $month_key );
 			$ent_pub_n   = self::count_dates_in_month( $entity_pub_dates, $month_key );
 			$ent_sched_n = self::count_dates_in_month( $entity_sched_dates, $month_key );
 			$months[]    = array(

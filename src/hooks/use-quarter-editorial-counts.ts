@@ -530,6 +530,16 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
     }
   }, [resolveRangeForMonth, resolveRange, fetchAndStoreAllMonths]);
 
+  useEffect(() => {
+    const onRefresh = () => {
+      void refreshAllQuarterCounts();
+    };
+    window.addEventListener("neo-pulse:refresh-editorial-counts", onRefresh);
+    return () => {
+      window.removeEventListener("neo-pulse:refresh-editorial-counts", onRefresh);
+    };
+  }, [refreshAllQuarterCounts]);
+
   return {
     bySiteId,
     dayKey,

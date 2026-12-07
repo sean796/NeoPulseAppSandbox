@@ -6,7 +6,10 @@
 import { logger } from "@/lib/logger";
 import type { WordPressSite } from "@/components/integrations/types";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
-import { appendUniversalContentRulesToSystemPrompt } from "@/lib/content-word-blocklist";
+import {
+  appendUniversalContentRulesToSystemPrompt,
+  FORBIDDEN_WORDS_USER_PROMPT_REMINDER,
+} from "@/lib/content-word-blocklist";
 import {
   bulkFaqPairsResponseFormat,
   type BulkFaqPairsPayload,
@@ -115,7 +118,7 @@ Existing FAQ content (if any)
 Rules for each pair:
 - question: one line, conversational, varied openings (what, how, why, can, should, which).
 - answer: 2-4 concise sentences of reader-facing copy only. No bullet lists inside answers.
-- STRICT QUESTION-ANSWER PARITY (NON-NEGOTIABLE): Every answer MUST directly address the exact subject, room, window orientation/exposure, product, or constraint asked in its question (for example, if the question asks about north-facing windows, answer specifically about north-facing windows — NEVER pivot to east-facing bedrooms or an unrelated paragraph). Only ask questions that the article body genuinely answers.
+- STRICT QUESTION-ANSWER PARITY (NON-NEGOTIABLE): Every answer MUST directly address the exact subject, room, window orientation/exposure, product, or constraint asked in its question (for example, if the question asks about north-facing windows, answer specifically about north-facing windows, and NEVER pivot to east-facing bedrooms or an unrelated paragraph). Only ask questions that the article body genuinely answers.
 - Each question must be a different angle. Do not start more than one question with the same first 3 words.
 - ${FAQ_CONVERSATIONAL_RULE}
 - Ground answers in the article body and brief; do not paraphrase the opening answer paragraph.
@@ -130,7 +133,9 @@ Forbidden in question and answer fields:
 
 ${COMPLETE_SENTENCE_STOP_RULE}
 
-${sharedContext}`;
+${sharedContext}
+
+${FORBIDDEN_WORDS_USER_PROMPT_REMINDER}`;
 
   const systemPrompt = hasBrief
     ? `You write FAQ question-and-answer pairs for published open-accordion FAQ sections (<details open> with <h3> questions and <p> answers). Never refer to tables or "below". Return JSON matching the schema only. Each answer is final copy for site visitors, not draft notes. Use the SEO content brief as the main signal. Do not invent specs.\n${COMPLETE_SENTENCE_STOP_RULE}`

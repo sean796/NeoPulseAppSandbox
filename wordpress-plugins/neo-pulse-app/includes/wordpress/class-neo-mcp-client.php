@@ -150,6 +150,60 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 			$pt ? $pt : 'post',
 			$st ? $st : 'future'
 		);
+		$list = $this->post_rows_wp_cli( $cmd );
+		if ( empty( $list['ok'] ) ) {
+			return $list;
+		}
+		$dates = array();
+		foreach ( $list['rows'] as $row ) {
+			$raw = isset( $row['post_date'] ) ? (string) $row['post_date'] : '';
+			if ( preg_match( '/^(\d{4}-\d{2}-\d{2})/', $raw, $m ) ) {
+				$dates[] = $m[1];
+			}
+		}
+		return array( 'ok' => true, 'dates' => $dates );
+	}
+
+	/**
+	 * One WP-CLI call: publish + future dates for posts and service-area pages.
+	 *
+	 * @param string $entity_pt SAP post type slug.
+	 * @return array{ok:bool,dates?:array{post:array{publish:array<int,string>,future:array<int,string>},entity:array{publish:array<int,string>,future:array<int,string>}},error?:string}
+	 */
+	public function list_editorial_posts_wp_cli( $entity_pt ) {
+		$ept  = preg_replace( '/[^a-z0-9_-]/i', '', (string) $entity_pt );
+		$cmd  = sprintf(
+			'post list --post_type=post,%s --post_status=publish,future --posts_per_page=-1 --fields=ID,post_type,post_status,post_date --format=json',
+			$ept ? $ept : 'service-area'
+		);
+		$list = $this->post_rows_wp_cli( $cmd );
+		if ( empty( $list['ok'] ) ) {
+			return $list;
+		}
+		$dates = array(
+			'post'   => array( 'publish' => array(), 'future' => array() ),
+			'entity' => array( 'publish' => array(), 'future' => array() ),
+		);
+		foreach ( $list['rows'] as $row ) {
+			$type   = isset( $row['post_type'] ) ? (string) $row['post_type'] : '';
+			$status = isset( $row['post_status'] ) ? (string) $row['post_status'] : '';
+			$raw    = isset( $row['post_date'] ) ? (string) $row['post_date'] : '';
+			if ( ! isset( $dates['post'][ $status ] ) || ! preg_match( '/^(\d{4}-\d{2}-\d{2})/', $raw, $m ) || $m[1] === '0000-00-00' ) {
+				continue;
+			}
+			$bucket = $type === 'post' ? 'post' : 'entity';
+			$dates[ $bucket ][ $status ][] = $m[1];
+		}
+		return array( 'ok' => true, 'dates' => $dates );
+	}
+
+	/**
+	 * Run a WP-CLI post list command and decode its JSON rows.
+	 *
+	 * @param string $cmd WP-CLI command.
+	 * @return array{ok:bool,rows?:array<int,array<string,mixed>>,error?:string}
+	 */
+	private function post_rows_wp_cli( $cmd ) {
 		$res = $this->call_tool( 'neo-mcp_wp', 'run', array( 'command' => $cmd ) );
 		if ( empty( $res['ok'] ) ) {
 			return array( 'ok' => false, 'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP WP-CLI failed' );
@@ -170,25 +224,14 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 		}
 
 		if ( $stdout === '' || $stdout === '[]' ) {
-			return array( 'ok' => true, 'dates' => array() );
+			return array( 'ok' => true, 'rows' => array() );
 		}
 
 		$rows = json_decode( $stdout, true );
 		if ( ! is_array( $rows ) ) {
 			return array( 'ok' => false, 'error' => 'Could not parse WP-CLI post list' );
 		}
-
-		$dates = array();
-		foreach ( $rows as $row ) {
-			if ( ! is_array( $row ) ) {
-				continue;
-			}
-			$raw = isset( $row['post_date'] ) ? (string) $row['post_date'] : '';
-			if ( preg_match( '/^(\d{4}-\d{2}-\d{2})/', $raw, $m ) ) {
-				$dates[] = $m[1];
-			}
-		}
-		return array( 'ok' => true, 'dates' => $dates );
+		return array( 'ok' => true, 'rows' => array_values( array_filter( $rows, 'is_array' ) ) );
 	}
 
 	/**
