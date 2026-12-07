@@ -58,12 +58,12 @@ class Neo_Pulse_App_Openrouter_Spend_Archive {
 			$rows = array();
 			foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $path ) as $row ) {
 				if ( (string) ( $row['date'] ?? '' ) !== $today ) {
+					unset( $row['keyHint'] );
 					$rows[] = $row;
 				}
 			}
 			$rows[] = array(
 				'date'              => $today,
-				'keyHint'           => $spend['keyHint'],
 				'usageLifetimeUsd'  => $spend['usageLifetimeUsd'],
 				'usageDailyUsd'     => $spend['usageDailyUsd'],
 				'usageWeeklyUsd'    => $spend['usageWeeklyUsd'],
