@@ -27,22 +27,28 @@ class Neo_Pulse_App_Hd_Sitemap_Route {
 			return;
 		}
 		$site_id = trim( (string) ( $body['siteId'] ?? '' ) );
+		$site    = array(
+			'id'               => $site_id,
+			'name'             => trim( (string) ( $body['siteName'] ?? '' ) ),
+			'siteUrl'          => trim( (string) ( $body['siteUrl'] ?? '' ) ),
+			'username'         => trim( (string) ( $body['username'] ?? '' ) ),
+			'appPassword'      => (string) ( $body['appPassword'] ?? '' ),
+			'serviceCountry'   => trim( (string) ( $body['serviceCountry'] ?? '' ) ),
+			'entitySitemapUrl' => trim( (string) ( $body['entitySitemapUrl'] ?? '' ) ),
+			'locations'        => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
+		);
+		$post_id = (int) ( $body['postId'] ?? 0 );
+		if ( $post_id > 0 ) {
+			self::optimize_single_post( $site, $post_id, $body );
+			return;
+		}
 		$started = Neo_Pulse_App_Hd_Sitemap_Runner::start(
 			array(
 				'source' => 'pulse_assist',
 				'siteId' => $site_id,
 				'teamId' => (int) ( $body['teamId'] ?? 0 ),
 				'userId' => (int) ( $user['id'] ?? 0 ),
-				'site'   => array(
-					'id'               => $site_id,
-					'name'             => trim( (string) ( $body['siteName'] ?? '' ) ),
-					'siteUrl'          => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'         => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword'      => (string) ( $body['appPassword'] ?? '' ),
-					'serviceCountry'   => trim( (string) ( $body['serviceCountry'] ?? '' ) ),
-					'entitySitemapUrl' => trim( (string) ( $body['entitySitemapUrl'] ?? '' ) ),
-					'locations'        => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
-				),
+				'site'   => $site,
 			)
 		);
 		if ( empty( $started['ok'] ) || empty( $started['runId'] ) ) {
@@ -70,6 +76,56 @@ class Neo_Pulse_App_Hd_Sitemap_Route {
 		}
 		@set_time_limit( 900 );
 		Neo_Pulse_App_Hd_Sitemap_Runner::finish( $started );
+	}
+
+	/**
+	 * Single-post mode for POST /api/hunter-douglas-sitemap-optimizer/run when postId is provided.
+	 *
+	 * @param array<string,mixed> $site
+	 * @param array<string,mixed> $body
+	 */
+	private static function optimize_single_post( array $site, int $post_id, array $body ): void {
+		$region = Neo_Pulse_App_Hd_Sitemap_Catalog::region_for_site( $site );
+		if ( $region === '' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Set Canada or United States on the dealer profile before running Hunter Douglas media' ), 400 );
+			return;
+		}
+		$ctx = Neo_Pulse_App_Hd_Sitemap_Worker::context( $region );
+		if ( is_wp_error( $ctx ) ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => $ctx->get_error_message() ), 500 );
+			return;
+		}
+		$rest_base = trim( (string) ( $body['restBase'] ?? '' ) );
+		if ( $rest_base === '' ) {
+			$rest_base = 'posts';
+		}
+		$post_type = trim( (string) ( $body['postType'] ?? '' ) );
+		if ( $post_type === '' ) {
+			$post_type = $rest_base === 'posts' ? 'post' : $rest_base;
+		}
+		$page = array(
+			'postId'   => $post_id,
+			'restBase' => $rest_base,
+			'postType' => $post_type,
+			'url'      => trim( (string) ( $body['url'] ?? '' ) ),
+			'title'    => trim( (string) ( $body['title'] ?? '' ) ),
+		);
+		@set_time_limit( 300 );
+		Neo_Pulse_App_Openrouter_Attribution::push_site( $site );
+		try {
+			$row = Neo_Pulse_App_Hd_Sitemap_Worker::optimize_page( $site, $page, $ctx );
+		} finally {
+			Neo_Pulse_App_Openrouter_Attribution::pop_site();
+		}
+		$ok = (string) ( $row['status'] ?? 'error' ) !== 'error';
+		Neo_Pulse_App_Api_Dispatcher::send_json(
+			array(
+				'ok'     => $ok,
+				'report' => $row,
+				'error'  => $ok ? '' : (string) ( $row['summary'] ?? 'Hunter Douglas media pass failed' ),
+			),
+			$ok ? 200 : 500
+		);
 	}
 
 	/** GET /api/hunter-douglas-sitemap-optimizer/catalog?country=Canada|United States */

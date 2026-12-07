@@ -9,12 +9,12 @@ const {
   createWordPressPostMock,
   updateWordPressPostMock,
   updateOverviewSeoItemMock,
-  runHtmlProofMock,
+  runAiseoAuditMock,
 } = vi.hoisted(() => ({
   createWordPressPostMock: vi.fn(),
   updateWordPressPostMock: vi.fn(),
   updateOverviewSeoItemMock: vi.fn(),
-  runHtmlProofMock: vi.fn(async () => ({ ok: true, edited: false, postId: 5554 })),
+  runAiseoAuditMock: vi.fn(async () => ({ ok: true, started: true, runId: 91 })),
 }));
 
 vi.mock("@/lib/wordpress-api", () => ({
@@ -22,8 +22,8 @@ vi.mock("@/lib/wordpress-api", () => ({
   updateWordPressPost: (...args: unknown[]) => updateWordPressPostMock(...args),
 }));
 
-vi.mock("@/lib/html-proof/html-proof-api", () => ({
-  runHtmlProof: (...args: unknown[]) => runHtmlProofMock(...args),
+vi.mock("@/lib/aiseo-audit/aiseo-audit-api", () => ({
+  runAiseoAudit: (...args: unknown[]) => runAiseoAuditMock(...args),
 }));
 
 vi.mock("@/lib/wordpress-api/meta", () => ({
@@ -147,8 +147,8 @@ describe("publishBulkRowToWordPressSites updateTargetPostId contract", () => {
     createWordPressPostMock.mockReset();
     updateWordPressPostMock.mockReset();
     updateOverviewSeoItemMock.mockReset();
-    runHtmlProofMock.mockReset();
-    runHtmlProofMock.mockResolvedValue({ ok: true, edited: false, postId: 5554 });
+    runAiseoAuditMock.mockReset();
+    runAiseoAuditMock.mockResolvedValue({ ok: true, started: true, runId: 91 });
   });
 
   it("updates in place, preserves CPT endpoint + slug, upgrades legacy FAQ table, and fires onRowPublished", async () => {
@@ -182,12 +182,12 @@ describe("publishBulkRowToWordPressSites updateTargetPostId contract", () => {
     expect(callArgs[13]).toBe("service-area");
 
     expect(updateOverviewSeoItemMock).toHaveBeenCalledTimes(1);
-    expect(runHtmlProofMock).toHaveBeenCalledTimes(1);
-    expect(runHtmlProofMock).toHaveBeenCalledWith(
+    expect(runAiseoAuditMock).toHaveBeenCalledTimes(1);
+    expect(runAiseoAuditMock).toHaveBeenCalledWith(
       expect.objectContaining({
         siteId: site.id,
         siteUrl: site.siteUrl,
-        postId: 5554,
+        posts: [expect.objectContaining({ postId: 5554 })],
       }),
     );
     expect(onRowPublished).toHaveBeenCalledTimes(1);

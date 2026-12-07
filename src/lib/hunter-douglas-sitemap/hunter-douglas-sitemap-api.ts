@@ -16,10 +16,17 @@ export type HunterDouglasSitemapRunResult = {
 export async function runHunterDouglasSitemapOptimizer(opts: {
   site: WordPressSite;
   teamId?: number;
+  postId?: number;
+  restBase?: string;
+  postType?: string;
+  url?: string;
+  title?: string;
 }): Promise<HunterDouglasSitemapRunResult> {
   const { site } = opts;
   const started = performance.now();
-  logger.start(`POST /api/hunter-douglas-sitemap-optimizer/run | ${site.name}`);
+  logger.start(
+    `POST /api/hunter-douglas-sitemap-optimizer/run | ${site.name}${opts.postId ? ` (#${opts.postId})` : ""}`,
+  );
   const res = await fetch(backendApiUrl("/hunter-douglas-sitemap-optimizer/run"), {
     method: "POST",
     credentials: "include",
@@ -34,6 +41,15 @@ export async function runHunterDouglasSitemapOptimizer(opts: {
       entitySitemapUrl: site.entitySitemapUrl,
       locations: site.locations,
       teamId: opts.teamId,
+      ...(opts.postId && opts.postId > 0
+        ? {
+            postId: opts.postId,
+            restBase: opts.restBase,
+            postType: opts.postType,
+            url: opts.url,
+            title: opts.title,
+          }
+        : {}),
     }),
   });
   const data = (await res.json().catch(() => ({}))) as HunterDouglasSitemapRunResult;

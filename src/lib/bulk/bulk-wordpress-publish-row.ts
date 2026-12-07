@@ -44,7 +44,9 @@ import {
   resolveWordPressPostStatusForSchedule,
 } from "@/lib/wordpress-scheduler";
 import { createWordPressPost, updateWordPressPost } from "@/lib/wordpress-api";
-import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
+import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
+import { runHunterDouglasSitemapOptimizer } from "@/lib/hunter-douglas-sitemap/hunter-douglas-sitemap-api";
+import { siteUsesHunterDouglas } from "@/lib/content-optimization/hunter-douglas-repo-prompt";
 import { validateAndStripInvalidLinksFromContent } from "@/lib/wordpress-api/validate-internal-links";
 import {
   ensureBulkSiteFeaturedImageFromMaps,
@@ -602,35 +604,64 @@ export async function publishBulkRowToWordPressSites(
           contentForUpload = acfSync.contentForUpload;
         }
 
+        const skillSummaries: string[] = [];
+        if (siteUsesHunterDouglas(site)) {
+          options.onProgress?.(
+            rowIndex,
+            0,
+            `Adding Hunter Douglas photo & video on ${site.name} (#${postResult.postId})...`,
+          );
+          const hdMedia = await runHunterDouglasSitemapOptimizer({
+            site,
+            postId: postResult.postId,
+            restBase: postTypeEndpoint,
+            postType: wpPostTypeFromEndpoint(postTypeEndpoint),
+            url: postResult.link,
+            title: postTitle,
+          }).catch((hdErr: unknown) => ({
+            ok: false,
+            error: hdErr instanceof Error ? hdErr.message : String(hdErr),
+          }));
+          if (hdMedia.ok) {
+            skillSummaries.push("Hunter Douglas photo & video added");
+          } else {
+            const msg = `Hunter Douglas media warning: ${hdMedia.error || "failed"}`;
+            skillSummaries.push(msg);
+            logger.warn(`[WordPress] ${msg} for #${postResult.postId}`);
+          }
+        }
+
         options.onProgress?.(
           rowIndex,
           0,
-          `Running Neo MCP Senior AISEO post-publish audit on ${site.name} (#${postResult.postId})...`,
+          `Running Neo MCP AISEO audit on ${site.name} (#${postResult.postId})...`,
         );
-        const postProof = await runHtmlProof({
+        const aiseoAudit = await runAiseoAudit({
           siteId: site.id,
           siteName: site.name,
           siteUrl: site.siteUrl,
           username: site.username,
           appPassword: site.appPassword,
           site,
-          postId: postResult.postId,
-          title: postTitle,
-          url: postResult.link,
-        }).catch((proofErr: unknown) => ({
+          posts: [
+            {
+              postId: postResult.postId,
+              url: postResult.link,
+              title: postTitle,
+            },
+          ],
+        }).catch((auditErr: unknown) => ({
           ok: false,
-          edited: false,
-          postId: postResult.postId,
-          error: proofErr instanceof Error ? proofErr.message : String(proofErr),
+          error: auditErr instanceof Error ? auditErr.message : String(auditErr),
         }));
-        const proofSummary = postProof.ok
-          ? postProof.edited
-            ? "Neo MCP audit repaired post"
-            : "Neo MCP audit clean"
-          : `Neo MCP audit warning: ${postProof.error || "failed"}`;
-        if (!postProof.ok) {
-          logger.warn(`[WordPress] Post-publish Neo MCP audit warning for #${postResult.postId}:`, postProof.error);
+        if (aiseoAudit.ok) {
+          skillSummaries.push("Neo MCP AISEO audit started");
+        } else {
+          const msg = `Neo MCP AISEO audit warning: ${aiseoAudit.error || "failed"}`;
+          skillSummaries.push(msg);
+          logger.warn(`[WordPress] ${msg} for #${postResult.postId}`);
         }
+        const proofSummary = skillSummaries.join("; ");
 
         addBulkWordPressPostArtifacts({
           site,
