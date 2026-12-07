@@ -14,6 +14,9 @@ trait Neo_Pulse_App_Github_Seo_Data_Batch {
 	/** Larger bodies stay in request memory only (keeps wp_options rows small). */
 	private static int $transient_max_bytes = 1048576;
 
+	/** Cap concurrent curl_multi handles so large CSV/JSONL responses cannot OOM PHP. */
+	private static int $max_parallel_fetches = 12;
+
 	private static string $missing = '__NEO_404__';
 
 	/** @var array<string,string> Request memory: path => body or missing sentinel. */
@@ -23,7 +26,7 @@ trait Neo_Pulse_App_Github_Seo_Data_Batch {
 	private static array $failed = array();
 
 	/**
-	 * Fetch every uncached path in one parallel batch so later get_text() calls are memory hits.
+	 * Fetch every uncached path in bounded parallel waves so later get_text() calls are memory hits.
 	 * Per-file failures are recorded, not thrown, so each reader surfaces its own error.
 	 *
 	 * @param list<string> $paths
@@ -48,9 +51,34 @@ trait Neo_Pulse_App_Github_Seo_Data_Batch {
 			return;
 		}
 
+		$chunks = array_chunk( array_keys( $todo ), self::$max_parallel_fetches );
+		foreach ( $chunks as $chunk ) {
+			self::prefetch_wave( $chunk, $token );
+		}
+	}
+
+	/**
+	 * Drop request-memory bodies for paths already aggregated (keeps catalog/sites.json intact).
+	 *
+	 * @param list<string> $paths
+	 */
+	public static function release_mem( array $paths ): void {
+		foreach ( $paths as $raw ) {
+			$path = self::normalize_path( (string) $raw );
+			if ( $path === '' || $path === 'catalog.json' || $path === 'sites.json' ) {
+				continue;
+			}
+			unset( self::$mem[ $path ] );
+		}
+	}
+
+	/**
+	 * @param list<string> $paths
+	 */
+	private static function prefetch_wave( array $paths, string $token ): void {
 		$multi   = curl_multi_init();
 		$handles = array();
-		foreach ( array_keys( $todo ) as $path ) {
+		foreach ( $paths as $path ) {
 			$ch = curl_init( self::contents_url( $path ) );
 			curl_setopt_array(
 				$ch,

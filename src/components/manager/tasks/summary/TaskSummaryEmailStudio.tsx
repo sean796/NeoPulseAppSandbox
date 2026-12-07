@@ -129,6 +129,7 @@ export function TaskSummaryEmailStudio({
   const [splashOn, setSplashOn] = useState(true);
   const autoSummarizedRef = useRef(false);
   const lastSelectionKeyRef = useRef("");
+  const generateAbortRef = useRef<AbortController | null>(null);
 
   const sourceTasks = useMemo(
     () => managerTasksToSummaryTasks(tasks, siteNameById),
@@ -188,7 +189,7 @@ export function TaskSummaryEmailStudio({
   }, [draft, hydrated, teamId]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !autoSummarizedRef.current) return;
     let cancelled = false;
     void loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso)
       .then((changelogEntries) => {
@@ -231,15 +232,20 @@ export function TaskSummaryEmailStudio({
 
   const handleGenerate = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
+    generateAbortRef.current?.abort();
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
+    const { signal } = controller;
     setBusy("generate");
     setStatusLine("Generating summary…");
     try {
-      const enrichedSelectedTasks = await Promise.all(
+      const enrichTasks = Promise.all(
         selectedTasks.map(async (sourceTask) => {
           const numericId = Number(sourceTask.id.replace("manager-", ""));
           if (!Number.isFinite(numericId) || numericId <= 0) return sourceTask;
           try {
             const detail = await fetchTaskDetail(teamId, numericId);
+            if (signal.aborted) return sourceTask;
             const subTitles = (detail.subtasks ?? [])
               .map((sub) => sub.title.trim())
               .filter(Boolean);
@@ -257,18 +263,21 @@ export function TaskSummaryEmailStudio({
           }
         }),
       );
+      const [enrichedSelectedTasks, metrics, seoNewsletterJson, changelogEntries] =
+        await Promise.all([
+          enrichTasks,
+          fetchWeeklySummaryMetrics(signal),
+          loadSeoNewsletterForDraft().catch(() => null),
+          loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
+            () => [] as TaskSummaryEmailDraft["changelogEntries"],
+          ),
+        ]);
+      if (signal.aborted) return;
       const packet = buildTaskSummaryPacketFromSelection({
         selectedTasks: enrichedSelectedTasks,
         rangeStartIso: draft.rangeStartIso,
         rangeEndIso: draft.rangeEndIso,
       });
-      const [metrics, seoNewsletterJson, changelogEntries] = await Promise.all([
-        fetchWeeklySummaryMetrics(),
-        loadSeoNewsletterForDraft().catch(() => null),
-        loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
-          () => [] as TaskSummaryEmailDraft["changelogEntries"],
-        ),
-      ]);
       if (metrics.clients.length === 0) {
         throw new Error("No clients came back from White Label, so there is nothing to summarize.");
       }
@@ -283,7 +292,9 @@ export function TaskSummaryEmailStudio({
         seoUpdateNewsletterJson:
           draft.sectionEnabled.seoUpdates !== false ? (seoNewsletterJson ?? undefined) : undefined,
         changelogEntry: activeChangelogEntry,
+        signal,
       });
+      if (signal.aborted) return;
       setDraft((prev) => {
         const merged = normalizeTaskSummaryDraft({
           ...next,
@@ -308,9 +319,15 @@ export function TaskSummaryEmailStudio({
         `Generated · ${metrics.clients.length} clients · ${packet.completedInPeriod.length} tasks done`,
       );
     } catch (err) {
+      if (signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        return;
+      }
       setStatusLine(err instanceof Error ? err.message : "Auto-generate failed.");
     } finally {
-      setBusy("idle");
+      if (generateAbortRef.current === controller) {
+        generateAbortRef.current = null;
+        setBusy("idle");
+      }
     }
   }, [
     busy,
@@ -335,6 +352,12 @@ export function TaskSummaryEmailStudio({
     }
     void handleGenerate();
   }, [busy, handleGenerate, hydrated, selectionKey]);
+
+  useEffect(() => {
+    return () => {
+      generateAbortRef.current?.abort();
+    };
+  }, []);
 
   const handleSend = useCallback(async () => {
     if (!teamId || busy !== "idle") return;

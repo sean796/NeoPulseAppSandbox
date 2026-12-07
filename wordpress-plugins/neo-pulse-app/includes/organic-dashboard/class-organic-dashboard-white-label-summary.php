@@ -15,6 +15,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	private const WEEKLY_DAYS         = 7;
 	private const MIN_MONTHLY_DAYS    = 20;
 	private const LEGACY_BULK_SEED_MS = 1791924906059;
+	private const RESPONSE_CACHE_TTL  = 300;
 
 	/**
 	 * @return array{statusCode:int,body:array<string,mixed>}
@@ -24,17 +25,43 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 		$end     = Neo_Pulse_App_Organic_Dashboard_White_Label::resolve_dates( null, $end_raw !== '' ? $end_raw : null )['endDate'];
 		$sites   = Neo_Pulse_App_Organic_Dashboard_White_Label::all_sites();
 
+		$site_ids = array();
+		foreach ( $sites as $site ) {
+			$id = trim( (string) ( $site['id'] ?? '' ) );
+			if ( $id !== '' ) {
+				$site_ids[] = $id;
+			}
+		}
+		sort( $site_ids );
+		$cache_key = 'npsd_wl_wsum_' . md5( $end . ':' . implode( ',', $site_ids ) );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) && ! empty( $cached['ok'] ) && isset( $cached['clients'] ) && is_array( $cached['clients'] ) ) {
+			return array(
+				'statusCode' => 200,
+				'body'       => $cached,
+			);
+		}
+
 		$week           = self::rolling_bounds( $end, self::WEEKLY_DAYS );
 		$month          = self::full_month_bounds( $end );
 		$warming_cutoff = self::warming_cutoff_ymd( $end );
 
-		self::prefetch_summary_files( $sites );
+		self::prefetch_summary_files( $sites, $week, $month );
 
 		$clients = array();
 		foreach ( $sites as $site ) {
 			$site_id    = trim( (string) ( $site['id'] ?? '' ) );
-			$ga4_days   = self::ga4_organic_days( $site_id );
-			$gsc_days   = self::merged_gsc_days( $site, $site_id );
+			$release    = array();
+			$ga4_days   = self::ga4_organic_days( $site_id, $release );
+			$gsc_days   = self::merged_gsc_days( $site, $site_id, $release );
+			$gbp_days   = self::gbp_days( $site, $release );
+			$client     = null;
+			try {
+				$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+			} catch ( Throwable $e ) {
+				$client = null;
+			}
+			$pw_days    = self::promptwatch_days( $client, $release );
 			$added_date = self::resolve_added_date( $site, $site_id );
 			$warming    = $added_date !== null && $added_date >= $warming_cutoff;
 			$meta       = Neo_Pulse_App_Organic_Dashboard_White_Label::public_site_meta( $site );
@@ -44,30 +71,44 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 				'site'         => $meta,
 				'addedDate'    => $added_date,
 				'warmingPhase' => $warming,
-				'weekly'       => self::weekly_window( $site_id, $ga4_days, $gsc_days, $week ),
-				'monthly'      => self::monthly_window( $site_id, $ga4_days, $gsc_days, $month ),
+				'weekly'       => self::weekly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $week ),
+				'monthly'      => self::monthly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $month ),
 			);
+
+			Neo_Pulse_App_Github_Seo_Data::release_mem( $release );
 		}
+
+		$body = array(
+			'ok'        => true,
+			'endDate'   => $end,
+			'clients'   => $clients,
+			'fetchedAt' => gmdate( 'c' ),
+		);
+		set_transient( $cache_key, $body, self::RESPONSE_CACHE_TTL );
 
 		return array(
 			'statusCode' => 200,
-			'body'       => array(
-				'ok'        => true,
-				'endDate'   => $end,
-				'clients'   => $clients,
-				'fetchedAt' => gmdate( 'c' ),
-			),
+			'body'       => $body,
 		);
 	}
 
 	/**
-	 * Fetch catalog, sites index, and per-site daily timeseries in two parallel batches.
+	 * Prefetch catalog, sites index, per-site daily files, and period-matched snapshots.
+	 * Skips multi-MB promptwatchSnapshot and unread monthly/summary files.
 	 *
-	 * @param list<array<string,mixed>> $sites
+	 * @param list<array<string,mixed>>                                    $sites
+	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $week
+	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $month
 	 */
-	private static function prefetch_summary_files( array $sites ): void {
+	private static function prefetch_summary_files( array $sites, array $week, array $month ): void {
 		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( array( 'catalog.json', 'sites.json' ) );
-		$paths = array();
+		$paths  = array();
+		$windows = array(
+			array( $week['start'], $week['end'] ),
+			array( $week['priorStart'], $week['priorEnd'] ),
+			array( $month['start'], $month['end'] ),
+			array( $month['priorStart'], $month['priorEnd'] ),
+		);
 		foreach ( $sites as $site ) {
 			$site_id = trim( (string) ( $site['id'] ?? '' ) );
 			try {
@@ -90,8 +131,12 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			$paths[] = (string) ( $p['timeseries']['gsc'] ?? '' );
 			$paths[] = (string) ( $p['timeseries']['ga4'] ?? '' );
 			$paths[] = (string) ( $p['timeseries']['promptwatch'] ?? '' );
-			$paths[] = (string) ( $p['promptwatchSnapshot'] ?? '' );
-			$paths[] = (string) ( $p['monthly']['summary'] ?? '' );
+			foreach ( $windows as $bounds ) {
+				$snap_path = Neo_Pulse_App_Github_Seo_Data::snapshot_path_for_period( $client, $bounds[0], $bounds[1] );
+				if ( $snap_path !== '' ) {
+					$paths[] = $snap_path;
+				}
+			}
 		}
 		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( $paths );
 	}
@@ -214,19 +259,20 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Merge daily GSC rows across domain gsc-daily.csv and clients/<slug>/timeseries/gsc-daily.jsonl,
-	 * keyed by YYYY-MM-DD so partial domain CSVs (e.g. 7 recent days) never hide a full month in JSONL.
+	 * Merge daily GSC rows across domain gsc-daily.csv and clients/<slug>/timeseries/gsc-daily.jsonl.
 	 *
 	 * @param array<string,mixed> $site
+	 * @param list<string>        $release
 	 * @return array<string,array{clicks:int,impressions:int,avgPosition:float}>
 	 */
-	private static function merged_gsc_days( array $site, string $site_id ): array {
+	private static function merged_gsc_days( array $site, string $site_id, array &$release ): array {
 		$days = array();
 
 		try {
 			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
 			$jpath  = is_array( $client ) ? (string) ( $client['paths']['timeseries']['gsc'] ?? '' ) : '';
 			if ( $jpath !== '' ) {
+				$release[] = $jpath;
 				foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $jpath ) as $r ) {
 					$date = trim( (string) ( $r['date'] ?? '' ) );
 					if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
@@ -247,7 +293,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			$resolved = Neo_Pulse_App_Github_Google_Data::resolve_folders_for_site( $site );
 			$folder   = $resolved['gscFolder'] ?? null;
 			if ( is_string( $folder ) && $folder !== '' ) {
-				$raw = Neo_Pulse_App_Github_Seo_Data::get_text( $folder . '/gsc-daily.csv' );
+				$csv_path  = $folder . '/gsc-daily.csv';
+				$release[] = $csv_path;
+				$raw       = Neo_Pulse_App_Github_Seo_Data::get_text( $csv_path );
 				if ( is_string( $raw ) && trim( $raw ) !== '' ) {
 					$csv_rows = self::parse_gsc_csv( $raw );
 					foreach ( $csv_rows as $date => $row ) {
@@ -289,7 +337,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
 				continue;
 			}
-			// Keep first property row per date so multi-property staging CSVs are never double-counted.
 			if ( isset( $out[ $date ] ) ) {
 				continue;
 			}
@@ -303,8 +350,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Aggregate merged daily GSC rows over [$start, $end]. Returns null if covered days < $min_days.
-	 *
 	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $days
 	 * @return array{clicks:int,impressions:int,avgPosition:float}|null
 	 */
@@ -333,12 +378,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Read daily GA4 Organic Search rows from GitHub clients/<slug>/timeseries/ga4-daily.jsonl.
-	 * Uses only the organic timeseries JSONL (never domain ga-daily.csv, which includes paid/all traffic).
-	 *
+	 * @param list<string> $release
 	 * @return array<string,array{sessions:int,keyEvents:int}>
 	 */
-	private static function ga4_organic_days( string $site_id ): array {
+	private static function ga4_organic_days( string $site_id, array &$release ): array {
 		$days = array();
 		try {
 			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
@@ -346,6 +389,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			if ( $jpath === '' ) {
 				return $days;
 			}
+			$release[] = $jpath;
 			foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $jpath ) as $r ) {
 				$date = trim( (string) ( $r['date'] ?? '' ) );
 				if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
@@ -363,11 +407,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * Aggregate GA4 organic daily rows over [$start, $end].
-	 * When $require_full_month is true, requires the site's earliest GA4 date <= $start so partial-month
-	 * onboardings never masquerade as full months while low-traffic full months (zero-session days omitted
-	 * by GA4) still qualify.
-	 *
 	 * @param array<string,array{sessions:int,keyEvents:int}> $days
 	 * @return array{sessions:int,keyEvents:int}|null
 	 */
@@ -402,12 +441,217 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
+	 * Parse gbp-daily.csv once into a date-keyed map for all windows.
+	 *
+	 * @param array<string,mixed> $site
+	 * @param list<string>        $release
+	 * @return array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}>
+	 */
+	private static function gbp_days( array $site, array &$release ): array {
+		$days = array();
+		try {
+			$resolved   = Neo_Pulse_App_Github_Google_Data::resolve_folders_for_site( $site );
+			$gbp_folder = $resolved['gbpFolder'] ?? $resolved['gaFolder'];
+			if ( ! is_string( $gbp_folder ) || $gbp_folder === '' ) {
+				return $days;
+			}
+			$path      = $gbp_folder . '/gbp-daily.csv';
+			$release[] = $path;
+			$raw       = Neo_Pulse_App_Github_Seo_Data::get_text( $path );
+			if ( $raw === null || trim( $raw ) === '' ) {
+				return $days;
+			}
+			$lines = preg_split( "/\r\n|\n|\r/", $raw );
+			if ( ! is_array( $lines ) || count( $lines ) < 2 ) {
+				return $days;
+			}
+			$headers = array_map( 'trim', str_getcsv( (string) array_shift( $lines ) ) );
+			$idx     = array_flip( $headers );
+			$di      = $idx['date'] ?? false;
+			if ( $di === false ) {
+				return $days;
+			}
+			foreach ( $lines as $line ) {
+				$line = trim( (string) $line );
+				if ( $line === '' ) {
+					continue;
+				}
+				$cells = str_getcsv( $line );
+				$date  = isset( $cells[ $di ] ) ? trim( (string) $cells[ $di ] ) : '';
+				if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+					continue;
+				}
+				$search = (int) ( $cells[ $idx['BUSINESS_IMPRESSIONS_MOBILE_SEARCH'] ?? -1 ] ?? 0 )
+					+ (int) ( $cells[ $idx['BUSINESS_IMPRESSIONS_DESKTOP_SEARCH'] ?? -1 ] ?? 0 );
+				$maps = (int) ( $cells[ $idx['BUSINESS_IMPRESSIONS_MOBILE_MAPS'] ?? -1 ] ?? 0 )
+					+ (int) ( $cells[ $idx['BUSINESS_IMPRESSIONS_DESKTOP_MAPS'] ?? -1 ] ?? 0 );
+				$row = array(
+					'impressions'   => $search + $maps,
+					'calls'         => (int) ( $cells[ $idx['CALL_CLICKS'] ?? -1 ] ?? 0 ),
+					'websiteClicks' => (int) ( $cells[ $idx['WEBSITE_CLICKS'] ?? -1 ] ?? 0 ),
+					'directions'    => (int) ( $cells[ $idx['BUSINESS_DIRECTION_REQUESTS'] ?? -1 ] ?? 0 ),
+				);
+				if ( ! isset( $days[ $date ] ) ) {
+					$days[ $date ] = $row;
+				} else {
+					$days[ $date ]['impressions']   += $row['impressions'];
+					$days[ $date ]['calls']         += $row['calls'];
+					$days[ $date ]['websiteClicks'] += $row['websiteClicks'];
+					$days[ $date ]['directions']    += $row['directions'];
+				}
+			}
+		} catch ( Throwable $e ) {
+			return array();
+		}
+		return $days;
+	}
+
+	/**
+	 * @param array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}> $days
+	 * @return array{impressions:int,calls:int,websiteClicks:int,directions:int}|null
+	 */
+	private static function gbp_from_days( array $days, string $start, string $end ): ?array {
+		$count = 0;
+		$sum   = array(
+			'impressions'   => 0,
+			'calls'         => 0,
+			'websiteClicks' => 0,
+			'directions'    => 0,
+		);
+		foreach ( $days as $date => $row ) {
+			if ( $date < $start || $date > $end ) {
+				continue;
+			}
+			$count++;
+			$sum['impressions']   += $row['impressions'];
+			$sum['calls']         += $row['calls'];
+			$sum['websiteClicks'] += $row['websiteClicks'];
+			$sum['directions']    += $row['directions'];
+		}
+		return $count === 0 ? null : $sum;
+	}
+
+	/**
+	 * Parse PromptWatch daily JSONL once (no multi-MB promptwatchSnapshot).
+	 *
+	 * @param array<string,mixed>|null $client
+	 * @param list<string>             $release
+	 * @return array<string,array{visibilityPct:?float,shareOfVoicePct:?float}>
+	 */
+	private static function promptwatch_days( ?array $client, array &$release ): array {
+		$days = array();
+		if ( ! is_array( $client ) ) {
+			return $days;
+		}
+		$jpath = (string) ( $client['paths']['timeseries']['promptwatch'] ?? '' );
+		if ( $jpath === '' ) {
+			return $days;
+		}
+		$release[] = $jpath;
+		try {
+			foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $jpath ) as $r ) {
+				$date = trim( (string) ( $r['date'] ?? '' ) );
+				if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+					continue;
+				}
+				$sov = null;
+				if ( isset( $r['brands'] ) && is_array( $r['brands'] ) ) {
+					foreach ( $r['brands'] as $brand ) {
+						if ( ! is_array( $brand ) ) {
+							continue;
+						}
+						if ( ! empty( $brand['isSelf'] ) && isset( $brand['shareOfVoice'] ) && is_numeric( $brand['shareOfVoice'] ) ) {
+							$sov = (float) $brand['shareOfVoice'];
+							break;
+						}
+					}
+				}
+				$days[ $date ] = array(
+					'visibilityPct'   => isset( $r['visibilityPct'] ) && is_numeric( $r['visibilityPct'] ) ? (float) $r['visibilityPct'] : null,
+					'shareOfVoicePct' => $sov,
+				);
+			}
+		} catch ( Throwable $e ) {
+			return array();
+		}
+		return $days;
+	}
+
+	/**
+	 * Lightweight AI metrics: prefer period-matched snapshot, else average daily rows.
+	 *
+	 * @param array<string,mixed>|null $client
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
+	 * @return array{visibilityPct:float,visibilityDelta:?float,shareOfVoicePct:?float}|null
+	 */
+	private static function ai_from_days( ?array $client, array $pw_days, string $start, string $end ): ?array {
+		if ( is_array( $client ) ) {
+			try {
+				$snap = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
+				$pw   = is_array( $snap['promptwatch'] ?? null ) ? $snap['promptwatch'] : null;
+				if ( is_array( $pw ) && isset( $pw['visibilityPct'] ) && is_numeric( $pw['visibilityPct'] ) ) {
+					return array(
+						'visibilityPct'   => round( (float) $pw['visibilityPct'], 1 ),
+						'visibilityDelta' => is_numeric( $pw['visibilityDelta'] ?? null ) ? round( (float) $pw['visibilityDelta'], 1 ) : null,
+						'shareOfVoicePct' => is_numeric( $pw['shareOfVoicePct'] ?? null ) ? round( (float) $pw['shareOfVoicePct'], 1 ) : null,
+					);
+				}
+			} catch ( Throwable $e ) {
+				// Fall through to daily average.
+			}
+		}
+
+		$vis_vals = array();
+		$sov_vals = array();
+		foreach ( $pw_days as $date => $row ) {
+			if ( $date < $start || $date > $end ) {
+				continue;
+			}
+			if ( $row['visibilityPct'] !== null ) {
+				$vis_vals[] = $row['visibilityPct'];
+			}
+			if ( $row['shareOfVoicePct'] !== null ) {
+				$sov_vals[] = $row['shareOfVoicePct'];
+			}
+		}
+		if ( empty( $vis_vals ) ) {
+			return null;
+		}
+		$vis_pct = array_sum( $vis_vals ) / count( $vis_vals );
+
+		$from      = strtotime( $start . ' 00:00:00 UTC' );
+		$to        = strtotime( $end . ' 00:00:00 UTC' );
+		$days      = ( $from !== false && $to !== false && $to >= $from ) ? ( (int) round( ( $to - $from ) / 86400 ) + 1 ) : 0;
+		$prior_end = self::shift( $start, -1 );
+		$prior_start = $days > 0 ? self::shift( $prior_end, -( $days - 1 ) ) : $prior_end;
+		$prior_vals  = array();
+		foreach ( $pw_days as $date => $row ) {
+			if ( $date < $prior_start || $date > $prior_end ) {
+				continue;
+			}
+			if ( $row['visibilityPct'] !== null ) {
+				$prior_vals[] = $row['visibilityPct'];
+			}
+		}
+		$prior_vis = ! empty( $prior_vals ) ? ( array_sum( $prior_vals ) / count( $prior_vals ) ) : null;
+
+		return array(
+			'visibilityPct'   => round( $vis_pct, 1 ),
+			'visibilityDelta' => $prior_vis !== null ? round( $vis_pct - $prior_vis, 1 ) : null,
+			'shareOfVoicePct' => ! empty( $sov_vals ) ? round( array_sum( $sov_vals ) / count( $sov_vals ), 1 ) : null,
+		);
+	}
+
+	/**
 	 * @param array<string,array{sessions:int,keyEvents:int}>                   $ga4_days
 	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $gsc_days
-	 * @param array{start:string,end:string,priorStart:string,priorEnd:string}  $week
+	 * @param array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}> $gbp_days
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
+	 * @param array<string,mixed>|null                                         $client
+	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $week
 	 * @return array<string,mixed>
 	 */
-	private static function weekly_window( string $site_id, array $ga4_days, array $gsc_days, array $week ): array {
+	private static function weekly_window( string $site_id, array $ga4_days, array $gsc_days, array $gbp_days, array $pw_days, ?array $client, array $week ): array {
 		$ga4_cur   = self::ga4_from_days( $ga4_days, $week['start'], $week['end'], false );
 		$ga4_prior = self::ga4_from_days( $ga4_days, $week['priorStart'], $week['priorEnd'], false );
 		$gsc_cur   = self::gsc_from_days( $gsc_days, $week['start'], $week['end'], 1 );
@@ -419,21 +663,22 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			'priorEndDate'   => $week['priorEnd'],
 			'gsc'            => self::pair( $gsc_cur, $gsc_prior ),
 			'ga4'            => self::pair( $ga4_cur, $ga4_prior ),
-			'gbp'            => self::pair( self::gbp( $site_id, $week['start'], $week['end'] ), self::gbp( $site_id, $week['priorStart'], $week['priorEnd'] ) ),
-			'ai'             => self::ai( $site_id, $week['start'], $week['end'] ),
+			'gbp'            => self::pair( self::gbp_from_days( $gbp_days, $week['start'], $week['end'] ), self::gbp_from_days( $gbp_days, $week['priorStart'], $week['priorEnd'] ) ),
+			'ai'             => self::ai_from_days( $client, $pw_days, $week['start'], $week['end'] ),
 			'leads'          => self::pair( self::leads( $site_id, $week['start'], $week['end'] ), self::leads( $site_id, $week['priorStart'], $week['priorEnd'] ) ),
 		);
 	}
 
 	/**
-	 * Last full calendar month compared month-over-month against the previous full calendar month.
-	 *
 	 * @param array<string,array{sessions:int,keyEvents:int}>                   $ga4_days
 	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $gsc_days
-	 * @param array{start:string,end:string,priorStart:string,priorEnd:string}  $month
+	 * @param array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}> $gbp_days
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
+	 * @param array<string,mixed>|null                                         $client
+	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $month
 	 * @return array<string,mixed>
 	 */
-	private static function monthly_window( string $site_id, array $ga4_days, array $gsc_days, array $month ): array {
+	private static function monthly_window( string $site_id, array $ga4_days, array $gsc_days, array $gbp_days, array $pw_days, ?array $client, array $month ): array {
 		$ga4_cur   = self::ga4_from_days( $ga4_days, $month['start'], $month['end'], true );
 		$ga4_prior = self::ga4_from_days( $ga4_days, $month['priorStart'], $month['priorEnd'], true );
 		$gsc_cur   = self::gsc_from_days( $gsc_days, $month['start'], $month['end'], self::MIN_MONTHLY_DAYS );
@@ -447,8 +692,8 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			'comparison'     => 'mom',
 			'gsc'            => self::pair( $gsc_cur, $gsc_prior ),
 			'ga4'            => self::pair( $ga4_cur, $ga4_prior ),
-			'gbp'            => self::pair( self::gbp( $site_id, $month['start'], $month['end'] ), self::gbp( $site_id, $month['priorStart'], $month['priorEnd'] ) ),
-			'ai'             => self::ai( $site_id, $month['start'], $month['end'] ),
+			'gbp'            => self::pair( self::gbp_from_days( $gbp_days, $month['start'], $month['end'] ), self::gbp_from_days( $gbp_days, $month['priorStart'], $month['priorEnd'] ) ),
+			'ai'             => self::ai_from_days( $client, $pw_days, $month['start'], $month['end'] ),
 			'leads'          => self::pair( self::leads( $site_id, $month['start'], $month['end'] ), self::leads( $site_id, $month['priorStart'], $month['priorEnd'] ) ),
 		);
 	}
@@ -464,34 +709,6 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 		return $current === null ? null : array(
 			'current' => $current,
 			'prior'   => $prior,
-		);
-	}
-
-	/** @return array<string,mixed>|null */
-	private static function gbp( string $site_id, string $start, string $end ): ?array {
-		$p = Neo_Pulse_App_White_Label_Store::gbp_payload( $site_id, $start, $end )['payload'];
-		$t = is_array( $p['totals'] ?? null ) ? $p['totals'] : null;
-		if ( empty( $p['success'] ) || $t === null ) {
-			return null;
-		}
-		return array(
-			'impressions'   => (int) ( $t['searchImpressions'] ?? 0 ) + (int) ( $t['mapsImpressions'] ?? 0 ),
-			'calls'         => (int) ( $t['callClicks'] ?? 0 ),
-			'websiteClicks' => (int) ( $t['websiteClicks'] ?? 0 ),
-			'directions'    => (int) ( $t['directionRequests'] ?? 0 ),
-		);
-	}
-
-	/** PromptWatch already compares against the window before. @return array<string,mixed>|null */
-	private static function ai( string $site_id, string $start, string $end ): ?array {
-		$p = Neo_Pulse_App_White_Label_Store::promptwatch_payload( $site_id, $start, $end )['payload'];
-		if ( empty( $p['success'] ) || ! isset( $p['visibilityPct'] ) || ! is_numeric( $p['visibilityPct'] ) ) {
-			return null;
-		}
-		return array(
-			'visibilityPct'   => round( (float) $p['visibilityPct'], 1 ),
-			'visibilityDelta' => is_numeric( $p['visibilityDelta'] ?? null ) ? round( (float) $p['visibilityDelta'], 1 ) : null,
-			'shareOfVoicePct' => is_numeric( $p['shareOfVoicePct'] ?? null ) ? round( (float) $p['shareOfVoicePct'], 1 ) : null,
 		);
 	}
 
