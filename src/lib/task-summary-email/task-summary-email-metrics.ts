@@ -62,14 +62,35 @@ export type WeeklySummaryMetrics = {
   fetchedAt: string;
 };
 
+/** Hub cold build can take ~10s; give up before the UI hangs forever. */
+const WEEKLY_SUMMARY_METRICS_TIMEOUT_MS = 45_000;
+
+function mergeAbortSignals(user?: AbortSignal, timeoutMs = WEEKLY_SUMMARY_METRICS_TIMEOUT_MS): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!user) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([user, timeout]);
+  return timeout;
+}
+
 export async function fetchWeeklySummaryMetrics(signal?: AbortSignal): Promise<WeeklySummaryMetrics> {
-  const response = await fetch(backendApiUrl("/organic-dashboard/white-label/weekly-summary"), {
-    method: "GET",
-    credentials: "include",
-    cache: "no-store",
-    headers: neoPulseApiHeaders({ Accept: "application/json" }),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(backendApiUrl("/organic-dashboard/white-label/weekly-summary"), {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: neoPulseApiHeaders({ Accept: "application/json" }),
+      signal: mergeAbortSignals(signal),
+    });
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.name === "AbortError" || err.name === "TimeoutError" || err.name === "DOMException")
+    ) {
+      throw new Error("Client metrics timed out. Try Generate again.");
+    }
+    throw err;
+  }
   const data = (await response.json().catch(() => null)) as
     | (Partial<WeeklySummaryMetrics> & { error?: string })
     | null;

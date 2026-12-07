@@ -12,8 +12,8 @@ import { fetchAllMonthsEditorialCounts } from "@/lib/wordpress-api/post-quarter-
 import type { QuarterEditorialCountsResult, QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 
 const CACHE_PREFIX = "neo-pulse-quarter-editorial:v3";
-/** Parallel sites — each site is one Neo MCP scrape that returns every month. */
-const FETCH_CONCURRENCY = 6;
+/** Parallel sites — each site is one Neo MCP scrape that returns every month. Keep low so Summary/hub stay responsive. */
+const FETCH_CONCURRENCY = 3;
 
 type CachedQuarterPayload = Pick<
   QuarterEditorialCountsResult,

@@ -35,6 +35,16 @@ function emptyFail(error: string): QuarterEditorialCountsResult {
   };
 }
 
+/** Per-site scrape budget. Prevents Sites Refresh from hanging forever when the hub is busy. */
+const EDITORIAL_COUNTS_TIMEOUT_MS = 45_000;
+
+function isAbortOrTimeout(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "AbortError" || err.name === "TimeoutError" || err.name === "DOMException")
+  );
+}
+
 export async function fetchQuarterEditorialCounts(payload: {
   siteUrl: string;
   username: string;
@@ -49,22 +59,31 @@ export async function fetchQuarterEditorialCounts(payload: {
 }): Promise<QuarterEditorialCountsResult> {
   const url = `${BACKEND_API_BASE}/api/wordpress/get-quarter-editorial-counts`;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      siteUrl: payload.siteUrl,
-      username: payload.username,
-      appPassword: payload.appPassword,
-      after: payload.after,
-      before: payload.before,
-      entitySitemapUrl: payload.entitySitemapUrl,
-      postSitemapUrl: payload.postSitemapUrl,
-      manualEndpoint: payload.manualEndpoint,
-      childSitemaps: payload.childSitemaps,
-      sitemapEndpoints: payload.sitemapEndpoints,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        siteUrl: payload.siteUrl,
+        username: payload.username,
+        appPassword: payload.appPassword,
+        after: payload.after,
+        before: payload.before,
+        entitySitemapUrl: payload.entitySitemapUrl,
+        postSitemapUrl: payload.postSitemapUrl,
+        manualEndpoint: payload.manualEndpoint,
+        childSitemaps: payload.childSitemaps,
+        sitemapEndpoints: payload.sitemapEndpoints,
+      }),
+      signal: AbortSignal.timeout(EDITORIAL_COUNTS_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (isAbortOrTimeout(err)) {
+      return emptyFail("Counts timed out");
+    }
+    throw err;
+  }
 
   let data: QuarterEditorialCountsResult;
   try {
@@ -99,23 +118,32 @@ export async function fetchAllMonthsEditorialCounts(payload: {
   const url = `${BACKEND_API_BASE}/api/wordpress/get-quarter-editorial-counts`;
   const first = payload.ranges[0]!;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      siteUrl: payload.siteUrl,
-      username: payload.username,
-      appPassword: payload.appPassword,
-      after: first.after,
-      before: first.before,
-      ranges: payload.ranges,
-      entitySitemapUrl: payload.entitySitemapUrl,
-      postSitemapUrl: payload.postSitemapUrl,
-      manualEndpoint: payload.manualEndpoint,
-      childSitemaps: payload.childSitemaps,
-      sitemapEndpoints: payload.sitemapEndpoints,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        siteUrl: payload.siteUrl,
+        username: payload.username,
+        appPassword: payload.appPassword,
+        after: first.after,
+        before: first.before,
+        ranges: payload.ranges,
+        entitySitemapUrl: payload.entitySitemapUrl,
+        postSitemapUrl: payload.postSitemapUrl,
+        manualEndpoint: payload.manualEndpoint,
+        childSitemaps: payload.childSitemaps,
+        sitemapEndpoints: payload.sitemapEndpoints,
+      }),
+      signal: AbortSignal.timeout(EDITORIAL_COUNTS_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (isAbortOrTimeout(err)) {
+      return { ok: false, error: "Counts timed out" };
+    }
+    throw err;
+  }
 
   let data: QuarterEditorialCountsResult & {
     months?: Array<Record<string, unknown>>;

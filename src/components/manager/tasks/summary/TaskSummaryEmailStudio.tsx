@@ -82,6 +82,30 @@ async function loadSeoNewsletterForDraft(): Promise<string | null> {
   return contextJson || null;
 }
 
+/** Full Summary generate budget (metrics + OpenRouter). Fail visibly instead of hanging the splash. */
+const SUMMARY_GENERATE_TIMEOUT_MS = 90_000;
+/** Cap parallel task-detail fan-out so we do not stampede the hub during Summary. */
+const TASK_DETAIL_ENRICH_CONCURRENCY = 4;
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await worker(items[index]!);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
 export type TaskSummaryEmailStudioProps = {
   /** Same visible Manager tasks as the permanent left dock. */
   tasks: TeamTask[];
@@ -235,34 +259,36 @@ export function TaskSummaryEmailStudio({
     generateAbortRef.current?.abort();
     const controller = new AbortController();
     generateAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => {
+      controller.abort("summary-timeout");
+    }, SUMMARY_GENERATE_TIMEOUT_MS);
     const { signal } = controller;
     setBusy("generate");
     setStatusLine("Generating summary…");
     try {
-      const enrichTasks = Promise.all(
-        selectedTasks.map(async (sourceTask) => {
-          const numericId = Number(sourceTask.id.replace("manager-", ""));
-          if (!Number.isFinite(numericId) || numericId <= 0) return sourceTask;
-          try {
-            const detail = await fetchTaskDetail(teamId, numericId);
-            if (signal.aborted) return sourceTask;
-            const subTitles = (detail.subtasks ?? [])
-              .map((sub) => sub.title.trim())
-              .filter(Boolean);
-            if (subTitles.length === 0) return sourceTask;
-            const summaryLine = subTitles.join("; ");
-            return {
-              ...sourceTask,
-              description: sourceTask.description
-                ? `${sourceTask.description}\n${summaryLine}`
-                : summaryLine,
-              stepSummary: summaryLine,
-            };
-          } catch {
-            return sourceTask;
-          }
-        }),
-      );
+      const enrichTasks = mapPool(selectedTasks, TASK_DETAIL_ENRICH_CONCURRENCY, async (sourceTask) => {
+        const numericId = Number(sourceTask.id.replace("manager-", ""));
+        if (!Number.isFinite(numericId) || numericId <= 0) return sourceTask;
+        if (signal.aborted) return sourceTask;
+        try {
+          const detail = await fetchTaskDetail(teamId, numericId);
+          if (signal.aborted) return sourceTask;
+          const subTitles = (detail.subtasks ?? [])
+            .map((sub) => sub.title.trim())
+            .filter(Boolean);
+          if (subTitles.length === 0) return sourceTask;
+          const summaryLine = subTitles.join("; ");
+          return {
+            ...sourceTask,
+            description: sourceTask.description
+              ? `${sourceTask.description}\n${summaryLine}`
+              : summaryLine,
+            stepSummary: summaryLine,
+          };
+        } catch {
+          return sourceTask;
+        }
+      });
       const [enrichedSelectedTasks, metrics, seoNewsletterJson, changelogEntries] =
         await Promise.all([
           enrichTasks,
@@ -272,7 +298,9 @@ export function TaskSummaryEmailStudio({
             () => [] as TaskSummaryEmailDraft["changelogEntries"],
           ),
         ]);
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        throw new DOMException("Summary timed out", "AbortError");
+      }
       const packet = buildTaskSummaryPacketFromSelection({
         selectedTasks: enrichedSelectedTasks,
         rangeStartIso: draft.rangeStartIso,
@@ -294,7 +322,9 @@ export function TaskSummaryEmailStudio({
         changelogEntry: activeChangelogEntry,
         signal,
       });
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        throw new DOMException("Summary timed out", "AbortError");
+      }
       setDraft((prev) => {
         const merged = normalizeTaskSummaryDraft({
           ...next,
@@ -319,11 +349,17 @@ export function TaskSummaryEmailStudio({
         `Generated · ${metrics.clients.length} clients · ${packet.completedInPeriod.length} tasks done`,
       );
     } catch (err) {
-      if (signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+      if (generateAbortRef.current !== controller) {
+        return;
+      }
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setStatusLine("Summary timed out. Click Generate again.");
         return;
       }
       setStatusLine(err instanceof Error ? err.message : "Auto-generate failed.");
     } finally {
+      window.clearTimeout(timeoutId);
+      setSplashOn(false);
       if (generateAbortRef.current === controller) {
         generateAbortRef.current = null;
         setBusy("idle");
@@ -341,17 +377,20 @@ export function TaskSummaryEmailStudio({
     teamId,
   ]);
 
+  const handleGenerateRef = useRef(handleGenerate);
+  handleGenerateRef.current = handleGenerate;
+
   useEffect(() => {
     if (!hydrated || busy !== "idle") return;
     if (selectionKey === lastSelectionKeyRef.current) return;
     lastSelectionKeyRef.current = selectionKey;
     if (!autoSummarizedRef.current) {
       autoSummarizedRef.current = true;
-      void handleGenerate().finally(() => setSplashOn(false));
+      void handleGenerateRef.current();
       return;
     }
-    void handleGenerate();
-  }, [busy, handleGenerate, hydrated, selectionKey]);
+    void handleGenerateRef.current();
+  }, [busy, hydrated, selectionKey]);
 
   useEffect(() => {
     return () => {
