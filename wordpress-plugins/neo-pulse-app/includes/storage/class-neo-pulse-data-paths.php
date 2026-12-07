@@ -237,6 +237,14 @@ class Neo_Pulse_App_Data_Paths {
 		return self::root() . '/nap-contact-link-check.json';
 	}
 
+	public static function hunter_douglas_sitemap_work_path( int $run_id ): string {
+		$dir = self::root() . '/hunter-douglas-sitemap';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		return $dir . '/run-' . max( 0, $run_id ) . '.json';
+	}
+
 	public static function cannibalization_audit_work_path( int $run_id ): string {
 		$dir = self::root() . '/cannibalization-audit';
 		if ( ! is_dir( $dir ) ) {

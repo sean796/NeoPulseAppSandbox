@@ -107,6 +107,10 @@ class Neo_Pulse_App_Agent_Runs_Recipe_Registry {
 			'title'       => 'NAP contact links',
 			'managerTabs' => array( 'dashboard' ),
 		),
+		'hunter_douglas_sitemap_optimizer' => array(
+			'title'       => 'Hunter Douglas',
+			'managerTabs' => array( 'dashboard' ),
+		),
 	);
 
 	public static function is_valid( string $recipe_key ): bool {

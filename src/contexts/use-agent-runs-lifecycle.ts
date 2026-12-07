@@ -84,6 +84,7 @@ export function useAgentRunsLifecycle({
         resolveAgentRunRecipeKey(run) !== "aiseo_blog_audit" &&
         resolveAgentRunRecipeKey(run) !== "cannibalization_audit" &&
         resolveAgentRunRecipeKey(run) !== "nap_contact_link_check" &&
+        resolveAgentRunRecipeKey(run) !== "hunter_douglas_sitemap_optimizer" &&
         !serverProcessInFlight.current.has(run.id)
       ) {
         serverProcessInFlight.current.add(run.id);
@@ -119,6 +120,7 @@ export function useAgentRunsLifecycle({
           resolveAgentRunRecipeKey(run) !== "aiseo_blog_audit" &&
           resolveAgentRunRecipeKey(run) !== "cannibalization_audit" &&
           resolveAgentRunRecipeKey(run) !== "nap_contact_link_check" &&
+          resolveAgentRunRecipeKey(run) !== "hunter_douglas_sitemap_optimizer" &&
           (run.status === "queued" || run.status === "running"),
       );
       if (active.length === 0) return;

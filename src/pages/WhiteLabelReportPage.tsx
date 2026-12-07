@@ -9,7 +9,6 @@ import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/W
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
 import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabelPpcSection";
-import { WhiteLabelRankedSection } from "@/components/white-label-report/WhiteLabelRankedSection";
 import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
@@ -33,6 +32,7 @@ import {
   isWhiteLabelOk,
   preloadWhiteLabelAccountsOverview,
   readWhiteLabelTokenFromSearch,
+  WHITE_LABEL_CLIENT_SHARE_PARAM,
   WHITE_LABEL_TOKEN_PARAM,
 } from "@/lib/white-label-report/white-label-report-api";
 import type {
@@ -89,7 +89,6 @@ const STUDIO_REPORT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
   { id: "ai", label: "AI" },
   { id: "seo", label: "SEO" },
   { id: "local-grid", label: "Local Grid" },
-  { id: "ranked", label: "Ranked" },
   { id: "ppc", label: "PPC" },
   { id: "spend", label: "Spend" },
 ];
@@ -133,9 +132,7 @@ export default function WhiteLabelReportPage({
       ? "seo"
       : urlTab === "local-grid"
         ? "local-grid"
-        : urlTab === "ranked"
-          ? "ranked"
-          : urlTab === "ppc"
+        : urlTab === "ppc"
             ? "ppc"
             : urlTab === "spend" && embedded
               ? "spend"
@@ -205,7 +202,14 @@ export default function WhiteLabelReportPage({
 
   /** Share client report → agency hub grid, carrying the current date range. */
   const hubBackHref = useMemo(() => {
-    if (embedded || isAccounts || !clientReport?.agencyUrl) return null;
+    if (
+      embedded ||
+      isAccounts ||
+      !clientReport?.agencyUrl ||
+      searchParams.get(WHITE_LABEL_CLIENT_SHARE_PARAM) === "1"
+    ) {
+      return null;
+    }
     try {
       const u = new URL(clientReport.agencyUrl, window.location.origin);
       if (appliedStart) u.searchParams.set("startDate", appliedStart);
@@ -214,7 +218,7 @@ export default function WhiteLabelReportPage({
     } catch {
       return null;
     }
-  }, [appliedEnd, appliedStart, clientReport?.agencyUrl, embedded, isAccounts]);
+  }, [appliedEnd, appliedStart, clientReport?.agencyUrl, embedded, isAccounts, searchParams]);
 
   const applyDateHarness = useCallback(
     (nextHarness: Ga4ReportingDateHarness) => {
@@ -239,8 +243,14 @@ export default function WhiteLabelReportPage({
   );
 
   useEffect(() => {
-    if (embedded) return;
     const raw = (searchParams.get("tab") || "").trim().toLowerCase();
+    if (raw === "ranked") {
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", "ai");
+      setSearchParams(next, { replace: true });
+      return;
+    }
+    if (embedded) return;
     if (raw !== "spend") return;
     const next = new URLSearchParams(searchParams);
     next.set("tab", "seo");
@@ -507,21 +517,15 @@ export default function WhiteLabelReportPage({
         >
         {!embedded ? (
           <div className="space-y-2.5">
-            {!isAccounts ? (
+            {!isAccounts && hubBackHref ? (
               <div className="h-6">
-                {hubBackHref ? (
-                  <Link
-                    to={hubBackHref}
-                    className="text-base underline underline-offset-4 hover:opacity-80"
-                    style={{ color: "var(--wl-accent-secondary)" }}
-                  >
-                    ← Reporting
-                  </Link>
-                ) : (
-                  <span className="text-base" style={{ color: "var(--wl-accent-secondary)" }}>
-                    ← Reporting
-                  </span>
-                )}
+                <Link
+                  to={hubBackHref}
+                  className="text-base underline underline-offset-4 hover:opacity-80"
+                  style={{ color: "var(--wl-accent-secondary)" }}
+                >
+                  ← Reporting
+                </Link>
               </div>
             ) : null}
 
@@ -585,8 +589,6 @@ export default function WhiteLabelReportPage({
               </>
             ) : activeTab === "local-grid" ? (
               <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />
-            ) : activeTab === "ranked" ? (
-              <WhiteLabelRankedSection ranked={clientReport.ranked} />
             ) : activeTab === "ppc" ? (
               <WhiteLabelPpcSection
                 ppc={clientReport.ppc}

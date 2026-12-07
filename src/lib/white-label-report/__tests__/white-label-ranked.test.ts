@@ -27,11 +27,15 @@ describe("white-label Ranked (Semrush) reporting", () => {
     expect(clientReportCoversTab(report, "ranked")).toBe(true);
   });
 
-  it("exposes a dedicated Ranked tab in Reporting studio", () => {
+  it("keeps Ranked hidden from reporting chrome until the section is ready", () => {
     const page = readFileSync(join(process.cwd(), "src/pages/WhiteLabelReportPage.tsx"), "utf8");
-    expect(page).toContain("WhiteLabelRankedSection");
-    expect(page).toContain('{ id: "ranked", label: "Ranked" }');
-    expect(page).toContain('activeTab === "ranked"');
+    const header = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/WhiteLabelReportHeader.tsx"),
+      "utf8",
+    );
+    expect(page).toContain('raw === "ranked"');
+    expect(page).not.toContain('{ id: "ranked", label: "Ranked" }');
+    expect(header).not.toContain('{ id: "ranked", label: "Ranked" }');
   });
 
   it("routes tab=ranked to the ranked section on the white-label server", () => {

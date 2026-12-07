@@ -40,6 +40,7 @@ export function resolveAgentRunRecipeKey(
     key === "aiseo_blog_audit" ||
     key === "cannibalization_audit" ||
     key === "nap_contact_link_check" ||
+    key === "hunter_douglas_sitemap_optimizer" ||
     key === "content_optimizer_bulk" ||
     key === "overview_pages_meta_batch"
   ) {
@@ -89,6 +90,7 @@ export function agentRunProgressHeading(recipeKey: string): string {
   if (recipeKey === "aiseo_blog_audit") return "AISEO Blog Audit";
   if (recipeKey === "cannibalization_audit") return "Cannibalization Audit";
   if (recipeKey === "nap_contact_link_check") return "NAP contact links";
+  if (recipeKey === "hunter_douglas_sitemap_optimizer") return "Hunter Douglas";
   if (recipeKey === "entity_page_creator" || recipeKey === "entity_generator" || recipeKey === "sap_generator") return "Progress";
   if (recipeKey === "post_creator") return "";
   return "Current post";
@@ -130,6 +132,7 @@ function isKnownNonOptimizerRecipe(recipeKey: string): recipeKey is AgentRunReci
     recipeKey === "aiseo_blog_audit" ||
     recipeKey === "cannibalization_audit" ||
     recipeKey === "nap_contact_link_check" ||
+    recipeKey === "hunter_douglas_sitemap_optimizer" ||
     recipeKey === "content_optimizer_bulk" ||
     recipeKey === "overview_pages_meta_batch"
   );

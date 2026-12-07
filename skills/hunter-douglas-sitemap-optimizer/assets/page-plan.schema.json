@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hunter Douglas sitemap optimizer page plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["edits", "photoPlacements", "videoPlacements", "pdfLinks", "summary"],
+  "properties": {
+    "edits": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["find", "replace", "ruleId", "reason"],
+        "properties": {
+          "find": { "type": "string", "minLength": 1, "description": "Exact substring of the live HTML, occurring once." },
+          "replace": { "type": "string" },
+          "ruleId": { "type": "string", "minLength": 1, "description": "Rule id from references/optimization-rules.md, e.g. TM1." },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "photoPlacements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["photoId", "placement", "targetHeading", "altText", "caption"],
+        "properties": {
+          "photoId": { "type": "string", "pattern": "^(CA|US)[0-9]{3}$" },
+          "placement": { "enum": ["featured", "after_h2"] },
+          "targetHeading": { "type": "string", "description": "H2 the photo goes under; empty for featured." },
+          "altText": { "type": "string", "minLength": 1 },
+          "caption": { "type": "string" }
+        }
+      }
+    },
+    "videoPlacements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["videoId", "targetHeading", "caption"],
+        "properties": {
+          "videoId": { "type": "string", "pattern": "^(CA|US)V[0-9]{2}$" },
+          "targetHeading": { "type": "string", "description": "H2 the video goes under." },
+          "caption": { "type": "string" }
+        }
+      }
+    },
+    "pdfLinks": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["guideId", "targetHeading", "linkText"],
+        "properties": {
+          "guideId": { "type": "string", "pattern": "^(CA|US)-G[0-9]{2}$", "description": "Region catalog guide id. Empty array unless the page is about this exact product." },
+          "targetHeading": { "type": "string", "description": "H2 the link goes under." },
+          "linkText": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "summary": { "type": "string" }
+  }
+}

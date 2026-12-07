@@ -66,6 +66,7 @@ const PROFILE_SKILL_KINDS = new Set([
   "aiseo_blog_audit",
   "cannibalization_audit",
   "nap_contact_link_check",
+  "hunter_douglas_sitemap_optimizer",
   "semrush_safe_fix",
 ]);
 

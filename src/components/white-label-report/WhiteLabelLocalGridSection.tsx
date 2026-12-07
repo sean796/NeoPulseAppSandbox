@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-types";
 import type { WhiteLabelLocalGridPayload } from "@/lib/white-label-report/white-label-report-types";
 import { aggregateLocalGridScan } from "@/lib/local-grid-studio/local-grid-aggregator";
+import { localGridLocationTabLabel } from "@/components/organic-dashboard/local-grid/local-grid-panel-helpers";
+import { LocalGridLocationTabBar } from "@/components/organic-dashboard/local-grid/LocalGridLocationTabBar";
 import { LocalGridMapCanvas } from "@/components/organic-dashboard/local-grid/LocalGridMapCanvas";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
@@ -30,35 +33,41 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLabelLocalGridPayload | null }) {
+function scansFromPayload(localGrid?: WhiteLabelLocalGridPayload | null): LocalGridScanDocument[] {
+  if (!localGrid) return [];
+  if (Array.isArray(localGrid.scans) && localGrid.scans.length > 0) {
+    return localGrid.scans.filter((s) => s.points.length > 0);
+  }
+  if (localGrid.scan && localGrid.scan.points.length > 0) {
+    return [localGrid.scan];
+  }
+  return [];
+}
+
+function WhiteLabelLocalGridScanBlock({ scan }: { scan: LocalGridScanDocument }) {
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
-  const scan = localGrid?.scan;
   const view = useMemo(
-    () => (scan && scan.points.length > 0 ? aggregateLocalGridScan(scan.points, scan.targetBusiness) : null),
+    () => (scan.points.length > 0 ? aggregateLocalGridScan(scan.points, scan.targetBusiness) : null),
     [scan],
   );
 
-  if (!scan || !view) {
-    return (
-      <section className="space-y-3" aria-label="Local Grid">
-        <WhiteLabelSectionHeading title="Local Grid" />
-        <div className={WL_UNAVAILABLE} role="status">
-          {localGrid?.error?.trim() || "No Local Grid scan for this property yet."}
-        </div>
-      </section>
-    );
-  }
+  if (!view) return null;
 
   const { summary } = view;
   const competitors = view.competitors.slice(0, COMPETITOR_SLOTS);
   const padded = [...competitors, ...Array(Math.max(0, COMPETITOR_SLOTS - competitors.length)).fill(null)];
 
   return (
-    <section className="space-y-6" aria-label="Local Grid">
+    <article className="space-y-6" aria-label={scan.keyword}>
       <div className="space-y-1">
-        <WhiteLabelSectionHeading title="Local Grid" />
+        <p className="h-6 truncate text-base font-semibold tabular-nums text-[var(--wl-ink)]">
+          {scan.keyword}
+        </p>
+        {scan.targetBusiness?.address?.trim() ? (
+          <p className="truncate text-base text-[var(--wl-muted)]">{scan.targetBusiness.address.trim()}</p>
+        ) : null}
         <p className="h-6 truncate text-base tabular-nums text-[var(--wl-muted)]">
-          {scan.keyword} · {scan.scanDateLabel} · {scan.scanSize} grid, {scan.distance} {scan.distanceMeasure}
+          {scan.scanDateLabel} · {scan.scanSize} grid, {scan.distance} {scan.distanceMeasure}
         </p>
       </div>
 
@@ -141,6 +150,85 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
           </table>
         </div>
       </div>
+    </article>
+  );
+}
+
+export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLabelLocalGridPayload | null }) {
+  const scans = useMemo(() => scansFromPayload(localGrid), [localGrid]);
+  const scanById = useMemo(() => new Map(scans.map((s) => [s.scanId, s] as const)), [scans]);
+  const [activeLocationId, setActiveLocationId] = useState<string>("");
+
+  const locationSlots = useMemo(() => {
+    const fromWorkspace = localGrid?.locations?.filter((loc) => loc.id.trim() !== "") ?? [];
+    if (fromWorkspace.length >= 2) {
+      return fromWorkspace;
+    }
+    return scans.map((scan) => ({
+      id: scan.scanId,
+      scanId: scan.scanId,
+      address: scan.targetBusiness?.address,
+    }));
+  }, [localGrid?.locations, scans]);
+
+  const locationTabs = useMemo(
+    () =>
+      locationSlots.map((slot, index) => {
+        const scan = scanById.get(slot.scanId);
+        return {
+          id: slot.id,
+          label: localGridLocationTabLabel({
+            address: slot.address?.trim() || scan?.targetBusiness?.address,
+            scanIndex: index,
+          }),
+        };
+      }),
+    [locationSlots, scanById],
+  );
+
+  useEffect(() => {
+    if (locationSlots.length === 0) {
+      setActiveLocationId("");
+      return;
+    }
+    if (!locationSlots.some((slot) => slot.id === activeLocationId)) {
+      setActiveLocationId(locationSlots[0]!.id);
+    }
+  }, [locationSlots, activeLocationId]);
+
+  const activeSlot =
+    locationSlots.find((slot) => slot.id === activeLocationId) ?? locationSlots[0] ?? null;
+  const activeScan = activeSlot ? scanById.get(activeSlot.scanId) ?? null : scans[0] ?? null;
+
+  if (scans.length === 0) {
+    return (
+      <section className="space-y-3" aria-label="Local Grid">
+        <WhiteLabelSectionHeading title="Local Grid" />
+        <div className={WL_UNAVAILABLE} role="status">
+          {localGrid?.error?.trim() || "No Local Grid scan for this property yet."}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-6" aria-label="Local Grid">
+      <WhiteLabelSectionHeading title="Local Grid" />
+      {locationTabs.length >= 2 ? (
+        <LocalGridLocationTabBar
+          variant="report"
+          tabs={locationTabs}
+          activeId={activeSlot?.id ?? ""}
+          onSelect={setActiveLocationId}
+        />
+      ) : null}
+      {activeScan ? (
+        <WhiteLabelLocalGridScanBlock key={activeScan.scanId} scan={activeScan} />
+      ) : activeSlot?.scanId ? (
+        <div className={WL_UNAVAILABLE} role="status">
+          No grid scan saved for this location yet.
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -12,6 +12,9 @@ import type {
 /** Query key for the signed white-label share token (avoid single-letter `k`). */
 export const WHITE_LABEL_TOKEN_PARAM = "wlk";
 
+/** When `1`, hide the agency hub back link (copied client-facing share URLs only). */
+export const WHITE_LABEL_CLIENT_SHARE_PARAM = "clientShare";
+
 export function readWhiteLabelCustomHost(): string {
   const raw =
     typeof import.meta.env !== "undefined" && typeof import.meta.env.VITE_WHITE_LABEL_CUSTOM_HOST === "string"
@@ -65,6 +68,7 @@ export function buildWhiteLabelClientShareUrl(args: {
     : `/white-label/${encodeURIComponent(slug)}`;
   const params = new URLSearchParams();
   params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
+  params.set(WHITE_LABEL_CLIENT_SHARE_PARAM, "1");
   if (args.startDate) params.set("startDate", args.startDate);
   if (args.endDate) params.set("endDate", args.endDate);
   if (args.adsUrl?.trim()) params.set("adsUrl", args.adsUrl.trim());
@@ -179,7 +183,7 @@ export async function issueWhiteLabelBulkShareSheet(args: {
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 /** Bump when report payload shape/fields change so stale session rows cannot hide new scores. */
-const SESSION_PREFIX = "wl-report-cache:v4:";
+const SESSION_PREFIX = "wl-report-cache:v10:";
 
 type CacheEntry<T> = { data: T; expiresAt: number };
 

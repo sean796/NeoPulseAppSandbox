@@ -14,6 +14,8 @@ import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
 import { runOriginalityAuthority } from "@/lib/originality-authority/originality-authority-api";
 import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
 import { runCannibalizationAudit } from "@/lib/cannibalization-audit/cannibalization-audit-api";
+import { runHunterDouglasSitemapOptimizer } from "@/lib/hunter-douglas-sitemap/hunter-douglas-sitemap-api";
+import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
 import { runBlogIdeasStudioBackgroundJob } from "@/lib/bulk/blog-ideas-studio-background-job";
 import { fetchAgentRun } from "@/lib/agent-runs-api";
 import { isAgentRunCancelledLocally } from "@/lib/agent-runs/executor-cancellation";
@@ -1095,6 +1097,31 @@ export function PropertyOverviewSection({
       });
   };
 
+  const startHunterDouglasSitemap = () => {
+    const client = clientFromUrl;
+    if (!client) {
+      throw new Error("Unknown client URL. Open a client profile to run this skill.");
+    }
+    const title = "Hunter Douglas";
+    const kind = "hunter_douglas_sitemap_optimizer";
+    const fail = (message: string, agentRunId?: number) => {
+      const task = registerWorkspaceTask({ title, kind, siteId: client.id, href: location.pathname, agentRunId });
+      patchWorkspaceTask(task.id, { status: "error", errorMessage: message, step: "Failed" });
+    };
+    void runHunterDouglasSitemapOptimizer({ site: client, teamId: activeTeam?.id })
+      .then(async (result) => {
+        if (!result.ok || !result.runId) {
+          fail(result.error?.trim() || `${title} failed to start.`);
+          return;
+        }
+        const run = await pollStartedRun(result.runId, title, kind);
+        if (!run) fail(`${title} run was not found.`, result.runId);
+      })
+      .catch((err: unknown) => {
+        fail(err instanceof Error && err.message.trim() ? err.message.trim() : `${title} request failed.`);
+      });
+  };
+
   const commitKeywordRows = (rows: SiteLocalKeyword[]) => {
     setKeywordRows(rows);
   };
@@ -1792,7 +1819,10 @@ export function PropertyOverviewSection({
           }
         />
         <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "min-h-0 flex-1 overflow-y-auto")}>
-          {ASSIGNABLE_SITE_AGENTS.map((agent) => {
+          {ASSIGNABLE_SITE_AGENTS.filter(
+            (agent) =>
+              agent.id !== "vertical.window-treatments.sitemap-optimizer" || siteUsesWindowTreatmentsSkill(site),
+          ).map((agent) => {
             const assigned = assignedAgentIdsDraft.includes(agent.id);
             const setAssigned = (nextOn: boolean) => {
               setAssignedAgentIdsDraft((current) =>
@@ -1838,6 +1868,10 @@ export function PropertyOverviewSection({
               }
               if (agent.id === "content.blog.cannibalization-audit") {
                 startCannibalizationAudit();
+                return;
+              }
+              if (agent.id === "vertical.window-treatments.sitemap-optimizer") {
+                startHunterDouglasSitemap();
                 return;
               }
               if (agent.id === "content.press-release.draft") {

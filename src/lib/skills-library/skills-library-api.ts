@@ -30,6 +30,7 @@ export function skillsLibraryPathSlug(skillId: string): string {
   if (skillId === "seo.google.updates") return "google-seo-updates";
   if (skillId === "vertical.window-treatments.guide") return "window-treatments-vertical";
   if (skillId === "content.blog.table-usage") return "blog-table-usage";
+  if (skillId === "vertical.window-treatments.sitemap-optimizer") return "hunter-douglas-sitemap-optimizer";
   return skillId.replace(/\./g, "-");
 }
 

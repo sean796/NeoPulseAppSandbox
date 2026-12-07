@@ -372,6 +372,10 @@ class Neo_Pulse_App_Api_Dispatcher {
 			Neo_Pulse_App_Nap_Contact_Link_Check_Route::dispatch_http( substr( $route, strlen( 'nap-contact-link-check/' ) ), $method, $body );
 			return;
 		}
+		if ( str_starts_with( $route, 'hunter-douglas-sitemap-optimizer/' ) ) {
+			Neo_Pulse_App_Hd_Sitemap_Route::dispatch_http( substr( $route, strlen( 'hunter-douglas-sitemap-optimizer/' ) ), $method, $body );
+			return;
+		}
 		if ( str_starts_with( $route, 'google-seo-updates/' ) || $route === 'google-seo-updates' ) {
 			$gseo_route = $route === 'google-seo-updates' ? '' : substr( $route, strlen( 'google-seo-updates/' ) );
 			Neo_Pulse_App_Google_Seo_Updates_Route::dispatch_http( $gseo_route, $method, $body );

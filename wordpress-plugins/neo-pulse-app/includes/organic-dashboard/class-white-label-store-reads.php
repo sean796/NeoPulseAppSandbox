@@ -441,7 +441,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 	}
 
 	/**
-	 * Local Grid tab: newest scan saved in clients/{slug}/local-grid (index is newest-first).
+	 * Local Grid tab: every workspace map location (panel active scan), then remaining index scans.
 	 *
 	 * @return array{status:string,payload:array<string,mixed>}
 	 */
@@ -454,22 +454,252 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			$slug  = (string) ( $client['slug'] ?? '' );
 			$index = Neo_Pulse_App_Github_Seo_Data::get_json( (string) ( $client['paths']['localGridIndex'] ?? ( 'clients/' . $slug . '/local-grid/index.json' ) ) );
 			$scans = is_array( $index ) && is_array( $index['scans'] ?? null ) ? $index['scans'] : array();
-			$scan_id = (string) ( $scans[0]['scanId'] ?? '' );
-			if ( $scan_id === '' ) {
+			$dir   = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $slug . '/local-grid/scans' ) );
+			$share = self::collect_local_grid_share_scans( $site_id, $dir, $scans );
+			$docs  = $share['scans'];
+			if ( $docs === array() ) {
 				return self::skipped( 'seo_data_empty', 'No Local Grid scans saved for this client yet.' );
-			}
-			$dir = (string) ( $client['paths']['localGridScansDir'] ?? ( 'clients/' . $slug . '/local-grid/scans' ) );
-			$doc = Neo_Pulse_App_Github_Seo_Data::get_json( rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json' );
-			if ( ! is_array( $doc ) || ! is_array( $doc['points'] ?? null ) ) {
-				return self::skipped( 'seo_data_empty', 'Latest Local Grid scan file is missing.' );
 			}
 			return array(
 				'status'  => 'ok',
-				'payload' => array( 'success' => true, 'scan' => $doc ),
+				'payload' => array(
+					'success'   => true,
+					'scan'      => $docs[0],
+					'scans'     => $docs,
+					'locations' => $share['locations'],
+				),
 			);
 		} catch ( Throwable $e ) {
 			return self::skipped( 'seo_data_error', $e->getMessage() );
 		}
+	}
+
+	/**
+	 * @param list<array<string,mixed>> $index_scans
+	 * @return array{scans:list<array<string,mixed>>,locations:list<array{id:string,address:string,scanId:string}>}
+	 */
+	private static function collect_local_grid_share_scans( string $site_id, string $dir, array $index_scans ): array {
+		$panels = array();
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			$ws = Neo_Pulse_App_Organic_Dashboard_Local_Grid::load_workspace( $site_id );
+			$body = is_array( $ws['body'] ?? null ) ? $ws['body'] : array();
+			$workspace = is_array( $body['workspace'] ?? null ) ? $body['workspace'] : null;
+			if ( is_array( $workspace ) && is_array( $workspace['panels'] ?? null ) ) {
+				$panels = $workspace['panels'];
+			}
+		}
+
+		$prefetch = array();
+		foreach ( $index_scans as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$scan_id = (string) ( $entry['scanId'] ?? '' );
+			if ( $scan_id === '' ) {
+				continue;
+			}
+			$prefetch[] = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json';
+		}
+		foreach ( $panels as $panel ) {
+			if ( ! is_array( $panel ) ) {
+				continue;
+			}
+			$snapshot = is_array( $panel['layoutSnapshot'] ?? null ) ? $panel['layoutSnapshot'] : null;
+			$scan_id  = $snapshot ? trim( (string) ( $snapshot['activeScanId'] ?? '' ) ) : '';
+			if ( $scan_id === '' ) {
+				continue;
+			}
+			$prefetch[] = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json';
+		}
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			foreach ( Neo_Pulse_App_Organic_Dashboard_Local_Grid::list_local_stored_scan_ids( $site_id ) as $local_id ) {
+				$prefetch[] = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $local_id ) . '.json';
+			}
+		}
+		if ( $prefetch !== array() ) {
+			Neo_Pulse_App_Github_Seo_Data::prefetch_texts( array_values( array_unique( $prefetch ) ) );
+		}
+
+		$docs          = array();
+		$locations     = array();
+		$seen_scan_ids = array();
+		$used_scan_ids = array();
+
+		foreach ( $panels as $panel ) {
+			if ( ! is_array( $panel ) ) {
+				continue;
+			}
+			$panel_site = trim( (string) ( $panel['siteId'] ?? '' ) );
+			if ( $panel_site !== '' && $panel_site !== $site_id ) {
+				continue;
+			}
+			$snapshot = is_array( $panel['layoutSnapshot'] ?? null ) ? $panel['layoutSnapshot'] : null;
+			$scan_id  = $snapshot ? trim( (string) ( $snapshot['activeScanId'] ?? '' ) ) : '';
+			$doc      = $scan_id !== '' ? self::read_local_grid_scan_doc( $site_id, $dir, $scan_id ) : null;
+			if ( ! is_array( $doc ) ) {
+				$doc = self::match_local_grid_scan_for_panel( $site_id, $dir, $index_scans, $snapshot, $used_scan_ids );
+			}
+			self::append_local_grid_share_scan( $docs, $seen_scan_ids, $doc, $used_scan_ids );
+			$panel_id = trim( (string) ( $panel['id'] ?? '' ) );
+			$address  = '';
+			if ( is_array( $snapshot ) && is_array( $snapshot['activeBusiness'] ?? null ) ) {
+				$address = trim( (string) ( $snapshot['activeBusiness']['address'] ?? '' ) );
+			}
+			$resolved_scan_id = is_array( $doc ) ? trim( (string) ( $doc['scanId'] ?? '' ) ) : '';
+			$locations[]      = array(
+				'id'      => $panel_id !== '' ? $panel_id : ( $resolved_scan_id !== '' ? $resolved_scan_id : 'panel-' . count( $locations ) ),
+				'address' => $address,
+				'scanId'  => $resolved_scan_id,
+			);
+		}
+
+		foreach ( $index_scans as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$scan_id = (string) ( $entry['scanId'] ?? '' );
+			if ( $scan_id === '' || isset( $seen_scan_ids[ $scan_id ] ) ) {
+				continue;
+			}
+			self::append_local_grid_share_scan(
+				$docs,
+				$seen_scan_ids,
+				self::read_local_grid_scan_doc( $site_id, $dir, $scan_id ),
+				$used_scan_ids
+			);
+		}
+
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			foreach ( Neo_Pulse_App_Organic_Dashboard_Local_Grid::list_local_stored_scan_ids( $site_id ) as $local_id ) {
+				if ( isset( $seen_scan_ids[ $local_id ] ) ) {
+					continue;
+				}
+				self::append_local_grid_share_scan(
+					$docs,
+					$seen_scan_ids,
+					self::read_local_grid_scan_doc( $site_id, $dir, $local_id ),
+					$used_scan_ids
+				);
+			}
+		}
+
+		if ( count( $locations ) < 2 ) {
+			$locations = array();
+			foreach ( $docs as $doc ) {
+				if ( ! is_array( $doc ) ) {
+					continue;
+				}
+				$scan_id = trim( (string) ( $doc['scanId'] ?? '' ) );
+				if ( $scan_id === '' ) {
+					continue;
+				}
+				$address = '';
+				if ( is_array( $doc['targetBusiness'] ?? null ) ) {
+					$address = trim( (string) ( $doc['targetBusiness']['address'] ?? '' ) );
+				}
+				$locations[] = array(
+					'id'      => $scan_id,
+					'address' => $address,
+					'scanId'  => $scan_id,
+				);
+			}
+		}
+
+		return array(
+			'scans'     => $docs,
+			'locations' => $locations,
+		);
+	}
+
+	/**
+	 * @param list<array<string,mixed>> $docs
+	 * @param array<string, true>     $seen_scan_ids
+	 * @param list<string>             $used_scan_ids
+	 * @param array<string,mixed>|null $doc
+	 */
+	private static function append_local_grid_share_scan( array &$docs, array &$seen_scan_ids, ?array $doc, array &$used_scan_ids ): void {
+		if ( ! is_array( $doc ) ) {
+			return;
+		}
+		$id = (string) ( $doc['scanId'] ?? '' );
+		if ( $id === '' || isset( $seen_scan_ids[ $id ] ) ) {
+			return;
+		}
+		$seen_scan_ids[ $id ] = true;
+		$used_scan_ids[]      = $id;
+		$docs[]               = $doc;
+	}
+
+	/** @return array<string,mixed>|null */
+	private static function read_local_grid_scan_doc( string $site_id, string $dir, string $scan_id ): ?array {
+		$scan_id = trim( $scan_id );
+		if ( $scan_id === '' ) {
+			return null;
+		}
+		$rel = rtrim( $dir, '/' ) . '/' . sanitize_file_name( $scan_id ) . '.json';
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			return Neo_Pulse_App_Organic_Dashboard_Local_Grid::read_scan_document( $site_id, $rel, $scan_id );
+		}
+		$doc = Neo_Pulse_App_Github_Seo_Data::get_json( $rel );
+		if ( ! is_array( $doc ) || ! is_array( $doc['points'] ?? null ) || ( $doc['points'] ?? array() ) === array() ) {
+			return null;
+		}
+		return $doc;
+	}
+
+	/**
+	 * @param list<array<string,mixed>> $index_scans Newest first.
+	 * @param array<string,mixed>|null  $snapshot    Panel layout snapshot.
+	 * @param list<string>              $exclude_scan_ids
+	 * @return array<string,mixed>|null
+	 */
+	private static function match_local_grid_scan_for_panel( string $site_id, string $dir, array $index_scans, ?array $snapshot, array $exclude_scan_ids = array() ): ?array {
+		if ( ! is_array( $snapshot ) ) {
+			return null;
+		}
+		if ( ! isset( $snapshot['centerLat'] ) || ! isset( $snapshot['centerLng'] ) ) {
+			return null;
+		}
+		$plat = (float) $snapshot['centerLat'];
+		$plng = (float) $snapshot['centerLng'];
+		$pkw  = strtolower( trim( (string) ( $snapshot['keyword'] ?? '' ) ) );
+		$exclude = array_fill_keys( $exclude_scan_ids, true );
+
+		$candidate_ids = array();
+		foreach ( $index_scans as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$scan_id = (string) ( $entry['scanId'] ?? '' );
+			if ( $scan_id !== '' ) {
+				$candidate_ids[] = $scan_id;
+			}
+		}
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			foreach ( Neo_Pulse_App_Organic_Dashboard_Local_Grid::list_local_stored_scan_ids( $site_id ) as $local_id ) {
+				$candidate_ids[] = $local_id;
+			}
+		}
+		foreach ( array_values( array_unique( $candidate_ids ) ) as $scan_id ) {
+			if ( isset( $exclude[ $scan_id ] ) ) {
+				continue;
+			}
+			$doc = self::read_local_grid_scan_doc( $site_id, $dir, $scan_id );
+			if ( ! is_array( $doc ) ) {
+				continue;
+			}
+			$dlat = abs( (float) ( $doc['centerLat'] ?? 0 ) - $plat );
+			$dlng = abs( (float) ( $doc['centerLng'] ?? 0 ) - $plng );
+			if ( $dlat > 0.02 || $dlng > 0.02 ) {
+				continue;
+			}
+			$dkw = strtolower( trim( (string) ( $doc['keyword'] ?? '' ) ) );
+			if ( $pkw !== '' && $dkw !== '' && $dkw !== $pkw ) {
+				continue;
+			}
+			return $doc;
+		}
+		return null;
 	}
 
 	/** @return array{status:string,payload:array<string,mixed>} */

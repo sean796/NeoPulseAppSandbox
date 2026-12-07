@@ -38,6 +38,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Originality_Authority_Cron::init();
 		Neo_Pulse_App_Aiseo_Audit_Cron::init();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::init();
+		Neo_Pulse_App_Hd_Sitemap_Cron::init();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::init();
 		Neo_Pulse_App_Openrouter_Spend_Archive::init();
 		if ( class_exists( 'Neo_Pulse_App_Agent_Run_Worker_Cron' ) ) {
@@ -80,6 +81,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Originality_Authority_Cron::activate();
 		Neo_Pulse_App_Aiseo_Audit_Cron::activate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::activate();
+		Neo_Pulse_App_Hd_Sitemap_Cron::activate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::activate();
 		flush_rewrite_rules();
 	}
@@ -100,6 +102,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Originality_Authority_Cron::deactivate();
 		Neo_Pulse_App_Aiseo_Audit_Cron::deactivate();
 		Neo_Pulse_App_Cannibalization_Audit_Cron::deactivate();
+		Neo_Pulse_App_Hd_Sitemap_Cron::deactivate();
 		Neo_Pulse_App_Google_Seo_Updates_Cron::deactivate();
 		flush_rewrite_rules();
 	}
@@ -222,6 +225,13 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/nap-contact-link-check/class-nap-contact-link-check-cron.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-catalog.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-wp.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-worker.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-mail.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-runner.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/hunter-douglas-sitemap/class-hd-sitemap-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-inject.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/google-seo-updates/class-google-seo-updates-route.php';

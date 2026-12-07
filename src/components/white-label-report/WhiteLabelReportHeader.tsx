@@ -13,7 +13,6 @@ const CLIENT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
   { id: "ai", label: "AI" },
   { id: "seo", label: "SEO" },
   { id: "local-grid", label: "Local Grid" },
-  { id: "ranked", label: "Ranked" },
   { id: "ppc", label: "PPC" },
 ];
 

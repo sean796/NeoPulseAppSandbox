@@ -1,0 +1,1648 @@
+{
+  "repo": "neodigitalca/hunter-douglas",
+  "ref": "0bfab914eeeddf2d44343cc54cca512a9c7b37e4",
+  "region": "US",
+  "generatedAt": "2026-12-06T20:11:37.892Z",
+  "model": "google/gemini-3.8-flash",
+  "guideCount": 26,
+  "guides": [
+    {
+      "id": "US-G01",
+      "region": "US",
+      "path": "HD Product Guides/USA/Alustra_Architectural_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Alustra_Architectural_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Alustra Architectural Shades",
+      "productName": "Alustra® Architectural Shades",
+      "websiteName": "Architectural Shades",
+      "operatingSystems": [
+        "Custom Clutch",
+        "PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Semi-opaque"
+      ],
+      "features": [
+        "Fabric strips seamed together by an aluminum batten",
+        "Fabric-covered aluminum battens span the full width of the shade",
+        "No exposed rear cords",
+        "Reverse Roll",
+        "Reverse Roll Recessed",
+        "Large Square Cassette 2.0",
+        "Designer Metal Bracket",
+        "Internal Rechargeable Battery (IRB)",
+        "Stand-Alone Fabric Valance"
+      ],
+      "sizeLimits": [
+        "Custom Clutch: Width 20\" to 90\", Height 27\" to 120\"",
+        "Custom Clutch Cassette: Width 20\" to 90\", Height 27\" to 118\"",
+        "PowerView Gen 3 standard: Width 20\" to 90\", Height 16\" to 120\"",
+        "PowerView Gen 3 with IRB: Width 28\" to 90\", Height 16\" to 120\"",
+        "PowerView Gen 3 Cassette: Width 24\" to 90\" (18\" with satellite/DC power), Height 16\" to 118\"",
+        "PowerView Gen 3 with IRB Cassette: Width 28\" to 90\", Height 16\" to 118\"",
+        "Valance - Fabric/Stand-Alone: Width 12\" to 90\", Height 6 1/2\" or 8\""
+      ],
+      "notAvailable": [
+        "Continuous fascia with IRB",
+        "Fabric-wrapped returns on inside mount (IB) valances",
+        "Dust cover on inside mount (IB) valances",
+        "Bracket covers on Cassette shades",
+        "Valance - Fabric/Stand-Alone on Cassette shades",
+        "Daisy-chaining blinds when using the 16 Shade DC Power Supply",
+        "Rechargeable Battery Wand compatibility with Solar Adapter Cable"
+      ],
+      "notes": [
+        "All Hunter Douglas window coverings are custom fabricated and not subject to change or cancellation",
+        "Top panel heights vary dependent on ordered height to accommodate bottom-to-top panel alignment",
+        "Large Square Cassette 2.0 is fabric-wrapped",
+        "Designer Metal Bracket available in Exclusive Alustra Collection finishes Brushed Nickel and Bronze Shimmer™",
+        "PowerView Gen 3 motor and control button are on the right side of the shade",
+        "PowerView Gen 3 Cassette shades come standard with an attached battery wand unless otherwise specified",
+        "To ensure matching top panels, shades must be ordered at the same time with identical specifications"
+      ]
+    },
+    {
+      "id": "US-G02",
+      "region": "US",
+      "path": "HD Product Guides/USA/Alustra_Woven_Textures_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Alustra_Woven_Textures_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Alustra Woven Textures",
+      "productName": "Alustra® Woven Textures®",
+      "websiteName": "Woven Textures",
+      "operatingSystems": [
+        "Custom Clutch",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "SoftTouch® Motorization",
+        "UltraGlide®",
+        "EasyRise™"
+      ],
+      "lightControl": [
+        "Light-filtering",
+        "Room-darkening",
+        "Sheer",
+        "Semi-Sheer"
+      ],
+      "features": [
+        "Exclusive fabrics with natural textures",
+        "Choice of Roller shades or Roman shades",
+        "Designer Metal Bracket with Exclusive Alustra® Collection finishes",
+        "Dual Roller shades",
+        "Duolite® shade combining sheer decorative fabric with room-darkening liner",
+        "Independent Operable Liner (IOL)",
+        "Top-Down/Bottom-Up Roman shades",
+        "Small Square Cassette 2.0 and Large Square Cassette 2.0",
+        "4\" Fascia and 5 1/4\" Pocket",
+        "PowerView® Gen 3 Automation with Internal Rechargeable Battery (IRB)",
+        "PowerView® Tap with Wall Mount or Tabletop Holder"
+      ],
+      "sizeLimits": [
+        "Custom Clutch Cassette: min. 12\" W x 15\" H, max. 119\" W x 120\" H",
+        "Custom Clutch Dual Roller: min. 12\" W x 12\" H, max. 90\" W x 120\" H",
+        "Custom Clutch 4\" Fascia / Standard: min. 12\" W x 15\" H, max. 120\" W x 120\" H",
+        "LiteRise® Standard & Cassette: min. 21\" W x 16\" H, max. 90\" W x 84\" H",
+        "PowerView® Gen 3 Cassette: min. 16 1/2\" W (24\" standard, 28\" with IRB) x 15\" H, max. 120\" W x 120\" H",
+        "PowerView® Gen 3 Dual Roller: min. 16 1/2\" W (28\" with IRB) x 15\" H, max. 90\" W x 120\" H",
+        "PowerView® Gen 3 Duolite®: min. 16 1/2\" W (24\" standard, 28\" with IRB) x 12\" H, max. 90\" W x 84\" H",
+        "Single continuous fascia: up to 156\" max. width over up to 5 shades"
+      ],
+      "notAvailable": [
+        "Origins fabric is not available with Dual Roller",
+        "Small Square Cassette 2.0 is not available with Origins fabric",
+        "Duolite® is excluded from Custom Clutch, LiteRise®, and UltraGlide®",
+        "Designer Metal Bracket is not available with L size clutch or 2\" tube",
+        "Designer Metal Bracket is not available with End Mount on PowerView®",
+        "Continuous Fascia is not available with Internal Rechargeable Battery (IRB)",
+        "LiteRise® excludes sewn-in hem bar, flat metal bottom bar, and flat fabric-wrapped bottom bar",
+        "Magnetic hold-down brackets are not available with sealed hem bar or flat bottom bar",
+        "Reverse roll is not available with flat bottom bar options",
+        "Bracket covers are not available with outside mount (OB) on standard Custom Clutch",
+        "Fabric valance is excluded with Cassette, Fascia, or Pocket on select systems"
+      ],
+      "notes": [
+        "Fabrics are made of natural materials; variation in appearance, knots, and slubs are inherent natural properties.",
+        "Shades with cord loops require proper mounting of the Universal Tensioner to function safely.",
+        "Inside mount shades have an automatic width deduction of -1/8\".",
+        "Designer Metal Bracket is available on shades up to 90\" wide.",
+        "Duolite® liner color is preselected and cannot be overridden.",
+        "The L motor is approximately twice as loud as the M motor."
+      ]
+    },
+    {
+      "id": "US-G03",
+      "region": "US",
+      "path": "HD Product Guides/USA/Applause_Honeycomb_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "file": "Applause_Honeycomb_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "product": "Applause Honeycomb Shades",
+      "productName": "Applause® Honeycomb Shades",
+      "websiteName": "Honeycomb Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "EasyView® Arch",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "Simplicity™",
+        "SkyLift™",
+        "UltraGlide®",
+        "Vertiglide™"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Light Filtering",
+        "Room Darkening"
+      ],
+      "features": [
+        "Duolite®",
+        "LightLock® Flex",
+        "Top-Down/Bottom-Up",
+        "Two-On-One Headrail",
+        "Top-Down",
+        "Internal Rechargeable Battery (IRB)",
+        "PowerView® Pebble®",
+        "PowerView® Surface",
+        "PowerView® Tap",
+        "Cut-Outs",
+        "Specialty Shapes"
+      ],
+      "sizeLimits": [
+        "EasyRise: Width 16\" to 174\", Height 24\" to 144\"",
+        "LiteRise: Width 18\" to 120\", Height 6\" to 84\"",
+        "PowerView Gen 3: Width 17 1/2\" to 144\", Height 6\" to 144\"",
+        "EasyView Arch: Width 14\" to 60\", Height 7\" to 30\"",
+        "Simplicity: Width 18\" to 60\", Height 6\" to 72\"",
+        "SkyLift: Width 12\" (Manual) / 17\" (PowerView) to 96\", Height 12\" to 144\"",
+        "Sidelights Non-Operable: Width 4\" to 25\", Height 6\" to 120\"",
+        "Sidelights Cordless Operable: Width 6\" to 25\", Height 6\" to 84\"",
+        "Angles: Width 12\" to 72\", Height 6\" to 84\"",
+        "Arches and Circles: Width 12\" to 98\", Height 4\" to 98\"",
+        "Specialty Shapes: Width 8\" to 72\", Height 8\" to 96\""
+      ],
+      "notAvailable": [
+        "3/8\" pleat size discontinued",
+        "C-size Battery Wand discontinued",
+        "Internal Rechargeable Battery (IRB) not available with SkyLift",
+        "Room-darkening fabric as top panel on Duolite",
+        "Sheer as bottom panel on Duolite",
+        "Double cell fabrics on LiteRise Duolite and SkyLift Duolite",
+        "End mount over 72\" wide on EasyRise, LiteRise, and PowerView Gen 3",
+        "Outside mount on EasyView Arch",
+        "Top-Down on EasyRise and LiteRise",
+        "Two-On-One Headrail with Top-Down/Bottom-Up or Duolite"
+      ],
+      "notes": [
+        "All shades are custom fabricated and not subject to change or cancellation",
+        "Color may vary slightly among different dye lots of fabric",
+        "EasyRise shades require proper mounting of the cord tensioner to function",
+        "PowerView Gen 3 shades feature right-side motor and control button only",
+        "End mount is only available with Bottom-Up Standard shades up to 72\" width",
+        "Automatic deductions are taken from ordered dimensions for inside mounts"
+      ]
+    },
+    {
+      "id": "US-G04",
+      "region": "US",
+      "path": "HD Product Guides/USA/Aria_Soft_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "file": "Aria_Soft_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "product": "Aria Soft Blinds",
+      "productName": "Aria™ Soft Blinds",
+      "websiteName": "Aria™ Soft Blinds",
+      "operatingSystems": [
+        "LiteRise® with EasyTilt™",
+        "LiteRise® with PowerView® Gen 3 Automation Tilt-Only",
+        "PowerView® Gen 3 Automation (Lift & Tilt)"
+      ],
+      "lightControl": [
+        "Light Filtering",
+        "Light Dimming"
+      ],
+      "features": [
+        "2 1/2\" Slat Size",
+        "Highline™ fabric",
+        "Elan® fabric",
+        "GREENGUARD GOLD Certification",
+        "Internal Rechargeable Battery (IRB)",
+        "EasyTilt™ Wand",
+        "PowerView® Pebble®",
+        "PowerView® Surface",
+        "PowerView® Tap",
+        "PowerView® Gen 3 Gateway",
+        "PowerView® Gen 3 Gateway Pro",
+        "Solar Charger Kit"
+      ],
+      "sizeLimits": [
+        "LiteRise® with EasyTilt™: 16\" to 120\" width, 12\" to 96\" height",
+        "LiteRise® with PowerView® Gen 3 Automation Tilt-Only: 25\" to 120\" width, 12\" to 96\" height",
+        "PowerView® Gen 3 Automation (Lift & Tilt): 26\" to 100\" width, 12\" to 96\" height",
+        "IB minimum mounting depth: 1\"",
+        "OB minimum flat mounting surface height: 1\"",
+        "Valance fully recessed mounting depth: 3 1/2\""
+      ],
+      "notAvailable": [
+        "Alkaline battery wands",
+        "Solar Charger Kit with internal rechargeable battery"
+      ],
+      "notes": [
+        "Slat alignment is not guaranteed on side by side blinds.",
+        "All Hunter Douglas window coverings are custom fabricated and are not subject to change or cancellation.",
+        "Do not daisy-chain blinds when using the 16 Shade DC Power Supply.",
+        "Maximum total cable length for a daisy-chain cannot exceed 50'.",
+        "Internal rechargeable battery is assembled inside the headrail and is not removable."
+      ]
+    },
+    {
+      "id": "US-G05",
+      "region": "US",
+      "path": "HD Product Guides/USA/Aura_Illuminated_Shades_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "file": "Aura_Illuminated_Shades_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "product": "Aura Illuminated Shades",
+      "productName": "Aura™ Illuminated Shades",
+      "websiteName": "Illuminated Shades",
+      "operatingSystems": [
+        "PowerView+™ Gen 3"
+      ],
+      "lightControl": [
+        "Semi-Sheer",
+        "Semi-Opaque",
+        "Light Filtering",
+        "Room Darkening Reflective Back Liner"
+      ],
+      "features": [
+        "LED illumination with adjustable color temperature from 2200K (warm) to 6500K (cool)",
+        "LED brightness adjustable from 0% to 100%",
+        "Front shade and back room-darkening shade operate independently",
+        "Back panel is room-darkening reflective material with white to the street",
+        "Stacking Style with 4\" Full Folds on Vignette® Modern Roman Shades",
+        "Fabric covered A Deux headrail on Sonnette® Cellular Roller Shades",
+        "Customized fabric covered headrail on Vignette® Modern Roman Shades",
+        "Fabric Covered Valance optional on Designer Roller Shades",
+        "Side-by-side cell alignment guaranteed within 1/8\" on Vignette® shades",
+        "Two-way shade communication and real-time shade monitoring via PowerView® App"
+      ],
+      "sizeLimits": [
+        "Designer Roller Shades: Min. width 22\", Min. height 12\"",
+        "Designer Roller Shades: Max. width 90\" (79\" or 80\" for select fabrics), Max. height 120\"",
+        "Sonnette® Cellular Roller Shades: Min. width 22\", Min. height 12\"",
+        "Sonnette® Cellular Roller Shades: Max. width 90\", Max. height 96\"",
+        "Vignette® Modern Roman Shades: Min. width 22\", Min. height 12\"",
+        "Vignette® Modern Roman Shades: Max. width 90\", Max. height 96\"",
+        "Fabric Covered Valance: Min. width 12\", Max. width with turned fabric 120\"",
+        "Fabric Covered Valance: Heights 6 1/2\" and 8\""
+      ],
+      "notAvailable": [
+        "Outside mount",
+        "Left-side motor and control button",
+        "Fabric covered headrail on Designer Roller Shades",
+        "Hold-down brackets on Designer Roller Shades",
+        "Side-by-side shades on Designer Roller or Sonnette® shades",
+        "Kickback on Sonnette® shades",
+        "6\" flat fold on Vignette® shades",
+        "Two-On-One Headrail shades on Vignette® shades",
+        "Top-Down/Bottom-Up on Vignette® shades",
+        "End Mount on Vignette® shades",
+        "Spacer blocks on Sonnette® or Vignette® shades"
+      ],
+      "notes": [
+        "Offered exclusively with PowerView+™ Gen 3 wired operation",
+        "Front shade rolls off the front of the headrail; back liner rolls off the back",
+        "Motor and control button are always located on the right side of the headrail",
+        "Inside mount only",
+        "Fully recessed shades optimize illumination; minimum mounting depth of 2 1/2\" recommended",
+        "One smart power supply powers up to 8 Aura Illuminated shades (counts as 2 towards the 16 maximum)",
+        "Includes one Aura Plug-In Adapter Kit at no charge with each shade"
+      ]
+    },
+    {
+      "id": "US-G06",
+      "region": "US",
+      "path": "HD Product Guides/USA/Designer_Banded_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Designer_Banded_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Designer Banded Shades",
+      "productName": "Designer Banded Shades",
+      "websiteName": "Banded Shades",
+      "operatingSystems": [
+        "Custom Clutch",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "SoftTouch® Motorization",
+        "UltraGlide®"
+      ],
+      "lightControl": [
+        "Light-Filtering",
+        "Light Dimming",
+        "Clearview Light Filtering"
+      ],
+      "features": [
+        "Combination of sheer and solid fabric bands in a single shade",
+        "Standard band heights in Medium or Large",
+        "Banded Cassette top treatment",
+        "Bracket Profile open roll top treatment",
+        "Fabric-wrapped bottom bar or unwrapped banded metal bottom bar",
+        "Bottom bar design allows shade to taper and narrow from top to bottom",
+        "Cassette Back Cover option",
+        "Internal Rechargeable Battery (IRB) option",
+        "PowerView® Pebble® and Surface remote controls",
+        "PowerView® Tap wall and tabletop control",
+        "Side-by-Side band alignment guarantee within 1/4 inch"
+      ],
+      "sizeLimits": [
+        "Custom Clutch: Width 12\" to 107\", Height 16\" to 120\"",
+        "LiteRise® Banded Cassette: Width 16\" to 84\", Height 16\" to 84\"",
+        "LiteRise® Bracket Profile: Width 16\" to 84\", Height 16\" to 84\"",
+        "PowerView® Gen 3 Banded Cassette: Width 17 3/4\" to 107\", Height 16\" to 120\"",
+        "PowerView® Gen 3 Bracket Profile: Width 17 3/4\" to 107\", Height 16\" to 120\"",
+        "SoftTouch® Motorization: Width 19 1/4\" to 90\", Height 16\" to 84\"",
+        "UltraGlide® Banded Cassette: Width 12\" to 107\", Height 16\" to 96\""
+      ],
+      "notAvailable": [
+        "Mirabella and Zander fabrics with LiteRise®",
+        "Bracket Profile top treatment with SoftTouch® Motorization",
+        "2\" tube size override on SoftTouch® Motorization",
+        "Bracket Profile top treatment with UltraGlide®",
+        "1 3/8\" tube with UltraGlide®",
+        "Left-side motor and control button on PowerView® Gen 3",
+        "Headrail mount battery wand on PowerView® Gen 3 Bracket Profile",
+        "Internal rechargeable battery on PowerView® Gen 3 Bracket Profile"
+      ],
+      "notes": [
+        "Nine hardware colors available to coordinate with fabrics",
+        "Shade width tolerance is +0/-1/8\", shade height tolerance is -1/8\" up to -1/16\"",
+        "LiteRise shades up to 65 7/8\" wide receive one handle; widths greater than 66\" receive two handles",
+        "PowerView Gen 3 shades wider than 46\" and longer than 72\" automatically include two battery wands",
+        "Up to three shades can be daisy-chained from a single 18V DC Power Supply (max 50 ft total cable, 100 sq ft total area)",
+        "Banded Cassette is available with all operating systems for a surcharge",
+        "UltraGlide wand lengths are available from 12\" to 84\" in 6\" increments"
+      ]
+    },
+    {
+      "id": "US-G07",
+      "region": "US",
+      "path": "HD Product Guides/USA/Designer_Roller_Screen_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Designer_Roller_Screen_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Designer Roller Screen Shades",
+      "productName": "Designer Roller & Screen Shades",
+      "websiteName": "Roller Shades",
+      "operatingSystems": [
+        "Clutch-Operated R24 with Spring Assist",
+        "Custom Clutch",
+        "Cordless",
+        "LiteRise®",
+        "UltraGlide®",
+        "PowerView® Gen 3 Automation",
+        "PowerView+™ Gen 3 Automation",
+        "PowerView® Gen 3 AC Automation",
+        "SoftTouch® Motorization",
+        "Somfy Hard-Wired Motorization"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Semi-Sheer",
+        "Semi-Opaque",
+        "Opaque",
+        "Duolite® room-darkening liner",
+        "Blockout System",
+        "Screen openness options from 0% to 10%"
+      ],
+      "features": [
+        "Duolite® dual opacity option",
+        "Dual Roller Shades with independent operation",
+        "Small Square Cassette and Large Square Cassette",
+        "Fascia and 5 1/4\" Pocket top treatments",
+        "Dust Cover Valance and Fabric Valance",
+        "Blockout System side and bottom sill channels",
+        "The Whole House Solution™ coordination with Skyline® Gliding Window Panels",
+        "Internal Rechargeable Battery (IRB)",
+        "Fabric-wrapped bottom bar, flat metal bar, and sealed hem",
+        "GREENGUARD GOLD Certification"
+      ],
+      "sizeLimits": [
+        "Clutch-Operated R24 width: 156 1/8\" to 192\", max height: 144\"",
+        "Cordless Roller width: 22\" to 78\" (select fabrics min 27 3/4\"), height: 12\" to 84\"",
+        "Cordless Screen width: 24\" to 72\", height: 12\" to 72\"",
+        "Custom Clutch Cassette min width: 12\", min height: 12\"",
+        "Designer Metal Bracket max width: 90\"",
+        "Internal Rechargeable Battery (IRB) max width: 120\"",
+        "Coupled shades min width: 31\" first panel, 16\" additional panels",
+        "Dust Cover Valance with turned fabric max width: 120\"",
+        "Max width deduction per side for obstructions: 2\""
+      ],
+      "notAvailable": [
+        "Additional fabric deductions excluded on Blockout, LiteRise®, Duolite®, Cordless, Coupled Shades, Hold Down Brackets, and Dual Roller",
+        "Reverse roll not available with Cordless Large Square Cassette or Blockout system",
+        "Tube size override not available on LiteRise® or Duolite® cassette shades",
+        "2\" tube override not available with Dual Roller, Designer Metal Bracket, or SoftTouch® Motorization",
+        "2 1/2\" tube override not available with Dual Roller, Designer Metal Bracket, IRB, UltraGlide®, or SoftTouch®",
+        "SoftTouch® not available with 2\" tube",
+        "Sealed hem bar not available with Designer Roller fabrics",
+        "Magnetic hold-down brackets not available with sealed hem bar or flat bottom bar",
+        "Fascia, Pocket, and Small Square Cassette excluded on Cordless",
+        "ST30 motor option removed for hard-wired shades"
+      ],
+      "notes": [
+        "All shades must be mounted through wood or metal studs; professional installation recommended",
+        "Finished shade width for inside mount is ordered width minus 1/8\"; outside mount is ordered width",
+        "Fabrics turned width for length have a visible seam when longer than standard fabric width minus 10\"",
+        "Fabrics turned width for length may exhibit edge curl or waviness, which is not considered a defect",
+        "Cordless shades include a built-in dial control on the right side to adjust stop height",
+        "Shades 90\" wide and under over 144\" high require the 2\" tube; 90 1/8\" to 120\" wide over 144\" high require the 2 1/2\" tube",
+        "The XL motor is the quietest motor offered for Roller and Screen",
+        "The L motor is approximately twice as loud as the M motor",
+        "Chain length override value must be greater than default of 2/3 shade height plus 4 1/4\""
+      ]
+    },
+    {
+      "id": "US-G08",
+      "region": "US",
+      "path": "HD Product Guides/USA/Duette_Honeycomb_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "file": "Duette_Honeycomb_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "product": "Duette Honeycomb Shades",
+      "productName": "Duette® Honeycomb Shades",
+      "websiteName": "Honeycomb Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "Simplicity™",
+        "SkyLift™",
+        "UltraGlide®",
+        "Vertiglide™ Manual",
+        "Vertiglide™ PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Semi-Sheer",
+        "Light Filtering",
+        "Room Darkening"
+      ],
+      "features": [
+        "Architella® construction",
+        "Alustra® Duette®",
+        "Duolite®",
+        "LightLock®",
+        "LightLock® Flex",
+        "TrackGlide™",
+        "Top-Down",
+        "Top-Down/Bottom-Up",
+        "Two-On-One Headrail",
+        "PowerView® Pebble®",
+        "PowerView® Surface",
+        "PowerView® Tap"
+      ],
+      "sizeLimits": [
+        "EasyRise standard width: 16\" min, up to 174\" max",
+        "EasyRise standard height: 24\" min, up to 144\" max",
+        "LiteRise standard width: 18\" min, up to 120\" max",
+        "LiteRise standard height: 6\" min, 84\" max",
+        "PowerView Gen 3 standard width: 17 1/2\" min, up to 144\" max",
+        "PowerView Gen 3 standard height: 6\" min, up to 144\" max",
+        "PowerView Gen 3 Duolite height: 12\" min",
+        "End mount (EB) maximum width: 72\"",
+        "Shade width tolerance: +0/-1/8\"",
+        "Shade height tolerance: +/-1/8\""
+      ],
+      "notAvailable": [
+        "3/8\" pleat size (discontinued)",
+        "C-size Battery Wand (discontinued)",
+        "Top-Down with EasyRise or LiteRise",
+        "Two-On-One Headrail with LiteRise, PowerView Gen 3, or Vertiglide",
+        "Two-On-One Headrail with Top-Down/Bottom-Up or Duolite",
+        "Two-On-One Headrail as end mount",
+        "End mount shades over 72\" wide",
+        "Cut-Outs with LiteRise",
+        "Installing both TrackGlide™ and LightLock or LightLock Flex together",
+        "Duolite combining two different pleat sizes",
+        "Duolite with room-darkening fabric as top panel",
+        "Duolite with sheer as bottom panel"
+      ],
+      "notes": [
+        "Architella construction provides the highest energy efficiency of any Hunter Douglas product.",
+        "Available in 3/4\" and 1 1/4\" pleat sizes for Core line and Alustra.",
+        "Duolite hardware coordinates to bottom panel fabric.",
+        "LightLock is available with inside mount (IB) shades only.",
+        "Magnetic hold-down brackets are available with outside mounts (OB) only.",
+        "PowerView Gen 3 Remote must be ordered with a PowerView Pebble or Surface housing.",
+        "PowerView Tap controls a single shade or group up to 8 shades.",
+        "All window coverings are custom fabricated and not subject to change or cancellation."
+      ]
+    },
+    {
+      "id": "US-G09",
+      "region": "US",
+      "path": "HD Product Guides/USA/Everwood_Alternative_Wood_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "file": "Everwood_Alternative_Wood_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "product": "Everwood Alternative Wood Blinds",
+      "productName": "EverWood® Alternative Wood Blinds",
+      "websiteName": "Faux Wood Blinds",
+      "operatingSystems": [
+        "LiteRise®",
+        "SimpleLift™",
+        "SimpleLift™ with PowerView® Gen 3 Automation Tilt-Only"
+      ],
+      "lightControl": [],
+      "features": [
+        "Performance Plus™ Protection",
+        "GREENGUARD GOLD Certified",
+        "2\" and 2 1/2\" Distinctions™",
+        "2 1/2\" Patina",
+        "2\" Renditions™",
+        "2\" Textured embossed slats",
+        "2\" TruGrain® stain-like finishes",
+        "Artemis™ valance",
+        "Grandover™ valance",
+        "Crown valance",
+        "Decorative tapes",
+        "Color-coordinated SimpleLift™ aluminum bottom rail"
+      ],
+      "sizeLimits": [
+        "LiteRise: Width 18 1/2\" to 90\", Height 12\" to 96\" (2\" styles, 2 1/2\" Flat)",
+        "LiteRise: Width 18 1/2\" to 66\", Height 12\" to 72\" (2 1/2\" Beveled & Patina)",
+        "SimpleLift Single Blind: Width 12 1/2\" to 96\", Height 12\" to 96\"",
+        "SimpleLift Two-On-One Headrail: Width 25 1/4\" to 96\", Height 12\" to 96\"",
+        "SimpleLift Three-On-One Headrail: Width 38\" to 96\", Height 12\" to 96\"",
+        "SimpleLift with PowerView Gen 3: Width 18 1/2\" to 96\", Height 12\" to 96\"",
+        "Specialty Shapes: Width 12\" to 96\", Height 2\" to 96\"",
+        "Cut-Outs: Width 18 1/2\" to 96\", Height 12\" to 96\"",
+        "Valance: Width 6\" to 360\""
+      ],
+      "notAvailable": [
+        "2\" Renditions™ with LiteRise®",
+        "2\" Renditions™ with SimpleLift™ with PowerView® Gen 3 Automation Tilt-Only",
+        "2\" Renditions™ with non-operable specialty shapes",
+        "2 1/2\" slat size with decorative tapes",
+        "Cut-outs with LiteRise®",
+        "Cut-outs with non-operable specialty shapes",
+        "Headrail cut-outs with SimpleLift™ with PowerView® Gen 3 Automation",
+        "Headrail cut-outs on Renditions™ blinds",
+        "Three-On-One Headrail with PowerView® Gen 3 Automation Tilt-Only",
+        "Valances with non-operable specialty shapes",
+        "Dust covers on EverWood® valances",
+        "Glass block window applications exposed to direct sun"
+      ],
+      "notes": [
+        "Performance Plus™ Protection covers fading, yellowing, warping, and bowing for the life of the product.",
+        "PowerView® Gen 3 Automation operates tilt-only; raising and lowering is manual via SimpleLift™.",
+        "Blinds over 36 sq. ft. require extra lifting force; multiple blinds on one headrail are recommended.",
+        "Blinds longer than 72\" in height may not close tightly.",
+        "Closure on blinds with traditional ladders tends to be tighter than blinds with decorative tapes.",
+        "Slat alignment is not guaranteed on multiple blinds on one headrail or on side-by-side blinds.",
+        "Subtle variations in color, grain, and texture are within industry standards and should be expected.",
+        "Distinctions™, Renditions™, Textured, and TruGrain® valances splice every 102\".",
+        "Patina valances splice every 90\"."
+      ]
+    },
+    {
+      "id": "US-G10",
+      "region": "US",
+      "path": "HD Product Guides/USA/General_Information_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "General_Information_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "General Information",
+      "productName": "Hunter Douglas® Window Fashions",
+      "websiteName": "Window Treatments",
+      "operatingSystems": [
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "PowerView+™ Gen 3 Automation",
+        "SoftTouch® Motorization",
+        "SimpleLift™",
+        "SimpleLift with PowerView Gen 3 Automation Tilt-Only",
+        "UltraGlide® Wand",
+        "PermAssure® Safety Wand",
+        "Traveling Wand™",
+        "Vertiglide™",
+        "Simplicity™",
+        "SkyLift™"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Semi-Sheer",
+        "Light-Filtering",
+        "Room-Darkening",
+        "Light-Dimming",
+        "Translucent"
+      ],
+      "features": [
+        "Lifetime Guarantee",
+        "GREENGUARD Gold Certification",
+        "American Design & Craftsmanship",
+        "Attachments Energy Rating Council (AERC) Certification",
+        "LightLock®",
+        "LightLock Flex",
+        "Duolite®",
+        "ClearView®",
+        "Architella®",
+        "TrackGlide™",
+        "Universal Tensioner"
+      ],
+      "sizeLimits": [
+        "Skylight openings longer than 96\": measure width every 48\"",
+        "Outside mount overlap: at least 2\" on each side and bottom",
+        "Two- or three-on-one headrail outside mount overlap: recommend 3\" on all sides",
+        "Multi-panel headrails: smaller panel must be at least 1/3 size of larger panel"
+      ],
+      "notAvailable": [
+        "Outdoor use (recommended for indoor use only)",
+        "Magnetic cleaners on light-dimming fabrics",
+        "Heavy-duty steamers",
+        "Ultrasonic cleaning or chemical solvents on wood products",
+        "Brush vacuum attachment on Luminette® Privacy Sheers or Vignette® Leela™ fabric",
+        "Spot-cleaning on Pirouette®, Silhouette®, or Sonnette® shades",
+        "Injection/extraction cleaning on fabric-covered rails, valances, or returns",
+        "Left-side motor control on Duette® and Vignette® Rolling PowerView® Gen 3 shades",
+        "LightLock® on Applause® (available with LightLock Flex only)"
+      ],
+      "notes": [
+        "Designed and custom-assembled in the USA",
+        "Backed by the Hunter Douglas® Lifetime Guarantee",
+        "Motorization components are covered for 5 years from date of purchase",
+        "Operational cords are covered for 7 years from date of purchase",
+        "Certified by UL Environment for GREENGUARD Gold standards",
+        "Rated by the Attachments Energy Rating Council (AERC)",
+        "Soft window coverings can absorb up to 70% of sound energy",
+        "Most products block over 95% of harmful UV rays",
+        "Measure to nearest 1/8\" for shades and blinds, or 1/16\" for shutters",
+        "Do not take deductions; factory deductions vary by product and mount"
+      ]
+    },
+    {
+      "id": "US-G11",
+      "region": "US",
+      "path": "HD Product Guides/USA/Heritance_Hardwood_Shutters_-_Product_Specifications_Guide_US_JUN_2026.pdf",
+      "file": "Heritance_Hardwood_Shutters_-_Product_Specifications_Guide_US_JUN_2026.pdf",
+      "product": "Heritance Hardwood Shutters",
+      "productName": "Heritance® Hardwood Shutters",
+      "websiteName": "Wood Shutters",
+      "operatingSystems": [
+        "Traditional front tilt",
+        "HiddenTilt™",
+        "SoftClose™ louvers with Quick Align™",
+        "Bi-Fold Track",
+        "Bypass Track",
+        "Bypass Open Louver Track",
+        "Bypass Triple Track"
+      ],
+      "lightControl": [
+        "Louver rotation for adjustable light control and privacy",
+        "Split tilt",
+        "Divider rail"
+      ],
+      "features": [
+        "HiddenTilt™",
+        "SoftClose™",
+        "Quick Align™",
+        "SoftClose™ for Bypass",
+        "GREENGUARD Gold Certified",
+        "Hunter Douglas Lifetime Guarantee",
+        "Custom paint and stain color matching",
+        "Available in 2 1/2\", 3 1/2\", and 4 1/2\" louver sizes",
+        "Sunburst and horizontal specialty shapes",
+        "French door cut-outs available",
+        "Easy Angle™ measuring tool compatible",
+        "Continuous opening arch over panels"
+      ],
+      "sizeLimits": [
+        "Standard hinged panel width: 7\" to 36\" (individually hinged), 7\" to 26\" (bi-fold hinged)",
+        "Standard hinged panel height: 12\" to 116\" (varies by louver size)",
+        "Maximum panel height for HiddenTilt™ with SoftClose™ louvers: 102\"",
+        "Bi-Fold track panel width: 12\" to 26\", height: 12\" to 116\"",
+        "Bypass track panel width: 12\" to 36\", height: 12\" to 116\"",
+        "Arch Top / Angle Top panel width: 12\" to 36\" (single), height: 18\" to 116\"",
+        "Specialty shapes width: 11\" to 102\", height: 11\" to 102\" (varies by shape)",
+        "Divider rail required on standard hinged panels over 72\" height (two over 102\")",
+        "Divider rail required on track configurations over 84\" height"
+      ],
+      "notAvailable": [
+        "Panels under 12\" width not recommended",
+        "Louver closure in the downward position (upward closure only)",
+        "Track configurations in arch top or angle top panels",
+        "SoftClose™ louvers on panels with two divider rails",
+        "Sill frame with 2 3/8\" and 2 7/8\" Colonial and Modern L-Frames",
+        "Returns for unframed inside mounts",
+        "Horizontal T-Post with Hang Strip applications"
+      ],
+      "notes": [
+        "Panels greater than 60\" tall have tie louvers for additional strength unless a divider rail is ordered",
+        "Frames and valances greater than 115\" in width or height may require splicing",
+        "Arch top panels greater than 30\" wide may be spliced at the center top of the arch",
+        "An extension pole that extends to 96\" is available for hard-to-reach louvers",
+        "Select Heritance colors coordinate with NewStyle® Hybrid Shutters and Palm Beach™ Polysatin™ Shutters"
+      ]
+    },
+    {
+      "id": "US-G12",
+      "region": "US",
+      "path": "HD Product Guides/USA/Luminette_Privacy_Sheers_-_Product_Specifications_Guide_US_AUG_2026.pdf",
+      "file": "Luminette_Privacy_Sheers_-_Product_Specifications_Guide_US_AUG_2026.pdf",
+      "product": "Luminette Privacy Sheers",
+      "productName": "Luminette® Privacy Sheers",
+      "websiteName": "Privacy Sheers",
+      "operatingSystems": [
+        "Combination Wand/Cord",
+        "Traveling Wand™",
+        "PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Light filtering",
+        "Room darkening"
+      ],
+      "features": [
+        "3 1/2\" vane size",
+        "Accents by the Yard™",
+        "The Alustra® Collection",
+        "Side stack design",
+        "Split stack design",
+        "PowerView® Pebble®",
+        "PowerView® Surface",
+        "PowerView® Tap",
+        "PowerView® Gen 3 Gateway",
+        "PowerView® Gen 3 Gateway Pro"
+      ],
+      "sizeLimits": [
+        "Core Line Combination Wand/Cord Width: 12\" to 192\", Height: 24\" to 120\"",
+        "Core Line PowerView Gen 3 Side Stack Width: 12\" to 192\", Height: 24\" to 120\"",
+        "Core Line PowerView Gen 3 Split Stack Width: 18\" to 192\", Height: 24\" to 120\"",
+        "Core Line Traveling Wand Width: 12\" to 144\", Height: 24\" to 100\"",
+        "Alustra Combination Wand/Cord Width: 12\" to 192\", Height: 24\" to 115\"",
+        "Alustra PowerView Gen 3 Side Stack Width: 12\" to 192\", Height: 24\" to 115\"",
+        "Alustra PowerView Gen 3 Split Stack Width: 18\" to 192\", Height: 24\" to 115\"",
+        "Alustra Traveling Wand Width: 12\" to 144\", Height: 24\" to 100\"",
+        "Accents by the Yard Core-line fabric width: 123\"",
+        "Accents by the Yard Alustra fabric width: 120\""
+      ],
+      "notAvailable": [
+        "Traveling Wand system is not available in a split stack configuration",
+        "Traveling Wand is only available with outside mount (OB)",
+        "Traveling Wand is not recommended for abutted applications",
+        "Daisy chain is not allowed for Luminette Privacy Sheers",
+        "Inside mount (IB) is not recommended due to light gaps",
+        "Spacer blocks are not recommended for use with inside mount (IB) brackets"
+      ],
+      "notes": [
+        "Fits rectangular windows or doors",
+        "Hardware components are concealed by the sheer fabric when drawn closed",
+        "Core line fabrics include Angelica™, Bristol™, Cambric Linen™, Ella™, Linéa™, Originale™, Solar Screen™, Stria™, and Terra™",
+        "Alustra® collection fabric includes Calista™",
+        "Hardware colors: White Diamond, Mushroom Sparkle, Bronze, Silver, Champagne, and Graphite",
+        "Allow a minimum of 1/2\" floor clearance for outside-mounted sheers hanging to the floor",
+        "Two side stacks may be abutted to achieve larger widths",
+        "Accents by the Yard™ is sheer face fabric without attached vanes, ordered by linear yard up to 25 yards per cut"
+      ]
+    },
+    {
+      "id": "US-G13",
+      "region": "US",
+      "path": "HD Product Guides/USA/Metal_Blinds_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Metal_Blinds_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Metal Blinds",
+      "productName": "Metal Blinds",
+      "websiteName": "Metal Blinds",
+      "operatingSystems": [
+        "Cordless",
+        "SimpleLift™",
+        "SimpleLift™ with PowerView® Gen 3 Automation Tilt-Only"
+      ],
+      "lightControl": [],
+      "features": [
+        "1\" Décor® premium .008 gauge slats and contoured headrail",
+        "2\" Macro sleek coordinating Macro valance",
+        "Traditional routed slats",
+        "Color-coordinated aluminum bottom rail with push-button operation",
+        "PowerView® Gen 3 Automation Tilt-Only",
+        "Two-On-One Headrail",
+        "GREENGUARD GOLD Certified",
+        "Channel Valance",
+        "Hold-down brackets",
+        "Spacer blocks (1/2\" or 7/8\")",
+        "Wand tilt with override lengths"
+      ],
+      "sizeLimits": [
+        "Cordless 1\" Décor Single Blind: 12 5/8\" to 120\" W, 12\" to 120\" H, max area 50 sq. ft.",
+        "SimpleLift™ 2\" Macro Single Blind: 10 1/2\" to 120\" W, 12\" to 84\" H, max area 70 sq. ft.",
+        "SimpleLift™ 2\" Macro Two-On-One Headrail: 21 1/4\" to 144\" W, 12\" to 84\" H, max area 80 sq. ft.",
+        "SimpleLift™ with PowerView® Gen 3 Single Blind: 18 1/2\" to 120\" W, 12\" to 84\" H, max area 80 sq. ft.",
+        "SimpleLift™ with PowerView® Gen 3 Two-On-One: 37 1/4\" to 120\" W, 12\" to 84\" H, max area 80 sq. ft."
+      ],
+      "notAvailable": [
+        "Cut-outs with Cordless blinds",
+        "End mount brackets with Cordless",
+        "PowerView® Gen 3 Automation on 1\" Décor®",
+        "Headrail cut-outs with SimpleLift™ with PowerView® Gen 3 Automation",
+        "Headrail-mounted rechargeable battery wand",
+        "Three-on-One Headrail with PowerView® Gen 3 Automation Tilt-Only",
+        "Single tilt control on Two-On-One Headrail blinds with PowerView® Gen 3",
+        "Daisy-chaining blinds when using 16 Shade DC Power Supply"
+      ],
+      "notes": [
+        "Slat alignment is not guaranteed on side-by-side blinds or multiple blinds on one headrail",
+        "Blinds longer than 72\" in height may not close tightly",
+        "For SimpleLift™ 10 1/2\" to 12 1/2\" width blinds, center Tilt only with No Lift",
+        "Battery wand must be mounted outside headrail on PowerView® blinds 18\" to 26 1/4\" wide finished slat width",
+        "Rechargeable battery wand must be mounted outside headrail regardless of blind width",
+        "Two-On-One Headrail PowerView® blinds have separate motors on opposite ends and may tilt at different speeds",
+        "C-size Battery Wand was discontinued March 2026"
+      ]
+    },
+    {
+      "id": "US-G14",
+      "region": "US",
+      "path": "HD Product Guides/USA/Nantucket_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Nantucket_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Nantucket Window Shadings",
+      "productName": "Nantucket™ Window Shadings",
+      "websiteName": "Window Shadings",
+      "operatingSystems": [
+        "EasyRise™",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "SoftTouch® Motorization",
+        "UltraGlide®"
+      ],
+      "lightControl": [
+        "Light-filtering",
+        "Light-dimming",
+        "Room-darkening (A Deux™ rear roller shade)"
+      ],
+      "features": [
+        "S-shaped vanes",
+        "A Deux™ design option",
+        "Two-On-One Headrail",
+        "Palette® Fabric-Covered Headrail",
+        "Tilt-Only Standard",
+        "Specialty Shapes, Non-Operable",
+        "Side-by-Side Vane Alignment",
+        "Optional Top Dust Cover",
+        "Optional Back Cover",
+        "Magnetic Hold-Down Brackets"
+      ],
+      "sizeLimits": [
+        "EasyRise standard: 12\" to 120\" W, 16\" to 126\" H",
+        "EasyRise Two-On-One Headrail: 24\" to 144\" W, 16\" to 126\" H",
+        "LiteRise standard: 18\" to 120\" W, 12\" to 84\" H",
+        "LiteRise Two-On-One Headrail: 36\" to 144\" W, 12\" to 84\" H",
+        "PowerView Gen 3 standard: 13\" (SMBW) / 21\" (HMBW) to 120\" W, 12\" to 126\" H",
+        "SoftTouch Motorization: 18\" to 96\" W, 12\" to 96\" H",
+        "UltraGlide standard: 12\" to 120\" W, 12\" to 126\" H",
+        "UltraGlide Two-On-One Headrail: 24\" to 144\" W, 12\" to 126\" H",
+        "Tilt-Only: 6\" to 30\" W, 16\" to 126\" H",
+        "Specialty Shapes: 12\" to 84\" W, 8\" to 84\" H",
+        "A Deux: 18\" to 90\" W, 12\" to 102\" H",
+        "End mount maximum ordered width: 48\""
+      ],
+      "notAvailable": [
+        "Two-On-One Headrail as end mount",
+        "Specialty shapes as outside mount (OB)",
+        "A Deux™ with SoftTouch® Motorization or UltraGlide®",
+        "A Deux™ with End Mount (EB)",
+        "A Deux™ with back cover",
+        "A Deux™ with magnetic hold-down brackets",
+        "A Deux™ with Misty Harbor™ or Amara™ Light-Dimming fabrics",
+        "Back cover with rechargeable battery wand",
+        "PowerView® Gen 3 left-side motor and control button",
+        "Palette® Fabric-Covered Headrail with Specialty Shapes",
+        "Outside mount (OB) recommended for bay windows or abut-and-pass applications"
+      ],
+      "notes": [
+        "Vane opening for all Nantucket fabrics is 1 1/2\".",
+        "Vane closure for all Nantucket fabrics is 1\".",
+        "A Deux combines a front Nantucket shading with an independent rear white room-darkening roller shade.",
+        "Palette Fabric-Covered Headrail is automatically included on A Deux shadings.",
+        "HD Origins™ Collection - Amara™ fabrics are available to Centurion™ Dealers only.",
+        "Side-by-side vane alignment is guaranteed within 1/4\" when ordered simultaneously with identical specifications."
+      ]
+    },
+    {
+      "id": "US-G15",
+      "region": "US",
+      "path": "HD Product Guides/USA/NewStyle_Hybrid_Shutters_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "file": "NewStyle_Hybrid_Shutters_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "product": "NewStyle Hybrid Shutters",
+      "productName": "NewStyle® Hybrid Shutters",
+      "websiteName": "Hybrid Shutters",
+      "operatingSystems": [
+        "Traditional front tilt",
+        "HiddenTilt™",
+        "SoftClose™ louvers with QuickAlign™",
+        "Upward only closure",
+        "Up/down closure",
+        "SoftClose™ for Bypass"
+      ],
+      "lightControl": [
+        "2 1/2\" elliptical louvers",
+        "3 1/2\" elliptical louvers",
+        "4 1/2\" elliptical louvers",
+        "Divider rails",
+        "Split tilt"
+      ],
+      "features": [
+        "Finetech® coating",
+        "Crosslink™ construction",
+        "Truemill® dovetail construction",
+        "QuickAlign™",
+        "GREENGUARD GOLD Certification",
+        "Hunter Douglas Lifetime Guarantee",
+        "Bi-Fold Track Configurations",
+        "Bypass Track Configurations",
+        "Bypass Open Louver Track",
+        "Bypass Triple Track",
+        "French Door Cut-Outs",
+        "Café and Double-Hung Shutters"
+      ],
+      "sizeLimits": [
+        "Individually hinged panel width: 7\" to 36\"",
+        "Bi-Fold hinged panel width (no track): 7\" to 24\"",
+        "Bi-Fold track panel width: 12\" to 24\"",
+        "Bypass track panel width: 12\" to 36\"",
+        "Panel height (2 1/2\" louvers): 12\" to 116\"",
+        "Panel height (3 1/2\" louvers): 14\" to 116\"",
+        "Panel height (4 1/2\" louvers): 17\" to 116\"",
+        "Arch/Angle top panel min height: 18\"",
+        "HiddenTilt™ with SoftClose™ max panel height: 102\"",
+        "Specialty shapes width: 11\" to 102\"",
+        "Specialty shapes height: 11\" to 102\""
+      ],
+      "notAvailable": [
+        "Track configurations on arch top or angle top panels",
+        "SoftClose™ louvers on panels with two divider rails",
+        "Horizontal T-Posts with Hang Strip applications",
+        "Build-out on Bypass Open Louver (BO) and Bypass Triple Track (BT) frames",
+        "Panels under 12\" wide (not recommended due to limited functionality)",
+        "Vertical T-Posts with three-sided or café applications (not recommended)",
+        "Double-hung shutters where panel width exceeds height (not recommended)"
+      ],
+      "notes": [
+        "Standard hinged panels greater than 72\" in height require one divider rail; over 102\" require two",
+        "Track configurations and French door cut-outs greater than 84\" require one divider rail",
+        "Panels greater than 72\" with SoftClose™ louvers require one divider rail (maximum one per panel)",
+        "Panels over 60\" tall include tie louvers for strength unless a divider rail is ordered",
+        "Bottom tracks or floor guides are strongly recommended for all track configurations",
+        "Available in solid colors: Polar White, True White, White Lace, Swiss Cream, Tranquil Mist, Sand Dune, Zenith, and Onyx"
+      ]
+    },
+    {
+      "id": "US-G16",
+      "region": "US",
+      "path": "HD Product Guides/USA/Palm_Beach_Polysatin_Shutters_-_Product_Specifications_Guide_US_-_MAR_2026.pdf",
+      "file": "Palm_Beach_Polysatin_Shutters_-_Product_Specifications_Guide_US_-_MAR_2026.pdf",
+      "product": "Palm Beach Polysatin Shutters",
+      "productName": "Palm Beach™ Polysatin™ Shutters",
+      "websiteName": "Polysatin Shutters",
+      "operatingSystems": [
+        "Traditional front tilt",
+        "TruView™ rear tilt",
+        "HiddenTilt™",
+        "SoftClose™ louvers with QuickAlign™",
+        "PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Adjustable light control and privacy",
+        "Five QuickAlign™ pre-set louver positions",
+        "Up/down louver closure with no mouse holes"
+      ],
+      "features": [
+        "DuraLux™ Finish",
+        "Palm Beach™ Promise™",
+        "Aluminum and molded resin reinforced stiles, louvers, and T-posts",
+        "Duracatch™ roller closure system",
+        "SoftClose™ for Bypass",
+        "GREENGUARD GOLD Certification",
+        "NFPA 701 Flame Retardant",
+        "Duralink™ cufflinks",
+        "2 1/2\", 3 1/2\", or 4 1/2\" elliptical louvers",
+        "Concealed louver caps"
+      ],
+      "sizeLimits": [
+        "Min. panel width: 7\" (Standard Hinged), 12\" (Track), 17\" (PowerView® Gen 3)",
+        "Max. panel width: 36\" (Individually Hinged, Bypass), 24\" (Bi-Fold Hinged, Bi-Fold Track)",
+        "Min. panel height: 8 7/8\" (2\" rails), 12\" (4\" rails)",
+        "Max. panel height: 120\" (standard), 96\" (PowerView® Gen 3 or HiddenTilt™ with SoftClose™)",
+        "Specialty shapes width: 12\" to 108\"",
+        "Specialty shapes height: 12\" to 60\""
+      ],
+      "notAvailable": [
+        "Bi-Fold Track Systems with PowerView® Gen 3 Automation",
+        "Specialty Shapes with PowerView® Gen 3 Automation",
+        "Specialty Shapes with HiddenTilt™ or SoftClose™ louvers",
+        "Specialty Shapes with 4 1/2\" louvers",
+        "PowerView® Gen 3 Automation with SoftClose™ louvers",
+        "PowerView® Gen 3 Automation with 2\" top and bottom rails",
+        "PowerView® Gen 3 Automation with magnets for panel closure",
+        "PowerView® Gen 3 Automation with split tilt on 2 1/2\" louvers",
+        "Double-Hung with divider rails on PowerView® Gen 3 Automation",
+        "C-size battery wand (discontinued)",
+        "Skylight applications (not recommended)"
+      ],
+      "notes": [
+        "Backed by the Palm Beach™ Promise™ not to warp, crack, fade, chip, peel, or discolor",
+        "Covered by the Hunter Douglas Lifetime Guarantee",
+        "Colors available: Bright White (5136), White (5137), White Silk (5151)",
+        "Divider rail required on panels over 66\" high; two divider rails required over 96\" high",
+        "Panels over 50\" high feature tie louvers unless a divider rail is ordered",
+        "PowerView® Gen 3 Automation provides louver tilt only; manual operation opens/closes panels",
+        "Shutters with PowerView® Gen 3 Automation should not be installed in areas with direct water contact",
+        "TruView™ rear tilt bar option is available only for specialty shapes"
+      ]
+    },
+    {
+      "id": "US-G17",
+      "region": "US",
+      "path": "HD Product Guides/USA/Parkland_Wood_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "file": "Parkland_Wood_Blinds_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "product": "Parkland Wood Blinds",
+      "productName": "Parkland® Wood Blinds",
+      "websiteName": "Wood Blinds",
+      "operatingSystems": [
+        "LiteRise®",
+        "SimpleLift™",
+        "SimpleLift™ with PowerView® Gen 3 Automation Tilt-Only"
+      ],
+      "lightControl": [],
+      "features": [
+        "2\" and 2 1/2\" Classics™",
+        "2\" Matte",
+        "2\" Premier™",
+        "2\" Scenic™",
+        "2\" Specialty",
+        "GREENGUARD GOLD Certification",
+        "Grandover™ Valance",
+        "Artemis™ Valance",
+        "Two-On-One Headrail",
+        "Three-On-One Headrail",
+        "PowerView® Pebble®",
+        "PowerView® Tap"
+      ],
+      "sizeLimits": [
+        "LiteRise: Width 18 1/2\" to 90\", Height 12\" to 96\", Max Area 40 sq. ft.",
+        "SimpleLift Single Blind: Width 12 1/2\" to 96\", Height 12\" to 96\", Max Area 45 to 50 sq. ft.",
+        "SimpleLift Two-On-One Headrail: Width 25 1/4\" to 96\", Height 12\" to 96\", Max Area up to 80 sq. ft.",
+        "SimpleLift Three-On-One Headrail: Width 38\" to 96\", Height 12\" to 96\", Max Area up to 80 sq. ft.",
+        "SimpleLift with PowerView Gen 3 Tilt-Only Single Blind: Width 18 1/2\" to 96\", Height 12\" to 96\"",
+        "SimpleLift with PowerView Gen 3 Tilt-Only Two-On-One: Width 37 1/4\" to 96\", Height 12\" to 96\"",
+        "Specialty Shapes Non-Operable: Width 12\" to 96\", Height 9\" to 72\"",
+        "Cut-Outs Bottom or Side: Width 18 1/2\" to 96\", Height 12\" to 96\"",
+        "Cut-Outs Headrail: Width 23 1/4\" to 96\", Height 12\" to 96\"",
+        "Valance: Width 6\" to 360\""
+      ],
+      "notAvailable": [
+        "Decorative tapes on blinds with 2 1/2\" slats",
+        "Decorative tapes with LiteRise®",
+        "Multiple blinds on one headrail with LiteRise®",
+        "Cut-outs with LiteRise® or non-operable specialty shapes",
+        "Headrail cut-outs with SimpleLift™ with PowerView® Gen 3 Automation",
+        "Three-On-One Headrail with SimpleLift™ with PowerView® Gen 3 Automation",
+        "Non-operable specialty shapes with LiteRise® or SimpleLift™",
+        "Headrail-mounted rechargeable battery wand",
+        "Valances on non-operable specialty shapes",
+        "Dust covers on Parkland® valances",
+        "C-size Battery Wand (discontinued)"
+      ],
+      "notes": [
+        "Subtle variations in color, grain, and texture are within established industry standards.",
+        "Blinds longer than 72\" in height may not close tightly.",
+        "Closure on blinds with traditional ladders will tend to be tighter than blinds with decorative tapes.",
+        "Blinds over 36 sq. ft. require extra lifting force; multiple blinds on one headrail are recommended.",
+        "Slat alignment is not guaranteed on multiple blinds on one headrail or on side-by-side blinds.",
+        "Valances will be spliced every 96\".",
+        "SimpleLift blinds come standard with a color-coordinated aluminum bottom rail.",
+        "For 2 1/2\" slats, spacer blocks are required to position end brackets 3/8\" away from glass.",
+        "Rechargeable battery wand must be mounted outside of the headrail."
+      ]
+    },
+    {
+      "id": "US-G18",
+      "region": "US",
+      "path": "HD Product Guides/USA/Parkland_Wood_Cornices_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "file": "Parkland_Wood_Cornices_-_Product_Specifications_Guide_US_-_JAN_2026.pdf",
+      "product": "Parkland Wood Cornices",
+      "productName": "Parkland® Wood Cornices",
+      "websiteName": "Wood Cornices",
+      "operatingSystems": [],
+      "lightControl": [],
+      "features": [
+        "Hand-finished and hand-assembled by authentic craftsmen in the USA",
+        "Four profile styles: Zurich, Inverness, Claremont Dentil, and Townsend",
+        "Three profile heights: 6\", 9\", and 12\"",
+        "Classics™ collection with 24 painted or stained finishes",
+        "Unfinished basswood option",
+        "Carved wood appliqués in Acanthus Leaf, Grapevine, and Shell styles",
+        "Standard and optional decorative keystones",
+        "Top dust cover included standard in matching finish",
+        "Bottom dust cover option for mantel shelf and decorative shelves",
+        "Decorative plate groove option",
+        "Bay and corner window applications",
+        "GREENGUARD GOLD Certification"
+      ],
+      "sizeLimits": [
+        "Minimum width: 12\"",
+        "Maximum width: 360\"",
+        "Minimum return length: 1\"",
+        "Maximum return length: 12\"",
+        "Maximum segment width without keystone: 84\" (including return length)",
+        "Standard keystone width: 8\" (optional widths: 8 1/8\" to 28\")",
+        "Minimum flat mounting surface height: 1 3/4\"",
+        "Minimum inside mounting depth: Zurich 3 7/8\", Inverness 5\", Claremont Dentil 5 1/8\", Townsend 2 5/8\"",
+        "Zurich profile height: 6\"",
+        "Inverness, Claremont Dentil, and Townsend profile heights: 9\" or 12\""
+      ],
+      "notAvailable": [
+        "Bay and corner windows are not available with inside mounts",
+        "Wood appliqués are not available with Zurich or Claremont Dentil cornices",
+        "Contrasting decorative keystone colors are not available",
+        "Cornices cannot be spliced without a decorative keystone",
+        "Existing cornices cannot be retrofitted with keystones",
+        "Individual keystones are not sold separately from cornices",
+        "Cornices cannot be altered after fabrication",
+        "More than one wood appliqué style per cornice is not available"
+      ],
+      "notes": [
+        "All wood cornices are custom fabricated and are not subject to change or cancellation",
+        "Cornice segments wider than 84\" total width require a decorative keystone",
+        "L-brackets are only supplied when the return length is 4\" or longer",
+        "Supplied 1\" x 1\" wood mounting strips are recommended for inside mount installations and shelves",
+        "A minimum 3\" return length is required to have a decorative plate groove",
+        "To measure over layered window coverings, add 2\" to width and depth per side for clearance"
+      ]
+    },
+    {
+      "id": "US-G19",
+      "region": "US",
+      "path": "HD Product Guides/USA/Pirouette_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Pirouette_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Pirouette Window Shadings",
+      "productName": "Pirouette® Window Shadings",
+      "websiteName": "Sheer Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "PowerView® Gen 3",
+        "PowerView+™ Gen 3",
+        "SoftTouch®",
+        "UltraGlide®"
+      ],
+      "lightControl": [
+        "Light-Filtering",
+        "Room-Darkening"
+      ],
+      "features": [
+        "A Deux™",
+        "Two-On-One Headrail",
+        "Specialty Shapes, Non-Operable",
+        "ClearView®",
+        "Zero Bottom Fabric Panel Option",
+        "Fabric-Covered Headrail",
+        "Light block strip"
+      ],
+      "sizeLimits": [
+        "EasyRise: Width 12\" to 120\" (Standard), up to 144\" (Two-On-One); Height 15\" to 144\"",
+        "PowerView Gen 3: Width 13\" to 120\"; Height 15\" to 120\"",
+        "PowerView+ Gen 3: Width 13\" to 120\"; Height 15\" to 120\"",
+        "SoftTouch: Width 15\" to 120\"; Height 15\" to 120\"",
+        "UltraGlide: Width 12\" to 120\" (Standard), up to 144\" (Two-On-One); Height 15\" to 120\" (Standard), up to 96\" (Two-On-One)",
+        "Specialty Shapes: Width 12\" to 72\"; Height 15\" to 84\"",
+        "A Deux: Width 16\" to 96\"; Height 18\" to 120\"",
+        "End Mount (EB): Maximum ordered width 48\""
+      ],
+      "notAvailable": [
+        "Two-On-One Headrail with end (EB) mount",
+        "Two-On-One Headrail with PowerView Gen 3, PowerView+ Gen 3, SoftTouch, or A Deux",
+        "A Deux with End Mount (EB)",
+        "A Deux with Zero Bottom Panel",
+        "A Deux with back cover or magnetic hold-down brackets",
+        "Left-side motor and control button on PowerView Gen 3, PowerView+ Gen 3, and A Deux",
+        "Magnetic hold-down brackets on PowerView Gen 3, SoftTouch, or A Deux",
+        "Outside mount (OB) on Specialty Shapes",
+        "Side-by-side vane alignment on Specialty Shapes",
+        "Zero Bottom Fabric Panel on inside mount (IB)"
+      ],
+      "notes": [
+        "Consists of a light-filtering or room-darkening front fabric and a sheer rear fabric.",
+        "A Deux pairs a front light-filtering Pirouette shading with an independently operable back room-darkening roller shade (always white).",
+        "ClearView Apollo and Oakley fabrics are offered exclusively in Alustra Pirouette Window Shadings with 5\" vanes.",
+        "Specialty shapes are non-operable and stationary with vanes held in the closed, contoured position.",
+        "Zero Bottom Fabric Panel option eliminates the flat bottom panel on outside mount standard shadings and lengthens shading up to 5\".",
+        "Two-On-One Headrail maximum single panel width is 72\".",
+        "UltraGlide wand operation requires pulling straight down and out at an angle greater than 25 degrees to lower or open vanes."
+      ]
+    },
+    {
+      "id": "US-G20",
+      "region": "US",
+      "path": "HD Product Guides/USA/PowerView_Automation_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "file": "PowerView_Automation_-_Product_Specifications_Guide_US_-_AUG_2026.pdf",
+      "product": "PowerView Automation",
+      "productName": "PowerView® Automation",
+      "websiteName": "PowerView® Automation",
+      "operatingSystems": [
+        "PowerView® Gen 3 Automation",
+        "PowerView+™ Gen 3 Automation",
+        "PowerView® Gen 3 AC"
+      ],
+      "lightControl": [],
+      "features": [
+        "Bluetooth® protocol with real-time two-way communication",
+        "PowerView® App control without requiring a hub or gateway",
+        "RemoteConnect™",
+        "PowerView® Gen 3 Remote with Pebble® or Surface",
+        "PowerView® Tap remote with Tabletop Holder or Wall Mount",
+        "PowerView® Gen 3 Gateway and Gateway Pro",
+        "Internal Rechargeable Battery (IRB)",
+        "Rechargeable Battery Wand (RBW)",
+        "Solar Charger",
+        "16 Shade DC Power Supply",
+        "18V DC Power Supply",
+        "Daisy-Chain Cable"
+      ],
+      "sizeLimits": [
+        "12V Battery Wand: Pirouette® Window Shadings 18\" to 23\" width",
+        "18V Battery Wand: standard for Duette® and Applause® SkyLift™ 38\" width or greater",
+        "Satellite battery pack: Duette® and Applause® SkyLift™ less than 38\" wide requires factory-attached pack",
+        "Daisy-Chain Cable: maximum of 3 shades not to exceed combined total area of 100 sq. ft.",
+        "Daisy-Chain Cable: maximum total combined distance from power supply to final shade connection 50'"
+      ],
+      "notAvailable": [
+        "C-size Battery Wand (discontinued)",
+        "PowerView® Gen 3 accessories with legacy PowerView systems",
+        "Legacy PowerView accessories with Gen 3 systems",
+        "Rechargeable Battery Wand for Luminette® Privacy Sheers, Provenance® Vertical Draperies, Skyline® Gliding Window Panels",
+        "Rechargeable Battery Wand headrail mounting for SkyLift™, Aria™, Vertiglide™, EverWood®, Modern Precious Metals®, Parkland®",
+        "Rechargeable Battery Wand satellite mounting for Duette® LightLock™, Palm Beach™ Polysatin™ Shutters",
+        "Solar Charger for Aria™ with internal rechargeable battery",
+        "Solar Charger for Palm Beach™ Polysatin™ Shutters",
+        "Dual Charging Station with internal rechargeable battery",
+        "Daisy-chaining shades when using the 16 Shade DC Power Supply"
+      ],
+      "notes": [
+        "PowerView+™ Gen 3 provides low-voltage wired power and serial communication to window treatments.",
+        "PowerView® Gen 3 AC utilizes 120VAC line voltage wiring and is available only for select Designer Roller & Screen products."
+      ]
+    },
+    {
+      "id": "US-G21",
+      "region": "US",
+      "path": "HD Product Guides/USA/Provenance_Woven_Wood_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "file": "Provenance_Woven_Wood_Shades_-_Product_Specifications_Guide_US_-_NOV_2026.pdf",
+      "product": "Provenance Woven Wood Shades",
+      "productName": "Provenance® Woven Wood Shades",
+      "websiteName": "Woven Wood Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "UltraGlide®",
+        "Vertical Drapery - Manual",
+        "Vertical Drapery - PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Semi-Sheer",
+        "Semi-Opaque",
+        "Opaque",
+        "Attached Liner (Mono or Duo)",
+        "Independent Operable Liner (Light-Filtering or Room-Darkening)"
+      ],
+      "features": [
+        "Standard Roman Style",
+        "Recessed Roman Style",
+        "Waterfall Roman Style",
+        "Top-Down/Bottom-Up",
+        "Two-On-One Headrail",
+        "Independent Operable Liner (IOL)",
+        "Attached Duo and Mono Liners",
+        "Vertical Drapery with 20% fullness",
+        "Edge Banding",
+        "Modern Valance",
+        "Stand-Alone Standard Roman and Cornice Valances",
+        "GREENGUARD GOLD Certified"
+      ],
+      "sizeLimits": [
+        "EasyRise: width 16 1/4\" to 118\", height 15\" to 108\"",
+        "LiteRise: width 22 1/2\" to 84\", height 15\" to 84\"",
+        "PowerView Gen 3: width 22 1/4\" to 118\", height 15\" to 108\"",
+        "UltraGlide: width 17 3/8\" to 118\", height 22\" to 108\"",
+        "Two-On-One Headrail: max width 120\"",
+        "Top-Down/Bottom-Up: min width 27 1/4\" (UltraGlide), 30\" (EasyRise), 34 1/4\" (PowerView)",
+        "Vertical Drapery: width 36\" to 192\", height 40\" to 118\""
+      ],
+      "notAvailable": [
+        "Waterfall Roman style with EasyRise or UltraGlide",
+        "Top-Down/Bottom-Up with LiteRise or Recessed Roman style",
+        "Two-On-One Headrail with LiteRise or PowerView Gen 3",
+        "Independent Operable Liner with EasyRise or Recessed Roman style",
+        "Hold-down brackets with PowerView Gen 3 or Two-On-One Headrail",
+        "Modern Valance (2 1/2\") with Recessed Roman style",
+        "Attached liners on Fine Weaves or Mindanao fabric",
+        "Attached Mono or Duo Liner on Cabo fabric",
+        "Vertical Drapery with Fine Weaves or select woven fabrics",
+        "Split stack off-center on PowerView Gen 3 Vertical Drapery"
+      ],
+      "notes": [
+        "Crafted from natural wood, reeds, bamboo, and grasses; variations in stain, knots, and weave are expected.",
+        "Natural stretching of approx. 1/2\" per 3 feet of shade length (+/- 1/4\") may occur over time.",
+        "For LiteRise with Independent Operable Liner, the liner operates via an UltraGlide wand on the left side.",
+        "Vertical Drapery PowerView Gen 3 requires an 18V DC Power Supply for constant power.",
+        "Vertical Drapery includes Wide Grosgrain edge banding at top and bottom, plus an 8\" lined Standard Roman valance."
+      ]
+    },
+    {
+      "id": "US-G22",
+      "region": "US",
+      "path": "HD Product Guides/USA/Silhouette_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Silhouette_Window_Shadings_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Silhouette Window Shadings",
+      "productName": "Silhouette® Window Shadings",
+      "websiteName": "Sheer Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "PowerView+™ Gen 3 Automation",
+        "SoftTouch® Motorization",
+        "UltraGlide®"
+      ],
+      "lightControl": [
+        "Light dimming",
+        "Room-darkening",
+        "Sheer",
+        "ClearView®"
+      ],
+      "features": [
+        "Silhouette® Halo™",
+        "A Deux™",
+        "Duolite®",
+        "Quartette® 4\"",
+        "Grandiose™",
+        "Alustra® Silhouette®",
+        "Two-On-One Headrail",
+        "Tilt-Only Standard Headrail",
+        "Tilt-Only Low-Profile Headrail",
+        "Specialty Shapes, Non-Operable",
+        "Whole House Solution™"
+      ],
+      "sizeLimits": [
+        "EasyRise: 12\" to 144\" width, 16\" to 136\" height",
+        "LiteRise: 18\" to 144\" width, 12\" to 84\" height (up to 96\" height Alustra)",
+        "PowerView Gen 3: 13\" to 120\" width, 12\" to 126\" height",
+        "PowerView+ Gen 3: 13\" to 120\" width, 12\" to 126\" height",
+        "SoftTouch: 18\" to 96\" width, 12\" to 96\" height",
+        "UltraGlide: 12\" to 144\" width, 12\" to 126\" height",
+        "A Deux: 18\" to 96\" width, 22\" to 102\" height",
+        "Duolite: Max width 84\", max height 84\"",
+        "Specialty Shapes: 12\" to 84\" width, 8\" to 84\" height",
+        "End Mount (EB): Maximum ordered width 48\""
+      ],
+      "notAvailable": [
+        "Two-On-One Headrail with End Mount (EB)",
+        "Two-On-One Headrail with Grandiose shading",
+        "Two-On-One Headrail with PowerView® Gen 3 or SoftTouch®",
+        "Two-On-One Headrail with PowerView+™ Gen 3",
+        "Grandiose with 2\" and 4\" fabrics or Bon Soir™",
+        "PowerView® Gen 3 with left-side motor and control button",
+        "PowerView+™ Gen 3 with 2\" or 3\" fabrics",
+        "PowerView+™ Gen 3 with A Deux™ or Duolite®",
+        "SoftTouch® with A Deux™ or Duolite®",
+        "A Deux™ with Quartette® 4\" or Bon Soir™",
+        "A Deux™ with End Mount (EB) or Back Cover",
+        "Brio™ fabric with arches"
+      ],
+      "notes": [
+        "Side-by-side vane alignment guaranteed within 1/4\" when ordered together with matching specifications.",
+        "Silhouette® Halo™ vanes over-rotate to redirect light in a room.",
+        "A Deux™ features a front Silhouette shading and an independent rear room-darkening roller shade.",
+        "PowerView® Gen 3 shades under 23\" width with rechargeable battery wand require satellite mount.",
+        "UltraGlide® comes standard with the Alustra® collection.",
+        "Pricing information is published separately in the Hunter Douglas US Price Guide."
+      ]
+    },
+    {
+      "id": "US-G23",
+      "region": "US",
+      "path": "HD Product Guides/USA/Skyline_Gliding_Window_Panels_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Skyline_Gliding_Window_Panels_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Skyline Gliding Window Panels",
+      "productName": "Skyline® Gliding Window Panels",
+      "websiteName": "Gliding Window Panels",
+      "operatingSystems": [
+        "Manual Wand",
+        "PowerView® Gen 3 Automation"
+      ],
+      "lightControl": [
+        "Screen",
+        "Sheer",
+        "Semi-Sheer",
+        "Semi-Opaque",
+        "Opaque"
+      ],
+      "features": [
+        "The Whole House Solution™",
+        "Patented two-channel, single track headrail system",
+        "Interlocking bottom weight system",
+        "Two panel widths: 11 1/2\" and 17\"",
+        "Left, right, or split stack options",
+        "Single or dual wand control",
+        "Large Square Cassette 2.0",
+        "Skyline® Sleek Metal Valance",
+        "Box Valance",
+        "Room divider kit",
+        "GREENGUARD GOLD Certified fabrics",
+        "Color-coordinated hardware in nine colors"
+      ],
+      "sizeLimits": [
+        "Manual Wand min. width side stack: 28\" (11 1/2\" panels), 56\" (17\" panels)",
+        "Manual Wand min. width split stack: 34\" (11 1/2\" panels), 56\" (17\" panels)",
+        "Manual Wand max. width: 384\"",
+        "Manual Wand height range: 9\" to 132\"",
+        "PowerView® Gen 3 min. width side stack: 28\" (11 1/2\" panels), 56\" (17\" panels)",
+        "PowerView® Gen 3 min. width split stack: 34\" (11 1/2\" panels), 56\" (17\" panels)",
+        "PowerView® Gen 3 max. width: 188\"",
+        "PowerView® Gen 3 height range: 9\" to 168\"",
+        "Max. width of panel with Sleek Metal Valance: 382 3/4\" (or 383 1/8\")"
+      ],
+      "notAvailable": [
+        "17\" panels on units less than 56\" wide",
+        "Tilt function (traversing panels only)",
+        "Fabric-wrapped cassette with Newby fabric",
+        "Spliced headrail with PowerView® Gen 3 Automation",
+        "Custom wand lengths",
+        "Box valances on inside or outside mounts (ceiling mount only)",
+        "Retrofit Large Square Cassette 2.0 for inside mount (outside mount only)",
+        "Daisy-chaining blinds when using the 16 Shade DC Power Supply"
+      ],
+      "notes": [
+        "Panel width defaults to 11 1/2\" for widths under 56\" and 17\" for widths 56\" or greater.",
+        "Skyline headrail is reversible, allowing you to change stack or control side if necessary.",
+        "Panel orientation can only be changed at the fabrication site.",
+        "Panel-to-panel alignment is not guaranteed on fabrics with patterns.",
+        "Due to inherent light gaps between panels, opaque fabrics are considered room darkening, not blackout.",
+        "Inherent 7/8\" light gap at the top of panels when closed, tapering to near 0\" at bottom weights.",
+        "Stackback is 7/8\" greater and uncovered width is 7/8\" less for PowerView® Gen 3 than manual control.",
+        "An 18V DC Power Supply must be used to provide constant power to the Skyline motor (defaults to 10' cable).",
+        "For heights over 120\", the minimum panel overlap will be 2\"."
+      ]
+    },
+    {
+      "id": "US-G24",
+      "region": "US",
+      "path": "HD Product Guides/USA/Sonnette_Cellular_Roller_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Sonnette_Cellular_Roller_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Sonnette Cellular Roller Shades",
+      "productName": "Sonnette® Cellular Roller Shades",
+      "websiteName": "Cellular Roller Shades",
+      "operatingSystems": [
+        "Custom Clutch",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "SoftTouch® Motorization"
+      ],
+      "lightControl": [
+        "Light filtering",
+        "Room darkening"
+      ],
+      "features": [
+        "Kickback™",
+        "Front Roll Only (without Kickback)",
+        "Fabric-Covered Headrail",
+        "Cassette top treatment",
+        "Bracket top treatment (open roll, waterfall design)",
+        "Designer Metal Bracket",
+        "Side-by-side cell alignment guaranteed within 1/8\"",
+        "Energy efficient curved cellular construction"
+      ],
+      "sizeLimits": [
+        "Custom Clutch: Width 15\" to 96\", Height 12\" to 96\"",
+        "LiteRise®: Width 20\" to 84\", Height 12\" to 84\"",
+        "PowerView® Gen 3 Automation: Width 15\" to 96\", Height 12\" to 96\"",
+        "SoftTouch® Motorization: Width 15\" to 96\", Height 12\" to 96\""
+      ],
+      "notAvailable": [
+        "Kickback™ is not available with LiteRise®",
+        "Headrail-mounted rechargeable battery wand with shades under 22\" in width",
+        "Left-side motor and control button on PowerView® Gen 3 Automation",
+        "Magnetic hold-down brackets on PowerView® Gen 3 Automation",
+        "Magnetic hold-down brackets on SoftTouch® Motorization",
+        "C-size Battery Wand (discontinued)"
+      ],
+      "notes": [
+        "Cell size on all fabrics is 2\" from top to bottom (bottom cell is 3/8\" shorter)",
+        "Kickback feature positions fabric closer to window when fully closed to reduce light gaps",
+        "PowerView Gen 3 motor and control button are always located on the right side of the headrail",
+        "SoftTouch Motorization allows wand placement on the left or right",
+        "Shades less than 22\" wide with rechargeable battery wand require satellite mount",
+        "Shades wider than 84\" and/or longer than 76\" (or 70\" with Kickback) use oversize XL components",
+        "For maximum room darkening with outside mounts, order shades with at least a 3\" overlap per side"
+      ]
+    },
+    {
+      "id": "US-G25",
+      "region": "US",
+      "path": "HD Product Guides/USA/Vertical_Blinds_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Vertical_Blinds_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Vertical Blinds",
+      "productName": "Vertical Blinds",
+      "websiteName": "Vertical Blinds",
+      "operatingSystems": [
+        "Traveling Wand"
+      ],
+      "lightControl": [
+        "Opacity 1",
+        "Opacity 2",
+        "Opacity 3",
+        "Opacity 4",
+        "Vinyl Groover Inserts provide an opaque backing"
+      ],
+      "features": [
+        "Sculpted Headrail",
+        "Traveling Wand",
+        "Vinyl Groover Inserts",
+        "Backstacker upgrade",
+        "Crown and S-curve vane styles",
+        "Fabric, Vinyl, Fabric laminated to Vinyl, and Fabric inserted to vinyl groover materials",
+        "Clip vane attachment",
+        "Welded bottom weight on fabric vanes",
+        "Square and rounded corner valance options",
+        "Color-matched headrail and wand in 6 colors"
+      ],
+      "sizeLimits": [
+        "Width: 12\" min. to 188\" max.",
+        "Height: 12\" min. to 144\" max.",
+        "Max. Height 144\" at Width up to 126\"",
+        "Max. Width 188\" at Height up to 72\"",
+        "Valance Width: 6\" min. to 190\" max.",
+        "Maximum wand length: 80\""
+      ],
+      "notAvailable": [
+        "Backstacker with Center Stack",
+        "Rounded corner valance with Inside Mount (IB)"
+      ],
+      "notes": [
+        "Wand control side should be the opposite of the stack draw position.",
+        "The lead vane comes into contact with the centered wand and causes a slight gap inherent to vertical blinds.",
+        "Draw positions include Stack on Left, Stack on Right, Center Stack, and Split Stack.",
+        "Styles that contain patterns or stripes create random alignment from vane to vane.",
+        "Hardware color override for headrail and wand is available at no charge.",
+        "All Hunter Douglas window coverings are custom fabricated and not subject to change or cancellation."
+      ]
+    },
+    {
+      "id": "US-G26",
+      "region": "US",
+      "path": "HD Product Guides/USA/Vignette_Roman_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "file": "Vignette_Roman_Shades_-_Product_Specifications_Guide_US_-_OCT_2026.pdf",
+      "product": "Vignette Roman Shades",
+      "productName": "Vignette® Modern Roman Shades",
+      "websiteName": "Roman Shades",
+      "operatingSystems": [
+        "EasyRise™",
+        "LiteRise®",
+        "PowerView® Gen 3 Automation",
+        "UltraGlide®",
+        "Specialty Shapes, Non-Operable"
+      ],
+      "lightControl": [
+        "Sheer",
+        "Light Filtering",
+        "Room Darkening",
+        "Duolite® Dual Opacity"
+      ],
+      "features": [
+        "Rolling and Stacking styles",
+        "4\" full fold and 6\" flat fold options",
+        "Fabric-covered headrail, mid-rail and bottom rail standard",
+        "The Alustra® Collection exclusive fabrics",
+        "Duolite® dual opacity option",
+        "Top-Down/Bottom-Up",
+        "Two-On-One Headrail",
+        "Accents by the Yard™ cut yardage",
+        "Fabric panel kicks back for added privacy",
+        "PowerView® Pebble® and Surface controls",
+        "Rechargeable Battery Wand"
+      ],
+      "sizeLimits": [
+        "EasyRise™ Rolling: min. width 12\", min. height 16\"",
+        "UltraGlide® Rolling: min. width 12\", min. height 12\"",
+        "LiteRise® Rolling: min. width 18\", min. height 12\"",
+        "PowerView® Gen 3 Rolling: min. width 22\", min. height 12\"",
+        "Duolite® Rolling: width 22\" to 84\", height 12\" to 84\"",
+        "End mount (EB) shades: max. width 48\"",
+        "Maximum shade width up to 96\"",
+        "Maximum shade height up to 120\""
+      ],
+      "notAvailable": [
+        "UltraGlide® on Stacking style",
+        "Duolite® on Stacking style",
+        "Two-On-One Headrail on Rolling style",
+        "Top-Down/Bottom-Up on Rolling style",
+        "End mount (EB) on LiteRise® and PowerView® Gen 3 Duolite®",
+        "Side-by-side fold alignment with LiteRise®",
+        "Magnetic hold-down brackets with PowerView® Gen 3 Duolite®",
+        "4\" full fold with Duolite®",
+        "Room darkening front shade with Duolite®",
+        "Left side motor and control button on PowerView® Gen 3 Rolling"
+      ],
+      "notes": [
+        "All Vignette® fabrics consist of 100% polyester",
+        "Fabric rolls off the front of the rail for all operating systems except Duolite®",
+        "Side-by-side fold alignment is guaranteed within 1/4\" when specified criteria are met",
+        "Duolite® room-darkening back panel is always white",
+        "Front shade and back panel on Duolite® roll off the back of the rotator rail",
+        "PowerView® Gen 3 shades are fold aligned when shipped",
+        "Shades are bottom registered to achieve the exact ordered height"
+      ]
+    }
+  ]
+}

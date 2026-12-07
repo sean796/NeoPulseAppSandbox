@@ -11,6 +11,7 @@ import {
   readWhiteLabelCustomHost,
   readWhiteLabelPublicOrigin,
   readWhiteLabelTokenFromSearch,
+  WHITE_LABEL_CLIENT_SHARE_PARAM,
   WHITE_LABEL_TOKEN_PARAM,
 } from "@/lib/white-label-report/white-label-report-api";
 import type { WhiteLabelApiError, WhiteLabelClientReport } from "@/lib/white-label-report/white-label-report-types";
@@ -63,6 +64,7 @@ describe("white-label-report-api", () => {
     expect(parsed.searchParams.get("startDate")).toBe("2026-03-01");
     expect(parsed.searchParams.get("endDate")).toBe("2026-03-07");
     expect(parsed.searchParams.get("adsUrl")).toBe("https://ads.example.com/blind-magic");
+    expect(parsed.searchParams.get(WHITE_LABEL_CLIENT_SHARE_PARAM)).toBe("1");
   });
 
   it("rebuilds issued links onto the browser origin with the returned token", async () => {
@@ -103,7 +105,7 @@ describe("white-label-report-api", () => {
     expect(isWhiteLabelOk(result)).toBe(true);
     if (isWhiteLabelOk(result)) {
       expect(result.shareUrl).toBe(
-        "http://127.0.0.1:8080/white-label/blind-magic?wlk=client-tok&startDate=2026-03-01&endDate=2026-03-07",
+        "http://127.0.0.1:8080/white-label/blind-magic?wlk=client-tok&clientShare=1&startDate=2026-03-01&endDate=2026-03-07",
       );
       expect(result.accountsUrl).toBe(
         "http://127.0.0.1:8080/white-label?wlk=agency-tok&startDate=2026-03-01&endDate=2026-03-07",

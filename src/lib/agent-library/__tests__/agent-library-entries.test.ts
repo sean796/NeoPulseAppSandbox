@@ -164,6 +164,16 @@ describe("agent library entries", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.research.brief")).toBe(true);
   });
 
+  it("lists Hunter Douglas as an assignable skill outside the agent library", () => {
+    expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "vertical.window-treatments.sitemap-optimizer")).toBe(true);
+    const agents = buildUnifiedAgentLibraryEntries([], {});
+    const skills = buildSkillsLibraryEntries([], {});
+    expect(agents.some((e) => e.id === "vertical.window-treatments.sitemap-optimizer")).toBe(false);
+    expect(skills.find((e) => e.id === "vertical.window-treatments.sitemap-optimizer")?.label).toBe(
+      "Hunter Douglas",
+    );
+  });
+
   it("does not list NAP contact links as its own profile skill", () => {
     expect(ASSIGNABLE_SITE_AGENTS.some((a) => a.id === "content.nap.contact-links")).toBe(false);
   });

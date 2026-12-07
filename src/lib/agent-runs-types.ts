@@ -54,7 +54,8 @@ export type AgentRunRecipeKey =
   | "originality_authority"
   | "aiseo_blog_audit"
   | "cannibalization_audit"
-  | "nap_contact_link_check";
+  | "nap_contact_link_check"
+  | "hunter_douglas_sitemap_optimizer";
 
 export type AgentRunStepArtifact = {
   id: string;

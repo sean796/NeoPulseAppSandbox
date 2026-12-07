@@ -22,6 +22,7 @@ class Neo_Pulse_App_Skills_Library_Store {
 	const SKILL_GOOGLE_SEO_UPDATES = 'seo.google.updates';
 	const SKILL_WINDOW_TREATMENTS_VERTICAL = 'vertical.window-treatments.guide';
 	const SKILL_BLOG_TABLE_USAGE = 'content.blog.table-usage';
+	const SKILL_HD_SITEMAP_OPTIMIZER = 'vertical.window-treatments.sitemap-optimizer';
 
 	/** URL path slug (no dots — WP rewrites truncate dotted segments). */
 	const SKILL_SAFE_FIX_SLUG  = 'semrush-safe-fix';
@@ -37,6 +38,7 @@ class Neo_Pulse_App_Skills_Library_Store {
 	const SKILL_GOOGLE_SEO_UPDATES_SLUG = 'google-seo-updates';
 	const SKILL_WINDOW_TREATMENTS_VERTICAL_SLUG = 'window-treatments-vertical';
 	const SKILL_BLOG_TABLE_USAGE_SLUG = 'blog-table-usage';
+	const SKILL_HD_SITEMAP_OPTIMIZER_SLUG = 'hunter-douglas-sitemap-optimizer';
 
 	const FILES = array( 'schema.json', 'prompts.json', 'evals.json' );
 
@@ -85,6 +87,9 @@ class Neo_Pulse_App_Skills_Library_Store {
 		}
 		if ( $token === self::SKILL_BLOG_TABLE_USAGE || $token === self::SKILL_BLOG_TABLE_USAGE_SLUG ) {
 			return self::SKILL_BLOG_TABLE_USAGE;
+		}
+		if ( $token === self::SKILL_HD_SITEMAP_OPTIMIZER || $token === self::SKILL_HD_SITEMAP_OPTIMIZER_SLUG ) {
+			return self::SKILL_HD_SITEMAP_OPTIMIZER;
 		}
 		return new WP_Error( 'neo-pulse_skills_unknown', 'Unknown skill id', array( 'status' => 404 ) );
 	}
@@ -425,6 +430,13 @@ class Neo_Pulse_App_Skills_Library_Store {
 				'schema.json'  => self::default_cannibalization_audit_schema(),
 				'prompts.json' => self::default_cannibalization_audit_prompts(),
 				'evals.json'   => self::default_cannibalization_audit_evals(),
+			);
+		}
+		if ( $skill_id === self::SKILL_HD_SITEMAP_OPTIMIZER ) {
+			return array(
+				'schema.json'  => self::default_hd_sitemap_schema(),
+				'prompts.json' => self::default_hd_sitemap_prompts(),
+				'evals.json'   => self::default_hd_sitemap_evals(),
 			);
 		}
 		if ( $skill_id === self::SKILL_NAP_CONTACT_LINKS ) {
@@ -1029,8 +1041,9 @@ SAFE SYSTEMS: For Canadian dealers promote PowerView® Automation, SoftTouch® M
 
 TRADEMARKS: Spell and capitalise every Hunter Douglas and ALTA name exactly. Put the mark directly after the name with no space (Duette®). Never pluralise or possess a brand name. Never use a Hunter Douglas name to describe another brand. Write Hunter Douglas as two capitalised words.
 
-® PRODUCTS: Duette®, Applause®, Sonnette®, Silhouette®, Pirouette®, Luminette®, Vignette®, Provenance®, Alustra®, Woven Textures®, Skyline®, Parkland®, EverWood®, Modern Precious Metals®, Heritance®, NewStyle®, Somner®, Aura®.
-™ PRODUCTS: Nantucket™, Aria™, Palm Beach™, Polysatin™.
+® PRODUCTS: Duette®, Applause®, Sonnette®, Silhouette®, Pirouette®, Luminette®, Vignette®, Provenance®, Alustra®, Woven Textures®, Skyline®, Parkland®, EverWood®, Modern Precious Metals®, Heritance®, NewStyle®, Somner®.
+™ PRODUCTS: Nantucket™, Aria™, Aura™ (Illuminated Shades), Palm Beach™, Polysatin™.
+2026 REGION LINEUP: Aria™ Soft Blinds and Metal Blinds have US specification guides only; do not present them as available from Canadian dealers. Current automation is PowerView® Gen 3 Automation; do not promote earlier PowerView generations as current.
 NO MARK: Designer Roller Shades, Designer Screen Shades, Designer Solar Shades, Designer Banded Shades, Carole Fabrics.
 ® FEATURES: PowerView® Automation (never PowerView Motorization), SoftTouch® Motorization, LiteRise®, UltraGlide®, Duolite®, Architella®.
 ™ FEATURES: Vertiglide™, EasyRise™, HiddenTilt™, TruView™, SoftClose™, Simplicity™.
@@ -1042,7 +1055,7 @@ PRODUCT NAMES: Prefer website names for keywords and headings; formal names appe
 
 PROMOTIONS: Do not invent a promotion, price, percentage, or end date. Write a promotion only when this page is that offer and the end date has not passed. Match the offer name, qualifying products, and end date exactly. Canada and US promotion sets differ; do not mix them. Confirm the dealer's own promotion landing page when the page is a promo.
 
-DEALER EXCEPTIONS: Blind Spot (shutterspot.com, US) sells only Hunter Douglas and ALTA; free consultations are for new products, not repairs; it does not sell exterior solar shades. Tailored Interiors has no showroom; write in-home consultations only. Blinds West and Advance Blinds do not carry Aura® Illuminated Shades. Tailored Interiors and Advance Blinds do not carry Aria™. Public brand names stay Blind Spot and Custom Shades of London.
+DEALER EXCEPTIONS: Blind Spot (shutterspot.com, US) sells only Hunter Douglas and ALTA; free consultations are for new products, not repairs; it does not sell exterior solar shades. Tailored Interiors has no showroom; write in-home consultations only. Blinds West and Advance Blinds do not carry Aura™ Illuminated Shades. Tailored Interiors and Advance Blinds do not carry Aria™. Public brand names stay Blind Spot and Custom Shades of London.
 
 COPY RULES: No em dashes. No invented warranties, lifetime guarantees, safety certifications, or #1 claims. Cordless and no dangling cords are fine; do not say a product is certified child safe. Write Hunter Douglas dealer or the dealer's own dealer wording. Match consultation wording to the dealer site.
 PROMPT;
@@ -1255,6 +1268,61 @@ PROMPT;
 	}
 
 	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_hd_sitemap_schema(): array {
+		return array(
+			'id'        => self::SKILL_HD_SITEMAP_OPTIMIZER,
+			'label'     => 'Hunter Douglas',
+			'category'  => 'blog',
+			'domain'    => 'aiseo',
+			'skillPath' => 'skills/hunter-douglas-sitemap-optimizer',
+			'pagePlan'  => array(
+				'input'  => array(
+					'page'    => 'one blog or service-area page from the sitemaps (live HTML)',
+					'catalog' => 'region 2026 specification guide facts (CA or US)',
+					'photos'  => 'region Web Compressed photo index',
+				),
+				'output' => array(
+					'plan' => 'skills/hunter-douglas-sitemap-optimizer/assets/page-plan.schema.json',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_hd_sitemap_prompts(): array {
+		return array(
+			'pagePlan' => array(
+				'system'       => 'Window treatments standing prompt plus skills/hunter-douglas-sitemap-optimizer/references/optimization-rules.md and the page plan schema.',
+				'userTemplate' => 'Dealer, region catalog, region photo list, page live HTML, then: return the page plan JSON citing a rule id on every edit.',
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function default_hd_sitemap_evals(): array {
+		return array(
+			'skill_name' => 'hunter-douglas-sitemap-optimizer',
+			'evals'      => array(
+				array(
+					'id'              => 1,
+					'prompt'          => 'A Canadian dealer blog mentions Aria Soft Blinds and corded lift.',
+					'expected_output' => 'Edits cite CR2 and CR3; photo ids start with CA.',
+					'assertions'      => array(
+						'No US-only product stays on a Canadian page',
+						'Every find string occurs once in the live HTML',
+					),
+				),
+			),
+		);
+	}
+
+	/**
 	 * @param mixed  $doc
 	 * @param string $skill_id
 	 * @return true|WP_Error
@@ -1343,6 +1411,15 @@ PROMPT;
 			foreach ( array( 'system', 'userTemplate' ) as $key ) {
 				if ( ! isset( $map[ $key ] ) || ! is_string( $map[ $key ] ) || trim( $map[ $key ] ) === '' ) {
 					return new WP_Error( 'neo-pulse_skills_prompts', 'redirectMap.' . $key . ' must be a non-empty string', array( 'status' => 400 ) );
+				}
+			}
+			return true;
+		}
+		if ( $skill_id === self::SKILL_HD_SITEMAP_OPTIMIZER ) {
+			$plan = $doc['pagePlan'] ?? null;
+			foreach ( array( 'system', 'userTemplate' ) as $key ) {
+				if ( ! is_array( $plan ) || ! is_string( $plan[ $key ] ?? null ) || trim( $plan[ $key ] ) === '' ) {
+					return new WP_Error( 'neo-pulse_skills_prompts', 'pagePlan.' . $key . ' must be a non-empty string', array( 'status' => 400 ) );
 				}
 			}
 			return true;

@@ -338,7 +338,7 @@ describe("Universal Pulse Engine Agent & Pipeline Contract", () => {
   });
 
   it("PULSE_AGENT_REGISTRY is the source of truth: exact count, live source modules, createPulseAgent ids registered", () => {
-    expect(PULSE_AGENT_REGISTRY.length).toBe(61);
+    expect(PULSE_AGENT_REGISTRY.length).toBe(63);
 
     const srcRoot = resolve("src");
     for (const entry of PULSE_AGENT_REGISTRY) {

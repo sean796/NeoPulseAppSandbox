@@ -40,7 +40,7 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(page).toContain("embedded?: boolean");
     expect(page).toContain("embeddedSiteId");
     expect(page).toContain("localGridContent?: ReactNode");
-    expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ranked", label: "Ranked" },\n  { id: "ppc", label: "PPC" },');
+    expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ppc", label: "PPC" },');
     expect(page).toContain("EMBEDDED_PULSE_THEME");
     expect(page).toContain("UniversalStudioHeader");
     expect(page).toContain("reportingSplashVisible");

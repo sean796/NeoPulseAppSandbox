@@ -176,6 +176,66 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 		}
 	}
 
+	/**
+	 * @param array<string,mixed>|null $doc
+	 */
+	private static function scan_document_has_points( ?array $doc ): bool {
+		return is_array( $doc )
+			&& is_array( $doc['points'] ?? null )
+			&& ( $doc['points'] ?? array() ) !== array();
+	}
+
+	/**
+	 * GitHub SEO scan file first, then local JSON store (same scanId).
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	/**
+	 * Scan JSON filenames on the hub (not GitHub index).
+	 *
+	 * @return list<string>
+	 */
+	public static function list_local_stored_scan_ids( string $site_id ): array {
+		$site_id = trim( $site_id );
+		if ( $site_id === '' ) {
+			return array();
+		}
+		$dir = dirname( self::scan_path( $site_id, 'placeholder' ) );
+		if ( ! is_dir( $dir ) ) {
+			return array();
+		}
+		$skip = array( 'workspace' => true, 'profile' => true, 'index' => true );
+		$ids  = array();
+		foreach ( glob( $dir . '/*.json' ) ?: array() as $path ) {
+			$base = basename( $path, '.json' );
+			if ( $base === '' || isset( $skip[ $base ] ) ) {
+				continue;
+			}
+			$ids[] = $base;
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	public static function read_scan_document( string $site_id, string $github_scan_rel, string $scan_id ): ?array {
+		$site_id = trim( $site_id );
+		$scan_id = trim( $scan_id );
+		if ( $scan_id === '' ) {
+			return null;
+		}
+		$doc = Neo_Pulse_App_Github_Seo_Data::get_json( $github_scan_rel );
+		if ( self::scan_document_has_points( $doc ) ) {
+			return $doc;
+		}
+		if ( $site_id === '' ) {
+			return null;
+		}
+		$local = Neo_Pulse_App_Json_File_Store::read( self::scan_path( $site_id, $scan_id ) );
+		if ( self::scan_document_has_points( $local ) ) {
+			return $local;
+		}
+		return null;
+	}
+
 	public static function load_scan( string $site_id, string $scan_id ): array {
 		$site_id = trim( $site_id );
 		$scan_id = trim( $scan_id );

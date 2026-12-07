@@ -102,6 +102,9 @@ class Neo_Pulse_App_Agent_Run_Worker {
 			if ( $recipe === 'nap_contact_link_check' && class_exists( 'Neo_Pulse_App_Nap_Contact_Link_Check_Runner' ) ) {
 				Neo_Pulse_App_Nap_Contact_Link_Check_Runner::resume( $run );
 			}
+			if ( $recipe === 'hunter_douglas_sitemap_optimizer' && class_exists( 'Neo_Pulse_App_Hd_Sitemap_Runner' ) ) {
+				Neo_Pulse_App_Hd_Sitemap_Runner::resume( $run );
+			}
 		} catch ( Exception $e ) {
 			Neo_Pulse_App_Agent_Runs_Store::patch_run(
 				$team_id,

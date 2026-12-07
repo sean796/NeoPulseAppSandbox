@@ -368,12 +368,23 @@ export type WhiteLabelGa4Payload = {
   topPages?: WhiteLabelGa4TopPageRow[];
 };
 
+export type WhiteLabelLocalGridLocationSlot = {
+  id: string;
+  address?: string;
+  scanId: string;
+};
+
 export type WhiteLabelLocalGridPayload = {
   success?: true;
   skipped?: true;
   reason?: string;
   error?: string;
+  /** Newest scan (legacy). */
   scan?: LocalGridScanDocument;
+  /** Every saved scan, newest first (share / report Local Grid tab). */
+  scans?: LocalGridScanDocument[];
+  /** One share tab per workspace map (falls back to one tab per scan when absent). */
+  locations?: WhiteLabelLocalGridLocationSlot[];
 };
 
 export type WhiteLabelClientReport = {

@@ -25,6 +25,28 @@ import type {
   LocalGridShape,
 } from "@/lib/local-grid-studio/local-grid-types";
 
+/** Short label for location tabs (city or address). */
+export function localGridLocationTabLabel(args: {
+  address?: string | null;
+  cityFallback?: string | null;
+  scanIndex?: number;
+}): string {
+  const address = args.address?.trim() ?? "";
+  if (address) {
+    const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const city = parts[1];
+      if (city) return city;
+    }
+    if (address.length <= 36) return address;
+    return `${address.slice(0, 33)}...`;
+  }
+  const city = args.cityFallback?.trim();
+  if (city) return city;
+  const n = (args.scanIndex ?? 0) + 1;
+  return `Location ${n}`;
+}
+
 export type LocalGridPanelDockSummary = {
   businessLabel: string;
   locationLabel: string;

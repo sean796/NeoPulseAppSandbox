@@ -63,6 +63,10 @@ export const ASSIGNABLE_SITE_AGENTS = [
     label: "Cannibalization Audit",
   },
   {
+    id: "vertical.window-treatments.sitemap-optimizer",
+    label: "Hunter Douglas",
+  },
+  {
     id: "content.press-release.draft",
     label: "Press Release",
   },

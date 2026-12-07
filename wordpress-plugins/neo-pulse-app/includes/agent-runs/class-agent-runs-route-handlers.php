@@ -284,6 +284,7 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 		delete_transient( 'neo_pulse_editorial_audit_finish_' . $run_id );
 		delete_transient( 'neo_pulse_cannibalization_audit_finish_' . $run_id );
 		delete_transient( 'neo_pulse_nap_contact_link_check_finish_' . $run_id );
+		delete_transient( 'neo_pulse_hd_sitemap_finish_' . $run_id );
 		$run = Neo_Pulse_App_Agent_Runs_Store::cancel_run( $resolved['team_id'], $run_id );
 		if ( ! $run ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
@@ -489,7 +490,7 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 			// Editorial audits: one page per tick. Keep poll bursts short so HTTP does not time out.
 			$ticks  = in_array( $recipe, array( 'semrush_safe_fix', 'posts_content_gap_check' ), true )
 				? 1
-				: ( in_array( $recipe, array( 'editorial_content_audit', 'fact_checker', 'html_proof', 'originality_authority', 'aiseo_blog_audit', 'cannibalization_audit', 'nap_contact_link_check' ), true ) ? 8 : 24 );
+				: ( in_array( $recipe, array( 'editorial_content_audit', 'fact_checker', 'html_proof', 'originality_authority', 'aiseo_blog_audit', 'cannibalization_audit', 'nap_contact_link_check', 'hunter_douglas_sitemap_optimizer' ), true ) ? 8 : 24 );
 			for ( $i = 0; $i < $ticks; $i++ ) {
 				$current = Neo_Pulse_App_Agent_Runs_Store::get_run( $team_id, $run_id, true );
 				if ( ! $current ) {

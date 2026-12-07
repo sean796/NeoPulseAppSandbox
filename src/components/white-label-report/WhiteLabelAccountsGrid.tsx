@@ -1,5 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useState, type MouseEvent } from "react";
+import { Check, Link2, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Button } from "@/ui";
 import type {
   WhiteLabelAccountCard,
   WhiteLabelAccountsOverview,
@@ -21,6 +23,9 @@ import {
 import { cn } from "@/lib/utils";
 import {
   buildWhiteLabelClientPath,
+  buildWhiteLabelClientShareUrl,
+  isWhiteLabelOk,
+  issueWhiteLabelShareLink,
   preloadWhiteLabelClientReport,
   WHITE_LABEL_TOKEN_PARAM,
 } from "@/lib/white-label-report/white-label-report-api";
@@ -39,6 +44,90 @@ function KpiCard({ label, value }: { label: string; value: string }) {
       <p className={WL_KPI_LABEL}>{label}</p>
       <p className={WL_KPI_VALUE}>{value}</p>
     </div>
+  );
+}
+
+function buildClientShareUrlForCard(
+  card: WhiteLabelAccountCard,
+  startDate: string,
+  endDate: string,
+): string | null {
+  const token = card.clientToken?.trim() || "";
+  if (!token) return null;
+  return buildWhiteLabelClientShareUrl({
+    siteDisplayName: card.site.name,
+    token,
+    startDate,
+    endDate,
+  });
+}
+
+function AccountCardCopyLinkButton({
+  card,
+  startDate,
+  endDate,
+}: {
+  card: WhiteLabelAccountCard;
+  startDate: string;
+  endDate: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(
+    async (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy) return;
+      setBusy(true);
+      setFailed(false);
+      setCopied(false);
+      try {
+        let url = buildClientShareUrlForCard(card, startDate, endDate);
+        if (!url) {
+          const result = await issueWhiteLabelShareLink({
+            siteId: card.site.id,
+            startDate,
+            endDate,
+          });
+          if (!isWhiteLabelOk(result) || !result.shareUrl?.trim()) {
+            setFailed(true);
+            return;
+          }
+          url = result.shareUrl;
+        }
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setFailed(true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, card, endDate, startDate],
+  );
+
+  return (
+    <Button
+      type="button"
+      variant={failed ? "danger" : "tool"}
+      size="icon"
+      icon={failed ? X : copied ? Check : Link2}
+      disabled={busy}
+      aria-busy={busy}
+      aria-label={
+        failed
+          ? "Could not copy client report link"
+          : copied
+            ? "Client report link copied"
+            : "Copy client report link"
+      }
+      title="Copy client report link (no dashboard back link)"
+      className="shrink-0"
+      onClick={(e) => void handleCopy(e)}
+    />
   );
 }
 
@@ -190,16 +279,32 @@ export function WhiteLabelAccountsGrid({
                   );
                 }
                 return (
-                  <Link
+                  <div
                     key={card.site.id}
-                    to={href}
-                    onMouseEnter={preload}
-                    onFocus={preload}
-                    className={cn(WL_KPI_CARD, "block p-3.5 transition-colors hover:bg-white/5")}
+                    className={cn(WL_KPI_CARD, "relative")}
                     style={WL_KPI_CARD_STYLE}
                   >
-                    {body}
-                  </Link>
+                    <Link
+                      to={href}
+                      onMouseEnter={preload}
+                      onFocus={preload}
+                      className="block p-3.5 pr-12 transition-colors hover:bg-white/5"
+                    >
+                      {body}
+                    </Link>
+                    <div
+                      className={cn(
+                        "absolute top-3.5",
+                        card.site.clientLogoUrl ? "right-12" : "right-3.5",
+                      )}
+                    >
+                      <AccountCardCopyLinkButton
+                        card={card}
+                        startDate={startDate}
+                        endDate={endDate}
+                      />
+                    </div>
+                  </div>
                 );
               })}
             </div>
