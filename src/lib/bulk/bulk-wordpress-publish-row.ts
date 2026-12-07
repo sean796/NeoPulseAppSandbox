@@ -614,8 +614,8 @@ export async function publishBulkRowToWordPressSites(
           const hdMedia = await runHunterDouglasSitemapOptimizer({
             site,
             postId: postResult.postId,
-            restBase: postTypeEndpoint,
-            postType: wpPostTypeFromEndpoint(postTypeEndpoint),
+            restBase: entityEndpoint,
+            postType: wpPostType,
             url: postResult.link,
             title: postTitle,
           }).catch((hdErr: unknown) => ({
