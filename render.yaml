@@ -103,6 +103,7 @@ services:
         - hosting/docker/wordpress/**
         - wordpress-plugins/neo-pulse-wp/**
         - wordpress-plugins/neo-pulse-app/**
+        - skills/**
     disk:
       name: pulse-host-wp-hub-disk
       mountPath: /var/www/html/wp-content

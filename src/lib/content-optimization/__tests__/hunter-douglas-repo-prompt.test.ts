@@ -41,13 +41,25 @@ describe("hunter-douglas-repo-prompt", () => {
     ).resolves.toContain("HUNTER DOUGLAS PRODUCT REPO");
   });
 
-  it("throws when the catalog cannot load for a Hunter Douglas client", async () => {
+  it("returns empty without throwing when the catalog cannot load for a Hunter Douglas client", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ error: "needs country" }), { status: 400 })),
+      vi.fn(async () => new Response(JSON.stringify({ error: "needs country" }), { status: 500 })),
     );
     await expect(
       loadHunterDouglasRepoPromptBlock(site(["https://blindswest.ca/hunter-douglas-sitemap.xml"])),
-    ).rejects.toThrow(/needs country/);
+    ).resolves.toBe("");
+  });
+
+  it("returns empty without throwing on network error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network down");
+      }),
+    );
+    await expect(
+      loadHunterDouglasRepoPromptBlock(site(["https://blindswest.ca/hunter-douglas-sitemap.xml"])),
+    ).resolves.toBe("");
   });
 });

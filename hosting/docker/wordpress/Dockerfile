@@ -12,6 +12,7 @@ RUN chmod +x /usr/local/bin/neo-host-wp-entrypoint.sh
 
 COPY wordpress-plugins/neo-pulse-wp /usr/src/neo-pulse-wp
 COPY wordpress-plugins/neo-pulse-app /usr/src/neo-pulse-app
+COPY skills /var/www/skills
 
 ENTRYPOINT ["/usr/local/bin/neo-host-wp-entrypoint.sh"]
 CMD ["apache2-foreground"]
