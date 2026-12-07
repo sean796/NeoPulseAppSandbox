@@ -90,13 +90,13 @@ describe("task-summary-email-metrics", () => {
     });
   });
 
-  it("applies warming phase for new clients, 5% neutral margin, and defaults missing prior to neutral", () => {
+  it("applies warming phase for new clients, 15% neutral margin, and defaults missing prior to neutral", () => {
     expect(toneFromMonthlyGa4(monthlySessions(50, 100), true)).toBe("warming");
     expect(toneFromMonthlyGa4(monthlySessions(200, 100), true)).toBe("warming");
-    expect(toneFromMonthlyGa4(monthlySessions(105, 100))).toBe("neutral");
-    expect(toneFromMonthlyGa4(monthlySessions(95, 100))).toBe("neutral");
-    expect(toneFromMonthlyGa4(monthlySessions(106, 100))).toBe("improving");
-    expect(toneFromMonthlyGa4(monthlySessions(94, 100))).toBe("declining");
+    expect(toneFromMonthlyGa4(monthlySessions(115, 100))).toBe("neutral");
+    expect(toneFromMonthlyGa4(monthlySessions(85, 100))).toBe("neutral");
+    expect(toneFromMonthlyGa4(monthlySessions(116, 100))).toBe("improving");
+    expect(toneFromMonthlyGa4(monthlySessions(84, 100))).toBe("declining");
     expect(toneFromMonthlyGa4(monthlySessions(100, null))).toBe("neutral");
   });
 

@@ -13,8 +13,8 @@ import type {
 
 export const WEEKLY_WINDOW_LABEL = "7 days";
 export const MONTHLY_WINDOW_LABEL = "last full month";
-/** Absolute monthly GA4 session change at or under this band is Neutral (SEO noise floor). */
-export const SESSION_TONE_MARGIN = 0.05;
+/** Absolute monthly GA4 session change at or under this band (+/-15%) is Neutral (middle ground). */
+export const SESSION_TONE_MARGIN = 0.15;
 
 export type SummaryGsc = { clicks: number; impressions: number; avgPosition: number };
 export type SummaryGa4 = { sessions: number; keyEvents: number };
@@ -126,7 +126,7 @@ export function buildClientMetrics(
 /**
  * Tone from onboarding status + monthly GA4 organic sessions.
  * Clients added within the last 3 months are always in Warming phase.
- * Otherwise: within +/-5% (or missing prior/GA4) is Neutral, > +5% is Improving, < -5% is Declining.
+ * Otherwise: within +/-15% (or missing prior/GA4) is Neutral, > +15% is Improving, < -15% is Declining.
  */
 export function toneFromMonthlyGa4(
   monthly: SummaryWindow,
