@@ -81,16 +81,7 @@ npm run setup:local-wp
 
 Then in **https://neopulse.local/wp-admin/** activate **NEO Pulse WP** and **NEO Pulse App**.
 
-If plugins do not appear inside Docker (junction on disk but empty in container), copy into the running stack:
-
-```powershell
-docker exec -u root wpstg-neopulse-local-php rm -rf /var/www/wp-content/plugins/neo-pulse-wp /var/www/wp-content/plugins/neo-pulse-app
-docker cp "B:\Flowbie One\wordpress-plugins\neo-pulse-wp" wpstg-neopulse-local-php:/var/www/wp-content/plugins/neo-pulse-wp
-docker cp "B:\Flowbie One\wordpress-plugins\neo-pulse-app" wpstg-neopulse-local-php:/var/www/wp-content/plugins/neo-pulse-app
-docker exec -u root wpstg-neopulse-local-php chown -R www-data:www-data /var/www/wp-content/plugins/neo-pulse-wp /var/www/wp-content/plugins/neo-pulse-app
-```
-
-Adjust the `B:\Flowbie One` path if your clone lives elsewhere.
+Docker serves both plugins straight from the repo. `docker-compose.override.yml` in the WP Staging site folder (`wpstaging/sites/neopulse.local/`) bind-mounts `wordpress-plugins/neo-pulse-app` and `wordpress-plugins/neo-pulse-wp` into the PHP and Nginx containers. There is no copy in the webroot volume. If plugins are missing in the container, check that file exists and run `docker compose up -d` in that folder.
 
 ### Daily loop
 
@@ -103,7 +94,7 @@ Open **http://localhost:8080**. Do **not** use the WP Admin **NEO Pulse App** me
 | You changed | Action | Reload |
 |-------------|--------|--------|
 | `src/**` | Save file | Vite HMR (~1s) |
-| `wordpress-plugins/neo-pulse-app/**` | Save (junction) or re-`docker cp` | Refresh browser |
+| `wordpress-plugins/neo-pulse-app/**` | Save (bind mount, live) | Refresh browser |
 | `wordpress-plugins/neo-pulse-wp/**` | Same | Refresh browser |
 | Repo root `.env` | `npm run sync:local-wp` | Refresh browser |
 
@@ -279,7 +270,7 @@ Typical timing: local iteration seconds to minutes; production deploy minutes (b
 | Login "Something went wrong" / 429 | A | Hard refresh; confirm `__neo-pulse/dev-meta.json` matches this repo |
 | WP Admin NEO Pulse App shows 404 | A | Expected; use `localhost:8080` |
 | HTTPS red in WP Staging Desktop | A | Fix hosts to `127.3.2.1 neopulse.local`; test in browser |
-| Plugins missing in container | A | `docker cp` block above |
+| Plugins missing in container | A | Check `docker-compose.override.yml` bind mounts, then `docker compose up -d` |
 | Deploy rejected / secrets in commit | C | `npm run check:no-secrets`; unstage zips and `.env` |
 | Live `/api` 404 after deploy | C | Reactivate plugin in WP admin; flush permalinks |
 

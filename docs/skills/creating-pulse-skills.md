@@ -257,17 +257,9 @@ Touch every list that already knows posts/entities/semrush. Miss one and Run loo
 | [`src/contexts/TaskManagerProvider.tsx`](../../src/contexts/TaskManagerProvider.tsx) | `PROFILE_SKILL_KINDS` includes recipe key |
 | [`src/lib/skills-library/skills-library-api.ts`](../../src/lib/skills-library/skills-library-api.ts) | Map `assignableId` → library slug if Library uses it |
 
-### 5. Local Docker: sync after every PHP change
+### 5. Local Docker: PHP changes are live
 
-Host junctions under `wpstaging/.../www/wp-content/plugins` are **not** what PHP-FPM serves. The container uses the **Docker webroot volume**. New PHP folders can exist on disk and still be **missing in the container**. Symptom: UI Run does nothing / Tasks stay empty / `wp_neo_pulse_agent_runs` never gets the new `recipe_key`.
-
-After editing `wordpress-plugins/neo-pulse-app` (or `-wp`):
-
-```powershell
-npm run sync:local-wp
-```
-
-That script junctions on the host **and** `docker cp`s into `wpstg-neopulse-local-php`, then signals opcache reload. See [`docs/deploy-local-branching-pathway.md`](../deploy-local-branching-pathway.md) and [`scripts/sync-local-wp-plugins.ps1`](../../scripts/sync-local-wp-plugins.ps1).
+PHP-FPM reads `wordpress-plugins/neo-pulse-app` (and `-wp`) straight from the repo through bind mounts in `wpstaging/sites/neopulse.local/docker-compose.override.yml`. Saved PHP edits are live after OPcache revalidates (up to 10 seconds). No sync or copy step. See [`docs/deploy-local-branching-pathway.md`](../deploy-local-branching-pathway.md).
 
 **Verify before blaming the UI:**
 
