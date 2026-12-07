@@ -81,13 +81,18 @@ export function formatDashboardEditorialMonthShort(monthKey: string): string {
   return `${match[2]} ${name}`;
 }
 
-/** The twelve months of the current year. Fixed list, not a scrolling history. */
+/** The twelve months of the current year, plus next January when in December so the default next-month selection is always present. */
 export function buildDashboardEditorialMonthOptions(now = new Date()): Array<{ key: string; label: string }> {
   const year = now.getFullYear();
-  return DASHBOARD_MONTH_NAMES.map((name, index) => {
+  const options = DASHBOARD_MONTH_NAMES.map((name, index) => {
     const month = String(index + 1).padStart(2, "0");
     return { key: `${year}-${month}`, label: `${month} ${name}` };
   });
+  if (now.getMonth() === 11) {
+    const nextYear = year + 1;
+    options.push({ key: `${nextYear}-01`, label: `01 Jan ${nextYear}` });
+  }
+  return options;
 }
 
 /** Dashboard property-row counts always use the selected calendar month (`01 Jan` picker). */
