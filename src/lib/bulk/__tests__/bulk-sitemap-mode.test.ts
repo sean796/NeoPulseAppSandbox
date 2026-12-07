@@ -185,7 +185,7 @@ describe("overviewSitemapSourceToUploadConfig", () => {
     });
     expect(overviewSitemapSourceToUploadConfig("sap")).toEqual({
       sitemapType: "entity",
-      wordpressRestEndpoint: "posts",
+      wordpressRestEndpoint: undefined,
     });
   });
 });

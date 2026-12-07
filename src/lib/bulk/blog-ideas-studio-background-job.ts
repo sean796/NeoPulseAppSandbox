@@ -125,6 +125,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     rows,
     wordPressPosting,
     schedule,
+    skipRowAiseoAudit: true,
     isCancelled: async () => Boolean(args.signal?.aborted),
     onProgress: (p) => {
       const pct = 40 + Math.floor((60 * (p.rowIndex + 1)) / Math.max(1, p.totalRows));
@@ -136,5 +137,6 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     created: bulk.created,
     failed: bulk.failed,
     urls: bulk.urls,
+    uploadedPosts: bulk.uploadedPosts,
   };
 }

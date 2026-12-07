@@ -284,6 +284,7 @@ export async function runPostCreatorBulkRows(args: {
   onFilesChanged?: (files: import("@/lib/bulk-file-manager").BulkGeneratedFile[]) => void;
   onHarnessSection?: (payload: BulkHarnessSectionPayload) => void;
   isCancelled?: () => Promise<boolean>;
+  skipRowAiseoAudit?: boolean;
   workflowSerpResearch?: BulkProcessingOptions["workflowSerpResearch"];
   workflowDfsArticleAudit?: BulkProcessingOptions["workflowDfsArticleAudit"];
   onArtifact?: (input: {
@@ -309,6 +310,7 @@ export async function runPostCreatorBulkRows(args: {
     onFilesChanged,
     onHarnessSection,
     isCancelled,
+    skipRowAiseoAudit,
     workflowSerpResearch,
     workflowDfsArticleAudit,
     onArtifact,
@@ -382,6 +384,7 @@ export async function runPostCreatorBulkRows(args: {
     workflowSerpResearch,
     workflowDfsArticleAudit,
     skipWikipediaLookup: true,
+    skipRowAiseoAudit,
     postCreatorPhase,
     onProgress: (rowIndex, _total, status) => {
       if (!status?.trim()) return;

@@ -27,12 +27,13 @@ Every edit cites one rule id. The window treatments standing prompt (`skills/win
 
 ## Photos
 
-- **PH1** Pick one Hunter Douglas photo that suits the page reasonably well. A close match is fine; it does not need to be exact.
+- **PH1** Pick one Hunter Douglas photo that suits the page reasonably well and place it inline in the body (`placement: "after_h2"`). Do not use `"featured"` as a substitute for an inline body photo.
 - **PH2** Alt text names the product and room in plain words.
 
 ## Videos
 
-- **VD1** Pick one Hunter Douglas video that suits the page reasonably well. A close match is fine; it does not need to be exact.
+- **VD1** Pick one Hunter Douglas video that suits the page reasonably well. Prefer horizontal / landscape (16:9) videos over vertical 9x16 social reels whenever available.
+- **VD2** Place the photo and the video in two different H2 sections (`photoPlacements` and `videoPlacements` must use different `targetHeading` values).
 
 ## Spec guide PDFs
 
@@ -45,4 +46,4 @@ Every edit cites one rule id. The window treatments standing prompt (`skills/win
 
 - **ED1** Surgical edits only: change the smallest passage that fixes the rule. Do not rewrite passing sections, headings, tables, FAQs, or links.
 - **ED2** No em dashes. No new headings.
-- **ED3** Every blog post and service-area page is optimized. Return one photo placement, one video placement, a PDF link only when PD1 holds, plus every edit the rules call for.
+- **ED3** Every blog post and service-area page is optimized. Return one inline photo placement (`after_h2`) and one video placement in two different H2 sections, a PDF link only when PD1 holds, plus every edit the rules call for.

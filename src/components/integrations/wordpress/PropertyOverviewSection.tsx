@@ -12,7 +12,13 @@ import { runEditorialContentAudit } from "@/lib/editorial-content-audit/editoria
 import { runFactChecker } from "@/lib/fact-checker/fact-checker-api";
 import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
 import { runOriginalityAuthority } from "@/lib/originality-authority/originality-authority-api";
-import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
+import {
+  auditCreatedPosts,
+  formatAuditReceiptLines,
+  runAiseoAudit,
+} from "@/lib/aiseo-audit/aiseo-audit-api";
+import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
+import type { WorkspaceTaskRunContext } from "@/lib/task-manager/types";
 import { runCannibalizationAudit } from "@/lib/cannibalization-audit/cannibalization-audit-api";
 import { runHunterDouglasSitemapOptimizer } from "@/lib/hunter-douglas-sitemap/hunter-douglas-sitemap-api";
 import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
@@ -480,6 +486,27 @@ export function PropertyOverviewSection({
       .catch(() => ({ ok: false as const, error: "request failed" }));
   };
 
+  const auditCreatedPages = async (
+    ctx: WorkspaceTaskRunContext,
+    client: WordPressSite,
+    createdLabel: string,
+    urls: string[],
+    uploadedPosts: PostCreatorUploadedPost[],
+  ) => {
+    ctx.patch({ progress: 99, step: `${createdLabel}. Running AISEO audit`, logLines: urls });
+    const audit = await auditCreatedPosts({
+      site: client,
+      teamId: activeTeam?.id,
+      posts: uploadedPosts.map((p) => ({ postId: p.postId, url: p.url, title: p.title })),
+      signal: ctx.signal,
+    });
+    ctx.patch({
+      step: `${createdLabel}. AISEO audit ${audit.error ? "failed" : "done"}`,
+      logLines: formatAuditReceiptLines(audit),
+    });
+    if (audit.error) throw new Error(audit.error);
+  };
+
   const startPostsContentGap = () => {
     const client = clientFromUrl;
     if (!client) {
@@ -517,11 +544,13 @@ export function PropertyOverviewSection({
                 `Blog Ideas Studio created ${result.created}/${postCount} posts.`,
               );
             }
-            ctx.patch({
-              progress: 100,
-              step: `Created ${result.created} post${result.created === 1 ? "" : "s"}`,
-              logLines: result.urls,
-            });
+            await auditCreatedPages(
+              ctx,
+              client,
+              `Created ${result.created} post${result.created === 1 ? "" : "s"}`,
+              result.urls,
+              result.uploadedPosts ?? [],
+            );
           },
         });
       })
@@ -601,11 +630,13 @@ export function PropertyOverviewSection({
                 ctx.patch({ step, progress });
               },
             });
-            ctx.patch({
-              progress: 100,
-              step: `Created ${fill.created} service-area page${fill.created === 1 ? "" : "s"}`,
-              logLines: fill.urls,
-            });
+            await auditCreatedPages(
+              ctx,
+              client,
+              `Created ${fill.created} service-area page${fill.created === 1 ? "" : "s"}`,
+              fill.urls,
+              fill.uploadedPosts,
+            );
           },
         });
       })

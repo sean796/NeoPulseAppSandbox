@@ -163,6 +163,8 @@ export interface BulkProcessingOptions {
     getOutputs?: () => AgentRunStepOutputSnapshot[] | undefined;
   };
   skipWikipediaLookup?: boolean;
+  /** Caller runs one AISEO audit over every created post after the batch, so rows must not start their own. */
+  skipRowAiseoAudit?: boolean;
   updateTargetPostId?: number;
   optimizePreserveTitle?: string;
   optimizePreserveSlug?: string;

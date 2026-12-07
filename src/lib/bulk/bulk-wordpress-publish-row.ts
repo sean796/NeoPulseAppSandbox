@@ -259,9 +259,13 @@ export async function publishBulkRowToWordPressSites(
       options.onProgress?.(rowIndex, 0, `Uploading to WordPress (${site.name})...`);
 
       const explicitEndpoint = options.wordPressPosting?.wordpressRestEndpoint?.trim();
+      const explicitEntityEndpoint =
+        explicitEndpoint && explicitEndpoint !== "posts" && explicitEndpoint !== "pages"
+          ? explicitEndpoint
+          : undefined;
       const entityEndpoint =
         sitemapType === "entity"
-          ? explicitEndpoint || resolveEntityEndpointForRow(site, enrichedRow, sitemapType)
+          ? explicitEntityEndpoint || resolveEntityEndpointForRow(site, enrichedRow, sitemapType)
           : explicitEndpoint || "posts";
       const wpPostType = wpPostTypeFromEndpoint(entityEndpoint);
 
@@ -631,35 +635,37 @@ export async function publishBulkRowToWordPressSites(
           }
         }
 
-        options.onProgress?.(
-          rowIndex,
-          0,
-          `Running Neo MCP AISEO audit on ${site.name} (#${postResult.postId})...`,
-        );
-        const aiseoAudit = await runAiseoAudit({
-          siteId: site.id,
-          siteName: site.name,
-          siteUrl: site.siteUrl,
-          username: site.username,
-          appPassword: site.appPassword,
-          site,
-          posts: [
-            {
-              postId: postResult.postId,
-              url: postResult.link,
-              title: postTitle,
-            },
-          ],
-        }).catch((auditErr: unknown) => ({
-          ok: false,
-          error: auditErr instanceof Error ? auditErr.message : String(auditErr),
-        }));
-        if (aiseoAudit.ok) {
-          skillSummaries.push("Neo MCP AISEO audit started");
-        } else {
-          const msg = `Neo MCP AISEO audit warning: ${aiseoAudit.error || "failed"}`;
-          skillSummaries.push(msg);
-          logger.warn(`[WordPress] ${msg} for #${postResult.postId}`);
+        if (!options.skipRowAiseoAudit) {
+          options.onProgress?.(
+            rowIndex,
+            0,
+            `Running Neo MCP AISEO audit on ${site.name} (#${postResult.postId})...`,
+          );
+          const aiseoAudit = await runAiseoAudit({
+            siteId: site.id,
+            siteName: site.name,
+            siteUrl: site.siteUrl,
+            username: site.username,
+            appPassword: site.appPassword,
+            site,
+            posts: [
+              {
+                postId: postResult.postId,
+                url: postResult.link,
+                title: postTitle,
+              },
+            ],
+          }).catch((auditErr: unknown) => ({
+            ok: false,
+            error: auditErr instanceof Error ? auditErr.message : String(auditErr),
+          }));
+          if (aiseoAudit.ok) {
+            skillSummaries.push("Neo MCP AISEO audit started");
+          } else {
+            const msg = `Neo MCP AISEO audit warning: ${aiseoAudit.error || "failed"}`;
+            skillSummaries.push(msg);
+            logger.warn(`[WordPress] ${msg} for #${postResult.postId}`);
+          }
         }
         const proofSummary = skillSummaries.join("; ");
 

@@ -126,7 +126,11 @@ export function buildWordPressPostingFromSelection(params: {
     draftOnly: draftOnly || undefined,
     publishDays: scheduleFrequency === 'custom' ? publishDays : undefined,
     wordpressRestEndpoint:
-      firstCfg.wordpressRestEndpoint === 'pages' ? 'pages' : 'posts',
+      firstRowType === 'entity'
+        ? undefined
+        : firstCfg.wordpressRestEndpoint === 'pages'
+          ? 'pages'
+          : 'posts',
   };
 }
 

@@ -6,7 +6,7 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 
 - No invented prices, warranties, specs, installer stories, or review quotes.
 - No full rewrite of a solid article. Fix failing rows only.
-- Internal links added or restored use `rel="nofollow"`.
+- Every external link (any host other than the client site) keeps `rel="nofollow noopener noreferrer"`, including manufacturer and government citations. Never remove `nofollow` from an external link. Internal links never get `nofollow`.
 - Brand name stays canonical from the site profile.
 - Preserve existing tables, headings, TOC, FAQ accordion, and answer blocks that already pass.
 
@@ -18,7 +18,7 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 | A2 | Jump TOC | TOC links match real `id`s on H2/H3s; no orphan TOC items; no missing section for a promised topic |
 | A3 | Comparison delivery | If TOC or intro promises a comparison, a real table or side-by-side exists with a short verdict |
 | A4 | FAQ extractability | FAQ uses open accordion / `<details>`; questions are full natural questions; answers are self-contained and explicitly name the specific product or system entity (e.g., `Duolite®`, `PowerView®`) instead of vague generic labels |
-| A5 | Schema | `FAQPage` JSON-LD matches on-page FAQs when FAQs exist; `VideoObject` JSON-LD present when an embedded `<video>` exists; Article/author/local entity present when the site supports it |
+| A5 | Schema | `FAQPage` JSON-LD matches on-page FAQs when FAQs exist; `VideoObject` JSON-LD with `name`, `description`, `contentUrl`, `thumbnailUrl`, and `uploadDate` present for every embedded `<video>` (use an on-page image URL for `thumbnailUrl`); Article/author/local entity present when the site supports it |
 
 ## B. Content integrity and flow
 
@@ -65,7 +65,7 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 | ID | Check | Pass when |
 |----|--------|-----------|
 | F1 | Internal links live | On-site hrefs resolve; strip or retarget dead blog links |
-| F2 | External links live | Citation hrefs open; replace dead or wrong destinations |
+| F2 | External links live | Citation hrefs open; replace dead or wrong destinations; every external link keeps `rel="nofollow noopener noreferrer"` |
 | F3 | Heading ids | TOC hashes, section ids, and FAQ anchors are unique and stable |
 | F4 | Markup hygiene | No broken tags, unclosed tables, or duplicate ids introduced by edits |
 | F5 | Meta | Title and meta description match intent, brand rules, and the live answer |

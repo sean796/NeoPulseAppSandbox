@@ -21,6 +21,7 @@ import {
 } from "@/lib/entity-page-creator/entity-page-creator-schedule";
 import { ensureEntityPageCreatorPayload } from "@/lib/entity-page-creator/entity-page-creator-defaults";
 import { runPostCreatorBulkRows } from "@/lib/post-creator/post-creator-bulk-runner";
+import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
 import { loadBulkSitemapInventoryForSite } from "@/lib/bulk/bulk-sitemap-inventory-session";
 import type { EntityPageCreatorExecutionPayload } from "@/lib/tasks-types";
 import { assertConfiguredEntityRowCount } from "@/lib/local-analysis/entity-ad-group-budget";
@@ -37,6 +38,7 @@ export type EntitiesPackageFillResult = {
   created: number;
   failed: number;
   urls: string[];
+  uploadedPosts: PostCreatorUploadedPost[];
   entityPageCount: number;
   bulkCsv: string;
 };
@@ -186,6 +188,7 @@ export async function runEntitiesPackageFillJob(args: {
     wordPressPosting,
     schedule,
     inventoryContext,
+    skipRowAiseoAudit: true,
     isCancelled: async () => Boolean(args.signal?.aborted),
     onProgress: (p) => {
       const pct = 75 + Math.floor((24 * (p.rowIndex + 1)) / Math.max(1, p.totalRows));
@@ -203,6 +206,7 @@ export async function runEntitiesPackageFillJob(args: {
     created: bulk.created,
     failed: bulk.failed,
     urls: bulk.urls,
+    uploadedPosts: bulk.uploadedPosts,
     entityPageCount,
     bulkCsv,
   };

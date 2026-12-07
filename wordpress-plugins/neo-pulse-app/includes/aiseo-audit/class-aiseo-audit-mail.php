@@ -83,8 +83,20 @@ class Neo_Pulse_App_Aiseo_Audit_Mail {
 			'',
 			'Generated ' . $now->format( 'Y-m-d H:i' ) . ' MT',
 			'',
+		);
+		foreach ( $reports as $report ) {
+			if ( ! is_array( $report ) ) {
+				continue;
+			}
+			$label   = trim( (string) ( $report['title'] ?? '' ) );
+			$label   = $label !== '' ? $label : trim( (string) ( $report['url'] ?? '' ) );
+			$lines[] = '- **Score: ' . self::score_cell( $report, 'before' ) . ' -> ' . self::score_cell( $report, 'after' ) . '** ' . $label;
+		}
+		array_push(
+			$lines,
+			'',
 			'| Post | Pre | After | Fixed | Status |',
-			'| --- | --- | --- | --- | --- |',
+			'| --- | --- | --- | --- | --- |'
 		);
 		foreach ( $reports as $report ) {
 			if ( ! is_array( $report ) ) {
@@ -198,7 +210,7 @@ class Neo_Pulse_App_Aiseo_Audit_Mail {
 		if ( $score === null && $letter === '' ) {
 			return '-';
 		}
-		$num = $score === null ? '?' : (string) round( $score );
+		$num = ( $score === null ? '?' : (string) round( $score ) ) . '/100';
 		return $letter !== '' ? ( $num . ' (' . $letter . ')' ) : $num;
 	}
 

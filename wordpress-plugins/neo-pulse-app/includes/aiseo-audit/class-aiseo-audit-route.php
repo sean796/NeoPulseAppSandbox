@@ -33,12 +33,13 @@ class Neo_Pulse_App_Aiseo_Audit_Route {
 						continue;
 					}
 					$post_id = (int) ( $row['postId'] ?? 0 );
-					if ( $post_id <= 0 ) {
+					$url     = trim( (string) ( $row['url'] ?? '' ) );
+					if ( $post_id <= 0 && $url === '' ) {
 						continue;
 					}
 					$posts[] = array(
 						'postId'     => $post_id,
-						'url'        => trim( (string) ( $row['url'] ?? '' ) ),
+						'url'        => $url,
 						'title'      => trim( (string) ( $row['title'] ?? '' ) ),
 						'beforeHtml' => (string) ( $row['beforeHtml'] ?? '' ),
 					);

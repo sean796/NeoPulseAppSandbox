@@ -1,3 +1,5 @@
+import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
+
 export type BlogIdeasStudioRunRequest = {
   siteId: string;
   postCount: number;
@@ -7,6 +9,7 @@ export type BlogIdeasStudioRunResult = {
   created: number;
   failed: number;
   urls: string[];
+  uploadedPosts?: PostCreatorUploadedPost[];
 };
 
 type BlogIdeasStudioHandler = (request: BlogIdeasStudioRunRequest) => Promise<BlogIdeasStudioRunResult>;

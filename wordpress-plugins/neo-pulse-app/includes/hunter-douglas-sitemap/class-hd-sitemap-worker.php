@@ -120,12 +120,16 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			$row['edits'][] = array( 'ruleId' => (string) $edit['ruleId'], 'reason' => (string) $edit['reason'] );
 		}
 		$fields = array();
+		$photo_url = '';
 		foreach ( $plan['photoPlacements'] as $placement ) {
 			$photo = $ctx['photos'][ (string) $placement['photoId'] ];
 			$media = Neo_Pulse_App_Hd_Sitemap_Wp::ensure_media( $site, $photo, (string) $ctx['ref'], (string) $placement['altText'], (string) $placement['caption'] );
 			if ( is_wp_error( $media ) ) {
 				$row['summary'] = $media->get_error_message();
 				return $row;
+			}
+			if ( $photo_url === '' && ! empty( $media['url'] ) ) {
+				$photo_url = (string) $media['url'];
 			}
 			if ( $placement['placement'] === 'featured' ) {
 				$fields['featured_media'] = $media['id'];
@@ -141,7 +145,7 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 				$row['summary'] = $media->get_error_message();
 				return $row;
 			}
-			$html            = self::insert_after_h2( $html, (string) $placement['targetHeading'], self::video( $html, $media, (string) $placement['caption'] ) );
+			$html            = self::insert_after_h2( $html, (string) $placement['targetHeading'], self::video( $html, $media, (string) $placement['caption'], $site, $video, $photo_url ) );
 			$row['photos'][] = array( 'photoId' => (string) $placement['videoId'], 'placement' => 'video', 'path' => (string) $video['path'] );
 		}
 		foreach ( $plan['pdfLinks'] as $link ) {
@@ -248,15 +252,34 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 
 	/**
 	 * @param array{id:int,url:string} $media
+	 * @param array<string,mixed>      $site
+	 * @param array<string,mixed>      $video
 	 */
-	private static function video( string $html, array $media, string $caption ): string {
+	private static function video( string $html, array $media, string $caption, array $site = array(), array $video = array(), string $thumbnail_url = '' ): string {
 		$caption = trim( $caption );
-		$figure  = '<figure class="wp-block-video"><video controls src="' . esc_url( $media['url'] ) . '"></video>'
+		$figure  = '<figure class="wp-block-video"><video controls preload="metadata" style="max-height:540px;width:auto;max-width:100%;margin:0 auto;display:block;" src="' . esc_url( $media['url'] ) . '"></video>'
 			. ( $caption !== '' ? '<figcaption class="wp-element-caption">' . esc_html( $caption ) . '</figcaption>' : '' ) . '</figure>';
-		if ( strpos( $html, '<!-- wp:' ) === false ) {
-			return $figure;
+		$schema_obj = array(
+			'@context'    => 'https://schema.org',
+			'@type'       => 'VideoObject',
+			'name'        => trim( (string) ( $video['label'] ?? '' ) ) !== '' ? (string) $video['label'] : ( $caption !== '' ? $caption : 'Hunter Douglas Product Video' ),
+			'description' => $caption !== '' ? $caption : (string) ( $video['label'] ?? 'Hunter Douglas product demonstration video.' ),
+			'contentUrl'  => (string) $media['url'],
+			'uploadDate'  => gmdate( 'Y-m-d' ),
+			'publisher'   => array(
+				'@type' => 'Organization',
+				'name'  => (string) ( $site['name'] ?? '' ),
+				'url'   => (string) ( $site['siteUrl'] ?? '' ),
+			),
+		);
+		if ( $thumbnail_url !== '' ) {
+			$schema_obj['thumbnailUrl'] = $thumbnail_url;
 		}
-		return '<!-- wp:video {"id":' . (int) $media['id'] . '} -->' . "\n" . $figure . "\n" . '<!-- /wp:video -->';
+		$schema = '<script type="application/ld+json">' . wp_json_encode( $schema_obj, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>';
+		if ( strpos( $html, '<!-- wp:' ) === false ) {
+			return $figure . "\n" . $schema;
+		}
+		return '<!-- wp:video {"id":' . (int) $media['id'] . '} -->' . "\n" . $figure . "\n" . '<!-- /wp:video -->' . "\n" . '<!-- wp:html -->' . "\n" . $schema . "\n" . '<!-- /wp:html -->';
 	}
 
 	/**
@@ -273,7 +296,7 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			. 'REGION VIDEOS (id | product | label):' . "\n" . $ctx['videoList'] . "\n\n"
 			. 'PAGE: ' . $page['postType'] . ' | ' . $page['url'] . ' | ' . $page['title'] . "\n"
 			. "LIVE HTML (find strings are exact substrings of this):\n" . $html . "\n\n"
-			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo and one ' . $ctx['region'] . ' video that suit this page reasonably well. Add a spec guide PDF link (catalog guide id) only when this page is about that exact product (PD1); otherwise pdfLinks is empty. Use ' . $ctx['region'] . ' catalog facts. Cite a rule id on every edit.';
+			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo (placement: "after_h2") and one ' . $ctx['region'] . ' video (prefer horizontal/landscape 16:9 over vertical 9x16 reels) that suit this page reasonably well, and place them under two DIFFERENT H2 sections. Add a spec guide PDF link (catalog guide id) only when this page is about that exact product (PD1); otherwise pdfLinks is empty. Use ' . $ctx['region'] . ' catalog facts. Cite a rule id on every edit.';
 		return self::openrouter_json( $ctx['system'], $user );
 	}
 

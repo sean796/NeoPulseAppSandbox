@@ -1,10 +1,11 @@
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import { logger } from "@/lib/logger";
+import { fetchAgentRun } from "@/lib/agent-runs-api";
 import type { WordPressSite } from "@/components/integrations/types-wordpress-site";
 
 export type AiseoAuditPostInput = {
-  postId: number;
+  postId?: number;
   url?: string;
   title?: string;
   beforeHtml?: string;
@@ -73,4 +74,77 @@ export async function runAiseoAudit(opts: {
     runId,
     error: data.error || `HTTP ${res.status}`,
   };
+}
+
+export type AiseoAuditPageScore = {
+  postId: number;
+  url: string;
+  title: string;
+  beforeScore: number | null;
+  afterScore: number | null;
+  error: string;
+};
+
+const CREATED_POSTS_AUDIT_POLL_MS = 5000;
+const CREATED_POSTS_AUDIT_MAX_MS = 45 * 60 * 1000;
+
+/** Audit and fix just-created pages, wait for the run, and return the Doc receipt plus scores out of 100. */
+export async function auditCreatedPosts(opts: {
+  site: WordPressSite;
+  teamId?: number;
+  posts: AiseoAuditPostInput[];
+  signal?: AbortSignal;
+}): Promise<{ docLink: string; scores: AiseoAuditPageScore[]; error: string }> {
+  const { site, teamId } = opts;
+  if (!teamId) throw new Error("AISEO audit needs an active team.");
+  if (opts.posts.length === 0) throw new Error("AISEO audit has no created pages to audit.");
+  const started = await runAiseoAudit({
+    siteId: site.id,
+    siteName: site.name,
+    siteUrl: site.siteUrl,
+    username: site.username,
+    appPassword: site.appPassword,
+    teamId,
+    site,
+    posts: opts.posts,
+  });
+  if (!started.ok || !started.runId) {
+    throw new Error(`AISEO audit failed to start: ${started.error || "no run id"}`);
+  }
+  const deadline = Date.now() + CREATED_POSTS_AUDIT_MAX_MS;
+  while (Date.now() < deadline) {
+    if (opts.signal?.aborted) throw new Error("Cancelled");
+    const run = await fetchAgentRun(teamId, started.runId);
+    if (!run) throw new Error(`AISEO audit run ${started.runId} was not found.`);
+    const result = (run.result ?? {}) as {
+      scores?: AiseoAuditPageScore[];
+      googleDriveDocWebViewLink?: string;
+    };
+    if (run.status === "done" || run.status === "failed") {
+      const scores = Array.isArray(result.scores) ? result.scores : [];
+      const docLink = result.googleDriveDocWebViewLink?.trim() ?? "";
+      const error = run.status === "failed" ? run.errorMessage || "AISEO audit failed" : "";
+      if (error && scores.length === 0) throw new Error(`AISEO audit failed: ${error}`);
+      return { docLink, scores, error };
+    }
+    if (run.status === "cancelled") throw new Error("AISEO audit was cancelled.");
+    await new Promise((resolve) => window.setTimeout(resolve, CREATED_POSTS_AUDIT_POLL_MS));
+  }
+  throw new Error(`AISEO audit run ${started.runId} did not finish in 45 minutes.`);
+}
+
+export function formatAuditReceiptLines(audit: {
+  docLink: string;
+  scores: AiseoAuditPageScore[];
+  error: string;
+}): string[] {
+  const score = (n: number | null) => (n == null ? "?" : String(n));
+  return [
+    ...audit.scores.map(
+      (s) =>
+        `${s.url || s.title}: AISEO ${score(s.beforeScore)}/100 -> ${score(s.afterScore)}/100${s.error ? ` (error: ${s.error})` : ""}`,
+    ),
+    audit.docLink ? `Google Doc receipt: ${audit.docLink}` : "Google Doc receipt: not created",
+    ...(audit.error ? [`Audit error: ${audit.error}`] : []),
+  ];
 }

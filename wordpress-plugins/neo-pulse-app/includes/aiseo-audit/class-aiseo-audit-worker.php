@@ -137,6 +137,24 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 
 	/**
 	 * @param array<string,mixed> $site
+	 * @return int|WP_Error
+	 */
+	public static function resolve_post_id( array $site, string $url ) {
+		$mcp = self::mcp_client( $site );
+		if ( is_wp_error( $mcp ) ) {
+			return $mcp;
+		}
+		$code = 'return (function(){ return array("ok"=>true,"id"=>(int)url_to_postid(' . var_export( $url, true ) . ')); })();';
+		$res  = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		$id   = (int) ( $res['data']['id'] ?? 0 );
+		if ( empty( $res['ok'] ) || $id <= 0 ) {
+			return new WP_Error( 'neo-pulse_aiseo_audit_resolve', 'No WordPress post found for ' . $url );
+		}
+		return $id;
+	}
+
+	/**
+	 * @param array<string,mixed> $site
 	 * @return true|WP_Error
 	 */
 	public static function update_post_content( array $site, int $post_id, string $content ) {
@@ -364,6 +382,15 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 			'error'        => '',
 		);
 		try {
+			if ( $post_id <= 0 && $url !== '' ) {
+				$resolved = self::resolve_post_id( $site, $url );
+				if ( is_wp_error( $resolved ) ) {
+					$report['error'] = $resolved->get_error_message();
+					return $report;
+				}
+				$post_id           = $resolved;
+				$report['postId'] = $post_id;
+			}
 			$live = self::read_post_bundle( $site, $post_id );
 			if ( is_wp_error( $live ) ) {
 				$report['error'] = $live->get_error_message();

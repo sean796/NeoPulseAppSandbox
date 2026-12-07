@@ -428,6 +428,7 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 						'googleDriveError'             => $drive_error,
 						'emailError'                   => $email_error,
 						'rollup'                       => $rollup,
+						'scores'                       => self::scores( $reports ),
 					),
 					'step'         => array(
 						'label'   => $message,
@@ -451,6 +452,7 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 					'pageCount'                    => count( $reports ),
 					'email'                        => true,
 					'rollup'                       => $rollup,
+					'scores'                       => self::scores( $reports ),
 					'googleDriveFolderWebViewLink' => (string) ( $work['driveFolderLink'] ?? '' ),
 					'googleDriveWebViewLink'       => $doc_link,
 					'googleDriveDocWebViewLink'    => $doc_link,
@@ -469,6 +471,28 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 			'email'   => true,
 			'docLink' => $doc_link,
 		);
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $reports
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function scores( array $reports ): array {
+		$out = array();
+		foreach ( $reports as $report ) {
+			if ( ! is_array( $report ) ) {
+				continue;
+			}
+			$out[] = array(
+				'postId'      => (int) ( $report['postId'] ?? 0 ),
+				'url'         => (string) ( $report['url'] ?? '' ),
+				'title'       => (string) ( $report['title'] ?? '' ),
+				'beforeScore' => isset( $report['beforeScore'] ) ? (int) round( (float) $report['beforeScore'] ) : null,
+				'afterScore'  => isset( $report['afterScore'] ) ? (int) round( (float) $report['afterScore'] ) : null,
+				'error'       => (string) ( $report['error'] ?? '' ),
+			);
+		}
+		return $out;
 	}
 
 	/**

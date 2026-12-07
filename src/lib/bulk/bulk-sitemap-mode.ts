@@ -50,10 +50,10 @@ export type BulkWordPressRestCollection = "posts" | "pages";
 /** Left-dock sitemap source (Posts / Pages / SAP) drives WP REST collection for uploads. */
 export function overviewSitemapSourceToUploadConfig(source: OverviewSitemapSource): {
   sitemapType: BulkSitemapMode;
-  wordpressRestEndpoint: BulkWordPressRestCollection;
+  wordpressRestEndpoint?: BulkWordPressRestCollection;
 } {
   if (source === "sap") {
-    return { sitemapType: "entity", wordpressRestEndpoint: "posts" };
+    return { sitemapType: "entity", wordpressRestEndpoint: undefined };
   }
   if (source === "pages") {
     return { sitemapType: "post", wordpressRestEndpoint: "pages" };
