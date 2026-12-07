@@ -17,14 +17,14 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 | A1 | Extractable answer | Opening `#answer` (or first prose block) states the direct answer in 2-4 sentences without pasting the raw target query |
 | A2 | Jump TOC | TOC links match real `id`s on H2/H3s; no orphan TOC items; no missing section for a promised topic |
 | A3 | Comparison delivery | If TOC or intro promises a comparison, a real table or side-by-side exists with a short verdict |
-| A4 | FAQ extractability | FAQ uses open accordion / `<details>`; questions are full natural questions; answers are self-contained |
-| A5 | Schema | `FAQPage` JSON-LD matches on-page FAQs when FAQs exist; Article/author/local entity present when the site supports it |
+| A4 | FAQ extractability | FAQ uses open accordion / `<details>`; questions are full natural questions; answers are self-contained and explicitly name the specific product or system entity (e.g., `Duolite®`, `PowerView®`) instead of vague generic labels |
+| A5 | Schema | `FAQPage` JSON-LD matches on-page FAQs when FAQs exist; `VideoObject` JSON-LD present when an embedded `<video>` exists; Article/author/local entity present when the site supports it |
 
 ## B. Content integrity and flow
 
 | ID | Check | Pass when |
 |----|--------|-----------|
-| B1 | No verbatim duplicates | No sentence or paragraph repeats verbatim (or near-verbatim) elsewhere on the page |
+| B1 | No verbatim duplicates or repeated boilerplate | No sentence, paragraph, or scenario repeats verbatim or near-verbatim elsewhere on the page. A `<blockquote>` or real-world example must introduce a distinct room/scenario rather than repeating the premise from `#answer` or `#overview`. No table column repeats the exact same boilerplate string across multiple rows (e.g., identical "Quote; varies..." cells in a Budget column must be replaced with distinct relative tiers or cost drivers per row) |
 | B2 | One job per H2 | Adjacent sections do not restate the same mechanism, tip, or definition |
 | B3 | Promised scenarios complete | Case studies / real-world example sections describe the concrete setup before quoting or concluding |
 | B4 | No hollow stubs | No section that is only a heading, empty list, placeholder, or blockquote referring to missing prose |
