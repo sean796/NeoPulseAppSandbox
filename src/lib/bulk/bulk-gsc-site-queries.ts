@@ -1,8 +1,6 @@
 import type { WordPressSite } from "@/components/integrations/types";
-import {
-  COMPETITOR_GSC_QUERY_ROW_LIMIT,
-  fetchCompetitorGscQueries,
-} from "@/lib/competitor-research/competitor-gsc-queries";
+import { COMPETITOR_GSC_QUERY_ROW_LIMIT } from "@/lib/competitor-research/competitor-gsc-queries";
+import { fetchClientDataRepoGscQueries } from "@/lib/content-optimization/client-data-repo-gsc-queries";
 import type { GscCompetitorDateRange, GscSiteQueryRow } from "@/lib/competitor-research/types";
 import { isBlockedContentTopicPhrase } from "@/lib/content-topic-blocklist";
 import { isOffensiveGscQuery } from "@/lib/gsc-offensive-word-blocklist";
@@ -270,29 +268,19 @@ export async function fetchBulkSiteGscQueries(
   site: WordPressSite,
   onProgress?: (message: string) => void,
 ): Promise<BulkSiteGscQueriesResult> {
-  onProgress?.("Loading GSC keywords");
-  const siteUrl = site.siteUrl?.trim();
-  if (!siteUrl) {
-    throw new Error("Site URL is required to load GSC keywords.");
-  }
+  onProgress?.("Loading Data Repo keywords");
+  return loadDataRepoKeywordBundle(site);
+}
 
-  const res = await fetchCompetitorGscQueries({
-    siteUrl,
-    rowLimit: BULK_GSC_QUERY_ROW_LIMIT,
-  });
+async function loadDataRepoKeywordBundle(site: WordPressSite): Promise<BulkSiteGscQueriesResult> {
+  const res = await fetchClientDataRepoGscQueries({ site });
   if (res.ok === false) {
-    throw new Error(
-      res.error || "Google Search Console returned no keywords for this site.",
-    );
+    throw new Error(res.error || "Data Repo returned no keywords for this site.");
   }
-
   const queries = sortGscQueriesByStats(res.queries.filter((q) => q.query?.trim()));
   if (queries.length === 0) {
-    throw new Error(
-      "Google Search Console returned no keywords for this site. Connect GSC and ensure query data exists.",
-    );
+    throw new Error("Data Repo returned no GSC keywords for this site. Sync the client's Data Repo snapshot.");
   }
-
   return { queries, dateRange: res.dateRange };
 }
 
@@ -303,29 +291,7 @@ export async function fetchEntityGscKeywordBundle(
   rowCount: number,
   onProgress?: (message: string) => void,
 ): Promise<EntityGscKeywordBundle> {
-  onProgress?.("Loading GSC keywords");
-  const siteUrl = site.siteUrl?.trim();
-  if (!siteUrl) {
-    throw new Error("Site URL is required to load GSC keywords.");
-  }
-
-  const rowLimit = entityGscRowLimitForSapBudget(rowCount);
-  const res = await fetchCompetitorGscQueries({
-    siteUrl,
-    rowLimit,
-  });
-  if (res.ok === false) {
-    throw new Error(
-      res.error || "Google Search Console returned no keywords for this site.",
-    );
-  }
-
-  const queries = sortGscQueriesByStats(res.queries.filter((q) => q.query?.trim()));
-  if (queries.length === 0) {
-    throw new Error(
-      "Google Search Console returned no keywords for this site. Connect GSC and ensure query data exists.",
-    );
-  }
-
-  return { queries, dateRange: res.dateRange };
+  onProgress?.("Loading Data Repo keywords");
+  const bundle = await loadDataRepoKeywordBundle(site);
+  return { ...bundle, queries: bundle.queries.slice(0, entityGscRowLimitForSapBudget(rowCount)) };
 }

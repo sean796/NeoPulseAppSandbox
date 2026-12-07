@@ -80,7 +80,7 @@ function getSnapshot() {
 
 export function TaskManagerProvider({ children }: { children: ReactNode }) {
   const tasks = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const { setSidebarOpen, setSidebarPanel, runs, cancelRun } = useAgentRunsContext();
+  const { setSidebarOpen, setSidebarPanel, runs, cancelRun, deleteRun } = useAgentRunsContext();
   const { setActiveWordPressSiteId } = useActiveWordPressSite();
   const { sites } = useWordPressSites();
   const autoSeoResumeAttempted = useRef(false);
@@ -358,20 +358,20 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const resolveServerRunId = useCallback((taskId: string): number => {
+    const task = getWorkspaceTask(taskId);
+    const fromField = task?.agentRunId;
+    const fromId = /^agent-run-(\d+)$/.exec(taskId)?.[1];
+    if (typeof fromField === "number" && fromField > 0) return fromField;
+    return fromId ? Number(fromId) : 0;
+  }, []);
+
   const stopServerRun = useCallback(
     (taskId: string) => {
-      const task = getWorkspaceTask(taskId);
-      const fromField = task?.agentRunId;
-      const fromId = /^agent-run-(\d+)$/.exec(taskId)?.[1];
-      const runId =
-        typeof fromField === "number" && fromField > 0
-          ? fromField
-          : fromId
-            ? Number(fromId)
-            : 0;
+      const runId = resolveServerRunId(taskId);
       if (runId > 0) void cancelRun(runId);
     },
-    [cancelRun],
+    [cancelRun, resolveServerRunId],
   );
 
   const cancelTask = useCallback(
@@ -393,10 +393,13 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
 
   const dismissTask = useCallback(
     (taskId: string) => {
-      stopServerRun(taskId);
+      const runId = resolveServerRunId(taskId);
+      if (runId > 0) {
+        void deleteRun(runId);
+      }
       dismissWorkspaceTask(taskId);
     },
-    [stopServerRun],
+    [deleteRun, resolveServerRunId],
   );
 
   const clearAllTasks = useCallback(() => {

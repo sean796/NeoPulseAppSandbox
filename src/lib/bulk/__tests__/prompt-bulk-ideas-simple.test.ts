@@ -22,7 +22,7 @@ describe("buildPromptBulkIdeasResponseFormat", () => {
 });
 
 describe("buildPromptBulkIdeasUserPayload", () => {
-  it("embeds full site inventory and GSC in the user JSON", () => {
+  it("embeds full site inventory and Data Repo in the user JSON", () => {
     const inventory = JSON.stringify({
       posts: { posts: [{ slug: "national-seo", title: "What is National SEO?", link: "https://x.test/blog/national-seo/" }] },
     });

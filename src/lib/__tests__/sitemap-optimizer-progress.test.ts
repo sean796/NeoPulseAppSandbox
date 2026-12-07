@@ -58,7 +58,7 @@ describe("sitemap-optimizer-progress", () => {
     ]);
   });
 
-  it("entity inventory and GSC map onto Keep", () => {
+  it("entity inventory and Data Repo map onto Keep", () => {
     expect(sitemapOptimizerStepStatus("gsc_triage", "inventory", undefined, true)).toBe("active");
     expect(sitemapOptimizerStepStatus("clustering", "inventory", undefined, true)).toBe("pending");
     expect(sitemapOptimizerStepStatus("merge", "inventory", undefined, true)).toBe("pending");

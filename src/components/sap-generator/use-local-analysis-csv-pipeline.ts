@@ -137,7 +137,7 @@ const assignUniqueEntitySapKeywords = useCallback(
     }
     const sources = entityKeywordSourcesRef.current;
     if (!sources) {
-      throw new Error("Sitemap inventory and GSC keywords must be loaded before assigning row keywords.");
+      throw new Error("Sitemap inventory and Data Repo keywords must be loaded before assigning row keywords.");
     }
     const siteName = businessName.trim() || site.name?.trim() || "Site";
     const siteUrl = isTempWorkspace ? workspace.tempSeedUrl.trim() : (site.siteUrl?.trim() ?? "");

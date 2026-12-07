@@ -67,12 +67,12 @@ export function localAnalysisProgressBusy(
 
 /** Ordered phases for the details drawer step list while a run is active. */
 export const LOCAL_ANALYSIS_SUGGEST_PHASES = [
-  "Loading site inventory and GSC cache",
+  "Loading site inventory and Data Repo cache",
   "Grepping Wiki for locations",
   "Building cluster entities",
   "Preparing SAP",
   "Generating SAP rows",
-  "Assigning unique keywords from GSC",
+  "Assigning unique keywords from Data Repo",
   "Writing titles",
 ] as const;
 

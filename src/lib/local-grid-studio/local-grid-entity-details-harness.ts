@@ -3,7 +3,7 @@ import type { LocalAnalysisHeaderProgress } from "@/lib/local-analysis/header-pr
 
 export const LOCAL_GRID_ENTITY_PIPELINE_TITLES = [
   "Grid neighbourhoods",
-  "Assigning keywords from GSC",
+  "Assigning keywords from Data Repo",
   "Export bulk template",
 ] as const;
 
@@ -12,7 +12,7 @@ export function buildLocalGridEntityPipelineHarness(phase: string): BulkHarnessS
   let activeIndex = 0;
   if (p.includes("downloading") || p.includes("export")) {
     activeIndex = 2;
-  } else if (p.includes("gsc") || p.includes("keyword") || p.includes("inventory")) {
+  } else if (p.includes("data repo") || p.includes("keyword") || p.includes("inventory")) {
     activeIndex = 1;
   } else if (
     p.includes("neighbourhood") ||

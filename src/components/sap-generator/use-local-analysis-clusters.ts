@@ -340,7 +340,7 @@ const runClusters = useCallback(async () => {
       throw new Error("Set Location or upload a grid CSV before running Clusters.");
     }
 
-    bumpClusterProgress("Assigning unique keywords from GSC", "keywords", 0, total);
+    bumpClusterProgress("Assigning unique keywords from Data Repo", "keywords", 0, total);
 
     const preloadTargets = keywordTargetsFromPreloadedSapRows(rows, newTargetRowId);
     const canFillFromSite = !isTempWorkspace && Boolean(site.username?.trim() && site.appPassword?.trim());

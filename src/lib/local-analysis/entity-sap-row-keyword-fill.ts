@@ -86,7 +86,7 @@ export async function fetchEntitySapKeywordSources(
   rowCount: number,
   onProgress?: (message: string) => void,
 ): Promise<EntitySapKeywordSources> {
-  onProgress?.("Loading site inventory and GSC from cache");
+  onProgress?.("Loading site inventory and Data Repo from cache");
   const warm = await ensureEntitySiteWarmCache(site);
   if (warm.error) {
     throw new Error(warm.error);

@@ -112,7 +112,7 @@ export async function runPostCreatorGscIdeationAgent(args: {
   optionalPrompt?: string;
   onProgress?: (message: string) => void;
 }): Promise<CSVRow[]> {
-  args.onProgress?.("Senior SEO specialist reading inventory and GSC data…");
+  args.onProgress?.("Senior SEO specialist reading inventory and Data Repo data…");
 
   const { content } = await callOpenRouterChatCompletion({
     apiKey: args.apiKey,

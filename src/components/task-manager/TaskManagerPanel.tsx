@@ -1,16 +1,12 @@
 import type { MouseEvent } from "react";
-import { useCallback, useMemo, useState } from "react";
-import { Check, ChevronDown, X } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useMemo, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 import { useTaskManager } from "@/contexts/task-manager-context";
-import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { AgentRunsHeaderSiteFilter } from "@/components/agent-runs/AgentRunsHeaderSiteFilter";
 import { AGENT_RUNS_ALL_SITES_ID } from "@/lib/agent-runs/agent-runs-site-filter";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
-import { syncWorkspaceTaskComplete } from "@/lib/task-manager/sync-workspace-task-complete";
 import {
-  isWorkspaceTaskTerminal,
   type WorkspaceTask,
   type WorkspaceTaskStatus,
 } from "@/lib/task-manager/types";
@@ -27,9 +23,19 @@ import {
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import "@/components/agent-runs/agent-runs-theme.css";
 
-/** Chevron, lead, status, restart slot, mark complete, dismiss X. Fixed slots = zero CLS. */
+/** Chevron, lead, status, restart slot, dismiss X. Fixed slots = zero CLS. */
 const TASK_CARD_ROW_CLASS =
-  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_minmax(9.5rem,auto)_1.75rem_1.75rem]";
+  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_minmax(9.5rem,auto)_1.75rem]";
+
+const OPTIMIZATION_STUDIO_TASK_KINDS = new Set([
+  "auto_seo",
+  "content_optimizer_bulk",
+  "overview_pages_meta_batch",
+]);
+
+function taskHasStudio(task: WorkspaceTask): boolean {
+  return OPTIMIZATION_STUDIO_TASK_KINDS.has(task.kind) || Boolean(task.restore?.sitemapSource);
+}
 
 /** Exact same fixed slot as Agents bucket select: zero CLS Tasks ↔ Agents. */
 const KIND_SELECT_SLOT = taskKindSelectSlotProps();
@@ -75,13 +81,9 @@ function taskStatusLines(task: WorkspaceTask): string[] {
 export function TaskManagerPanel() {
   const { tasks, dismissTask, openTask, restartAutoSeo } = useTaskManager();
   const { sites } = useWordPressSites();
-  const { activeTeam, refreshTasksWorkspace } = useTeam();
-  const { user } = useAuth();
   const [siteFilter, setSiteFilter] = useState(AGENT_RUNS_ALL_SITES_ID);
   const [kindFilter, setKindFilter] = useState(KIND_ALL);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
-  const [completingId, setCompletingId] = useState<string | null>(null);
-  const [completeErrorById, setCompleteErrorById] = useState<Record<string, string>>({});
 
   const siteNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -90,37 +92,6 @@ export function TaskManagerPanel() {
     }
     return map;
   }, [sites]);
-
-  const handleMarkComplete = useCallback(
-    async (taskId: string) => {
-      if (!activeTeam?.id || completingId) return;
-      setCompletingId(taskId);
-      setCompleteErrorById((prev) => {
-        const next = { ...prev };
-        delete next[taskId];
-        return next;
-      });
-      try {
-        const result = await syncWorkspaceTaskComplete({
-          teamId: activeTeam.id,
-          taskId,
-          assigneeUserId: user?.id,
-          siteNameById,
-        });
-        if (!result.ok) {
-          setCompleteErrorById((prev) => ({
-            ...prev,
-            [taskId]: result.error ?? "Could not mark complete.",
-          }));
-          return;
-        }
-        void refreshTasksWorkspace();
-      } finally {
-        setCompletingId(null);
-      }
-    },
-    [activeTeam?.id, completingId, refreshTasksWorkspace, siteNameById, user?.id],
-  );
 
   const siteFilterOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -212,7 +183,6 @@ export function TaskManagerPanel() {
             <div className="agent-runs-client-group">
               <div className="agent-runs-bucket-group__runs">
                 {filteredTasks.map((task, index) => {
-                  const terminal = isWorkspaceTaskTerminal(task.status);
                   const expanded = expandedTaskId === task.id;
                   const siteLabel = task.siteId
                     ? (siteNameById.get(task.siteId) ?? task.siteId)
@@ -300,31 +270,10 @@ export function TaskManagerPanel() {
                         </div>
                         <Button
                           size="icon"
-                          icon={Check}
-                          variant="quiet"
-                          pressed={task.status === "done"}
-                          disabled={completingId === task.id || !activeTeam?.id}
-                          aria-label={
-                            task.status === "done"
-                              ? `Sync completed task ${task.title}`
-                              : `Mark complete ${task.title}`
-                          }
-                          title={
-                            completeErrorById[task.id] ??
-                            (task.status === "done" ? "Synced complete" : "Mark complete")
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleMarkComplete(task.id);
-                          }}
-                        />
-                        <Button
-                          size="icon"
                           icon={X}
                           variant="quiet"
-                          aria-label={
-                            terminal ? `Dismiss task ${task.title}` : `Cancel task ${task.title}`
-                          }
+                          aria-label={`Delete task ${task.title}`}
+                          title="Delete task"
                           onClick={(e) => {
                             e.stopPropagation();
                             dismissTask(task.id);
@@ -350,14 +299,12 @@ export function TaskManagerPanel() {
                           <TaskManagerDetailsDrawer
                             task={task}
                             siteLabel={siteLabel}
-                            onOpenStudio={() => openTask(task.id)}
+                            onOpenStudio={
+                              taskHasStudio(task) ? () => openTask(task.id) : undefined
+                            }
                             onRestartAutoSeo={
                               task.kind === "auto_seo" ? () => restartAutoSeo(task.id) : undefined
                             }
-                            onMarkComplete={() => void handleMarkComplete(task.id)}
-                            isMarkingComplete={completingId === task.id}
-                            markCompleteError={completeErrorById[task.id]}
-                            markCompleteDisabled={!activeTeam?.id}
                           />
                         </div>
                       </div>

@@ -1,8 +1,5 @@
 import type { WordPressSite } from "@/components/integrations/types";
-import {
-  fetchCompetitorGscQueries,
-  getGscSixMonthCompetitorDateRange,
-} from "@/lib/competitor-research/competitor-gsc-queries";
+import { fetchClientDataRepoGscQueries } from "@/lib/content-optimization/client-data-repo-gsc-queries";
 import type { GscSiteQueryRow } from "@/lib/competitor-research/types";
 import {
   gscKeywordsForOpenRouter,
@@ -81,25 +78,13 @@ export function promptBulkIdeasContextIsReady(
 }
 
 export async function fetchPromptIdeasGscQueries(site: WordPressSite): Promise<GscSiteQueryRow[]> {
-  const siteUrl = site.siteUrl?.trim();
-  if (!siteUrl) {
-    throw new Error("Site URL is required to load GSC keywords.");
-  }
-  const dateRange = getGscSixMonthCompetitorDateRange();
-  const res = await fetchCompetitorGscQueries({
-    siteUrl,
-    startDate: dateRange.startDate,
-    endDate: dateRange.endDate,
-    rowLimit: PROMPT_IDEAS_GSC_LIMIT,
-  });
+  const res = await fetchClientDataRepoGscQueries({ site });
   if (res.ok === false) {
-    throw new Error(res.error || "Google Search Console returned no keywords for this site.");
+    throw new Error(res.error || "Data Repo returned no keywords for this site.");
   }
   const queries = sortGscQueriesByStats(res.queries.filter((q) => q.query?.trim()));
   if (queries.length === 0) {
-    throw new Error(
-      "Google Search Console returned no keywords for this site. Connect GSC and ensure query data exists.",
-    );
+    throw new Error("Data Repo returned no GSC keywords for this site. Sync the client's Data Repo snapshot.");
   }
   return queries.slice(0, PROMPT_IDEAS_GSC_LIMIT);
 }
@@ -132,7 +117,7 @@ export function buildPromptBulkIdeasContextFromWarm(
   };
 }
 
-/** Loads Pages + Posts + SAP inventory and GSC from the entity site warm cache only. */
+/** Loads Pages + Posts + SAP inventory and Data Repo from the entity site warm cache only. */
 export async function resolvePromptBulkIdeasContext(
   site: WordPressSite,
 ): Promise<PromptBulkIdeasContext> {
@@ -143,7 +128,7 @@ export async function resolvePromptBulkIdeasContext(
     const detail = bundle.error?.trim();
     throw new Error(
       detail ||
-        "Site sitemap inventory and GSC keywords are still loading. Wait for site data to finish warming, then try again.",
+        "Site sitemap inventory and Data Repo keywords are still loading. Wait for site data to finish warming, then try again.",
     );
   }
   return ctx;

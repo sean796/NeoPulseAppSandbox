@@ -20,6 +20,8 @@ import { runBulkRowResearchEnrichmentPhase } from './bulk-row-research-enrichmen
 import { runBulkRowChecklistAndBlueprintPhase } from './bulk-row-checklist-blueprint-phase';
 import { runBulkRowContentAndMediaPhase } from './bulk-row-content-media-phase';
 import { loadClientSeoWarehousePromptBlock } from '@/lib/content-optimization/client-seo-warehouse-prompt';
+import { loadHunterDouglasRepoPromptBlock } from '@/lib/content-optimization/hunter-douglas-repo-prompt';
+import type { WordPressSite } from '@/components/integrations/types';
 
 /**
  * Writes full DataForSEO / keyword-research payload to the bulk file list as soon as research completes,
@@ -186,10 +188,11 @@ export async function generateBlueprintAndContent(
     (connectedSite as { name?: string } | undefined)?.name?.trim() ||
     "";
   options.onProgress?.(rowIndex, 0, "Loading client SEO warehouse…");
-  const clientSeoWarehouseBlock = await loadClientSeoWarehousePromptBlock({
-    siteId: warehouseSiteId,
-    siteName: warehouseSiteName,
-  });
+  const [warehouseBlock, hunterDouglasRepoBlock] = await Promise.all([
+    loadClientSeoWarehousePromptBlock({ siteId: warehouseSiteId, siteName: warehouseSiteName }),
+    loadHunterDouglasRepoPromptBlock(options.wordPressPosting?.site ?? (connectedSite as WordPressSite | undefined)),
+  ]);
+  const clientSeoWarehouseBlock = [warehouseBlock, hunterDouglasRepoBlock].filter(Boolean).join("\n\n");
   bulkOptions.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
   options.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
 

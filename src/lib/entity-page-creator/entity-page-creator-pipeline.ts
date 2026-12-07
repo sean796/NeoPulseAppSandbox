@@ -241,7 +241,7 @@ export async function hydrateEntityPageRows(args: {
     throw new Error("WordPress site URL is required.");
   }
 
-  args.onProgress?.({ phase: "Loading site inventory and GSC" });
+  args.onProgress?.({ phase: "Loading site inventory and Data Repo" });
   const warm = await ensureEntitySiteWarmCache(args.site, { force: true, requireGsc: true });
   if (warm.error) {
     throw new Error(warm.error);

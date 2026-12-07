@@ -48,7 +48,7 @@ export async function hydrateEntitySapIdeaRows(
 
   if (rows.length === 0) return rows;
 
-  onKeywordPhase?.("Assigning unique keywords from GSC");
+  onKeywordPhase?.("Assigning unique keywords from Data Repo");
   const withKeywords = await fillEntitySapRowKeywordsFromInventoryAndGsc({
     apiKey,
     model,

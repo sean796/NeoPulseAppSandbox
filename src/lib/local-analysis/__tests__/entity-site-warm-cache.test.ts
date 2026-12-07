@@ -13,9 +13,12 @@ vi.mock("@/lib/bulk/bulk-sitemap-inventory-session", () => ({
   loadBulkSitemapInventoryForSite: (...args: unknown[]) => loadInventoryMock(...args),
 }));
 
+vi.mock("@/lib/content-optimization/client-data-repo-gsc-queries", () => ({
+  fetchClientDataRepoGscQueries: (...args: unknown[]) => fetchGscMock(...args),
+}));
+
 vi.mock("@/lib/competitor-research/competitor-gsc-queries", () => ({
   COMPETITOR_GSC_QUERY_ROW_LIMIT: 500,
-  fetchCompetitorGscQueries: (...args: unknown[]) => fetchGscMock(...args),
   getDefaultGscCompetitorDateRange: () => ({
     startDate: "2026-04-01",
     endDate: "2026-07-01",
@@ -159,7 +162,7 @@ describe("entity-site-warm-cache", () => {
     expect(siteWarmCredentialsKey(site)).toBe("https://example.com|user|pass");
   });
 
-  it("ensureEntitySiteWarmCache fetches inventory and GSC in parallel once", async () => {
+  it("ensureEntitySiteWarmCache fetches inventory and Data Repo in parallel once", async () => {
     const bundle = await ensureEntitySiteWarmCache(site);
     expect(bundle.error).toBeUndefined();
     expect(bundle.counts.inventoryTotal).toBe(45);

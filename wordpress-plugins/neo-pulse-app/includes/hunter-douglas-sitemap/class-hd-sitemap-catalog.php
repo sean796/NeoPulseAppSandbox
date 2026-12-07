@@ -112,6 +112,47 @@ class Neo_Pulse_App_Hd_Sitemap_Catalog {
 		return $body;
 	}
 
+	const PROMPT_BLOCK_MAX_CHARS = 12000;
+
+	/**
+	 * Compact product list from the synced repo catalog for new-content prompts.
+	 *
+	 * @return string|WP_Error
+	 */
+	public static function prompt_block( string $region ) {
+		$catalog = self::catalog( $region );
+		if ( is_wp_error( $catalog ) ) {
+			return $catalog;
+		}
+		$lines = array(
+			'=== HUNTER DOUGLAS PRODUCT REPO (' . self::REPO . ', ' . $region . ') ===',
+			'HUNTER DOUGLAS RULE: When the content mentions Hunter Douglas products, use only the product names, operating systems, light control options, and features listed here. Do not invent Hunter Douglas product names, specs, or features. Keep the registered marks as written.',
+		);
+		foreach ( (array) ( $catalog['guides'] ?? array() ) as $guide ) {
+			if ( ! is_array( $guide ) ) {
+				continue;
+			}
+			$name = trim( (string) ( $guide['productName'] ?? $guide['product'] ?? '' ) );
+			if ( $name === '' ) {
+				continue;
+			}
+			$parts = array( '- ' . $name );
+			foreach ( array( 'operatingSystems' => 'operating', 'lightControl' => 'light', 'features' => 'features' ) as $key => $label ) {
+				$values = array_slice( array_filter( array_map( 'strval', (array) ( $guide[ $key ] ?? array() ) ) ), 0, 6 );
+				if ( $values !== array() ) {
+					$parts[] = $label . ': ' . implode( '; ', $values );
+				}
+			}
+			$lines[] = implode( ' | ', $parts );
+		}
+		$lines[] = '=== END HUNTER DOUGLAS PRODUCT REPO ===';
+		$text    = implode( "\n", $lines );
+		if ( strlen( $text ) > self::PROMPT_BLOCK_MAX_CHARS ) {
+			$text = substr( $text, 0, self::PROMPT_BLOCK_MAX_CHARS ) . "\n=== END HUNTER DOUGLAS PRODUCT REPO ===";
+		}
+		return $text;
+	}
+
 	/**
 	 * @return array<string,mixed>|WP_Error
 	 */

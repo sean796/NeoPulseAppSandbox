@@ -76,7 +76,7 @@ describe("prompt-bulk-warm-resolver", () => {
     vi.mocked(loadBulkSitemapInventoryForSite).mockClear();
   });
 
-  it("canUseWarmPromptBulkData requires inventory and GSC", () => {
+  it("canUseWarmPromptBulkData requires inventory and Data Repo", () => {
     expect(canUseWarmPromptBulkData(site, warmBundle())).toBe(true);
     expect(
       canUseWarmPromptBulkData(

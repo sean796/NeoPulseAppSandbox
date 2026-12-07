@@ -30,6 +30,7 @@ export type AgentRunsContextValue = {
     },
   ) => Promise<{ ok: boolean; run?: AgentRun; error?: string }>;
   cancelRun: (runId: number) => Promise<void>;
+  deleteRun: (runId: number) => Promise<void>;
   resumeRun: (runId: number) => Promise<void>;
   clearHistory: () => Promise<void>;
   cancelActiveRuns: () => Promise<void>;

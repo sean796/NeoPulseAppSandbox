@@ -7,7 +7,7 @@ import {
 import {
   isConnectedSiteBrandAsKeyword,
 } from "@/lib/bulk/bulk-gsc-site-queries";
-import { fetchCompetitorGscQueries } from "@/lib/competitor-research/competitor-gsc-queries";
+import { fetchClientDataRepoGscQueries } from "@/lib/content-optimization/client-data-repo-gsc-queries";
 import {
   revokePressReleaseInventoryHostedLink,
   type PressReleaseInventoryHostedLink,
@@ -135,10 +135,7 @@ export async function scrapePromptBulkSiteKwJson(
 
   const gscRows = await (async () => {
     try {
-      const res = await fetchCompetitorGscQueries({
-        siteUrl,
-        rowLimit: 500,
-      });
+      const res = await fetchClientDataRepoGscQueries({ site });
       if (!res.ok) return [];
       return res.queries
         .filter((row) => row.query?.trim())

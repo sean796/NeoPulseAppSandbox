@@ -18,12 +18,8 @@ import { Button } from "@/ui";
 type TaskManagerDetailsDrawerProps = {
   task: WorkspaceTask;
   siteLabel: string;
-  onOpenStudio: () => void;
+  onOpenStudio?: () => void;
   onRestartAutoSeo?: () => void;
-  onMarkComplete: () => void;
-  isMarkingComplete?: boolean;
-  markCompleteError?: string;
-  markCompleteDisabled?: boolean;
 };
 
 function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLogTimelineRow[] {
@@ -98,16 +94,12 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
   return rows;
 }
 
-/** Agents-style drawer: current post + Studio / Mark Complete actions, then progress log. */
+/** Agents-style drawer: current post + Studio action, then progress log. */
 export function TaskManagerDetailsDrawer({
   task,
   siteLabel,
   onOpenStudio,
   onRestartAutoSeo,
-  onMarkComplete,
-  isMarkingComplete = false,
-  markCompleteError,
-  markCompleteDisabled = false,
 }: TaskManagerDetailsDrawerProps) {
   const isRunning = task.status === "running";
   const showError = Boolean(task.errorMessage?.trim()) && task.status === "error";
@@ -119,23 +111,11 @@ export function TaskManagerDetailsDrawer({
   const rows = timelineRowsForTask(task, siteLabel);
   const currentUrl = task.currentUrl?.trim() || "";
   const currentLabel = task.currentTitle?.trim() || currentUrl;
-  const markLabel =
-    task.status === "done"
-      ? isMarkingComplete
-        ? "Syncing…"
-        : "Synced complete"
-      : isMarkingComplete
-        ? "Marking…"
-        : "Mark complete";
 
   return (
     <div className={CONTENT_OPTIMIZER_MULTI_SITE_ROW_STACK_CLASS}>
       {showError ? (
         <WorkspaceDetailsLiveMessage message={task.errorMessage!.trim()} stripeIndex={stripeIndex++} />
-      ) : null}
-
-      {markCompleteError ? (
-        <WorkspaceDetailsLiveMessage message={markCompleteError} stripeIndex={stripeIndex++} />
       ) : null}
 
       <div
@@ -183,27 +163,17 @@ export function TaskManagerDetailsDrawer({
               Restart Auto SEO
             </Button>
           ) : null}
-          <Button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenStudio();
-            }}
-          >
-            Open studio
-          </Button>
-          <div className="min-w-[8.5rem] shrink-0">
+          {onOpenStudio ? (
             <Button
               type="button"
-              disabled={isMarkingComplete || markCompleteDisabled}
               onClick={(e) => {
                 e.stopPropagation();
-                onMarkComplete();
+                onOpenStudio();
               }}
             >
-              {markLabel}
+              Open studio
             </Button>
-          </div>
+          ) : null}
         </div>
       </div>
 

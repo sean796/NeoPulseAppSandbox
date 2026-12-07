@@ -6,6 +6,7 @@ import {
 import {
   cancelAgentRun,
   clearAgentRuns,
+  deleteAgentRun,
   fetchAgentRuns,
   patchAgentRun,
 } from "@/lib/agent-runs-api";
@@ -72,6 +73,32 @@ export function useAgentRunsRunControls({
       }
     },
     [patchRunInList, runsRef, setRuns, teamId],
+  );
+
+  const deleteRun = useCallback(
+    async (runId: number) => {
+      if (!teamId) return;
+      const existing = runsRef.current.find((run) => run.id === runId);
+      setRuns((prev) => prev.filter((run) => run.id !== runId));
+      setSelectedRunId((prev) => (prev === runId ? null : prev));
+      if (runId < 0) return;
+
+      const active = !existing || !isAgentRunTerminal(existing.status);
+      if (active) {
+        markAgentRunCancelledLocally(runId, teamId);
+        void cancelLocalDominatorExportJobForAgentRun(runId);
+        const executionId = existing?.plan?.taskExecutionId;
+        if (executionId) {
+          void cancelTaskExecution(teamId, executionId);
+        }
+        await cancelAgentRun(teamId, runId);
+      }
+      const deleted = await deleteAgentRun(teamId, runId);
+      if (!deleted.ok) {
+        void refreshRuns();
+      }
+    },
+    [refreshRuns, runsRef, setRuns, setSelectedRunId, teamId],
   );
 
   const resumeRun = useCallback(
@@ -154,6 +181,7 @@ export function useAgentRunsRunControls({
 
   return {
     cancelRun,
+    deleteRun,
     resumeRun,
     clearHistory,
     cancelActiveRuns,

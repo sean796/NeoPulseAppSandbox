@@ -91,7 +91,7 @@ export function LocalGridEntityDetailsBand({
       allReadyFiles={[]}
       detailsPanelId={DETAILS_PANEL_ID}
       drawerContent={drawerContent}
-      endRailTitle="Sitemap inventory and GSC"
+      endRailTitle="Sitemap inventory and Data Repo"
       onDownloadAll={
         hostedFileCount > 0
           ? () => downloadAllHostedInventoryFiles(sitemapInventoryLinks, gscHostedLink)

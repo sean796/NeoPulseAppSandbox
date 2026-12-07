@@ -165,12 +165,12 @@ export function usePromptBulkGenerate({
       let ideasContext = promptIdeasContext;
       if (connectedSite && matchedWpSite) {
         if (!ideasContext?.isReady) {
-          logPromptBulkProgress("Loading site inventory and GSC…", 5);
+          logPromptBulkProgress("Loading site inventory and Data Repo…", 5);
           ideasContext = await resolvePromptBulkIdeasContext(matchedWpSite);
         }
         if (!ideasContext.isReady) {
           throw new Error(
-            "Site sitemap inventory and GSC keywords must be loaded before generating ideas.",
+            "Site sitemap inventory and Data Repo keywords must be loaded before generating ideas.",
           );
         }
       }

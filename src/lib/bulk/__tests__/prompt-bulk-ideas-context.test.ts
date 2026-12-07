@@ -8,13 +8,9 @@ import {
   promptBulkIdeasContextIsReady,
 } from "@/lib/bulk/prompt-bulk-ideas-context";
 
-vi.mock("@/lib/competitor-research/competitor-gsc-queries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/competitor-research/competitor-gsc-queries")>();
-  return {
-    ...actual,
-    fetchCompetitorGscQueries: vi.fn(),
-  };
-});
+vi.mock("@/lib/content-optimization/client-data-repo-gsc-queries", () => ({
+  fetchClientDataRepoGscQueries: vi.fn(),
+}));
 
 const site: WordPressSite = {
   id: "site-1",
@@ -126,26 +122,30 @@ describe("fetchPromptIdeasGscQueries", () => {
     vi.clearAllMocks();
   });
 
-  it("requests six-month range and row limit 500", async () => {
-    const { fetchCompetitorGscQueries, getGscSixMonthCompetitorDateRange } = await import(
-      "@/lib/competitor-research/competitor-gsc-queries"
+  it("loads keywords from the Data Repo, capped at the Ideas limit", async () => {
+    const { fetchClientDataRepoGscQueries } = await import(
+      "@/lib/content-optimization/client-data-repo-gsc-queries"
     );
-    const range = getGscSixMonthCompetitorDateRange();
-    vi.mocked(fetchCompetitorGscQueries).mockResolvedValue({
+    vi.mocked(fetchClientDataRepoGscQueries).mockResolvedValue({
       ok: true,
-      queries: gscQueries(10),
-      dateRange: range,
+      queries: gscQueries(PROMPT_IDEAS_GSC_LIMIT + 5),
+      dateRange: { startDate: "2026-06-01", endDate: "2026-12-01" },
     });
 
     const rows = await fetchPromptIdeasGscQueries(site);
-    expect(rows.length).toBe(10);
-    expect(fetchCompetitorGscQueries).toHaveBeenCalledWith(
-      expect.objectContaining({
-        siteUrl: "https://example.com",
-        startDate: range.startDate,
-        endDate: range.endDate,
-        rowLimit: PROMPT_IDEAS_GSC_LIMIT,
-      }),
+    expect(rows.length).toBe(PROMPT_IDEAS_GSC_LIMIT);
+    expect(fetchClientDataRepoGscQueries).toHaveBeenCalledWith({ site });
+  });
+
+  it("fails fast when the Data Repo has no snapshot", async () => {
+    const { fetchClientDataRepoGscQueries } = await import(
+      "@/lib/content-optimization/client-data-repo-gsc-queries"
     );
+    vi.mocked(fetchClientDataRepoGscQueries).mockResolvedValue({
+      ok: false,
+      error: "Data Repo has no GSC data for Example Co",
+      dateRange: { startDate: "2026-06-01", endDate: "2026-12-01" },
+    });
+    await expect(fetchPromptIdeasGscQueries(site)).rejects.toThrow(/Data Repo has no GSC data/);
   });
 });

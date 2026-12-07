@@ -68,6 +68,7 @@ export function AgentRunsContextProvider({
 
   const {
     cancelRun,
+    deleteRun,
     resumeRun,
     clearHistory,
     cancelActiveRuns,
@@ -113,6 +114,7 @@ export function AgentRunsContextProvider({
       startRun,
       startRunFromTask,
       cancelRun,
+      deleteRun,
       resumeRun,
       clearHistory,
       cancelActiveRuns,
@@ -123,6 +125,7 @@ export function AgentRunsContextProvider({
       cancelActiveRuns,
       cancelRun,
       clearHistory,
+      deleteRun,
       hasTerminalHistory,
       openSidebar,
       patchRunInList,

@@ -190,7 +190,7 @@ export async function fillEntitySlotKeywordsFromGsc(
     throw new Error("WordPress site URL is required to load GSC keywords.");
   }
 
-  args.onPhase?.("Loading site inventory and GSC", 0);
+  args.onPhase?.("Loading site inventory and Data Repo", 0);
   const warm = await ensureEntitySiteWarmCache(args.site, { requireGsc: true });
   if (warm.error) {
     throw new Error(warm.error);
@@ -213,7 +213,7 @@ export async function fillEntitySlotKeywordsFromGsc(
   };
 
   const grouped = finalizeEntitySapRowsForAdGroups(args.rows.map((row) => ({ ...row })));
-  args.onPhase?.("Assigning unique keywords from GSC", 0);
+  args.onPhase?.("Assigning unique keywords from Data Repo", 0);
   const seedKeywords = new Array<string>(grouped.length).fill("");
   const withKeywords = await fillAndResolveEntitySapKeywords({
     site: args.site,
@@ -235,7 +235,7 @@ export async function fillEntitySlotKeywordsFromGsc(
     onGroupComplete: (partialRows, doneGroups, totalGroups) => {
       args.onRowsUpdate?.(partialRows);
       args.onPhase?.(
-        "Assigning unique keywords from GSC",
+        "Assigning unique keywords from Data Repo",
         Math.min(Math.max(0, doneGroups), totalGroups),
         totalGroups,
       );
@@ -298,7 +298,7 @@ export async function hydratePreloadedEntitySapRows(
     if (!args.site) {
       throw new Error("WordPress site is required for inventory-aware keyword fill.");
     }
-    args.onPhase?.("Assigning unique keywords from GSC", 0);
+    args.onPhase?.("Assigning unique keywords from Data Repo", 0);
     const titleTargets = preloadTargetsToTitleTargets(args.targets);
     const seedKeywords = new Array<string>(groupedSapRows.length).fill("");
     const keywordJobs = buildEntityTitleClusterJobsFromTargets(titleTargets, groupedSapRows.length);
@@ -332,7 +332,7 @@ export async function hydratePreloadedEntitySapRows(
       onGroupComplete: (partialRows, doneGroups, totalGroups) => {
         args.onRowsUpdate?.(partialRows);
         args.onPhase?.(
-          "Assigning unique keywords from GSC",
+          "Assigning unique keywords from Data Repo",
           Math.min(Math.max(0, doneGroups - 1), Math.max(0, totalGroups - 1)),
         );
       },

@@ -5,18 +5,15 @@ import {
   setBulkGenerationWpInventoryEntry,
 } from "@/lib/bulk/bulk-generation-inventory-cache-store";
 import { loadBulkSitemapInventoryForSite } from "@/lib/bulk/bulk-sitemap-inventory-session";
-import {
-  ENTITY_SITE_WARM_GSC_ROW_LIMIT,
-  sortGscQueriesByStats,
-} from "@/lib/bulk/bulk-gsc-site-queries";
-import { fetchCompetitorGscQueries } from "@/lib/competitor-research/competitor-gsc-queries";
+import { sortGscQueriesByStats } from "@/lib/bulk/bulk-gsc-site-queries";
+import type { FetchCompetitorGscQueriesResult } from "@/lib/competitor-research/competitor-gsc-queries";
+import { fetchClientDataRepoGscQueries } from "@/lib/content-optimization/client-data-repo-gsc-queries";
 import { ensureMasterInstructionsInMemory } from "@/lib/master-instructions-storage";
 import {
   readSitePrefetchPersist,
   writeSitePrefetchPersist,
 } from "@/lib/local-analysis/site-prefetch-persist";
 import { getDefaultSitemapOptimizerGscDateRange } from "@/lib/sitemap-optimizer/gsc-date-range";
-import { getPublicSiteUrl } from "@/lib/wordpress-site-public-url";
 import type { SiteInventoryBulkRow } from "@/lib/wordpress-api/types";
 import {
   buildBundleFromLegs,
@@ -120,21 +117,19 @@ async function commitBundle(site: WordPressSite, bundle: EntitySiteWarmBundle): 
 async function runWarmFetch(site: WordPressSite): Promise<EntitySiteWarmBundle> {
   const credKey = siteWarmCredentialsKey(site);
   const dateRange = getDefaultSitemapOptimizerGscDateRange();
-  const siteUrl = getPublicSiteUrl(site).trim() || site.siteUrl!.trim();
   const hasWpCreds = canWarmEntitySite(site);
 
   let inventory = emptyInventoryResult();
-  let gscRes: Awaited<ReturnType<typeof fetchCompetitorGscQueries>> = {
+  let gscRes: FetchCompetitorGscQueriesResult = {
     ok: false,
     dateRange,
-    error: "GSC pending",
+    error: "Data Repo pending",
   };
 
-  const gscPromise = fetchCompetitorGscQueries({
-    siteUrl,
+  const gscPromise = fetchClientDataRepoGscQueries({
+    site,
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
-    rowLimit: ENTITY_SITE_WARM_GSC_ROW_LIMIT,
   }).then(async (res) => {
     gscRes = res;
     const queries = res.ok ? sortGscQueriesByStats(res.queries.filter((q) => q.query?.trim())) : [];

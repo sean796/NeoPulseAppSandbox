@@ -199,7 +199,7 @@ export async function generateLocationsWikiRowsFromGrid(options: {
 
   const siteName = site.name?.trim() || businessName;
   const siteUrl = site.siteUrl?.trim() || "";
-  report("Assigning unique keywords from GSC…");
+  report("Assigning unique keywords from Data Repo…");
   const { rows: withKeywords } = await fillEntitySlotKeywordsFromGsc({
     site,
     apiKey,

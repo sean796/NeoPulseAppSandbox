@@ -170,7 +170,7 @@ export async function buildPostCreatorSafeChecklistRows(
     rows = buildManualRows(payload, postCount);
   } else if (keywordSource === "gsc") {
     if (!preflight) {
-      onProgress?.("Loading GSC keywords…", 0.15);
+      onProgress?.("Loading Data Repo keywords…", 0.15);
     }
     const rawRows = await runPostCreatorInventoryFirstIdeation({
       apiKey: openRouterKey,

@@ -66,7 +66,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
   const ideasContext = await resolvePromptBulkIdeasContext(site);
   if (!ideasContext.isReady) {
     throw new Error(
-      "Site sitemap inventory and GSC keywords must be loaded before generating ideas.",
+      "Site sitemap inventory and Data Repo keywords must be loaded before generating ideas.",
     );
   }
 

@@ -13,7 +13,7 @@ describe("entityClusterRunProgressPct", () => {
 
   it("never decreases when minPct is applied", () => {
     const block = entityClusterHeaderProgress({
-      phase: "Assigning unique keywords from GSC",
+      phase: "Assigning unique keywords from Data Repo",
       stage: "keywords",
       stepCompleted: 1,
       stepTotal: 5,

@@ -1,6 +1,6 @@
 <?php
 /**
- * GSC + Semrush site-kw JSON inventory (parity with prompt-bulk-site-kw-scrape.ts).
+ * Data Repo GSC + Semrush site-kw JSON inventory (parity with prompt-bulk-site-kw-scrape.ts).
  *
  * @package Neo_Pulse_App
  */
@@ -17,7 +17,7 @@ class Neo_Pulse_App_Agent_Run_Gsc_Kw_Inventory {
 		$site_url = trim( (string) ( $site['siteUrl'] ?? '' ) );
 		$company  = trim( (string) ( $site['name'] ?? '' ) );
 
-		$gsc_rows    = self::fetch_gsc_queries( $site_url );
+		$gsc_rows    = self::fetch_gsc_queries( $site );
 		$semrush_rows = self::fetch_semrush_phrases( $site_url );
 
 		$payload = array(
@@ -52,27 +52,17 @@ class Neo_Pulse_App_Agent_Run_Gsc_Kw_Inventory {
 	/**
 	 * @return array<int,string>
 	 */
-	private static function fetch_gsc_queries( string $site_url ): array {
-		if ( $site_url === '' ) {
-			return array();
-		}
+	private static function fetch_gsc_queries( array $site ): array {
 		$end   = gmdate( 'Y-m-d', strtotime( '-1 day' ) );
-		$start = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
-		$res   = Neo_Pulse_App_Gsc_Queries::fetch_queries(
-			array(
-				'siteUrl'   => $site_url,
-				'startDate' => $start,
-				'endDate'   => $end,
-				'rowLimit'  => 500,
-			)
-		);
-		$body = is_array( $res['body'] ?? null ) ? $res['body'] : array();
-		if ( empty( $body['success'] ) || empty( $body['queries'] ) || ! is_array( $body['queries'] ) ) {
+		$start = gmdate( 'Y-m-d', strtotime( '-180 days' ) );
+		$res   = Neo_Pulse_App_Github_Google_Data::gsc_payload_for_site( $site, $start, $end );
+		$rows  = ( $res['status'] ?? '' ) === 'ok' ? ( $res['payload']['stats']['topKeywords'] ?? array() ) : array();
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
 			return array();
 		}
 
 		$scored = array();
-		foreach ( $body['queries'] as $row ) {
+		foreach ( $rows as $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
 			}
@@ -80,10 +70,10 @@ class Neo_Pulse_App_Agent_Run_Gsc_Kw_Inventory {
 			if ( $query === '' ) {
 				continue;
 			}
-			$clicks      = (int) ( $row['clicks'] ?? 0 );
-			$impressions = (int) ( $row['impressions'] ?? 0 );
-			$ctr         = (float) ( $row['ctr'] ?? 0 );
-			$position    = (float) ( $row['position'] ?? 0 );
+			$clicks      = (int) ( $row['currentClicks'] ?? 0 );
+			$impressions = (int) ( $row['currentImpressions'] ?? 0 );
+			$ctr         = $impressions > 0 ? $clicks / $impressions : 0.0;
+			$position    = (float) ( $row['currentRanking'] ?? 0 );
 			$scored[]    = array(
 				'query' => $query,
 				'score' => self::gsc_opportunity_score(

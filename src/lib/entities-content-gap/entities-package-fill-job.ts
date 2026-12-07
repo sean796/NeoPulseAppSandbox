@@ -4,7 +4,11 @@
  */
 import type { WordPressSite } from "@/components/integrations/types";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
-import { runLocalGridExportForSite } from "@/lib/local-grid-studio/run-local-grid-export-for-site";
+import {
+  fetchLocalGridHistory,
+  fetchLocalGridScanById,
+} from "@/lib/local-grid-studio/local-grid-api";
+import { serializeLocalGridScanToCsv } from "@/lib/local-grid-studio/local-grid-csv";
 import { resolvePropertyPrimaryLocalKeyword } from "@/lib/local-grid-studio/resolve-property-primary-local-keyword";
 import {
   buildEntityBulkCsvContent,
@@ -70,18 +74,23 @@ export async function runEntitiesPackageFillJob(args: {
     args.onProgress?.(step.trim(), progress);
   };
 
-  report("Running locations grid", 5);
-  const gridExport = await runLocalGridExportForSite(site, {
-    keyword: keyword.trim(),
-    signal: args.signal,
-    shouldAbort: () => Boolean(args.signal?.aborted),
-    onProgress: (label, progress) => {
-      report(label, Math.min(25, 5 + Math.floor((progress ?? 0) * 20)));
-    },
-  });
-  if (!gridExport.csvContent.trim()) {
-    throw new Error("Locations grid CSV is empty.");
+  report("Loading last saved grid scan", 10);
+  const history = await fetchLocalGridHistory(site.id);
+  const latestEntry = [...history].sort((a, b) =>
+    (b.scanDateIso || "").localeCompare(a.scanDateIso || ""),
+  )[0];
+  if (!latestEntry?.scanId) {
+    throw new Error("No saved Local Grid scan found for this site. Run a Local Grid scan first.");
   }
+  const savedScan = await fetchLocalGridScanById(site.id, latestEntry.scanId);
+  if (!savedScan) {
+    throw new Error("Could not load the last saved Local Grid scan for this site.");
+  }
+  const gridCsvContent = serializeLocalGridScanToCsv(savedScan);
+  if (!gridCsvContent.trim()) {
+    throw new Error("Last saved Local Grid scan CSV is empty.");
+  }
+  report("Using last saved grid scan", 25);
 
   if (args.signal?.aborted) {
     throw new Error("Cancelled");
@@ -119,7 +128,7 @@ export async function runEntitiesPackageFillJob(args: {
     site,
     payload,
     apiKey,
-    gridCsvText: gridExport.csvContent,
+    gridCsvText: gridCsvContent,
     gridKeyword: keyword.trim(),
     onProgress: (p) => {
       report(

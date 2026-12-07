@@ -387,7 +387,7 @@ const runAnalysis = useCallback(async (targetsOverride?: KeywordTargetRow[]) => 
     setHeaderProgress((prev) =>
       mergeEntityGenerateProgress(prev, {
         kind: "generate",
-        phase: "Assigning unique keywords from GSC",
+        phase: "Assigning unique keywords from Data Repo",
         completed: 0,
         total: plannedEntityCount,
         titleHarnessGroups: [...titleHarnessGroups],
