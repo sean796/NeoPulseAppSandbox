@@ -3,12 +3,16 @@
  */
 
 import {
-  groupTaskSummaryListItems,
+  TASK_SUMMARY_SECTION_ORDER,
   type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
   type TaskSummaryListItem,
   type TaskSummarySectionId,
 } from "@/lib/task-summary-email/task-summary-email-types";
+import {
+  clientCardsPlainText,
+  renderClientCardsSection,
+} from "@/lib/task-summary-email/task-summary-email-card-html";
 
 export const TASK_SUMMARY_SHELL_BG = "#0a0a0a";
 export const TASK_SUMMARY_CARD_BG = "#141416";
@@ -87,36 +91,6 @@ function bulletListText(items: TaskSummaryListItem[], indent = "  "): string {
     .join("\n");
 }
 
-function groupedBulletListHtml(items: TaskSummaryListItem[]): string {
-  const buckets = groupTaskSummaryListItems(items);
-  if (buckets.length === 0) return "";
-  return buckets
-    .map((bucket, bucketIndex) => {
-      const heading = bucket.group
-        ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:${bucketIndex > 0 ? "14px" : "0"} 0 6px 0;line-height:1.4;">${escapeHtml(bucket.group)}</div>`
-        : bucketIndex > 0
-          ? `<div style="height:10px;line-height:10px;font-size:0;">&nbsp;</div>`
-          : "";
-      return `${heading}${dividerListHtml(bucket.items)}`;
-    })
-    .join("");
-}
-
-function groupedBulletListText(items: TaskSummaryListItem[], indent = "  "): string {
-  const buckets = groupTaskSummaryListItems(items);
-  if (buckets.length === 0) return "";
-  return buckets
-    .map((bucket) => {
-      const lines: string[] = [];
-      if (bucket.group) lines.push(`${indent}${bucket.group}`);
-      for (const item of bucket.items) {
-        lines.push(`${indent}- ${item.text.trim()}`);
-      }
-      return lines.join("\n");
-    })
-    .join("\n");
-}
-
 function cardShell(inner: string, borderColor?: string): string {
   const border = borderColor
     ? `border-left:4px solid ${borderColor};`
@@ -162,14 +136,11 @@ function renderListSection(
     headingColor?: string;
     numbered?: boolean;
     boldLeadIn?: boolean;
-    grouped?: boolean;
   },
 ): string {
   const list = opts?.numbered
     ? numberedListHtml(items)
-    : opts?.grouped
-      ? groupedBulletListHtml(items)
-      : bulletListHtml(items, opts?.boldLeadIn ?? false);
+    : bulletListHtml(items, opts?.boldLeadIn ?? false);
   if (!list) return "";
   return cardShell(
     `${sectionHeading(label, opts?.headingColor)}${list}`,
@@ -231,18 +202,7 @@ function renderChangelog(draft: TaskSummaryEmailDraft): string {
 
 function orderedEnabledSections(draft: TaskSummaryEmailDraft): TaskSummarySectionId[] {
   const order: TaskSummarySectionId[] =
-    draft.sectionOrder?.length > 0
-      ? draft.sectionOrder
-      : [
-          "executive",
-          "lookingAtNext",
-          "waitingOnYou",
-          "doneThisWeek",
-          "inProgress",
-          "changelog",
-          "seoUpdates",
-          "footer",
-        ];
+    draft.sectionOrder?.length > 0 ? draft.sectionOrder : TASK_SUMMARY_SECTION_ORDER;
   return order.filter((id) => draft.sectionEnabled?.[id] !== false);
 }
 
@@ -250,6 +210,34 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
   const parts: string[] = [];
   for (const section of orderedEnabledSections(draft)) {
     if (section === "executive") parts.push(renderExecutive(draft));
+    if (section === "weeklyHighlights") {
+      parts.push(
+        renderListSection("Weekly highlights", draft.weeklyHighlights, {
+          borderColor: TASK_SUMMARY_ACCENT,
+          headingColor: TASK_SUMMARY_ACCENT,
+          boldLeadIn: true,
+        }),
+      );
+    }
+    if (section === "monthlyHighlights") {
+      parts.push(
+        renderListSection("Monthly highlights", draft.monthlyHighlights, {
+          borderColor: "#a78bfa",
+          headingColor: "#a78bfa",
+          boldLeadIn: true,
+        }),
+      );
+    }
+    if (section === "anomalies") {
+      parts.push(
+        renderListSection("Anomalies to watch", draft.anomalies, {
+          borderColor: "#ef4444",
+          headingColor: "#ef4444",
+          boldLeadIn: true,
+        }),
+      );
+    }
+    if (section === "clientCards") parts.push(renderClientCardsSection(draft));
     if (section === "lookingAtNext") {
       parts.push(
         renderListSection("What we're looking at next", draft.lookingAtNext, {
@@ -265,23 +253,6 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
           borderColor: "#f59e0b",
           headingColor: "#f59e0b",
           boldLeadIn: true,
-        }),
-      );
-    }
-    if (section === "doneThisWeek") {
-      parts.push(
-        renderListSection("Done this week", draft.doneThisWeek, {
-          borderColor: TASK_SUMMARY_ACCENT,
-          headingColor: TASK_SUMMARY_ACCENT,
-          grouped: true,
-        }),
-      );
-    }
-    if (section === "inProgress") {
-      parts.push(
-        renderListSection("In progress", draft.inProgress, {
-          borderColor: "#52525b",
-          grouped: true,
         }),
       );
     }
@@ -388,18 +359,24 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
         lines.push("");
       }
     }
-    if (section === "doneThisWeek") {
-      const body = groupedBulletListText(draft.doneThisWeek);
+    const listSections: Partial<Record<TaskSummarySectionId, [string, TaskSummaryListItem[]]>> = {
+      weeklyHighlights: ["WEEKLY HIGHLIGHTS", draft.weeklyHighlights],
+      monthlyHighlights: ["MONTHLY HIGHLIGHTS", draft.monthlyHighlights],
+      anomalies: ["ANOMALIES TO WATCH", draft.anomalies],
+    };
+    const listSection = listSections[section];
+    if (listSection) {
+      const body = bulletListText(listSection[1] ?? []);
       if (body) {
-        lines.push("DONE THIS WEEK");
+        lines.push(listSection[0]);
         lines.push(body);
         lines.push("");
       }
     }
-    if (section === "inProgress") {
-      const body = groupedBulletListText(draft.inProgress);
+    if (section === "clientCards") {
+      const body = clientCardsPlainText(draft);
       if (body) {
-        lines.push("IN PROGRESS");
+        lines.push("CLIENT HIGHLIGHTS");
         lines.push(body);
         lines.push("");
       }

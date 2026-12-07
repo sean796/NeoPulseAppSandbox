@@ -3,6 +3,7 @@ import { siteHostLabel } from "./wp-engine-install-defaults";
 
 /** First hostname label (www stripped) -> GA4 property ID, from the Neo Digital GA4 account. */
 export const GA4_PROPERTY_ID_BY_HOST_LABEL: Record<string, string> = {
+  advanceblindsanddrapery: "507293677",
   blindmagic: "289673706",
   eliteshadings: "555143777",
   kwbllp: "399539045",

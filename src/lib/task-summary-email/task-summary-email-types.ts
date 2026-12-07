@@ -2,24 +2,28 @@
  * Weekly Summary Email Studio draft model and local storage helpers.
  */
 
-export type TaskSummaryHighlightTone = "improving" | "declining" | "mixed" | "unclear";
+export type TaskSummaryHighlightTone = "improving" | "warming" | "neutral" | "declining";
 
 export type TaskSummarySectionId =
   | "executive"
+  | "weeklyHighlights"
+  | "monthlyHighlights"
+  | "anomalies"
+  | "clientCards"
   | "lookingAtNext"
   | "waitingOnYou"
-  | "doneThisWeek"
-  | "inProgress"
   | "changelog"
   | "seoUpdates"
   | "footer";
 
 export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
   "executive",
+  "weeklyHighlights",
+  "monthlyHighlights",
+  "anomalies",
+  "clientCards",
   "lookingAtNext",
   "waitingOnYou",
-  "doneThisWeek",
-  "inProgress",
   "changelog",
   "seoUpdates",
   "footer",
@@ -46,18 +50,46 @@ export const TASK_SUMMARY_HIGHLIGHT_TONES: {
   badge: string;
   dot: string;
 }[] = [
-  { id: "improving", label: "Improving", border: "#22c55e", badge: "#166534", dot: "#22c55e" },
-  { id: "declining", label: "Declining", border: "#ef4444", badge: "#991b1b", dot: "#ef4444" },
-  { id: "mixed", label: "Mixed", border: "#f59e0b", badge: "#92400e", dot: "#f59e0b" },
-  { id: "unclear", label: "Unclear", border: "#71717a", badge: "#3f3f46", dot: "#a1a1aa" },
+  { id: "improving", label: "Improving", border: "#22c55e", badge: "#14532d", dot: "#22c55e" },
+  { id: "warming", label: "Warming phase", border: "#f59e0b", badge: "#78350f", dot: "#f59e0b" },
+  { id: "neutral", label: "Neutral", border: "#64748b", badge: "#1e293b", dot: "#94a3b8" },
+  { id: "declining", label: "Declining", border: "#ef4444", badge: "#7f1d1d", dot: "#ef4444" },
 ];
 
 export type TaskSummaryListItem = {
   id: string;
   text: string;
   enabled: boolean;
-  /** Optional client / Neo Pulse heading. Rendered once above consecutive rows that share it. */
-  group?: string;
+};
+
+/** Structured numbers for graphical client card tiles (last full month GA4 sessions YoY/MoM + AI gauge). */
+export type TaskSummaryClientMetrics = {
+  sessionsMonthly: number | null;
+  sessionsMonthlyPrior: number | null;
+  sessionsMonthlyPct: number | null;
+  sessions7d: number | null;
+  monthLabel?: string;
+  priorMonthLabel?: string;
+  comparison?: "yoy" | "mom";
+  addedDate?: string | null;
+  warmingPhase?: boolean;
+  aiVisibilityPct: number | null;
+  aiVisibilityDelta: number | null;
+};
+
+/** Compact top card per client: metrics and Done tasks from server/packet; prose from the agent. */
+export type TaskSummaryClientCard = {
+  id: string;
+  siteId: string;
+  name: string;
+  tone: TaskSummaryHighlightTone;
+  subtitle: string;
+  /** Numeric website + AI visibility snapshot used to draw visual comparison bars and gauges. */
+  metrics: TaskSummaryClientMetrics;
+  /** Completed Manager tasks for this site (max 3). Empty when none selected. */
+  doneTasks: TaskSummaryListItem[];
+  callout: string;
+  enabled: boolean;
 };
 
 export type TaskSummaryDeliveryDefaults = {
@@ -79,10 +111,13 @@ export type TaskSummaryEmailDraft = {
   /** Separate one-line Google Search news highlight shown below our work in Executive Summary. */
   executiveGoogleNews: string;
   rollupLine: string;
+  weeklyHighlights: TaskSummaryListItem[];
+  monthlyHighlights: TaskSummaryListItem[];
+  /** Empty when nothing is anomalous; the section is then left out of the email. */
+  anomalies: TaskSummaryListItem[];
+  clientCards: TaskSummaryClientCard[];
   lookingAtNext: TaskSummaryListItem[];
   waitingOnYou: TaskSummaryListItem[];
-  doneThisWeek: TaskSummaryListItem[];
-  inProgress: TaskSummaryListItem[];
   changelogEntries: TaskSummaryChangelogEntry[];
   /** 1 to 3 concise partner-facing Google SEO update bullets written by the summary agent. */
   seoUpdates: TaskSummaryListItem[];
@@ -146,10 +181,12 @@ export function emptyTaskSummaryDraft(
     executiveSummary: [],
     executiveGoogleNews: "",
     rollupLine: "",
+    weeklyHighlights: [],
+    monthlyHighlights: [],
+    anomalies: [],
+    clientCards: [],
     lookingAtNext: [],
     waitingOnYou: [],
-    doneThisWeek: [],
-    inProgress: [],
     changelogEntries: [],
     seoUpdates: [],
     footerText: "Sent from Neo Pulse · Manager → Tasks",
@@ -157,10 +194,12 @@ export function emptyTaskSummaryDraft(
     sectionOrder: [...TASK_SUMMARY_SECTION_ORDER],
     sectionEnabled: {
       executive: true,
+      weeklyHighlights: true,
+      monthlyHighlights: true,
+      anomalies: true,
+      clientCards: true,
       lookingAtNext: true,
       waitingOnYou: true,
-      doneThisWeek: true,
-      inProgress: true,
       changelog: true,
       seoUpdates: true,
       footer: true,
@@ -178,10 +217,12 @@ export function emptyTaskSummaryDraft(
 export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSummaryEmailDraft {
   const sectionEnabled: Record<TaskSummarySectionId, boolean> = {
     executive: draft.sectionEnabled?.executive !== false,
+    weeklyHighlights: draft.sectionEnabled?.weeklyHighlights !== false,
+    monthlyHighlights: draft.sectionEnabled?.monthlyHighlights !== false,
+    anomalies: draft.sectionEnabled?.anomalies !== false,
+    clientCards: draft.sectionEnabled?.clientCards !== false,
     lookingAtNext: draft.sectionEnabled?.lookingAtNext !== false,
     waitingOnYou: draft.sectionEnabled?.waitingOnYou !== false,
-    doneThisWeek: draft.sectionEnabled?.doneThisWeek !== false,
-    inProgress: draft.sectionEnabled?.inProgress !== false,
     changelog: draft.sectionEnabled?.changelog !== false,
     seoUpdates: draft.sectionEnabled?.seoUpdates !== false,
     footer: draft.sectionEnabled?.footer !== false,
@@ -198,8 +239,10 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     if (idx >= 0) return [...list.slice(0, idx), item, ...list.slice(idx)];
     return [...list, item];
   };
-  sectionOrder = insertBefore(sectionOrder, "doneThisWeek", "changelog");
-  sectionOrder = insertBefore(sectionOrder, "inProgress", "changelog");
+  sectionOrder = insertBefore(sectionOrder, "weeklyHighlights", "lookingAtNext");
+  sectionOrder = insertBefore(sectionOrder, "monthlyHighlights", "lookingAtNext");
+  sectionOrder = insertBefore(sectionOrder, "anomalies", "lookingAtNext");
+  sectionOrder = insertBefore(sectionOrder, "clientCards", "lookingAtNext");
   sectionOrder = insertBefore(sectionOrder, "changelog", "footer");
   sectionOrder = insertBefore(sectionOrder, "seoUpdates", "footer");
   const subjectRaw = (draft.subject ?? "").trim();
@@ -212,13 +255,10 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
         if (typeof row === "string") return makeListItem(row, `${prefix}-${index}`);
         if (row && typeof row === "object" && "text" in row) {
           const item = row as Partial<TaskSummaryListItem>;
-          const group =
-            typeof item.group === "string" && item.group.trim() ? item.group.trim() : undefined;
           return {
             id: String(item.id ?? `${prefix}-${index}`),
             text: String(item.text ?? "").trim(),
             enabled: item.enabled !== false,
-            ...(group ? { group } : {}),
           };
         }
         return null;
@@ -231,15 +271,21 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     : typeof rawSummary === "string" && rawSummary.trim()
       ? [makeListItem(rawSummary.trim(), "exec-mig-0")]
       : [];
+  const { doneThisWeek: _done, inProgress: _inProgress, ...current } = draft as TaskSummaryEmailDraft & {
+    doneThisWeek?: unknown;
+    inProgress?: unknown;
+  };
   return {
-    ...draft,
+    ...current,
     subject,
     reportHeading: "Neo Digital Weekly",
     executiveSummary,
     executiveGoogleNews:
       typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",
-    doneThisWeek: normalizeList(draft.doneThisWeek, "done"),
-    inProgress: normalizeList(draft.inProgress, "inprog"),
+    weeklyHighlights: normalizeList(draft.weeklyHighlights, "week"),
+    monthlyHighlights: normalizeList(draft.monthlyHighlights, "month"),
+    anomalies: normalizeList(draft.anomalies, "anomaly"),
+    clientCards: normalizeClientCards(draft.clientCards),
     htmlOverride: typeof draft.htmlOverride === "string" ? draft.htmlOverride : "",
     changelogEntries: Array.isArray(draft.changelogEntries)
       ? draft.changelogEntries.slice(0, 1)
@@ -250,50 +296,103 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
   };
 }
 
-export function makeListItem(
-  text: string,
-  id?: string,
-  group?: string,
-): TaskSummaryListItem {
-  const cleanGroup = typeof group === "string" ? group.trim() : "";
+const EMPTY_CARD_METRICS: TaskSummaryClientMetrics = {
+  sessionsMonthly: null,
+  sessionsMonthlyPrior: null,
+  sessionsMonthlyPct: null,
+  sessions7d: null,
+  aiVisibilityPct: null,
+  aiVisibilityDelta: null,
+};
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Drop legacy lines/unclear tones; keep structured numeric metrics and Done tasks when present. */
+function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((row, index) => {
+      if (!row || typeof row !== "object") return null;
+      const card = row as Partial<TaskSummaryClientCard> & { tone?: string };
+      const siteId = String(card.siteId ?? "").trim();
+      const name = String(card.name ?? "").trim();
+      if (!siteId || !name) return null;
+      const tone: TaskSummaryHighlightTone =
+        card.tone === "improving" || card.tone === "warming" || card.tone === "declining"
+          ? card.tone
+          : "neutral";
+      const m =
+        card.metrics && typeof card.metrics === "object"
+          ? (card.metrics as Partial<TaskSummaryClientMetrics> & {
+              clicks30d?: unknown;
+              clicks30dPrior?: unknown;
+              clicks30dPct?: unknown;
+              clicks7d?: unknown;
+            })
+          : null;
+      const metrics: TaskSummaryClientMetrics = m
+        ? {
+            sessionsMonthly: finiteOrNull(m.sessionsMonthly ?? m.clicks30d),
+            sessionsMonthlyPrior: finiteOrNull(m.sessionsMonthlyPrior ?? m.clicks30dPrior),
+            sessionsMonthlyPct: finiteOrNull(m.sessionsMonthlyPct ?? m.clicks30dPct),
+            sessions7d: finiteOrNull(m.sessions7d ?? m.clicks7d),
+            monthLabel: typeof m.monthLabel === "string" ? m.monthLabel.trim() : undefined,
+            priorMonthLabel:
+              typeof m.priorMonthLabel === "string" ? m.priorMonthLabel.trim() : undefined,
+            comparison: m.comparison === "yoy" || m.comparison === "mom" ? m.comparison : undefined,
+            addedDate: typeof m.addedDate === "string" ? m.addedDate.trim() || null : null,
+            warmingPhase: Boolean(m.warmingPhase),
+            aiVisibilityPct: finiteOrNull(m.aiVisibilityPct),
+            aiVisibilityDelta: finiteOrNull(m.aiVisibilityDelta),
+          }
+        : { ...EMPTY_CARD_METRICS };
+      const doneTasks = Array.isArray(card.doneTasks)
+        ? card.doneTasks
+            .map((task, taskIndex) => {
+              if (typeof task === "string") return makeListItem(task, `done-${taskIndex}`);
+              if (task && typeof task === "object" && "text" in task) {
+                const item = task as Partial<TaskSummaryListItem>;
+                const text = String(item.text ?? "").trim();
+                if (!text) return null;
+                return {
+                  id: String(item.id ?? `done-${taskIndex}`),
+                  text,
+                  enabled: item.enabled !== false,
+                };
+              }
+              return null;
+            })
+            .filter((task): task is TaskSummaryListItem => Boolean(task))
+        : [];
+      return {
+        id: String(card.id ?? `client-${siteId || index}`),
+        siteId,
+        name,
+        tone,
+        subtitle: String(card.subtitle ?? "").trim(),
+        metrics,
+        doneTasks,
+        callout: String(card.callout ?? "").trim(),
+        enabled: card.enabled !== false,
+      };
+    })
+    .filter((card): card is TaskSummaryClientCard => Boolean(card));
+}
+
+export function makeListItem(text: string, id?: string): TaskSummaryListItem {
   return {
     id: id ?? `item-${Math.random().toString(36).slice(2, 10)}`,
     text,
     enabled: true,
-    ...(cleanGroup ? { group: cleanGroup } : {}),
   };
-}
-
-export type TaskSummaryGroupedRows = {
-  group?: string;
-  items: TaskSummaryListItem[];
-};
-
-/** Merge enabled rows that share the same group label; ungrouped rows keep no heading. */
-export function groupTaskSummaryListItems(
-  items: TaskSummaryListItem[],
-): TaskSummaryGroupedRows[] {
-  const enabled = items.filter((item) => item.enabled && item.text.trim());
-  const order: string[] = [];
-  const buckets = new Map<string, TaskSummaryListItem[]>();
-  for (const item of enabled) {
-    const key = item.group?.trim() || "";
-    if (!buckets.has(key)) {
-      order.push(key);
-      buckets.set(key, []);
-    }
-    buckets.get(key)!.push(item);
-  }
-  return order.map((key) => ({
-    ...(key ? { group: key } : {}),
-    items: buckets.get(key)!,
-  }));
 }
 
 export function toneMeta(tone: TaskSummaryHighlightTone) {
   return (
     TASK_SUMMARY_HIGHLIGHT_TONES.find((row) => row.id === tone) ??
-    TASK_SUMMARY_HIGHLIGHT_TONES[3]
+    TASK_SUMMARY_HIGHLIGHT_TONES.find((row) => row.id === "neutral")!
   );
 }
 

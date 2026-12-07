@@ -7,8 +7,16 @@ import {
   TaskSummaryEmailModelSchema,
   taskSummaryEmailAgent,
 } from "@/lib/task-summary-email/task-summary-email-agent";
-import { emptyTaskSummaryDraft, makeListItem } from "@/lib/task-summary-email/task-summary-email-types";
+import { emptyTaskSummaryDraft } from "@/lib/task-summary-email/task-summary-email-types";
 import type { TaskSummarySourcePacket } from "@/lib/task-summary-email/task-summary-email-types";
+import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-metrics";
+import { METRICS_FIXTURE } from "./task-summary-email-fixtures";
+
+function baselineWithCards() {
+  const baseline = emptyTaskSummaryDraft("2026-11-25", "2026-12-01", "Nov 25, 2026 – Dec 1, 2026");
+  baseline.clientCards = baselineClientCards(METRICS_FIXTURE);
+  return baseline;
+}
 
 const validModel = {
   subject: "Neo Digital Weekly",
@@ -26,6 +34,23 @@ const validModel = {
   waitingOnYou: [],
   seoUpdates: [
     "November 2026 core update: Rollout finished globally; we are holding steady on helpful client content and monitoring rankings.",
+  ],
+  weeklyHighlights: ["Blind Magic: organic clicks up 18% to 118 this week."],
+  monthlyHighlights: ["Portfolio organic clicks up 5% over 30 days, led by Blind Magic."],
+  anomalies: [],
+  clientCards: [
+    {
+      siteId: "site-bm",
+      tone: "improving",
+      subtitle: "organic clicks +18%, AI visibility -3 pts",
+      callout: "Blind Magic search traffic is climbing after the blog rework; watch AI visibility.",
+    },
+    {
+      siteId: "site-bs",
+      tone: "neutral",
+      subtitle: "",
+      callout: "Blind Spot baseline is building.",
+    },
   ],
   footerText: "Thanks,",
 };
@@ -84,37 +109,65 @@ describe("task-summary-email-agent contract", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts array-shaped model output and preserves baseline task lists", () => {
-    const baseline = emptyTaskSummaryDraft("2026-11-25", "2026-12-01", "Nov 25, 2026 – Dec 1, 2026");
-    baseline.doneThisWeek = [
-      makeListItem("Blog optimization", "d1", "Blind Magic"),
-    ];
-    baseline.inProgress = [
-      makeListItem("FAQ rewrite (Due Dec 8, 2026)", "ih1", "Blind Magic"),
-    ];
+  it("requires highlights, anomalies, and client cards in the strict schema", () => {
+    for (const key of ["weeklyHighlights", "monthlyHighlights", "anomalies", "clientCards"]) {
+      expect(TASK_SUMMARY_EMAIL_JSON_SCHEMA.required).toContain(key);
+    }
+    expect(TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties.anomalies.maxItems).toBe(6);
+    expect(TASK_SUMMARY_EMAIL_JSON_SCHEMA.properties.clientCards.items.properties.tone.enum).toEqual([
+      "improving",
+      "warming",
+      "neutral",
+      "declining",
+    ]);
+    expect(
+      TaskSummaryEmailModelSchema.safeParse({
+        ...validModel,
+        clientCards: [{ ...validModel.clientCards[0], tone: "great" }],
+      }).success,
+    ).toBe(false);
+    expect(TaskSummaryEmailModelSchema.safeParse({ ...validModel, weeklyHighlights: [] }).success).toBe(
+      false,
+    );
+  });
+
+  it("merges model narrative onto baseline cards and keeps stat rows and Done tasks", () => {
+    const baseline = baselineWithCards();
+    baseline.clientCards = baseline.clientCards.map((card) =>
+      card.siteId === "site-bm"
+        ? {
+            ...card,
+            doneTasks: [{ id: "done-1", text: "Blog optimization", enabled: true }],
+          }
+        : card,
+    );
     const parsed = TaskSummaryEmailModelSchema.parse(validModel);
     const draft = applyAgentDraftToBaseline(baseline, parsed);
     expect(draft.executiveHeadline.length).toBeLessThanOrEqual(90);
     expect(draft.executiveSummary).toHaveLength(3);
-    expect(draft.executiveSummary[0]?.text).toContain("Blind Magic");
     expect(draft.lookingAtNext).toHaveLength(1);
-    expect(draft.seoUpdates).toHaveLength(1);
     expect(draft.seoUpdates[0]?.text).toContain("November 2026 core update");
-    expect(draft.doneThisWeek).toHaveLength(1);
-    expect(draft.doneThisWeek[0]?.text).toBe("Blog optimization");
-    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
-    expect(draft.inProgress[0]?.text).toBe("FAQ rewrite (Due Dec 8, 2026)");
+    expect(draft.weeklyHighlights).toHaveLength(1);
+    expect(draft.monthlyHighlights).toHaveLength(1);
+    expect(draft.anomalies).toHaveLength(0);
+    // Baseline monthly GA4 sessions +5% -> Neutral, missing prior -> Neutral; model tone cannot override margin.
+    expect(draft.clientCards.map((card) => ({ name: card.name, tone: card.tone }))).toEqual([
+      { name: "Blind Magic", tone: "neutral" },
+      { name: "Blind Spot", tone: "neutral" },
+    ]);
+    expect(draft.clientCards[0]?.metrics.sessionsMonthly).toBe(1050);
+    expect(draft.clientCards[0]?.metrics.sessionsMonthlyPct).toBe(5);
+    expect(draft.clientCards[0]?.metrics.aiVisibilityPct).toBe(34);
+    expect(draft.clientCards[0]?.doneTasks.map((task) => task.text)).toEqual(["Blog optimization"]);
+    expect(draft.clientCards[0]?.callout).toContain("Blind Magic");
   });
 
-  it("keeps baseline doneThisWeek and inProgress when the model omits task inventory", () => {
-    const baseline = emptyTaskSummaryDraft("2026-11-25", "2026-12-01", "Nov 25, 2026 – Dec 1, 2026");
-    baseline.doneThisWeek = [
-      makeListItem("Blog optimization", "d1", "Blind Magic"),
-    ];
-    const draft = applyAgentDraftToBaseline(baseline, TaskSummaryEmailModelSchema.parse(validModel));
-    expect(draft.doneThisWeek).toHaveLength(1);
-    expect(draft.doneThisWeek.map((row) => row.text)).toEqual(["Blog optimization"]);
-    expect(draft.doneThisWeek[0]?.group).toBe("Blind Magic");
+  it("fails loudly when the model skips a client card", () => {
+    const parsed = TaskSummaryEmailModelSchema.parse({
+      ...validModel,
+      clientCards: [validModel.clientCards[0]],
+    });
+    expect(() => applyAgentDraftToBaseline(baselineWithCards(), parsed)).toThrow(/Blind Spot/);
   });
 
   it("calls the agent without a local API key (server key path)", async () => {
@@ -128,10 +181,13 @@ describe("task-summary-email-agent contract", () => {
       crossAccount: { completedInPeriod: [], activeInHand: [] },
     };
     const runSpy = vi.spyOn(taskSummaryEmailAgent, "run").mockResolvedValue(validModel as never);
-    const draft = await generateTaskSummaryEmailDraft({ packet });
+    const draft = await generateTaskSummaryEmailDraft({ packet, metrics: METRICS_FIXTURE });
     expect(runSpy).toHaveBeenCalled();
+    const input = runSpy.mock.calls[0]?.[0] as { metricsPacketJson: string };
+    expect(JSON.parse(input.metricsPacketJson).clients).toHaveLength(2);
     const context = runSpy.mock.calls[0]?.[1] as { apiKey?: string } | undefined;
     expect(context?.apiKey).toBeUndefined();
+    expect(draft.clientCards).toHaveLength(2);
     expect(draft.reportHeading).toBe("Neo Digital Weekly");
     runSpy.mockRestore();
   });

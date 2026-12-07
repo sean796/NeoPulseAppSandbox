@@ -1,8 +1,7 @@
 import React, { useState } from "react";
-import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { buildTaskSummaryEmailHtml } from "@/lib/task-summary-email/task-summary-email-builder";
 import {
-  groupTaskSummaryListItems,
+  TASK_SUMMARY_SECTION_ORDER,
   makeListItem,
   normalizeTaskSummaryDraft,
   type TaskSummaryChangelogEntry,
@@ -10,12 +9,38 @@ import {
   type TaskSummaryListItem,
   type TaskSummarySectionId,
 } from "@/lib/task-summary-email/task-summary-email-types";
-import { cn } from "@/lib/utils";
+import { CardHeaderActions, EditableRow } from "./TaskSummaryEditableRow";
+import { TaskSummaryClientCard, TaskSummaryPortfolioBar } from "./TaskSummaryClientCard";
 
 type Props = {
   draft: TaskSummaryEmailDraft;
   onChange: (next: TaskSummaryEmailDraft) => void;
 };
+
+type ListSectionKey =
+  | "weeklyHighlights"
+  | "monthlyHighlights"
+  | "anomalies"
+  | "lookingAtNext"
+  | "waitingOnYou"
+  | "seoUpdates";
+
+/** Bullet cards; each is omitted from the canvas (and email) when it has no rows. */
+const LIST_SECTIONS: Record<
+  ListSectionKey,
+  { heading: string; color: string; numbered?: boolean; boldLeadIn?: boolean }
+> = {
+  weeklyHighlights: { heading: "Weekly highlights", color: "#84bd00", boldLeadIn: true },
+  monthlyHighlights: { heading: "Monthly highlights", color: "#a78bfa", boldLeadIn: true },
+  anomalies: { heading: "Anomalies to watch", color: "#ef4444", boldLeadIn: true },
+  lookingAtNext: { heading: "What we're looking at next", color: "#22d3ee", numbered: true },
+  waitingOnYou: { heading: "Waiting on you", color: "#f59e0b" },
+  seoUpdates: { heading: "Google News", color: "#22d3ee", boldLeadIn: true },
+};
+
+function isListSection(id: TaskSummarySectionId): id is ListSectionKey {
+  return id in LIST_SECTIONS;
+}
 
 function commitDraft(
   draft: TaskSummaryEmailDraft,
@@ -25,201 +50,22 @@ function commitDraft(
   return { ...next, htmlOverride: buildTaskSummaryEmailHtml(next) };
 }
 
-function renderTextWithLeadIn(text: string, boldLeadIn: boolean): React.ReactNode {
-  if (!boldLeadIn) return text;
-  const trimmed = text.trim();
-  const colonIdx = trimmed.indexOf(": ");
-  if (colonIdx > 0 && colonIdx <= 160 && colonIdx < trimmed.length - 2) {
-    return (
-      <>
-        <strong className="font-bold text-white">{trimmed.slice(0, colonIdx + 1)}</strong>
-        <span className="text-zinc-300">{trimmed.slice(colonIdx + 1)}</span>
-      </>
-    );
-  }
-  return text;
-}
-
-function CardHeaderActions({
-  editing,
-  onToggleEdit,
-  onAdd,
-  addLabel,
-}: {
-  editing: boolean;
-  onToggleEdit: () => void;
-  onAdd?: () => void;
-  addLabel?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-7 shrink-0 items-center justify-end gap-2",
-        onAdd ? "w-[114px]" : "w-[78px]",
-      )}
-    >
-      {onAdd ? (
-        <button
-          type="button"
-          tabIndex={editing ? 0 : -1}
-          aria-hidden={!editing}
-          aria-label={addLabel || "Add item"}
-          title={addLabel || "Add item"}
-          className={cn(
-            "inline-flex h-7 w-7 shrink-0 items-center justify-center text-primary hover:bg-black/60",
-            !editing && "invisible pointer-events-none",
-          )}
-          onClick={onAdd}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-        </button>
-      ) : null}
-      <button
-        type="button"
-        aria-label={editing ? "Done editing card" : "Edit card"}
-        title={editing ? "Done" : "Edit card"}
-        className={cn(
-          "inline-flex h-7 w-[78px] shrink-0 items-center justify-end gap-1 whitespace-nowrap px-1.5 text-base font-medium transition-colors hover:bg-black/60",
-          editing ? "text-primary" : "text-zinc-400 hover:text-white",
-        )}
-        onClick={onToggleEdit}
-      >
-        {editing ? (
-          <>
-            <Check className="h-4 w-4 shrink-0" aria-hidden />
-            <span>Done</span>
-          </>
-        ) : (
-          <Pencil className="h-4 w-4 shrink-0" aria-hidden />
-        )}
-      </button>
-    </div>
-  );
-}
-
-function EditableRow({
-  text,
-  marker,
-  markerColor,
-  textClassName,
-  bordered = false,
-  boldLeadIn = false,
-  cardEditing,
-  onCommit,
-  onDelete,
-}: {
-  text: string;
-  marker?: string;
-  markerColor?: string;
-  textClassName?: string;
-  bordered?: boolean;
-  boldLeadIn?: boolean;
-  cardEditing: boolean;
-  onCommit: (text: string) => void;
-  onDelete?: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-2 py-2.5",
-        bordered ? "border-b border-zinc-800" : "",
-      )}
-    >
-      {marker ? (
-        <span
-          className="w-6 shrink-0 leading-6 font-semibold text-primary"
-          style={markerColor ? { color: markerColor } : undefined}
-        >
-          {marker}
-        </span>
-      ) : null}
-      {cardEditing && editing ? (
-        <div
-          className={cn("min-w-0 flex-1 text-base leading-6 text-white outline-none", textClassName)}
-          contentEditable
-          suppressContentEditableWarning
-          role="textbox"
-          aria-label="Edit report line"
-          onBlur={(e) => {
-            onCommit((e.currentTarget.textContent ?? "").trim());
-            setEditing(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-          ref={(node) => {
-            if (node && document.activeElement !== node) {
-              node.textContent = text;
-              node.focus();
-            }
-          }}
-        />
-      ) : (
-        <p className={cn("min-w-0 flex-1 text-base leading-6 text-white", textClassName)}>
-          {renderTextWithLeadIn(text, boldLeadIn)}
-        </p>
-      )}
-      <div
-        className={cn(
-          "flex h-6 w-[54px] shrink-0 items-center justify-end gap-1.5",
-          !cardEditing && "invisible pointer-events-none",
-        )}
-        aria-hidden={!cardEditing}
-      >
-        <button
-          type="button"
-          tabIndex={cardEditing ? 0 : -1}
-          aria-label="Edit row"
-          title="Edit"
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-zinc-400 hover:text-white"
-          onClick={() => setEditing(true)}
-        >
-          <Pencil className="h-4 w-4" aria-hidden />
-        </button>
-        {onDelete ? (
-          <button
-            type="button"
-            tabIndex={cardEditing ? 0 : -1}
-            aria-label="Delete row"
-            title="Delete"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-zinc-400 hover:text-red-400"
-            onClick={onDelete}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden />
-          </button>
-        ) : (
-          <span className="h-6 w-6 shrink-0" aria-hidden />
-        )}
-      </div>
-    </div>
-  );
-}
-
 function InlineEditableList({
   heading,
   headingColor,
   numbered,
   boldLeadIn = false,
-  grouped = false,
   cardEditing,
   onToggleCardEdit,
-  showCardEditToggle = false,
   items,
   onChange,
 }: {
-  heading?: string;
-  headingColor?: string;
+  heading: string;
+  headingColor: string;
   numbered?: boolean;
   boldLeadIn?: boolean;
-  grouped?: boolean;
   cardEditing: boolean;
-  onToggleCardEdit?: () => void;
-  showCardEditToggle?: boolean;
+  onToggleCardEdit: () => void;
   items: TaskSummaryListItem[];
   onChange: (items: TaskSummaryListItem[]) => void;
 }) {
@@ -231,83 +77,35 @@ function InlineEditableList({
     }
     onChange(items.map((row) => (row.id === id ? { ...row, text: nextText } : row)));
   };
-  const deleteRow = (id: string) => {
-    onChange(items.filter((row) => row.id !== id));
-  };
-  const addRow = () => onChange([...items, makeListItem("New item")]);
-  const buckets = grouped ? groupTaskSummaryListItems(items) : null;
 
   return (
     <div>
       <div className="mb-1 flex h-7 items-center justify-between gap-2">
-        {heading ? (
-          <h3
-            className="text-base font-bold uppercase tracking-wider text-zinc-400"
-            style={headingColor ? { color: headingColor } : undefined}
-          >
-            {heading}
-          </h3>
-        ) : (
-          <span />
-        )}
-        {showCardEditToggle && onToggleCardEdit ? (
-          <CardHeaderActions
-            editing={cardEditing}
-            onToggleEdit={onToggleCardEdit}
-            onAdd={addRow}
-            addLabel={`Add ${heading || "section"} item`}
-          />
-        ) : (
-          <button
-            type="button"
-            tabIndex={cardEditing ? 0 : -1}
-            aria-hidden={!cardEditing}
-            aria-label={`Add ${heading || "section"} item`}
-            title={`Add ${heading || "section"} item`}
-            className={cn(
-              "inline-flex h-7 w-7 shrink-0 items-center justify-center text-primary hover:bg-black/60",
-              !cardEditing && "invisible pointer-events-none",
-            )}
-            onClick={addRow}
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-          </button>
-        )}
+        <h3
+          className="text-base font-bold uppercase tracking-wider"
+          style={{ color: headingColor }}
+        >
+          {heading}
+        </h3>
+        <CardHeaderActions
+          editing={cardEditing}
+          onToggleEdit={onToggleCardEdit}
+          onAdd={() => onChange([...items, makeListItem("New item")])}
+          addLabel={`Add ${heading} item`}
+        />
       </div>
-      {buckets
-        ? buckets.map((bucket, bucketIndex) => (
-            <div
-              key={bucket.group ?? `ungrouped-${bucketIndex}`}
-              className={bucketIndex > 0 ? "mt-3" : undefined}
-            >
-              {bucket.group ? (
-                <p className="mb-1 text-base font-bold text-white">{bucket.group}</p>
-              ) : null}
-              {bucket.items.map((item, pos) => (
-                <EditableRow
-                  key={item.id}
-                  marker="•"
-                  text={item.text}
-                  bordered={pos < bucket.items.length - 1}
-                  cardEditing={cardEditing}
-                  onCommit={(text) => updateText(item.id, text)}
-                  onDelete={() => deleteRow(item.id)}
-                />
-              ))}
-            </div>
-          ))
-        : rows.map((item, index) => (
-            <EditableRow
-              key={item.id}
-              marker={numbered ? `${index + 1}.` : "•"}
-              text={item.text}
-              bordered={index < rows.length - 1}
-              boldLeadIn={boldLeadIn}
-              cardEditing={cardEditing}
-              onCommit={(text) => updateText(item.id, text)}
-              onDelete={() => deleteRow(item.id)}
-            />
-          ))}
+      {rows.map((item, index) => (
+        <EditableRow
+          key={item.id}
+          marker={numbered ? `${index + 1}.` : "•"}
+          text={item.text}
+          bordered={index < rows.length - 1}
+          boldLeadIn={boldLeadIn}
+          cardEditing={cardEditing}
+          onCommit={(text) => updateText(item.id, text)}
+          onDelete={() => onChange(items.filter((row) => row.id !== item.id))}
+        />
+      ))}
     </div>
   );
 }
@@ -391,6 +189,16 @@ function ChangelogCard({
           .map((item, iIdx) => ({ item: item.trim(), iIdx }))
           .filter((row) => row.item.length > 0);
         if (!section.heading.trim() || visibleItems.length === 0) return null;
+        const setItems = (mutate: (copy: string[]) => void) =>
+          onChange({
+            ...entry,
+            sections: entry.sections.map((sec, k) => {
+              if (k !== sIdx) return sec;
+              const copy = [...sec.items];
+              mutate(copy);
+              return { ...sec, items: copy };
+            }),
+          });
         return (
           <div key={`sec-${sIdx}`} className="mt-3">
             <p className="mb-1 text-base font-bold text-white">{section.heading}</p>
@@ -401,25 +209,13 @@ function ChangelogCard({
                 text={item}
                 bordered={pos < visibleItems.length - 1}
                 cardEditing={cardEditing}
-                onCommit={(next) => {
-                  const nextSections = entry.sections.map((sec, k) => {
-                    if (k !== sIdx) return sec;
-                    const copy = [...sec.items];
+                onCommit={(next) =>
+                  setItems((copy) => {
                     if (!next) copy.splice(iIdx, 1);
                     else copy[iIdx] = next;
-                    return { ...sec, items: copy };
-                  });
-                  onChange({ ...entry, sections: nextSections });
-                }}
-                onDelete={() => {
-                  const nextSections = entry.sections.map((sec, k) => {
-                    if (k !== sIdx) return sec;
-                    const copy = [...sec.items];
-                    copy.splice(iIdx, 1);
-                    return { ...sec, items: copy };
-                  });
-                  onChange({ ...entry, sections: nextSections });
-                }}
+                  })
+                }
+                onDelete={() => setItems((copy) => copy.splice(iIdx, 1))}
               />
             ))}
           </div>
@@ -436,19 +232,9 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
 
   const patch = (partial: Partial<TaskSummaryEmailDraft>) => onChange(commitDraft(draft, partial));
   const order: TaskSummarySectionId[] =
-    draft.sectionOrder?.length > 0
-      ? draft.sectionOrder
-      : [
-          "executive",
-          "lookingAtNext",
-          "waitingOnYou",
-          "doneThisWeek",
-          "inProgress",
-          "changelog",
-          "seoUpdates",
-          "footer",
-        ];
+    draft.sectionOrder?.length > 0 ? draft.sectionOrder : TASK_SUMMARY_SECTION_ORDER;
   const sections = order.filter((id) => draft.sectionEnabled?.[id] !== false);
+  const clientCards = (draft.clientCards ?? []).filter((card) => card.enabled);
 
   return (
     <div className="neo-pulse-manager-tab-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] px-3 py-4">
@@ -535,99 +321,54 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
             );
           }
 
-          if (section === "lookingAtNext") {
-            if (!draft.lookingAtNext.some((item) => item.enabled && item.text.trim())) {
-              return null;
-            }
-            const cardEditing = editingCardId === "lookingAtNext";
+          if (isListSection(section)) {
+            const items = draft[section] ?? [];
+            if (!items.some((item) => item.enabled && item.text.trim())) return null;
+            const meta = LIST_SECTIONS[section];
             return (
               <section
-                key="lookingAtNext"
+                key={section}
                 className="rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #22d3ee" }}
+                style={{ borderLeft: `4px solid ${meta.color}` }}
               >
                 <InlineEditableList
-                  heading="What we're looking at next"
-                  headingColor="#22d3ee"
-                  numbered
-                  cardEditing={cardEditing}
-                  showCardEditToggle
-                  onToggleCardEdit={() => toggleCard("lookingAtNext")}
-                  items={draft.lookingAtNext}
-                  onChange={(lookingAtNext) => patch({ lookingAtNext })}
+                  heading={meta.heading}
+                  headingColor={meta.color}
+                  numbered={meta.numbered}
+                  boldLeadIn={meta.boldLeadIn}
+                  cardEditing={editingCardId === section}
+                  onToggleCardEdit={() => toggleCard(section)}
+                  items={items}
+                  onChange={(next) => patch({ [section]: next })}
                 />
               </section>
             );
           }
 
-          if (section === "waitingOnYou") {
-            if (!draft.waitingOnYou.some((item) => item.enabled && item.text.trim())) return null;
-            const cardEditing = editingCardId === "waitingOnYou";
+          if (section === "clientCards") {
+            if (clientCards.length === 0) return null;
             return (
-              <section
-                key="waitingOnYou"
-                className="rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #f59e0b" }}
-              >
-                <InlineEditableList
-                  heading="Waiting on you"
-                  headingColor="#f59e0b"
-                  cardEditing={cardEditing}
-                  showCardEditToggle
-                  onToggleCardEdit={() => toggleCard("waitingOnYou")}
-                  items={draft.waitingOnYou}
-                  onChange={(waitingOnYou) => patch({ waitingOnYou })}
-                />
-              </section>
-            );
-          }
-
-          if (section === "doneThisWeek") {
-            if (!(draft.doneThisWeek ?? []).some((item) => item.enabled && item.text.trim())) {
-              return null;
-            }
-            const cardEditing = editingCardId === "doneThisWeek";
-            return (
-              <section
-                key="doneThisWeek"
-                className="rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #84bd00" }}
-              >
-                <InlineEditableList
-                  heading="Done this week"
-                  headingColor="#84bd00"
-                  grouped
-                  cardEditing={cardEditing}
-                  showCardEditToggle
-                  onToggleCardEdit={() => toggleCard("doneThisWeek")}
-                  items={draft.doneThisWeek ?? []}
-                  onChange={(doneThisWeek) => patch({ doneThisWeek })}
-                />
-              </section>
-            );
-          }
-
-          if (section === "inProgress") {
-            if (!(draft.inProgress ?? []).some((item) => item.enabled && item.text.trim())) {
-              return null;
-            }
-            const cardEditing = editingCardId === "inProgress";
-            return (
-              <section
-                key="inProgress"
-                className="rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #52525b" }}
-              >
-                <InlineEditableList
-                  heading="In progress"
-                  grouped
-                  cardEditing={cardEditing}
-                  showCardEditToggle
-                  onToggleCardEdit={() => toggleCard("inProgress")}
-                  items={draft.inProgress ?? []}
-                  onChange={(inProgress) => patch({ inProgress })}
-                />
-              </section>
+              <React.Fragment key="clientCards">
+                <h3 className="pt-1 text-base font-bold uppercase tracking-wider text-zinc-400">
+                  Client highlights
+                </h3>
+                <TaskSummaryPortfolioBar cards={clientCards} />
+                {clientCards.map((card) => (
+                  <TaskSummaryClientCard
+                    key={card.id}
+                    card={card}
+                    cardEditing={editingCardId === card.id}
+                    onToggleEdit={() => toggleCard(card.id)}
+                    onChange={(updated) =>
+                      patch({
+                        clientCards: draft.clientCards.map((row) =>
+                          row.id === updated.id ? updated : row,
+                        ),
+                      })
+                    }
+                  />
+                ))}
+              </React.Fragment>
             );
           }
 
@@ -653,31 +394,6 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
                   );
                 })}
               </React.Fragment>
-            );
-          }
-
-          if (section === "seoUpdates") {
-            if (!(draft.seoUpdates ?? []).some((item) => item.enabled && item.text.trim())) {
-              return null;
-            }
-            const cardEditing = editingCardId === "seoUpdates";
-            return (
-              <section
-                key="seoUpdates"
-                className="rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #22d3ee" }}
-              >
-                <InlineEditableList
-                  heading="Google News"
-                  headingColor="#22d3ee"
-                  boldLeadIn
-                  cardEditing={cardEditing}
-                  showCardEditToggle
-                  onToggleCardEdit={() => toggleCard("seoUpdates")}
-                  items={draft.seoUpdates ?? []}
-                  onChange={(seoUpdates) => patch({ seoUpdates })}
-                />
-              </section>
             );
           }
 

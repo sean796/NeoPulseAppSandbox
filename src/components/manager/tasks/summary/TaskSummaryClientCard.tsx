@@ -1,0 +1,286 @@
+import React from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
+import {
+  TASK_SUMMARY_HIGHLIGHT_TONES,
+  toneMeta,
+  type TaskSummaryClientCard as ClientCard,
+  type TaskSummaryHighlightTone,
+} from "@/lib/task-summary-email/task-summary-email-types";
+import {
+  aiDeltaPill,
+  comparisonBarWidths,
+  formatAddedMonth,
+  formatCount,
+  gaugeWidthPct,
+  portfolioToneCounts,
+  sessionsDeltaPill,
+  type DeltaPill,
+} from "@/lib/task-summary-email/task-summary-email-card-html";
+import { CardHeaderActions, EditableRow } from "./TaskSummaryEditableRow";
+
+function MetricPill({ pill }: { pill: DeltaPill | null }): React.ReactElement | null {
+  if (!pill) return null;
+  return (
+    <span
+      className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold tabular-nums whitespace-nowrap"
+      style={{ background: pill.bg, color: pill.fg }}
+    >
+      {pill.label}
+    </span>
+  );
+}
+
+/** Portfolio-level segmented bar rendered above the client cards. */
+export function TaskSummaryPortfolioBar({ cards }: { cards: ClientCard[] }): React.ReactElement | null {
+  const counts = portfolioToneCounts(cards);
+  if (counts.total <= 1) return null;
+  const pct = (n: number) => `${Math.max(4, Math.round((n / counts.total) * 100))}%`;
+  return (
+    <section className="rounded-md bg-[#141416] px-5 py-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
+          Client pulse ({counts.total} sites)
+        </span>
+        <div className="flex flex-wrap items-center gap-4 text-base font-bold tabular-nums">
+          {counts.improving > 0 ? (
+            <span className="text-[#22c55e]">● {counts.improving} Improving</span>
+          ) : null}
+          {counts.warming > 0 ? (
+            <span className="text-[#f59e0b]">● {counts.warming} Warming phase</span>
+          ) : null}
+          {counts.neutral > 0 ? (
+            <span className="text-[#94a3b8]">● {counts.neutral} Neutral</span>
+          ) : null}
+          {counts.declining > 0 ? (
+            <span className="text-[#ef4444]">● {counts.declining} Declining</span>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+        {counts.improving > 0 ? (
+          <div style={{ width: pct(counts.improving), background: "#22c55e" }} />
+        ) : null}
+        {counts.warming > 0 ? (
+          <div style={{ width: pct(counts.warming), background: "#f59e0b" }} />
+        ) : null}
+        {counts.neutral > 0 ? (
+          <div style={{ width: pct(counts.neutral), background: "#64748b" }} />
+        ) : null}
+        {counts.declining > 0 ? (
+          <div style={{ width: pct(counts.declining), background: "#ef4444" }} />
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+type Props = {
+  card: ClientCard;
+  cardEditing: boolean;
+  onToggleEdit: () => void;
+  onChange: (next: ClientCard) => void;
+};
+
+/** Compact top card: status, subtitle, 2-tile visual graphs (monthly GA4 sessions + AI gauge), Done list, takeaway. */
+export function TaskSummaryClientCard({
+  card,
+  cardEditing,
+  onToggleEdit,
+  onChange,
+}: Props): React.ReactElement {
+  const tone = toneMeta(card.tone);
+  const doneTasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
+  const {
+    sessionsMonthly,
+    sessionsMonthlyPrior,
+    sessionsMonthlyPct,
+    sessions7d,
+    monthLabel,
+    priorMonthLabel,
+    addedDate,
+    aiVisibilityPct,
+    aiVisibilityDelta,
+  } = card.metrics;
+  const nowLabel = monthLabel || "Last mo";
+  const prevLabel = priorMonthLabel || "Prior";
+  const sessionsHeading =
+    monthLabel && priorMonthLabel
+      ? `${monthLabel} vs ${priorMonthLabel} GA4 sessions`
+      : "GA4 organic sessions";
+  const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
+  const sessionsMeta = [
+    sessions7d !== null ? `Last 7d: ${formatCount(sessions7d)}` : null,
+    addedLabel ? `Added ${addedLabel}` : null,
+  ].filter(Boolean);
+  const hasPrior =
+    sessionsMonthly !== null && sessionsMonthlyPrior !== null && sessionsMonthlyPrior > 0;
+  const bars =
+    sessionsMonthly !== null
+      ? hasPrior
+        ? comparisonBarWidths(sessionsMonthly, sessionsMonthlyPrior!)
+        : { nowPct: 100, priorPct: 0 }
+      : null;
+
+  return (
+    <section
+      className="rounded-md bg-[#141416] px-5 py-4"
+      style={{ borderLeft: `4px solid ${tone.border}` }}
+    >
+      <div className="flex h-8 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tone.dot }} aria-hidden />
+          <h3 className="truncate text-lg font-bold text-white">{card.name}</h3>
+          <div className="w-[175px] shrink-0">
+            {cardEditing ? (
+              <Select
+                value={card.tone}
+                onValueChange={(value) => onChange({ ...card, tone: value as TaskSummaryHighlightTone })}
+              >
+                <SelectTrigger
+                  aria-label={`${card.name} status`}
+                  className="h-8 rounded-none border-0 bg-zinc-900 text-base focus-visible:ring-2 [&>span]:line-clamp-none"
+                >
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TASK_SUMMARY_HIGHLIGHT_TONES.map((row) => (
+                    <SelectItem key={row.id} value={row.id} className="text-base">
+                      {row.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span
+                className="text-base font-bold uppercase tracking-wider whitespace-nowrap"
+                style={{ color: tone.dot }}
+              >
+                {tone.label}
+              </span>
+            )}
+          </div>
+        </div>
+        <CardHeaderActions editing={cardEditing} onToggleEdit={onToggleEdit} />
+      </div>
+
+      <EditableRow
+        text={card.subtitle}
+        textClassName="text-zinc-400"
+        cardEditing={cardEditing}
+        onCommit={(subtitle) => onChange({ ...card, subtitle })}
+      />
+
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-md bg-[#0d0d0f] p-3.5">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
+              {sessionsHeading}
+            </span>
+            <MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />
+          </div>
+          {sessionsMonthly === null ? (
+            <>
+              <p className="py-2 text-base text-zinc-400">Baseline syncing</p>
+              {sessionsMeta.length > 0 ? (
+                <p className="text-base tabular-nums text-zinc-400">{sessionsMeta.join(" · ")}</p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p className="mb-3 text-2xl font-bold tabular-nums text-white">
+                {formatCount(sessionsMonthly)}
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-16 shrink-0 whitespace-nowrap text-base text-zinc-400">
+                    {nowLabel}
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${bars!.nowPct}%`, background: tone.dot }}
+                    />
+                  </div>
+                  <span className="w-14 shrink-0 text-right text-base font-bold tabular-nums text-white">
+                    {formatCount(sessionsMonthly)}
+                  </span>
+                </div>
+                {hasPrior ? (
+                  <div className="flex items-center gap-2">
+                    <span className="w-16 shrink-0 whitespace-nowrap text-base text-zinc-400">
+                      {prevLabel}
+                    </span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                      <div
+                        className="h-full rounded-full bg-zinc-500"
+                        style={{ width: `${bars!.priorPct}%` }}
+                      />
+                    </div>
+                    <span className="w-14 shrink-0 text-right text-base tabular-nums text-zinc-300">
+                      {formatCount(sessionsMonthlyPrior!)}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-base text-zinc-400">Baseline building</p>
+                )}
+              </div>
+              {sessionsMeta.length > 0 ? (
+                <p className="mt-2 text-base tabular-nums text-zinc-400">
+                  {sessionsMeta.join(" · ")}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="rounded-md bg-[#0d0d0f] p-3.5">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
+              AI visibility
+            </span>
+            <MetricPill pill={aiDeltaPill(aiVisibilityDelta)} />
+          </div>
+          {aiVisibilityPct === null ? (
+            <p className="py-2 text-base text-zinc-400">Not tracked yet</p>
+          ) : (
+            <>
+              <p className="mb-3 text-2xl font-bold tabular-nums text-white">{aiVisibilityPct}%</p>
+              <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-[#84bd00]"
+                  style={{ width: `${gaugeWidthPct(aiVisibilityPct)}%` }}
+                />
+              </div>
+              <div className="mt-1.5 flex justify-between text-base tabular-nums text-zinc-400">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {doneTasks.length > 0 ? (
+        <div className="mt-3">
+          <p className="mb-1 text-base font-bold uppercase tracking-wider text-zinc-400">Done</p>
+          <ul className="space-y-0.5">
+            {doneTasks.map((task) => (
+              <li key={task.id} className="text-base leading-6 text-white">
+                <span className="font-bold text-[#84bd00]">✓</span> {task.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="mt-3 rounded bg-[#0d0d0f] px-3">
+        <EditableRow
+          text={card.callout}
+          cardEditing={cardEditing}
+          onCommit={(callout) => onChange({ ...card, callout })}
+        />
+      </div>
+    </section>
+  );
+}

@@ -12,6 +12,10 @@ import {
   type TaskSummarySourcePacket,
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
+import {
+  baselineClientCards,
+  type WeeklySummaryMetrics,
+} from "@/lib/task-summary-email/task-summary-email-metrics";
 
 function isoDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
@@ -217,57 +221,10 @@ function formatDueDateLabel(dueDate: string | null | undefined): string {
   });
 }
 
-function taskClientLabel(task: TaskSummarySourceTask): string {
-  const rawNames =
-    task.siteNames && task.siteNames.length > 0
-      ? task.siteNames
-      : task.siteName && task.siteName !== "Across accounts"
-        ? [task.siteName]
-        : [];
-  const unique: string[] = [];
-  const seen = new Set<string>();
-  for (const name of rawNames) {
-    const clean = name.trim();
-    if (!clean || clean === "Across accounts") continue;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(clean);
-  }
-  return unique.toSorted((a, b) => a.localeCompare(b)).join(", ");
-}
-
-function formatTaskLine(
-  task: TaskSummarySourceTask,
-  opts?: { includeDueDate?: boolean },
-): string {
-  const title = task.title.trim();
-  const context = (task.description || task.stepSummary || "").replace(/\s+/g, " ").trim();
-  const hasContext = Boolean(context && context.toLowerCase() !== title.toLowerCase());
-  const base = hasContext
-    ? `${title.endsWith(":") ? title : `${title}:`} ${context}`
-    : title;
-  if (!opts?.includeDueDate) return base;
-  const due = formatDueDateLabel(task.dueDate);
-  return due ? `${base} (Due ${due})` : base;
-}
-
-function sortTasksForCategory(tasks: TaskSummarySourceTask[]): TaskSummarySourceTask[] {
-  return [...tasks].sort((a, b) => {
-    const ca = taskClientLabel(a);
-    const cb = taskClientLabel(b);
-    if (ca !== cb) {
-      if (!ca) return 1;
-      if (!cb) return -1;
-      return ca.localeCompare(cb);
-    }
-    return a.title.localeCompare(b.title);
-  });
-}
-
 /** Deterministic baseline draft before OpenRouter enrichment. */
 export function buildBaselineTaskSummaryDraft(args: {
   packet: TaskSummarySourcePacket;
+  metrics?: WeeklySummaryMetrics | null;
   delivery?: Partial<TaskSummaryDeliveryDefaults>;
 }): TaskSummaryEmailDraft {
   const { packet } = args;
@@ -307,16 +264,28 @@ export function buildBaselineTaskSummaryDraft(args: {
       return makeListItem(label, `next-${task.id}`);
     });
   draft.waitingOnYou = [];
-  draft.doneThisWeek = sortTasksForCategory(packet.completedInPeriod).map((task) =>
-    makeListItem(formatTaskLine(task), `done-${task.id}`, taskClientLabel(task) || undefined),
-  );
-  draft.inProgress = sortTasksForCategory(packet.activeInHand).map((task) =>
-    makeListItem(
-      formatTaskLine(task, { includeDueDate: true }),
-      `inprog-${task.id}`,
-      taskClientLabel(task) || undefined,
-    ),
-  );
+  draft.clientCards = args.metrics
+    ? attachDoneTasksToCards(baselineClientCards(args.metrics), packet)
+    : [];
 
   return draft;
+}
+
+const MAX_DONE_PER_CARD = 3;
+
+/** Put each site's completed Manager tasks (max 3 titles) on the matching client card. */
+function attachDoneTasksToCards(
+  cards: ReturnType<typeof baselineClientCards>,
+  packet: TaskSummarySourcePacket,
+) {
+  const bySite = new Map(packet.bySite.map((site) => [site.siteId, site.completedInPeriod]));
+  return cards.map((card) => {
+    const completed = bySite.get(card.siteId) ?? [];
+    return {
+      ...card,
+      doneTasks: completed.slice(0, MAX_DONE_PER_CARD).map((task) =>
+        makeListItem(task.title.trim() || "Untitled task", `done-${card.siteId}-${task.id}`),
+      ),
+    };
+  });
 }

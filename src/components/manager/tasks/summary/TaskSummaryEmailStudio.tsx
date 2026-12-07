@@ -16,8 +16,8 @@ import {
   buildGoogleSeoNewsletterPromptContext,
   selectLatestGoogleSeoEntryForSummary,
 } from "@/lib/task-summary-email/task-summary-email-seo-updates";
+import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 import {
-  buildBaselineTaskSummaryDraft,
   buildTaskSummaryPacketFromSelection,
   defaultSummaryRange,
   managerTasksToSummaryTasks,
@@ -229,41 +229,8 @@ export function TaskSummaryEmailStudio({
     setStatusLine("Delivery defaults saved");
   }, [draft.delivery, teamId]);
 
-  const syncDraftSiteCards = useCallback(
-    (nextTasks: typeof selectedTasks) => {
-      setDraft((prev) => {
-        const packet = buildTaskSummaryPacketFromSelection({
-          selectedTasks: nextTasks,
-          rangeStartIso: prev.rangeStartIso,
-          rangeEndIso: prev.rangeEndIso,
-        });
-        const baseline = buildBaselineTaskSummaryDraft({
-          packet,
-          delivery: prev.delivery,
-        });
-        const merged = normalizeTaskSummaryDraft({
-          ...prev,
-          rollupLine: baseline.rollupLine,
-          doneThisWeek: baseline.doneThisWeek,
-          inProgress: baseline.inProgress,
-          htmlOverride: "",
-        });
-        return {
-          ...merged,
-          htmlOverride: buildTaskSummaryEmailHtml(merged),
-        };
-      });
-    },
-    [],
-  );
-
   const handleGenerate = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
-    if (selectedTasks.length === 0) {
-      setStatusLine("Select at least one task to generate.");
-      syncDraftSiteCards([]);
-      return;
-    }
     setBusy("generate");
     setStatusLine("Generating summary…");
     try {
@@ -295,18 +262,23 @@ export function TaskSummaryEmailStudio({
         rangeStartIso: draft.rangeStartIso,
         rangeEndIso: draft.rangeEndIso,
       });
-      const [seoNewsletterJson, changelogEntries] = await Promise.all([
+      const [metrics, seoNewsletterJson, changelogEntries] = await Promise.all([
+        fetchWeeklySummaryMetrics(),
         loadSeoNewsletterForDraft().catch(() => null),
         loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
           () => [] as TaskSummaryEmailDraft["changelogEntries"],
         ),
       ]);
+      if (metrics.clients.length === 0) {
+        throw new Error("No clients came back from White Label, so there is nothing to summarize.");
+      }
       const activeChangelogEntry =
         draft.sectionEnabled.changelog !== false
           ? (changelogEntries[0] ?? draft.changelogEntries[0] ?? null)
           : null;
       const next = await generateTaskSummaryEmailDraft({
         packet,
+        metrics,
         delivery: draft.delivery,
         seoUpdateNewsletterJson:
           draft.sectionEnabled.seoUpdates !== false ? (seoNewsletterJson ?? undefined) : undefined,
@@ -333,7 +305,7 @@ export function TaskSummaryEmailStudio({
         };
       });
       setStatusLine(
-        `Generated · ${packet.completedInPeriod.length} done · ${packet.activeInHand.length} in progress`,
+        `Generated · ${metrics.clients.length} clients · ${packet.completedInPeriod.length} tasks done`,
       );
     } catch (err) {
       setStatusLine(err instanceof Error ? err.message : "Auto-generate failed.");
@@ -349,14 +321,8 @@ export function TaskSummaryEmailStudio({
     draft.sectionEnabled.changelog,
     draft.sectionEnabled.seoUpdates,
     selectedTasks,
-    syncDraftSiteCards,
     teamId,
   ]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    syncDraftSiteCards(selectedTasks);
-  }, [hydrated, selectedTasks, syncDraftSiteCards]);
 
   useEffect(() => {
     if (!hydrated || busy !== "idle") return;
@@ -364,16 +330,11 @@ export function TaskSummaryEmailStudio({
     lastSelectionKeyRef.current = selectionKey;
     if (!autoSummarizedRef.current) {
       autoSummarizedRef.current = true;
-      if (selectedTasks.length === 0) {
-        setSplashOn(false);
-        return;
-      }
       void handleGenerate().finally(() => setSplashOn(false));
       return;
     }
-    if (selectedTasks.length === 0) return;
     void handleGenerate();
-  }, [busy, handleGenerate, hydrated, selectedTasks.length, selectionKey]);
+  }, [busy, handleGenerate, hydrated, selectionKey]);
 
   const handleSend = useCallback(async () => {
     if (!teamId || busy !== "idle") return;
@@ -426,8 +387,6 @@ export function TaskSummaryEmailStudio({
     }
   }, [busy, draft.delivery, emailParts, teamId]);
 
-  void statusLine;
-
   return (
     <div className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-black font-sans text-base">
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
@@ -454,6 +413,7 @@ export function TaskSummaryEmailStudio({
           onSend={() => void handleSend()}
           sendDisabled={!teamId || busy !== "idle"}
           sendBusy={busy === "send"}
+          statusLine={statusLine}
         />
       </aside>
     </div>

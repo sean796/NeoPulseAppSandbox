@@ -12,6 +12,7 @@ export type TaskSummaryEmailDockProps = {
   onSend: () => void;
   sendDisabled?: boolean;
   sendBusy?: boolean;
+  statusLine: string;
 };
 
 export function TaskSummaryEmailDock({
@@ -22,6 +23,7 @@ export function TaskSummaryEmailDock({
   onSend,
   sendDisabled = false,
   sendBusy = false,
+  statusLine,
 }: TaskSummaryEmailDockProps): React.ReactElement {
   const humanMembers = members.filter((m) => !m.isBot && m.email.trim());
 
@@ -104,6 +106,9 @@ export function TaskSummaryEmailDock({
         <Button type="button" variant="quiet" onClick={onSaveDeliveryDefaults}>
           Save delivery defaults
         </Button>
+        <p role="status" className="min-h-6 break-words text-base text-muted-foreground">
+          {statusLine}
+        </p>
       </section>
     </div>
   );

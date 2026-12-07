@@ -42,6 +42,12 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			return;
 		}
 
+		if ( $subpath === 'white-label/weekly-summary' && $method === 'GET' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label_Summary::fetch();
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
 		if ( $subpath === 'white-label/mcp' ) {
 			Neo_Pulse_App_Organic_Dashboard_White_Label_Mcp::dispatch_http( $method, $body );
 			return;

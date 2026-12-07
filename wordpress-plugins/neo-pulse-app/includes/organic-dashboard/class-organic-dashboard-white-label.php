@@ -351,7 +351,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @param array{startDate:string,endDate:string} $dates
 	 * @param list<string>                           $sections promptwatch|ndusLeads|ga4|gsc|gbp|ranked|localGrid
 	 */
-	private static function prefetch_repo_files( array $sites, array $dates, array $sections ): void {
+	public static function prefetch_repo_files( array $sites, array $dates, array $sections ): void {
 		Neo_Pulse_App_Github_Seo_Data::prefetch_texts( array( 'catalog.json', 'sites.json' ) );
 		$start  = $dates['startDate'];
 		$end    = $dates['endDate'];
@@ -656,7 +656,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function all_sites(): array {
+	public static function all_sites(): array {
 		$mirror = Neo_Pulse_App_Sites_Sync::load_public_mirror();
 		$sites  = is_array( $mirror ) && isset( $mirror['sites'] ) && is_array( $mirror['sites'] ) ? $mirror['sites'] : array();
 		$out    = array();
@@ -774,7 +774,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		return 'error';
 	}
 
-	private static function public_site_meta( array $site ): array {
+	public static function public_site_meta( array $site ): array {
 		return array(
 			'id'            => trim( (string) ( $site['id'] ?? '' ) ),
 			'name'          => trim( (string) ( $site['name'] ?? '' ) ),
