@@ -83,12 +83,12 @@ trait Neo_Pulse_App_Organic_Dashboard_Local_Grid_Trait_Workspace_Scans {
 			);
 		}
 		$panels = isset( $workspace['panels'] ) && is_array( $workspace['panels'] ) ? $workspace['panels'] : array();
-		if ( empty( $panels ) || count( $panels ) > 12 ) {
+		if ( empty( $panels ) || count( $panels ) > 32 ) {
 			return array(
 				'statusCode' => 400,
 				'body'       => array(
 					'ok'    => false,
-					'error' => 'Workspace must include 1–12 panels.',
+					'error' => 'Workspace must include 1–32 panels.',
 				),
 			);
 		}

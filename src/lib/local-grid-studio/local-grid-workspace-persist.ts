@@ -83,7 +83,8 @@ export function parsePersistedWorkspace(
   const doc = raw as Record<string, unknown>;
   if (doc.version !== 1) return null;
   const rawPanels = doc.panels;
-  if (!Array.isArray(rawPanels) || rawPanels.length === 0 || rawPanels.length > 12) return null;
+  // Advance Blinds and similar clients can have 13+ Integrations locations.
+  if (!Array.isArray(rawPanels) || rawPanels.length === 0 || rawPanels.length > 32) return null;
 
   const panels: LocalGridWorkspacePanel[] = [];
   for (const row of rawPanels) {

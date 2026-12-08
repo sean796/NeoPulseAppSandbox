@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-types";
 import type { WhiteLabelLocalGridPayload } from "@/lib/white-label-report/white-label-report-types";
 import { aggregateLocalGridScan } from "@/lib/local-grid-studio/local-grid-aggregator";
-import { localGridLocationTabLabel } from "@/components/organic-dashboard/local-grid/local-grid-panel-helpers";
+import {
+  localGridLocationPlaceKey,
+  localGridLocationTabLabel,
+} from "@/components/organic-dashboard/local-grid/local-grid-panel-helpers";
 import { LocalGridLocationTabBar } from "@/components/organic-dashboard/local-grid/LocalGridLocationTabBar";
 import { LocalGridMapCanvas } from "@/components/organic-dashboard/local-grid/LocalGridMapCanvas";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
@@ -161,15 +164,29 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
 
   const locationSlots = useMemo(() => {
     const fromWorkspace = localGrid?.locations?.filter((loc) => loc.id.trim() !== "") ?? [];
-    if (fromWorkspace.length >= 2) {
-      return fromWorkspace;
+    const raw =
+      fromWorkspace.length >= 2
+        ? fromWorkspace
+        : scans.map((scan) => ({
+            id: scan.scanId,
+            scanId: scan.scanId,
+            address: scan.targetBusiness?.address,
+          }));
+    // One tab per city. Duplicate workspace panels must not multiply the tab strip.
+    const seen = new Set<string>();
+    const unique: typeof raw = [];
+    for (const slot of raw) {
+      const key =
+        localGridLocationPlaceKey(slot.address) ||
+        localGridLocationPlaceKey(scanById.get(slot.scanId)?.targetBusiness?.address) ||
+        slot.scanId ||
+        slot.id;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      unique.push(slot);
     }
-    return scans.map((scan) => ({
-      id: scan.scanId,
-      scanId: scan.scanId,
-      address: scan.targetBusiness?.address,
-    }));
-  }, [localGrid?.locations, scans]);
+    return unique;
+  }, [localGrid?.locations, scans, scanById]);
 
   const locationTabs = useMemo(
     () =>

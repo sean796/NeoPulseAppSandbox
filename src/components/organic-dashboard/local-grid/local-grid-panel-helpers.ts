@@ -54,37 +54,40 @@ function isRegionOrCountryToken(raw: string): boolean {
   return false;
 }
 
+/** City token from an address (not province/state/postal). */
+export function localGridLocationCityFromAddress(address?: string | null): string {
+  const raw = address?.trim() ?? "";
+  if (!raw) return "";
+  const parts = raw.split(",").map((p) => p.trim()).filter(Boolean);
+  while (
+    parts.length > 1 &&
+    (isPostalToken(parts[parts.length - 1]!) || isRegionOrCountryToken(parts[parts.length - 1]!))
+  ) {
+    parts.pop();
+  }
+  const city = parts[parts.length - 1]?.trim() ?? "";
+  if (city && !isPostalToken(city) && !isRegionOrCountryToken(city)) return city;
+  const first = parts[0]?.trim() ?? "";
+  if (first && !isPostalToken(first) && !isRegionOrCountryToken(first)) return first;
+  return raw;
+}
+
+/** Stable place key for deduping Local Grid tabs/panels. */
+export function localGridLocationPlaceKey(address?: string | null, fallback?: string | null): string {
+  const city = localGridLocationCityFromAddress(address) || (fallback?.trim() ?? "");
+  return city.toLowerCase().replace(/\s+/g, " ");
+}
+
 /** City (not province/state) for location tabs. */
 export function localGridLocationTabLabel(args: {
   address?: string | null;
   cityFallback?: string | null;
   scanIndex?: number;
 }): string {
-  const address = args.address?.trim() ?? "";
-  if (address) {
-    const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
-    // Strip trailing postal / province|state / country so "City, Manitoba" → City
-    // and "Street, City, Manitoba, R0G 1R0" → City.
-    while (
-      parts.length > 1 &&
-      (isPostalToken(parts[parts.length - 1]!) || isRegionOrCountryToken(parts[parts.length - 1]!))
-    ) {
-      parts.pop();
-    }
-    const city = parts[parts.length - 1]?.trim() ?? "";
-    if (city && !isPostalToken(city) && !isRegionOrCountryToken(city)) {
-      return clipTabLabel(city);
-    }
-    const first = parts[0]?.trim() ?? "";
-    if (first && !isPostalToken(first) && !isRegionOrCountryToken(first)) {
-      return clipTabLabel(first);
-    }
-    if (address.length <= 36) return address;
-    return clipTabLabel(address);
-  }
-  const city = args.cityFallback?.trim();
-  if (city && !isRegionOrCountryToken(city)) return clipTabLabel(city);
+  const city = localGridLocationCityFromAddress(args.address);
   if (city) return clipTabLabel(city);
+  const fallback = args.cityFallback?.trim();
+  if (fallback) return clipTabLabel(fallback);
   const n = (args.scanIndex ?? 0) + 1;
   return `Location ${n}`;
 }

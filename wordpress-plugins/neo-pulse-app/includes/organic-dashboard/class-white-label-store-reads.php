@@ -605,10 +605,102 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			}
 		}
 
+		$locations = self::dedupe_local_grid_locations( $locations );
+
 		return array(
 			'scans'     => $docs,
 			'locations' => $locations,
 		);
+	}
+
+	/**
+	 * One share tab per city. Duplicate workspace panels must not multiply tabs.
+	 *
+	 * @param list<array{id:string,address:string,scanId:string}> $locations
+	 * @return list<array{id:string,address:string,scanId:string}>
+	 */
+	private static function dedupe_local_grid_locations( array $locations ): array {
+		$out  = array();
+		$seen = array();
+		foreach ( $locations as $loc ) {
+			if ( ! is_array( $loc ) ) {
+				continue;
+			}
+			$address = trim( (string) ( $loc['address'] ?? '' ) );
+			$scan_id = trim( (string) ( $loc['scanId'] ?? '' ) );
+			$id      = trim( (string) ( $loc['id'] ?? '' ) );
+			$key     = self::local_grid_place_key( $address );
+			if ( $key === '' ) {
+				$key = strtolower( $scan_id !== '' ? $scan_id : $id );
+			}
+			if ( $key === '' || isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$out[]        = array(
+				'id'      => $id !== '' ? $id : ( $scan_id !== '' ? $scan_id : 'loc-' . count( $out ) ),
+				'address' => $address,
+				'scanId'  => $scan_id,
+			);
+		}
+		return $out;
+	}
+
+	/** City token for Local Grid tab dedupe (not province/state/postal). */
+	private static function local_grid_place_key( string $address ): string {
+		$address = trim( $address );
+		if ( $address === '' ) {
+			return '';
+		}
+		$parts = array_values(
+			array_filter(
+				array_map( 'trim', explode( ',', $address ) ),
+				static function ( string $p ): bool {
+					return $p !== '';
+				}
+			)
+		);
+		$regionish = static function ( string $p ): bool {
+			$t = trim( $p );
+			if ( $t === '' ) {
+				return true;
+			}
+			if ( preg_match( '/^(canada|united states|usa|u\.s\.a\.?|u\.s\.?)$/i', $t ) ) {
+				return true;
+			}
+			if ( preg_match( '/^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i', $t ) || preg_match( '/^\d{5}(-\d{4})?$/', $t ) ) {
+				return true;
+			}
+			$regions = array(
+				'alberta', 'british columbia', 'manitoba', 'new brunswick', 'newfoundland and labrador',
+				'northwest territories', 'nova scotia', 'nunavut', 'ontario', 'prince edward island',
+				'quebec', 'saskatchewan', 'yukon',
+				'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut',
+				'delaware', 'florida', 'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa',
+				'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan',
+				'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire',
+				'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma',
+				'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota', 'tennessee',
+				'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming',
+				'ab', 'bc', 'mb', 'nb', 'nl', 'nt', 'ns', 'nu', 'on', 'pe', 'qc', 'sk', 'yt',
+				'al', 'ak', 'az', 'ar', 'ca', 'co', 'ct', 'de', 'fl', 'ga', 'hi', 'id', 'il', 'in', 'ia',
+				'ks', 'ky', 'la', 'me', 'md', 'ma', 'mi', 'mn', 'ms', 'mo', 'mt', 'ne', 'nv', 'nh', 'nj',
+				'nm', 'ny', 'nc', 'nd', 'oh', 'ok', 'or', 'pa', 'ri', 'sc', 'sd', 'tn', 'tx', 'ut', 'vt',
+				'va', 'wa', 'wv', 'wi', 'wy',
+			);
+			return in_array( strtolower( $t ), $regions, true );
+		};
+		while ( count( $parts ) > 1 && $regionish( (string) $parts[ count( $parts ) - 1 ] ) ) {
+			array_pop( $parts );
+		}
+		$city = trim( (string) ( $parts[ count( $parts ) - 1 ] ?? '' ) );
+		if ( $city === '' || $regionish( $city ) ) {
+			$city = trim( (string) ( $parts[0] ?? '' ) );
+		}
+		if ( $city === '' || $regionish( $city ) ) {
+			return '';
+		}
+		return strtolower( preg_replace( '/\s+/', ' ', $city ) );
 	}
 
 	/**

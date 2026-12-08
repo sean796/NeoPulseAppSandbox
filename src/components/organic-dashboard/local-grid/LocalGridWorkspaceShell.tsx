@@ -17,7 +17,10 @@ import {
   type LocalGridWorkspacePanel,
 } from "@/lib/local-grid-studio/local-grid-workspace-panels";
 import { createDefaultPanelsForSite } from "./local-grid-default-panels";
-import { localGridLocationTabLabel } from "./local-grid-panel-helpers";
+import {
+  localGridLocationPlaceKey,
+  localGridLocationTabLabel,
+} from "./local-grid-panel-helpers";
 import { LocalGridLeftDock } from "./LocalGridLeftDock";
 import { LocalGridLocationTabBar } from "./LocalGridLocationTabBar";
 import { LocalGridPanelRunner } from "./LocalGridPanelRunner";
@@ -34,6 +37,41 @@ function createPanelId(): string {
     return crypto.randomUUID();
   }
   return `panel_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/** One panel per city; prefer panels that already have a saved scan. */
+function dedupePanelsByPlace(panels: LocalGridWorkspacePanel[]): LocalGridWorkspacePanel[] {
+  const byKey = new Map<string, LocalGridWorkspacePanel>();
+  for (const panel of panels) {
+    const address = panel.layoutSnapshot?.activeBusiness?.address ?? "";
+    const key = localGridLocationPlaceKey(address) || panel.id;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, panel);
+      continue;
+    }
+    const prevScan = prev.layoutSnapshot?.activeScanId?.trim() || "";
+    const nextScan = panel.layoutSnapshot?.activeScanId?.trim() || "";
+    if (!prevScan && nextScan) {
+      byKey.set(key, panel);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+function siteLocationCount(site: WordPressSite | undefined): number {
+  const locs =
+    site?.locations && site.locations.length > 0
+      ? site.locations
+      : site?.napInfo?.locations ?? [];
+  const keys = new Set(
+    locs
+      .map((loc) =>
+        localGridLocationPlaceKey([loc.address, loc.city, loc.state, loc.zip].filter(Boolean).join(", "), loc.city),
+      )
+      .filter(Boolean),
+  );
+  return keys.size;
 }
 
 export function LocalGridWorkspaceShell({
@@ -86,8 +124,9 @@ export function LocalGridWorkspaceShell({
         if (cancelled) return;
         const defaultSite = siteById.get(defaultSiteId);
         const parsed = parsePersistedWorkspace(raw, defaultSiteId, createPanelId);
-        const clientPanels =
-          parsed?.panels.filter((p) => p.siteId === defaultSiteId) ?? [];
+        const clientPanels = dedupePanelsByPlace(
+          parsed?.panels.filter((p) => p.siteId === defaultSiteId) ?? [],
+        );
         const usesHardcodedDowntown =
           clientPanels.length > 0 &&
           clientPanels.every((p) => {
@@ -98,14 +137,39 @@ export function LocalGridWorkspaceShell({
               Math.abs(snap.centerLng - -113.4938) < 0.0002
             );
           });
-        if (clientPanels.length > 0 && !usesHardcodedDowntown) {
+        const expectedLocs = siteLocationCount(defaultSite);
+        const needsRebuild =
+          clientPanels.length === 0 ||
+          usesHardcodedDowntown ||
+          (expectedLocs > 0 && clientPanels.length < expectedLocs);
+
+        if (!needsRebuild) {
           const activeOk = clientPanels.some((p) => p.id === parsed!.activePanelId);
           setWorkspace({
             panels: clientPanels,
             activePanelId: activeOk ? parsed!.activePanelId : clientPanels[0]!.id,
           });
         } else {
-          setWorkspace(await createDefaultPanelsForSite(defaultSite, defaultSiteId, createPanelId));
+          const defaults = await createDefaultPanelsForSite(defaultSite, defaultSiteId, createPanelId);
+          const scanByPlace = new Map<string, string>();
+          for (const panel of clientPanels) {
+            const key = localGridLocationPlaceKey(panel.layoutSnapshot?.activeBusiness?.address);
+            const scanId = panel.layoutSnapshot?.activeScanId?.trim() || "";
+            if (key && scanId) scanByPlace.set(key, scanId);
+          }
+          const panels = defaults.panels.map((panel) => {
+            const key = localGridLocationPlaceKey(panel.layoutSnapshot?.activeBusiness?.address);
+            const scanId = key ? scanByPlace.get(key) : undefined;
+            if (!scanId || !panel.layoutSnapshot) return panel;
+            return {
+              ...panel,
+              layoutSnapshot: { ...panel.layoutSnapshot, activeScanId: scanId },
+            };
+          });
+          setWorkspace({
+            panels,
+            activePanelId: panels[0]?.id ?? defaults.activePanelId,
+          });
         }
         if (!cancelled) setHydrated(true);
       } catch (err) {

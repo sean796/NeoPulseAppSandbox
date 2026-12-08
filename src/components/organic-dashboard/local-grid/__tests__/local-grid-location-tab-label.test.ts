@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { localGridLocationTabLabel } from "../local-grid-panel-helpers";
+import {
+  localGridLocationPlaceKey,
+  localGridLocationTabLabel,
+} from "../local-grid-panel-helpers";
 
 describe("localGridLocationTabLabel", () => {
   it("uses city from street, city, province, postal", () => {
@@ -36,5 +39,17 @@ describe("localGridLocationTabLabel", () => {
       "Sanford",
       "Niverville",
     ]);
+  });
+
+  it("dedupes place keys for the same city", () => {
+    const keys = [
+      "2932 Canton Road Suite 130, Marietta, Georgia, 30066",
+      "Marietta, Georgia",
+      "142 River Terrace, Ellijay, Georgia, 30540",
+      "Ellijay, GA",
+    ].map((address) => localGridLocationPlaceKey(address));
+    expect(new Set(keys).size).toBe(2);
+    expect(keys[0]).toBe("marietta");
+    expect(keys[2]).toBe("ellijay");
   });
 });
