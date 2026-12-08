@@ -216,15 +216,10 @@ export function WhiteLabelAiVisibilitySection({
   const [focusedBrand, setFocusedBrand] = useState<string | null>(null);
 
   const allBrands = useMemo(() => promptwatch.topBrands ?? [], [promptwatch.topBrands]);
-  const hasTrackedCompetitors = useMemo(
-    () => allBrands.some((b) => b.relation === "DIRECT_COMPETITOR"),
-    [allBrands],
-  );
   const scopedBrands = useMemo(() => {
-    // My brands when PromptWatch relations exist. If meta has no DIRECT_COMPETITOR rows,
-    // do not collapse to SELF-only (legacy warehouse) — keep the full list.
+    // My brands = SELF + DIRECT_COMPETITOR only (PromptWatch default). Never keep unlabeled extras.
     const filtered =
-      scope === "all" || !hasTrackedCompetitors
+      scope === "all"
         ? allBrands.filter((b) => b.relation !== "OTHER" && b.relation !== "IGNORED")
         : allBrands.filter((b) => b.isSelf || b.relation === "DIRECT_COMPETITOR" || b.relation === "SELF");
     const counts = new Map<string, number>();
@@ -241,7 +236,7 @@ export function WhiteLabelAiVisibilitySection({
       const suffix = b.domain ? ` (${b.domain})` : ` #${idx}`;
       return { ...b, rawName: b.name, name: `${b.name}${suffix}` };
     });
-  }, [allBrands, scope, hasTrackedCompetitors]);
+  }, [allBrands, scope]);
 
   const matchBrand = useCallback(
     (row: WhiteLabelBrandRow & { rawName: string }, q: string) =>

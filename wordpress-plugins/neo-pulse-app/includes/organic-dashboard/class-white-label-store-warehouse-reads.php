@@ -290,62 +290,6 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 				'positionDelta'     => ( $p && $pos !== null && $p['position'] !== null ) ? round( round( $p['position'], 1 ) - $pos, 1 ) : null,
 			);
 		}
-		// Prefer PromptWatch My brands when relation meta exists. Never wipe the list to SELF-only
-		// when legacy warehouse rows lack DIRECT_COMPETITOR (that made SoV look like 100%).
-		$has_tracked = false;
-		foreach ( $top as $row ) {
-			if ( 'DIRECT_COMPETITOR' === strtoupper( (string) ( $row['relation'] ?? '' ) ) ) {
-				$has_tracked = true;
-				break;
-			}
-		}
-		if ( $has_tracked ) {
-			$top = array_values(
-				array_filter(
-					$top,
-					static function ( array $row ): bool {
-						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
-						return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
-					}
-				)
-			);
-			$mention_sum = 0;
-			foreach ( $top as $row ) {
-				$mention_sum += (int) ( $row['mentions'] ?? 0 );
-			}
-			if ( $mention_sum > 0 ) {
-				foreach ( $top as $i => $row ) {
-					$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
-				}
-			}
-		} else {
-			// Drop only explicitly ignored/other noise; keep unlabeled legacy competitors.
-			$top = array_values(
-				array_filter(
-					$top,
-					static function ( array $row ): bool {
-						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
-						return 'OTHER' !== $rel && 'IGNORED' !== $rel;
-					}
-				)
-			);
-		}
-		usort(
-			$top,
-			static function ( array $a, array $b ): int {
-				$by = $b['mentions'] <=> $a['mentions'];
-				return 0 !== $by ? $by : ( $b['visibilityPct'] <=> $a['visibilityPct'] );
-			}
-		);
-		$top  = array_slice( $top, 0, 20 );
-		$self = $top[0] ?? null;
-		foreach ( $top as $row ) {
-			if ( $row['isSelf'] ) {
-				$self = $row;
-				break;
-			}
-		}
-
 		$brand_series = array();
 		$by_type      = array();
 		foreach ( $days as $d ) {
@@ -359,9 +303,8 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 		}
 		$last = end( $days );
 
-		return array(
-			'status'  => 'ok',
-			'payload' => array(
+		$payload = self::filter_my_brands_payload(
+			array(
 				'success'               => true,
 				'projectId'             => (string) ( $snap['project_id'] ?? $last['project_id'] ),
 				'projectName'           => (string) ( $snap['project_name'] ?? $last['project_name'] ),
@@ -369,11 +312,11 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 				'latestVisibilityDelta' => ( $latest !== null && $day_before !== null ) ? round( $latest - $day_before, 1 ) : $vis_delta,
 				'visibilityPct'         => $vis_pct,
 				'visibilityDelta'       => $vis_delta,
-				'shareOfVoicePct'       => $self['shareOfVoice'] ?? null,
-				'shareOfVoiceDelta'     => $self['shareOfVoiceDelta'] ?? null,
-				'avgPosition'           => $self['avgPosition'] ?? null,
-				'avgPositionDelta'      => $self['positionDelta'] ?? null,
-				'totalMentions'         => array_sum( array_column( $top, 'mentions' ) ),
+				'shareOfVoicePct'       => null,
+				'shareOfVoiceDelta'     => null,
+				'avgPosition'           => null,
+				'avgPositionDelta'      => null,
+				'totalMentions'         => 0,
 				'visibilitySeries'      => $vis_series,
 				'topBrands'             => $top,
 				'brandSeries'           => $brand_series,
@@ -382,8 +325,115 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 				'sentimentSeries'       => $sent_series,
 				'citedUrls'             => self::decode( $snap['cited_urls_json'] ?? '' ),
 				'trackedPrompts'        => self::decode( $snap['tracked_prompts_json'] ?? '' ),
-			),
+			)
 		);
+
+		return array(
+			'status'  => 'ok',
+			'payload' => $payload,
+		);
+	}
+
+	/**
+	 * PromptWatch My brands = SELF + DIRECT_COMPETITOR only.
+	 * When any tracked relation is present, drop unlabeled extras (Hunter Douglas, Google, Apple, …).
+	 *
+	 * @param array<string,mixed> $payload
+	 * @return array<string,mixed>
+	 */
+	public static function filter_my_brands_payload( array $payload ): array {
+		$top = is_array( $payload['topBrands'] ?? null ) ? $payload['topBrands'] : array();
+		$has_my = false;
+		foreach ( $top as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+			if ( ! empty( $row['isSelf'] ) || 'SELF' === $rel || 'DIRECT_COMPETITOR' === $rel ) {
+				$has_my = true;
+				break;
+			}
+		}
+		if ( $has_my ) {
+			$top = array_values(
+				array_filter(
+					$top,
+					static function ( $row ): bool {
+						if ( ! is_array( $row ) ) {
+							return false;
+						}
+						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+						return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
+					}
+				)
+			);
+		} else {
+			$top = array_values(
+				array_filter(
+					$top,
+					static function ( $row ): bool {
+						if ( ! is_array( $row ) ) {
+							return false;
+						}
+						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+						return 'OTHER' !== $rel && 'IGNORED' !== $rel;
+					}
+				)
+			);
+		}
+		$mention_sum = 0;
+		foreach ( $top as $row ) {
+			$mention_sum += (int) ( $row['mentions'] ?? 0 );
+		}
+		if ( $has_my && $mention_sum > 0 ) {
+			foreach ( $top as $i => $row ) {
+				$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
+			}
+		}
+		usort(
+			$top,
+			static function ( array $a, array $b ): int {
+				$by = ( (int) ( $b['mentions'] ?? 0 ) ) <=> ( (int) ( $a['mentions'] ?? 0 ) );
+				return 0 !== $by ? $by : ( (float) ( $b['visibilityPct'] ?? 0 ) <=> (float) ( $a['visibilityPct'] ?? 0 ) );
+			}
+		);
+		$top  = array_slice( $top, 0, 20 );
+		$self = $top[0] ?? null;
+		foreach ( $top as $row ) {
+			if ( ! empty( $row['isSelf'] ) || 'SELF' === strtoupper( (string) ( $row['relation'] ?? '' ) ) ) {
+				$self = $row;
+				break;
+			}
+		}
+
+		$allowed = array();
+		foreach ( $top as $row ) {
+			$allowed[ (string) ( $row['name'] ?? '' ) ] = true;
+		}
+		$series = is_array( $payload['brandSeries'] ?? null ) ? $payload['brandSeries'] : array();
+		if ( $has_my && ! empty( $allowed ) ) {
+			foreach ( $series as $i => $day ) {
+				if ( ! is_array( $day ) || ! is_array( $day['brands'] ?? null ) ) {
+					continue;
+				}
+				$kept = array();
+				foreach ( $day['brands'] as $name => $metrics ) {
+					if ( isset( $allowed[ (string) $name ] ) ) {
+						$kept[ $name ] = $metrics;
+					}
+				}
+				$series[ $i ]['brands'] = $kept;
+			}
+		}
+
+		$payload['topBrands']         = $top;
+		$payload['brandSeries']       = $series;
+		$payload['totalMentions']     = $mention_sum;
+		$payload['shareOfVoicePct']   = $self['shareOfVoice'] ?? null;
+		$payload['shareOfVoiceDelta'] = $self['shareOfVoiceDelta'] ?? null;
+		$payload['avgPosition']       = $self['avgPosition'] ?? null;
+		$payload['avgPositionDelta']  = $self['positionDelta'] ?? null;
+		return $payload;
 	}
 
 	/**

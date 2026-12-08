@@ -711,8 +711,9 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			}
 			$snap   = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
 			if ( is_array( $snap ) && isset( $snap['promptwatch'] ) && is_array( $snap['promptwatch'] ) ) {
-				$status = (string) ( $snap['sources']['promptwatch'] ?? ( ! empty( $snap['promptwatch']['skipped'] ) ? 'skipped' : 'ok' ) );
-				return array( 'status' => $status, 'payload' => $snap['promptwatch'] );
+				$status  = (string) ( $snap['sources']['promptwatch'] ?? ( ! empty( $snap['promptwatch']['skipped'] ) ? 'skipped' : 'ok' ) );
+				$payload = Neo_Pulse_App_White_Label_Store_Warehouse_Reads::filter_my_brands_payload( $snap['promptwatch'] );
+				return array( 'status' => $status, 'payload' => $payload );
 			}
 			$path = (string) ( $client['paths']['timeseries']['promptwatch'] ?? '' );
 			$rows = $path !== '' ? Neo_Pulse_App_Github_Seo_Data::get_jsonl( $path ) : array();
@@ -790,60 +791,6 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					'positionDelta'     => ( $p && $pos !== null && $p['position'] !== null ) ? round( round( $p['position'], 1 ) - $pos, 1 ) : null,
 				);
 			}
-			// Prefer PromptWatch My brands when relation meta exists. Never wipe to SELF-only
-			// when legacy rows lack DIRECT_COMPETITOR (that made SoV look like 100%).
-			$has_tracked = false;
-			foreach ( $top as $row ) {
-				if ( 'DIRECT_COMPETITOR' === strtoupper( (string) ( $row['relation'] ?? '' ) ) ) {
-					$has_tracked = true;
-					break;
-				}
-			}
-			if ( $has_tracked ) {
-				$top = array_values(
-					array_filter(
-						$top,
-						static function ( array $row ): bool {
-							$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
-							return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
-						}
-					)
-				);
-				$mention_sum = 0;
-				foreach ( $top as $row ) {
-					$mention_sum += (int) ( $row['mentions'] ?? 0 );
-				}
-				if ( $mention_sum > 0 ) {
-					foreach ( $top as $i => $row ) {
-						$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
-					}
-				}
-			} else {
-				$top = array_values(
-					array_filter(
-						$top,
-						static function ( array $row ): bool {
-							$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
-							return 'OTHER' !== $rel && 'IGNORED' !== $rel;
-						}
-					)
-				);
-			}
-			usort(
-				$top,
-				static function ( array $a, array $b ): int {
-					$by = $b['mentions'] <=> $a['mentions'];
-					return 0 !== $by ? $by : ( $b['visibilityPct'] <=> $a['visibilityPct'] );
-				}
-			);
-			$top  = array_slice( $top, 0, 20 );
-			$self = $top[0] ?? null;
-			foreach ( $top as $row ) {
-				if ( $row['isSelf'] ) {
-					$self = $row;
-					break;
-				}
-			}
 			$brand_series = array();
 			foreach ( $days as $d ) {
 				$brands = self::decode( $d['brand_metrics_json'] );
@@ -857,9 +804,8 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			}
 			// Timeseries JSONL often lacks typed daily columns; period snapshots hold the averages.
 			$by_type = self::fill_sentiment_by_type_from_snapshots( $client, $start, $end, $by_type );
-			return array(
-				'status'  => 'ok',
-				'payload' => array(
+			$payload = Neo_Pulse_App_White_Label_Store_Warehouse_Reads::filter_my_brands_payload(
+				array(
 					'success'               => true,
 					'projectId'             => (string) ( $pw_snap['projectId'] ?? '' ),
 					'projectName'           => (string) ( $pw_snap['projectName'] ?? '' ),
@@ -867,11 +813,11 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					'latestVisibilityDelta' => ( $latest !== null && $day_before !== null ) ? round( $latest - $day_before, 1 ) : $vis_delta,
 					'visibilityPct'         => $vis_pct,
 					'visibilityDelta'       => $vis_delta,
-					'shareOfVoicePct'       => $self['shareOfVoice'] ?? null,
-					'shareOfVoiceDelta'     => $self['shareOfVoiceDelta'] ?? null,
-					'avgPosition'           => $self['avgPosition'] ?? null,
-					'avgPositionDelta'      => $self['positionDelta'] ?? null,
-					'totalMentions'         => array_sum( array_column( $top, 'mentions' ) ),
+					'shareOfVoicePct'       => null,
+					'shareOfVoiceDelta'     => null,
+					'avgPosition'           => null,
+					'avgPositionDelta'      => null,
+					'totalMentions'         => 0,
 					'visibilitySeries'      => $vis_series,
 					'topBrands'             => $top,
 					'brandSeries'           => $brand_series,
@@ -880,7 +826,11 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					'sentimentSeries'       => $sent_series,
 					'citedUrls'             => is_array( $pw_snap['citedUrls'] ?? null ) ? $pw_snap['citedUrls'] : array(),
 					'trackedPrompts'        => is_array( $pw_snap['trackedPrompts'] ?? null ) ? $pw_snap['trackedPrompts'] : array(),
-				),
+				)
+			);
+			return array(
+				'status'  => 'ok',
+				'payload' => $payload,
 			);
 		} catch ( Throwable $e ) {
 			return self::skipped( 'seo_data_error', $e->getMessage() );
