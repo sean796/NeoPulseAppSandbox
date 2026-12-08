@@ -173,12 +173,21 @@ final class Nd_Pulse_Wp_Gate {
 		if ( ! self::is_stale_spa_path( $path ) ) {
 			return;
 		}
-		if ( self::is_public_reporting_path( $path ) ) {
-			return;
-		}
 		// Static assets under the SPA folders stay readable.
 		if ( preg_match( '#^/(app|neo-pulse|mobile)/assets/#', $path ) ) {
 			return;
+		}
+
+		$rest = self::strip_stale_spa_prefix( $path );
+		$dest = 'https://pulse.neodigital.ca' . ( str_starts_with( $rest, '/' ) ? $rest : '/' . $rest );
+		if ( ! empty( $_SERVER['QUERY_STRING'] ) ) {
+			$dest .= '?' . (string) wp_unslash( $_SERVER['QUERY_STRING'] );
+		}
+
+		// Reporting hub under stale SPA folders stays public: send to live host, no login.
+		if ( self::is_public_reporting_path( $path ) || self::is_public_reporting_path( $rest ) ) {
+			wp_safe_redirect( $dest, 302 );
+			exit;
 		}
 
 		if ( ! is_user_logged_in() ) {
@@ -191,11 +200,15 @@ final class Nd_Pulse_Wp_Gate {
 		}
 
 		// Logged-in staff: send them to the live Pulse host (not the stale WP Engine copy).
+		wp_safe_redirect( $dest, 302 );
+		exit;
+	}
+
+	private static function strip_stale_spa_prefix( string $path ): string {
 		$rest = $path;
 		foreach ( self::STALE_SPA_PREFIXES as $prefix ) {
 			if ( $path === $prefix ) {
-				$rest = '/';
-				break;
+				return '/';
 			}
 			if ( str_starts_with( $path, $prefix . '/' ) ) {
 				$rest = substr( $path, strlen( $prefix ) ) ?: '/';
@@ -203,14 +216,9 @@ final class Nd_Pulse_Wp_Gate {
 			}
 		}
 		if ( $rest === '/index.html' ) {
-			$rest = '/';
+			return '/';
 		}
-		$dest = 'https://pulse.neodigital.ca' . ( str_starts_with( $rest, '/' ) ? $rest : '/' . $rest );
-		if ( ! empty( $_SERVER['QUERY_STRING'] ) ) {
-			$dest .= '?' . (string) wp_unslash( $_SERVER['QUERY_STRING'] );
-		}
-		wp_safe_redirect( $dest, 302 );
-		exit;
+		return $rest;
 	}
 
 	private static function request_path(): string {
