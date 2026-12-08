@@ -216,11 +216,17 @@ export function WhiteLabelAiVisibilitySection({
   const [focusedBrand, setFocusedBrand] = useState<string | null>(null);
 
   const allBrands = useMemo(() => promptwatch.topBrands ?? [], [promptwatch.topBrands]);
+  const hasTrackedCompetitors = useMemo(
+    () => allBrands.some((b) => b.relation === "DIRECT_COMPETITOR"),
+    [allBrands],
+  );
   const scopedBrands = useMemo(() => {
+    // My brands when PromptWatch relations exist. If meta has no DIRECT_COMPETITOR rows,
+    // do not collapse to SELF-only (legacy warehouse) — keep the full list.
     const filtered =
-      scope === "all"
-        ? allBrands
-        : allBrands.filter((b) => b.isSelf || b.relation === "DIRECT_COMPETITOR");
+      scope === "all" || !hasTrackedCompetitors
+        ? allBrands.filter((b) => b.relation !== "OTHER" && b.relation !== "IGNORED")
+        : allBrands.filter((b) => b.isSelf || b.relation === "DIRECT_COMPETITOR" || b.relation === "SELF");
     const counts = new Map<string, number>();
     for (const b of filtered) {
       const k = b.name.toLowerCase();
@@ -235,7 +241,7 @@ export function WhiteLabelAiVisibilitySection({
       const suffix = b.domain ? ` (${b.domain})` : ` #${idx}`;
       return { ...b, rawName: b.name, name: `${b.name}${suffix}` };
     });
-  }, [allBrands, scope]);
+  }, [allBrands, scope, hasTrackedCompetitors]);
 
   const matchBrand = useCallback(
     (row: WhiteLabelBrandRow & { rawName: string }, q: string) =>

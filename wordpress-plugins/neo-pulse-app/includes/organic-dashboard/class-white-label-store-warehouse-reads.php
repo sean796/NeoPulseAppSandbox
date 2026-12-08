@@ -290,24 +290,45 @@ trait Neo_Pulse_App_White_Label_Store_Warehouse_Reads {
 				'positionDelta'     => ( $p && $pos !== null && $p['position'] !== null ) ? round( round( $p['position'], 1 ) - $pos, 1 ) : null,
 			);
 		}
-		// PromptWatch "My brands" only (SELF + DIRECT_COMPETITOR). Drop detected extras (Home Depot, etc.).
-		$top = array_values(
-			array_filter(
-				$top,
-				static function ( array $row ): bool {
-					$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
-					return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
-				}
-			)
-		);
-		$mention_sum = 0;
+		// Prefer PromptWatch My brands when relation meta exists. Never wipe the list to SELF-only
+		// when legacy warehouse rows lack DIRECT_COMPETITOR (that made SoV look like 100%).
+		$has_tracked = false;
 		foreach ( $top as $row ) {
-			$mention_sum += (int) ( $row['mentions'] ?? 0 );
-		}
-		if ( $mention_sum > 0 ) {
-			foreach ( $top as $i => $row ) {
-				$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
+			if ( 'DIRECT_COMPETITOR' === strtoupper( (string) ( $row['relation'] ?? '' ) ) ) {
+				$has_tracked = true;
+				break;
 			}
+		}
+		if ( $has_tracked ) {
+			$top = array_values(
+				array_filter(
+					$top,
+					static function ( array $row ): bool {
+						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+						return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
+					}
+				)
+			);
+			$mention_sum = 0;
+			foreach ( $top as $row ) {
+				$mention_sum += (int) ( $row['mentions'] ?? 0 );
+			}
+			if ( $mention_sum > 0 ) {
+				foreach ( $top as $i => $row ) {
+					$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
+				}
+			}
+		} else {
+			// Drop only explicitly ignored/other noise; keep unlabeled legacy competitors.
+			$top = array_values(
+				array_filter(
+					$top,
+					static function ( array $row ): bool {
+						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+						return 'OTHER' !== $rel && 'IGNORED' !== $rel;
+					}
+				)
+			);
 		}
 		usort(
 			$top,
