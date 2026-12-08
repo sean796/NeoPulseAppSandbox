@@ -24,8 +24,37 @@ import type {
   LocalGridScanSize,
   LocalGridShape,
 } from "@/lib/local-grid-studio/local-grid-types";
+import {
+  canadianProvinces,
+  normalizeServiceRegion,
+  usStates,
+} from "@/lib/keyword-location-utils";
 
-/** Short label for location tabs (city or address). */
+function clipTabLabel(value: string): string {
+  if (value.length <= 36) return value;
+  return `${value.slice(0, 33)}...`;
+}
+
+function isPostalToken(raw: string): boolean {
+  const t = raw.trim();
+  if (!t) return false;
+  return /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i.test(t) || /^\d{5}(-\d{4})?$/.test(t);
+}
+
+function isRegionOrCountryToken(raw: string): boolean {
+  const t = raw.trim();
+  if (!t) return false;
+  if (/^(canada|united states|usa|u\.s\.a\.?|u\.s\.?)$/i.test(t)) return true;
+  if (canadianProvinces.some((p) => p.toLowerCase() === t.toLowerCase())) return true;
+  if (usStates.some((p) => p.toLowerCase() === t.toLowerCase())) return true;
+  if (/^[A-Za-z]{2}$/.test(t)) {
+    const normalized = normalizeServiceRegion(t);
+    return normalized !== "" && normalized.toLowerCase() !== t.toLowerCase();
+  }
+  return false;
+}
+
+/** City (not province/state) for location tabs. */
 export function localGridLocationTabLabel(args: {
   address?: string | null;
   cityFallback?: string | null;
@@ -34,15 +63,28 @@ export function localGridLocationTabLabel(args: {
   const address = args.address?.trim() ?? "";
   if (address) {
     const parts = address.split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      const city = parts[1];
-      if (city) return city;
+    // Strip trailing postal / province|state / country so "City, Manitoba" → City
+    // and "Street, City, Manitoba, R0G 1R0" → City.
+    while (
+      parts.length > 1 &&
+      (isPostalToken(parts[parts.length - 1]!) || isRegionOrCountryToken(parts[parts.length - 1]!))
+    ) {
+      parts.pop();
+    }
+    const city = parts[parts.length - 1]?.trim() ?? "";
+    if (city && !isPostalToken(city) && !isRegionOrCountryToken(city)) {
+      return clipTabLabel(city);
+    }
+    const first = parts[0]?.trim() ?? "";
+    if (first && !isPostalToken(first) && !isRegionOrCountryToken(first)) {
+      return clipTabLabel(first);
     }
     if (address.length <= 36) return address;
-    return `${address.slice(0, 33)}...`;
+    return clipTabLabel(address);
   }
   const city = args.cityFallback?.trim();
-  if (city) return city;
+  if (city && !isRegionOrCountryToken(city)) return clipTabLabel(city);
+  if (city) return clipTabLabel(city);
   const n = (args.scanIndex ?? 0) + 1;
   return `Location ${n}`;
 }
