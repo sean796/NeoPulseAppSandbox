@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="refresh"
+      content="0;url=/neo-pulse-auth/?return=https%3A%2F%2Fpulse.neodigital.ca%2F"
+    />
+    <title>NEO Pulse</title>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/^\/(app|neo-pulse|mobile)(?=\/|$)/, "") || "/";
+        if (path === "/index.html") path = "/";
+        var returnUrl = "https://pulse.neodigital.ca" + path + location.search + location.hash;
+        location.replace("/neo-pulse-auth/?return=" + encodeURIComponent(returnUrl));
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

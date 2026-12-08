@@ -2,9 +2,26 @@ import { useState, useCallback, useEffect, type ReactNode } from "react";
 import { clearAllMasterInstructionsMemory } from "@/lib/master-instructions-storage";
 import { clearDeviceAuth, clearLegacyDeviceAuth, setSessionToken } from "@/lib/auth-device";
 import { AUTH_DISABLED } from "@/lib/auth-disabled";
+import {
+  clearStoredWpGate,
+  consumeNeoDigitalWpAuthToken,
+  isNeoDigitalWpGatedHost,
+  readAuthTokenFromLocation,
+  readStoredWpGate,
+  stripAuthParamFromUrl,
+  writeStoredWpGate,
+} from "@/lib/neo-digital-wp-gate";
 import { fetchAuthMe, loginWithEmail, logoutApi } from "@/lib/teams-api";
 import type { AuthUser, TeamPermissions, TeamSummary } from "@/lib/teams-types";
 import { AuthContext } from "./AuthContext";
+
+function applyWpGateUser(gate: { id: number; email: string; displayName: string }): AuthUser {
+  return {
+    id: gate.id,
+    email: gate.email,
+    displayName: gate.displayName,
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // Wave 0: no optimistic placeholder user from saved device auth.
@@ -32,22 +49,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     clearLegacyDeviceAuth();
+    const gated = isNeoDigitalWpGatedHost();
     try {
+      if (gated) {
+        const token = readAuthTokenFromLocation();
+        if (token) {
+          const gateUser = await consumeNeoDigitalWpAuthToken(token);
+          if (gateUser) {
+            writeStoredWpGate(gateUser);
+            setUser(applyWpGateUser(gateUser));
+            setActiveTeam(null);
+            setPermissions(null);
+            const cleaned = stripAuthParamFromUrl();
+            if (typeof window !== "undefined" && cleaned !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+              window.history.replaceState(null, "", cleaned);
+            }
+            return;
+          }
+        }
+        const stored = readStoredWpGate();
+        if (stored) {
+          setUser(applyWpGateUser(stored));
+          setActiveTeam(null);
+          setPermissions(null);
+          return;
+        }
+        if (typeof window !== "undefined" && window.__NEO_PULSE_WP_LOGGED_IN__) {
+          const shellUser = applyWpGateUser({
+            id: 0,
+            email: "wordpress@neodigital.ca",
+            displayName: "Neo Digital",
+          });
+          writeStoredWpGate(shellUser);
+          setUser(shellUser);
+          setActiveTeam(null);
+          setPermissions(null);
+          return;
+        }
+      }
+
       const data = await fetchAuthMe();
       if (data.sessionToken) {
         setSessionToken(data.sessionToken);
       }
       if (data.user || data.username) {
         applyMe(data);
+      } else if (!gated) {
+        setUser(null);
+        setActiveTeam(null);
+        setPermissions(null);
       } else {
         setUser(null);
         setActiveTeam(null);
         setPermissions(null);
       }
     } catch {
-      setUser(null);
-      setActiveTeam(null);
-      setPermissions(null);
+      if (!gated || !readStoredWpGate()) {
+        setUser(null);
+        setActiveTeam(null);
+        setPermissions(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -71,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     clearDeviceAuth();
+    clearStoredWpGate();
     await logoutApi();
     setUser(null);
     setActiveTeam(null);

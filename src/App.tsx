@@ -60,6 +60,7 @@ const WHITE_LABEL_RESERVED = new Set([
   "sites",
   "manager",
   "white-label",
+  "reporting",
   "pulse-forge",
 ]);
 
@@ -179,6 +180,23 @@ const App = () => {
                       />
                       <Route
                         path="/white-label/:clientSlug"
+                        element={
+                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                            <WhiteLabelReportPage />
+                          </div>
+                        }
+                      />
+                      {/* Public reporting hub aliases (no login). */}
+                      <Route
+                        path="/reporting"
+                        element={
+                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                            <WhiteLabelReportPage forceAccounts />
+                          </div>
+                        }
+                      />
+                      <Route
+                        path="/reporting/:clientSlug"
                         element={
                           <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
                             <WhiteLabelReportPage />

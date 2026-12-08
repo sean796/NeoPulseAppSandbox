@@ -1,0 +1,25 @@
+# NEO Pulse SPA: assets local; HTML through WordPress WP-login gate (nd-pulse-wp-gate).
+DirectoryIndex disabled
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+RewriteRule ^assets/ - [L]
+RewriteRule ^(branding|marketing)/ - [L]
+RewriteRule ^(favicon\.svg|build-info\.json|robots\.txt|placeholder\.svg|mobile-manifest\.webmanifest|bulk-auto-generate-template\.csv|mobile\.html)$ - [L]
+
+# Do not serve index.html directly; WordPress mu-plugin gates / redirects.
+RewriteRule ^index\.html$ /index.php [L,QSA]
+RewriteRule ^$ /index.php [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . /index.php [L,QSA]
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|build-info\.json)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+    Header set CDN-Cache-Control "no-store"
+    Header set X-Cacheable "NO"
+  </FilesMatch>
+</IfModule>

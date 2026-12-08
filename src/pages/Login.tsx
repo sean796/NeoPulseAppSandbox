@@ -4,6 +4,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { clearLegacyDeviceAuth } from "@/lib/auth-device";
 import { AUTH_DISABLED } from "@/lib/auth-disabled";
+import {
+  currentReturnUrlForGate,
+  isNeoDigitalWpGatedHost,
+  redirectToNeoDigitalWpGate,
+} from "@/lib/neo-digital-wp-gate";
 import { LogIn } from "lucide-react";
 import {
   NEO_PULSE_BRAND_LOCKUP_SRC,
@@ -33,6 +38,14 @@ export default function Login() {
   useEffect(() => {
     if (AUTH_DISABLED) {
       navigate(returnTo, { replace: true });
+      return;
+    }
+    if (isNeoDigitalWpGatedHost()) {
+      const abs =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${returnTo.startsWith("/") ? returnTo : `/${returnTo}`}`
+          : currentReturnUrlForGate();
+      redirectToNeoDigitalWpGate(abs);
       return;
     }
     if (!loading && user) navigate(returnTo, { replace: true });
