@@ -17,12 +17,8 @@ import {
   type LocalGridWorkspacePanel,
 } from "@/lib/local-grid-studio/local-grid-workspace-panels";
 import { createDefaultPanelsForSite } from "./local-grid-default-panels";
-import {
-  localGridLocationPlaceKey,
-  localGridLocationTabLabel,
-} from "./local-grid-panel-helpers";
+import { localGridLocationPlaceKey } from "./local-grid-panel-helpers";
 import { LocalGridLeftDock } from "./LocalGridLeftDock";
-import { LocalGridLocationTabBar } from "./LocalGridLocationTabBar";
 import { LocalGridPanelRunner } from "./LocalGridPanelRunner";
 import type { LocalGridPanelDockSummary } from "./use-local-grid-panel";
 
@@ -98,20 +94,6 @@ export function LocalGridWorkspaceShell({
   const snapshotByPanelRef = useRef<Map<string, () => LocalGridLayoutSnapshot>>(new Map());
   const generateByPanelRef = useRef<Map<string, (count: number) => void>>(new Map());
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
-
-  const locationTabs = useMemo(() => {
-    return panels.map((panel, index) => {
-      const summary = dockSummaries[panel.id];
-      const address =
-        summary?.locationLabel?.trim() ||
-        panel.layoutSnapshot?.activeBusiness?.address?.trim() ||
-        "";
-      return {
-        id: panel.id,
-        label: localGridLocationTabLabel({ address, scanIndex: index }),
-      };
-    });
-  }, [panels, dockSummaries]);
 
   useEffect(() => {
     let cancelled = false;
@@ -352,11 +334,6 @@ export function LocalGridWorkspaceShell({
         onToggleAllChecked={handleToggleAllChecked}
       />
       <div className="local-grid-panel-stack flex min-h-0 min-w-0 flex-1 flex-col">
-        <LocalGridLocationTabBar
-          tabs={locationTabs}
-          activeId={activePanelId}
-          onSelect={handleSelectPanel}
-        />
         {panels.map((panel) => renderPanel(panel))}
       </div>
     </div>
