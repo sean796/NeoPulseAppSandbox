@@ -254,10 +254,14 @@ class Neo_Pulse_App_Dataforseo_Client {
 		}
 
 		if ( $code < 200 || $code >= 300 ) {
-			$msg = is_array( $data ) && ! empty( $data['status_message'] )
-				? (string) $data['status_message']
-				: ( $raw !== '' ? $raw : sprintf( 'HTTP %d', $code ) );
-			return new WP_Error( 'neo-pulse_dfs_http', $msg, array( 'status' => $code ) );
+			return new WP_Error(
+				'neo-pulse_dfs_http',
+				self::format_http_error_message( $code, $data, $raw ),
+				array(
+					'status'      => $code,
+					'status_code' => is_array( $data ) ? (int) ( $data['status_code'] ?? 0 ) : 0,
+				)
+			);
 		}
 
 		if ( ! is_array( $data ) ) {
@@ -265,6 +269,28 @@ class Neo_Pulse_App_Dataforseo_Client {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * @param int                       $code HTTP status.
+	 * @param array<string,mixed>|null  $data Decoded JSON body when present.
+	 * @param string                    $raw  Raw body.
+	 */
+	private static function format_http_error_message( int $code, $data, string $raw ): string {
+		$api_msg = is_array( $data ) && ! empty( $data['status_message'] )
+			? trim( (string) $data['status_message'] )
+			: '';
+		$api_code = is_array( $data ) && isset( $data['status_code'] ) ? (int) $data['status_code'] : 0;
+		if ( $api_msg !== '' && ! preg_match( '/^ok\.?$/i', $api_msg ) ) {
+			return sprintf( 'DataForSEO HTTP %d%s: %s', $code, $api_code > 0 ? " ($api_code)" : '', $api_msg );
+		}
+		if ( $code === 402 || $api_code === 40200 || $api_code === 40210 ) {
+			return 'DataForSEO payment required. Top up the hub DataForSEO balance.';
+		}
+		if ( $raw !== '' && ! preg_match( '/^ok\.?$/i', trim( $raw ) ) ) {
+			return sprintf( 'DataForSEO HTTP %d: %s', $code, substr( trim( $raw ), 0, 240 ) );
+		}
+		return sprintf( 'DataForSEO HTTP %d.', $code );
 	}
 
 	/**
@@ -305,10 +331,14 @@ class Neo_Pulse_App_Dataforseo_Client {
 		$data = json_decode( $raw, true );
 
 		if ( $code < 200 || $code >= 300 ) {
-			$msg = is_array( $data ) && ! empty( $data['status_message'] )
-				? (string) $data['status_message']
-				: ( $raw !== '' ? $raw : sprintf( 'HTTP %d', $code ) );
-			return new WP_Error( 'neo-pulse_dfs_http', $msg, array( 'status' => $code ) );
+			return new WP_Error(
+				'neo-pulse_dfs_http',
+				self::format_http_error_message( $code, $data, $raw ),
+				array(
+					'status'      => $code,
+					'status_code' => is_array( $data ) ? (int) ( $data['status_code'] ?? 0 ) : 0,
+				)
+			);
 		}
 
 		return is_array( $data ) ? $data : new WP_Error( 'neo-pulse_dfs_bad_json', 'DataForSEO returned an unexpected response.' );
@@ -324,13 +354,28 @@ class Neo_Pulse_App_Dataforseo_Client {
 			return true;
 		}
 		$task = $result['tasks'][0];
-		if ( empty( $task['status_code'] ) || (int) $task['status_code'] === 20000 ) {
+		$code = (int) ( $task['status_code'] ?? 0 );
+		if ( $code === 0 || $code === 20000 ) {
 			return true;
 		}
 		if ( $allow_benign_empty && self::is_benign_empty_task( $task ) ) {
 			return true;
 		}
-		$msg = isset( $task['status_message'] ) ? (string) $task['status_message'] : 'DataForSEO task failed.';
-		return new WP_Error( 'neo-pulse_dfs_task', $msg, array( 'status_code' => (int) $task['status_code'] ) );
+		$msg = isset( $task['status_message'] ) ? trim( (string) $task['status_message'] ) : '';
+		if ( $msg === '' || preg_match( '/^ok\.?$/i', $msg ) ) {
+			if ( $code === 40200 || $code === 40210 ) {
+				$msg = 'DataForSEO payment required. Top up the hub DataForSEO balance.';
+			} else {
+				$msg = sprintf( 'DataForSEO task failed (%d).', $code );
+			}
+		}
+		return new WP_Error(
+			'neo-pulse_dfs_task',
+			$msg,
+			array(
+				'status'      => ( $code === 40200 || $code === 40210 ) ? 402 : 422,
+				'status_code' => $code,
+			)
+		);
 	}
 }

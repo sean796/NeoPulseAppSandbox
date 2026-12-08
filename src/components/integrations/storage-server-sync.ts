@@ -54,7 +54,7 @@ export async function syncWordPressSitesToServer(sites: WordPressSite[]): Promis
   try {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
       credentials: "include",
       body: JSON.stringify({ sites: minimal, activeSiteId }),
     });
@@ -77,7 +77,7 @@ export async function syncActiveWordPressSiteToServer(activeSiteId: string | nul
   try {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
       credentials: "include",
       body: JSON.stringify({ activeSiteId }),
     });
