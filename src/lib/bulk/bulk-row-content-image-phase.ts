@@ -16,11 +16,13 @@ import type {
 } from "@/lib/image-generator/image-generator-options";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-model-defaults";
 import { GEMINI_FLASH_LITE_MODEL } from "@/lib/global-agent-models";
-import { getImageModel } from "@/lib/optimization-settings-storage";
+import { getImageModel, getResearchModel } from "@/lib/optimization-settings-storage";
 import { logger } from "@/lib/logger";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
+import { buildFocusedArticlePurpose } from "@/lib/content-generation/article-length-policy";
+import { rowUsesGoogleImageFeatured } from "@/lib/overview/overview-content-optimize-pipeline";
 
-export async function runBulkRowFeaturedImageTask(args: {
+export type BulkRowFeaturedImageTaskArgs = {
   rowIndex: number;
   row: CSVRow;
   enrichedRow: CSVRow;
@@ -30,17 +32,44 @@ export async function runBulkRowFeaturedImageTask(args: {
   timestamp: number;
   generatedFiles: BulkGeneratedFile[];
   siteId?: string;
-  pipelineResearchModel: string;
-  pipelineImageModel: string;
-  flowTitleForBlueprint: string;
-  flowPurposeResolved: string;
-  outlineTextForImage: string;
-  blueprintAgents: AgentConfig[];
+  pipelineResearchModel?: string;
+  pipelineImageModel?: string;
+  flowTitleForBlueprint?: string;
+  flowPurposeResolved?: string;
+  outlineTextForImage?: string;
+  blueprintAgents?: AgentConfig[];
   entityForImage?: string;
+  useGoogleMaps?: boolean;
+  useAiImagePath?: boolean;
+  /** @deprecated Image checklist always runs in this task at t=0; ignored when present. */
+  precomputedImageChecklist?: ImageChecklistItem[] | null;
+};
+
+/** Resolve AI vs Maps image flags from row inputs known at t=0. */
+export function resolveBulkRowFeaturedImageFlags(
+  row: CSVRow,
+  enrichedRow: CSVRow,
+  featuredImageType?: BulkProcessingOptions["featuredImageType"],
+): {
+  entityForImage: string | undefined;
   useGoogleMaps: boolean;
   useAiImagePath: boolean;
-  precomputedImageChecklist?: ImageChecklistItem[] | null;
-}): Promise<void> {
+} {
+  const entityForImage =
+    enrichedRow.entity?.trim() && enrichedRow.entity.trim() !== "N/A"
+      ? enrichedRow.entity.trim()
+      : row.entity?.trim() && row.entity.trim() !== "N/A"
+        ? row.entity.trim()
+        : undefined;
+  const useGoogleMaps =
+    rowUsesGoogleImageFeatured(row, featuredImageType) && Boolean(entityForImage);
+  const useAiImagePath = row.featuredImage !== "n" && !useGoogleMaps;
+  return { entityForImage, useGoogleMaps, useAiImagePath };
+}
+
+export async function runBulkRowFeaturedImageTask(
+  args: BulkRowFeaturedImageTaskArgs,
+): Promise<void> {
   const {
     rowIndex,
     row,
@@ -51,17 +80,38 @@ export async function runBulkRowFeaturedImageTask(args: {
     timestamp,
     generatedFiles,
     siteId,
-    pipelineResearchModel,
-    pipelineImageModel,
-    flowTitleForBlueprint,
-    flowPurposeResolved,
-    outlineTextForImage,
-    blueprintAgents,
-    entityForImage,
-    useGoogleMaps,
-    useAiImagePath,
-    precomputedImageChecklist,
   } = args;
+
+  const pipelineResearchModel =
+    args.pipelineResearchModel?.trim() || getResearchModel(siteId);
+  const pipelineImageModel =
+    args.pipelineImageModel?.trim() || getImageModel(siteId) || DEFAULT_IMAGE_MODEL;
+  const flowTitleForBlueprint =
+    args.flowTitleForBlueprint?.trim() ||
+    enrichedRow.title?.trim() ||
+    row.title?.trim() ||
+    keywordData.keyword?.trim() ||
+    row.keyword?.trim() ||
+    "Featured image";
+  const flowPurposeResolved =
+    args.flowPurposeResolved?.trim() ||
+    options.flowPurpose?.trim() ||
+    buildFocusedArticlePurpose(keywordData.keyword || row.keyword || flowTitleForBlueprint);
+  const outlineTextForImage =
+    args.outlineTextForImage?.trim() ||
+    [
+      `Title: ${flowTitleForBlueprint}`,
+      `Keyword: ${keywordData.keyword || row.keyword || ""}`,
+      enrichedRow.prompt_modifier?.trim() || row.prompt_modifier?.trim() || "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  const blueprintAgents = args.blueprintAgents ?? [];
+
+  const flags = resolveBulkRowFeaturedImageFlags(row, enrichedRow, options.featuredImageType);
+  const entityForImage = args.entityForImage ?? flags.entityForImage;
+  const useGoogleMaps = args.useGoogleMaps ?? flags.useGoogleMaps;
+  const useAiImagePath = args.useAiImagePath ?? flags.useAiImagePath;
 
   const peerRowLabel = (enrichedRow.title || keywordData.keyword || "").trim();
   const peerMatchKey = useGoogleMaps
@@ -95,8 +145,7 @@ export async function runBulkRowFeaturedImageTask(args: {
   if (!useAiImagePath) return;
 
   const openRouterKey = options.openRouterApiKey || loadApiKey();
-  const featuredImageModel =
-    pipelineImageModel?.trim() || getImageModel(siteId) || DEFAULT_IMAGE_MODEL;
+  const featuredImageModel = pipelineImageModel;
 
   const bulkFeaturedImageOptions: ImageGeneratorOptions = {
     userPrompt: (enrichedRow.prompt_modifier || enrichedRow.modifier || "").trim(),
@@ -229,24 +278,22 @@ export async function runBulkRowFeaturedImageTask(args: {
 
   try {
     options.onProgress?.(rowIndex, 0, "Image Generator: checklist + featured image...");
-    const imageChecklistForRun =
-      Array.isArray(precomputedImageChecklist) && precomputedImageChecklist.length > 0
-        ? precomputedImageChecklist
-        : await runImageChecklist(bulkFeaturedImageOptions, bulkFeaturedImageContext);
+    // Parallel pre-image wave: checklist LLM + SEO filename (mature check + ref research run inside runFeaturedImage).
+    const [imageChecklistForRun, pregeneratedImageFileName] = await Promise.all([
+      runImageChecklist(bulkFeaturedImageOptions, bulkFeaturedImageContext),
+      generateSEOImageFilename(
+        flowTitleForBlueprint,
+        options.openRouterApiKey,
+        GEMINI_FLASH_LITE_MODEL,
+        "featured",
+      ).catch(() => undefined),
+    ]);
     if (imageChecklistForRun.length > 0) {
-      const [imageResult, pregeneratedImageFileName] = await Promise.all([
-        runFeaturedImage(
-          bulkFeaturedImageOptions,
-          bulkFeaturedImageContext,
-          imageChecklistForRun,
-        ),
-        generateSEOImageFilename(
-          flowTitleForBlueprint,
-          options.openRouterApiKey,
-          GEMINI_FLASH_LITE_MODEL,
-          "featured",
-        ).catch(() => undefined),
-      ]);
+      const imageResult = await runFeaturedImage(
+        bulkFeaturedImageOptions,
+        bulkFeaturedImageContext,
+        imageChecklistForRun,
+      );
       const imageBase64 =
         imageResult.previewUrl?.trim() ||
         imageResult.imageBase64?.trim() ||

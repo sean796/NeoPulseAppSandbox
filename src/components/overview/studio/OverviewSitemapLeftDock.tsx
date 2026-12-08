@@ -78,7 +78,7 @@ export function OverviewSitemapLeftDock({
   const isBulkGeneratorDock = Boolean(bulkGeneratorDock);
 
   const siteId = c.site?.id;
-  const hasSiteCreds = Boolean(c.site?.username?.trim() && c.site?.appPassword?.trim());
+  const hasSiteCreds = Boolean(c.site?.siteUrl?.trim());
   const refreshSitemapRef = useRef(c.handleRefreshSitemap);
   refreshSitemapRef.current = c.handleRefreshSitemap;
 
@@ -511,11 +511,7 @@ export function OverviewSitemapLeftDock({
               size="icon"
               icon={RefreshCw}
               aria-label="Refresh post list"
-              disabled={
-                c.overviewSitemapLoadBusy ||
-                !c.site?.username?.trim() ||
-                !c.site?.appPassword?.trim()
-              }
+              disabled={c.overviewSitemapLoadBusy || !c.site?.siteUrl?.trim()}
               onClick={() => void c.handleRefreshSitemap()}
             />
           ) : null}

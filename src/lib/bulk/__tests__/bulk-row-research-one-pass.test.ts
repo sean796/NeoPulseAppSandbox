@@ -95,8 +95,10 @@ describe("bulk row research one brief pass", () => {
   it("keeps Studio parallel harness Promise.all by default", () => {
     const harness = readFileSync(harnessPath, "utf8");
     expect(harness).toMatch(
-      /const \[overviewIsolated, \.\.\.bodyIsolated\] = await Promise\.all/,
+      /const \[overviewIsolated, researchIsolated, \.\.\.bodyIsolated\] = await Promise\.all/,
     );
+    expect(harness).toMatch(/buildBlogHarnessResearchAgent/);
+    expect(harness).toMatch(/requireResearch:\s*true/);
     expect(harness).toMatch(/sequentialHarnessSections/);
     expect(harness).toMatch(/finalizeStitchedHarnessHtml/);
     expect(harness).toMatch(/runDeterministicHarnessHtmlCleanup/);
@@ -111,6 +113,8 @@ describe("bulk row research one brief pass", () => {
     expect(contentMedia).toMatch(/runContentTask/);
     expect(contentMedia).toMatch(/runMetaAndFaqTask/);
     expect(contentImage).toMatch(/runBulkRowFeaturedImageTask/);
+    expect(contentMedia).toMatch(/prestartedFeaturedImagePromise/);
+    expect(contentMedia).toMatch(/runFeaturedImageLane/);
     expect(contentMedia).toMatch(/Promise\.all\(\[\s*runContentTask/);
   });
 
@@ -118,5 +122,7 @@ describe("bulk row research one brief pass", () => {
     const types = readFileSync(typesPath, "utf8");
     expect(types).not.toMatch(/forceFreshTopicFanout/);
     expect(types).toMatch(/sequentialHarnessSections/);
+    expect(types).toMatch(/prestartedFeaturedImagePromise/);
+    expect(types).toMatch(/prestartedWarehousePromise/);
   });
 });

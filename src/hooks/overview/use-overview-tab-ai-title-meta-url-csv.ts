@@ -394,7 +394,7 @@ export function useOverviewTabAiTitleMetaUrlCsv({
       notify.error(NOTIFY_NO_ROWS_TO_EXPORT);
       return;
     }
-    const credsReady = Boolean(site?.username?.trim() && site?.appPassword?.trim());
+    const credsReady = Boolean(site?.siteUrl?.trim());
     let mergedBindings: Record<string, OverviewBinding | undefined> = bindings;
 
     setOverviewMetaCsvExportBusy(true);

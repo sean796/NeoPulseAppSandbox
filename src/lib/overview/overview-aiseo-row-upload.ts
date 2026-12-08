@@ -79,7 +79,7 @@ export async function uploadOverviewAiseoRowToWordPress(
       : undefined;
   let binding = resolveOverviewBindingForRow(params.row, params.bindings, invHit);
 
-  if (!binding?.postId && params.site.username?.trim() && params.site.appPassword?.trim() && url) {
+  if (!binding?.postId && params.site.siteUrl?.trim() && url) {
     try {
       const resolved = await resolveWordPressUrls(
         params.site.siteUrl,

@@ -63,7 +63,7 @@ export function postChildSitemapUrlForProperty(
 export function isOverviewPostsSourceAvailable(
   site: WordPressSite | null | undefined,
 ): boolean {
-  return Boolean(site?.username?.trim() && site?.appPassword?.trim());
+  return Boolean(site?.siteUrl?.trim());
 }
 
 /** SEO geo or KML sitemaps are not wp/v2 REST collections. */
@@ -305,13 +305,13 @@ export function canLoadOverviewSitemapSource(
   site: WordPressSite | null | undefined,
   source: OverviewSitemapSource,
 ): boolean {
-  if (!site?.username?.trim() || !site.appPassword?.trim()) return false;
+  if (!site?.siteUrl?.trim()) return false;
   void source;
   return true;
 }
 
 export function isOverviewSapSourceAvailable(site: WordPressSite | null | undefined): boolean {
-  return Boolean(site?.username?.trim() && site?.appPassword?.trim());
+  return Boolean(site?.siteUrl?.trim());
 }
 
 /** Overview buckets to warm/cache for a site (SAP omitted when unavailable). */

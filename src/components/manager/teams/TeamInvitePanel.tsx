@@ -1,13 +1,16 @@
 import { useCallback, useState } from "react";
-import { DASHBOARD_SETTINGS_GROUP_CLASS, DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { useTeam } from "@/contexts/TeamContext";
 import { addJobTitlePreset, addTeamMember } from "@/lib/teams-api";
 import { useTeamPermission } from "@/hooks/use-team-permission";
 import { ACCESS_ROLE_OPTIONS, DEFAULT_OWNER_JOB_TITLE } from "@/lib/teams-types";
 import { TeamJobTitleField } from "@/components/manager/teams/TeamJobTitleField";
 import { Button, Field, SelectField } from "@/ui";
-
-const INPUT_CLASS = `${DASHBOARD_SETTINGS_FIELD_CLASS} min-w-0 flex-1 h-12`;
 
 export function TeamInvitePanel() {
   const { activeTeam, jobTitlePresets, refreshMembers } = useTeam();
@@ -57,24 +60,20 @@ export function TeamInvitePanel() {
   if (!activeTeam || !canWrite("teams")) return null;
 
   return (
-    <div className={DASHBOARD_SETTINGS_GROUP_CLASS}>
-      <div className="space-y-2">
-        <p className="font-semibold text-white">Add member</p>
-        <p className="text-base text-white">Creates the account and adds them to the team. No email is sent.</p>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Email</p>
+    <section className={SETTINGS_STUDIO_PANEL_CLASS} aria-label="Add member">
+      <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Add member</h2>
+      <p className={SETTINGS_STUDIO_DESC_CLASS}>
+        Creates the account and adds them to the team. No email is sent.
+      </p>
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <div className="grid gap-2 lg:grid-cols-2">
           <Field
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             aria-label="Email"
-            placeholder="you@agency.com"
+            placeholder="Email"
           />
-        </div>
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Display name</p>
           <Field
             type="text"
             value={displayName}
@@ -82,9 +81,6 @@ export function TeamInvitePanel() {
             aria-label="Display name"
             placeholder="Display name"
           />
-        </div>
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Password</p>
           <Field
             type="password"
             value={password}
@@ -93,9 +89,6 @@ export function TeamInvitePanel() {
             placeholder="Password"
             autoComplete="new-password"
           />
-        </div>
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Access role</p>
           <SelectField
             placeholder="Access role"
             value={accessRole}
@@ -103,27 +96,30 @@ export function TeamInvitePanel() {
             options={ACCESS_ROLE_OPTIONS}
             width="full"
           />
-        </div>
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Job title</p>
           <TeamJobTitleField
             value={jobTitle}
             onChange={setJobTitle}
             presets={jobTitlePresets}
           />
+          <Button
+            variant="run"
+            type="button"
+            disabled={saving || !email.trim() || !password.trim() || !jobTitle.trim()}
+            onClick={() => void handleAdd()}
+          >
+            {saving ? "Adding…" : "Add member"}
+          </Button>
         </div>
-        <Button
-          variant="run"
-          type="button"
-          disabled={saving || !email.trim() || !password.trim() || !jobTitle.trim()}
-          onClick={() => void handleAdd()}
-        >
-          {saving ? "Adding…" : "Add member"}
-        </Button>
+        {status ? (
+          <p className={`min-h-6 text-base ${status.ok ? "text-white" : "text-ui-danger-hover"}`}>
+            {status.message}
+          </p>
+        ) : (
+          <p className="min-h-6 text-base" aria-hidden>
+            {" "}
+          </p>
+        )}
       </div>
-      {status ? (
-        <p className={`text-base ${status.ok ? "text-white" : "text-ui-danger-hover"}`}>{status.message}</p>
-      ) : null}
-    </div>
+    </section>
   );
 }

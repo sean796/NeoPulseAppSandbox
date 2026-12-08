@@ -222,6 +222,7 @@ export function createBlogHarnessSectionRuntime(args: {
       maxTokens: number;
       isOverviewSection: boolean;
       isAnswerSection?: boolean;
+      isResearchSection?: boolean;
       inPageAnchorBlock?: string;
       publishedPlanIndex: number;
       otherSectionTitles: string[];
@@ -257,6 +258,7 @@ export function createBlogHarnessSectionRuntime(args: {
       promptEnv?.linkTargetsPlan &&
       !opts.isOverviewSection &&
       !opts.isAnswerSection &&
+      !opts.isResearchSection &&
       titleForCb.trim()
         ? formatLinkTargetsPlanForSection(promptEnv.linkTargetsPlan, titleForCb)
         : undefined;
@@ -297,7 +299,7 @@ export function createBlogHarnessSectionRuntime(args: {
       competitorComparisonHarness,
       true,
     );
-    if (!opts.isOverviewSection && !opts.isAnswerSection && opts.alreadyCoveredBlock?.trim()) {
+    if (!opts.isOverviewSection && !opts.isAnswerSection && !opts.isResearchSection && opts.alreadyCoveredBlock?.trim()) {
       userPrompt += `\n\n${opts.alreadyCoveredBlock.trim()}`;
     }
     if (illustrativePersonaBlock) {
@@ -320,7 +322,7 @@ export function createBlogHarnessSectionRuntime(args: {
     if (importedTone) {
       userPrompt += `\n\n${formatImportedToneForHarnessPrompt(importedTone)}`;
     }
-    if (!opts.isOverviewSection && !opts.isAnswerSection) {
+    if (!opts.isOverviewSection && !opts.isAnswerSection && !opts.isResearchSection) {
       const importedExcerpt = findImportedSectionBody(row, titleForCb);
       if (importedExcerpt) {
         userPrompt += `\n\n--- Imported draft excerpt (use facts from this excerpt only for this assigned section; do NOT copy headings, lists, or paragraphs belonging to other sections; output only the assigned ## block) ---\n${importedExcerpt}`;
@@ -332,9 +334,11 @@ export function createBlogHarnessSectionRuntime(args: {
       ? "Answer"
       : opts.isOverviewSection
         ? "Overview"
-        : isIllustrative
-          ? "[ILLUSTRATIVE]"
-          : titleForCb;
+        : opts.isResearchSection
+          ? "Research"
+          : isIllustrative
+            ? "[ILLUSTRATIVE]"
+            : titleForCb;
 
     // Throws on empty/invalid HTML so the isolation runner can retry or drop
     // this section. No synthesized substitute section is generated here.
@@ -364,6 +368,7 @@ export function createBlogHarnessSectionRuntime(args: {
       title: titleForCb,
       isOverview: opts.isOverviewSection,
       isAnswer: opts.isAnswerSection,
+      isResearch: opts.isResearchSection,
       isIllustrative,
     });
     if (!prepared.trim()) {
@@ -378,6 +383,7 @@ export function createBlogHarnessSectionRuntime(args: {
       finishReason,
       isOverview: opts.isOverviewSection,
       isAnswer: opts.isAnswerSection,
+      isResearch: opts.isResearchSection,
     });
     if (isIllustrative) {
       assertHarnessIllustrativeSectionHtml(prepared);
@@ -387,7 +393,9 @@ export function createBlogHarnessSectionRuntime(args: {
       ? "Answer"
       : opts.isOverviewSection
         ? "Overview"
-        : titleForCb;
+        : opts.isResearchSection
+          ? "Research"
+          : titleForCb;
     tokenBudgetTracker.record(budgetSectionKey, `${articleSystemPrompt}\n${userPrompt}`, prepared);
 
     options.onHarnessSection?.({

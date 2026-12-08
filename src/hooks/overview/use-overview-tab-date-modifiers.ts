@@ -23,7 +23,7 @@ export function useOverviewTabDateModifiers({
 }: Args) {
   const pushDateModifierToAcfForRow = useCallback(
     async (rowIndex: number, dateIso?: string) => {
-      if (!site?.username?.trim() || !site.appPassword?.trim()) return;
+      if (!site?.siteUrl?.trim()) return;
       const row = rows[rowIndex];
       if (!row) return;
       const iso = (dateIso ?? row.dateModifier ?? "").trim();

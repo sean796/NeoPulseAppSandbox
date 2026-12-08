@@ -15,6 +15,7 @@ import {
   buildFactCheckerExtractUserPrompt,
   buildProductFactCheckerClaimsUser,
   buildProductFactCheckerSystemPrompt,
+  getFactCheckerLatestYear,
 } from "@/lib/content-generation/load-fact-checker-skill-prompt";
 import { evidenceLinkMarkdown } from "@/lib/content-generation/fact-source-markdown-link";
 import {
@@ -22,6 +23,11 @@ import {
   runNapAudit,
 } from "@/lib/content-generation/nap-audit";
 import { editRepeatedPassages } from "@/lib/content-generation/originality-passage-edit";
+import {
+  buildFactCheckQueriesFromClaims,
+  fetchDfsGoogleSearchEvidenceForQueries,
+} from "@/lib/content-generation/dfs-google-search-evidence";
+import { DEEPSEEK_FLASH_MODEL } from "@/lib/global-agent-models";
 import { logger } from "@/lib/logger";
 
 export { FACT_SOURCE_ATTR } from "@/lib/content-generation/fact-source-markdown-link";
@@ -31,8 +37,8 @@ export const FACT_CHECKER_STEP_LABEL = "Facts, originality, and authority checke
 /** One rewrite call, then soft-finish omits invalid claims so the post still finishes. */
 export const FACT_CHECK_REWRITE_ATTEMPTS = 1;
 const FACT_CHECK_CALL_TIMEOUT_MS = 180_000;
-/** GPT-6 Sol :online — live web search for real primary-source URLs (matches PHP Fact Checker worker). */
-export const PRODUCT_FACT_CHECKER_MODEL = "openai/gpt-6-sol:online";
+/** Non-:online research model. Grounding comes from DataForSEO Google Organic SERP evidence. */
+export const PRODUCT_FACT_CHECKER_MODEL = DEEPSEEK_FLASH_MODEL;
 const EXTRACT_MAX_QUOTES = 2;
 
 export type SavedFactClaim = {
@@ -549,6 +555,7 @@ function isFactCheckSkipSectionTitle(title: string): boolean {
   if (!t) return false;
   if (t === "faq" || t.startsWith("faq ")) return true;
   if (t.includes("research") && t.includes("fact")) return true;
+  if (t === "research" || t === "our research") return true;
   if (t === "overview" || t === "answer") return true;
   return false;
 }
@@ -684,6 +691,20 @@ export async function runProductFactChecker(input: {
   let rejection = "";
   let lastEdits: ProductFactEdit[] | null = null;
 
+  input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Gathering DataForSEO search evidence`);
+  const dfsQueries = buildFactCheckQueriesFromClaims(quoteList, {
+    keyword: input.keyword,
+    city: macro.city,
+    maxQueries: 4,
+    latestYear: getFactCheckerLatestYear(),
+  });
+  const dfsEvidence = await fetchDfsGoogleSearchEvidenceForQueries({
+    queries: dfsQueries,
+    site: input.site,
+    excludeHost: clientHost || undefined,
+    maxResults: 8,
+  });
+
   for (let attempt = 1; attempt <= FACT_CHECK_REWRITE_ATTEMPTS; attempt++) {
     input.onProgress?.(
       attempt === 1 ? FACT_CHECKER_STEP_LABEL : `${FACT_CHECKER_STEP_LABEL}: rewriting quotes`,
@@ -691,7 +712,6 @@ export async function runProductFactChecker(input: {
     try {
       const timeout = AbortSignal.timeout(FACT_CHECK_CALL_TIMEOUT_MS);
       const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
-      // gpt-6-sol does not accept temperature; omit it. Reasoning off for cost.
       const { content } = await postOpenRouterAppChat({
         apiKey,
         model: PRODUCT_FACT_CHECKER_MODEL,
@@ -702,6 +722,7 @@ export async function runProductFactChecker(input: {
           keyword: input.keyword,
           title: input.title,
           rejection,
+          searchEvidence: dfsEvidence.formattedBlock,
         }),
         maxTokens: openRouterMaxOutputTokens(),
         signal,

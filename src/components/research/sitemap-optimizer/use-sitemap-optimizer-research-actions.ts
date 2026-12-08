@@ -103,7 +103,7 @@ export function useSitemapOptimizerResearchActions({
         notify.error(NOTIFY_SELECT_SITE_URL);
         return;
       }
-      if (!site.username?.trim() || !site.appPassword?.trim()) {
+      if (!site.siteUrl?.trim()) {
         notify.error(NOTIFY_CONNECT_WORDPRESS_CREDENTIALS_IN_INTEGRA);
         return;
       }
@@ -272,7 +272,7 @@ export function useSitemapOptimizerResearchActions({
             notify.error(NOTIFY_SELECT_SITE_URL);
             return;
           }
-          if (!site.username?.trim() || !site.appPassword?.trim()) {
+          if (!site.siteUrl?.trim()) {
             notify.error(NOTIFY_CONNECT_WORDPRESS_CREDENTIALS_IN_INTEGRA);
             return;
           }
@@ -306,7 +306,7 @@ export function useSitemapOptimizerResearchActions({
           notify.error(NOTIFY_SELECT_SITE_URL);
           return;
         }
-        if (!site.username?.trim() || !site.appPassword?.trim()) {
+        if (!site.siteUrl?.trim()) {
           notify.error(NOTIFY_CONNECT_WORDPRESS_CREDENTIALS_IN_INTEGRA);
           return;
         }

@@ -25,19 +25,21 @@ class Neo_Pulse_App_Entities_Content_Gap_Route {
 		if ( $subpath === 'run' && strtoupper( $method ) === 'POST' ) {
 			$site_id = trim( (string) ( $body['siteId'] ?? '' ) );
 			$team_id = (int) ( $body['teamId'] ?? 0 );
+			$month   = trim( (string) ( $body['month'] ?? '' ) );
 			$opts    = array(
 				'source' => 'pulse_assist',
 				'siteId' => $site_id,
 				'teamId' => $team_id,
 				'userId' => (int) ( $user['id'] ?? 0 ),
 				'site'   => array(
-					'id'          => $site_id,
-					'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
-					'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'    => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+					'id'      => $site_id,
+					'name'    => trim( (string) ( $body['siteName'] ?? '' ) ),
+					'siteUrl' => trim( (string) ( $body['siteUrl'] ?? '' ) ),
 				),
 			);
+			if ( $month !== '' ) {
+				$opts['month'] = $month;
+			}
 
 			$started = Neo_Pulse_App_Entities_Content_Gap_Runner::start( $opts );
 			if ( empty( $started['ok'] ) || empty( $started['runId'] ) ) {

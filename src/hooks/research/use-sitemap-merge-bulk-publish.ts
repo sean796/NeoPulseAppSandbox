@@ -194,7 +194,7 @@ export function useSitemapMergeBulkPublish(site: WordPressSite | null) {
 
     async (result: SitemapOptimizerRunResult, publishAt: string) => {
 
-      if (!site?.id || !site.username?.trim() || !site.appPassword?.trim()) {
+      if (!site?.id || !site.siteUrl?.trim()) {
 
         throw new Error("Connect WordPress credentials in Integrations first.");
 

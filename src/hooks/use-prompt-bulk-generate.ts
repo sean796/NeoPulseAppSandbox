@@ -201,8 +201,6 @@ export function usePromptBulkGenerate({
           siteId: matchedWpSite.id,
           siteName: matchedWpSite.name,
           siteUrl: matchedWpSite.siteUrl,
-          username: matchedWpSite.username,
-          appPassword: matchedWpSite.appPassword,
           count: blogsToGenerate,
           topic: topicLine,
           gscKeywords: ideasContext?.gscKeywords,

@@ -143,7 +143,7 @@ export function useOverviewTabBlogWikipediaLink(args: Args) {
         blogWikiLinkSummary: "Wikipedia link…",
       });
 
-      if (!site.username?.trim() || !site.appPassword?.trim()) {
+      if (!site.siteUrl?.trim()) {
         updateRow(index, {
           status: "error",
           blogWikiLinkSummary: `${pageTitle}: WordPress credentials required`,

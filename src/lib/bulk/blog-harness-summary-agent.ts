@@ -1,4 +1,5 @@
 import type { AgentConfig } from "@/types/agent-config";
+import { isBlogHarnessResearchAgent } from "@/lib/bulk/blog-harness-research-agent";
 
 /** Stable id for the mandatory first "AI Overview" summary harness section. */
 export const BLOG_HARNESS_SUMMARY_AGENT_ID = "ai-overview-summary";
@@ -67,6 +68,8 @@ export function splitBlogHarnessBodyAndOverview(agents: AgentConfig[]): {
   overviewAgent: AgentConfig | undefined;
 } {
   const overview = agents.find((a) => isBlogHarnessSummaryAgent(a));
-  const bodyAgents = agents.filter((a) => !isBlogHarnessSummaryAgent(a));
+  const bodyAgents = agents.filter(
+    (a) => !isBlogHarnessSummaryAgent(a) && !isBlogHarnessResearchAgent(a),
+  );
   return { bodyAgents, overviewAgent: overview };
 }

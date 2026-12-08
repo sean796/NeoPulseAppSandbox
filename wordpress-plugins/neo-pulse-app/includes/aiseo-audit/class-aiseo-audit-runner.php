@@ -1,6 +1,6 @@
 <?php
 /**
- * AISEO Blog Audit runner: inventory, one post per tick, Google Doc, email Sean.
+ * AISEO Blog Audit runner: inventory, Neo MCP audit + fix passes, Google Doc fix brief.
  *
  * @package Neo_Pulse_App
  */
@@ -164,6 +164,10 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 		$team_id = (int) ( $started['teamId'] ?? 0 );
 		$site_id = trim( (string) ( $started['siteId'] ?? '' ) );
 		$site    = isset( $started['site'] ) && is_array( $started['site'] ) ? $started['site'] : array();
+		if ( $site_id !== '' && empty( $site['id'] ) ) {
+			$site['id'] = $site_id;
+		}
+		$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $site );
 		$to      = (string) ( $started['to'] ?? Neo_Pulse_App_Aiseo_Audit_Schedule::DEFAULT_TO );
 		if ( $run_id <= 0 || $team_id <= 0 || $site_id === '' ) {
 			return array( 'ok' => false, 'error' => 'Missing started run context' );
@@ -397,47 +401,33 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 			$drive_error = (string) ( $work['driveError'] ?? 'Drive folder was not created' );
 		}
 
-		$email = Neo_Pulse_App_Aiseo_Audit_Mail::send_summary(
-			$to,
-			$name,
-			(string) ( $site['id'] ?? '' ),
-			$reports,
-			$rollup,
-			$doc_link
-		);
-		$email_ok = ! empty( $email['ok'] );
-		$email_error = $email_ok ? '' : (string) ( $email['error'] ?? 'AgentMail send failed' );
-
-		if ( $drive_error !== '' || ! $email_ok ) {
-			$message = trim( $drive_error . ( $drive_error !== '' && $email_error !== '' ? ' | ' : '' ) . $email_error );
+		if ( $drive_error !== '' ) {
 			Neo_Pulse_App_Agent_Runs_Store::patch_run(
 				$team_id,
 				$run_id,
 				array(
 					'status'       => 'failed',
-					'errorMessage' => $message,
+					'errorMessage' => $drive_error,
 					'result'       => array(
 						'executionMode'                => 'server',
 						'goalMet'                      => false,
 						'pageCount'                    => count( $reports ),
-						'email'                        => $email_ok,
 						'markdown'                     => $markdown,
 						'googleDriveFolderWebViewLink' => (string) ( $work['driveFolderLink'] ?? '' ),
 						'googleDriveWebViewLink'       => $doc_link !== '' ? $doc_link : (string) ( $work['driveFolderLink'] ?? '' ),
 						'googleDriveDocWebViewLink'    => $doc_link,
 						'googleDriveError'             => $drive_error,
-						'emailError'                   => $email_error,
 						'rollup'                       => $rollup,
 						'scores'                       => self::scores( $reports ),
 					),
 					'step'         => array(
-						'label'   => $message,
+						'label'   => $drive_error,
 						'status'  => 'error',
 						'stepKey' => 'error',
 					),
 				)
 			);
-			return array( 'ok' => false, 'runId' => $run_id, 'error' => $message, 'markdown' => $markdown );
+			return array( 'ok' => false, 'runId' => $run_id, 'error' => $drive_error, 'markdown' => $markdown );
 		}
 
 		self::clear_work( $run_id );
@@ -450,7 +440,6 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 					'executionMode'                => 'server',
 					'goalMet'                      => true,
 					'pageCount'                    => count( $reports ),
-					'email'                        => true,
 					'rollup'                       => $rollup,
 					'scores'                       => self::scores( $reports ),
 					'googleDriveFolderWebViewLink' => (string) ( $work['driveFolderLink'] ?? '' ),
@@ -458,7 +447,7 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 					'googleDriveDocWebViewLink'    => $doc_link,
 				),
 				'step'   => array(
-					'label'   => 'Report sent',
+					'label'   => 'Fixes applied & brief saved',
 					'status'  => 'done',
 					'stepKey' => 'complete',
 				),
@@ -468,7 +457,6 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 			'ok'      => true,
 			'runId'   => $run_id,
 			'pages'   => count( $reports ),
-			'email'   => true,
 			'docLink' => $doc_link,
 		);
 	}
@@ -483,12 +471,26 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 			if ( ! is_array( $report ) ) {
 				continue;
 			}
+			$changes = array();
+			if ( isset( $report['changes'] ) && is_array( $report['changes'] ) ) {
+				foreach ( $report['changes'] as $chg ) {
+					if ( ! is_array( $chg ) ) {
+						continue;
+					}
+					$rid     = trim( (string) ( $chg['rowId'] ?? '' ) );
+					$summary = trim( (string) ( $chg['summary'] ?? '' ) );
+					if ( $summary !== '' ) {
+						$changes[] = ( $rid !== '' ? ( '[' . $rid . '] ' ) : '' ) . $summary;
+					}
+				}
+			}
 			$out[] = array(
 				'postId'      => (int) ( $report['postId'] ?? 0 ),
 				'url'         => (string) ( $report['url'] ?? '' ),
 				'title'       => (string) ( $report['title'] ?? '' ),
 				'beforeScore' => isset( $report['beforeScore'] ) ? (int) round( (float) $report['beforeScore'] ) : null,
 				'afterScore'  => isset( $report['afterScore'] ) ? (int) round( (float) $report['afterScore'] ) : null,
+				'changes'     => $changes,
 				'error'       => (string) ( $report['error'] ?? '' ),
 			);
 		}
@@ -583,21 +585,7 @@ class Neo_Pulse_App_Aiseo_Audit_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function merge_posted_site( array $posted ): array {
-		$id = trim( (string) ( $posted['id'] ?? '' ) );
-		if ( $id === '' ) {
-			return $posted;
-		}
-		$mirror_sites = self::sites_for_run( $id );
-		if ( count( $mirror_sites ) === 0 ) {
-			return $posted;
-		}
-		$mirror = $mirror_sites[0];
-		foreach ( array( 'name', 'locations', 'napInfo' ) as $key ) {
-			if ( empty( $posted[ $key ] ) && ! empty( $mirror[ $key ] ) ) {
-				$posted[ $key ] = $mirror[ $key ];
-			}
-		}
-		return $posted;
+		return Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $posted );
 	}
 
 	/**

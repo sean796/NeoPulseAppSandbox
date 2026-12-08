@@ -66,8 +66,9 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		if ( empty( $resolved['ok'] ) ) {
 			return $resolved;
 		}
-		$site = $resolved['site'];
-		$run  = self::create_site_run(
+		$site  = $resolved['site'];
+		$month = trim( (string) ( $opts['month'] ?? '' ) );
+		$run   = self::create_site_run(
 			$site,
 			array(
 				'source' => (string) $resolved['source'],
@@ -78,23 +79,27 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		if ( empty( $run['ok'] ) || empty( $run['runId'] ) ) {
 			return $run;
 		}
+		$posts_gap = array(
+			'source' => (string) $resolved['source'],
+			'teamId' => (int) $resolved['teamId'],
+			'userId' => (int) $resolved['userId'],
+			'siteId' => (string) ( $site['id'] ?? '' ),
+			'site'   => $site,
+		);
+		if ( $month !== '' ) {
+			$posts_gap['month'] = $month;
+		}
 		Neo_Pulse_App_Agent_Runs_Store::patch_run(
 			(int) $resolved['teamId'],
 			(int) $run['runId'],
 			array(
 				'plan' => array(
 					'executionMode' => 'server',
-					'postsGap'      => array(
-						'source' => (string) $resolved['source'],
-						'teamId' => (int) $resolved['teamId'],
-						'userId' => (int) $resolved['userId'],
-						'siteId' => (string) ( $site['id'] ?? '' ),
-						'site'   => $site,
-					),
+					'postsGap'      => $posts_gap,
 				),
 			)
 		);
-		return array(
+		$out = array(
 			'ok'     => true,
 			'runId'  => (int) $run['runId'],
 			'source' => (string) $resolved['source'],
@@ -103,6 +108,10 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 			'siteId' => (string) ( $site['id'] ?? '' ),
 			'site'   => $site,
 		);
+		if ( $month !== '' ) {
+			$out['month'] = $month;
+		}
+		return $out;
 	}
 
 	/**
@@ -126,16 +135,19 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		if ( empty( $site['id'] ) && empty( $site['siteUrl'] ) ) {
 			return;
 		}
-		self::finish(
-			array(
-				'runId'  => (int) ( $run['id'] ?? 0 ),
-				'teamId' => (int) ( $saved['teamId'] ?? $run['teamId'] ?? 0 ),
-				'userId' => (int) ( $saved['userId'] ?? 0 ),
-				'source' => (string) ( $saved['source'] ?? 'pulse_assist' ),
-				'siteId' => (string) ( $saved['siteId'] ?? $site['id'] ?? '' ),
-				'site'   => $site,
-			)
+		$finish_opts = array(
+			'runId'  => (int) ( $run['id'] ?? 0 ),
+			'teamId' => (int) ( $saved['teamId'] ?? $run['teamId'] ?? 0 ),
+			'userId' => (int) ( $saved['userId'] ?? 0 ),
+			'source' => (string) ( $saved['source'] ?? 'pulse_assist' ),
+			'siteId' => (string) ( $saved['siteId'] ?? $site['id'] ?? '' ),
+			'site'   => $site,
 		);
+		$month = trim( (string) ( $saved['month'] ?? '' ) );
+		if ( $month !== '' ) {
+			$finish_opts['month'] = $month;
+		}
+		self::finish( $finish_opts );
 	}
 
 	/**
@@ -147,7 +159,12 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		$team_id = (int) ( $started['teamId'] ?? 0 );
 		$user_id = (int) ( $started['userId'] ?? 0 );
 		$site_id = trim( (string) ( $started['siteId'] ?? '' ) );
+		$month   = trim( (string) ( $started['month'] ?? '' ) );
 		$site    = isset( $started['site'] ) && is_array( $started['site'] ) ? $started['site'] : array();
+		if ( $site_id !== '' && empty( $site['id'] ) ) {
+			$site['id'] = $site_id;
+		}
+		$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $site );
 		if ( $run_id <= 0 || $team_id <= 0 || $site_id === '' ) {
 			return array( 'ok' => false, 'error' => 'Missing started run context' );
 		}
@@ -162,7 +179,14 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 		@set_time_limit( 900 );
 
 		try {
-			return self::run_script_sequence( $team_id, $user_id, $run_id, $site_id, $site );
+			return self::run_script_sequence(
+				$team_id,
+				$user_id,
+				$run_id,
+				$site_id,
+				$site,
+				$month !== '' ? $month : null
+			);
 		} finally {
 			delete_transient( $lock );
 		}
@@ -178,19 +202,22 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 			return $resolved;
 		}
 		$results = array();
+		$month   = trim( (string) ( $opts['month'] ?? '' ) );
 		foreach ( $resolved['sites'] as $site ) {
 			$results[] = Neo_Pulse_App_Openrouter_Attribution::with_site(
 				$site,
-				static function () use ( $resolved, $site ) {
-					$started = self::start(
-						array(
-							'source' => (string) $resolved['source'],
-							'siteId' => (string) ( $site['id'] ?? '' ),
-							'teamId' => (int) $resolved['teamId'],
-							'userId' => (int) $resolved['userId'],
-							'site'   => $site,
-						)
+				static function () use ( $resolved, $site, $month ) {
+					$start_opts = array(
+						'source' => (string) $resolved['source'],
+						'siteId' => (string) ( $site['id'] ?? '' ),
+						'teamId' => (int) $resolved['teamId'],
+						'userId' => (int) $resolved['userId'],
+						'site'   => $site,
 					);
+					if ( $month !== '' ) {
+						$start_opts['month'] = $month;
+					}
+					$started = self::start( $start_opts );
 					if ( empty( $started['ok'] ) ) {
 						return $started;
 					}
@@ -293,14 +320,7 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function merge_site_from_mirror( array $posted ): array {
-		$id = trim( (string) ( $posted['id'] ?? '' ) );
-		if ( $id === '' ) {
-			return $posted;
-		}
-		foreach ( self::sites_for_run( $id ) as $site ) {
-			return array_merge( $site, $posted );
-		}
-		return $posted;
+		return Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $posted );
 	}
 
 	/**
@@ -350,20 +370,28 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 
 	/**
 	 * @param array<string,mixed> $site
+	 * @param string|null         $month_key Optional `YYYY-MM`.
 	 * @return array<string,mixed>
 	 */
-	private static function run_script_sequence( int $team_id, int $user_id, int $run_id, string $site_id, array $site ): array {
-		self::step( $team_id, $run_id, 'count', 'Counting next month posts…', 'running' );
+	private static function run_script_sequence( int $team_id, int $user_id, int $run_id, string $site_id, array $site, ?string $month_key = null ): array {
+		$count_label = $month_key
+			? 'Counting posts for ' . $month_key . '…'
+			: 'Counting next month posts…';
+		self::step( $team_id, $run_id, 'count', $count_label, 'running' );
 
-		$work = self::work_dir( $run_id );
-		$count = Neo_Pulse_App_Posts_Content_Gap_Pipeline::build_count( $site );
+		$work  = self::work_dir( $run_id );
+		$count = Neo_Pulse_App_Posts_Content_Gap_Pipeline::build_count( $site, $month_key );
 		if ( is_wp_error( $count ) ) {
 			return self::fail_run( $team_id, $run_id, $count->get_error_message(), 4 );
 		}
 		file_put_contents( $work . '/count.json', wp_json_encode( $count ) );
 
+		$counted_month = (string) ( $count['month'] ?? ( $month_key ?: 'next month' ) );
+		$current_n     = (int) ( $count['current'] ?? 0 );
+		$quota_n       = (int) ( $count['quota'] ?? 0 );
+		$met_label     = 'Target met for ' . $counted_month . ' (' . $current_n . '/' . $quota_n . ')';
 		if ( ! empty( $count['goalMet'] ) || (int) ( $count['gap'] ?? 0 ) === 0 ) {
-			self::step( $team_id, $run_id, 'count', 'Target met for next month', 'done' );
+			self::step( $team_id, $run_id, 'count', $met_label, 'done' );
 			Neo_Pulse_App_Agent_Runs_Store::patch_run(
 				$team_id,
 				$run_id,
@@ -374,10 +402,10 @@ class Neo_Pulse_App_Posts_Content_Gap_Runner {
 						'goalMet'       => true,
 						'created'       => 0,
 						'count'         => $count,
-						'message'       => 'Next month already meets the package quota.',
+						'message'       => $counted_month . ' already meets the package quota (' . $current_n . '/' . $quota_n . ').',
 					),
 					'step'   => array(
-						'label'   => 'Target met',
+						'label'   => $met_label,
 						'status'  => 'done',
 						'stepKey' => 'complete',
 					),

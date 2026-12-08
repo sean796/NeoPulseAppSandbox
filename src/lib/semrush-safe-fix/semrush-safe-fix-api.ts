@@ -15,9 +15,7 @@ export type SemrushSafeFixRunResult = {
 export async function runSemrushSafeFix(opts: {
   siteId: string;
   siteName?: string;
-  siteUrl: string;
-  username: string;
-  appPassword: string;
+  siteUrl: string;
   semrushSiteAuditProjectId?: string;
   teamId?: number;
 }): Promise<SemrushSafeFixRunResult> {
@@ -28,9 +26,7 @@ export async function runSemrushSafeFix(opts: {
     body: JSON.stringify({
       siteId: opts.siteId,
       siteName: opts.siteName,
-      siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
+      siteUrl: opts.siteUrl,
       semrushSiteAuditProjectId: opts.semrushSiteAuditProjectId,
       teamId: opts.teamId,
     }),

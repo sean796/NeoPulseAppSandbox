@@ -38,6 +38,7 @@ import { resolvePropertyClientLogoUrl } from "@/lib/integrations/client-site-log
 import { resolveClientFromClientUrl } from "@/lib/properties/property-dashboard-slug";
 import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
+import { logger } from "@/lib/logger";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
 import {
   Button,
@@ -119,6 +120,8 @@ export type PropertyOverviewSectionProps = {
   onDeleteProperty?: () => void;
   /** Keep form logo-box theme aligned when overview swatches patch the live site. */
   onLogoBoxThemeChange?: (theme: "black" | "white") => void;
+  /** Dashboard editorial month (`YYYY-MM`) for content gap checks. */
+  editorialSelectedMonthKey?: string;
 };
 
 function isSelectMenuTarget(target: EventTarget | null): boolean {
@@ -273,6 +276,7 @@ export function PropertyOverviewSection({
   onSaveProperty: _onSaveProperty,
   onDeleteProperty,
   onLogoBoxThemeChange,
+  editorialSelectedMonthKey,
 }: PropertyOverviewSectionProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -443,9 +447,15 @@ export function PropertyOverviewSection({
         agentRunId: runId,
       });
     }
+    logger.start(`[${title}] Polling server run #${runId}`, {
+      teamId,
+      site: clientFromUrl?.name ?? clientFromUrl?.siteUrl,
+    });
     let latest = null;
+    let loggedStepCount = 0;
     for (let attempt = 0; attempt < 90; attempt += 1) {
       if (isAgentRunCancelledLocally(runId, teamId)) {
+        logger.warn(`[${title}] Run #${runId} cancelled locally`);
         break;
       }
       const run = await fetchAgentRun(teamId, runId);
@@ -454,10 +464,26 @@ export function PropertyOverviewSection({
       }
       latest = run;
       trackStartedAgentRun(run);
+      const steps = Array.isArray(run.steps) ? run.steps : [];
+      if (steps.length > loggedStepCount) {
+        for (const s of steps.slice(loggedStepCount)) {
+          const line = `[${title}] #${runId} (${s.status}): ${s.label}`;
+          if (s.status === "error") logger.error(line);
+          else logger.info(line);
+        }
+        loggedStepCount = steps.length;
+      }
       if (
         run &&
         (run.status === "done" || run.status === "failed" || run.status === "cancelled")
       ) {
+        if (run.status === "failed") {
+          logger.error(`[${title}] Run #${runId} failed: ${run.errorMessage || "Unknown error"}`, run);
+        } else if (run.status === "done") {
+          logger.success(`[${title}] Run #${runId} done`, run.result ?? {});
+        } else {
+          logger.warn(`[${title}] Run #${runId} ${run.status}`);
+        }
         break;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 2000));
@@ -475,8 +501,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       semrushSiteAuditProjectId: resolveSemrushProjectIdForSite(client),
       teamId: activeTeam?.id,
     })
@@ -512,19 +536,51 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Posts content gap check] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runPostsContentGapCheck({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
+      month: editorialSelectedMonthKey?.trim() || undefined,
     })
       .then(async (result) => {
-        const run = result.runId ? await pollStartedRun(result.runId) : null;
-        const gapResult = run?.result as { goalMet?: boolean; gap?: number; postCount?: number } | undefined;
+        if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Posts content gap check failed to start.";
+          logger.error(`[Posts content gap check] Failed to start: ${message}`, result);
+          const task = registerWorkspaceTask({
+            title: "Posts content gap check",
+            kind: "posts_content_gap_check",
+            siteId: client.id,
+            href: location.pathname,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: message,
+            step: "Failed",
+          });
+          return;
+        }
+        const run = await pollStartedRun(
+          result.runId,
+          "Posts content gap check",
+          "posts_content_gap_check",
+        );
+        if (!run || run.status === "failed" || run.status === "cancelled") {
+          return;
+        }
+        const gapResult = run.result as { goalMet?: boolean; gap?: number; postCount?: number } | undefined;
         const postCount = Number(gapResult?.postCount ?? gapResult?.gap ?? 0);
-        if (gapResult?.goalMet === true || postCount < 1) return;
+        window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
+        if (gapResult?.goalMet === true || postCount < 1) {
+          logger.info(`[Posts content gap check] Target met for ${client.name} (gap: ${postCount})`);
+          return;
+        }
+        logger.start(`[Posts content gap check] Starting Creator Studio for ${postCount} post(s) on ${client.name}`);
         await startWorkspaceTask({
           title: "Creator Studio",
           kind: "blog_ideas_studio",
@@ -557,7 +613,24 @@ export function PropertyOverviewSection({
           },
         });
       })
-      .catch(() => ({ ok: false as const, error: "request failed" }));
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : "Posts content gap check request failed.";
+        logger.error(`[Posts content gap check] Error: ${message}`, err);
+        const task = registerWorkspaceTask({
+          title: "Posts content gap check",
+          kind: "posts_content_gap_check",
+          siteId: client.id,
+          href: location.pathname,
+        });
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: message,
+          step: "Failed",
+        });
+      });
   };
 
   const startEntitiesContentGap = () => {
@@ -565,16 +638,22 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Entities content gap check] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runEntitiesContentGapCheck({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
+      month: editorialSelectedMonthKey?.trim() || undefined,
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Entities content gap check failed to start.";
+          logger.error(`[Entities content gap check] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Entities content gap check",
             kind: "entities_content_gap_check",
@@ -583,13 +662,18 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Entities content gap check failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
-        const run = await pollStartedRun(result.runId);
+        const run = await pollStartedRun(
+          result.runId,
+          "Entities content gap check",
+          "entities_content_gap_check",
+        );
         if (!run) {
+          logger.error(`[Entities content gap check] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Entities content gap check",
             kind: "entities_content_gap_check",
@@ -614,9 +698,14 @@ export function PropertyOverviewSection({
           count?: { publishTimeHint?: string };
         } | undefined;
         const entityPageCount = Number(gapResult?.entityPageCount ?? gapResult?.gap ?? 0);
+        window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
         if (gapResult?.goalMet === true || entityPageCount < 1) {
+          logger.info(`[Entities content gap check] Target met for ${client.name} (gap: ${entityPageCount})`);
           return;
         }
+        logger.start(
+          `[Entities content gap check] Starting package fill for ${entityPageCount} page(s) on ${client.name}`,
+        );
         const publishTime = gapResult?.count?.publishTimeHint;
         await startWorkspaceTask({
           title: "Entities package fill",
@@ -651,6 +740,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Entities content gap check request failed.";
+        logger.error(`[Entities content gap check] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Entities content gap check",
           kind: "entities_content_gap_check",
@@ -674,8 +764,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
     })
       .then(async (result) => {
@@ -737,8 +825,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })
@@ -801,8 +887,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })
@@ -872,8 +956,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })
@@ -945,8 +1027,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })
@@ -1011,8 +1091,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })
@@ -1079,8 +1157,6 @@ export function PropertyOverviewSection({
       siteId: client.id,
       siteName: client.name,
       siteUrl: client.siteUrl,
-      username: client.username,
-      appPassword: client.appPassword,
       teamId: activeTeam?.id,
       site: client,
     })

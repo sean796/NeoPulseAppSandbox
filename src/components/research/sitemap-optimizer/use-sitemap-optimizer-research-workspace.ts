@@ -226,7 +226,7 @@ export function useSitemapOptimizerResearchWorkspace() {
   const isGridResult = result?.runMode === "grid_csv";
   const siteReady =
     workspaceMode !== "temp" &&
-    Boolean(site?.username?.trim() && site?.appPassword?.trim());
+    Boolean(site?.siteUrl?.trim());
   const hasResult = Boolean(result);
   const showSetupToolbar = !busy && !inPublishWorkspace && !hasResult;
   const showResultToolbar = !busy && !inPublishWorkspace && hasResult;

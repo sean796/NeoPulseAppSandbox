@@ -47,7 +47,7 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 | D1 | Primary sources | Technical claims have openable primary URLs, not homepages |
 | D2 | Citation hygiene | No raw CDN / blob / media-library URLs as visible link text |
 | D3 | Attribution match | Brand says claims point to a listed source that supports the claim |
-| D4 | Research block | Research and Fact-Checking section exists before FAQ when technical claims are present |
+| D4 | Research block | Mandatory `<h2 id="research">Research</h2>` section (with a grounded research paragraph) and References block exist before FAQ when technical claims are present |
 | D5 | No invented expertise | No fake reviewer, fake job, fake measurement, or unsupported we always claims |
 | D6 | Numbers once + cross-section consistency | Same statistic is not re-explained with conflicting scopes; units are clear. Overview, Real-World Example / Our Recommendation, body H2s, tables, and FAQ name the same product or method for the same room/job (no Overview SKU that conflicts with the illustrative recommendation). Prose and tables agree on physical specs (mounting depth, clearance, casing size, ratings): no sentence that warns against an assumption then asserts that exact unverified measurement in the next sentence or table cell |
 

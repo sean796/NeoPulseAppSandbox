@@ -133,7 +133,7 @@ export async function loadContinueOptimizationWordPressPosts(args: {
   }> = [];
   const wordPressPagesForOfferTable = pending.wordPressPagesForOfferTable ?? [];
 
-  if (site.username && site.appPassword) {
+  if (site.siteUrl) {
     const merged = await ensureMergedPostsPagesLinkPool(
       site,
       (msg) => {

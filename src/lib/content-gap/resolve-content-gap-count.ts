@@ -54,10 +54,6 @@ function resolvePayloadConfig(payload: TaskExecutionPayload): {
   };
 }
 
-function siteHasCredentials(site: WordPressSite): boolean {
-  return Boolean(site.siteUrl?.trim() && site.username?.trim() && site.appPassword?.trim());
-}
-
 export function resolveMonthlyCountFromPair(
   mode: ContentGapCountMode,
   scheduled: number | null | undefined,
@@ -134,8 +130,8 @@ async function resolveCurrentCount(
     return { currentCount: inventory.rows.length };
   }
 
-  if (!siteHasCredentials(site)) {
-    throw new Error("WordPress credentials are required for monthly counts.");
+  if (!site.siteUrl?.trim()) {
+    throw new Error("WordPress site URL is required for monthly counts.");
   }
 
   const monthRange = getLocalCalendarMonthAfterBeforeForMonthKey(monthKey);
@@ -143,9 +139,10 @@ async function resolveCurrentCount(
   const children = site.sitemaps?.childSitemaps ?? [];
   const postSitemapUrl = children.find((u) => /post-sitemap(?:\d+)?\.xml/i.test(u?.trim() ?? ""));
   const counts = await fetchQuarterEditorialCounts({
+    siteId: site.id,
     siteUrl: site.siteUrl,
     username: site.username,
-    appPassword: site.appPassword,
+    appPassword: site.appPassword?.trim() || undefined,
     after: monthRange.after,
     before: monthRange.before,
     entitySitemapUrl: entitySitemapUrlForFetch,

@@ -85,7 +85,7 @@ export const ServiceAreaSelector: React.FC<ServiceAreaSelectorProps> = ({
           <Button
             role="combobox"
             aria-expanded={open}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
           >
             <span className="break-words">
               {multiSelect ? (
@@ -289,7 +289,7 @@ export const ServiceAreaSelector: React.FC<ServiceAreaSelectorProps> = ({
               e.stopPropagation();
               void downloadServiceAreasAsJson({ site, selectedUrls, getEntitySitemapUrl });
             }}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
             title="Download service area data as JSON"
           >
             <Download className="h-3 w-3 mr-1" />

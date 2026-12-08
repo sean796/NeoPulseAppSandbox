@@ -83,9 +83,6 @@ export async function runPostCreatorAgentHarness(
   if (!dataForSeoKey) {
     throw new Error("Add a DataForSEO API key in Settings.");
   }
-  if (!args.site.username?.trim() || !args.site.appPassword?.trim()) {
-    throw new Error("WordPress credentials are required for post creation.");
-  }
 
   const schedule = resolvePostCreatorSchedule(args.payload);
   const totalSteps = 2 + schedule.postCount;

@@ -10,6 +10,7 @@ import { PropertyProfilePage } from "./wordpress/PropertyProfilePage";
 import { BulkImportClientsDialog } from "./wordpress/BulkImportClientsDialog";
 import { useQuarterEditorialCounts } from "@/hooks/use-quarter-editorial-counts";
 import { useOptimizationActivityCounts } from "@/hooks/use-optimization-activity-counts";
+import { siteHasWpCredentials } from "./wordpress/wordpress-site-list-stats";
 import type { WordPressSite } from "./types";
 import {
   fetchAndPersistMissingClientLogos,
@@ -123,10 +124,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
   } = useOptimizationActivityCounts(sites);
 
   const credentialedSites = useMemo(
-    () =>
-      sites.filter(
-        (s) => Boolean(s.siteUrl?.trim() && s.username?.trim() && s.appPassword?.trim()),
-      ),
+    () => sites.filter(siteHasWpCredentials),
     [sites],
   );
   const credentialedSiteCount = credentialedSites.length;
@@ -473,6 +471,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
               onLogoBoxThemeChange={setFormClientLogoBoxTheme}
               editing={propertyEditing}
               onToggleEditing={() => setPropertyEditing((open) => !open)}
+              editorialSelectedMonthKey={editorialSelectedMonthKey}
               onOpenSettingsProfile={() => {
                 setProfileSectionId("site-settings");
                 setSettingsSubSectionId("tests");

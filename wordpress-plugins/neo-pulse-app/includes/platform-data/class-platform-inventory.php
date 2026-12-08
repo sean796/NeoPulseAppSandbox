@@ -485,6 +485,22 @@ class Neo_Pulse_App_Platform_Inventory {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private static function fetch_rows_by_wp_status( array $body, string $wp_status, array $collections ): array {
+		if ( class_exists( 'Neo_Pulse_App_Sites_Sync' ) && empty( $body['appPassword'] ) ) {
+			$pulse    = isset( $body['pulse_context'] ) && is_array( $body['pulse_context'] ) ? $body['pulse_context'] : array();
+			$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+				array(
+					'id'          => trim( (string) ( $body['siteId'] ?? $pulse['siteId'] ?? '' ) ),
+					'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
+					'username'    => trim( (string) ( $body['username'] ?? '' ) ),
+					'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+				)
+			);
+			foreach ( array( 'siteUrl', 'username', 'appPassword' ) as $k ) {
+				if ( empty( $body[ $k ] ) && ! empty( $hydrated[ $k ] ) ) {
+					$body[ $k ] = (string) $hydrated[ $k ];
+				}
+			}
+		}
 		$normalized = Neo_Pulse_App_Wp_Url_Normalize::normalize_url( (string) $body['siteUrl'] );
 		$rows       = array();
 
@@ -775,6 +791,20 @@ class Neo_Pulse_App_Platform_Inventory {
 		$site_url     = isset( $body['siteUrl'] ) ? trim( (string) $body['siteUrl'] ) : '';
 		$username     = isset( $body['username'] ) ? trim( (string) $body['username'] ) : '';
 		$app_password = isset( $body['appPassword'] ) ? trim( (string) $body['appPassword'] ) : '';
+		if ( class_exists( 'Neo_Pulse_App_Sites_Sync' ) && ( $username === '' || $app_password === '' ) ) {
+			$pulse    = isset( $body['pulse_context'] ) && is_array( $body['pulse_context'] ) ? $body['pulse_context'] : array();
+			$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+				array(
+					'id'          => trim( (string) ( $body['siteId'] ?? $pulse['siteId'] ?? '' ) ),
+					'siteUrl'     => $site_url,
+					'username'    => $username,
+					'appPassword' => $app_password,
+				)
+			);
+			$site_url     = trim( (string) ( $hydrated['siteUrl'] ?? $site_url ) );
+			$username     = trim( (string) ( $hydrated['username'] ?? $username ) );
+			$app_password = trim( (string) ( $hydrated['appPassword'] ?? $app_password ) );
+		}
 		return $site_url !== '' && $username !== '' && $app_password !== '';
 	}
 

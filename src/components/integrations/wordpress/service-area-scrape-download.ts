@@ -14,7 +14,7 @@ export async function downloadServiceAreasAsJson({
   selectedUrls: string[];
   getEntitySitemapUrl: () => string | null;
 }): Promise<void> {
-if (!site.username || !site.appPassword) {
+if (!site.siteUrl) {
                 notify.error(NOTIFY_SITE_CREDENTIALS_NOT_AVAILABLE);
                 return;
               }

@@ -121,7 +121,7 @@ export async function loadBlogLinksLinkInventory(
   site: WordPressSite,
   onProgress?: (message: string) => void,
 ): Promise<{ pool: BlogLinksSiteLinkPool; snapshot: BulkOptimizerInventorySnapshot; fromCache: boolean } | null> {
-  if (!site.id?.trim() || !site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.id?.trim() || !site.siteUrl?.trim()) {
     return null;
   }
 

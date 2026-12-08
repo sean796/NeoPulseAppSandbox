@@ -19,9 +19,15 @@ import { logBulkRunStep } from "@/lib/bulk/bulk-run-step-log";
 import { runBulkRowResearchEnrichmentPhase } from './bulk-row-research-enrichment';
 import { runBulkRowChecklistAndBlueprintPhase } from './bulk-row-checklist-blueprint-phase';
 import { runBulkRowContentAndMediaPhase } from './bulk-row-content-media-phase';
+import {
+  runBulkRowFeaturedImageTask,
+  resolveBulkRowFeaturedImageFlags,
+} from '@/lib/bulk/bulk-row-content-image-phase';
 import { loadClientSeoWarehousePromptBlock } from '@/lib/content-optimization/client-seo-warehouse-prompt';
 import { loadHunterDouglasRepoPromptBlock } from '@/lib/content-optimization/hunter-douglas-repo-prompt';
 import type { WordPressSite } from '@/components/integrations/types';
+import { getImageModel, getResearchModel } from '@/lib/optimization-settings-storage';
+import { DEFAULT_IMAGE_MODEL } from '@/lib/image-model-defaults';
 
 /**
  * Writes full DataForSEO / keyword-research payload to the bulk file list as soon as research completes,
@@ -187,34 +193,69 @@ export async function generateBlueprintAndContent(
     options.wordPressPosting?.site?.name?.trim() ||
     (connectedSite as { name?: string } | undefined)?.name?.trim() ||
     "";
-  options.onProgress?.(rowIndex, 0, "Loading client SEO warehouse…");
-  const [warehouseBlock, hunterDouglasRepoBlock] = await Promise.all([
-    loadClientSeoWarehousePromptBlock({ siteId: warehouseSiteId, siteName: warehouseSiteName }),
-    loadHunterDouglasRepoPromptBlock(options.wordPressPosting?.site ?? (connectedSite as WordPressSite | undefined)),
-  ]);
-  const clientSeoWarehouseBlock = [warehouseBlock, hunterDouglasRepoBlock].filter(Boolean).join("\n\n");
-  bulkOptions.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
-  options.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
+
+  // Featured image at t=0 for direct callers (Auto SEO) that skip the unified runner.
+  if (!options.prestartedFeaturedImagePromise) {
+    const flags = resolveBulkRowFeaturedImageFlags(row, enrichedRow, options.featuredImageType);
+    if (flags.useAiImagePath) {
+      options.prestartedFeaturedImagePromise = runBulkRowFeaturedImageTask({
+        rowIndex,
+        row,
+        enrichedRow,
+        keywordData,
+        options,
+        fileManager,
+        timestamp,
+        generatedFiles,
+        siteId: warehouseSiteId || undefined,
+        pipelineResearchModel: options.selectedModel?.trim() || getResearchModel(warehouseSiteId || undefined),
+        pipelineImageModel: getImageModel(warehouseSiteId || undefined) || DEFAULT_IMAGE_MODEL,
+        entityForImage: flags.entityForImage,
+        useGoogleMaps: false,
+        useAiImagePath: true,
+      });
+      bulkOptions.prestartedFeaturedImagePromise = options.prestartedFeaturedImagePromise;
+    }
+  }
+
+  const warehousePromise =
+    options.prestartedWarehousePromise ??
+    Promise.all([
+      loadClientSeoWarehousePromptBlock({ siteId: warehouseSiteId, siteName: warehouseSiteName }),
+      loadHunterDouglasRepoPromptBlock(
+        options.wordPressPosting?.site ?? (connectedSite as WordPressSite | undefined),
+      ),
+    ]).then(([warehouseBlock, hunterDouglasRepoBlock]) =>
+      [warehouseBlock, hunterDouglasRepoBlock].filter(Boolean).join("\n\n"),
+    );
+  options.prestartedWarehousePromise = warehousePromise;
+  bulkOptions.prestartedWarehousePromise = warehousePromise;
 
   try {
-    const researchPhase = await runBulkRowResearchEnrichmentPhase({
-      rowIndex,
-      row,
-      enrichedRow,
-      keywordData,
-      aiAnalysis,
-      keywordsWithVolumeData,
-      paaRawResponse,
-      options,
-      fileManager,
-      timestamp,
-      generatedFiles,
-      connectedSite,
-      prefetchedResearch,
-      entityForLocalTemplate,
-      entityWikiUrl,
-      entityWikiTitle,
-    });
+    options.onProgress?.(rowIndex, 0, "Research + SEO warehouse (parallel)…");
+    const [researchPhase, clientSeoWarehouseBlock] = await Promise.all([
+      runBulkRowResearchEnrichmentPhase({
+        rowIndex,
+        row,
+        enrichedRow,
+        keywordData,
+        aiAnalysis,
+        keywordsWithVolumeData,
+        paaRawResponse,
+        options,
+        fileManager,
+        timestamp,
+        generatedFiles,
+        connectedSite,
+        prefetchedResearch,
+        entityForLocalTemplate,
+        entityWikiUrl,
+        entityWikiTitle,
+      }),
+      warehousePromise,
+    ]);
+    bulkOptions.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
+    options.clientSeoWarehouseBlock = clientSeoWarehouseBlock;
     enrichedRow = researchPhase.enrichedRow;
     semrushKeywordsContext = researchPhase.semrushKeywordsContext;
     semrushScatterContext = researchPhase.semrushScatterContext;

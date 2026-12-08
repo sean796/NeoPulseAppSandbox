@@ -49,6 +49,6 @@ export function siteEnabledForSapSearch(site: WordPressSite): boolean {
   // Do not gate on site.enabled — that flag is the Integrations "active site" switch,
   // and peers are normally disabled while one site is selected.
   if (!site.entitySitemapUrl?.trim()) return false;
-  if (!site.username?.trim() || !site.appPassword?.trim()) return false;
+  if (!site.siteUrl?.trim()) return false;
   return Boolean(entityEndpointFromSite(site));
 }

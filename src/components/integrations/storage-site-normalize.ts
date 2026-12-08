@@ -95,6 +95,7 @@ export function minimalSiteForLocalStorage(site: WordPressSite): WordPressSite {
     productionSiteUrl: slim.productionSiteUrl,
     username: slim.username,
     appPassword: slim.appPassword,
+    hasAppPassword: slim.hasAppPassword,
     connectedAt: slim.connectedAt,
     lastTested: slim.lastTested,
     connectionStatus: slim.connectionStatus,

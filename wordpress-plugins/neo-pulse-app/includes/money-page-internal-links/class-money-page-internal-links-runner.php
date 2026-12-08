@@ -119,6 +119,10 @@ class Neo_Pulse_App_Money_Page_Internal_Links_Runner {
 		$team_id = (int) ( $started['teamId'] ?? 0 );
 		$site_id = trim( (string) ( $started['siteId'] ?? '' ) );
 		$site    = isset( $started['site'] ) && is_array( $started['site'] ) ? $started['site'] : array();
+		if ( $site_id !== '' && empty( $site['id'] ) ) {
+			$site['id'] = $site_id;
+		}
+		$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $site );
 		$to      = (string) ( $started['to'] ?? Neo_Pulse_App_Money_Page_Internal_Links_Schedule::DEFAULT_TO );
 		if ( $run_id <= 0 || $team_id <= 0 || $site_id === '' ) {
 			return array( 'ok' => false, 'error' => 'Missing started run context' );
@@ -221,7 +225,7 @@ class Neo_Pulse_App_Money_Page_Internal_Links_Runner {
 		// Same as Safe Fix: profile Run posts the open profile record; use it when siteUrl is present.
 		$posted = isset( $opts['site'] ) && is_array( $opts['site'] ) ? $opts['site'] : null;
 		$sites  = ( is_array( $posted ) && trim( (string) ( $posted['siteUrl'] ?? '' ) ) !== '' )
-			? array( $posted )
+			? array( Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $posted ) )
 			: self::sites_for_run( $site_id );
 		if ( count( $sites ) === 0 ) {
 			return array( 'ok' => false, 'error' => 'No site for Money Page Internal Links' );

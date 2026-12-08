@@ -6,6 +6,12 @@ import {
   fetchCareerSubmissions,
   type CareerSubmissionRecord,
 } from "@/lib/careers/careers-api";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { cn } from "@/lib/utils";
 
 export function CareerSubmissionsAdminPanel(): React.ReactElement {
@@ -36,23 +42,21 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
     submissions.find((s) => s.id === selectedId) ?? submissions[0] ?? null;
 
   return (
-    <section className="flex flex-col gap-3 bg-zinc-950 p-4 text-base text-white">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Briefcase className="h-5 w-5 text-primary" aria-hidden />
-          <h3 className="text-base font-semibold text-white">
-            Operator / Developer Applicant Submissions
-          </h3>
-          <span className="bg-zinc-900 px-2 py-0.5 text-base tabular-nums text-muted-foreground">
-            {submissions.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
+    <section className={SETTINGS_STUDIO_PANEL_CLASS} aria-label="Applicant submissions">
+      <div className="flex h-8 shrink-0 items-center gap-2">
+        <Briefcase className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>
+          Operator / Developer Applicant Submissions
+        </h2>
+        <span className="inline-flex h-8 shrink-0 items-center bg-black px-2.5 text-base tabular-nums text-zinc-400">
+          {submissions.length}
+        </span>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <a
             href="/apply"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 bg-zinc-900 px-3 text-base text-zinc-200 hover:bg-zinc-800"
+            className="inline-flex h-8 items-center gap-1.5 bg-black px-3 text-base text-zinc-200 hover:bg-zinc-950"
           >
             <span>Open /apply</span>
             <ExternalLink className="h-4 w-4" aria-hidden />
@@ -76,13 +80,13 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
       ) : null}
 
       {submissions.length === 0 ? (
-        <p className="bg-zinc-900 px-3 py-3 text-base text-muted-foreground">
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>
           No applications submitted yet. Share /apply with candidates to test their Project Room
           steering and 15 operator answers.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="flex max-h-[32rem] flex-col gap-1.5 overflow-y-auto bg-zinc-900 p-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div className={cn(SETTINGS_STUDIO_SUBPANEL_CLASS, "max-h-[32rem] overflow-y-auto")}>
             {submissions.map((sub) => {
               const active = selected?.id === sub.id;
               return (
@@ -93,8 +97,8 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
                   className={cn(
                     "flex flex-col gap-1 p-2.5 text-left",
                     active
-                      ? "border-l-2 border-primary bg-black text-white"
-                      : "bg-zinc-950 text-zinc-300 hover:bg-black/60",
+                      ? "border-l-2 border-primary bg-zinc-950 text-white"
+                      : "bg-black text-zinc-300 hover:bg-zinc-950",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -103,8 +107,8 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
                       {sub.evaluation.overallScore}/100
                     </span>
                   </div>
-                  <span className="truncate text-muted-foreground">{sub.candidate.email}</span>
-                  <div className="flex items-center justify-between text-muted-foreground">
+                  <span className="truncate text-zinc-400">{sub.candidate.email}</span>
+                  <div className="flex items-center justify-between text-zinc-400">
                     <span>{sub.evaluation.classification}</span>
                     <span className="tabular-nums">
                       Room {sub.projectRoom.validation.passedCount}/
@@ -117,13 +121,13 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
           </div>
 
           {selected ? (
-            <div className="flex max-h-[32rem] flex-col gap-4 overflow-y-auto bg-zinc-900 p-4 lg:col-span-2">
-              <div className="flex flex-col gap-1 bg-black p-3">
+            <div className={cn(SETTINGS_STUDIO_SUBPANEL_CLASS, "max-h-[32rem] overflow-y-auto lg:col-span-2")}>
+              <div className="flex flex-col gap-1 bg-zinc-950 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-white">
                     {selected.candidate.name} ({selected.candidate.email})
                   </span>
-                  <span className="tabular-nums text-muted-foreground">
+                  <span className="tabular-nums text-zinc-400">
                     {selected.submittedAt}
                   </span>
                 </div>
@@ -137,7 +141,7 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
                 ) : null}
               </div>
 
-              <div className="flex flex-col gap-2 bg-black p-3">
+              <div className="flex flex-col gap-2 bg-zinc-950 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-white">AI Evaluator Scorecard</span>
                   <span className="tabular-nums text-emerald-300">
@@ -150,16 +154,16 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
                 <p className="text-zinc-200">{selected.evaluation.summary}</p>
               </div>
 
-              <div className="flex flex-col gap-2 bg-black p-3">
+              <div className="flex flex-col gap-2 bg-zinc-950 p-3">
                 <span className="font-semibold text-white">
                   Project Room Steering Transcript ({selected.projectRoom.turnCount} messages)
                 </span>
-                <pre className="overflow-x-auto bg-zinc-950 p-2.5 font-mono text-base text-zinc-200">
+                <pre className="overflow-x-auto bg-black p-2.5 font-mono text-base text-zinc-200">
                   {JSON.stringify(selected.projectRoom.artifact, null, 2)}
                 </pre>
                 {selected.projectRoom.chatHistory.map((turn, idx) => (
-                  <div key={`${turn.timestamp}-${idx}`} className="bg-zinc-950 p-2 text-base">
-                    <span className="font-semibold text-muted-foreground">
+                  <div key={`${turn.timestamp}-${idx}`} className="bg-black p-2 text-base">
+                    <span className="font-semibold text-zinc-400">
                       {turn.role === "user" ? "Candidate: " : "Assistant: "}
                     </span>
                     <span className="text-zinc-200">{turn.content}</span>
@@ -167,10 +171,10 @@ export function CareerSubmissionsAdminPanel(): React.ReactElement {
                 ))}
               </div>
 
-              <div className="flex flex-col gap-2 bg-black p-3">
+              <div className="flex flex-col gap-2 bg-zinc-950 p-3">
                 <span className="font-semibold text-white">15 Application Answers</span>
                 {CAREER_APPLICATION_QUESTIONS.map((q) => (
-                  <div key={q.id} className="flex flex-col gap-1 bg-zinc-950 p-2.5">
+                  <div key={q.id} className="flex flex-col gap-1 bg-black p-2.5">
                     <span className="font-medium text-white">
                       {q.number}. {q.prompt}
                     </span>

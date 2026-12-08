@@ -71,7 +71,7 @@ export async function fetchPressReleaseSiteInventory(site: WordPressSite): Promi
   inventoryJson: string[] | null;
   error?: string;
 }> {
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return { rows: [], inventoryJson: null, error: "WordPress username and application password are required to load post inventory." };
   }
 

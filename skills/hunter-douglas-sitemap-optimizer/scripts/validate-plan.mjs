@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Validate one Hunter Douglas page plan against the region photo, video, and spec guide indexes. */
+/** Validate one Hunter Douglas page plan against the region photo and video indexes. */
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,11 +36,9 @@ if (flags.region !== "CA" && flags.region !== "US") failUsage("--region must be 
 
 let plan;
 let photoIndex;
-let catalog;
 try {
   plan = readJsonFileSync(String(flags.plan));
   photoIndex = readJsonFileSync(path.join(ASSETS, "photo-index.json"));
-  catalog = readJsonFileSync(path.join(ASSETS, `catalog-${flags.region.toLowerCase()}.json`));
 } catch (err) {
   printErr(err instanceof Error ? err.message : String(err));
   process.exit(EXIT.USAGE);
@@ -50,7 +48,6 @@ const validated = validatePlan(plan, {
   region: flags.region,
   photoIds: new Set(photoIndex.photos.map((p) => p.id)),
   videoIds: new Set(photoIndex.videos.map((v) => v.id)),
-  guideIds: new Set(catalog.guides.map((g) => g.id)),
 });
 printJson(validated);
 if (!validated.ok) {

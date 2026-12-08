@@ -337,7 +337,7 @@ export async function searchPeerFeaturedImage(params: {
 
   const keyword = (params.keyword || "").trim();
   if (!keyword) return empty;
-  peers = peers.filter((s) => Boolean(s.username?.trim()) && Boolean(s.appPassword?.trim()));
+  peers = peers.filter((s) => Boolean(s.siteUrl?.trim()));
   if (!peers.length) return empty;
 
   const perPeerRows = await Promise.all(

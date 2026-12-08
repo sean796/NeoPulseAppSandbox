@@ -36,8 +36,6 @@ class Neo_Pulse_App_Editorial_Content_Audit_Route {
 					'id'               => $site_id,
 					'name'             => trim( (string) ( $body['siteName'] ?? '' ) ),
 					'siteUrl'          => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'         => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword'      => (string) ( $body['appPassword'] ?? '' ),
 					'entitySitemapUrl' => trim( (string) ( $body['entitySitemapUrl'] ?? '' ) ),
 					'manualEndpoint'   => trim( (string) ( $body['manualEndpoint'] ?? '' ) ),
 					'serviceCity'      => trim( (string) ( $body['serviceCity'] ?? '' ) ),

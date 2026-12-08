@@ -1,6 +1,6 @@
 <?php
 /**
- * Fact Checker: product/service claims via OpenRouter web model.
+ * Fact Checker: product/service claims via DataForSEO SERP evidence + OpenRouter research model.
  *
  * @package Neo_Pulse_App
  */
@@ -11,8 +11,8 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 
 	const BATCH_SIZE = 1;
 	const DRIVE_EVERY = 1;
-	/** GPT-6 Sol :online — same or lower token cost than gpt-4o:online, with web search. */
-	const WEB_MODEL = 'openai/gpt-6-sol:online';
+	/** Non-:online research model. Grounding comes from DataForSEO Google Organic SERP. */
+	const WEB_MODEL = 'deepseek/deepseek-v4.1-flash';
 
 	/** @var array<int,array<string,mixed>> */
 	private static $api_notes = array();
@@ -137,12 +137,18 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 			return array();
 		}
 
-		$model  = self::WEB_MODEL;
+		$model  = class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' )
+			? Neo_Pulse_App_Openrouter_Agent_Models::resolve( Neo_Pulse_App_Openrouter_Agent_Models::CATEGORY_RESEARCH )
+			: self::WEB_MODEL;
 		$system = self::system_prompt();
 		if ( is_wp_error( $system ) ) {
 			return $system;
 		}
-		$user = self::user_prompt_saved_quotes( $page, $macro, $quotes );
+		$evidence = self::dfs_evidence_for_quotes( $page, $macro, $quotes );
+		if ( is_wp_error( $evidence ) ) {
+			return $evidence;
+		}
+		$user = self::user_prompt_saved_quotes( $page, $macro, $quotes, (string) ( $evidence['formattedBlock'] ?? '' ) );
 		$raw  = self::openrouter_json( $model, $system, $user );
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
@@ -608,10 +614,10 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 			. "\nValidate SAVED QUOTES only. The research model already extracted them. You do not receive the page body. Do not invent extra quotes."
 			. "\nReturn one complete JSON object and nothing else: "
 			. '{"aiseo":{"score":0},"claims":[{"quote":"...","product":"...","category":"product_spec|operating_system|materials|energy|safety|warranty|pricing|compatibility|durability|installation|lifespan|cleaning_maintenance|climate|business_services|none","verdict":"supported|partially_supported|contradicted|no_product_claim","sourceTitle":"...","sourceUrl":"https://...","sourceType":"manufacturer|manual|government|independent|industry|","qualification":"...","suggestedWording":"...","evidence":"...","severity":"critical|major|moderate|minor|"}]}.'
-			. "\nFollow the Fact Checker skill and fact-check-rules above exactly. Never invent URLs. Omit claims with no competitive-neutral sourceUrl.";
+			. "\nFollow the Fact Checker skill and fact-check-rules above exactly. Use ONLY sourceUrl values present in the DATAFORSEO GOOGLE SEARCH EVIDENCE block. Never invent URLs. Omit claims with no competitive-neutral sourceUrl from that evidence.";
 		$year = (int) gmdate( 'Y' );
 		$latest = 'LATEST_YEAR=' . $year . "\n"
-			. 'Put LATEST_YEAR at the end of every web search query. Prefer current-year primary sources.';
+			. 'DataForSEO Google Organic SERP queries already end with LATEST_YEAR. Prefer current-year primary sources from the injected evidence block.';
 		return $skill . "\n\n--- FACT CHECK RULES ---\n" . $rules . "\n--- END FACT CHECK RULES ---\n\n" . $contract . "\n\n" . $latest;
 	}
 
@@ -659,18 +665,17 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 	}
 
 	/**
-	 * Online user prompt: saved quotes only. Never the page body.
+	 * User prompt: saved quotes + DataForSEO SERP evidence only. Never the page body.
 	 *
 	 * @param array<string,mixed> $page
 	 * @param array<string,mixed> $macro
 	 * @param array<int,string>   $quotes
 	 */
-	private static function user_prompt_saved_quotes( array $page, array $macro, array $quotes ): string {
+	private static function user_prompt_saved_quotes( array $page, array $macro, array $quotes, string $search_evidence = '' ): string {
 		$lines = array(
 			'Follow the Fact Checker skill and fact-check-rules in the system prompt.',
 			'Validate only the SAVED QUOTES below. Do not invent extra quotes. You do not have the page body.',
-			'Ground every quote with web search. Competitive-neutral sources only.',
-			'End every web search query with LATEST_YEAR. Prefer manufacturer docs for MACRO_LOCATION.country.',
+			'Ground every quote using ONLY the DATAFORSEO GOOGLE SEARCH EVIDENCE block. Competitive-neutral sources only. sourceUrl must be copied exactly from that evidence. Prefer manufacturer docs for MACRO_LOCATION.country. If no supplied evidence URL supports a quote, omit it.',
 			'',
 			'MACRO_LOCATION JSON:',
 			wp_json_encode( $macro ),
@@ -695,8 +700,57 @@ class Neo_Pulse_App_Fact_Checker_Worker {
 			$i++;
 		}
 		$lines[] = '';
-		$lines[] = 'Match each saved quote to competitive-neutral evidence. Every claim and every suggested wording needs an external sourceUrl. Omit claims with no linkable source. Return JSON with claims and aiseo.score only.';
+		if ( trim( $search_evidence ) !== '' ) {
+			$lines[] = trim( $search_evidence );
+		} else {
+			$lines[] = 'DATAFORSEO GOOGLE SEARCH EVIDENCE:';
+			$lines[] = '(none returned — omit every material claim that needs an external sourceUrl)';
+		}
+		$lines[] = '';
+		$lines[] = 'Match each saved quote to competitive-neutral evidence from the block above. Every claim and every suggested wording needs an external sourceUrl from that evidence. Omit claims with no linkable source. Return JSON with claims and aiseo.score only.';
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * @param array<string,mixed> $page
+	 * @param array<string,mixed> $macro
+	 * @param array<int,string>   $quotes
+	 * @return array{formattedBlock:string}|WP_Error
+	 */
+	private static function dfs_evidence_for_quotes( array $page, array $macro, array $quotes ) {
+		if ( ! class_exists( 'Neo_Pulse_App_Dataforseo_Google_Search_Evidence' ) ) {
+			return new WP_Error( 'neo-pulse_dfs_missing', 'DataForSEO Google Search evidence helper is not loaded.' );
+		}
+		$site_url = (string) ( $macro['siteUrl'] ?? '' );
+		$host     = (string) ( wp_parse_url( $site_url, PHP_URL_HOST ) ?: '' );
+		$city     = trim( (string) ( $macro['serviceCity'] ?? '' ) );
+		if ( $city === '' && isset( $macro['locations'][0]['city'] ) ) {
+			$city = trim( (string) $macro['locations'][0]['city'] );
+		}
+		$location_name = $city;
+		$country       = trim( (string) ( $macro['country'] ?? $macro['serviceCountry'] ?? '' ) );
+		if ( $location_name !== '' && $country !== '' ) {
+			$location_name .= ', ' . $country;
+		} elseif ( $country !== '' ) {
+			$location_name = $country;
+		}
+		$queries = Neo_Pulse_App_Dataforseo_Google_Search_Evidence::build_queries_from_claims(
+			$quotes,
+			array(
+				'keyword'     => trim( (string) ( $page['title'] ?? '' ) ),
+				'city'        => $city,
+				'max_queries' => 4,
+				'latest_year' => (int) gmdate( 'Y' ),
+			)
+		);
+		return Neo_Pulse_App_Dataforseo_Google_Search_Evidence::fetch_queries(
+			$queries,
+			array(
+				'location_name' => $location_name,
+				'exclude_host'  => $host,
+				'max_results'   => 8,
+			)
+		);
 	}
 
 	/**

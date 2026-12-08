@@ -22,7 +22,7 @@ export async function pushOverviewRowDateModifierToAcf(
   dateIso: string,
 ): Promise<BulkOverviewSeoResultRow | null> {
   const trimmed = dateIso.trim();
-  if (!trimmed || !site.username?.trim() || !site.appPassword?.trim()) return null;
+  if (!trimmed || !site.siteUrl?.trim()) return null;
   const item: OverviewBulkSeoApiItem = {
     postId: binding.postId,
     postType: binding.subtype,
@@ -41,7 +41,7 @@ export async function pushOverviewDateModifiersToAcfForUrls(
   dateIso: string,
 ): Promise<void> {
   const trimmed = dateIso.trim();
-  if (!trimmed || urls.length === 0 || !site.username?.trim() || !site.appPassword?.trim()) {
+  if (!trimmed || urls.length === 0 || !site.siteUrl?.trim()) {
     return;
   }
   const keys = new Set(urls.map((url) => normalizePageUrlKey(url)));

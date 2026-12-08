@@ -228,8 +228,12 @@ assert_true(
 	'fact checker processes one page per tick'
 );
 assert_true(
-	Neo_Pulse_App_Fact_Checker_Worker::WEB_MODEL === 'openai/gpt-6-sol:online',
-	'uses OpenRouter web model'
+	strpos( Neo_Pulse_App_Fact_Checker_Worker::WEB_MODEL, ':online' ) === false,
+	'uses non-:online OpenRouter research model'
+);
+assert_true(
+	Neo_Pulse_App_Fact_Checker_Worker::WEB_MODEL === 'deepseek/deepseek-v4.1-flash',
+	'defaults to deepseek flash research model'
 );
 
 $prompt_ref = new ReflectionMethod( 'Neo_Pulse_App_Fact_Checker_Worker', 'user_prompt_saved_quotes' );
@@ -243,12 +247,14 @@ $saved_prompt = $prompt_ref->invoke(
 		'text'  => 'FULL PAGE BODY THAT MUST NOT APPEAR IN THE ONLINE PROMPT',
 	),
 	$macro,
-	array( 'PowerView can tilt the vanes.' )
+	array( 'PowerView can tilt the vanes.' ),
+	"DATAFORSEO GOOGLE SEARCH EVIDENCE:\n\nQUERY: PowerView tilt\nORGANIC_RESULTS:\n- [1] Hunter Douglas (https://www.hunterdouglas.com/powerview) — tilt control"
 );
-assert_true( strpos( $saved_prompt, 'SAVED QUOTES:' ) !== false, 'online prompt lists saved quotes' );
-assert_true( strpos( $saved_prompt, 'PowerView can tilt the vanes.' ) !== false, 'online prompt includes the quote' );
-assert_true( strpos( $saved_prompt, 'FULL PAGE BODY THAT MUST NOT APPEAR IN THE ONLINE PROMPT' ) === false, 'online prompt omits page body' );
-assert_true( strpos( $saved_prompt, 'You do not have the page body' ) !== false, 'online prompt says page body is absent' );
+assert_true( strpos( $saved_prompt, 'SAVED QUOTES:' ) !== false, 'prompt lists saved quotes' );
+assert_true( strpos( $saved_prompt, 'PowerView can tilt the vanes.' ) !== false, 'prompt includes the quote' );
+assert_true( strpos( $saved_prompt, 'FULL PAGE BODY THAT MUST NOT APPEAR IN THE ONLINE PROMPT' ) === false, 'prompt omits page body' );
+assert_true( strpos( $saved_prompt, 'You do not have the page body' ) !== false, 'prompt says page body is absent' );
+assert_true( strpos( $saved_prompt, 'DATAFORSEO GOOGLE SEARCH EVIDENCE:' ) !== false, 'prompt includes DFS search evidence' );
 
 assert_true(
 	Neo_Pulse_App_Agent_Runs_Recipe_Registry::is_valid( 'fact_checker' ),

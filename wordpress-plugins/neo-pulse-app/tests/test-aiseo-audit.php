@@ -116,6 +116,21 @@ $edited = Neo_Pulse_App_Aiseo_Audit_Worker::apply_edits(
 );
 assert_true( $edited === '<p>New line</p><p>Keep me</p>', 'applies exact edits and skips missing search' );
 
+$detailed = Neo_Pulse_App_Aiseo_Audit_Worker::apply_edits_detailed(
+	"<p>Elite Shutters &amp; Shadings   measures\nin person.</p>",
+	array(
+		array(
+			'rowId'   => 'G1',
+			'summary' => 'Standardize brand entity and copy',
+			'search'  => '<p>Elite Shutters & Shadings measures in person.</p>',
+			'replace' => '<p>Elite Shutters &amp; Shadings measures every window in person.</p>',
+		),
+	)
+);
+assert_true( count( $detailed['applied'] ) === 1, 'resilient matcher applies whitespace and entity-normalized edit' );
+assert_true( str_contains( $detailed['html'], 'measures every window in person' ), 'resilient matcher updates html' );
+assert_true( ! method_exists( 'Neo_Pulse_App_Aiseo_Audit_Mail', 'send_summary' ), 'email step removed from mail class' );
+
 $reports = array(
 	array(
 		'postId'       => 12,
@@ -126,17 +141,29 @@ $reports = array(
 		'afterScore'   => 92,
 		'afterLetter'  => 'A',
 		'fixedIds'     => array( 'A1', 'B1' ),
+		'changes'      => array(
+			array(
+				'rowId'   => 'A1',
+				'summary' => 'Rewrote opening answer block to directly answer the query',
+				'before'  => 'Old intro copy',
+				'after'   => 'Direct answer copy',
+			),
+		),
+		'remaining'    => array(),
 		'rows'         => array(
-			array( 'id' => 'A1', 'status' => 'pass', 'evidence' => 'answer block' ),
+			array( 'id' => 'A1', 'status' => 'pass', 'evidence' => 'SHOULD_NOT_APPEAR_PASS_ROW' ),
 		),
 		'error'        => '',
 	),
 );
 $md = Neo_Pulse_App_Aiseo_Audit_Mail::markdown_from_reports( 'Blind Magic', $reports );
-assert_true( str_contains( $md, '# AISEO Blog Audit: Blind Magic' ), 'markdown has title' );
-assert_true( str_contains( $md, '61 (D)' ), 'markdown has pre score' );
-assert_true( str_contains( $md, '92 (A)' ), 'markdown has after score' );
-assert_true( str_contains( $md, 'A1, B1' ), 'markdown lists fixed ids' );
+assert_true( str_contains( $md, '# AISEO Fix Brief: Blind Magic' ), 'markdown has Fix Brief title' );
+assert_true( str_contains( $md, '61/100 (D)' ), 'markdown has pre score' );
+assert_true( str_contains( $md, '92/100 (A)' ), 'markdown has after score' );
+assert_true( str_contains( $md, '### What Neo MCP Changed' ), 'markdown has What Neo MCP Changed section' );
+assert_true( str_contains( $md, 'Rewrote opening answer block' ), 'markdown lists applied Neo MCP change' );
+assert_true( ! str_contains( $md, 'SHOULD_NOT_APPEAR_PASS_ROW' ), 'markdown omits passing checklist rows' );
+assert_true( ! str_contains( $md, '### Still Needs Attention' ), 'markdown omits remaining section when zero fails remain' );
 
 $rollup = Neo_Pulse_App_Aiseo_Audit_Worker::rollup( $reports, array( 'pageCount' => 1 ) );
 assert_true( (int) ( $rollup['counts']['postsAudited'] ?? 0 ) === 1, 'rollup postsAudited' );

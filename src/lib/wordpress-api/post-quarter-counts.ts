@@ -48,7 +48,8 @@ function isAbortOrTimeout(err: unknown): boolean {
 export async function fetchQuarterEditorialCounts(payload: {
   siteUrl: string;
   username: string;
-  appPassword: string;
+  appPassword?: string;
+  siteId?: string;
   after: string;
   before: string;
   entitySitemapUrl?: string;
@@ -65,6 +66,7 @@ export async function fetchQuarterEditorialCounts(payload: {
       method: "POST",
       headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
+        siteId: payload.siteId,
         siteUrl: payload.siteUrl,
         username: payload.username,
         appPassword: payload.appPassword,
@@ -103,7 +105,8 @@ export async function fetchQuarterEditorialCounts(payload: {
 export async function fetchAllMonthsEditorialCounts(payload: {
   siteUrl: string;
   username: string;
-  appPassword: string;
+  appPassword?: string;
+  siteId?: string;
   ranges: EditorialMonthRange[];
   entitySitemapUrl?: string;
   postSitemapUrl?: string;
@@ -124,6 +127,7 @@ export async function fetchAllMonthsEditorialCounts(payload: {
       method: "POST",
       headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
+        siteId: payload.siteId,
         siteUrl: payload.siteUrl,
         username: payload.username,
         appPassword: payload.appPassword,

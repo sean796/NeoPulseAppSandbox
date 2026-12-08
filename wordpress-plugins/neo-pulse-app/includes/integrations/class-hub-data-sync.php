@@ -16,6 +16,7 @@ class Neo_Pulse_App_Hub_Data_Sync {
 		'google-ads-oauth'     => array( Neo_Pulse_App_Data_Paths::class, 'google_ads_oauth_config_path' ),
 		'gmb-oauth'            => array( Neo_Pulse_App_Data_Paths::class, 'gmb_oauth_config_path' ),
 		'site-openrouter-keys' => array( Neo_Pulse_App_Data_Paths::class, 'site_openrouter_keys_path' ),
+		'sites-secrets'        => array( Neo_Pulse_App_Data_Paths::class, 'sites_secrets_path' ),
 	);
 
 	/**

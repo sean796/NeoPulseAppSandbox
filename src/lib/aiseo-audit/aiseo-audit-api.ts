@@ -23,8 +23,6 @@ export async function runAiseoAudit(opts: {
   siteId: string;
   siteName?: string;
   siteUrl: string;
-  username: string;
-  appPassword: string;
   teamId?: number;
   to?: string;
   site?: WordPressSite;
@@ -44,8 +42,6 @@ export async function runAiseoAudit(opts: {
       siteId: opts.siteId,
       siteName: opts.siteName ?? site?.name,
       siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
       teamId: opts.teamId,
       to: opts.to,
       locations: site?.locations,
@@ -82,6 +78,7 @@ export type AiseoAuditPageScore = {
   title: string;
   beforeScore: number | null;
   afterScore: number | null;
+  changes?: string[];
   error: string;
 };
 
@@ -102,8 +99,6 @@ export async function auditCreatedPosts(opts: {
     siteId: site.id,
     siteName: site.name,
     siteUrl: site.siteUrl,
-    username: site.username,
-    appPassword: site.appPassword,
     teamId,
     site,
     posts: opts.posts,
@@ -139,12 +134,15 @@ export function formatAuditReceiptLines(audit: {
   error: string;
 }): string[] {
   const score = (n: number | null) => (n == null ? "?" : String(n));
-  return [
-    ...audit.scores.map(
-      (s) =>
-        `${s.url || s.title}: AISEO ${score(s.beforeScore)}/100 -> ${score(s.afterScore)}/100${s.error ? ` (error: ${s.error})` : ""}`,
-    ),
-    audit.docLink ? `Google Doc receipt: ${audit.docLink}` : "Google Doc receipt: not created",
-    ...(audit.error ? [`Audit error: ${audit.error}`] : []),
-  ];
+  const lines: string[] = [];
+  for (const s of audit.scores) {
+    const changes = Array.isArray(s.changes) ? s.changes.filter((c) => c?.trim()) : [];
+    const changeTag = changes.length > 0 ? ` (${changes.length} Neo MCP fix${changes.length === 1 ? "" : "es"})` : "";
+    lines.push(
+      `${s.url || s.title}: AISEO ${score(s.beforeScore)}/100 -> ${score(s.afterScore)}/100${changeTag}${s.error ? ` (error: ${s.error})` : ""}`,
+    );
+  }
+  lines.push(audit.docLink ? `Google Doc fix brief: ${audit.docLink}` : "Google Doc fix brief: not created");
+  if (audit.error) lines.push(`Audit error: ${audit.error}`);
+  return lines;
 }

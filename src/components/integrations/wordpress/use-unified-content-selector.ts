@@ -37,7 +37,7 @@ export function useUnifiedContentSelector({
   const selectedItems = currentItems.filter(item => selectedUrls.includes(item.link));
 
   const fetchPosts = useCallback(async () => {
-    if (!site.username || !site.appPassword) {
+    if (!site.siteUrl) {
       notify.error(NOTIFY_WORDPRESS_CREDENTIALS_MISSING_PLEASE_UPD);
       return;
     }
@@ -62,7 +62,7 @@ if (result.error) {
   }, [site.siteUrl, site.username, site.appPassword]);
 
   const fetchEntities = useCallback(async () => {
-    if (!site.username || !site.appPassword) {
+    if (!site.siteUrl) {
       notify.error(NOTIFY_WORDPRESS_CREDENTIALS_MISSING_PLEASE_UPD);
       return;
     }
@@ -133,7 +133,7 @@ if (result.error) {
   }, [site.siteUrl, site.username, site.appPassword, site.entitySitemapUrl]);
 
   const fetchPages = useCallback(async () => {
-    if (!site.username || !site.appPassword) {
+    if (!site.siteUrl) {
       notify.error(NOTIFY_WORDPRESS_CREDENTIALS_MISSING_PLEASE_UPD);
       return;
     }

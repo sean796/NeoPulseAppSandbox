@@ -25,6 +25,7 @@ import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-ag
 import { loadBulkSitemapInventoryForSite } from "@/lib/bulk/bulk-sitemap-inventory-session";
 import type { EntityPageCreatorExecutionPayload } from "@/lib/tasks-types";
 import { assertConfiguredEntityRowCount } from "@/lib/local-analysis/entity-ad-group-budget";
+import { logger } from "@/lib/logger";
 
 function nextMonthStartYmd(now = new Date()): string {
   const y = now.getFullYear();
@@ -55,9 +56,6 @@ export async function runEntitiesPackageFillJob(args: {
   if (!site?.id?.trim()) {
     throw new Error("Client from client URL is required.");
   }
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
-    throw new Error("WordPress credentials are required.");
-  }
   if (!site.entitySitemapUrl?.trim()) {
     throw new Error("SAP sitemap is not configured for this site.");
   }
@@ -77,6 +75,9 @@ export async function runEntitiesPackageFillJob(args: {
   };
 
   report("Loading last saved grid scan", 10);
+  logger.start(
+    `[Entities package fill] Starting for ${site.name} (${entityPageCount} service-area pages)`,
+  );
   const history = await fetchLocalGridHistory(site.id);
   const latestEntry = [...history].sort((a, b) =>
     (b.scanDateIso || "").localeCompare(a.scanDateIso || ""),
@@ -182,6 +183,7 @@ export async function runEntitiesPackageFillJob(args: {
   }
 
   report("Creating service-area pages", 75);
+  logger.info(`[Entities package fill] Creating ${hydratedRows.length} service-area pages`, hydratedRows.map((r) => r.entity || r.title));
   const bulk = await runPostCreatorBulkRows({
     site,
     rows: hydratedRows,
@@ -202,6 +204,7 @@ export async function runEntitiesPackageFillJob(args: {
     );
   }
 
+  logger.done(`[Entities package fill] Finished ${bulk.created}/${entityPageCount} pages for ${site.name}`, bulk.urls);
   return {
     created: bulk.created,
     failed: bulk.failed,

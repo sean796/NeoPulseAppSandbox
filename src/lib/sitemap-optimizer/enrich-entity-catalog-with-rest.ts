@@ -91,7 +91,7 @@ export async function enrichEntityOptimizerCatalogWithRest(
   sitemapRows: SitemapOptimizerPostRow[],
 ): Promise<SitemapOptimizerPostRow[]> {
   const coll = collection.trim();
-  if (!coll || !site.username?.trim() || !site.appPassword?.trim()) {
+  if (!coll || !site.siteUrl?.trim()) {
     return sitemapRows;
   }
 

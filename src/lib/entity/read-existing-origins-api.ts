@@ -433,7 +433,7 @@ export async function getEntityPostTitles(
   entitySitemapUrl: string,
   onProgress?: (message: string) => void
 ): Promise<string[]> {
-  if (!entitySitemapUrl?.trim() || !site.username || !site.appPassword) {
+  if (!entitySitemapUrl?.trim() || !site.siteUrl) {
     return [];
   }
   const postTypeEndpoint = getEndpointFromEntitySitemapUrl(entitySitemapUrl, site);

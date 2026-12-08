@@ -42,7 +42,7 @@ type Opt = ReturnType<typeof useWordPressOptimization>;
 function OverviewContentSitemapMenu({ ctrl: c }: { ctrl: OverviewTabController }) {
   const rescrapeSitemap = () => void c.handleRefreshSitemap();
 
-  if (!c.site?.username?.trim() || !c.site.appPassword?.trim()) {
+  if (!c.site?.siteUrl?.trim()) {
     return (
       <p className="text-base text-muted-foreground">
         Connect a WordPress site with credentials to load content.

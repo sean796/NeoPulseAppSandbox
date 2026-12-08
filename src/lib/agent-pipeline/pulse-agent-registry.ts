@@ -562,7 +562,7 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     category: "blog",
     domain: "aiseo",
     reason:
-      "Walks the blog and service-area sitemaps of one blinds client over WordPress REST, makes surgical copy, spec, trademark, and Canada/US fixes from the 2026 Hunter Douglas guides, places region-matched Hunter Douglas photos, writes a Google Doc report, and emails sean@neodigital.ca. Shows on window treatments clients only.",
+      "Walks the blog and service-area sitemaps of one blinds client over WordPress REST, makes surgical copy, trademark, dealer fit, and Canada/US region lineup fixes, places region-matched Hunter Douglas photos and videos (never PDFs or product-guide specifications), writes a Google Doc report, and emails sean@neodigital.ca. Shows on window treatments clients only.",
     sourceModule: "skills/hunter-douglas-sitemap-optimizer/SKILL.md",
   },
   {

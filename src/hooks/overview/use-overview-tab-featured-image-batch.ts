@@ -97,7 +97,7 @@ export function useOverviewTabFeaturedImageBatch({
     patchActiveBulkSlice(setBulkActionProgress, "aiFeaturedImage", {
       statusMessage: "Loading post HTML…",
     });
-    if (site.username?.trim() && site.appPassword?.trim()) {
+    if (site.siteUrl?.trim()) {
       logFeaturedImagePipeline("Prefetching WordPress inventory (content)", {
         urlCount: urls.length,
       });

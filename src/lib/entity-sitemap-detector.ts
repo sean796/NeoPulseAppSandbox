@@ -19,7 +19,7 @@ export async function detectEntitySitemap(site: WordPressSite): Promise<string |
     return null;
   }
 
-  if (!site.username || !site.appPassword) {
+  if (!site.siteUrl) {
     return null;
   }
 
@@ -139,7 +139,7 @@ export async function detectCompetitorEntitySitemap(site: WordPressSite): Promis
   if (!site.sitemaps?.childSitemaps?.length) {
     return null;
   }
-  if (!site.username || !site.appPassword) {
+  if (!site.siteUrl) {
     return null;
   }
 

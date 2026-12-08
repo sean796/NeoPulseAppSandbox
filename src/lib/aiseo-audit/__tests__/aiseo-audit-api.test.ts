@@ -20,7 +20,7 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
+import { formatAuditReceiptLines, runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
 
 describe("runAiseoAudit", () => {
   beforeEach(() => {
@@ -84,5 +84,32 @@ describe("runAiseoAudit", () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toBe("Drive missing");
+  });
+});
+
+describe("formatAuditReceiptLines", () => {
+  it("lists Neo MCP changes applied per post and fix brief doc link", () => {
+    const lines = formatAuditReceiptLines({
+      docLink: "https://docs.google.com/document/d/abc/edit",
+      scores: [
+        {
+          postId: 22116,
+          url: "https://eliteshadings.com/?p=22116",
+          title: "Shade Gaps",
+          beforeScore: 78,
+          afterScore: 92,
+          changes: [
+            "[A5] Synced FAQPage JSON-LD schema via Neo MCP (4 Q&As)",
+            "[G1] Standardized Elite Shutters &amp; Shadings entity",
+          ],
+          error: "",
+        },
+      ],
+      error: "",
+    });
+    expect(lines).toEqual([
+      "https://eliteshadings.com/?p=22116: AISEO 78/100 -> 92/100 (2 Neo MCP fixes)",
+      "Google Doc fix brief: https://docs.google.com/document/d/abc/edit",
+    ]);
   });
 });

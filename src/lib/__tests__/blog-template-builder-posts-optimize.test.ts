@@ -482,4 +482,78 @@ describe("generateChecklistFromSelections posts optimize", () => {
     expect(result.agents[6]?.title).toBe("Next Steps");
     expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
   });
+
+  it("sends a lean non-reasoning blueprint prompt without Humanizer or research dumps", async () => {
+    const checklist = [
+      "1. Salt Air And Fabric [STRUCTURE]: 2 paragraphs. [LINK]: links.",
+      "2. Humidity And Lift Cords [STRUCTURE]: 2 paragraphs. [LINK]: links.",
+    ];
+    postOpenRouterAppChat.mockResolvedValue({
+      content: JSON.stringify({
+        title: "Blinds Near Port Royal",
+        purpose: "Guide",
+        agents: checklist.map((line, i) => ({
+          id: `agent-${i + 1}`,
+          step: i + 1,
+          title: line.split("[")[0]!.replace(/^\d+\.\s*/, "").trim(),
+          description: "Section body",
+          features: [`[LINK]: ${INTERNAL_LINK_PLACEHOLDER_FEATURE_SUFFIX}`],
+          h2Count: 1,
+          h3Count: 0,
+          h3Enabled: false,
+          headingLevel: 1,
+          maxTokens: 1000,
+        })),
+      }),
+      finishReason: "stop",
+      raw: {},
+    });
+
+    await generateBlueprintFromTemplate(
+      checklist,
+      { flowTitle: "Blinds Near Port Royal", flowPurpose: "Guide", keywordData: keywordData as never },
+      {
+        apiKey: "test-key",
+        connectedSite: { name: "Blind Magic", siteUrl: "https://blindmagic.com" },
+        wordPressPosts: [
+          {
+            id: 1,
+            slug: "hunter-douglas",
+            title: "Hunter Douglas",
+            excerpt: "",
+            link: "https://blindmagic.com/hunter-douglas/",
+            date_gmt: "2024-01-01T00:00:00",
+          },
+        ],
+        llmAuditSummary: "--- LLM AUDIT RESEARCH ---\nHuge audit dump that must not enter blueprint.\n--- END ---",
+        firstPartyAuthorityBlock: "--- FIRST-PARTY CLAIMS ---\nDo not dump this into blueprint.\n--- END ---",
+        dfsArticleAuditBlock: "--- DFS ARTICLE AUDIT ---\nDo not dump this either.\n--- END ---",
+        semrushKeywordsContext: '{"keywords":["never send this whole dump"]}',
+        semrushScatterContext: '{"clusters":["never send scatter dump"]}',
+      },
+    );
+
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
+    const call = postOpenRouterAppChat.mock.calls[0]?.[0] as {
+      temperature?: number;
+      reasoning?: { effort?: string; exclude?: boolean };
+      responseFormat?: { type: string };
+      messages?: Array<{ role: string; content: string }>;
+    };
+    expect(call.temperature).toBe(0.2);
+    expect(call.reasoning).toEqual({ effort: "none", exclude: true });
+    expect(call.responseFormat).toEqual({ type: "json_object" });
+
+    const prompt = (call.messages ?? []).map((m) => m.content).join("\n");
+    expect(prompt).toContain("Checklist");
+    expect(prompt).toContain("Hunter Douglas");
+    expect(prompt).not.toContain("HUMANIZER");
+    expect(prompt).not.toContain("WORD BLACKLIST");
+    expect(prompt).not.toContain("Huge audit dump that must not enter blueprint");
+    expect(prompt).not.toContain("Do not dump this into blueprint");
+    expect(prompt).not.toContain("Do not dump this either");
+    expect(prompt).not.toContain("never send this whole dump");
+    expect(prompt).not.toContain("never send scatter dump");
+    expect(prompt.length).toBeLessThan(8_000);
+  });
 });

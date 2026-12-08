@@ -7,6 +7,7 @@ import {
   CHANGELOG_NEWSLETTER_GOOGLE_SYSTEM,
   CHANGELOG_NEWSLETTER_GOOGLE_WIRE_SEEDS,
   CHANGELOG_NEWSLETTER_INDUSTRY_SYSTEM,
+  CHANGELOG_NEWSLETTER_INTRO_MODEL,
   CHANGELOG_NEWSLETTER_INTRO_SYSTEM,
   CHANGELOG_NEWSLETTER_PULSE_WIRE_SEEDS,
   CHANGELOG_NEWSLETTER_READING_SYSTEM,
@@ -226,7 +227,8 @@ describe("changelog newsletter drafts", () => {
   });
 
   it("locks prompts to plain-English body and dedicated news sections", () => {
-    expect(CHANGELOG_NEWSLETTER_WEB_MODEL).toMatch(/:online|sonar/i);
+    expect(CHANGELOG_NEWSLETTER_WEB_MODEL).toBe(CHANGELOG_NEWSLETTER_INTRO_MODEL);
+    expect(CHANGELOG_NEWSLETTER_WEB_MODEL).not.toMatch(/:online|sonar/i);
     expect(CHANGELOG_NEWSLETTER_INTRO_SYSTEM).toContain("everyday people who USE Pulse");
     expect(CHANGELOG_NEWSLETTER_INTRO_SYSTEM).toContain("PULSE's point of view");
     expect(CHANGELOG_NEWSLETTER_INTRO_SYSTEM).toContain("client-owned");

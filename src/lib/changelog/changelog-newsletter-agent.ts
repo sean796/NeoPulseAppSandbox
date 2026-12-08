@@ -21,8 +21,8 @@ export const CHANGELOG_NEWSLETTER_INTRO_MODEL = "deepseek/deepseek-v4.1-flash";
 /** @deprecated alias */
 export const CHANGELOG_NEWSLETTER_EDITORIAL_MODEL = CHANGELOG_NEWSLETTER_INTRO_MODEL;
 
-/** Web search model for article cards. */
-export const CHANGELOG_NEWSLETTER_WEB_MODEL = "openai/gpt-4o:online";
+/** Article-card model (seed URLs + optional DataForSEO snippets; never :online). */
+export const CHANGELOG_NEWSLETTER_WEB_MODEL = CHANGELOG_NEWSLETTER_INTRO_MODEL;
 
 /** Live app changelog page. */
 export const CHANGELOG_NEWSLETTER_FULL_URL = "https://neo-pulse-static.onrender.com/changelog";

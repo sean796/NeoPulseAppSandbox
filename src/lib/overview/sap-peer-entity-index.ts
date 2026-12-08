@@ -207,7 +207,7 @@ async function hydrateEntryContent(
     }
     return;
   }
-  if (!entry.id || !site.username?.trim() || !site.appPassword?.trim()) return;
+  if (!entry.id || !site.siteUrl?.trim()) return;
   const bulk = await getSiteInventoryBulk(site.siteUrl, site.username, site.appPassword, {
     includeContent: true,
     collections: [entry.collection],
@@ -265,8 +265,7 @@ export async function searchCachedSite(params: {
       !entry.imageUrl &&
       !entry.contentHtml &&
       Boolean(entry.id) &&
-      Boolean(site.username?.trim()) &&
-      Boolean(site.appPassword?.trim());
+      Boolean(site.siteUrl?.trim());
     if (needsRemote && remoteFetches >= MAX_CONTENT_FETCHES_PER_SITE) continue;
     if (needsRemote) remoteFetches += 1;
     await hydrateEntryContent(site, entry);

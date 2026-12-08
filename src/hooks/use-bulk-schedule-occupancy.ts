@@ -33,7 +33,7 @@ export function useBulkScheduleOccupancy({
   const requestIdRef = useRef(0);
 
   const fetchOccupancy = useCallback(async (): Promise<ScheduleOccupancy | null> => {
-    if (!site?.siteUrl?.trim() || !site.username?.trim() || !site.appPassword?.trim()) {
+    if (!site?.siteUrl?.trim()) {
       setOccupancy(null);
       setError(null);
       return null;

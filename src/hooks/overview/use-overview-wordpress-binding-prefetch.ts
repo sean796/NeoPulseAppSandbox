@@ -64,7 +64,7 @@ export async function runPrefetchOverviewInventory(
     setInventoryLoading,
     setAcfExtraTextSupported,
   } = deps;
-  if (!site?.username || !site.appPassword) {
+  if (!site?.siteUrl) {
     const err = "Connect a WordPress site with credentials first.";
     setInventoryError(err);
     return { ok: false, count: 0, error: err };

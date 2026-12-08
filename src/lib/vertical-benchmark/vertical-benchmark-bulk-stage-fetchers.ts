@@ -141,17 +141,17 @@ export async function fetchMergedInventory(
   error?: string;
 }> {
   const u = site.siteUrl?.trim();
-  const user = site.username?.trim();
-  const pass = site.appPassword?.trim();
+  const user = site.username?.trim() ?? "";
+  const pass = site.appPassword?.trim() ?? "";
   const siteUrl = getPublicSiteUrl(site);
-  if (!u || !user || !pass) {
+  if (!u) {
     return {
       siteInventoryJson: "",
       kbPayload: null,
       siteUrl,
       inventoryRowCount: 0,
       inventoryTruncated: false,
-      error: `WordPress credentials missing for ${site.name}`,
+      error: `WordPress site URL missing for ${site.name}`,
     };
   }
 

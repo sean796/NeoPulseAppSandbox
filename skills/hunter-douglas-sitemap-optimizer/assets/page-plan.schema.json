@@ -3,7 +3,7 @@
   "title": "Hunter Douglas sitemap optimizer page plan",
   "type": "object",
   "additionalProperties": false,
-  "required": ["edits", "photoPlacements", "videoPlacements", "pdfLinks", "summary"],
+  "required": ["edits", "photoPlacements", "videoPlacements", "summary"],
   "properties": {
     "edits": {
       "type": "array",
@@ -45,20 +45,6 @@
           "videoId": { "type": "string", "pattern": "^(CA|US)V[0-9]{2}$" },
           "targetHeading": { "type": "string", "description": "H2 the video goes under." },
           "caption": { "type": "string" }
-        }
-      }
-    },
-    "pdfLinks": {
-      "type": "array",
-      "maxItems": 1,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["guideId", "targetHeading", "linkText"],
-        "properties": {
-          "guideId": { "type": "string", "pattern": "^(CA|US)-G[0-9]{2}$", "description": "Region catalog guide id. Empty array unless the page is about this exact product." },
-          "targetHeading": { "type": "string", "description": "H2 the link goes under." },
-          "linkText": { "type": "string", "minLength": 1 }
         }
       }
     },

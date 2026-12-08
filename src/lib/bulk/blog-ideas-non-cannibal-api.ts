@@ -23,8 +23,6 @@ export async function fetchBlogIdeasNonCannibal(opts: {
   siteId: string;
   siteName?: string;
   siteUrl: string;
-  username: string;
-  appPassword: string;
   count: number;
   topic?: string;
   gscKeywords?: string[];
@@ -42,8 +40,6 @@ export async function fetchBlogIdeasNonCannibal(opts: {
       siteId: opts.siteId,
       siteName: opts.siteName,
       siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
       count: opts.count,
       topic: opts.topic ?? "",
       gscKeywords: opts.gscKeywords ?? [],

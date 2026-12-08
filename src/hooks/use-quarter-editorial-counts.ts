@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import type { WordPressSite } from "@/components/integrations/types";
+import { siteHasWpCredentials } from "@/components/integrations/wordpress/wordpress-site-list-stats";
 import {
   buildDashboardEditorialMonthOptions,
   getDefaultDashboardEditorialMonthKey,
@@ -14,6 +15,8 @@ import type { QuarterEditorialCountsResult, QuarterEditorialTileStats } from "@/
 const CACHE_PREFIX = "neo-pulse-quarter-editorial:v3";
 /** Parallel sites — each site is one Neo MCP scrape that returns every month. Keep low so Summary/hub stay responsive. */
 const FETCH_CONCURRENCY = 3;
+/** In-memory mirror so sessionStorage quota limits never drop fetched month counts. */
+const memoryCache = new Map<string, CachedQuarterPayload>();
 
 type CachedQuarterPayload = Pick<
   QuarterEditorialCountsResult,
@@ -69,26 +72,35 @@ function readCache(
   after: string,
   before: string,
 ): CachedQuarterPayload | null {
+  const key = cacheKey(siteId, after, before);
+  const mem = memoryCache.get(key);
+  if (mem) return mem;
   try {
-    const raw = sessionStorage.getItem(cacheKey(siteId, after, before));
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    return parseCached(raw);
+    const parsed = parseCached(raw);
+    if (parsed) memoryCache.set(key, parsed);
+    return parsed;
   } catch {
     return null;
   }
 }
 
 function writeCache(siteId: string, after: string, before: string, payload: CachedQuarterPayload): void {
+  const key = cacheKey(siteId, after, before);
+  memoryCache.set(key, payload);
   try {
-    sessionStorage.setItem(cacheKey(siteId, after, before), JSON.stringify(payload));
+    sessionStorage.setItem(key, JSON.stringify(payload));
   } catch {
     /* ignore quota */
   }
 }
 
 function clearSiteCacheForRange(siteId: string, after: string, before: string): void {
+  const key = cacheKey(siteId, after, before);
+  memoryCache.delete(key);
   try {
-    sessionStorage.removeItem(cacheKey(siteId, after, before));
+    sessionStorage.removeItem(key);
   } catch {
     /* ignore */
   }
@@ -118,10 +130,6 @@ function resultToTilePartial(
     countsPeriodEndExclusiveIso: range.before,
     countsPeriodMode: range.mode,
   };
-}
-
-function siteHasCredentials(s: WordPressSite): boolean {
-  return Boolean(s.siteUrl?.trim() && s.username?.trim() && s.appPassword?.trim());
 }
 
 function resolvePostSitemapUrl(site: WordPressSite): string | undefined {
@@ -340,7 +348,7 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
 
   const [bySiteId, setBySiteId] = useState<Record<string, QuarterEditorialTileStats>>(() => {
     const initialMonth = getDefaultDashboardEditorialMonthKey();
-    const list = sites.filter(siteHasCredentials);
+    const list = sites.filter(siteHasWpCredentials);
     return bootstrapBySiteFromCache(list, initialMonth);
   });
   const selectedMonthRef = useRef(selectedMonthKey);
@@ -353,7 +361,7 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
   const sitesKey = sites
     .map(
       (s) =>
-        `${s.id}:${s.editorialCountsPeriodStartYmd?.trim() ?? ""}:${siteHasCredentials(s) ? "1" : "0"}`,
+        `${s.id}:${s.editorialCountsPeriodStartYmd?.trim() ?? ""}:${siteHasWpCredentials(s) ? "1" : "0"}`,
     )
     .join(",");
 
@@ -382,9 +390,10 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
         return { after: range.after, before: range.before };
       });
       const result = await fetchAllMonthsEditorialCounts({
+        siteId: site.id,
         siteUrl: site.siteUrl,
         username: site.username,
-        appPassword: site.appPassword,
+        appPassword: site.appPassword?.trim() || undefined,
         ranges,
         ...sitemapFetchFields(site),
       });
@@ -494,7 +503,7 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
     (monthKey: string) => {
       setSelectedMonthKeyState(monthKey);
       selectedMonthRef.current = monthKey;
-      const list = sitesRef.current.filter(siteHasCredentials);
+      const list = sitesRef.current.filter(siteHasWpCredentials);
       applySelectedMonthFromCache(list, monthKey);
     },
     [applySelectedMonthFromCache],
@@ -504,12 +513,12 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
   useEffect(() => {
     void tick;
     void sitesKey;
-    const list = sitesRef.current.filter(siteHasCredentials);
+    const list = sitesRef.current.filter(siteHasWpCredentials);
     applySelectedMonthFromCache(list, selectedMonthRef.current);
   }, [tick, sitesKey, applySelectedMonthFromCache]);
 
   const refreshAllQuarterCounts = useCallback(async () => {
-    const list = sitesRef.current.filter(siteHasCredentials);
+    const list = sitesRef.current.filter(siteHasWpCredentials);
     if (list.length === 0) {
       return;
     }

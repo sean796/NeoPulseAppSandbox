@@ -177,7 +177,7 @@ export async function prefetchBulkAcfFieldsByPostIdForUrls(args: PrefetchBulkAcf
     indexRange,
   } = args;
 
-  if (!site.username || !site.appPassword) return;
+  if (!site.siteUrl) return;
 
   const rangeStart = indexRange?.start ?? 0;
   const rangeEnd = indexRange?.end ?? urls.length;

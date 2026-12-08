@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { WordPressSite } from "@/components/integrations/types";
+import { siteHasWpCredentials } from "@/components/integrations/wordpress/wordpress-site-list-stats";
 import { resolveEditorialCountsRangeForDashboard } from "@/lib/quarter-bounds";
 import { buildQuarterTilesForRefresh } from "@/hooks/use-quarter-editorial-counts";
 import { postsStripLoading } from "@/lib/quarter-editorial-count-display";
 import { propertyMetricsLoadingClusterClass } from "@/components/integrations/wordpress/wordpress-site-list-metrics";
 import type { QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 
-function mockSite(id: string): WordPressSite {
+function mockSite(id: string, overrides: Partial<WordPressSite> = {}): WordPressSite {
   return {
     id,
     name: "Test",
@@ -14,8 +15,23 @@ function mockSite(id: string): WordPressSite {
     username: "u",
     appPassword: "p",
     enabled: true,
+    ...overrides,
   } as WordPressSite;
 }
+
+describe("siteHasWpCredentials for editorial counts", () => {
+  it("allows any site with a siteUrl since WordPress credentials are resolved server-side", () => {
+    expect(siteHasWpCredentials(mockSite("s1", { appPassword: "", hasAppPassword: true }))).toBe(true);
+    expect(siteHasWpCredentials(mockSite("s1", { appPassword: "", hasAppPassword: false }))).toBe(true);
+    expect(siteHasWpCredentials(mockSite("s1", { username: "", appPassword: "" }))).toBe(true);
+    expect(siteHasWpCredentials(mockSite("s1", { appPassword: "secret" }))).toBe(true);
+  });
+
+  it("rejects sites without a siteUrl", () => {
+    expect(siteHasWpCredentials(mockSite("s1", { siteUrl: "" }))).toBe(false);
+    expect(siteHasWpCredentials(null)).toBe(false);
+  });
+});
 
 const monthKey = "2026-10";
 const now = new Date("2026-10-02T12:00:00");

@@ -180,4 +180,26 @@ describe("postOpenRouterAppChat served model trace", () => {
     expect(trace?.calls[0]?.model).toBe("google/gemini-2.5-flash");
     expect(trace?.calls[0]?.servedModel).toBe("google/gemini-2.5-flash");
   });
+
+  it("fails fast on HTTP 504 with exactly one fetch and no retries", async () => {
+    vi.stubGlobal("window", {});
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 504,
+      json: async () => ({
+        ok: false,
+        error: "Gateway Timeout",
+      }),
+    }) as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      postOpenRouterAppChat({
+        model: "deepseek/deepseek-v4.1-flash",
+        messages: [{ role: "user", content: "blueprint json" }],
+        reasoning: { effort: "none", exclude: true },
+      }),
+    ).rejects.toThrow(/Gateway Timeout|OpenRouter error \(504\)/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

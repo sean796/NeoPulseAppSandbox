@@ -25,15 +25,19 @@ class Neo_Pulse_App_Blog_Ideas_Non_Cannibal_Route {
 		if ( $subpath === 'non-cannibal' && strtoupper( $method ) === 'POST' ) {
 			@set_time_limit( 300 );
 
-			$site = array(
-				'id'          => trim( (string) ( $body['siteId'] ?? '' ) ),
-				'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
-				'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-				'username'    => trim( (string) ( $body['username'] ?? '' ) ),
-				'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+			$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+				array(
+					'id'      => trim( (string) ( $body['siteId'] ?? '' ) ),
+					'name'    => trim( (string) ( $body['siteName'] ?? '' ) ),
+					'siteUrl' => trim( (string) ( $body['siteUrl'] ?? '' ) ),
+				)
 			);
 
-			if ( $site['siteUrl'] === '' || $site['username'] === '' || $site['appPassword'] === '' ) {
+			if (
+				trim( (string) ( $site['siteUrl'] ?? '' ) ) === ''
+				|| trim( (string) ( $site['username'] ?? '' ) ) === ''
+				|| trim( (string) ( $site['appPassword'] ?? '' ) ) === ''
+			) {
 				Neo_Pulse_App_Api_Dispatcher::send_json(
 					array(
 						'ok'    => false,

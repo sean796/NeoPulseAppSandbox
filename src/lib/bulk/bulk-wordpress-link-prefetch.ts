@@ -61,7 +61,7 @@ export function prefetchBulkWordPressLinkValidationForRun(
 
   return Promise.all(
     uniqueSites.map(async (site) => {
-      if (!site.username || !site.appPassword) return;
+      if (!site.siteUrl?.trim()) return;
       try {
         onProgress?.(`Validating internal links for ${site.name} (background)...`);
         const inv = await ensureBulkGenerationWpInventory(site, onProgress);

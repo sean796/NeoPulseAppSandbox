@@ -270,10 +270,12 @@ export async function runBulkRowContentAndMediaPhase(input: {
     precomputedAcfSeoBundle = faqBundle;
   };
 
-  await Promise.all([
-    runContentTask(),
-    runMetaAndFaqTask(),
-    runBulkRowFeaturedImageTask({
+  const runFeaturedImageLane = async (): Promise<void> => {
+    if (options.prestartedFeaturedImagePromise) {
+      await options.prestartedFeaturedImagePromise;
+      return;
+    }
+    await runBulkRowFeaturedImageTask({
       rowIndex,
       row,
       enrichedRow,
@@ -293,7 +295,13 @@ export async function runBulkRowContentAndMediaPhase(input: {
       useGoogleMaps,
       useAiImagePath,
       precomputedImageChecklist,
-    }),
+    });
+  };
+
+  await Promise.all([
+    runContentTask(),
+    runMetaAndFaqTask(),
+    runFeaturedImageLane(),
   ]);
 
   // Stitch open-accordion FAQ into the finished HTML before the single final fact-check + QC pass.

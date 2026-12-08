@@ -5,7 +5,7 @@ import type { ImportedDraftLink } from "./blog-import-draft-links";
 import type { ModifierExternalLink } from "./modifier-external-links";
 import { formatPrefilledBulkRowContractFromCsvRow } from "./prefilled-bulk-row-contract";
 import { autoSelectKeywords, autoSelectH2Sections, autoSelectPeopleAlsoAsk } from "./bulk-blueprint-generator";
-import { generateSEOSlug } from "../seo-slug-generator";
+import { sanitizeWordPressSlugSegment } from "../pulse-redirect-redirect-csv";
 import type { SemrushBulkEnrichmentResult } from "../wordpress-api/semrush";
 import type { IntelligentKeywordResearchMergeResult } from "./intelligent-keyword-research-merge";
 import {
@@ -218,15 +218,11 @@ export async function runBulkRowResearchEnrichmentPhase(input: {
       connectedSite?.siteUrl?.replace(/\/+$/, '') ||
       'https://example.com';
     destinationPageUrl = enrichedRow.destination_url?.trim() || row.destination_url?.trim() || "";
-    // Sheet destination URL is canonical for Import; only invent a slug when the sheet has none.
+    // Sheet destination URL is canonical for Import; provisional slug is deterministic (no serial LLM).
     const serpSlug =
       !destinationPageUrl && serpKeyword
-        ? await generateSEOSlug(
-            enrichedRow.title || row.title || serpKeyword,
-            serpKeyword,
-            entityForLocalTemplate,
-            options.openRouterApiKey || null,
-          )
+        ? sanitizeWordPressSlugSegment(enrichedRow.title || row.title || serpKeyword) ||
+          sanitizeWordPressSlugSegment(serpKeyword)
         : "";
     const serpPageUrl =
       destinationPageUrl ||

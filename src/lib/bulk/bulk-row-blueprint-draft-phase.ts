@@ -14,13 +14,12 @@ import {
 import { hasCsvFilledMeta } from "./prefilled-bulk-row-contract";
 import { generateBlueprintFromTemplate, generateChecklistFromSelections } from "../blog-template-builder";
 import type { BlogTemplateContext } from "../blog-template-builder";
-import type { ImageChecklistItem } from "../image-checklist-builder";
-import { generateImageChecklist } from "./bulk-image-generator";
 import type { KeywordData } from "../keyword-types";
 import { BulkFileManager, type BulkGeneratedFile } from "../bulk-file-manager";
 import { openRouterMaxOutputTokens } from "@/lib/openrouter-stream-token-limits";
 import { rowUsesGoogleImageFeatured } from "../overview/overview-content-optimize-pipeline";
 import { emitEntitySapPipelineHarnessDone } from "@/lib/bulk/bulk-harness-progress";
+import { resolveBulkRowFeaturedImageFlags } from "@/lib/bulk/bulk-row-content-image-phase";
 import {
   buildPreBlogSeoResearchSkeleton,
   mergeBlueprintIntoPreBlogSkeleton,
@@ -46,7 +45,8 @@ export type BulkRowBlueprintDraftPhaseResult = {
   useAiImagePath: boolean;
   preBlogSeoSkeleton: ReturnType<typeof buildPreBlogSeoResearchSkeleton>;
   blueprintResult: Awaited<ReturnType<typeof generateBlueprintFromTemplate>> & { h2Outline?: string[] };
-  precomputedImageChecklist: ImageChecklistItem[];
+  /** Always empty: featured image checklist runs at t=0 in runBulkRowFeaturedImageTask. */
+  precomputedImageChecklist: [];
   precomputedMetaDescription: string | undefined;
   flowTitleForBlueprint: string;
   flowPurposeResolved: string;
@@ -125,27 +125,16 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     options.flowPurpose || buildFocusedArticlePurpose(harnessKeywordData.keyword);
   const outlineTextForImage = `Blog checklist outline:\n${pipelineChecklist.join("\n")}`;
 
-  const entityForImage =
-    enrichedRow.entity && enrichedRow.entity.trim() && enrichedRow.entity.trim() !== "N/A"
-      ? enrichedRow.entity.trim()
-      : row.entity && row.entity.trim() && row.entity.trim() !== "N/A"
-        ? row.entity.trim()
-        : undefined;
-  const useGoogleMaps = rowUsesGoogleImageFeatured(row, options.featuredImageType) && !!entityForImage;
+  const { entityForImage, useGoogleMaps, useAiImagePath } = resolveBulkRowFeaturedImageFlags(
+    row,
+    enrichedRow,
+    options.featuredImageType,
+  );
   if (rowUsesGoogleImageFeatured(row, options.featuredImageType) && !entityForImage) {
     throw new Error(
       `Google Maps image requested but no entity found for row ${rowIndex + 1}. Add an entity to the row or use AI-generated images.`,
     );
   }
-  const useAiImagePath = row.featuredImage !== "n" && !useGoogleMaps;
-
-  const imageChecklistLlmOptions = {
-    apiKey: options.openRouterApiKey,
-    model: pipelineResearchModel,
-    temperature: options.temperature || 1.0,
-    maxTokens: openRouterMaxOutputTokens(),
-    topP: options.topP || 0.9,
-  };
 
   options.onProgress?.(rowIndex, 0, "Blueprint...");
   const baseUserPrompt = [enrichedRow.prompt_modifier || enrichedRow.modifier || "", promptWatchBlock || ""]
@@ -191,32 +180,12 @@ export async function runBulkRowBlueprintDraftPhase(input: {
     flowTitle: enrichedRow.title,
   });
 
-  let blueprintResultRaw: Awaited<ReturnType<typeof generateBlueprintFromTemplate>>;
-  let precomputedImageChecklist: ImageChecklistItem[];
-
-  if (options.sequentialHarnessSections) {
-    blueprintResultRaw = await generateBlueprintFromTemplate(pipelineChecklist, context, blueprintTemplateArgs);
-    precomputedImageChecklist = useAiImagePath
-      ? await generateImageChecklist(
-          enrichedRow.title,
-          flowPurposeStr,
-          outlineTextForImage,
-          imageChecklistLlmOptions,
-        ).catch(() => [])
-      : [];
-  } else {
-    [blueprintResultRaw, precomputedImageChecklist] = await Promise.all([
-      generateBlueprintFromTemplate(pipelineChecklist, context, blueprintTemplateArgs),
-      useAiImagePath
-        ? generateImageChecklist(
-            enrichedRow.title,
-            flowPurposeStr,
-            outlineTextForImage,
-            imageChecklistLlmOptions,
-          ).catch(() => [] as ImageChecklistItem[])
-        : Promise.resolve([] as ImageChecklistItem[]),
-    ]);
-  }
+  const blueprintResultRaw = await generateBlueprintFromTemplate(
+    pipelineChecklist,
+    context,
+    blueprintTemplateArgs,
+  );
+  const precomputedImageChecklist: [] = [];
   const blueprintAgentsWithImports = injectImportedLinksIntoBlueprintAgents(
     blueprintResultRaw.agents,
     importedDraftLinks,

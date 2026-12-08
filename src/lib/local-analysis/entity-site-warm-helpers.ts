@@ -50,7 +50,7 @@ export function siteWarmCredentialsKey(
 }
 
 export function canWarmEntitySite(site: WordPressSite): boolean {
-  return Boolean(site.siteUrl?.trim() && site.username?.trim() && site.appPassword?.trim());
+  return Boolean(site.siteUrl?.trim());
 }
 
 export function countsFromInventory(

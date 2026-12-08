@@ -140,6 +140,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/dataforseo/class-dataforseo-ai-mode.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/dataforseo/class-dataforseo-organic-competitors-parse.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/dataforseo/class-dataforseo-organic-competitors.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/dataforseo/class-dataforseo-google-search-evidence.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/dataforseo/class-dataforseo-route-handlers.php';
 
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/class-neo-pulse-app-semrush.php';

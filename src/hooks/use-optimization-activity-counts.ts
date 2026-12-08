@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WordPressSite } from "@/components/integrations/types";
+import { siteHasWpCredentials } from "@/components/integrations/wordpress/wordpress-site-list-stats";
 import { getEditorialCountsRange, getLocalDayKey, type EditorialCountsRange } from "@/lib/quarter-bounds";
 import { fetchOptimizationActivityCounts } from "@/lib/wordpress-api/optimization-activity-counts";
 import type { OptimizationActivityTileStats } from "@/lib/wordpress-api/types";
@@ -42,10 +43,6 @@ function clearSiteCacheForRange(siteId: string, after: string, before: string): 
   } catch {
     /* ignore */
   }
-}
-
-function siteHasCredentials(s: WordPressSite): boolean {
-  return Boolean(s.siteUrl?.trim() && s.username?.trim() && s.appPassword?.trim());
 }
 
 function siteUsesOptimizationPackage(s: WordPressSite): boolean {
@@ -178,9 +175,10 @@ export function useOptimizationActivityCounts(sites: WordPressSite[]): {
     const range = getEditorialCountsRange(site.editorialCountsPeriodStartYmd, new Date());
     try {
       const result = await fetchOptimizationActivityCounts({
+        siteId: site.id,
         siteUrl: site.siteUrl,
         username: site.username,
-        appPassword: site.appPassword,
+        appPassword: site.appPassword?.trim() || undefined,
         after: range.after,
         before: range.before,
         entitySitemapUrl: site.entitySitemapUrl,
@@ -271,7 +269,7 @@ export function useOptimizationActivityCounts(sites: WordPressSite[]): {
       setBySiteId({});
       return;
     }
-    const list = sitesRef.current.filter((s) => siteHasCredentials(s) && siteUsesOptimizationPackage(s));
+    const list = sitesRef.current.filter((s) => siteHasWpCredentials(s) && siteUsesOptimizationPackage(s));
 
     setBySiteId((prev) => {
       const next: Record<string, OptimizationActivityTileStats> = { ...prev };
@@ -311,7 +309,7 @@ export function useOptimizationActivityCounts(sites: WordPressSite[]): {
 
   const refreshAllOptimizationCounts = useCallback(async () => {
     if (!OPTIMIZATION_TILE_COUNTS_ENABLED) return;
-    const list = sitesRef.current.filter((s) => siteHasCredentials(s) && siteUsesOptimizationPackage(s));
+    const list = sitesRef.current.filter((s) => siteHasWpCredentials(s) && siteUsesOptimizationPackage(s));
     if (list.length === 0) return;
     for (const site of list) {
       const range = getEditorialCountsRange(site.editorialCountsPeriodStartYmd, new Date());
@@ -344,7 +342,7 @@ export function useOptimizationActivityCounts(sites: WordPressSite[]): {
     async (siteId: string) => {
       if (!OPTIMIZATION_TILE_COUNTS_ENABLED) return;
       const site = sitesRef.current.find((s) => s.id === siteId);
-      if (!site || !siteHasCredentials(site) || !siteUsesOptimizationPackage(site)) return;
+      if (!site || !siteHasWpCredentials(site) || !siteUsesOptimizationPackage(site)) return;
       const range = getEditorialCountsRange(site.editorialCountsPeriodStartYmd, new Date());
       clearSiteCacheForRange(site.id, range.after, range.before);
       const cap = optimizationPeriodCapForPackage(site.optimizationPackage)!;

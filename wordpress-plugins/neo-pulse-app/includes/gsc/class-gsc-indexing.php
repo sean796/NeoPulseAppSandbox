@@ -127,6 +127,18 @@ class Neo_Pulse_App_Gsc_Indexing {
 		$sitemap_url = isset( $body['sitemapUrl'] ) ? trim( (string) $body['sitemapUrl'] ) : '';
 		$username    = isset( $body['username'] ) ? (string) $body['username'] : '';
 		$app_pass    = isset( $body['appPassword'] ) ? (string) $body['appPassword'] : '';
+		if ( class_exists( 'Neo_Pulse_App_Sites_Sync' ) && ( $username === '' || $app_pass === '' ) ) {
+			$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+				array(
+					'id'          => trim( (string) ( $body['siteId'] ?? '' ) ),
+					'siteUrl'     => $site_url,
+					'username'    => $username,
+					'appPassword' => $app_pass,
+				)
+			);
+			$username = (string) ( $hydrated['username'] ?? $username );
+			$app_pass = (string) ( $hydrated['appPassword'] ?? $app_pass );
+		}
 		$max_urls    = isset( $body['maxUrls'] ) ? (int) $body['maxUrls'] : 40;
 
 		if ( $max_urls < 1 ) {
@@ -294,6 +306,18 @@ class Neo_Pulse_App_Gsc_Indexing {
 		$sitemap_url = isset( $body['sitemapUrl'] ) ? trim( (string) $body['sitemapUrl'] ) : '';
 		$username    = isset( $body['username'] ) ? (string) $body['username'] : '';
 		$app_pass    = isset( $body['appPassword'] ) ? (string) $body['appPassword'] : '';
+		if ( class_exists( 'Neo_Pulse_App_Sites_Sync' ) && ( $username === '' || $app_pass === '' ) ) {
+			$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+				array(
+					'id'          => trim( (string) ( $body['siteId'] ?? '' ) ),
+					'siteUrl'     => $site_url,
+					'username'    => $username,
+					'appPassword' => $app_pass,
+				)
+			);
+			$username = (string) ( $hydrated['username'] ?? $username );
+			$app_pass = (string) ( $hydrated['appPassword'] ?? $app_pass );
+		}
 
 		if ( $site_url === '' || $sitemap_url === '' ) {
 			return array(

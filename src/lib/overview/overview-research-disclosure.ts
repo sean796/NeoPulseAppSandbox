@@ -65,9 +65,36 @@ function stripPulseEditorialNoteAside(html: string): string {
   return src.replace(re, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/**
+ * Remove a prior References list that was injected under the harness Research H2
+ * (idempotent re-insert must not stack duplicate lists).
+ */
+export function stripHarnessResearchReferencesBlock(html: string): string {
+  const src = html ?? "";
+  if (!src.trim()) return src;
+  const researchEnd = findHarnessResearchSectionEnd(src);
+  if (researchEnd == null) return src;
+  const researchOpen =
+    src.search(/<h2\b[^>]*\bid\s*=\s*["']research["'][^>]*>/i) >= 0
+      ? src.search(/<h2\b[^>]*\bid\s*=\s*["']research["'][^>]*>/i)
+      : src.search(/<h2\b[^>]*>\s*research\s*<\/h2>/i);
+  if (researchOpen < 0) return src;
+  const afterH2 = src.indexOf("</h2>", researchOpen);
+  const bodyStart = afterH2 >= 0 ? afterH2 + "</h2>".length : researchOpen;
+  const body = src.slice(bodyStart, researchEnd);
+  const refsAt = body.search(/<p>\s*<strong>\s*References\s*<\/strong>\s*<\/p>\s*<ul\b/i);
+  if (refsAt < 0) return src;
+  const fromRefs = body.slice(refsAt);
+  const ulClose = fromRefs.search(/<\/ul>/i);
+  if (ulClose < 0) return src;
+  const refsEnd = refsAt + ulClose + "</ul>".length;
+  const cleanedBody = `${body.slice(0, refsAt).trimEnd()}\n${body.slice(refsEnd).trimStart()}`.trim();
+  return `${src.slice(0, bodyStart)}${cleanedBody ? `\n${cleanedBody}\n` : "\n"}${src.slice(researchEnd)}`;
+}
+
 /** Remove an existing Research & Fact-Checking H2 block (by id or title) and pulse-editorial-note asides. */
 export function stripResearchDisclosureSection(html: string): string {
-  const src = stripPulseEditorialNoteAside(html ?? "");
+  const src = stripHarnessResearchReferencesBlock(stripPulseEditorialNoteAside(html ?? ""));
   if (!src.trim()) return src;
   const positions = findH2OpenPositions(src);
   const low = src.toLowerCase();
@@ -240,16 +267,11 @@ export function mergeVerifiedPrimarySourceUrls(args: {
   return out;
 }
 
-export function buildResearchAndFactCheckingHtml(args: {
-  topic: string;
-  author: string;
-  reviewedLabel: string;
+/** Build the References list HTML (empty string when no source URLs). */
+export function buildResearchReferencesHtml(args: {
   sourceUrls: string[];
   sourceTitlesByUrl?: Map<string, string>;
 }): string {
-  const safeTopic = escapeHtml(args.topic.trim() || "this topic");
-  const attribution = escapeHtml(formatSpecialistEditorialAttribution(args.author));
-  const reviewed = escapeHtml(args.reviewedLabel.trim() || "this month");
   const sourceItems = args.sourceUrls
     .map((u) => u.trim())
     .filter(Boolean)
@@ -260,22 +282,72 @@ export function buildResearchAndFactCheckingHtml(args: {
       const safeLabel = escapeHtml(displayLabelForSourceUrl(u, explicitTitle));
       return `<li><a href="${safeHref}" data-fact-source="1" rel="nofollow noopener noreferrer" target="_blank">${safeLabel}</a></li>`;
     });
-  const hasSources = sourceItems.length > 0;
-  const sourcesBlock = hasSources
-    ? `<p><strong>References</strong></p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`
-    : "";
-  const reviewedLine = `<p>${attribution}. Reviewed ${reviewed}.</p>`;
-  const researchParagraph = `<p>This guide on ${safeTopic} was researched and verified against current manufacturer specifications, local installation standards, and field experience by ${attribution}.</p>`;
+  if (sourceItems.length === 0) return "";
+  return `<p><strong>References</strong></p>\n<ul>\n${sourceItems.join("\n")}\n</ul>`;
+}
 
+export function buildResearchAndFactCheckingHtml(args: {
+  topic: string;
+  author: string;
+  reviewedLabel: string;
+  sourceUrls: string[];
+  sourceTitlesByUrl?: Map<string, string>;
+  /** Omit static boilerplate sentence when the article already includes the mandatory harness <h2 id="research"> section. */
+  hasHarnessResearchSection?: boolean;
+  /** When true, omit the References list from the aside (caller places it under Research). */
+  omitReferences?: boolean;
+}): string {
+  const safeTopic = escapeHtml(args.topic.trim() || "this topic");
+  const attribution = escapeHtml(formatSpecialistEditorialAttribution(args.author));
+  const reviewed = escapeHtml(args.reviewedLabel.trim() || "this month");
+  const sourcesBlock = args.omitReferences
+    ? ""
+    : buildResearchReferencesHtml({
+        sourceUrls: args.sourceUrls,
+        sourceTitlesByUrl: args.sourceTitlesByUrl,
+      });
+  const reviewedLine = `<p>${attribution}. Reviewed ${reviewed}.</p>`;
+  const researchParagraph = args.hasHarnessResearchSection
+    ? ""
+    : `<p>This guide on ${safeTopic} was researched and verified against current manufacturer specifications, local installation standards, and field experience by ${attribution}.</p>`;
+
+  // References first so they sit directly under the Research paragraph, then attribution.
   return [
     `<aside class="${PULSE_EDITORIAL_NOTE_CLASS}" id="${EDITORIAL_NOTE_ANCHOR_ID}">`,
-    reviewedLine,
-    researchParagraph,
     sourcesBlock,
+    researchParagraph,
+    reviewedLine,
     `</aside>`,
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** End index after the Research H2 body (before the next H2 / flo-faq / end). */
+export function findHarnessResearchSectionEnd(html: string): number | null {
+  const src = html ?? "";
+  const researchOpen = src.search(/<h2\b[^>]*\bid\s*=\s*["']research["'][^>]*>/i);
+  if (researchOpen < 0) {
+    const titleOpen = src.search(/<h2\b[^>]*>\s*research\s*<\/h2>/i);
+    if (titleOpen < 0) return null;
+    return findHarnessResearchSectionEndFromOpen(src, titleOpen);
+  }
+  return findHarnessResearchSectionEndFromOpen(src, researchOpen);
+}
+
+function findHarnessResearchSectionEndFromOpen(src: string, openAt: number): number {
+  const afterH2 = src.indexOf("</h2>", openAt);
+  const start = afterH2 >= 0 ? afterH2 + "</h2>".length : openAt;
+  const nextH2 = src.slice(start).search(/<h2\b/i);
+  const floFaq = src.slice(start).search(/<div\b[^>]*class=["'][^"']*flo-faq/i);
+  const asideNote = src.slice(start).search(
+    new RegExp(`<aside\\b[^>]*class=["'][^"']*${PULSE_EDITORIAL_NOTE_CLASS}`, "i"),
+  );
+  let end = src.length;
+  for (const rel of [nextH2, floFaq, asideNote]) {
+    if (rel >= 0 && start + rel < end) end = start + rel;
+  }
+  return end;
 }
 
 /**
@@ -297,6 +369,18 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   const raw = (args.html ?? "").trim();
   if (!raw) return raw;
 
+  // Collect URLs/titles from the incoming HTML before stripping prior References/aside,
+  // so a re-insert still keeps previously verified research links.
+  const sourceUrls =
+    args.sourceUrls ??
+    mergeVerifiedPrimarySourceUrls({
+      html: raw,
+      clientSiteUrl: args.clientSiteUrl,
+      verifiedSourceUrls: args.verifiedSourceUrls,
+    });
+  const sourceTitlesByUrl =
+    args.sourceTitlesByUrl ?? collectExternalSourceTitlesFromHtml(raw);
+
   const withoutOld = stripResearchDisclosureSection(raw);
   const withoutFaq = stripTrailingFaqSection(withoutOld);
   const faqBlock =
@@ -308,23 +392,37 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   const reviewedLabel =
     args.reviewedLabel?.trim() ||
     now.toLocaleString("en-US", { month: "long", year: "numeric" });
-  const sourceUrls =
-    args.sourceUrls ??
-    mergeVerifiedPrimarySourceUrls({
-      html: withoutOld,
-      clientSiteUrl: args.clientSiteUrl,
-      verifiedSourceUrls: args.verifiedSourceUrls,
-    });
-  const sourceTitlesByUrl =
-    args.sourceTitlesByUrl ?? collectExternalSourceTitlesFromHtml(withoutOld);
 
+  const hasHarnessResearchSection =
+    /<h2\b[^>]*\bid\s*=\s*["']research["'][^>]*>/i.test(withoutFaq) ||
+    /<h2\b[^>]*>\s*research\s*<\/h2>/i.test(withoutFaq);
+
+  const referencesHtml = buildResearchReferencesHtml({
+    sourceUrls,
+    sourceTitlesByUrl,
+  });
   const disclosure = buildResearchAndFactCheckingHtml({
     topic: args.topic,
     author: args.author,
     reviewedLabel,
     sourceUrls,
     sourceTitlesByUrl,
+    hasHarnessResearchSection,
+    // Place References under Research H2 (not only inside the aside) so the mandatory section keeps paragraph + links.
+    omitReferences: hasHarnessResearchSection && referencesHtml !== "",
   });
+
+  if (hasHarnessResearchSection && referencesHtml !== "") {
+    const researchEnd = findHarnessResearchSectionEnd(withoutFaq);
+    if (researchEnd != null) {
+      const before = withoutFaq.slice(0, researchEnd).trimEnd();
+      const after = withoutFaq.slice(researchEnd).trimStart();
+      const parts = [before, referencesHtml.trim(), disclosure.trim()];
+      if (after) parts.push(after);
+      if (faqBlock) parts.push(faqBlock);
+      return parts.filter(Boolean).join("\n\n").trim();
+    }
+  }
 
   const parts = [withoutFaq.trim(), disclosure.trim()];
   if (faqBlock) parts.push(faqBlock);

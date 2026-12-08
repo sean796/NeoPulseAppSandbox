@@ -85,7 +85,7 @@ export async function scrapeChildSitemap(
 
   let bulkPostInventory: SitePostInventoryResponse | null = null;
   let bulkBySlug: Map<string, SitePostInventoryRow> | null = null;
-  if (site.username && site.appPassword && isStandardPostSitemapUrl(childSitemapUrl)) {
+  if (site.siteUrl && isStandardPostSitemapUrl(childSitemapUrl)) {
     try {
       onProgress?.("Loading published posts in bulk from WordPress (one REST collection chain)...");
       const inv = await getSitePostInventory(site.siteUrl, site.username, site.appPassword, {
@@ -390,7 +390,7 @@ export async function scrapeChildSitemap(
           };
         });
       persistMetadata(postsMetadata);
-    } else if (site.username && site.appPassword) {
+    } else if (site.siteUrl) {
       const resolveResult = await resolveWordPressUrls(
         site.siteUrl,
         site.username,

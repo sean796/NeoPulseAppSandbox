@@ -263,6 +263,82 @@ describe("overview-research-disclosure", () => {
     );
   });
 
+  it("preserves mandatory harness Research H2 above References and omits duplicate boilerplate", () => {
+    const src = [
+      "<p>Intro</p>",
+      '<h2 id="edge-gaps">Edge Gaps</h2>',
+      "<p>Body copy.</p>",
+      '<h2 id="research">Research</h2>',
+      "<p>We checked Hunter Douglas mounting depth charts against out-of-square window frames in person. Those checks set whether side channels or an outside mount stop light bleed.</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Question?</summary><p>Answer.</p></details></div>',
+    ].join("\n");
+    const out = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "light gaps around cellular shades",
+      author: "Elite Shutters & Shadings",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://eliteshadings.com",
+      verifiedSourceUrls: [
+        "https://www.hunterdouglas.com/light-control",
+        "https://energy.gov/energysaver/energy-efficient-window-coverings",
+      ],
+    });
+    expect(out).toContain('<h2 id="research">Research</h2>');
+    expect(out).toContain("We checked Hunter Douglas mounting depth charts");
+    expect(out).not.toContain("This guide on light gaps around cellular shades was researched and verified");
+    expect(out).toContain("<strong>References</strong>");
+    expect(out).toContain('href="https://www.hunterdouglas.com/light-control"');
+    expect(out).toContain(
+      'href="https://energy.gov/energysaver/energy-efficient-window-coverings"',
+    );
+    const researchAt = out.indexOf('id="research"');
+    const researchParagraphAt = out.indexOf("We checked Hunter Douglas mounting depth charts");
+    const referencesAt = out.indexOf("<strong>References</strong>");
+    const editorialAt = out.indexOf(`id="${EDITORIAL_NOTE_ANCHOR_ID}"`);
+    const faqAt = out.indexOf('class="flo-faq"');
+    expect(researchAt).toBeGreaterThan(-1);
+    expect(researchParagraphAt).toBeGreaterThan(researchAt);
+    expect(referencesAt).toBeGreaterThan(researchParagraphAt);
+    expect(editorialAt).toBeGreaterThan(referencesAt);
+    expect(faqAt).toBeGreaterThan(editorialAt);
+    // References live under Research, not duplicated inside the attribution aside.
+    const asideSlice = out.slice(editorialAt, faqAt);
+    expect(asideSlice).not.toContain("<strong>References</strong>");
+    expect(asideSlice).toContain("Product &amp; Installation Specialists. Reviewed December 2026.");
+  });
+
+  it("re-insert keeps a single References list under Research with the same links", () => {
+    const src = [
+      '<h2 id="research">Research</h2>',
+      "<p>Hardware and material requirements for wood blinds repair were evaluated.</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Q?</summary><p>A.</p></details></div>',
+    ].join("\n");
+    const once = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "wood blinds repair",
+      author: "In the Shade",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://intheshadeflorida.com",
+      verifiedSourceUrls: [
+        "https://www.hunterdouglas.com/blinds/wood-blinds",
+        "https://energy.gov/energysaver/window-coverings",
+      ],
+    });
+    const twice = insertResearchAndFactCheckingDisclosure({
+      html: once,
+      topic: "wood blinds repair",
+      author: "In the Shade",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://intheshadeflorida.com",
+    });
+    expect((twice.match(/<strong>References<\/strong>/g) ?? []).length).toBe(1);
+    expect(twice).toContain('href="https://www.hunterdouglas.com/blinds/wood-blinds"');
+    expect(twice).toContain('href="https://energy.gov/energysaver/window-coverings"');
+    const researchParagraphAt = twice.indexOf("Hardware and material requirements");
+    const referencesAt = twice.indexOf("<strong>References</strong>");
+    expect(referencesAt).toBeGreaterThan(researchParagraphAt);
+  });
+
   it("mergeVerifiedPrimarySourceUrls prefers verified URLs and skips client host", () => {
     const urls = mergeVerifiedPrimarySourceUrls({
       html: '<p><a href="https://energy.gov/guide">DOE</a></p>',

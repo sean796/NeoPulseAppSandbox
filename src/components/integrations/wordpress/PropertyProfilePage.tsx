@@ -46,6 +46,8 @@ export type PropertyProfilePageProps = {
   /** Studio Edit pencil: all overview fields editable together. */
   editing?: boolean;
   onToggleEditing?: () => void;
+  /** Dashboard editorial month (`YYYY-MM`) for content gap checks. */
+  editorialSelectedMonthKey?: string;
 };
 
 export function PropertyProfilePage({
@@ -75,6 +77,7 @@ export function PropertyProfilePage({
   onLogoBoxThemeChange,
   editing = false,
   onToggleEditing,
+  editorialSelectedMonthKey,
 }: PropertyProfilePageProps): React.ReactElement {
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-black font-sans text-base">
@@ -87,6 +90,7 @@ export function PropertyProfilePage({
         onSaveProperty={onSaveProperty}
         onDeleteProperty={onDeleteProperty}
         onLogoBoxThemeChange={onLogoBoxThemeChange}
+        editorialSelectedMonthKey={editorialSelectedMonthKey}
         settingsPanel={siteSettingsPanel}
         sitemapPanel={
           <SitemapSection

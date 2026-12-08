@@ -12,6 +12,10 @@ import {
   stripVisibleAnswerHeading,
 } from "@/lib/bulk/harness-section-anchor-ids";
 import {
+  BLOG_HARNESS_RESEARCH_TITLE,
+  HARNESS_RESEARCH_ANCHOR_ID,
+} from "@/lib/bulk/blog-harness-research-agent";
+import {
   isBadIllustrativeH2Title,
   resolveIllustrativeH2Title,
 } from "@/lib/content-optimization/first-party-authority-prompt";
@@ -206,6 +210,21 @@ export function assertHarnessOverviewProseComplete(html: string): void {
   }
 }
 
+export function assertHarnessResearchProseComplete(html: string): void {
+  const t = html.trim();
+  if (!/<h2\b/i.test(t)) {
+    throw new Error("Harness: Research missing <h2>");
+  }
+  if (/<ul\b/i.test(t) || /<ol\b/i.test(t) || /<table\b/i.test(t)) {
+    throw new Error("Harness: Research must be a single paragraph without lists or tables");
+  }
+  if (!harnessBodySectionHasCompleteParagraph(t)) {
+    throw new Error(
+      "Harness: Research has no complete paragraph — generation must not ship empty or cut-off Research section",
+    );
+  }
+}
+
 /**
  * Per-section publish gate. Throws on truncated or structurally incomplete
  * section HTML so the row fails visibly instead of shipping thin content.
@@ -217,6 +236,7 @@ export function validateHarnessSectionOrThrow(
     finishReason?: string;
     isOverview: boolean;
     isAnswer?: boolean;
+    isResearch?: boolean;
   },
 ): void {
   if (isHarnessCompletionTruncated(opts.finishReason)) {
@@ -226,6 +246,8 @@ export function validateHarnessSectionOrThrow(
     assertHarnessAnswerProseComplete(html);
   } else if (opts.isOverview) {
     assertHarnessOverviewProseComplete(html);
+  } else if (opts.isResearch) {
+    assertHarnessResearchProseComplete(html);
   } else {
     assertHarnessBodySectionComplete(html, opts.title);
   }
@@ -386,7 +408,7 @@ export function trimAnswerSectionToContract(html: string): string {
 
 export function finalizeHarnessSectionHtml(
   html: string,
-  opts: { isOverview: boolean; isAnswer?: boolean; isIllustrative?: boolean; title: string },
+  opts: { isOverview: boolean; isAnswer?: boolean; isResearch?: boolean; isIllustrative?: boolean; title: string },
 ): string {
   let s = stripModelScratchpad(stripHarnessModelContamination(html));
   s = stripHarnessSectionTrailingGarbage(s);
@@ -398,6 +420,14 @@ export function finalizeHarnessSectionHtml(
     s = normalizeOverviewProseHtml(s);
     s = enforceHarnessSectionHeadingTitle(s, "Overview");
     s = injectHarnessSectionH2AnchorId(s, HARNESS_OVERVIEW_ANCHOR_ID);
+  } else if (opts.isResearch) {
+    if (!/<h2\b/i.test(s) && s.trim()) {
+      s = `<h2 id="${HARNESS_RESEARCH_ANCHOR_ID}">${BLOG_HARNESS_RESEARCH_TITLE}</h2>\n${s}`;
+    }
+    s = normalizeBodySectionProseHtml(s);
+    s = trimHarnessSectionToCompleteSentences(s);
+    s = enforceHarnessSectionHeadingTitle(s, BLOG_HARNESS_RESEARCH_TITLE);
+    s = injectHarnessSectionH2AnchorId(s, HARNESS_RESEARCH_ANCHOR_ID);
   } else {
     if (opts.isIllustrative) {
       s = normalizeIllustrativeHarnessHtml(s, opts.title);
@@ -418,7 +448,7 @@ export function finalizeHarnessSectionHtml(
 /** Normalize markdown harness sections to HTML before validation and stitch. */
 export function prepareHarnessSectionHtml(
   raw: string,
-  opts: { isOverview: boolean; isAnswer?: boolean; isIllustrative?: boolean; title: string },
+  opts: { isOverview: boolean; isAnswer?: boolean; isResearch?: boolean; isIllustrative?: boolean; title: string },
 ): string {
   let text = raw.trim();
   const fence = text.match(/^```(?:html|markdown)?\s*\n?([\s\S]*?)\n?```$/i);
@@ -487,9 +517,16 @@ export function harnessSectionPreparedValid(
   return true;
 }
 
+export function stitchedArticleHasResearchH2(html: string): boolean {
+  const src = (html ?? "").trim();
+  if (!src) return false;
+  if (/\bid\s*=\s*["']research["']/i.test(src)) return true;
+  return /<h2\b[^>]*>\s*research\s*</i.test(src);
+}
+
 export function stitchedHarnessArticleValid(
   html: string,
-  opts: { requireIllustrative: boolean },
+  opts: { requireIllustrative: boolean; requireResearch?: boolean },
 ): boolean {
   try {
     assertStitchedHarnessArticle(html, opts);
@@ -501,7 +538,7 @@ export function stitchedHarnessArticleValid(
 
 export function assertStitchedHarnessArticle(
   html: string,
-  opts: { requireIllustrative: boolean },
+  opts: { requireIllustrative: boolean; requireResearch?: boolean },
 ): void {
   const src = (html ?? "").trim();
   if (!src) {
@@ -512,6 +549,9 @@ export function assertStitchedHarnessArticle(
   }
   if (!/<h2\b[^>]*>\s*overview\s*</i.test(src) && !/\bid\s*=\s*["']overview["']/i.test(src)) {
     throw new Error("Harness: Overview section missing from article");
+  }
+  if (opts.requireResearch && !stitchedArticleHasResearchH2(src)) {
+    throw new Error("Harness: Research section missing from article");
   }
   if (opts.requireIllustrative) {
     const hasRec = /<h3\b[^>]*>\s*(?:our\s+)?recommendation\s*:/i.test(src);

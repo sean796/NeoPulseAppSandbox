@@ -52,7 +52,7 @@ export async function prefetchBulkPostBodiesForUrls(
   const out = new Map<number, Record<string, unknown>>();
   const { site, urls, wordPressPostsForRun, bulkInventorySnapshot, prefetchedPostPayloadByUrlIndex, indexRange } =
     args;
-  if (!site.username || !site.appPassword || urls.length === 0) return out;
+  if (!site.siteUrl || urls.length === 0) return out;
 
   const rangeStart = indexRange?.start ?? 0;
   const rangeEnd = indexRange?.end ?? urls.length;

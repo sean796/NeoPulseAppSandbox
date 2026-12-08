@@ -82,6 +82,7 @@ class Neo_Pulse_App_Wp_Route_Handlers {
 		$action = sanitize_key( str_replace( '/', '-', (string) $action ) );
 		$method = strtoupper( (string) $method );
 		$body   = is_array( $body ) ? $body : array();
+		$body   = self::hydrate_site_credentials( $body );
 
 		switch ( $action ) {
 			case 'test-connection':
@@ -233,6 +234,49 @@ class Neo_Pulse_App_Wp_Route_Handlers {
 					),
 				);
 		}
+	}
+
+	/**
+	 * Fill omitted appPassword / username from server-only sites-secrets (or env).
+	 * Explicit request credentials always win.
+	 *
+	 * @param array<string,mixed> $body Request body.
+	 * @return array<string,mixed>
+	 */
+	private static function hydrate_site_credentials( array $body ) {
+		$pass = isset( $body['appPassword'] ) ? trim( (string) $body['appPassword'] ) : '';
+		$user = isset( $body['username'] ) ? trim( (string) $body['username'] ) : '';
+		if ( $pass !== '' && $user !== '' ) {
+			return $body;
+		}
+		if ( ! class_exists( 'Neo_Pulse_App_Sites_Sync' ) ) {
+			return $body;
+		}
+
+		$site_id  = isset( $body['siteId'] ) ? trim( (string) $body['siteId'] ) : '';
+		$site_url = isset( $body['siteUrl'] ) ? trim( (string) $body['siteUrl'] ) : '';
+		if ( $site_id === '' && Neo_Pulse_App_Sites_Sync::host_key( $site_url ) === '' ) {
+			return $body;
+		}
+
+		$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+			array(
+				'id'          => $site_id,
+				'siteUrl'     => $site_url,
+				'username'    => $user,
+				'appPassword' => $pass,
+			)
+		);
+		if ( $pass === '' && ! empty( $hydrated['appPassword'] ) ) {
+			$body['appPassword'] = (string) $hydrated['appPassword'];
+		}
+		if ( $user === '' && ! empty( $hydrated['username'] ) ) {
+			$body['username'] = (string) $hydrated['username'];
+		}
+		if ( $site_url === '' && ! empty( $hydrated['siteUrl'] ) ) {
+			$body['siteUrl'] = (string) $hydrated['siteUrl'];
+		}
+		return $body;
 	}
 
 	/**

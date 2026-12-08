@@ -22,6 +22,8 @@ export interface WordPressSite {
   productionSiteUrl?: string;
   username: string;
   appPassword: string;
+  /** Server-only: true when the hub has a stored app password for this property (never the password itself). */
+  hasAppPassword?: boolean;
   connectedAt: number;
   lastTested?: number;
   connectionStatus?: 'testing' | 'success' | 'failed';

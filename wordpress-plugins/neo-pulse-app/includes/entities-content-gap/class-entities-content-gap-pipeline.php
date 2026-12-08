@@ -65,9 +65,10 @@ class Neo_Pulse_App_Entities_Content_Gap_Pipeline {
 
 	/**
 	 * @param array<string,mixed> $site
+	 * @param string|null         $month_key Optional `YYYY-MM`. Null uses next calendar month.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public static function build_count( array $site ) {
+	public static function build_count( array $site, ?string $month_key = null ) {
 		$quota = self::saps_per_month_for_site( $site );
 		if ( $quota === null ) {
 			$name = trim( (string) ( $site['name'] ?? 'This site' ) );
@@ -82,8 +83,19 @@ class Neo_Pulse_App_Entities_Content_Gap_Pipeline {
 			return new WP_Error( 'neo-pulse_entities_gap_sitemap', 'SAP sitemap is not configured for this site.' );
 		}
 
-		$month_key = self::next_month_key();
-		$bounds    = self::month_bounds( $month_key );
+		$raw_month = is_string( $month_key ) ? trim( $month_key ) : '';
+		if ( $raw_month !== '' ) {
+			if ( self::parse_month_key( $raw_month ) === null ) {
+				return new WP_Error(
+					'neo-pulse_entities_gap_month',
+					'Invalid month key. Expected YYYY-MM.'
+				);
+			}
+			$month_key = $raw_month;
+		} else {
+			$month_key = self::next_month_key();
+		}
+		$bounds = self::month_bounds( $month_key );
 		$auth      = array(
 			'siteUrl'     => (string) ( $site['siteUrl'] ?? '' ),
 			'username'    => (string) ( $site['username'] ?? '' ),

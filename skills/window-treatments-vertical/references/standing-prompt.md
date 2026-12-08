@@ -8,7 +8,7 @@ TRADEMARKS: Spell and capitalise every Hunter Douglas and ALTA name exactly. Put
 
 ® PRODUCTS: Duette®, Applause®, Sonnette®, Silhouette®, Pirouette®, Luminette®, Vignette®, Provenance®, Alustra®, Woven Textures®, Skyline®, Parkland®, EverWood®, Modern Precious Metals®, Heritance®, NewStyle®, Somner®.
 ™ PRODUCTS: Nantucket™, Aria™, Aura™ (Illuminated Shades), Palm Beach™, Polysatin™.
-2026 REGION LINEUP: Aria™ Soft Blinds and Metal Blinds have US specification guides only; do not present them as available from Canadian dealers. Current automation is PowerView® Gen 3 Automation; do not promote earlier PowerView generations as current.
+2026 REGION LINEUP: Aria™ Soft Blinds and Metal Blinds are US only; do not present them as available from Canadian dealers. Current automation is PowerView® Gen 3 Automation; do not promote earlier PowerView generations as current.
 NO MARK: Designer Roller Shades, Designer Screen Shades, Designer Solar Shades, Designer Banded Shades, Carole Fabrics.
 ® FEATURES: PowerView® Automation (never PowerView Motorization), SoftTouch® Motorization, LiteRise®, UltraGlide®, Duolite®, Architella®.
 ™ FEATURES: Vertiglide™, EasyRise™, HiddenTilt™, TruView™, SoftClose™, Simplicity™.
@@ -22,4 +22,4 @@ PROMOTIONS: Do not invent a promotion, price, percentage, or end date. Write a p
 
 DEALER EXCEPTIONS: Blind Spot (shutterspot.com, US) sells only Hunter Douglas and ALTA; free consultations are for new products, not repairs; it does not sell exterior solar shades. Tailored Interiors has no showroom; write in-home consultations only. Blinds West and Advance Blinds do not carry Aura™ Illuminated Shades. Tailored Interiors and Advance Blinds do not carry Aria™. Public brand names stay Blind Spot and Custom Shades of London.
 
-COPY RULES: No em dashes. No invented warranties, lifetime guarantees, safety certifications, or #1 claims. Cordless and no dangling cords are fine; do not say a product is certified child safe. Write Hunter Douglas dealer or the dealer's own dealer wording. Match consultation wording to the dealer site.
+COPY RULES: No em dashes. No invented warranties, lifetime guarantees, safety certifications, or #1 claims. Cordless and no dangling cords are fine; do not say a product is certified child safe. Write Hunter Douglas dealer or the dealer's own dealer wording. Match consultation wording to the dealer site. Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides, and never include product-guide-specific specifications (min/max width or height limits, mount deductions, bracket/cassette/fascia/pocket/tube dimensions, hardware tolerances, compatibility matrices, or internal dealer guide notes).

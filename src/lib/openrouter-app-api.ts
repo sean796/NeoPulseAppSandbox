@@ -118,35 +118,14 @@ export async function postOpenRouterAppChat(args: {
       finishReason,
       response,
     });
-  let response: Response | undefined;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    response = await fetch(openRouterChatCompletionUrl(), {
-      method: "POST",
-      credentials: "include",
-      cache: "no-store",
-      signal: args.signal,
-      headers: openRouterAppApiHeaders(undefined, args.siteId),
-      body: payloadStr,
-    });
-        // Rate-limit Retry-After or backoff
-        if (response.status === 429 && attempt < 3) {
-          logger.warn(`[LLM] 429 rate limit from ${effectiveModel}, retrying (attempt ${attempt + 1}/3)...`);
-          await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
-          continue;
-        }
-        if (
-          attempt < 3 &&
-          (response.status === 502 || response.status === 503 || response.status === 504)
-        ) {
-          logger.warn(`[LLM] ${response.status} from ${effectiveModel}, retrying (attempt ${attempt + 1}/3)...`);
-          await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
-          continue;
-        }
-    break;
-  }
-  if (!response) {
-    throw new Error("OpenRouter request failed");
-  }
+  const response = await fetch(openRouterChatCompletionUrl(), {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    signal: args.signal,
+    headers: openRouterAppApiHeaders(undefined, args.siteId),
+    body: payloadStr,
+  });
 
 
   let data: {

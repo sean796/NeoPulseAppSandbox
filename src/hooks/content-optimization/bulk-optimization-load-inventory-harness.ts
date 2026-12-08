@@ -49,7 +49,7 @@ export async function ensurePostsPagesInventoryForLinking(
   site: WordPressSite,
   onProgress?: (message: string) => void,
 ): Promise<BulkOptimizerInventorySnapshot> {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );
@@ -124,7 +124,7 @@ export async function ensureSapInventoryForHarness(
   onProgress?: (message: string) => void,
   _options?: { includeContent?: boolean; includeRawPostFields?: boolean },
 ): Promise<BulkOptimizerInventorySnapshot> {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );
@@ -151,7 +151,7 @@ export async function ensurePostsInventoryForHarness(
 ): Promise<BulkOptimizerInventorySnapshot> {
   const emptyPosts = buildInventoryLookupMaps([], site.siteUrl);
   const emptyPages = buildInventoryLookupMaps([], site.siteUrl);
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );
@@ -184,7 +184,7 @@ export async function ensurePagesInventoryForHarness(
 ): Promise<BulkOptimizerInventorySnapshot> {
   const emptyPosts = buildInventoryLookupMaps([], site.siteUrl);
   const emptyPages = buildInventoryLookupMaps([], site.siteUrl);
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );
@@ -225,7 +225,7 @@ export async function ensurePagesInventoryForLinking(
   site: WordPressSite,
   onProgress?: (message: string) => void,
 ): Promise<BulkOptimizerInventorySnapshot> {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );

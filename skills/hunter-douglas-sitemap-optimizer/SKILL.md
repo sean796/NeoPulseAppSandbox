@@ -2,11 +2,12 @@
 name: hunter-douglas-sitemap-optimizer
 description: >-
   Walks every blog (post-sitemap.xml) and service-area (entity sitemap) page on a
-  Hunter Douglas dealer site and makes surgical copy fixes for product specs,
-  trademarks, and Canada vs US rules from the official 2026 product guides, then
-  inserts region-matched Hunter Douglas Web Compressed photography. Use when
-  Property Skills Run or Auto should bring a blinds client's pages in line with
-  the neodigitalca/hunter-douglas catalog.
+  Hunter Douglas dealer site and makes surgical copy fixes for trademarks,
+  dealer fit, and Canada vs US region lineup rules, then inserts region-matched
+  Hunter Douglas Web Compressed photography and videos. Never uploads or links
+  PDFs or leaks product-guide-specific specifications. Use when Property Skills
+  Run or Auto should bring a blinds client's pages in line with the
+  neodigitalca/hunter-douglas photography, videos, and region lineup.
 compatibility: Requires Node 20+ from the Neo Pulse repo root. Catalog sync needs the gh CLI with access to neodigitalca/hunter-douglas and an OpenRouter key. Not a browser script.
 metadata:
   author: neo-digital
@@ -51,7 +52,7 @@ Progress:
 - Blinds clients only. The Property Skills row shows only when the site uses the window treatments vertical.
 - Photos come from the client's region (`Web Compressed/` folders). Pick one that suits the page reasonably well.
 - Videos come from the client's region folders plus the shared `Videos/` folder. Pick one that suits the page reasonably well.
-- Spec guide PDFs are strict: link one only when the page is about that exact product, from the region catalog only. Price, tax, bracket, and coordination guides are never in the catalog and never posted.
+- Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides on client pages, and never leak product-guide-specific specifications (dimensions, size limits, hardware tolerances, compatibility matrices, or internal dealer guide notes). Price, tax, bracket, coordination, and specification guides are never posted.
 - Before uploading a photo, search the media library by file slug and reuse an existing attachment.
 - Custom Shades of London uses WordPress REST only and the `service-area` post type.
 - Never invent prices, promotions, rebates, or warranties.

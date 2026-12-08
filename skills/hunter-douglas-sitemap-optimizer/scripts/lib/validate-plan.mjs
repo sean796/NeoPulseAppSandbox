@@ -3,12 +3,11 @@
 const LISTS = [
   ["photoPlacements", "photoId", "photoIds", "photo"],
   ["videoPlacements", "videoId", "videoIds", "video"],
-  ["pdfLinks", "guideId", "guideIds", "spec guide"],
 ];
 
 /**
  * @param {unknown} plan
- * @param {{ region: "CA"|"US", photoIds: Set<string>, videoIds: Set<string>, guideIds: Set<string> }} ctx
+ * @param {{ region: "CA"|"US", photoIds: Set<string>, videoIds: Set<string> }} ctx
  */
 export function validatePlan(plan, ctx) {
   const errors = [];
@@ -19,8 +18,22 @@ export function validatePlan(plan, ctx) {
   for (const [list] of LISTS) {
     if (!Array.isArray(plan[list])) errors.push(`${list} must be an array`);
   }
+  if (Array.isArray(plan.pdfLinks) ? plan.pdfLinks.length > 0 : plan.pdfLinks !== undefined) {
+    errors.push("pdfLinks are forbidden; never upload or link Hunter Douglas PDFs");
+  }
   if (typeof plan.summary !== "string") errors.push("summary must be a string");
   if (errors.length) return { ok: false, errors };
+
+  plan.edits.forEach((edit, i) => {
+    const replace = String(edit?.replace ?? "").toLowerCase();
+    if (
+      replace.includes(".pdf") ||
+      replace.includes("product_specifications_guide") ||
+      replace.includes("product specifications guide")
+    ) {
+      errors.push(`edits[${i}].replace must not link or reference Hunter Douglas PDFs or Product Specifications Guides`);
+    }
+  });
 
   for (const [list, key, ids, noun] of LISTS) {
     plan[list].forEach((item, i) => {

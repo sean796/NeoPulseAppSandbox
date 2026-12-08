@@ -15,7 +15,6 @@ class Neo_Pulse_App_Hd_Sitemap_Wp {
 		'png'  => 'image/png',
 		'webp' => 'image/webp',
 		'mp4'  => 'video/mp4',
-		'pdf'  => 'application/pdf',
 	);
 
 	/**

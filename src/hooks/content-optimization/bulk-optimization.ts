@@ -93,7 +93,7 @@ export async function handleOptimizeMultipleContent(
 
   setOptimizingState(setIsOptimizingContent, batchKey, true);
   const isAcfKeywordMode = true;
-  const useInventoryOnlyPrep = Boolean(site.username?.trim() && site.appPassword?.trim());
+  const useInventoryOnlyPrep = Boolean(site.siteUrl?.trim());
   const inventorySitemapSource = optimizationOptions?.inventorySitemapSource;
   const isEntitySapRun =
     inventorySitemapSource === "sap" || optimizationOptions?.hasEntity === true;

@@ -192,7 +192,7 @@ export async function runBulkBatchRows(
     try {
       let runHadFailure = false;
 
-      if (wordPressSiteForRun?.username && wordPressSiteForRun.appPassword) {
+      if (wordPressSiteForRun?.siteUrl?.trim()) {
         try {
           logBulkRunStep("WordPress site inventory load started", {
             siteUrl: wordPressSiteForRun.siteUrl,
@@ -232,9 +232,7 @@ export async function runBulkBatchRows(
       } else {
         logBulkRunStep("WordPress site inventory skipped", {
           hasSite: Boolean(wordPressSiteForRun),
-          hasCredentials: Boolean(
-            wordPressSiteForRun?.username && wordPressSiteForRun?.appPassword,
-          ),
+          hasCredentials: Boolean(wordPressSiteForRun?.siteUrl?.trim()),
         });
       }
 

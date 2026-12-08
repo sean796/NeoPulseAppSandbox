@@ -925,7 +925,7 @@ class Neo_Pulse_App_Skills_Library_Store {
 			'maxTokens'   => 4096,
 			'archive'     => array(
 				'input'  => array(
-					'openRouterOnline' => 'openai/gpt-6-sol:online query fan-out for the current month',
+					'dataForSeoSerp' => 'DataForSEO Google Organic SERP evidence per monthly topic, then OpenRouter research model extraction',
 				),
 				'output' => array(
 					'entries'    => 'dated searches newest first',
@@ -944,7 +944,7 @@ class Neo_Pulse_App_Skills_Library_Store {
 	 * @return array<string,mixed>
 	 */
 	public static function default_google_seo_updates_prompts(): array {
-		$rules = 'Search the live web for this topic only in {month} {year}. Write detailed bullets, not one-liners. No URLs, markdown links, or domain names in title, whatChanged, or postRule. Put the page you opened only in sourceUrl. Never invent dates. Never use the em dash. If nothing in this topic changes how a post should be written, return {"items":[]}. Otherwise return JSON only: {"items":[{"publishedAt":"YYYY-MM-DD","title":"...","sourceUrl":"https://...","whatChanged":"- bullet\\n- bullet","postRule":"- bullet"}]}. whatChanged is 4 to 6 bullets.';
+		$rules = 'Use ONLY the DATAFORSEO GOOGLE SEARCH EVIDENCE block for this topic in {month} {year}. Write detailed bullets, not one-liners. No URLs, markdown links, or domain names in title, whatChanged, or postRule. Put the evidence URL only in sourceUrl, copied exactly from that block. Never invent URLs or dates. Never use the em dash. If nothing in the supplied evidence changes how a post should be written, return {"items":[]}. Otherwise return JSON only: {"items":[{"publishedAt":"YYYY-MM-DD","title":"...","sourceUrl":"https://...","whatChanged":"- bullet\\n- bullet","postRule":"- bullet"}]}. whatChanged is 4 to 6 bullets.';
 		return array(
 			'topics' => array(
 				array(
@@ -1043,7 +1043,7 @@ TRADEMARKS: Spell and capitalise every Hunter Douglas and ALTA name exactly. Put
 
 ® PRODUCTS: Duette®, Applause®, Sonnette®, Silhouette®, Pirouette®, Luminette®, Vignette®, Provenance®, Alustra®, Woven Textures®, Skyline®, Parkland®, EverWood®, Modern Precious Metals®, Heritance®, NewStyle®, Somner®.
 ™ PRODUCTS: Nantucket™, Aria™, Aura™ (Illuminated Shades), Palm Beach™, Polysatin™.
-2026 REGION LINEUP: Aria™ Soft Blinds and Metal Blinds have US specification guides only; do not present them as available from Canadian dealers. Current automation is PowerView® Gen 3 Automation; do not promote earlier PowerView generations as current.
+2026 REGION LINEUP: Aria™ Soft Blinds and Metal Blinds are US only; do not present them as available from Canadian dealers. Current automation is PowerView® Gen 3 Automation; do not promote earlier PowerView generations as current.
 NO MARK: Designer Roller Shades, Designer Screen Shades, Designer Solar Shades, Designer Banded Shades, Carole Fabrics.
 ® FEATURES: PowerView® Automation (never PowerView Motorization), SoftTouch® Motorization, LiteRise®, UltraGlide®, Duolite®, Architella®.
 ™ FEATURES: Vertiglide™, EasyRise™, HiddenTilt™, TruView™, SoftClose™, Simplicity™.
@@ -1057,7 +1057,7 @@ PROMOTIONS: Do not invent a promotion, price, percentage, or end date. Write a p
 
 DEALER EXCEPTIONS: Blind Spot (shutterspot.com, US) sells only Hunter Douglas and ALTA; free consultations are for new products, not repairs; it does not sell exterior solar shades. Tailored Interiors has no showroom; write in-home consultations only. Blinds West and Advance Blinds do not carry Aura™ Illuminated Shades. Tailored Interiors and Advance Blinds do not carry Aria™. Public brand names stay Blind Spot and Custom Shades of London.
 
-COPY RULES: No em dashes. No invented warranties, lifetime guarantees, safety certifications, or #1 claims. Cordless and no dangling cords are fine; do not say a product is certified child safe. Write Hunter Douglas dealer or the dealer's own dealer wording. Match consultation wording to the dealer site.
+COPY RULES: No em dashes. No invented warranties, lifetime guarantees, safety certifications, or #1 claims. Cordless and no dangling cords are fine; do not say a product is certified child safe. Write Hunter Douglas dealer or the dealer's own dealer wording. Match consultation wording to the dealer site. Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides, and never include product-guide-specific specifications (min/max width or height limits, mount deductions, bracket/cassette/fascia/pocket/tube dimensions, hardware tolerances, compatibility matrices, or internal dealer guide notes).
 PROMPT;
 	}
 
@@ -1279,9 +1279,10 @@ PROMPT;
 			'skillPath' => 'skills/hunter-douglas-sitemap-optimizer',
 			'pagePlan'  => array(
 				'input'  => array(
-					'page'    => 'one blog or service-area page from the sitemaps (live HTML)',
-					'catalog' => 'region 2026 specification guide facts (CA or US)',
-					'photos'  => 'region Web Compressed photo index',
+					'page'   => 'one blog or service-area page from the sitemaps (live HTML)',
+					'lineup' => 'region public product lineup (CA or US); no PDFs or product-guide specifications',
+					'photos' => 'region Web Compressed photo index',
+					'videos' => 'region and shared video index',
 				),
 				'output' => array(
 					'plan' => 'skills/hunter-douglas-sitemap-optimizer/assets/page-plan.schema.json',

@@ -167,11 +167,6 @@ export async function runFeaturedImage(
     options.selectedSection,
   );
 
-  const matureRequested = await detectMatureImageRequest({
-    apiKey: context.apiKey,
-    userPrompt: options.userPrompt,
-  });
-
   if (effectiveMode === "solo") {
     const keyword = options.userPrompt.trim();
     if (!keyword) {
@@ -184,16 +179,22 @@ export async function runFeaturedImage(
       };
     }
 
-    const research = await resolveReferenceResearch(
-      options,
-      context,
-      {
-        title: keyword,
-        userPrompt: keyword,
-        body: keyword,
-      },
-      { enablePlaceQueryFanOut: true },
-    );
+    const [matureRequested, research] = await Promise.all([
+      detectMatureImageRequest({
+        apiKey: context.apiKey,
+        userPrompt: options.userPrompt,
+      }),
+      resolveReferenceResearch(
+        options,
+        context,
+        {
+          title: keyword,
+          userPrompt: keyword,
+          body: keyword,
+        },
+        { enablePlaceQueryFanOut: true },
+      ),
+    ]);
 
     const hasRefs = research.references.length > 0;
     const prompt =
@@ -222,6 +223,38 @@ export async function runFeaturedImage(
     context.availableSections,
   );
 
+  if (effectiveMode === "featured") {
+    logFeaturedImagePipeline("Google Image: planning DataForSEO queries (featured profile)");
+  }
+
+  const [matureRequested, research] = await Promise.all([
+    detectMatureImageRequest({
+      apiKey: context.apiKey,
+      userPrompt: options.userPrompt,
+    }),
+    resolveReferenceResearch(
+      options,
+      context,
+      {
+        title: context.flowTitle,
+        purpose: context.flowPurpose,
+        sectionHeader: selectedSectionObj?.header,
+        sectionContent: selectedSectionObj?.content,
+        userPrompt: options.userPrompt,
+        body: effectiveMode === "featured" ? context.finalOutput : selectedSectionObj?.fullText,
+      },
+      { featured: effectiveMode === "featured" },
+    ),
+  ]);
+
+  if (effectiveMode === "featured") {
+    logFeaturedImagePipeline("Google Image: research complete", {
+      mode: research.mode,
+      targetQueries: research.targets?.map((t) => t.query) ?? [],
+      referenceCount: research.references.length,
+    });
+  }
+
   const basePrompt = buildImagePrompt(
     {
       flowTitle: context.flowTitle,
@@ -245,30 +278,6 @@ export async function runFeaturedImage(
       relaxSafetyConstraints: matureRequested,
     },
   );
-
-  if (effectiveMode === "featured") {
-    logFeaturedImagePipeline("Google Image: planning DataForSEO queries (featured profile)");
-  }
-  const research = await resolveReferenceResearch(
-    options,
-    context,
-    {
-      title: context.flowTitle,
-      purpose: context.flowPurpose,
-      sectionHeader: selectedSectionObj?.header,
-      sectionContent: selectedSectionObj?.content,
-      userPrompt: options.userPrompt,
-      body: effectiveMode === "featured" ? context.finalOutput : selectedSectionObj?.fullText,
-    },
-    { featured: effectiveMode === "featured" },
-  );
-  if (effectiveMode === "featured") {
-    logFeaturedImagePipeline("Google Image: research complete", {
-      mode: research.mode,
-      targetQueries: research.targets?.map((t) => t.query) ?? [],
-      referenceCount: research.references.length,
-    });
-  }
 
   const matureOverride = matureRequested ? MATURE_CHECKLIST_OVERRIDE : "";
   const featuredScene =

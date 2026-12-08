@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { DASHBOARD_SETTINGS_GROUP_CLASS, DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { sendTeamMailTest } from "@/lib/teams-api";
 import { useTeamPermission } from "@/hooks/use-team-permission";
 import { Button, Field } from "@/ui";
-
-const INPUT_CLASS = `${DASHBOARD_SETTINGS_FIELD_CLASS} min-w-0 flex-1 h-12`;
 
 export function TeamMailTestPanel() {
   const { user } = useAuth();
@@ -42,31 +45,39 @@ export function TeamMailTestPanel() {
   if (!activeTeam || !isOwner) return null;
 
   return (
-    <div className={DASHBOARD_SETTINGS_GROUP_CLASS}>
-      <div className="space-y-2">
-        <p className="font-semibold text-white">Mail test</p>
-        <p className="text-base text-white">Owner only. Sends a test message through WordPress mail.</p>
+    <section className={SETTINGS_STUDIO_PANEL_CLASS} aria-label="Mail test">
+      <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Mail test</h2>
+      <p className={SETTINGS_STUDIO_DESC_CLASS}>
+        Owner only. Sends a test message through WordPress mail.
+      </p>
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Field
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-label="Test email"
+            placeholder="Test email"
+          />
+          <Button
+            variant="run"
+            type="button"
+            disabled={sending || !email.trim()}
+            onClick={() => void handleSend()}
+          >
+            {sending ? "Sending…" : "Send test"}
+          </Button>
+        </div>
+        {status ? (
+          <p className={`min-h-6 text-base ${status.ok ? "text-white" : "text-ui-danger-hover"}`}>
+            {status.message}
+          </p>
+        ) : (
+          <p className="min-h-6 text-base" aria-hidden>
+            {" "}
+          </p>
+        )}
       </div>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <Field
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-label="Test email"
-          placeholder="you@agency.com"
-        />
-        <Button
-          variant="run"
-          type="button"
-          disabled={sending || !email.trim()}
-          onClick={() => void handleSend()}
-        >
-          {sending ? "Sending…" : "Send test"}
-        </Button>
-      </div>
-      {status ? (
-        <p className={`text-base ${status.ok ? "text-white" : "text-ui-danger-hover"}`}>{status.message}</p>
-      ) : null}
-    </div>
+    </section>
   );
 }

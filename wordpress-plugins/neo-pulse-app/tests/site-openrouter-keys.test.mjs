@@ -52,6 +52,7 @@ describe("per-site OpenRouter keys", () => {
     const hub = read("integrations/class-hub-data-sync.php");
     expect(sync).toContain("'openRouterApiKey'");
     expect(hub).toContain("'site-openrouter-keys'");
+    expect(hub).toContain("'sites-secrets'");
   });
 
   it("wires the dispatcher site stack and site-keys route", () => {

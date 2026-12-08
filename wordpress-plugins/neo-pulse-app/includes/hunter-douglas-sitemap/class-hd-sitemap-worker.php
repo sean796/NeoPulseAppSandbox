@@ -1,6 +1,7 @@
 <?php
 /**
- * One page: OpenRouter page plan, validate, apply surgical edits, Hunter Douglas photos, videos, and spec guide PDF links over REST.
+ * One page: OpenRouter page plan, validate, apply surgical edits, Hunter Douglas photos and videos over REST.
+ * Never uploads, links, or quotes Hunter Douglas PDFs or Product Specifications Guides.
  *
  * @package Neo_Pulse_App
  */
@@ -15,9 +16,9 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 	 * @return array<string,mixed>|WP_Error
 	 */
 	public static function context( string $region ) {
-		$catalog = Neo_Pulse_App_Hd_Sitemap_Catalog::catalog( $region );
-		if ( is_wp_error( $catalog ) ) {
-			return $catalog;
+		$lineup = Neo_Pulse_App_Hd_Sitemap_Catalog::prompt_block( $region );
+		if ( is_wp_error( $lineup ) ) {
+			return $lineup;
 		}
 		$photos = Neo_Pulse_App_Hd_Sitemap_Catalog::photos( $region );
 		if ( is_wp_error( $photos ) ) {
@@ -52,14 +53,7 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			$video_by_id[ (string) $video['id'] ] = $video;
 			$video_lines[] = $video['id'] . ' | ' . $video['product'] . ' | ' . $video['label'];
 		}
-		$guide_by_id = array();
-		foreach ( (array) ( $catalog['guides'] ?? array() ) as $guide ) {
-			$guide_by_id[ (string) $guide['id'] ] = array(
-				'path'  => (string) $guide['path'],
-				'label' => pathinfo( (string) $guide['file'], PATHINFO_FILENAME ),
-			);
-		}
-		$system = "You optimize live Hunter Douglas dealer pages with surgical edits, photo and video placements, and spec guide PDF links.\n\n"
+		$system = "You optimize live Hunter Douglas dealer pages with surgical copy edits (country, trademarks, dealer fit) and Hunter Douglas photo and video placements. Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides, and never add product-guide-specific specifications.\n\n"
 			. Neo_Pulse_App_Window_Treatments_Vertical_Inject::live_prompt_text() . "\n\n"
 			. $rules . "\n\nReturn only one JSON object matching this schema:\n" . $schema;
 		return array(
@@ -67,9 +61,8 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			'ref'       => $ref,
 			'photos'    => $by_id,
 			'videos'    => $video_by_id,
-			'guides'    => $guide_by_id,
 			'system'    => $system,
-			'catalog'   => wp_json_encode( $catalog['guides'] ?? array() ),
+			'lineup'    => $lineup,
 			'list'      => implode( "\n", $lines ),
 			'videoList' => implode( "\n", $video_lines ),
 		);
@@ -144,18 +137,6 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 			$html            = self::insert_after_h2( $html, (string) $placement['targetHeading'], self::video( $html, $media, (string) $placement['caption'], $site, $video, $photo_url ) );
 			$row['photos'][] = array( 'photoId' => (string) $placement['videoId'], 'placement' => 'video', 'path' => (string) $video['path'] );
 		}
-		foreach ( $plan['pdfLinks'] as $link ) {
-			$guide = $ctx['guides'][ (string) $link['guideId'] ];
-			$media = Neo_Pulse_App_Hd_Sitemap_Wp::ensure_media( $site, $guide, (string) $ctx['ref'], '', '' );
-			if ( is_wp_error( $media ) ) {
-				$row['summary'] = $media->get_error_message();
-				return $row;
-			}
-			$anchor          = '<p><a href="' . esc_url( $media['url'] ) . '" target="_blank" rel="noopener">' . esc_html( (string) $link['linkText'] ) . '</a></p>';
-			$anchor          = strpos( $html, '<!-- wp:' ) === false ? $anchor : "<!-- wp:paragraph -->\n" . $anchor . "\n<!-- /wp:paragraph -->";
-			$html            = self::insert_after_h2( $html, (string) $link['targetHeading'], $anchor );
-			$row['photos'][] = array( 'photoId' => (string) $link['guideId'], 'placement' => 'pdf', 'path' => (string) $guide['path'] );
-		}
 		if ( $html !== $live['content'] ) {
 			$fields['content'] = $html;
 		}
@@ -183,7 +164,6 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 		$lists  = array(
 			'photoPlacements' => array( 'photoId', 'photos', 'photo' ),
 			'videoPlacements' => array( 'videoId', 'videos', 'video' ),
-			'pdfLinks'        => array( 'guideId', 'guides', 'spec guide' ),
 		);
 		$errors = array();
 		if ( ! isset( $plan['edits'] ) || ! is_array( $plan['edits'] ) ) {
@@ -194,11 +174,24 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 				$errors[] = $list . ' must be an array';
 			}
 		}
+		if ( ! empty( $plan['pdfLinks'] ) ) {
+			$errors[] = 'pdfLinks are forbidden; never upload or link Hunter Douglas PDFs';
+		}
 		if ( ! isset( $plan['summary'] ) || ! is_string( $plan['summary'] ) ) {
 			$errors[] = 'summary must be a string';
 		}
 		if ( $errors !== array() ) {
 			return $errors;
+		}
+		foreach ( $plan['edits'] as $i => $edit ) {
+			$replace = strtolower( (string) ( $edit['replace'] ?? '' ) );
+			if (
+				strpos( $replace, '.pdf' ) !== false
+				|| strpos( $replace, 'product_specifications_guide' ) !== false
+				|| strpos( $replace, 'product specifications guide' ) !== false
+			) {
+				$errors[] = "edits[$i].replace must not link or reference Hunter Douglas PDFs or Product Specifications Guides";
+			}
 		}
 		foreach ( $lists as $list => list( $key, $index, $noun ) ) {
 			foreach ( $plan[ $list ] as $i => $item ) {
@@ -287,12 +280,12 @@ class Neo_Pulse_App_Hd_Sitemap_Worker {
 	private static function plan( array $site, array $page, string $html, array $ctx ) {
 		$country = $ctx['region'] === 'CA' ? 'Canada' : 'United States';
 		$user    = 'DEALER: ' . (string) ( $site['name'] ?? '' ) . ' (' . (string) ( $site['siteUrl'] ?? '' ) . '), ' . $country . "\n"
-			. 'REGION CATALOG (' . $ctx['region'] . ' 2026 specification guides):' . "\n" . $ctx['catalog'] . "\n\n"
+			. $ctx['lineup'] . "\n\n"
 			. 'REGION PHOTOS (id | category / product | label):' . "\n" . $ctx['list'] . "\n\n"
 			. 'REGION VIDEOS (id | product | label):' . "\n" . $ctx['videoList'] . "\n\n"
 			. 'PAGE: ' . $page['postType'] . ' | ' . $page['url'] . ' | ' . $page['title'] . "\n"
 			. "LIVE HTML (find strings are exact substrings of this):\n" . $html . "\n\n"
-			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo (placement: "after_h2", inserted inline in the body under a targetHeading H2; never use "featured") and one ' . $ctx['region'] . ' video (prefer horizontal/landscape 16:9 over vertical 9x16 reels) that suit this page reasonably well, and place them under two DIFFERENT H2 sections. Add a spec guide PDF link (catalog guide id) only when this page is about that exact product (PD1); otherwise pdfLinks is empty. Use ' . $ctx['region'] . ' catalog facts. Cite a rule id on every edit.';
+			. 'TASK: Return the page plan JSON. Pick one ' . $ctx['region'] . ' photo (placement: "after_h2", inserted inline in the body under a targetHeading H2; never use "featured") and one ' . $ctx['region'] . ' video (prefer horizontal/landscape 16:9 over vertical 9x16 reels) that suit this page reasonably well, and place them under two DIFFERENT H2 sections. Never add PDF links, never upload or cite Hunter Douglas Product Specifications Guides, and never add product-guide-specific specifications (dimensions, size limits, hardware tolerances, or internal dealer guide details). Apply ' . $ctx['region'] . ' country, trademark, and dealer fit rules only. Cite a rule id on every edit.';
 		return self::openrouter_json( $ctx['system'], $user );
 	}
 

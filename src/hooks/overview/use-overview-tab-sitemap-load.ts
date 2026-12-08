@@ -310,7 +310,7 @@ export function useOverviewTabSitemapLoad({
   const handleLoadSitemap = useCallback(
     async (options?: LoadOptions) => {
       const activeSite = siteRef.current;
-      if (!activeSite?.username?.trim() || !activeSite.appPassword?.trim()) return;
+      if (!activeSite?.siteUrl?.trim()) return;
       loadGenerationRef.current += 1;
       inFlightBySourceRef.current.clear();
       uiLoadCountByGenerationRef.current.clear();
@@ -363,7 +363,7 @@ export function useOverviewTabSitemapLoad({
     if (disableAutoSitemapLoad) {
       return;
     }
-    if (!site?.username?.trim() || !site.appPassword?.trim()) {
+    if (!site?.siteUrl?.trim()) {
       return;
     }
     const activeSource = sitemapSourceRef.current;

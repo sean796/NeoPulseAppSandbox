@@ -74,7 +74,7 @@ return (
           <Button
             role="combobox"
             aria-expanded={open}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
           >
             <span className="break-words flex items-center gap-2">
               <FileText className={cn("shrink-0", isDefault ? "h-4 w-4" : "h-3 w-3")} />

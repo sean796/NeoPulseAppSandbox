@@ -194,8 +194,8 @@ export async function fetchPromptBulkSitemapInventory(
   const buckets = emptyBuckets();
   const links: PromptBulkSitemapInventoryLink[] = [];
 
-  if (!site.siteUrl?.trim() || !site.username?.trim() || !site.appPassword?.trim()) {
-    throw new Error("WordPress username and application password are required to load sitemap inventory.");
+  if (!site.siteUrl?.trim()) {
+    throw new Error("WordPress site URL is required to load sitemap inventory.");
   }
 
   onProgress?.(`Loading sitemap inventory (${sources.length} buckets: ${sources.join(", ")})…`);

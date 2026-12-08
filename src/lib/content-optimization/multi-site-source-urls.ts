@@ -52,7 +52,7 @@ export async function loadUrlsForMultiSiteSource(
 ): Promise<LoadMultiSiteUrlsResult> {
   const user = site.username?.trim();
   const pass = site.appPassword?.trim();
-  const hasCreds = Boolean(user && pass);
+  const hasCreds = Boolean(site.siteUrl?.trim());
 
   if (source === "entity") {
     const entityUrl = site.entitySitemapUrl?.trim();

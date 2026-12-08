@@ -31,9 +31,7 @@ class Neo_Pulse_App_Hd_Sitemap_Route {
 			'id'               => $site_id,
 			'name'             => trim( (string) ( $body['siteName'] ?? '' ) ),
 			'siteUrl'          => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-			'username'         => trim( (string) ( $body['username'] ?? '' ) ),
-			'appPassword'      => (string) ( $body['appPassword'] ?? '' ),
-			'serviceCountry'   => trim( (string) ( $body['serviceCountry'] ?? '' ) ),
+					'serviceCountry'   => trim( (string) ( $body['serviceCountry'] ?? '' ) ),
 			'entitySitemapUrl' => trim( (string) ( $body['entitySitemapUrl'] ?? '' ) ),
 			'locations'        => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
 		);
@@ -85,6 +83,7 @@ class Neo_Pulse_App_Hd_Sitemap_Route {
 	 * @param array<string,mixed> $body
 	 */
 	private static function optimize_single_post( array $site, int $post_id, array $body ): void {
+		$site   = self::hydrate_site_credentials( $site );
 		$region = Neo_Pulse_App_Hd_Sitemap_Catalog::region_for_site( $site );
 		if ( $region === '' ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Set Canada or United States on the dealer profile before running Hunter Douglas media' ), 400 );
@@ -126,6 +125,40 @@ class Neo_Pulse_App_Hd_Sitemap_Route {
 			),
 			$ok ? 200 : 500
 		);
+	}
+
+	/**
+	 * Merge saved WordPress credentials and profile fields from the Integrations mirror.
+	 *
+	 * @param array<string,mixed> $site
+	 * @return array<string,mixed>
+	 */
+	private static function hydrate_site_credentials( array $site ): array {
+		if ( ! class_exists( 'Neo_Pulse_App_Sites_Sync' ) ) {
+			return $site;
+		}
+		$mirror   = Neo_Pulse_App_Sites_Sync::load_mirror();
+		$site_id  = trim( (string) ( $site['id'] ?? '' ) );
+		$site_url = rtrim( strtolower( trim( (string) ( $site['siteUrl'] ?? '' ) ) ), '/' );
+		foreach ( (array) ( $mirror['sites'] ?? array() ) as $saved ) {
+			if ( ! is_array( $saved ) ) {
+				continue;
+			}
+			$saved_id  = trim( (string) ( $saved['id'] ?? '' ) );
+			$saved_url = rtrim( strtolower( trim( (string) ( $saved['siteUrl'] ?? '' ) ) ), '/' );
+			if ( ( $site_id !== '' && $saved_id === $site_id ) || ( $site_url !== '' && $saved_url === $site_url ) ) {
+				$merged = $saved;
+				foreach ( $site as $k => $v ) {
+					if ( is_string( $v ) && trim( $v ) !== '' ) {
+						$merged[ $k ] = $v;
+					} elseif ( is_array( $v ) && $v !== array() ) {
+						$merged[ $k ] = $v;
+					}
+				}
+				return $merged;
+			}
+		}
+		return $site;
 	}
 
 	/** GET /api/hunter-douglas-sitemap-optimizer/catalog?country=Canada|United States */

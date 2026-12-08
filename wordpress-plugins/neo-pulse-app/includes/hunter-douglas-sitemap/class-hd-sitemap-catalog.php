@@ -80,11 +80,16 @@ class Neo_Pulse_App_Hd_Sitemap_Catalog {
 	}
 
 	/**
-	 * Raw file bytes (photo, video, or spec guide PDF) from the private repo at the indexed commit.
+	 * Raw file bytes (photo or video) from the private repo at the indexed commit.
+	 * Never downloads PDFs or Product Guides.
 	 *
 	 * @return string|WP_Error
 	 */
 	public static function photo_bytes( string $path, string $ref ) {
+		$lower_path = strtolower( ltrim( str_replace( '\\', '/', $path ), '/' ) );
+		if ( str_ends_with( $lower_path, '.pdf' ) || strpos( $lower_path, 'hd product guides/' ) === 0 ) {
+			return new WP_Error( 'neo-pulse_hd_photo', 'Hunter Douglas PDFs and Product Guides are not allowed to be downloaded or uploaded' );
+		}
 		$token = Neo_Pulse_App_Github_Seo_Data::token();
 		if ( $token === '' ) {
 			return new WP_Error( 'neo-pulse_hd_photo', 'GitHub token is not configured on the server' );
@@ -115,7 +120,7 @@ class Neo_Pulse_App_Hd_Sitemap_Catalog {
 	const PROMPT_BLOCK_MAX_CHARS = 12000;
 
 	/**
-	 * Compact product list from the synced repo catalog for new-content prompts.
+	 * Public region product lineup (product names and consumer website names only; no PDFs or product-guide specs).
 	 *
 	 * @return string|WP_Error
 	 */
@@ -125,30 +130,29 @@ class Neo_Pulse_App_Hd_Sitemap_Catalog {
 			return $catalog;
 		}
 		$lines = array(
-			'=== HUNTER DOUGLAS PRODUCT REPO (' . self::REPO . ', ' . $region . ') ===',
-			'HUNTER DOUGLAS RULE: When the content mentions Hunter Douglas products, use only the product names, operating systems, light control options, and features listed here. Do not invent Hunter Douglas product names, specs, or features. Keep the registered marks as written.',
+			'=== HUNTER DOUGLAS REGION PRODUCT LINEUP (' . $region . ') ===',
+			'HUNTER DOUGLAS RULE: Only reference Hunter Douglas products listed in this ' . $region . ' region lineup and keep the registered marks as written. Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides. Never include product-guide-specific specifications (min/max width or height limits, mount deductions, bracket/cassette/fascia/pocket/tube dimensions, hardware tolerances, compatibility matrices, or internal dealer guide notes).',
 		);
 		foreach ( (array) ( $catalog['guides'] ?? array() ) as $guide ) {
 			if ( ! is_array( $guide ) ) {
 				continue;
 			}
-			$name = trim( (string) ( $guide['productName'] ?? $guide['product'] ?? '' ) );
-			if ( $name === '' ) {
+			$product = trim( (string) ( $guide['product'] ?? '' ) );
+			$name    = trim( (string) ( $guide['productName'] ?? $product ) );
+			if ( $name === '' || strcasecmp( $name, 'General Information' ) === 0 || strcasecmp( $product, 'General Information' ) === 0 ) {
 				continue;
 			}
-			$parts = array( '- ' . $name );
-			foreach ( array( 'operatingSystems' => 'operating', 'lightControl' => 'light', 'features' => 'features' ) as $key => $label ) {
-				$values = array_slice( array_filter( array_map( 'strval', (array) ( $guide[ $key ] ?? array() ) ) ), 0, 6 );
-				if ( $values !== array() ) {
-					$parts[] = $label . ': ' . implode( '; ', $values );
-				}
+			$website = trim( (string) ( $guide['websiteName'] ?? '' ) );
+			if ( $website !== '' && strcasecmp( $website, $name ) !== 0 ) {
+				$lines[] = '- ' . $name . ' (' . $website . ')';
+			} else {
+				$lines[] = '- ' . $name;
 			}
-			$lines[] = implode( ' | ', $parts );
 		}
-		$lines[] = '=== END HUNTER DOUGLAS PRODUCT REPO ===';
+		$lines[] = '=== END HUNTER DOUGLAS REGION PRODUCT LINEUP ===';
 		$text    = implode( "\n", $lines );
 		if ( strlen( $text ) > self::PROMPT_BLOCK_MAX_CHARS ) {
-			$text = substr( $text, 0, self::PROMPT_BLOCK_MAX_CHARS ) . "\n=== END HUNTER DOUGLAS PRODUCT REPO ===";
+			$text = substr( $text, 0, self::PROMPT_BLOCK_MAX_CHARS ) . "\n=== END HUNTER DOUGLAS REGION PRODUCT LINEUP ===";
 		}
 		return $text;
 	}

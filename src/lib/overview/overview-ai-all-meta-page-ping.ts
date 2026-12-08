@@ -85,7 +85,7 @@ export async function pingOverviewPageForMeta(
   const postId = typeof row.postId === "number" && row.postId > 0 ? row.postId : null;
   const slug = extractSlugFromTargetUrl(site.siteUrl, url);
 
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return {
       ok: false,
       url,

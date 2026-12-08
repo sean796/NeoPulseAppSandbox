@@ -43,11 +43,74 @@ import {
 import {
   runProductFactChecker,
 } from "@/lib/content-generation/product-fact-checker";
-import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
+import {
+  insertResearchAndFactCheckingDisclosure,
+  mergeVerifiedPrimarySourceUrls,
+} from "@/lib/overview/overview-research-disclosure";
 import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
 import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
 import { reviewBlogHtmlBeforeUpload } from "@/lib/overview/review-blog-html-before-upload";
+import {
+  buildFactCheckQueriesFromClaims,
+  fetchDfsGoogleSearchEvidenceForQueries,
+} from "@/lib/content-generation/dfs-google-search-evidence";
 import type { FaqEntry } from "@/lib/faq-entries";
+
+/** Mandatory Research References floor: paragraph alone is not enough. */
+const RESEARCH_REFERENCE_MIN = 3;
+
+/**
+ * Ensure Research References have primary-source URLs.
+ * Scrape / verified first; DataForSEO organic fill when under the floor.
+ */
+export async function resolveResearchReferenceUrls(params: {
+  html: string;
+  site: WordPressSite;
+  topic: string;
+  verifiedSourceUrls: string[];
+}): Promise<string[]> {
+  const merged = mergeVerifiedPrimarySourceUrls({
+    html: params.html,
+    clientSiteUrl: params.site.siteUrl,
+    verifiedSourceUrls: params.verifiedSourceUrls,
+  });
+  if (merged.length >= RESEARCH_REFERENCE_MIN) return merged;
+
+  const topic = params.topic.trim() || "product research";
+  const brand = params.site.name?.trim() || "";
+  const year = new Date().getUTCFullYear();
+  const queries = buildFactCheckQueriesFromClaims(
+    [
+      `${topic} manufacturer specifications`,
+      `${brand} ${topic} official documentation`.trim(),
+      `${topic} installation standards ${year}`,
+    ].filter((q) => q.replace(/\s+/g, " ").trim().length > 0),
+    {
+      keyword: topic,
+      city: "",
+      maxQueries: 3,
+      latestYear: year,
+    },
+  );
+  const clientHost = (() => {
+    try {
+      return new URL(params.site.siteUrl.trim()).hostname.replace(/^www\./i, "").toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  const evidence = await fetchDfsGoogleSearchEvidenceForQueries({
+    queries,
+    site: params.site,
+    excludeHost: clientHost || undefined,
+    maxResults: 8,
+  });
+  return mergeVerifiedPrimarySourceUrls({
+    html: params.html,
+    clientSiteUrl: params.site.siteUrl,
+    verifiedSourceUrls: [...params.verifiedSourceUrls, ...evidence.urls],
+  });
+}
 export type HarnessUploadPrepWordPressPost = {
   id: number;
   slug: string;
@@ -362,12 +425,19 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
     htmlContent = promoteFactSourceMarkdownLinks(htmlContent);
     const topic =
       args.keyword?.trim() || args.articleTitle?.trim() || "this topic";
+    args.onProgress?.("Research: ensuring References links for mandatory Research section");
+    const researchSourceUrls = await resolveResearchReferenceUrls({
+      html: htmlContent,
+      site: args.site,
+      topic,
+      verifiedSourceUrls,
+    });
     htmlContent = insertResearchAndFactCheckingDisclosure({
       html: htmlContent,
       topic,
       author: args.site.name?.trim() || "the author",
       clientSiteUrl: args.site.siteUrl,
-      verifiedSourceUrls,
+      verifiedSourceUrls: researchSourceUrls,
     });
   }
 

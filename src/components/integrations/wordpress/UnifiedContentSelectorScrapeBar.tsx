@@ -36,7 +36,7 @@ export const UnifiedContentSelectorScrapeBar: React.FC<{
             onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (!site.username || !site.appPassword) {
+              if (!site.siteUrl) {
                 notify.error(NOTIFY_SITE_CREDENTIALS_NOT_AVAILABLE);
                 return;
               }
@@ -137,7 +137,7 @@ export const UnifiedContentSelectorScrapeBar: React.FC<{
                 notify.error(error instanceof Error ? error.message : 'Failed to scrape');
               }
             }}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
             title={`Download ${postType === 'post' ? 'post' : postType === 'service-area' ? 'entity' : postType === 'page' ? 'page' : 'sitemap'} data as JSON`}
           >
             <Download className="h-3 w-3 mr-1" />

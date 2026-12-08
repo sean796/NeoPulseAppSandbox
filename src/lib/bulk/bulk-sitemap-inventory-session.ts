@@ -54,10 +54,8 @@ export async function loadBulkSitemapInventoryForSite(
   onProgress?: (message: string) => void,
   options?: { scopeTags?: BulkSitemapScopeTag[] },
 ): Promise<LoadBulkSitemapInventoryResult> {
-  if (!site.siteUrl?.trim() || !site.username?.trim() || !site.appPassword?.trim()) {
-    throw new Error(
-      "WordPress username and application password are required to load sitemap inventory.",
-    );
+  if (!site.siteUrl?.trim()) {
+    throw new Error("WordPress site URL is required to load sitemap inventory.");
   }
   onProgress?.("Loading Posts, Pages, and SAP sitemap inventory");
   const inventory = await fetchPromptBulkSitemapInventory(site, onProgress, {

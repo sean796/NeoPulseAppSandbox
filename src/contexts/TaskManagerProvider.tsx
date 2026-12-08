@@ -120,11 +120,11 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
         }
         writeAutoSeoBatchCheckpoint({ ...checkpoint, taskId: task.id });
       }
-      if (!checkpoint.username?.trim() || !checkpoint.appPassword?.trim() || !checkpoint.openRouterKey?.trim()) {
+      if (!checkpoint.openRouterKey?.trim()) {
         patchWorkspaceTask(task.id, {
           status: "error",
           errorMessage:
-            "Auto SEO was interrupted and could not resume (missing credentials). Run Auto SEO again.",
+            "Auto SEO was interrupted and could not resume (missing OpenRouter key). Run Auto SEO again.",
         });
         clearAutoSeoBatchCheckpoint(task.id);
         continue;

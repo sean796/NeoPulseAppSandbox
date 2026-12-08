@@ -154,6 +154,10 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 		$team_id = (int) ( $started['teamId'] ?? 0 );
 		$site_id = trim( (string) ( $started['siteId'] ?? '' ) );
 		$site    = isset( $started['site'] ) && is_array( $started['site'] ) ? $started['site'] : array();
+		if ( $site_id !== '' && empty( $site['id'] ) ) {
+			$site['id'] = $site_id;
+		}
+		$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $site );
 		$to      = (string) ( $started['to'] ?? Neo_Pulse_App_Fact_Checker_Schedule::DEFAULT_TO );
 		if ( $run_id <= 0 || $team_id <= 0 || $site_id === '' ) {
 			return array( 'ok' => false, 'error' => 'Missing started run context' );
@@ -517,22 +521,7 @@ class Neo_Pulse_App_Fact_Checker_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function merge_posted_site( array $posted ): array {
-		$id = trim( (string) ( $posted['id'] ?? '' ) );
-		if ( $id === '' ) {
-			return $posted;
-		}
-		$mirror_sites = self::sites_for_run( $id );
-		if ( count( $mirror_sites ) === 0 ) {
-			return $posted;
-		}
-		$mirror = $mirror_sites[0];
-		foreach ( array( 'entitySitemapUrl', 'manualEndpoint', 'serviceCity', 'serviceState', 'serviceCountry', 'locations', 'napInfo', 'name' ) as $key ) {
-			if ( empty( $posted[ $key ] ) && ! empty( $mirror[ $key ] ) ) {
-				$posted[ $key ] = $mirror[ $key ];
-			}
-		}
-		// Posted appPassword must win.
-		return $posted;
+		return Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $posted );
 	}
 
 	/**

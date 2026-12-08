@@ -158,8 +158,8 @@ export async function fetchLiveWordPressPostForRow(
 ): Promise<{ html?: string; postId?: number; postType?: string } | undefined> {
   const siteUrl = site.siteUrl?.trim();
   const username = site.username?.trim();
-  const appPassword = site.appPassword?.trim();
-  if (!siteUrl || !username || !appPassword) return undefined;
+  const appPassword = site.appPassword?.trim() ?? "";
+  if (!siteUrl) return undefined;
 
   const postId = row.postId ?? invMatch?.row?.id ?? undefined;
   const subtype = (row.postType ?? invMatch?.subtype ?? "post").trim() || "post";

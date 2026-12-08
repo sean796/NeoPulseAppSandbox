@@ -1,7 +1,18 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FACT_CHECK_REWRITE_ATTEMPTS } from "../product-fact-checker";
+import { DEEPSEEK_FLASH_MODEL } from "@/lib/global-agent-models";
 
 const postOpenRouterAppChat = vi.hoisted(() => vi.fn());
+const fetchDfsGoogleSearchEvidenceForQueries = vi.hoisted(() =>
+  vi.fn(async () => ({
+    results: [],
+    urls: ["https://www.energy.gov/energysaver/energy-efficient-window-coverings"],
+    formattedBlock:
+      "DATAFORSEO GOOGLE SEARCH EVIDENCE:\n\nQUERY: cellular shades\nORGANIC_RESULTS:\n- [1] Energy.gov (https://www.energy.gov/energysaver/energy-efficient-window-coverings) — Cellular shades reduce heat loss.",
+  })),
+);
 
 vi.mock("@/lib/openrouter-app-api", () => ({
   postOpenRouterAppChat,
@@ -10,6 +21,16 @@ vi.mock("@/lib/openrouter-app-api", () => ({
 vi.mock("@/lib/openrouter-api-key-resolve", () => ({
   resolveOpenRouterApiKeyForHarness: vi.fn(async () => "test-key"),
 }));
+
+vi.mock("@/lib/content-generation/dfs-google-search-evidence", async () => {
+  const actual = await vi.importActual<typeof import("../dfs-google-search-evidence")>(
+    "../dfs-google-search-evidence",
+  );
+  return {
+    ...actual,
+    fetchDfsGoogleSearchEvidenceForQueries,
+  };
+});
 
 import {
   FACT_CHECKER_STEP_LABEL,
@@ -42,6 +63,7 @@ function editJson(quote: string): string {
 describe("runProductFactChecker", () => {
   beforeEach(() => {
     postOpenRouterAppChat.mockReset();
+    fetchDfsGoogleSearchEvidenceForQueries.mockClear();
   });
 
   it("sends saved quotes only, not the article body", async () => {
@@ -56,13 +78,17 @@ describe("runProductFactChecker", () => {
       savedClaims: [{ quote }],
     });
 
+    expect(fetchDfsGoogleSearchEvidenceForQueries).toHaveBeenCalledTimes(1);
     expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
     const call = postOpenRouterAppChat.mock.calls[0][0];
     expect(call.model).toBe(PRODUCT_FACT_CHECKER_MODEL);
+    expect(call.model).toBe(DEEPSEEK_FLASH_MODEL);
+    expect(String(call.model)).not.toContain(":online");
     expect(call.reasoning).toEqual({ effort: "none", exclude: true });
     const user = String(call.user);
     expect(user).toContain("SAVED QUOTES:");
     expect(user).toContain(quote);
+    expect(user).toContain("DATAFORSEO GOOGLE SEARCH EVIDENCE:");
     expect(user).not.toContain("Lifestyle filler");
     expect(user).not.toContain("ARTICLE HTML");
     expect(user).not.toContain(html);
@@ -167,8 +193,9 @@ describe("runProductFactChecker", () => {
     expect(progress).toContain(NAP_AUDIT_STEP_LABEL);
   });
 
-  it("uses OpenRouter :online web search and rejects Google goto redirect URLs", () => {
-    expect(PRODUCT_FACT_CHECKER_MODEL).toBe("openai/gpt-6-sol:online");
+  it("uses DataForSEO grounding with a non-:online model and rejects Google goto redirect URLs", () => {
+    expect(PRODUCT_FACT_CHECKER_MODEL).toBe(DEEPSEEK_FLASH_MODEL);
+    expect(PRODUCT_FACT_CHECKER_MODEL).not.toContain(":online");
     expect(() =>
       validateProductFactEdit(
         {
@@ -183,6 +210,44 @@ describe("runProductFactChecker", () => {
         "intheshadeflorida.com",
       ),
     ).toThrow(/Google redirect/i);
+  });
+
+  it("keeps zero :online runtime callers in src and wordpress-plugins", () => {
+    const roots = [
+      path.resolve(process.cwd(), "src"),
+      path.resolve(process.cwd(), "wordpress-plugins"),
+    ];
+    const allowExt = new Set([".ts", ".tsx", ".js", ".jsx", ".php"]);
+    const hits: string[] = [];
+
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        if (name === "node_modules" || name === "dist" || name === ".git") continue;
+        const full = path.join(dir, name);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!allowExt.has(path.extname(name))) continue;
+        const rel = path.relative(process.cwd(), full).replace(/\\/g, "/");
+        // Proxy guard must mention the banned suffix; everything else must not call it.
+        if (rel.endsWith("class-openrouter-chat-completion-route.php")) continue;
+        if (rel.includes("__tests__/") || rel.includes("/tests/")) continue;
+        const text = readFileSync(full, "utf8");
+        if (!text.includes(":online")) continue;
+        const runtime =
+          /=\s*["'`][^"'`]*:online[^"'`]*["'`]/.test(text) ||
+          /model:\s*["'`][^"'`]*:online[^"'`]*["'`]/.test(text) ||
+          /WEB_MODEL\s*=\s*['"][^'"]*:online/.test(text) ||
+          /PRODUCT_FACT_CHECKER_MODEL\s*=\s*['"][^'"]*:online/.test(text) ||
+          /CHANGELOG_NEWSLETTER_WEB_MODEL\s*=\s*['"][^'"]*:online/.test(text);
+        if (runtime) hits.push(rel);
+      }
+    };
+
+    for (const root of roots) walk(root);
+    expect(hits).toEqual([]);
   });
 
   it("extracts per-H2 claims from final HTML when savedClaims is omitted", async () => {

@@ -34,7 +34,7 @@ export const PostSelector: React.FC<PostSelectorProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
 
   const fetchPosts = useCallback(async () => {
-    if (!site.username || !site.appPassword) {
+    if (!site.siteUrl) {
       return;
     }
 
@@ -64,7 +64,7 @@ export const PostSelector: React.FC<PostSelectorProps> = ({
 
   // Only fetch posts when popover opens (lazy loading)
   useEffect(() => {
-    if (open && site.username && site.appPassword && posts.length === 0 && !isLoading) {
+    if (open && site.siteUrl && posts.length === 0 && !isLoading) {
       fetchPosts();
     }
   }, [open, site.username, site.appPassword, fetchPosts, posts.length, isLoading]);
@@ -131,7 +131,7 @@ export const PostSelector: React.FC<PostSelectorProps> = ({
           <Button
             role="combobox"
             aria-expanded={open}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
           >
             <span className="break-words">
               {multiSelect ? (
@@ -321,7 +321,7 @@ export const PostSelector: React.FC<PostSelectorProps> = ({
             onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
-if (!site.username || !site.appPassword) {
+if (!site.siteUrl) {
                 notify.error(NOTIFY_SITE_CREDENTIALS_NOT_AVAILABLE);
                 return;
               }
@@ -450,7 +450,7 @@ logger.error('[PostSelector] Error scraping posts:', error);
                 notify.error(error instanceof Error ? error.message : 'Failed to scrape posts');
               }
             }}
-            disabled={disabled || isLoading || !site.username || !site.appPassword}
+            disabled={disabled || isLoading || !site.siteUrl}
             title="Download post data as JSON"
           >
             <Download className="h-3 w-3 mr-1" />

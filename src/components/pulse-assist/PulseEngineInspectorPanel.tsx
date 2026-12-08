@@ -83,7 +83,7 @@ export function PulseEngineInspectorPanel() {
   const rowPostType = docMetaBridge?.row.postType ?? "";
 
   useEffect(() => {
-    if (!activeSite?.siteUrl || !activeSite.username || !activeSite.appPassword || !rowUrl) {
+    if (!activeSite?.siteUrl || !rowUrl) {
       setFeaturedImageUrl(null);
       return;
     }

@@ -113,7 +113,7 @@ export async function fetchOverviewPageContentBatch(args: {
   if (!pageRows.length) {
     return { ok: true, contentRows: [], patches: new Map(), includeIds: [] };
   }
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return {
       ok: false,
       error: "WordPress credentials required.",

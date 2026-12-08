@@ -190,9 +190,9 @@ async function resolveTrashTargets(
 
   const username = site.username?.trim() ?? "";
   const appPassword = site.appPassword?.trim() ?? "";
-  if (!username || !appPassword) {
+  if (!site.siteUrl?.trim()) {
     for (const row of needResolve) {
-      errors.push(`${row.title || row.url}: WordPress credentials required to resolve URL to post ID`);
+      errors.push(`${row.title || row.url}: WordPress site URL required to resolve URL to post ID`);
     }
     return { targets, skipped: needResolve.length, errors };
   }

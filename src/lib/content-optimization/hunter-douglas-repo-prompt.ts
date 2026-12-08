@@ -1,6 +1,6 @@
 /**
- * Hunter Douglas product repo (neodigitalca/hunter-douglas, synced catalog) prompt block
- * for new content on blinds clients that carry Hunter Douglas.
+ * Hunter Douglas public region product lineup (no PDFs or product-guide specifications)
+ * prompt block for new content on blinds clients that carry Hunter Douglas.
  */
 import type { WordPressSite } from "@/components/integrations/types";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";

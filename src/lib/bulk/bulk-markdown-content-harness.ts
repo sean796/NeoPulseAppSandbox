@@ -23,6 +23,10 @@ import {
 } from '@/lib/bulk/blog-harness-summary-agent';
 import { buildBlogHarnessAnswerAgent } from '@/lib/bulk/blog-harness-answer-agent';
 import {
+  BLOG_HARNESS_RESEARCH_TITLE,
+  buildBlogHarnessResearchAgent,
+} from '@/lib/bulk/blog-harness-research-agent';
+import {
   buildHarnessSectionAnchorMap,
   formatHarnessInPageAnchorBlock,
 } from '@/lib/bulk/harness-section-anchor-ids';
@@ -211,10 +215,16 @@ export async function generateMarkdownContentHarnessed(
   }
 
   const answerAgent = buildBlogHarnessAnswerAgent();
+  const researchAgent = buildBlogHarnessResearchAgent();
   const bodyOutline = buildBulkHarnessOutlineFromAgents(bodyAgents);
   const bodyAnchors = buildHarnessSectionAnchorMap(bodyOutline);
-  const publishedSectionTitles = ['Answer', 'Overview', ...bodyOutline.map((x) => x.displayTitle)];
-  const totalSections = bodyAgents.length + 2;
+  const publishedSectionTitles = [
+    'Answer',
+    'Overview',
+    ...bodyOutline.map((x) => x.displayTitle),
+    BLOG_HARNESS_RESEARCH_TITLE,
+  ];
+  const totalSections = bodyAgents.length + 3;
   const outlineBlock = formatOutlineTitlesForHarnessPrompt(bodyOutline);
 
   const harnessTokenSlots = computeHarnessSectionTokenBudgets(
@@ -238,6 +248,12 @@ export async function generateMarkdownContentHarnessed(
         isSeoOpener: isHarnessSeoOpenerBodyAgent(agent),
         importedExcerptChars: findImportedSectionBody(row, bodyOutline[bi]!.displayTitle)?.length ?? 0,
       })),
+      {
+        sectionKey: BLOG_HARNESS_RESEARCH_TITLE,
+        agent: researchAgent,
+        isOverview: false,
+        isResearch: true,
+      },
     ],
     totalBudget,
   );
@@ -301,6 +317,10 @@ export async function generateMarkdownContentHarnessed(
     const overviewMaxTokens = harnessTokenBySectionKey.get("Overview");
     if (overviewMaxTokens == null) {
       throw new Error("Harness: missing token budget for Overview");
+    }
+    const researchMaxTokens = harnessTokenBySectionKey.get(BLOG_HARNESS_RESEARCH_TITLE);
+    if (researchMaxTokens == null) {
+      throw new Error("Harness: missing token budget for Research");
     }
     let anyDropped = false;
     const answerIsolated = await runHarnessSectionIsolated({
@@ -392,12 +412,32 @@ export async function generateMarkdownContentHarnessed(
       const ledgerLine = summarizeSectionForLedger(titleForCb, bodyIsolated.html);
       if (ledgerLine) coveredLedger.push(ledgerLine);
     }
+    const researchPlanIndex = bodyAgents.length + 2;
+    const researchIsolated = await runHarnessSectionIsolated({
+      title: BLOG_HARNESS_RESEARCH_TITLE,
+      onProgress: sectionProgress,
+      run: () =>
+        runBlogHarnessSection(researchAgent, researchPlanIndex, BLOG_HARNESS_RESEARCH_TITLE, {
+          maxTokens: researchMaxTokens,
+          isOverviewSection: false,
+          isResearchSection: true,
+          publishedPlanIndex: researchPlanIndex,
+          otherSectionTitles: bodyOutline
+            .map((x) => x.displayTitle)
+            .filter((t) => !isSkippableFaqHarnessSection(t)),
+          answerSectionHtml: answerMd,
+        }),
+    });
+    if (researchIsolated.dropped || !researchIsolated.html.trim()) {
+      throw new Error("Harness: Research section failed after retry and cannot be omitted");
+    }
+    sequentialPieces.push(researchIsolated.html);
     const sequentialHtml = stripTrailingCopyrightBoilerplate(stitchHarnessSections(sequentialPieces));
     if (!sequentialHtml?.trim()) {
       throw new Error("Harness: stitched article is empty");
     }
     const requireIllustrative = !anyDropped && bodyAgents.some(agentHasIllustrativeFeature);
-    assertStitchedHarnessArticle(sequentialHtml, { requireIllustrative });
+    assertStitchedHarnessArticle(sequentialHtml, { requireIllustrative, requireResearch: true });
     logTokenBudgetSummary();
     return finalizeStitchedHarnessHtml(sequentialHtml);
   }
@@ -411,8 +451,12 @@ export async function generateMarkdownContentHarnessed(
   if (overviewMaxTokens == null) {
     throw new Error('Harness: missing token budget for Overview');
   }
+  const researchMaxTokens = harnessTokenBySectionKey.get(BLOG_HARNESS_RESEARCH_TITLE);
+  if (researchMaxTokens == null) {
+    throw new Error('Harness: missing token budget for Research');
+  }
 
-  // Answer first, then lock illustrative persona to Answer, then Overview + body in parallel with Answer grounding.
+  // Answer first, then lock illustrative persona to Answer, then Overview + Research + body in parallel with Answer grounding.
   const answerIsolated = await runHarnessSectionIsolated({
     title: "Answer",
     onProgress: sectionProgress,
@@ -422,7 +466,7 @@ export async function generateMarkdownContentHarnessed(
         isOverviewSection: false,
         isAnswerSection: true,
         publishedPlanIndex: 0,
-        otherSectionTitles: ['Overview', ...bodyOutline.map((x) => x.displayTitle)],
+        otherSectionTitles: ['Overview', ...bodyOutline.map((x) => x.displayTitle), BLOG_HARNESS_RESEARCH_TITLE],
       }),
   });
   if (answerIsolated.dropped || !answerIsolated.html.trim()) {
@@ -431,7 +475,8 @@ export async function generateMarkdownContentHarnessed(
   const answerMd = answerIsolated.html;
   await ensureIllustrativePersonaCached(answerMd);
 
-  const [overviewIsolated, ...bodyIsolated] = await Promise.all([
+  const researchPlanIndex = bodyAgents.length + 2;
+  const [overviewIsolated, researchIsolated, ...bodyIsolated] = await Promise.all([
     runHarnessSectionIsolated({
       title: "Overview",
       onProgress: sectionProgress,
@@ -442,6 +487,21 @@ export async function generateMarkdownContentHarnessed(
           inPageAnchorBlock: overviewInPageAnchorBlock,
           publishedPlanIndex: 1,
           otherSectionTitles: bodyOutline.map((x) => x.displayTitle),
+          answerSectionHtml: answerMd,
+        }),
+    }),
+    runHarnessSectionIsolated({
+      title: BLOG_HARNESS_RESEARCH_TITLE,
+      onProgress: sectionProgress,
+      run: () =>
+        runBlogHarnessSection(researchAgent, researchPlanIndex, BLOG_HARNESS_RESEARCH_TITLE, {
+          maxTokens: researchMaxTokens,
+          isOverviewSection: false,
+          isResearchSection: true,
+          publishedPlanIndex: researchPlanIndex,
+          otherSectionTitles: bodyOutline
+            .map((x) => x.displayTitle)
+            .filter((t) => !isSkippableFaqHarnessSection(t)),
           answerSectionHtml: answerMd,
         }),
     }),
@@ -479,18 +539,22 @@ export async function generateMarkdownContentHarnessed(
   if (overviewIsolated.dropped || !overviewIsolated.html.trim()) {
     throw new Error("Harness: Overview section failed after retry and cannot be omitted");
   }
+  if (researchIsolated.dropped || !researchIsolated.html.trim()) {
+    throw new Error("Harness: Research section failed after retry and cannot be omitted");
+  }
   const anyDropped = bodyIsolated.some((p) => p.dropped);
   const stitched = stitchHarnessSections([
     answerIsolated.html,
     overviewIsolated.html,
     ...bodyIsolated.map((p) => p.html),
+    researchIsolated.html,
   ]);
   if (!stitched?.trim()) {
     throw new Error("Harness: stitched article is empty");
   }
   const html = stripTrailingCopyrightBoilerplate(stitched);
   const requireIllustrativeParallel = !anyDropped && bodyAgents.some(agentHasIllustrativeFeature);
-  assertStitchedHarnessArticle(html, { requireIllustrative: requireIllustrativeParallel });
+  assertStitchedHarnessArticle(html, { requireIllustrative: requireIllustrativeParallel, requireResearch: true });
   logTokenBudgetSummary();
   return finalizeStitchedHarnessHtml(html);
 }

@@ -34,8 +34,6 @@ class Neo_Pulse_App_Semrush_Safe_Fix_Route {
 					'id'                        => $site_id,
 					'name'                      => trim( (string) ( $body['siteName'] ?? '' ) ),
 					'siteUrl'                   => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'                  => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword'               => (string) ( $body['appPassword'] ?? '' ),
 					'semrushSiteAuditProjectId' => trim( (string) ( $body['semrushSiteAuditProjectId'] ?? '' ) ),
 				),
 			);

@@ -33,11 +33,9 @@ class Neo_Pulse_App_Money_Page_Internal_Links_Route {
 				'userId' => (int) ( $user['id'] ?? 0 ),
 				'to'     => $to !== '' ? $to : Neo_Pulse_App_Money_Page_Internal_Links_Schedule::DEFAULT_TO,
 				'site'   => array(
-					'id'          => $site_id,
-					'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
-					'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-					'username'    => trim( (string) ( $body['username'] ?? '' ) ),
-					'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+					'id'      => $site_id,
+					'name'    => trim( (string) ( $body['siteName'] ?? '' ) ),
+					'siteUrl' => trim( (string) ( $body['siteUrl'] ?? '' ) ),
 				),
 			);
 

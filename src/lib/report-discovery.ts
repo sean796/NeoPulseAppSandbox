@@ -235,7 +235,7 @@ async function fetchWordPressContext(
   site: WordPressSite,
   onProgress?: (message: string) => void
 ): Promise<WordPressSiteContext> {
-  const hasCredentials = !!(site.username && site.appPassword);
+  const hasCredentials = !!(site.siteUrl);
 
   let entitySitemapUrls: string[] = [];
   let postsCount = 0;

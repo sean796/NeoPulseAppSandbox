@@ -12,7 +12,7 @@ class Neo_Pulse_App_Changelog_Newsletter_Runner {
 	const REPO           = 'neodigitalca/neo-pulse';
 	const WRITER_MODEL   = 'deepseek/deepseek-v4.1-flash';
 	const INTRO_MODEL    = 'deepseek/deepseek-v4.1-flash';
-	const WEB_MODEL      = 'openai/gpt-4o:online';
+	const WEB_MODEL      = 'deepseek/deepseek-v4.1-flash';
 	const FULL_URL       = 'https://neo-pulse-static.onrender.com/changelog';
 	const ACCENT         = '#84bd00';
 	const BG             = '#02050a';
@@ -336,12 +336,34 @@ class Neo_Pulse_App_Changelog_Newsletter_Runner {
 	 */
 	private static function article_cards( string $pack, array $seeds, string $kind ): array {
 		$seed_block = '';
+		$queries    = array();
 		foreach ( $seeds as $i => $s ) {
 			$n = $i + 1;
 			$seed_block .= "{$n}. {$s['title']} ({$s['date']})\n   {$s['url']}\n";
+			$title = trim( (string) ( $s['title'] ?? '' ) );
+			if ( $title !== '' ) {
+				$queries[] = $title;
+			}
+		}
+		$evidence_block = '';
+		if ( class_exists( 'Neo_Pulse_App_Dataforseo_Google_Search_Evidence' ) && $queries !== array() ) {
+			$dfs = Neo_Pulse_App_Dataforseo_Google_Search_Evidence::fetch_queries(
+				array_slice( $queries, 0, 3 ),
+				array(
+					'location_name' => 'United States',
+					'max_results'   => 5,
+				)
+			);
+			if ( ! is_wp_error( $dfs ) ) {
+				$evidence_block = trim( (string) ( $dfs['formattedBlock'] ?? '' ) );
+			}
 		}
 		$system = "You write punchy {$kind} cards for Canada and United States agency readers only. Frame CA/US market impact. Never lead with EU/UK/APAC-only stories. Use ONLY the required https URLs exactly. Never invent URLs. Never em dash. JSON only: {\"articles\":[{\"title\":\"...\",\"summary\":\"...\",\"date\":\"...\",\"sourceUrl\":\"https://...\",\"whyItHelps\":\"...\"}]}";
-		$user   = $pack . "\n\nRequired live stories (Canada/US relevant):\n" . $seed_block . "\nReturn articles JSON. sourceUrl must match exactly.";
+		$user   = $pack . "\n\nRequired live stories (Canada/US relevant):\n" . $seed_block;
+		if ( $evidence_block !== '' ) {
+			$user .= "\n\n" . $evidence_block . "\n\nUse the SERP snippets only to sharpen summaries. sourceUrl must still match the required seed URLs exactly.";
+		}
+		$user  .= "\n\nReturn articles JSON. sourceUrl must match exactly.";
 		$raw    = self::openrouter_json( self::WEB_MODEL, $system, $user, 0.3, 4096 );
 		$arts   = isset( $raw['articles'] ) && is_array( $raw['articles'] ) ? $raw['articles'] : array();
 		$out    = array();

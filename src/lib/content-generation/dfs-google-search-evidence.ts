@@ -216,16 +216,27 @@ const STOP_WORDS = new Set([
 
 /**
  * Derive up to `maxQueries` concise Google search queries from extracted fact-check claims.
+ * When `latestYear` is set, appends that year to every query (prefer current primary sources).
  */
 export function buildFactCheckQueriesFromClaims(
   quotes: string[],
-  opts?: { keyword?: string; city?: string; maxQueries?: number },
+  opts?: { keyword?: string; city?: string; maxQueries?: number; latestYear?: number },
 ): string[] {
   const maxQueries = opts?.maxQueries ?? 4;
   const keyword = opts?.keyword?.trim() ?? "";
   const city = opts?.city?.trim() ?? "";
+  const year =
+    typeof opts?.latestYear === "number" && Number.isFinite(opts.latestYear) && opts.latestYear > 0
+      ? String(Math.trunc(opts.latestYear))
+      : "";
   const seen = new Set<string>();
   const queries: string[] = [];
+
+  const withYear = (q: string): string => {
+    if (!year) return q;
+    if (new RegExp(`\\b${year}\\b`).test(q)) return q;
+    return `${q} ${year}`.trim();
+  };
 
   for (const raw of quotes) {
     const cleaned = raw
@@ -239,7 +250,7 @@ export function buildFactCheckQueriesFromClaims(
       .filter((w) => w.length >= 2 && !STOP_WORDS.has(w.toLowerCase()));
     const core = tokens.slice(0, 9).join(" ").trim();
     if (!core) continue;
-    const query = core.length < 24 && keyword ? `${core} ${keyword}`.trim() : core;
+    const query = withYear(core.length < 24 && keyword ? `${core} ${keyword}`.trim() : core);
     const norm = query.toLowerCase();
     if (seen.has(norm)) continue;
     seen.add(norm);
@@ -248,7 +259,45 @@ export function buildFactCheckQueriesFromClaims(
   }
 
   if (queries.length === 0 && keyword) {
-    queries.push(city ? `${keyword} ${city}` : keyword);
+    queries.push(withYear(city ? `${keyword} ${city}` : keyword));
   }
   return queries;
+}
+
+/**
+ * Run DataForSEO Google Organic SERP for many queries in parallel and join evidence blocks.
+ */
+export async function fetchDfsGoogleSearchEvidenceForQueries(input: {
+  queries: string[];
+  site?: WordPressSite | null;
+  location?: string;
+  maxResults?: number;
+  excludeHost?: string;
+}): Promise<{
+  results: DfsGoogleSearchEvidenceResult[];
+  urls: string[];
+  formattedBlock: string;
+}> {
+  const queries = [...new Set(input.queries.map((q) => q.trim()).filter(Boolean))];
+  if (queries.length === 0) {
+    return { results: [], urls: [], formattedBlock: "" };
+  }
+  const results = await Promise.all(
+    queries.map((query) =>
+      fetchDfsGoogleSearchSnippets({
+        query,
+        site: input.site,
+        location: input.location,
+        maxResults: input.maxResults,
+        excludeHost: input.excludeHost,
+      }),
+    ),
+  );
+  const urls = [...new Set(results.flatMap((r) => r.urls))];
+  const blocks = results.map((r) => r.formattedBlock).filter(Boolean);
+  const formattedBlock =
+    blocks.length > 0
+      ? ["DATAFORSEO GOOGLE SEARCH EVIDENCE:", ...blocks].join("\n\n")
+      : "";
+  return { results, urls, formattedBlock };
 }

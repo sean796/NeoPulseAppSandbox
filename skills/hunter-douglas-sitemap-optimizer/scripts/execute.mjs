@@ -28,7 +28,7 @@ Options:
   --plan     Page plan JSON
   --html     Live page HTML
   --region   CA or US
-  --dry-run  Print the edited HTML, photo, video, and PDF placements; do not write
+  --dry-run  Print the edited HTML, photo, and video placements; do not write
   --confirm  Hand off to hub Property Skills Run
   --help     Show help
 
@@ -51,12 +51,10 @@ if (dryRun && confirm) failUsage("Pass only one of --dry-run or --confirm.", USA
 let plan;
 let html;
 let photoIndex;
-let catalog;
 try {
   plan = readJsonFileSync(String(flags.plan));
   html = fs.readFileSync(String(flags.html), "utf8");
   photoIndex = readJsonFileSync(path.join(ASSETS, "photo-index.json"));
-  catalog = readJsonFileSync(path.join(ASSETS, `catalog-${flags.region.toLowerCase()}.json`));
 } catch (err) {
   printErr(err instanceof Error ? err.message : String(err));
   process.exit(EXIT.USAGE);
@@ -66,7 +64,6 @@ const validated = validatePlan(plan, {
   region: flags.region,
   photoIds: new Set(photoIndex.photos.map((p) => p.id)),
   videoIds: new Set(photoIndex.videos.map((v) => v.id)),
-  guideIds: new Set(catalog.guides.map((g) => g.id)),
 });
 if (!validated.ok) {
   printJson(validated);
@@ -83,7 +80,6 @@ if (dryRun) {
     html: applyPlanEdits(html, plan.edits),
     photoPlacements: plan.photoPlacements.map((p) => ({ ...p, path: photoById.get(p.photoId)?.path })),
     videoPlacements: plan.videoPlacements,
-    pdfLinks: plan.pdfLinks,
   });
   process.exit(EXIT.OK);
 }
@@ -94,6 +90,5 @@ printJson({
   editCount: plan.edits.length,
   photoCount: plan.photoPlacements.length,
   videoCount: plan.videoPlacements.length,
-  pdfCount: plan.pdfLinks.length,
 });
 process.exit(EXIT.OK);

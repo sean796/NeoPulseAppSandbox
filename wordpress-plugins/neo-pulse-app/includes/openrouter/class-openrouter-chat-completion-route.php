@@ -60,6 +60,31 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 	}
 
 	/**
+	 * Fail-fast when a caller still requests OpenRouter web search (:online / web_search_options).
+	 *
+	 * @param array<string,mixed> $body Request JSON.
+	 */
+	public static function rejects_online_web_search( string $model, array $body ): bool {
+		if ( $model !== '' && stripos( $model, ':online' ) !== false ) {
+			return true;
+		}
+		if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
+			foreach ( $body['models'] as $candidate ) {
+				if ( is_string( $candidate ) && stripos( $candidate, ':online' ) !== false ) {
+					return true;
+				}
+			}
+		}
+		if ( isset( $body['webSearchOptions'] ) && is_array( $body['webSearchOptions'] ) ) {
+			return true;
+		}
+		if ( isset( $body['web_search_options'] ) && is_array( $body['web_search_options'] ) ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
 	 * @param array<string,mixed> $body Request JSON.
 	 */
 	public static function chat_completion( array $body ): void {
@@ -132,6 +157,17 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			$model = Neo_Pulse_App_Chat_Openrouter::DEFAULT_MODEL;
 		}
 
+		if ( self::rejects_online_web_search( $model, $body ) ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json(
+				array(
+					'ok'    => false,
+					'error' => 'OpenRouter :online models and web_search_options are blocked. Use DataForSEO Google Organic SERP grounding with a standard non-:online model.',
+				),
+				400
+			);
+			return;
+		}
+
 		if ( class_exists( 'Neo_Pulse_App_Openrouter_Prompt_Cache' ) && ! self::is_image_generation_request( $body ) ) {
 			$messages = Neo_Pulse_App_Openrouter_Prompt_Cache::apply( $messages, $model );
 		}
@@ -174,11 +210,6 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			$payload['reasoning'] = $body['reasoning'];
 		} else {
 			$payload['reasoning'] = array( 'effort' => 'low' );
-		}
-		if ( isset( $body['webSearchOptions'] ) && is_array( $body['webSearchOptions'] ) ) {
-			$payload['web_search_options'] = $body['webSearchOptions'];
-		} elseif ( isset( $body['web_search_options'] ) && is_array( $body['web_search_options'] ) ) {
-			$payload['web_search_options'] = $body['web_search_options'];
 		}
 		$payload = Neo_Pulse_App_Openrouter_Attribution::with_external_user( $payload );
 

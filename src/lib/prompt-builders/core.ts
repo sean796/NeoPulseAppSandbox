@@ -7,6 +7,7 @@ import { extractChecklistItemTitle } from "@/lib/post-creator/post-creator-check
 import { HTML_QUOTE_OUTPUT_RULE, MARKDOWN_QUOTE_OUTPUT_RULE, mapFeatureToInstruction } from "../feature-mapping";
 import { BLOG_HARNESS_SUMMARY_AGENT_ID } from "@/lib/bulk/blog-harness-summary-agent";
 import { BLOG_HARNESS_ANSWER_AGENT_ID } from "@/lib/bulk/blog-harness-answer-agent";
+import { BLOG_HARNESS_RESEARCH_AGENT_ID } from "@/lib/bulk/blog-harness-research-agent";
 import { INTERNAL_LINK_INTENT_ROUTING_RULE } from "@/lib/content-generation/internal-link-routing-rules";
 import { TABLE_NO_LINK_ONLY_COLUMN_RULE, TABLE_QUALIFIED_CLAIMS_RULE } from "@/lib/prompt-builders/table-prompt-rules";
 import {
@@ -165,6 +166,33 @@ ${overviewLinkRulesHtml}
 - Use exact #ids from IN-PAGE ANCHORS in the user prompt. Stop after </ul>.
 - HTML only. Every bullet must be <li><strong>Cost Breakdown</strong>: one short sentence with <a href="#id">2-4 words</a> woven before the period (use a real topic label from the H2, not the words Cost Breakdown unless that is the section).
 ${HARNESS_LABELED_LIST_HTML_RULE}
+${FORBIDDEN_WORDS_USER_PROMPT_REMINDER}
+${HUMANIZER_USER_PROMPT_REMINDER}
+${COMPLETE_SENTENCE_STOP_RULE}`;
+  }
+
+  if (agent.id === BLOG_HARNESS_RESEARCH_AGENT_ID) {
+    const researchRulesShared =
+      "- Write ONE concise, authoritative research paragraph (3 to 4 complete sentences, roughly 60 to 110 words) grounded strictly in the verified facts, product specifications, manufacturer documentation, local standards, and first-party field details already present in this prompt's research context and Answer.\n" +
+      "- Sentence 1: Name the specific product specifications, technical standards, manufacturer guides, or industry criteria examined for this exact topic (use only brands, product lines, or standards actually supported by the prompt context — never generic boilerplate like 'This guide was researched and verified against current manufacturer specifications').\n" +
+      "- Sentence 2: Explain the concrete local factors, building/climate conditions, or in-home measurement and installation criteria checked by the connected business's specialists (name the connected business naturally when provided; stay strictly within PRIMARY LOCAL CONTEXT).\n" +
+      "- Sentence 3 (and optional Sentence 4): State how those verified findings and any real manufacturer or site constraints shaped the guidance in this article.\n" +
+      "- FORBIDDEN: bullet lists, numbered lists, tables, H3 headings, a 'References' list, external URLs or raw links (verified References are appended automatically right below this section), invented studies or survey stats, fake certifications, unverified prices, em dashes (U+2014 or U+2013), or date-token openers ('In December 2026...').";
+    if (useMarkdown) {
+      return `## Research
+Rules:
+- Output ## Research followed by ONE single research paragraph (3 to 4 complete sentences).
+${researchRulesShared}
+- Markdown only. Stop after the paragraph.
+${FORBIDDEN_WORDS_USER_PROMPT_REMINDER}
+${HUMANIZER_USER_PROMPT_REMINDER}
+${COMPLETE_SENTENCE_STOP_RULE}`;
+    }
+    return `<h2 id="research">Research</h2>
+Rules:
+- Output <h2 id="research">Research</h2> followed by EXACTLY ONE <p>...</p> research paragraph (3 to 4 complete sentences).
+${researchRulesShared}
+- HTML only. Stop immediately after </p>.
 ${FORBIDDEN_WORDS_USER_PROMPT_REMINDER}
 ${HUMANIZER_USER_PROMPT_REMINDER}
 ${COMPLETE_SENTENCE_STOP_RULE}`;

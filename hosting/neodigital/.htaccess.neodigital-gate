@@ -1,0 +1,242 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# BEGIN NEO Pulse SPA
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Static assets stay on disk.
+RewriteRule ^app/assets/ - [L]
+RewriteRule ^neo-pulse/assets/ - [L]
+RewriteRule ^mobile/assets/ - [L]
+RewriteRule ^app/(branding|marketing)/ - [L]
+RewriteRule ^neo-pulse/(branding|marketing)/ - [L]
+RewriteRule ^mobile/(branding|marketing)/ - [L]
+RewriteRule ^app/(favicon\.svg|build-info\.json|robots\.txt|placeholder\.svg|mobile-manifest\.webmanifest|bulk-auto-generate-template\.csv|mobile\.html)$ - [L]
+RewriteRule ^neo-pulse/(favicon\.svg|build-info\.json|robots\.txt|placeholder\.svg|bulk-auto-generate-template\.csv)$ - [L]
+RewriteRule ^mobile/(favicon\.svg|build-info\.json|robots\.txt|placeholder\.svg|mobile-manifest\.webmanifest)$ - [L]
+
+# HTML/SPA routes go through WordPress so nd-pulse-wp-gate can require WP login.
+# Reporting paths under these prefixes stay public in the mu-plugin.
+RewriteRule ^app(/.*)?$ /index.php [L]
+RewriteRule ^neo-pulse(/.*)?$ /index.php [L]
+RewriteRule ^mobile(/.*)?$ /index.php [L]
+</IfModule>
+# END NEO Pulse SPA
+# BEGIN WordPress
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.php [L]
+</IfModule>
+# END WordPress

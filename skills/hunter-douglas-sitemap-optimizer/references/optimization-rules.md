@@ -5,19 +5,19 @@ Every edit cites one rule id. The window treatments standing prompt (`skills/win
 ## Country
 
 - **CR1** Canadian dealer pages use Canadian spelling (colour, centre, grey) and CAD. US dealer pages use American spelling and USD. Official product and fabric names keep their own spelling.
-- **CR2** Canadian pages never advertise corded or cord-loop operating systems, Wells Fargo financing, or US federal tax credits. Replace with the safe systems the region catalog lists.
-- **CR3** Never name a product the region catalog does not list (for example Aria™ Soft Blinds or Metal Blinds on a Canadian page).
+- **CR2** Canadian pages never advertise corded or cord-loop operating systems, Wells Fargo financing, or US federal tax credits. Replace with the safe systems in the window treatments standing prompt.
+- **CR3** Never name a product the region lineup does not list (for example Aria™ Soft Blinds or Metal Blinds on a Canadian page).
 
 ## Trademarks
 
-- **TM1** Spell every Hunter Douglas name exactly as the catalog prints it, with the mark directly after the name (Duette®). Mark the first use on the page; later uses may drop the mark.
+- **TM1** Spell every Hunter Douglas name exactly as the region lineup prints it, with the mark directly after the name (Duette®). Mark the first use on the page; later uses may drop the mark.
 - **TM2** Never pluralise or make a brand name possessive. Write "Duette® Honeycomb Shades", not "Duettes".
 - **TM3** PowerView® Automation, never PowerView Motorization.
 
-## Specs
+## No PDFs or product guide specs
 
-- **SP1** Correct a stated spec (operating system, opacity, size limit, feature) only when it contradicts the region catalog. Use the catalog wording.
-- **SP2** Add at most one short spec sentence per section, and only when the section already discusses that product.
+- **SP1** Never upload, link, attach, or cite Hunter Douglas PDFs or Product Specifications Guides.
+- **SP2** Never add or quote product-guide-specific specifications (min/max width or height limits, mount deductions, bracket/cassette/fascia/pocket/tube dimensions, hardware tolerances, compatibility matrices, or internal dealer guide notes). Keep copy consumer-level using only public product names and dealer wording.
 - **SP3** Never add prices, promotions, percentages, warranties, rebates, or safety certifications.
 
 ## Dealer fit
@@ -35,15 +35,8 @@ Every edit cites one rule id. The window treatments standing prompt (`skills/win
 - **VD1** Pick one Hunter Douglas video that suits the page reasonably well. Prefer horizontal / landscape (16:9) videos over vertical 9x16 social reels whenever available.
 - **VD2** Place the photo and the video in two different H2 sections (`photoPlacements` and `videoPlacements` must use different `targetHeading` values).
 
-## Spec guide PDFs
-
-- **PD1** Link a spec guide PDF only when the page's main subject is that exact product (the guide's `productName`). A general category post, a comparison or multi-product page, or a service-area page that lists several products gets no PDF.
-- **PD2** At most one PDF per page, only from the region catalog. Never the General Information guide.
-- **PD3** Link text names the product, then "specifications (PDF)", for example "Duette® Honeycomb Shades specifications (PDF)".
-- **PD4** When in doubt, return an empty `pdfLinks` array.
-
 ## Edit shape
 
 - **ED1** Surgical edits only: change the smallest passage that fixes the rule. Do not rewrite passing sections, headings, tables, FAQs, or links.
 - **ED2** No em dashes. No new headings.
-- **ED3** Every blog post and service-area page is optimized. Return one inline photo placement (`after_h2`) and one video placement in two different H2 sections, a PDF link only when PD1 holds, plus every edit the rules call for.
+- **ED3** Every blog post and service-area page is optimized. Return one inline photo placement (`after_h2`) and one video placement in two different H2 sections, plus every edit the rules call for. Never add PDFs or product-guide-specific specifications.

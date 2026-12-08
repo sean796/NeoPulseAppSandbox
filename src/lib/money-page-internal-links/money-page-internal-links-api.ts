@@ -12,9 +12,7 @@ export type MoneyPageInternalLinksRunResult = {
 export async function runMoneyPageInternalLinks(opts: {
   siteId: string;
   siteName?: string;
-  siteUrl: string;
-  username: string;
-  appPassword: string;
+  siteUrl: string;
   teamId?: number;
   to?: string;
 }): Promise<MoneyPageInternalLinksRunResult> {
@@ -25,9 +23,7 @@ export async function runMoneyPageInternalLinks(opts: {
     body: JSON.stringify({
       siteId: opts.siteId,
       siteName: opts.siteName,
-      siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
+      siteUrl: opts.siteUrl,
       teamId: opts.teamId,
       to: opts.to,
     }),

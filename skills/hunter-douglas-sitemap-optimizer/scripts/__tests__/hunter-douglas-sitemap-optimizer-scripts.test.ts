@@ -22,7 +22,6 @@ const ctx = {
   region: "CA" as const,
   photoIds: new Set(["CA001", "US001"]),
   videoIds: new Set(["CAV01", "USV01"]),
-  guideIds: new Set(["CA-G01"]),
 };
 
 describe("hunter-douglas-sitemap-optimizer scripts", () => {
@@ -80,9 +79,6 @@ describe("validatePlan", () => {
       },
     ],
     videoPlacements: [{ videoId: "CAV01", targetHeading: "Cellular shades for Calgary homes", caption: "" }],
-    pdfLinks: [
-      { guideId: "CA-G01", targetHeading: "Cellular shades for Calgary homes", linkText: "Duette® Honeycomb Shades specifications (PDF)" },
-    ],
     summary: "Fixed trademarks.",
   };
 
@@ -105,9 +101,42 @@ describe("validatePlan", () => {
     expect(validatePlan(plan, ctx).errors.join(" ")).toContain("not a CA video");
   });
 
-  it("rejects a PDF that is not a region spec guide", () => {
-    const plan = { ...good, pdfLinks: [{ ...good.pdfLinks[0], guideId: "US-G01" }] };
-    expect(validatePlan(plan, ctx).errors.join(" ")).toContain("not in the spec guide index");
+  it("rejects any pdfLinks entry", () => {
+    const plan = {
+      ...good,
+      pdfLinks: [{ guideId: "CA-G01", targetHeading: "Cellular shades for Calgary homes", linkText: "Duette® specifications (PDF)" }],
+    };
+    expect(validatePlan(plan, ctx).ok).toBe(false);
+    expect(validatePlan(plan, ctx).errors.join(" ")).toContain("pdfLinks are forbidden");
+  });
+
+  it("rejects edits that introduce a PDF link or Product Specifications Guide reference", () => {
+    const pdfEdit = {
+      ...good,
+      edits: [
+        {
+          find: "duette shades",
+          replace: '<a href="/wp-content/uploads/Duette.pdf">Duette® Honeycomb Shades</a>',
+          ruleId: "SP1",
+          reason: "pdf",
+        },
+      ],
+    };
+    expect(validatePlan(pdfEdit, ctx).ok).toBe(false);
+    expect(validatePlan(pdfEdit, ctx).errors.join(" ")).toContain("must not link or reference Hunter Douglas PDFs");
+
+    const guideEdit = {
+      ...good,
+      edits: [
+        {
+          find: "duette shades",
+          replace: "Duette® Honeycomb Shades (see the Product Specifications Guide)",
+          ruleId: "SP2",
+          reason: "guide",
+        },
+      ],
+    };
+    expect(validatePlan(guideEdit, ctx).ok).toBe(false);
   });
 
 });

@@ -75,6 +75,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
   const fullBleedTab =
     embedded &&
     (managerTab === "dashboard" ||
+      managerTab === "users" ||
       managerTab === "pulse-host" ||
       managerTab === "chat" ||
       managerTab === "tasks" ||
@@ -162,6 +163,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
                 /* Integrations + Generator (incl. Opt): inner shells own vertical scroll; outer must not scroll */
                 managerTab === "dashboard" ||
                   managerTab === "dashboard" ||
+                  managerTab === "users" ||
                   managerTab === "integrations" ||
                   managerTab === "knowledge" ||
                   managerTab === "generator" ||

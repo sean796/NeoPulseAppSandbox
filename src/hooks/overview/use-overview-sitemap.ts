@@ -77,7 +77,7 @@ export function useOverviewSitemap(): UseOverviewSitemapResult {
       try {
         const user = site.username?.trim();
         const pass = site.appPassword?.trim();
-        const hasCreds = Boolean(user && pass);
+        const hasCreds = Boolean(site.siteUrl?.trim());
         const origin = site.siteUrl.replace(/\/+$/, "");
 
         const results = await Promise.all(

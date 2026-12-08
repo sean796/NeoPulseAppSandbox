@@ -89,7 +89,7 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 		if ( is_wp_error( $mcp ) ) {
 			return $mcp;
 		}
-		$code = 'return (function(){ $q=new WP_Query(array("post_type"=>"post","post_status"=>"publish","posts_per_page"=>-1,"fields"=>"ids","no_found_rows"=>true)); $out=array(); foreach((array)$q->posts as $id){ $p=get_post((int)$id); if(!$p){continue;} $out[]=array("id"=>(int)$p->ID,"url"=>(string)get_permalink($p),"title"=>(string)get_the_title($p),"content"=>(string)$p->post_content,"status"=>(string)$p->post_status,"type"=>(string)$p->post_type,"faqMeta"=>(string)get_post_meta($p->ID,"faq",true),"seoFaqMeta"=>(string)get_post_meta($p->ID,"seo_faq",true),"faqSchemaMeta"=>(string)get_post_meta($p->ID,"neo_pulse_seo_schema_FAQPage",true),"seoTitle"=>(string)(get_post_meta($p->ID,"rank_math_title",true)?:get_post_meta($p->ID,"_yoast_wpseo_title",true)),"seoDescription"=>(string)(get_post_meta($p->ID,"rank_math_description",true)?:get_post_meta($p->ID,"_yoast_wpseo_metadesc",true))); } return array("ok"=>true,"pages"=>$out); })();';
+		$code = 'return (function(){ $q=new WP_Query(array("post_type"=>"post","post_status"=>"publish","posts_per_page"=>-1,"fields"=>"ids","no_found_rows"=>true)); $out=array(); foreach((array)$q->posts as $id){ $p=get_post((int)$id); if(!$p){continue;} $fs=get_post_meta($p->ID,"neo_pulse_seo_schema_FAQPage",true); $fs_str=is_array($fs)?(empty($fs)?"":(string)wp_json_encode($fs)):(string)$fs; $out[]=array("id"=>(int)$p->ID,"url"=>(string)get_permalink($p),"title"=>(string)get_the_title($p),"content"=>(string)$p->post_content,"status"=>(string)$p->post_status,"type"=>(string)$p->post_type,"faqMeta"=>(string)get_post_meta($p->ID,"faq",true),"seoFaqMeta"=>(string)get_post_meta($p->ID,"seo_faq",true),"faqSchemaMeta"=>$fs_str,"seoTitle"=>(string)(get_post_meta($p->ID,"rank_math_title",true)?:get_post_meta($p->ID,"_yoast_wpseo_title",true)),"seoDescription"=>(string)(get_post_meta($p->ID,"rank_math_description",true)?:get_post_meta($p->ID,"_yoast_wpseo_metadesc",true))); } return array("ok"=>true,"pages"=>$out); })();';
 		$res  = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
 		if ( empty( $res['ok'] ) ) {
 			return new WP_Error( 'neo-pulse_aiseo_audit_fetch', (string) ( $res['error'] ?? 'Neo MCP blog pull failed' ) );
@@ -123,7 +123,7 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 		if ( is_wp_error( $mcp ) ) {
 			return $mcp;
 		}
-		$code = 'return (function(){ $p=get_post(' . $post_id . '); if(!$p){ return array("ok"=>false,"error"=>"Post not found"); } return array("ok"=>true,"id"=>(int)$p->ID,"url"=>(string)get_permalink($p),"title"=>(string)get_the_title($p),"content"=>(string)$p->post_content,"status"=>(string)$p->post_status,"type"=>(string)$p->post_type,"faqMeta"=>(string)get_post_meta($p->ID,"faq",true),"seoFaqMeta"=>(string)get_post_meta($p->ID,"seo_faq",true),"faqSchemaMeta"=>(string)get_post_meta($p->ID,"neo_pulse_seo_schema_FAQPage",true),"seoTitle"=>(string)(get_post_meta($p->ID,"rank_math_title",true)?:get_post_meta($p->ID,"_yoast_wpseo_title",true)),"seoDescription"=>(string)(get_post_meta($p->ID,"rank_math_description",true)?:get_post_meta($p->ID,"_yoast_wpseo_metadesc",true))); })();';
+		$code = 'return (function(){ $p=get_post(' . $post_id . '); if(!$p){ return array("ok"=>false,"error"=>"Post not found"); } $fs=get_post_meta($p->ID,"neo_pulse_seo_schema_FAQPage",true); $fs_str=is_array($fs)?(empty($fs)?"":(string)wp_json_encode($fs)):(string)$fs; return array("ok"=>true,"id"=>(int)$p->ID,"url"=>(string)get_permalink($p),"title"=>(string)get_the_title($p),"content"=>(string)$p->post_content,"status"=>(string)$p->post_status,"type"=>(string)$p->post_type,"faqMeta"=>(string)get_post_meta($p->ID,"faq",true),"seoFaqMeta"=>(string)get_post_meta($p->ID,"seo_faq",true),"faqSchemaMeta"=>$fs_str,"seoTitle"=>(string)(get_post_meta($p->ID,"rank_math_title",true)?:get_post_meta($p->ID,"_yoast_wpseo_title",true)),"seoDescription"=>(string)(get_post_meta($p->ID,"rank_math_description",true)?:get_post_meta($p->ID,"_yoast_wpseo_metadesc",true))); })();';
 		$res  = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
 		if ( empty( $res['ok'] ) ) {
 			return new WP_Error( 'neo-pulse_aiseo_audit_read', (string) ( $res['error'] ?? 'Neo MCP read failed' ) );
@@ -179,15 +179,44 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 	}
 
 	/**
-	 * Deterministic FAQPage sync from <details>/<summary> pairs.
+	 * Update Rank Math / Yoast SEO title and description via Neo MCP when F5 fails.
 	 *
 	 * @param array<string,mixed> $site
 	 * @return true|WP_Error
 	 */
+	public static function update_seo_meta( array $site, int $post_id, string $seo_title, string $seo_description ) {
+		if ( $post_id <= 0 ) {
+			return new WP_Error( 'neo-pulse_aiseo_audit_meta', 'Missing post id' );
+		}
+		$seo_title       = trim( $seo_title );
+		$seo_description = trim( $seo_description );
+		if ( $seo_title === '' && $seo_description === '' ) {
+			return true;
+		}
+		$mcp = self::mcp_client( $site );
+		if ( is_wp_error( $mcp ) ) {
+			return $mcp;
+		}
+		$title_lit = var_export( $seo_title, true );
+		$desc_lit  = var_export( $seo_description, true );
+		$code      = 'return (function(){ $id=' . $post_id . '; $t=' . $title_lit . '; $d=' . $desc_lit . '; $has_yoast=(get_post_meta($id,"_yoast_wpseo_title",true)!==""||get_post_meta($id,"_yoast_wpseo_metadesc",true)!==""); if($t!==""){ update_post_meta($id,"rank_math_title",$t); if($has_yoast){ update_post_meta($id,"_yoast_wpseo_title",$t); } } if($d!==""){ update_post_meta($id,"rank_math_description",$d); if($has_yoast){ update_post_meta($id,"_yoast_wpseo_metadesc",$d); } } clean_post_cache($id); return array("ok"=>true); })();';
+		$res       = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return new WP_Error( 'neo-pulse_aiseo_audit_meta', (string) ( $res['error'] ?? 'SEO meta update failed' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Deterministic FAQPage sync from <details>/<summary> pairs.
+	 *
+	 * @param array<string,mixed> $site
+	 * @return int|WP_Error Number of synced FAQ pairs (0 when none found).
+	 */
 	public static function sync_faq_schema( array $site, int $post_id, string $html ) {
 		$faqs = self::extract_details_faqs( $html );
 		if ( array() === $faqs ) {
-			return true;
+			return 0;
 		}
 		$schema = array(
 			'@context'   => 'https://schema.org',
@@ -225,7 +254,7 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 		if ( empty( $res['ok'] ) ) {
 			return new WP_Error( 'neo-pulse_aiseo_audit_faq', (string) ( $res['error'] ?? 'FAQ schema sync failed' ) );
 		}
-		return true;
+		return count( $faqs );
 	}
 
 	/**
@@ -302,10 +331,10 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 	}
 
 	/**
-	 * @param array<string,mixed>        $site
-	 * @param array<string,mixed>        $page
+	 * @param array<string,mixed>            $site
+	 * @param array<string,mixed>            $page
 	 * @param array<int,array<string,mixed>> $fail_rows
-	 * @return array<int,array{search:string,replace:string}>|WP_Error
+	 * @return array{edits:array<int,array{rowId:string,summary:string,search:string,replace:string}>,seoTitle:string,seoDescription:string}|WP_Error
 	 */
 	public static function plan_fixes( array $site, array $page, string $html, array $fail_rows ) {
 		$model  = class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' )
@@ -315,11 +344,13 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 		if ( is_wp_error( $system ) ) {
 			return $system;
 		}
-		$contract = "\n\nFIX MODE: Return JSON only: {\"edits\":[{\"search\":\"exact live HTML substring\",\"replace\":\"replacement HTML\"}]}. "
-			. 'Surgical edits only for failing rows. Preserve tables, TOC, FAQ accordion, and passing sections.';
+		$contract = "\n\nFIX MODE: Return JSON only: "
+			. '{"edits":[{"rowId":"B2","summary":"Short plain-English description of what was fixed","search":"exact live HTML substring","replace":"replacement HTML"}],"seoTitle":"","seoDescription":""}. '
+			. 'Produce concrete surgical edits for EVERY fixable failing row (cohesion, missing Research section before References/FAQ, unescaped & entities, repeated boilerplate, broken links/tags, FAQ extractability, etc.). '
+			. 'Copy search verbatim from PAGE HTML so it matches cleanly. Populate seoTitle or seoDescription only when F5 fails. Preserve tables, TOC, FAQ accordion, and passing sections.';
 		$user     = self::grade_user_prompt( $site, $page, $html, 'fix' )
 			. "\n\nFAILING ROWS JSON:\n" . wp_json_encode( array_values( $fail_rows ) )
-			. "\n\nReturn edits only.";
+			. "\n\nReturn JSON edits only.";
 		$raw = self::openrouter_json( $model, $system . $contract, $user );
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
@@ -338,25 +369,95 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 				continue;
 			}
 			$out[] = array(
+				'rowId'   => strtoupper( trim( (string) ( $edit['rowId'] ?? $edit['id'] ?? '' ) ) ),
+				'summary' => trim( (string) ( $edit['summary'] ?? $edit['reason'] ?? '' ) ),
 				'search'  => $search,
 				'replace' => (string) ( $edit['replace'] ?? '' ),
 			);
 		}
-		return $out;
+		return array(
+			'edits'          => $out,
+			'seoTitle'       => trim( (string) ( $raw['seoTitle'] ?? '' ) ),
+			'seoDescription' => trim( (string) ( $raw['seoDescription'] ?? '' ) ),
+		);
 	}
 
 	/**
-	 * @param array<int,array{search:string,replace:string}> $edits
+	 * Apply edits and return the updated HTML.
+	 *
+	 * @param array<int,array<string,string>> $edits
 	 */
 	public static function apply_edits( string $html, array $edits ): string {
+		$res = self::apply_edits_detailed( $html, $edits );
+		return $res['html'];
+	}
+
+	/**
+	 * Apply edits with resilient CRLF/whitespace/entity fallback matching and full change tracking.
+	 *
+	 * @param array<int,array<string,string>> $edits
+	 * @return array{html:string,applied:array<int,array{rowId:string,summary:string,before:string,after:string}>,skipped:int}
+	 */
+	public static function apply_edits_detailed( string $html, array $edits ): array {
+		$applied = array();
+		$skipped = 0;
 		foreach ( $edits as $edit ) {
-			$search = (string) ( $edit['search'] ?? '' );
-			if ( $search === '' || strpos( $html, $search ) === false ) {
+			$search  = (string) ( $edit['search'] ?? '' );
+			$replace = (string) ( $edit['replace'] ?? '' );
+			if ( $search === '' || $search === $replace ) {
 				continue;
 			}
-			$html = str_replace( $search, (string) ( $edit['replace'] ?? '' ), $html );
+			$matched = '';
+			$pos     = strpos( $html, $search );
+			if ( $pos !== false ) {
+				$matched = $search;
+				$html    = substr( $html, 0, $pos ) . $replace . substr( $html, $pos + strlen( $search ) );
+			} else {
+				// Retry once with flexible whitespace + &amp;/& matching so minor formatting diffs never drop a real fix.
+				$parts   = preg_split( '/\s+/u', trim( $search ) );
+				$escaped = array();
+				foreach ( (array) $parts as $part ) {
+					$quoted    = preg_quote( (string) $part, '/' );
+					$quoted    = str_replace( array( '&amp;', '&' ), '(?:&amp;|&)', $quoted );
+					$escaped[] = $quoted;
+				}
+				if ( $escaped !== array() ) {
+					$pattern = '/' . implode( '\s+', $escaped ) . '/u';
+					if ( @preg_match( $pattern, $html, $m, PREG_OFFSET_CAPTURE ) === 1 && isset( $m[0][0], $m[0][1] ) ) {
+						$matched = (string) $m[0][0];
+						$offset  = (int) $m[0][1];
+						$html    = substr( $html, 0, $offset ) . $replace . substr( $html, $offset + strlen( $matched ) );
+					}
+				}
+			}
+			if ( $matched === '' ) {
+				++$skipped;
+				continue;
+			}
+			$summary = trim( (string) ( $edit['summary'] ?? '' ) );
+			if ( $summary === '' ) {
+				$summary = 'Updated live HTML passage';
+			}
+			$applied[] = array(
+				'rowId'   => strtoupper( trim( (string) ( $edit['rowId'] ?? '' ) ) ),
+				'summary' => $summary,
+				'before'  => self::plain_excerpt( $matched, 160 ),
+				'after'   => self::plain_excerpt( $replace, 160 ),
+			);
 		}
-		return $html;
+		return array(
+			'html'    => $html,
+			'applied' => $applied,
+			'skipped' => $skipped,
+		);
+	}
+
+	private static function plain_excerpt( string $html, int $limit = 160 ): string {
+		$plain = trim( preg_replace( '/\s+/u', ' ', strip_tags( html_entity_decode( $html, ENT_QUOTES, 'UTF-8' ) ) ) ?? '' );
+		if ( strlen( $plain ) <= $limit ) {
+			return $plain;
+		}
+		return rtrim( substr( $plain, 0, $limit - 3 ) ) . '...';
 	}
 
 	/**
@@ -378,6 +479,8 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 			'afterScore'   => null,
 			'afterLetter'  => '',
 			'fixedIds'     => array(),
+			'changes'      => array(),
+			'remaining'    => array(),
 			'rows'         => array(),
 			'error'        => '',
 		);
@@ -388,7 +491,7 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 					$report['error'] = $resolved->get_error_message();
 					return $report;
 				}
-				$post_id           = $resolved;
+				$post_id          = $resolved;
 				$report['postId'] = $post_id;
 			}
 			$live = self::read_post_bundle( $site, $post_id );
@@ -409,75 +512,188 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 			$report['beforeScore']  = (float) $pre['score'];
 			$report['beforeLetter'] = (string) $pre['letter'];
 
-			$post = self::grade_html( $site, $live, $live_html, 'after' );
-			if ( is_wp_error( $post ) ) {
-				$report['error'] = $post->get_error_message();
-				return $report;
-			}
-
-			$fail_rows = array();
-			foreach ( (array) $post['rows'] as $row ) {
-				if ( is_array( $row ) && (string) ( $row['status'] ?? '' ) === 'fail' ) {
-					$fail_rows[] = $row;
-				}
-			}
-
-			$working_html = $live_html;
-			if ( $fail_rows !== array() ) {
-				$edits = self::plan_fixes( $site, $live, $working_html, $fail_rows );
-				if ( is_wp_error( $edits ) ) {
-					$report['error']        = $edits->get_error_message();
-					$report['afterScore']   = (float) $post['score'];
-					$report['afterLetter']  = (string) $post['letter'];
-					$report['rows']         = (array) $post['rows'];
+			if ( $before !== '' && $before !== $live_html ) {
+				$post = self::grade_html( $site, $live, $live_html, 'after' );
+				if ( is_wp_error( $post ) ) {
+					$report['error'] = $post->get_error_message();
 					return $report;
 				}
-				$working_html = self::apply_edits( $working_html, $edits );
-				if ( $working_html !== $live_html ) {
-					$written = self::update_post_content( $site, $post_id, $working_html );
-					if ( is_wp_error( $written ) ) {
-						$report['error']       = $written->get_error_message();
-						$report['afterScore']  = (float) $post['score'];
-						$report['afterLetter'] = (string) $post['letter'];
-						$report['rows']        = (array) $post['rows'];
-						return $report;
+			} else {
+				$post = $pre;
+			}
+
+			$all_fail_ids    = array();
+			$applied_changes = array();
+			$current_bundle  = $live;
+			$current_html    = $live_html;
+			$max_fix_passes  = 2;
+
+			for ( $pass = 1; $pass <= $max_fix_passes; $pass++ ) {
+				$fail_rows = array();
+				foreach ( (array) $post['rows'] as $row ) {
+					if ( is_array( $row ) && (string) ( $row['status'] ?? '' ) === 'fail' ) {
+						$fail_rows[] = $row;
+						$rid         = strtoupper( trim( (string) ( $row['id'] ?? '' ) ) );
+						if ( $rid !== '' ) {
+							$all_fail_ids[] = $rid;
+						}
 					}
-					$faq = self::sync_faq_schema( $site, $post_id, $working_html );
-					if ( is_wp_error( $faq ) ) {
-						$report['error'] = $faq->get_error_message();
+				}
+
+				$did_write = false;
+
+				// Sync missing FAQPage schema via Neo MCP even when no HTML edit is needed.
+				$has_faq_schema = trim( (string) ( $current_bundle['faqSchemaMeta'] ?? '' ) ) !== '';
+				if ( ! $has_faq_schema && self::extract_details_faqs( $current_html ) !== array() ) {
+					$faq_count = self::sync_faq_schema( $site, $post_id, $current_html );
+					if ( is_wp_error( $faq_count ) ) {
+						$report['error'] = $faq_count->get_error_message();
+					} elseif ( $faq_count > 0 ) {
+						$did_write         = true;
+						$has_faq_schema    = true;
+						$applied_changes[] = array(
+							'rowId'   => 'A5',
+							'summary' => 'Synced FAQPage JSON-LD schema via Neo MCP (' . $faq_count . ' Q&As)',
+							'before'  => 'Missing neo_pulse_seo_schema_FAQPage meta',
+							'after'   => 'Stored FAQPage schema (' . $faq_count . ' questions)',
+						);
 					}
-					$purge = self::purge_cache( $site, (string) $report['url'] );
-					if ( is_wp_error( $purge ) && $report['error'] === '' ) {
-						$report['error'] = $purge->get_error_message();
-					}
-					$reread = self::read_post_bundle( $site, $post_id );
-					if ( is_wp_error( $reread ) ) {
-						$report['error']       = $reread->get_error_message();
-						$report['afterScore']  = (float) $post['score'];
-						$report['afterLetter'] = (string) $post['letter'];
-						$report['rows']        = (array) $post['rows'];
-						return $report;
-					}
-					$working_html = (string) ( $reread['content'] ?? '' );
-					$post         = self::grade_html( $site, $reread, $working_html, 'verified' );
-					if ( is_wp_error( $post ) ) {
-						$report['error'] = $post->get_error_message();
-						return $report;
-					}
-					$fixed = array();
-					foreach ( $fail_rows as $fail ) {
-						$id = (string) ( $fail['id'] ?? '' );
-						foreach ( (array) $post['rows'] as $row ) {
-							if ( is_array( $row ) && (string) ( $row['id'] ?? '' ) === $id && (string) ( $row['status'] ?? '' ) === 'pass' ) {
-								$fixed[] = $id;
-								break;
+				}
+
+				if ( $fail_rows === array() ) {
+					if ( $did_write ) {
+						self::purge_cache( $site, (string) $report['url'] );
+						$reread = self::read_post_bundle( $site, $post_id );
+						if ( ! is_wp_error( $reread ) ) {
+							$current_bundle = $reread;
+							$current_html   = (string) ( $reread['content'] ?? '' );
+							$regraded       = self::grade_html( $site, $reread, $current_html, 'verified' );
+							if ( ! is_wp_error( $regraded ) ) {
+								$post = $regraded;
 							}
 						}
 					}
-					$report['fixedIds'] = array_values( array_unique( $fixed ) );
+					break;
+				}
+
+				$planned = self::plan_fixes( $site, $current_bundle, $current_html, $fail_rows );
+				if ( is_wp_error( $planned ) ) {
+					$report['error'] = $planned->get_error_message();
+					break;
+				}
+
+				$applied_res  = self::apply_edits_detailed( $current_html, (array) $planned['edits'] );
+				$working_html = $applied_res['html'];
+				$html_changed = ( $working_html !== $current_html );
+
+				if ( $html_changed ) {
+					$written = self::update_post_content( $site, $post_id, $working_html );
+					if ( is_wp_error( $written ) ) {
+						$report['error'] = $written->get_error_message();
+						break;
+					}
+					$did_write = true;
+					foreach ( $applied_res['applied'] as $chg ) {
+						$applied_changes[] = $chg;
+					}
+					$faq_count = self::sync_faq_schema( $site, $post_id, $working_html );
+					if ( is_wp_error( $faq_count ) ) {
+						$report['error'] = $faq_count->get_error_message();
+					} elseif ( $faq_count > 0 && ! $has_faq_schema ) {
+						$applied_changes[] = array(
+							'rowId'   => 'A5',
+							'summary' => 'Synced FAQPage JSON-LD schema via Neo MCP (' . $faq_count . ' Q&As)',
+							'before'  => 'Missing or stale FAQPage schema',
+							'after'   => 'Stored FAQPage schema (' . $faq_count . ' questions)',
+						);
+					}
+				}
+
+				$new_seo_title = trim( (string) ( $planned['seoTitle'] ?? '' ) );
+				$new_seo_desc  = trim( (string) ( $planned['seoDescription'] ?? '' ) );
+				$old_seo_title = trim( (string) ( $current_bundle['seoTitle'] ?? '' ) );
+				$old_seo_desc  = trim( (string) ( $current_bundle['seoDescription'] ?? '' ) );
+				$meta_changed  = ( $new_seo_title !== '' && $new_seo_title !== $old_seo_title )
+					|| ( $new_seo_desc !== '' && $new_seo_desc !== $old_seo_desc );
+				if ( $meta_changed ) {
+					$meta_res = self::update_seo_meta(
+						$site,
+						$post_id,
+						$new_seo_title !== $old_seo_title ? $new_seo_title : '',
+						$new_seo_desc !== $old_seo_desc ? $new_seo_desc : ''
+					);
+					if ( is_wp_error( $meta_res ) ) {
+						$report['error'] = $meta_res->get_error_message();
+					} else {
+						$did_write         = true;
+						$applied_changes[] = array(
+							'rowId'   => 'F5',
+							'summary' => 'Updated SEO title/meta description via Neo MCP',
+							'before'  => trim( $old_seo_title . ( $old_seo_desc !== '' ? ' | ' . $old_seo_desc : '' ) ),
+							'after'   => trim( ( $new_seo_title !== '' ? $new_seo_title : $old_seo_title ) . ( $new_seo_desc !== '' ? ' | ' . $new_seo_desc : '' ) ),
+						);
+					}
+				}
+
+				if ( ! $did_write ) {
+					break;
+				}
+
+				$purge = self::purge_cache( $site, (string) $report['url'] );
+				if ( is_wp_error( $purge ) && $report['error'] === '' ) {
+					$report['error'] = $purge->get_error_message();
+				}
+				$reread = self::read_post_bundle( $site, $post_id );
+				if ( is_wp_error( $reread ) ) {
+					$report['error'] = $reread->get_error_message();
+					break;
+				}
+				$current_bundle = $reread;
+				$current_html   = (string) ( $reread['content'] ?? '' );
+				$regraded       = self::grade_html( $site, $reread, $current_html, 'verified' );
+				if ( is_wp_error( $regraded ) ) {
+					$report['error'] = $regraded->get_error_message();
+					break;
+				}
+				$post = $regraded;
+			}
+
+			$fixed     = array();
+			$remaining = array();
+			foreach ( (array) $post['rows'] as $row ) {
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+				$rid    = strtoupper( trim( (string) ( $row['id'] ?? '' ) ) );
+				$status = (string) ( $row['status'] ?? '' );
+				if ( $status === 'pass' && in_array( $rid, $all_fail_ids, true ) ) {
+					$fixed[] = $rid;
+				} elseif ( $status === 'fail' ) {
+					$remaining[] = array(
+						'id'       => $rid,
+						'evidence' => trim( (string) ( $row['evidence'] ?? '' ) ),
+						'fix'      => trim( (string) ( $row['fix'] ?? '' ) ),
+					);
+				}
+			}
+			foreach ( $applied_changes as $chg ) {
+				if ( ! empty( $chg['rowId'] ) && ! in_array( $chg['rowId'], $fixed, true ) ) {
+					$still_failing = false;
+					foreach ( $remaining as $rem ) {
+						if ( ( $rem['id'] ?? '' ) === $chg['rowId'] ) {
+							$still_failing = true;
+							break;
+						}
+					}
+					if ( ! $still_failing ) {
+						$fixed[] = (string) $chg['rowId'];
+					}
 				}
 			}
 
+			$report['fixedIds']    = array_values( array_unique( $fixed ) );
+			$report['changes']     = $applied_changes;
+			$report['remaining']   = $remaining;
 			$report['afterScore']  = (float) $post['score'];
 			$report['afterLetter'] = (string) $post['letter'];
 			$report['rows']        = (array) $post['rows'];

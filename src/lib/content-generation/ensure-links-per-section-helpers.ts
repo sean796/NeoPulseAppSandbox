@@ -364,11 +364,19 @@ function isFaqHeadingSection(sectionHtml: string): boolean {
   return false;
 }
 
+function isResearchHeadingSection(sectionHtml: string): boolean {
+  const trimmed = sectionHtml.trim();
+  if (/^<h2[^>]*\bid=["']research["']/i.test(trimmed)) return true;
+  if (/^<h2[^>]*>\s*Research\s*<\/h2>/i.test(trimmed)) return true;
+  return false;
+}
+
 export function isEligibleHeadingSection(sectionHtml: string): boolean {
   const trimmed = sectionHtml.trim();
   if (!/<h[23]\b/i.test(trimmed)) return false;
   if (isOverviewHeadingSection(trimmed)) return false;
   if (isFaqHeadingSection(trimmed)) return false;
+  if (isResearchHeadingSection(trimmed)) return false;
   return true;
 }
 
@@ -376,7 +384,13 @@ export function isEligibleHeadingSection(sectionHtml: string): boolean {
 export function countEligibleHeadingSections(html: string): number {
   let count = 0;
   for (const section of splitHtmlByHeadingSections(html)) {
-    if (isOverviewHeadingSection(section) || isFaqHeadingSection(section)) continue;
+    if (
+      isOverviewHeadingSection(section) ||
+      isFaqHeadingSection(section) ||
+      isResearchHeadingSection(section)
+    ) {
+      continue;
+    }
     count += (section.match(/<h[23]\b/gi) ?? []).length;
   }
   return count;

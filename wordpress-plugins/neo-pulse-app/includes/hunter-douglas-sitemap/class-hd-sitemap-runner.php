@@ -146,7 +146,12 @@ class Neo_Pulse_App_Hd_Sitemap_Runner {
 		$run_id  = (int) ( $started['runId'] ?? 0 );
 		$team_id = (int) ( $started['teamId'] ?? 0 );
 		$site    = is_array( $started['site'] ?? null ) ? $started['site'] : array();
-		$to      = (string) ( $started['to'] ?? self::DEFAULT_TO );
+		$site_id = trim( (string) ( $started['siteId'] ?? $site['id'] ?? '' ) );
+		if ( $site_id !== '' && empty( $site['id'] ) ) {
+			$site['id'] = $site_id;
+		}
+		$site = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $site );
+		$to   = (string) ( $started['to'] ?? self::DEFAULT_TO );
 		if ( $run_id <= 0 || $team_id <= 0 || $site === array() ) {
 			return array( 'ok' => false, 'error' => 'Missing started run context' );
 		}
@@ -296,17 +301,7 @@ class Neo_Pulse_App_Hd_Sitemap_Runner {
 	 * @return array<string,mixed>
 	 */
 	private static function merge_posted_site( array $posted ): array {
-		$id     = trim( (string) ( $posted['id'] ?? '' ) );
-		$mirror = $id !== '' ? self::sites_for_run( $id ) : array();
-		if ( $mirror === array() ) {
-			return $posted;
-		}
-		foreach ( array( 'name', 'locations', 'serviceCountry', 'entitySitemapUrl', 'username', 'appPassword' ) as $key ) {
-			if ( empty( $posted[ $key ] ) && ! empty( $mirror[0][ $key ] ) ) {
-				$posted[ $key ] = $mirror[0][ $key ];
-			}
-		}
-		return $posted;
+		return Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $posted );
 	}
 
 	/**

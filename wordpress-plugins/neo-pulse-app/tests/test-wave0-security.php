@@ -59,6 +59,27 @@ class Neo_Pulse_App_Secrets {
 	}
 }
 
+class Neo_Pulse_App_Data_Paths {
+	public static function sites_path(): string {
+		return 'test://sites.json';
+	}
+	public static function sites_secrets_path(): string {
+		return 'test://sites-secrets.json';
+	}
+}
+
+class Neo_Pulse_App_Json_File_Store {
+	/** @var array<string,mixed> */
+	public static $files = array();
+	public static function read( $path ) {
+		return self::$files[ (string) $path ] ?? null;
+	}
+	public static function write( $path, $data ) {
+		self::$files[ (string) $path ] = $data;
+		return true;
+	}
+}
+
 $fail = 0;
 function check( $label, $cond ) {
 	global $fail;
@@ -94,14 +115,61 @@ check( 'public literal allowed', Neo_Pulse_App_Ssrf_Guard::validate_public_url( 
 
 // --- Sites secret stripping and env merge ---
 $sites = array(
-	array( 'id' => 'wp-1', 'name' => 'Client', 'appPassword' => 'dummy', 'pluginAccessToken' => 'tok', 'slackIncomingWebhookUrl' => 'https://hooks.slack.com/x', 'primaryLocalKeyword' => 'blinds' ),
+	array( 'id' => 'wp-1', 'name' => 'Client', 'appPassword' => 'dummy', 'pluginAccessToken' => 'tok', 'slackIncomingWebhookUrl' => 'https://hooks.slack.com/x', 'primaryLocalKeyword' => 'blinds', 'hasAppPassword' => true ),
 );
 $stripped = Neo_Pulse_App_Sites_Sync::strip_site_secrets( $sites );
 check( 'appPassword stripped', ! isset( $stripped[0]['appPassword'] ) );
 check( 'pluginAccessToken stripped', ! isset( $stripped[0]['pluginAccessToken'] ) );
 check( 'slack webhook stripped', ! isset( $stripped[0]['slackIncomingWebhookUrl'] ) );
+check( 'hasAppPassword stripped from strip helper', ! isset( $stripped[0]['hasAppPassword'] ) );
 check( 'editorial field kept', ( $stripped[0]['primaryLocalKeyword'] ?? '' ) === 'blinds' );
 check( 'env creds empty without env', Neo_Pulse_App_Sites_Sync::env_credentials_by_id() === array() );
+check( 'host_key strips www', Neo_Pulse_App_Sites_Sync::host_key( 'https://www.Example.com/path' ) === 'example.com' );
+check( 'host_key empty on blank', Neo_Pulse_App_Sites_Sync::host_key( '' ) === '' );
+check(
+	'file_secrets_index empty without rows',
+	Neo_Pulse_App_Sites_Sync::file_secrets_index() === array( 'byId' => array(), 'byHost' => array() )
+);
+
+Neo_Pulse_App_Json_File_Store::$files[ Neo_Pulse_App_Data_Paths::sites_path() ] = array(
+	'sites' => array(
+		array(
+			'id'       => 'wp-blinds-west',
+			'name'     => 'Blinds West',
+			'siteUrl'  => 'https://blindswest.ca',
+			'username' => 'sean@neodigital.ca',
+		),
+	),
+);
+Neo_Pulse_App_Json_File_Store::$files[ Neo_Pulse_App_Data_Paths::sites_secrets_path() ] = array(
+	'sites' => array(
+		array(
+			'id'          => 'wp-blinds-west',
+			'siteUrl'     => 'https://blindswest.ca',
+			'username'    => 'sean@neodigital.ca',
+			'appPassword' => 'stored-app-password',
+		),
+	),
+);
+$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+	array(
+		'id'          => 'wp-blinds-west',
+		'name'        => 'Blinds West',
+		'siteUrl'     => 'https://blindswest.ca',
+		'username'    => '',
+		'appPassword' => '',
+	)
+);
+check( 'hydrate keeps stored appPassword when body is empty', ( $hydrated['appPassword'] ?? '' ) === 'stored-app-password' );
+check( 'hydrate keeps stored username when body is empty', ( $hydrated['username'] ?? '' ) === 'sean@neodigital.ca' );
+$hydrated_host = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+	array(
+		'id'          => '',
+		'siteUrl'     => 'https://www.blindswest.ca/',
+		'appPassword' => '',
+	)
+);
+check( 'hydrate attaches secrets by host when id missing', ( $hydrated_host['appPassword'] ?? '' ) === 'stored-app-password' );
 
 // --- OAuth state: mint requires user, single use, replay rejected ---
 $ref = new ReflectionMethod( 'Neo_Pulse_App_Gmb_Oauth', 'mint_state' );

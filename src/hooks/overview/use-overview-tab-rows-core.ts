@@ -204,7 +204,7 @@ export function useOverviewTabRowsCore({
         );
       } else {
         patchOverviewRowsDateModifierForUrls(setRows, newlyOptimizing, iso);
-        if (site.username?.trim() && site.appPassword?.trim()) {
+        if (site.siteUrl?.trim()) {
           void pushOverviewDateModifiersToAcfForUrls(
             site,
             bindings,

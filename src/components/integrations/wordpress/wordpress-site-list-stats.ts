@@ -5,8 +5,10 @@ import { OPTIMIZATION_TILE_COUNTS_ENABLED } from "@/lib/wordpress-optimization-t
 import { optimizationPeriodCapForPackage } from "@/lib/wordpress-optimization-package";
 import { isEntitySitemapDisabled } from "@/lib/entity-endpoint-extractor";
 
-export function siteHasWpCredentials(site: WordPressSite): boolean {
-  return Boolean(site.siteUrl?.trim() && site.username?.trim() && site.appPassword?.trim());
+export function siteHasWpCredentials(
+  site: Pick<WordPressSite, "siteUrl" | "username" | "appPassword" | "hasAppPassword"> | null | undefined,
+): boolean {
+  return Boolean(site?.siteUrl?.trim());
 }
 
 /** Before the hook fills state, keep the tile skeleton in a loading state. */

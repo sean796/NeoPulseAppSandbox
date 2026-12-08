@@ -182,8 +182,14 @@ export const buildBulkHarnessSectionUserPrompt = (
         })
       : "";
   const isOverviewSection = Boolean(inPageAnchorBlock?.trim());
+  const isResearchSection =
+    !isOverviewSection &&
+    !isPressReleaseHarness &&
+    (harnessSectionDisplayTitle?.trim().toLowerCase() === "research" ||
+      singleSectionPrompt.includes('id="research"'));
   const isIllustrativeBodySection =
     !isOverviewSection &&
+    !isResearchSection &&
     !isPressReleaseHarness &&
     /\[ILLUSTRATIVE\]|ILLUSTRATIVE SCENARIO|ILLUSTRATIVE PERSONA/i.test(singleSectionPrompt);
   const entityNameForWiki = normalizedEntity || entityRaw;
@@ -364,7 +370,7 @@ No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
         ? formatCompetitorComparisonWriterBlock(normalizedEntity, connectedSite?.name)
         : formatSapPageWriterBlock(normalizedEntity)
       : "",
-    isPressReleaseHarness || isOverviewSection ? "" : FIRST_PARAGRAPH_AUTHORITY_RULE,
+    isPressReleaseHarness || isOverviewSection || isResearchSection ? "" : FIRST_PARAGRAPH_AUTHORITY_RULE,
     hoistShared ? "" : FIRST_PARTY_AUTHORITY_WRITING_RULE,
     hoistShared || isPressReleaseHarness ? "" : BUSINESS_CONTACT_CAP_RULE,
     hoistShared ? "" : PHRASE_VARIATION_RULE,
@@ -391,7 +397,9 @@ No entity. General post; no locations or placeholders. ${ENTITY_FORBIDDEN}`;
       : "",
     inPageAnchorBlock?.trim() ? inPageAnchorBlock.trim() : "",
     "--- Output ---",
-    isOverviewSection
+    isResearchSection
+      ? 'Output <h2 id="research">Research</h2> followed by ONE concise, topic-specific <p>...</p> research paragraph (3-4 complete sentences) grounded strictly in this article\'s verified facts, manufacturer documentation, local standards, and field experience. Do NOT output a References list, bullets, tables, H3s, external URLs, or generic filler. Stop immediately after </p>.'
+      : isOverviewSection
       ? overviewHasEntityWiki
         ? `Output ## Overview, 1-2 lead paragraphs on the decision still in front of the reader (NO em dashes; obey WORD BLACKLIST above). Do not recap the published Answer (dates, rates, percentages, dollar figures, statute stack, or closing company sentence). When connected-site rules apply: second lead sentence names the job, the constraint, and the recommendation in plain language. Do not narrate the article ("the sections ahead", "this guide breaks down", "a labeled real-world hypothetical", "the Real-World Example section walks through") (forbidden: inventing a first name; do not paste the full scenario in Overview; no payback or savings numbers in Overview). Then a - bullet list with one item per IN-PAGE anchor. The anchor tagged ILLUSTRATIVE MUST use bullet label **Real-World Example** exactly. Each bullet: **Label**: one sentence with exactly ONE [2-4 words](#exact-id). FORBIDDEN: second link in the same bullet, duplicate #id links, or "including [link]" phrasing. Optional entity Wikipedia in first paragraph: [${entityNameForWiki}](${wikiUrlForOverview}). Never "see below". Stop after the bullet list.`
         : 'Output ## Overview, 1-2 lead paragraphs on the decision still in front of the reader (NO em dashes; obey WORD BLACKLIST above). Do not recap the published Answer (dates, rates, percentages, dollar figures, statute stack, or closing company sentence). When connected-site rules apply: second lead sentence names the job, the constraint, and the recommendation in plain language. Do not narrate the article ("the sections ahead", "this guide breaks down", "a labeled real-world hypothetical", "the Real-World Example section walks through") (forbidden: inventing a first name; do not paste the full scenario in Overview; no payback or savings numbers in Overview). Then a - bullet list with one item per IN-PAGE anchor. The anchor tagged ILLUSTRATIVE MUST use bullet label **Real-World Example** exactly. Each bullet: one sentence with exactly ONE [2-4 words](#exact-id). FORBIDDEN: second link in the same bullet, duplicate #id links, or "including [link]" phrasing. Never "see below". Stop after the bullet list.'

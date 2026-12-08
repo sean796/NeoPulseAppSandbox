@@ -579,13 +579,11 @@ export async function runAutoSeoBlogBatch(args: RunAutoSeoBlogBatchArgs): Promis
     logger.done(
       `[Auto SEO] Batch finished: ${workingJobs.length} item(s) processed, ${publishedCount} published to WordPress for ${site.name || site.siteUrl}`,
     );
-    if (auditedPosts.length > 0 && username && appPassword) {
+    if (auditedPosts.length > 0) {
       const audit = await runAiseoAudit({
         siteId: site.id,
         siteName: site.name,
         siteUrl: site.siteUrl,
-        username,
-        appPassword,
         posts: auditedPosts,
       });
       if (!audit.ok || !audit.runId) {

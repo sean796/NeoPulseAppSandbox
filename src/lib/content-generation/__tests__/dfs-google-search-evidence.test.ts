@@ -86,4 +86,14 @@ describe("dfs-google-search-evidence", () => {
     expect(queries).toHaveLength(4);
     expect(queries[0]).toContain("Hunter Douglas Duette");
   });
+
+  it("appends latestYear to each fact-check query once", () => {
+    const queries = buildFactCheckQueriesFromClaims(
+      ["Hunter Douglas Duette honeycomb shades reduce heat loss by up to 40% in winter."],
+      { latestYear: 2026, maxQueries: 1 },
+    );
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatch(/\b2026\b/);
+    expect(queries[0]!.endsWith("2026")).toBe(true);
+  });
 });

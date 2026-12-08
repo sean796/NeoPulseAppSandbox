@@ -270,9 +270,9 @@ export async function runQuarterGapBulkTemplateDownload(options: {
   }
 
   const u = site.siteUrl?.trim();
-  const user = site.username?.trim();
-  const pass = site.appPassword?.trim();
-  if (!u || !user || !pass) {
+  const user = site.username?.trim() ?? "";
+  const pass = site.appPassword?.trim() ?? "";
+  if (!u) {
     notify.error(NOTIFY_WORDPRESS_CREDENTIALS_ARE_REQUIRED_FOR_S);
     return;
   }

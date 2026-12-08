@@ -93,7 +93,7 @@ const runAnalysis = useCallback(async (targetsOverride?: KeywordTargetRow[]) => 
     const seedUrl = site.siteUrl?.trim() ?? "";
     const hasWpCreds =
       !isTempWorkspace &&
-      Boolean(site.username?.trim() && site.appPassword?.trim() && seedUrl);
+      Boolean(site.siteUrl?.trim() && seedUrl);
     if (!hasWpCreds) {
       notify.error(
         "Add at least one target keyword, or connect WordPress (username + app password) to load your post library.",
@@ -232,9 +232,7 @@ const runAnalysis = useCallback(async (targetsOverride?: KeywordTargetRow[]) => 
     const needsWpInventory =
       !isTempWorkspace &&
       Boolean(
-        site.siteUrl?.trim() &&
-          site.username?.trim() &&
-          site.appPassword?.trim(),
+        site.siteUrl?.trim(),
       );
 
     notify.loading(NOTIFY_READING_MASTER_RULES, { id: "local-analysis-generate" });

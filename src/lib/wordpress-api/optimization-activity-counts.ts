@@ -5,7 +5,8 @@ import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 export async function fetchOptimizationActivityCounts(payload: {
   siteUrl: string;
   username: string;
-  appPassword: string;
+  appPassword?: string;
+  siteId?: string;
   after: string;
   before: string;
   entitySitemapUrl?: string;
@@ -17,6 +18,7 @@ export async function fetchOptimizationActivityCounts(payload: {
     method: "POST",
     headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
+      siteId: payload.siteId,
       siteUrl: payload.siteUrl,
       username: payload.username,
       appPassword: payload.appPassword,

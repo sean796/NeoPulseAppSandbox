@@ -32,6 +32,7 @@ import {
   upgradeLegacyFloFaqTableHtml,
 } from "@/lib/overview/overview-blog-faq-append";
 import { insertResearchAndFactCheckingDisclosure } from "@/lib/overview/overview-research-disclosure";
+import { resolveResearchReferenceUrls } from "@/lib/content-generation/harness-upload-prep";
 import { buildSapSlugFromKeywordEntity } from "@/lib/sap-slug-from-keyword-entity";
 import {
   resolveEntityEndpointForRow,
@@ -316,12 +317,23 @@ export async function publishBulkRowToWordPressSites(
         }
       }
       contentForUpload = promoteFactSourceMarkdownLinks(contentForUpload);
-      contentForUpload = insertResearchAndFactCheckingDisclosure({
-        html: contentForUpload,
-        topic: bulkPrimaryKw?.trim() || postTitle?.trim() || "this topic",
-        author: site.name?.trim() || "the author",
-        clientSiteUrl: site.siteUrl,
-      });
+      {
+        const researchTopic =
+          bulkPrimaryKw?.trim() || postTitle?.trim() || "this topic";
+        const researchSourceUrls = await resolveResearchReferenceUrls({
+          html: contentForUpload,
+          site,
+          topic: researchTopic,
+          verifiedSourceUrls: [],
+        });
+        contentForUpload = insertResearchAndFactCheckingDisclosure({
+          html: contentForUpload,
+          topic: researchTopic,
+          author: site.name?.trim() || "the author",
+          clientSiteUrl: site.siteUrl,
+          verifiedSourceUrls: researchSourceUrls,
+        });
+      }
       contentForUpload = ensureOpenAccordionFaqDetails(
         upgradeLegacyFloFaqTableHtml(contentForUpload),
       );
@@ -510,36 +522,84 @@ export async function publishBulkRowToWordPressSites(
 
       if (postResult.success && postResult.postId) {
         if (!isExistingPostUpdate) {
-          options.onProgress?.(rowIndex, 0, `Attaching featured image on ${site.name}...`);
-          const siteFeatured = await resolveBulkSiteFeaturedImage({
-            options,
-            site,
-            siteIndex,
-            useGoogleMaps,
-            entityForImage,
-            featuredImageId,
-            featuredImageLink,
-            directFeaturedPayload,
-            imageFile,
-            enrichedRow,
-            blueprintResult,
-            bulkPrimaryKw,
-          });
-          siteFeaturedImageId = siteFeatured.siteFeaturedImageId;
-          featuredImageLink = siteFeatured.featuredImageLink;
-          const ensuredFeatured = await ensureBulkSiteFeaturedImageFromMaps({
-            options,
-            site,
-            useGoogleMaps,
-            entityForImage,
-            siteFeaturedImageId,
-            featuredImageLink,
-            enrichedRow,
-            blueprintResult,
-            bulkPrimaryKw,
-          });
-          siteFeaturedImageId = ensuredFeatured.siteFeaturedImageId;
-          featuredImageLink = ensuredFeatured.featuredImageLink;
+          options.onProgress?.(
+            rowIndex,
+            0,
+            `Featured media upload + SEO fields (parallel) on ${site.name}...`,
+          );
+          const uploadFeaturedMediaTask = async (): Promise<{
+            siteFeaturedImageId: number | undefined;
+            featuredImageLink: string | null;
+          }> => {
+            const siteFeatured = await resolveBulkSiteFeaturedImage({
+              options,
+              site,
+              siteIndex,
+              useGoogleMaps,
+              entityForImage,
+              featuredImageId,
+              featuredImageLink,
+              directFeaturedPayload,
+              imageFile,
+              enrichedRow,
+              blueprintResult,
+              bulkPrimaryKw,
+            });
+            return ensureBulkSiteFeaturedImageFromMaps({
+              options,
+              site,
+              useGoogleMaps,
+              entityForImage,
+              siteFeaturedImageId: siteFeatured.siteFeaturedImageId,
+              featuredImageLink: siteFeatured.featuredImageLink,
+              enrichedRow,
+              blueprintResult,
+              bulkPrimaryKw,
+            });
+          };
+
+          const [mediaResult, parallelAcfSync] = await Promise.all([
+            uploadFeaturedMediaTask(),
+            syncBulkRowAcfForPost({
+              options,
+              rowIndex,
+              enrichedRow,
+              row,
+              markdownContent,
+              generatedFiles,
+              fileManager,
+              timestamp,
+              bulkPrimaryKw,
+              postTitle,
+              keywordData,
+              excerpt,
+              rankMeta,
+              precomputedAcfSeoBundle,
+              semrushCitationForAcf,
+              intelligentMergeForAcf,
+              semrushSnapshotForAcf,
+              semrushKeywordsContext,
+              semrushScatterContext,
+              site,
+              sitemapType,
+              entityEndpoint,
+              postResult,
+              contractDestination,
+              contentForUpload,
+              slug,
+              siteFeaturedImageId: undefined,
+              siteIndex,
+              blueprintResult,
+              skipBodyFaqUpdate: true,
+            }),
+          ]);
+
+          siteFeaturedImageId = mediaResult.siteFeaturedImageId;
+          featuredImageLink = mediaResult.featuredImageLink;
+          acfSync = parallelAcfSync;
+          acfUpdatedList = parallelAcfSync.acfUpdatedList;
+          contentForUpload = parallelAcfSync.contentForUpload;
+
           if (siteFeaturedImageId != null) {
             featuredImageId = siteFeaturedImageId;
             const wpUpdateStatus: "draft" | "publish" =
@@ -572,40 +632,6 @@ export async function publishBulkRowToWordPressSites(
               `Featured image attached on ${site.name}: Media ID ${siteFeaturedImageId}`,
             );
           }
-
-          acfSync = await syncBulkRowAcfForPost({
-            options,
-            rowIndex,
-            enrichedRow,
-            row,
-            markdownContent,
-            generatedFiles,
-            fileManager,
-            timestamp,
-            bulkPrimaryKw,
-            postTitle,
-            keywordData,
-            excerpt,
-            rankMeta,
-            precomputedAcfSeoBundle,
-            semrushCitationForAcf,
-            intelligentMergeForAcf,
-            semrushSnapshotForAcf,
-            semrushKeywordsContext,
-            semrushScatterContext,
-            site,
-            sitemapType,
-            entityEndpoint,
-            postResult,
-            contractDestination,
-            contentForUpload,
-            slug,
-            siteFeaturedImageId,
-            siteIndex,
-            blueprintResult,
-          });
-          acfUpdatedList = acfSync.acfUpdatedList;
-          contentForUpload = acfSync.contentForUpload;
         }
 
         const skillSummaries: string[] = [];

@@ -29,7 +29,7 @@ export function getFactCheckerRulesBody(): string {
 export function buildFactCheckerLatestYearBlock(year: number = getFactCheckerLatestYear()): string {
   return [
     `LATEST_YEAR=${year}`,
-    "Put LATEST_YEAR at the end of every web search query. Prefer current-year primary sources.",
+    "DataForSEO Google Organic SERP queries already end with LATEST_YEAR. Prefer current-year primary sources from the injected evidence block.",
   ].join("\n");
 }
 
@@ -60,7 +60,7 @@ export function buildFactCheckerExtractUserPrompt(sectionPlain: string, sectionT
 
 /**
  * System prompt for in-article fact checking: skill + rules, then the article edit contract.
- * Online model validates saved quotes only. It never receives the article body.
+ * Model validates saved quotes against injected DataForSEO search evidence only. Never receives the article body.
  */
 export function buildProductFactCheckerSystemPrompt(): string {
   const skill = getFactCheckerSkillBody();
@@ -121,7 +121,7 @@ Never stop the post: rewrite rejected edits, or omit the claim.`;
   ].join("\n");
 }
 
-/** Fact-checker user prompt: saved quotes grounded via live web search (:online). Never the article body. */
+/** Fact-checker user prompt: saved quotes grounded on injected DataForSEO SERP evidence. Never the article body. */
 export function buildProductFactCheckerClaimsUser(args: {
   quotes: string[];
   macro: { name: string; siteUrl: string; city: string; state: string; country: string };
@@ -134,7 +134,7 @@ export function buildProductFactCheckerClaimsUser(args: {
   const lines = [
     "Follow the Fact Checker skill and fact-check-rules in the system prompt.",
     "Validate only the SAVED QUOTES below. Do not invent extra quotes. You do not have the article body.",
-    "Ground every material claim with live web search using real competitive-neutral primary sources (manufacturers, government agencies, standards bodies). End every web search query with LATEST_YEAR from the system prompt. Never cite google.com/goto, google.com/url, or google.com/search redirect URLs, and never invent URLs.",
+    "Ground every material claim using ONLY the DATAFORSEO GOOGLE SEARCH EVIDENCE block below (competitive-neutral manufacturers, government agencies, standards bodies). sourceUrl must be copied exactly from that evidence. Never invent URLs. Never cite google.com/goto, google.com/url, or google.com/search redirect URLs. If no supplied evidence URL supports a quote, use verdict omit.",
     "Every saved quote must be in edits. unhandledQuotes must be [].",
     "Each quote must occur exactly once when applied. If a sentence is repeated, extend it with unique neighboring words and return one edit per copy.",
     "",
@@ -146,10 +146,12 @@ export function buildProductFactCheckerClaimsUser(args: {
     ...quotes.map((q, i) => `${i + 1}. ${q}`),
   ];
   if (args.searchEvidence?.trim()) {
+    lines.push("", args.searchEvidence.trim());
+  } else {
     lines.push(
       "",
-      "SUPPLEMENTAL SEARCH EVIDENCE:",
-      args.searchEvidence.trim(),
+      "DATAFORSEO GOOGLE SEARCH EVIDENCE:",
+      "(none returned — omit every material claim that needs an external sourceUrl)",
     );
   }
   if (args.rejection?.trim()) {

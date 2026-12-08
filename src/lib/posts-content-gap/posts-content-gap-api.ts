@@ -13,9 +13,9 @@ export async function runPostsContentGapCheck(opts: {
   siteId: string;
   siteName?: string;
   siteUrl: string;
-  username: string;
-  appPassword: string;
   teamId?: number;
+  /** Dashboard editorial month (`YYYY-MM`). Omitted for scheduled runs. */
+  month?: string;
 }): Promise<PostsContentGapRunResult> {
   const res = await fetch(backendApiUrl("/posts-content-gap-check/run"), {
     method: "POST",
@@ -25,9 +25,8 @@ export async function runPostsContentGapCheck(opts: {
       siteId: opts.siteId,
       siteName: opts.siteName,
       siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
       teamId: opts.teamId,
+      ...(opts.month?.trim() ? { month: opts.month.trim() } : {}),
     }),
   });
   const data = (await res.json().catch(() => ({}))) as PostsContentGapRunResult;

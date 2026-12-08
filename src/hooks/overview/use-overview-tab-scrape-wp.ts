@@ -120,7 +120,7 @@ export function useOverviewTabScrapeWp({
         let createdInThisRun = false;
 
         if (!binding?.postId) {
-          if (!site.username || !site.appPassword) {
+          if (!site.siteUrl) {
             if (!options?.silent) {
               notify.error(NOTIFY_NO_WORDPRESS_POST_ID_FOR_THIS_URL_REFRES);
             }

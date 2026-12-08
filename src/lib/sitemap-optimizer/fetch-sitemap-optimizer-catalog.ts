@@ -80,7 +80,7 @@ export async function fetchSitemapOptimizerCatalog(
     return { ok: true, rows: kbRows, source: "kb" };
   }
 
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return {
       ok: false,
       error:

@@ -59,7 +59,7 @@ export function getBulkOptimizerInventoryFromSession(
   onProgress?: (message: string) => void,
   preferredSource?: OverviewSitemapSource,
 ): BulkOptimizerInventorySnapshot | null {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return null;
   }
 
@@ -79,7 +79,7 @@ export function resolveBulkOptimizerInventoryForUrls(
   urls: string[],
   preferredSource?: OverviewSitemapSource,
 ): BulkOptimizerInventorySnapshot | null {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     return null;
   }
 
@@ -160,7 +160,7 @@ export async function ensureBulkOptimizerInventoryForRun(
   _requirements: BulkOptimizerInventoryRunRequirements = {},
   options?: { warmCacheOnly?: boolean },
 ): Promise<BulkOptimizerInventorySnapshot> {
-  if (!site.username?.trim() || !site.appPassword?.trim() || !site.siteUrl?.trim()) {
+  if (!site.siteUrl?.trim()) {
     throw new Error(
       "Bulk content optimization requires WordPress inventory. Load the site inventory first (Content tab / Integrations), then retry.",
     );

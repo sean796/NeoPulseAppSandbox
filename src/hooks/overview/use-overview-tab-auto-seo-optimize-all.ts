@@ -168,10 +168,6 @@ export function useOverviewTabAutoSeoOptimizeAll({
 
     const username = site.username?.trim() || "";
     const appPassword = site.appPassword?.trim() || "";
-    if (!username || !appPassword) {
-      notify.error("WordPress credentials are missing. Fix Integrations and run Auto SEO again.");
-      return;
-    }
     try {
       await testWordPressConnection(site.siteUrl, username, appPassword);
     } catch (err) {

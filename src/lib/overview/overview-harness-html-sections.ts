@@ -1,6 +1,7 @@
 import type { AgentConfig } from "@/types/agent-config";
 import { isBlogHarnessSummaryAgent } from "@/lib/bulk/blog-harness-summary-agent";
 import { HARNESS_ANSWER_ANCHOR_ID, isBlogHarnessAnswerAgent } from "@/lib/bulk/blog-harness-answer-agent";
+import { HARNESS_RESEARCH_ANCHOR_ID, isBlogHarnessResearchAgent } from "@/lib/bulk/blog-harness-research-agent";
 import { FLO_OVERVIEW_CLASS } from "@/lib/overview/wrap-overview-section-html";
 import { stitchHarnessSections, type BulkHarnessOutlineSection } from "@/lib/bulk/bulk-harness-outline";
 import { HARNESS_OVERVIEW_ANCHOR_ID, injectHarnessSectionH2AnchorId, markLeadingAnswerParagraph, stripVisibleAnswerHeading, type HarnessSectionAnchorEntry } from "@/lib/bulk/harness-section-anchor-ids";
@@ -419,6 +420,19 @@ export function injectHarnessH2AnchorIdsForStitchedBlog(
       result =
         result.slice(0, openAt) +
         injectHarnessSectionH2AnchorId(result.slice(openAt), HARNESS_OVERVIEW_ANCHOR_ID);
+      i += 1;
+      continue;
+    }
+    const openGt = result.indexOf(">", openAt);
+    const openTagLower = openGt >= 0 ? result.slice(openAt, openGt).toLowerCase() : "";
+    const isResearchH2 =
+      openTagLower.includes(`id="${HARNESS_RESEARCH_ANCHOR_ID}"`) ||
+      openTagLower.includes(`id='${HARNESS_RESEARCH_ANCHOR_ID}'`) ||
+      isBlogHarnessResearchAgent({ id: "", title: plainInnerFromHeadingOpen(result, openAt) });
+    if (isResearchH2) {
+      result =
+        result.slice(0, openAt) +
+        injectHarnessSectionH2AnchorId(result.slice(openAt), HARNESS_RESEARCH_ANCHOR_ID);
       i += 1;
       continue;
     }

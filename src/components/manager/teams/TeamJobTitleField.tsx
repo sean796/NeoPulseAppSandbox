@@ -26,7 +26,7 @@ export function TeamJobTitleField({ value, onChange, presets, disabled }: TeamJo
   const selectValue = customMode ? CUSTOM_JOB_TITLE : presetTitles.includes(value) ? value : presetTitles[0];
 
   return (
-    <div className="space-y-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <SelectField
         placeholder="Job title"
         value={selectValue}

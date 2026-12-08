@@ -17,6 +17,28 @@ vi.mock("@/lib/content-generation/product-fact-checker", () => ({
   runProductFactChecker: vi.fn(async ({ html }: { html: string }) => html),
 }));
 
+const fetchDfsGoogleSearchEvidenceForQueries = vi.hoisted(() =>
+  vi.fn(async () => ({
+    results: [],
+    urls: [
+      "https://www.hunterdouglas.com/blinds/wood-blinds",
+      "https://energy.gov/energysaver/energy-efficient-window-treatments",
+      "https://www.wcaa.org/",
+    ],
+    formattedBlock: "DATAFORSEO GOOGLE SEARCH EVIDENCE:\n...",
+  })),
+);
+
+vi.mock("@/lib/content-generation/dfs-google-search-evidence", async () => {
+  const actual = await vi.importActual<typeof import("../dfs-google-search-evidence")>(
+    "../dfs-google-search-evidence",
+  );
+  return {
+    ...actual,
+    fetchDfsGoogleSearchEvidenceForQueries,
+  };
+});
+
 vi.mock("@/lib/content-generation/ai-weave-section-internal-link", () => ({
   aiWeaveInternalLinkInSectionHtml: vi.fn(async (section: string) => section),
 }));
@@ -406,6 +428,44 @@ Review [[LINK:Energy Efficiency|energy efficiency]] before you buy.
     expect((html.match(/id="answer"/g) ?? []).length).toBe(1);
     expect(html).toContain('<th scope="col">Service Factor</th>');
     expect(html).toContain('<th scope="col">Detail</th>');
+  });
+});
+
+describe("applyProductFactCheckResearchAndHtmlAudit Research References", () => {
+  it("fills mandatory Research References from DataForSEO when the article has no source links", async () => {
+    fetchDfsGoogleSearchEvidenceForQueries.mockClear();
+    const html = [
+      "<p>Intro about wood blinds repair.</p>",
+      '<h2 id="research">Research</h2>',
+      "<p>Hardware and material requirements for wood blinds repair were evaluated against Hunter Douglas Parkland wood blinds operating mechanisms.</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Should I repair?</summary><p>Often yes.</p></details></div>',
+    ].join("\n");
+
+    const out = await applyProductFactCheckResearchAndHtmlAudit({
+      html,
+      site: {
+        id: "intheshade",
+        name: "In the Shade",
+        siteUrl: "https://intheshadeflorida.com",
+      } as never,
+      keyword: "wood blinds repair",
+      articleTitle: "How to Repair Wood Blinds",
+      skipHtmlQualityControl: true,
+    });
+
+    expect(fetchDfsGoogleSearchEvidenceForQueries).toHaveBeenCalled();
+    expect(out).toContain('<h2 id="research">Research</h2>');
+    expect(out).toContain("Hardware and material requirements for wood blinds repair");
+    expect(out).toContain("<strong>References</strong>");
+    expect(out).toContain('href="https://www.hunterdouglas.com/blinds/wood-blinds"');
+    expect(out).toContain(
+      'href="https://energy.gov/energysaver/energy-efficient-window-treatments"',
+    );
+    const researchParagraphAt = out.indexOf("Hardware and material requirements");
+    const referencesAt = out.indexOf("<strong>References</strong>");
+    const attributionAt = out.indexOf("In the Shade Product &amp; Installation Specialists");
+    expect(referencesAt).toBeGreaterThan(researchParagraphAt);
+    expect(attributionAt).toBeGreaterThan(referencesAt);
   });
 });
 

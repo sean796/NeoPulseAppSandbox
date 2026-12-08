@@ -5,30 +5,25 @@ import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-reso
 import type { LoadBulkSitemapInventoryResult } from "@/lib/bulk/bulk-sitemap-inventory-session";
 import type { ExtraTextInventoryLinkRow } from "@/lib/content-generation/extra-text-inventory-links";
 import {
+  ensureBulkGenerationWpInventory,
   getBulkGenerationWpInventoryIfReady,
   loadBlogPlayLinkablesForSite,
   inventoryRowsToWordPressPagesForOffer,
   type BulkGenerationLinkable,
 } from "@/lib/bulk/bulk-generation-wp-inventory";
 import {
-  addKeywordResearchSnapshotToBulkFiles,
   buildSitesToPostFromPosting,
-  generateBlueprintAndContent,
-  generateRowOutputs,
   prefetchBulkWordPressLinkValidationForRun,
   type BulkHarnessSectionPayload,
   type BulkProcessingOptions,
   type WordPressPostingOptions,
 } from "@/lib/bulk-auto-generate";
-import { buildBlogImportKeywordResearchStub } from "@/lib/bulk/blog-import-parse";
-import type { IntelligentKeywordResearchMergeResult } from "@/lib/bulk/intelligent-keyword-research-merge";
 import type { CSVRow } from "@/lib/bulk/bulk-csv-parser";
 import { BulkFileManager } from "@/lib/bulk-file-manager";
 import { loadKnowledgeBaseForBulkIdeas } from "@/lib/kb-for-bulk-ideas";
 import { buildPortfolioBlockedHosts } from "@/lib/portfolio-link-blocklist";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
 import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
-import type { KeywordAnalysisComplete, KeywordAnalysisOptions } from "@/lib/keyword-types";
 import type { ResolvedPostCreatorSchedule } from "@/lib/post-creator/post-creator-schedule";
 import { extractChecklistItemTitle } from "@/lib/post-creator/post-creator-checklist-post-process";
 import { clearGoogleMapsImageSessionCache } from "@/lib/content-generation/google-maps-image-api";
@@ -36,6 +31,9 @@ import {
   countSapMapsRowsByEntity,
   createSapMapsMediaBank,
 } from "@/lib/bulk/sap-maps-media-bank";
+import { runUnifiedBulkRowCreation } from "@/lib/bulk/bulk-unified-row-runner";
+import { runBulkRowsInParallel } from "@/lib/bulk/bulk-row-concurrency";
+import type { IntelligentKeywordResearchMergeResult } from "@/lib/bulk/intelligent-keyword-research-merge";
 
 export type PostCreatorBulkProgress = {
   rowIndex: number;
@@ -59,13 +57,6 @@ export type PostCreatorBulkRunResult = {
   scheduledDates: string[];
   uploadedPosts: PostCreatorUploadedPost[];
 };
-
-async function stubAnalyzeKeyword(
-  _keyword: string,
-  _options: KeywordAnalysisOptions,
-): Promise<KeywordAnalysisComplete | null> {
-  return null;
-}
 
 type IntraRowPhase = "keyword" | "checklist" | "blueprint" | "content" | "upload" | "done";
 
@@ -132,7 +123,7 @@ async function processPostCreatorRow(
   row: CSVRow,
   options: BulkProcessingOptions,
   fileManager: BulkFileManager,
-  connectedSite: { name: string; siteUrl: string },
+  connectedSite: { name: string; siteUrl: string; id?: string },
   wordPressPosts: BulkGenerationLinkable[],
   resumeFromPhase?: IntraRowPhase,
   onArtifact?: (input: {
@@ -144,65 +135,14 @@ async function processPostCreatorRow(
     resumePayload?: Record<string, unknown>;
   }) => Promise<void>,
 ): Promise<void> {
-  const openRouterApiKey = options.openRouterApiKey || (await resolveOpenRouterApiKeyForHarness());
-  const selectedModel = options.selectedModel || getResearchModel();
-
   if (shouldSkipPhase(resumeFromPhase, "upload")) {
     return;
   }
-
-  let keywordResearchFromRow: Awaited<ReturnType<typeof generateRowOutputs>>["research"] | null = null;
-  if (!shouldSkipPhase(resumeFromPhase, "keyword")) {
-    reportPostPhaseProgress(options, rowIndex, totalRows, "keyword");
-    const { files: initialFiles, research } = await generateRowOutputs(
-      rowIndex,
-      row,
-      options,
-      fileManager,
-      stubAnalyzeKeyword,
-    );
-    void initialFiles;
-    keywordResearchFromRow = research;
-  }
-
-  const stub = buildBlogImportKeywordResearchStub(row);
-  const finalKeywordData = keywordResearchFromRow?.result?.keywordData ?? stub.keywordData;
-  const finalAiAnalysis = keywordResearchFromRow?.aiAnalysis ?? stub.aiAnalysis;
-
-  if (!shouldSkipPhase(resumeFromPhase, "keyword")) {
-    const volumeDataForSnapshot = keywordResearchFromRow?.keywordsVolumeData ?? [];
-    addKeywordResearchSnapshotToBulkFiles(rowIndex, row, fileManager, options, Date.now(), {
-      keywordData: finalKeywordData,
-      aiAnalysis: finalAiAnalysis,
-      keywordsVolumeData: volumeDataForSnapshot,
-      paaRawResponse: keywordResearchFromRow?.paaRawResponse ?? null,
-      primaryKeyword: row.keyword?.trim() || stub.primaryKeyword,
-      semrush: null,
-      intelligentMerge: null,
-      primaryExternalCitationUrl: null,
-    });
-    const keywordJson = fileManager
-      .getAllFiles()
-      .find((f) => f.rowIndex === rowIndex && f.fileName.includes("keyword"));
-    if (keywordJson && onArtifact) {
-      await onArtifact({
-        stepKey: `post.${rowIndex}.keyword`,
-        stepLabel: "Keyword research ready",
-        name: keywordJson.fileName,
-        mime: "application/json",
-        content: keywordJson.content,
-        resumePayload: { phase: "bulk", rowIndex, intraRowPhase: "checklist" },
-      });
-    }
-  }
-
   if (shouldSkipPhase(resumeFromPhase, "content")) {
     return;
   }
 
   reportPostPhaseProgress(options, rowIndex, totalRows, "blueprint");
-
-  const volumeDataForBlueprint = keywordResearchFromRow?.keywordsVolumeData ?? [];
 
   const { activeKnowledgeBaseText } = loadKnowledgeBaseForBulkIdeas();
   const knowledgeFiles: Array<{ name: string; content: string }> = [];
@@ -225,21 +165,31 @@ async function processPostCreatorRow(
     },
   };
 
-  await generateBlueprintAndContent(
+  await runUnifiedBulkRowCreation({
     rowIndex,
     row,
-    finalKeywordData,
-    finalAiAnalysis,
-    volumeDataForBlueprint,
-    keywordResearchFromRow?.paaRawResponse ?? null,
-    optionsWithHarness,
+    options: optionsWithHarness,
     fileManager,
-    knowledgeFiles,
-    activeKnowledgeBaseText,
     connectedSite,
     wordPressPosts,
-    null,
-  );
+    knowledgeFiles,
+    activeKnowledgeBaseText,
+    openRouterOnlyKeywordStub: false,
+  });
+
+  const keywordJson = fileManager
+    .getAllFiles()
+    .find((f) => f.rowIndex === rowIndex && f.fileName.includes("keyword"));
+  if (keywordJson && onArtifact) {
+    await onArtifact({
+      stepKey: `post.${rowIndex}.keyword`,
+      stepLabel: "Keyword research ready",
+      name: keywordJson.fileName,
+      mime: "application/json",
+      content: keywordJson.content,
+      resumePayload: { phase: "bulk", rowIndex, intraRowPhase: "checklist" },
+    });
+  }
 }
 
 function parseWordPressArtifact(content: string): PostCreatorUploadedPost | null {
@@ -301,7 +251,6 @@ export async function runPostCreatorBulkRows(args: {
     rows,
     wordPressPosting,
     schedule,
-    inventoryContext,
     startRowIndex = 0,
     priorUploadedPosts = [],
     resumeIntraRowPhase,
@@ -327,9 +276,13 @@ export async function runPostCreatorBulkRows(args: {
   fileManager.setOnMutation(() => {
     onFilesChanged?.(fileManager.getAllFiles());
   });
-  const connectedSite = { name: site.name, siteUrl: site.siteUrl };
+  const connectedSite = { name: site.name, siteUrl: site.siteUrl, id: site.id };
 
-  const wpInventoryRows = getBulkGenerationWpInventoryIfReady(site.id);
+  let wpInventoryRows = getBulkGenerationWpInventoryIfReady(site.id);
+  if (!wpInventoryRows?.length) {
+    const inv = await ensureBulkGenerationWpInventory(site);
+    wpInventoryRows = inv.rows ?? [];
+  }
   const wordPressPosts = await loadBlogPlayLinkablesForSite(site, wpInventoryRows ?? []);
   const wordPressPagesForOfferTable: ExtraTextInventoryLinkRow[] = wpInventoryRows?.length
     ? inventoryRowsToWordPressPagesForOffer(wpInventoryRows).map((row) => ({
@@ -367,6 +320,7 @@ export async function runPostCreatorBulkRows(args: {
   );
 
   const postCreatorPhase = { current: "keyword" as IntraRowPhase };
+  const uploadedPosts: PostCreatorUploadedPost[] = [...priorUploadedPosts];
   const bulkOptions: PostCreatorBulkOptions = {
     apiKey: dataForSeoKey,
     openRouterApiKey: openRouterKey,
@@ -417,65 +371,78 @@ export async function runPostCreatorBulkRows(args: {
   const scheduledDates: string[] = priorUploadedPosts
     .map((p) => p.scheduledFor)
     .filter((d): d is string => Boolean(d));
-  const uploadedPosts: PostCreatorUploadedPost[] = [...priorUploadedPosts];
 
-  for (let i = startRowIndex; i < rows.length; i++) {
-    if (await isCancelled?.()) throw new Error("Cancelled");
-    const rowResumePhase =
-      i === startRowIndex && resumeIntraRowPhase
-        ? (resumeIntraRowPhase as IntraRowPhase)
-        : undefined;
-    if (i === startRowIndex && resumeIntraRowPhase && !INTRA_ROW_PHASE_ORDER.includes(rowResumePhase!)) {
-      throw new Error(`Invalid resume intraRowPhase: ${resumeIntraRowPhase}`);
-    }
-    if (rowResumePhase) {
-      postCreatorPhase.current = rowResumePhase;
-      onProgress?.({
-        rowIndex: i,
-        totalRows: rows.length,
-        message: `Post ${i + 1}/${rows.length}: resuming`,
-        progress: i / rows.length,
-        uploadedPosts,
-        intraRowPhase: rowResumePhase,
-      });
-    }
-    try {
-      await processPostCreatorRow(
-        i,
-        rows.length,
-        rows[i]!,
-        bulkOptions,
-        fileManager,
-        connectedSite,
-        wordPressPosts,
-        rowResumePhase,
-        onArtifact,
-      );
-      created += 1;
-      const rowFiles = fileManager.getAllFiles().filter((f) => f.rowIndex === i);
-      const wpFile = rowFiles.find(
-        (f) => f.fileName.includes("wordpress") || f.content.includes('"link"') || f.content.includes('"post_url"'),
-      );
-      if (wpFile?.content) {
-        const parsed = parseWordPressArtifact(wpFile.content);
-        if (parsed) {
-          const alreadyUploaded = uploadedPosts.some(
-            (p) => p.url === parsed.url || (parsed.postId && p.postId === parsed.postId),
-          );
-          if (!alreadyUploaded) {
-            uploadedPosts.push(parsed);
-            urls.push(parsed.url);
-            if (parsed.scheduledFor) scheduledDates.push(parsed.scheduledFor);
+  const controller = new AbortController();
+  const rowCount = rows.length - startRowIndex;
+  if (rowCount < 1) {
+    return { created, failed: 0, urls, scheduledDates, uploadedPosts };
+  }
+
+  await runBulkRowsInParallel({
+    rowCount,
+    signal: controller.signal,
+    runRow: async (offset) => {
+      if (await isCancelled?.()) {
+        controller.abort();
+        throw new Error("Cancelled");
+      }
+      const i = startRowIndex + offset;
+      const rowResumePhase =
+        i === startRowIndex && resumeIntraRowPhase
+          ? (resumeIntraRowPhase as IntraRowPhase)
+          : undefined;
+      if (i === startRowIndex && resumeIntraRowPhase && !INTRA_ROW_PHASE_ORDER.includes(rowResumePhase!)) {
+        throw new Error(`Invalid resume intraRowPhase: ${resumeIntraRowPhase}`);
+      }
+      if (rowResumePhase) {
+        postCreatorPhase.current = rowResumePhase;
+        onProgress?.({
+          rowIndex: i,
+          totalRows: rows.length,
+          message: `Post ${i + 1}/${rows.length}: resuming`,
+          progress: i / rows.length,
+          uploadedPosts,
+          intraRowPhase: rowResumePhase,
+        });
+      }
+      try {
+        await processPostCreatorRow(
+          i,
+          rows.length,
+          rows[i]!,
+          bulkOptions,
+          fileManager,
+          connectedSite,
+          wordPressPosts,
+          rowResumePhase,
+          onArtifact,
+        );
+        created += 1;
+        const rowFiles = fileManager.getAllFiles().filter((f) => f.rowIndex === i);
+        const wpFile = rowFiles.find(
+          (f) => f.fileName.includes("wordpress") || f.content.includes('"link"') || f.content.includes('"post_url"'),
+        );
+        if (wpFile?.content) {
+          const parsed = parseWordPressArtifact(wpFile.content);
+          if (parsed) {
+            const alreadyUploaded = uploadedPosts.some(
+              (p) => p.url === parsed.url || (parsed.postId && p.postId === parsed.postId),
+            );
+            if (!alreadyUploaded) {
+              uploadedPosts.push(parsed);
+              urls.push(parsed.url);
+              if (parsed.scheduledFor) scheduledDates.push(parsed.scheduledFor);
+            }
           }
         }
+      } catch (err) {
+        if (await isCancelled?.()) throw new Error("Cancelled");
+        const message = err instanceof Error ? err.message : "Post failed";
+        throw err instanceof Error ? err : new Error(`Post ${i + 1}/${rows.length}: ${message}`);
       }
-    } catch (err) {
-      if (await isCancelled?.()) throw new Error("Cancelled");
-      const message = err instanceof Error ? err.message : "Post failed";
-      throw err instanceof Error ? err : new Error(`Post ${i + 1}/${rows.length}: ${message}`);
-    }
-    onFilesChanged?.(fileManager.getAllFiles());
-  }
+      onFilesChanged?.(fileManager.getAllFiles());
+    },
+  });
 
   return { created, failed: 0, urls, scheduledDates, uploadedPosts };
 }

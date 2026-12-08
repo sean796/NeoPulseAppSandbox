@@ -104,7 +104,7 @@ export async function crawlOverviewSourceSitemapUrls(
   const sitemapXmlUrls = resolveOverviewSitemapUrls(site, source);
   const user = site.username?.trim();
   const pass = site.appPassword?.trim();
-  const hasCreds = Boolean(user && pass);
+  const hasCreds = Boolean(site.siteUrl?.trim());
   const origin = site.siteUrl.replace(/\/+$/, "");
 
   const all: string[] = [];

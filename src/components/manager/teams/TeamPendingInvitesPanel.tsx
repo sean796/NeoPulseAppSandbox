@@ -1,6 +1,11 @@
 import { useCallback, useState } from "react";
 import { Check, Copy, Mail, X } from "lucide-react";
-import { DASHBOARD_SETTINGS_GROUP_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
+import {
+  SETTINGS_STUDIO_PANEL_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_ROW_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { useTeam } from "@/contexts/TeamContext";
 import { copyTeamInviteLink, resendTeamInvite, revokeTeamInvite } from "@/lib/teams-api";
 import { useTeamPermission } from "@/hooks/use-team-permission";
@@ -108,10 +113,9 @@ export function TeamPendingInvitesPanel() {
   if (!activeTeam || !canWrite("teams") || invites.length === 0) return null;
 
   return (
-    <div className={DASHBOARD_SETTINGS_GROUP_CLASS}>
-      <p className="font-semibold text-white">Pending invites</p>
-      <div className="space-y-2">
-        <p className="text-base font-semibold text-white">Email, Job title, Role</p>
+    <section className={SETTINGS_STUDIO_PANEL_CLASS} aria-label="Pending invites">
+      <h2 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Pending invites</h2>
+      <div className={SETTINGS_STUDIO_SUBPANEL_CLASS}>
         {invites.map((invite) => {
           const state = actionState[invite.id];
           const resending = state === "loading";
@@ -119,9 +123,9 @@ export function TeamPendingInvitesPanel() {
           const copied = copiedId === invite.id;
           const inviteLine = [invite.email, invite.jobTitle, invite.accessRole].join(", ");
           return (
-            <div key={invite.id} className="space-y-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className="min-w-0 flex-1 text-base text-white">{inviteLine}</p>
+            <div key={invite.id} className="flex flex-col gap-2">
+              <div className={SETTINGS_STUDIO_ROW_CLASS}>
+                <p className="min-w-0 flex-1 truncate text-base text-white">{inviteLine}</p>
                 <Button
                   type="button"
                   disabled={resending || copying}
@@ -132,7 +136,7 @@ export function TeamPendingInvitesPanel() {
                   {copying ? "Copying…" : copied ? "Copied" : "Copy invite"}
                 </Button>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 px-3">
                 <Button
                   type="button"
                   disabled={resending || copying}
@@ -151,12 +155,14 @@ export function TeamPendingInvitesPanel() {
                 </Button>
               </div>
               {state && state !== "loading" ? (
-                <p className={`text-base ${state.ok ? "text-white" : "text-ui-danger-hover"}`}>{state.message}</p>
+                <p className={`px-3 text-base ${state.ok ? "text-white" : "text-ui-danger-hover"}`}>
+                  {state.message}
+                </p>
               ) : null}
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

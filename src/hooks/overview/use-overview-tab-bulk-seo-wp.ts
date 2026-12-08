@@ -140,7 +140,7 @@ export function useOverviewTabBulkSeoWp({
   }, [site, rows, bulkScopeUrlKeys, bindings, resolveBindings, prefetchOverviewInventory, inventoryCollections, setBulkSeoCsvExportBusy]);
 
   const handleBulkUploadToWordPress = useCallback(async () => {
-    if (!site?.username || !site.appPassword) {
+    if (!site?.siteUrl) {
       notify.error(NOTIFY_CONNECT_A_WORDPRESS_SITE_FIRST_IN_THE_IN);
       return;
     }

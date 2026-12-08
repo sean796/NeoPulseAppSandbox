@@ -343,7 +343,7 @@ const runClusters = useCallback(async () => {
     bumpClusterProgress("Assigning unique keywords from Data Repo", "keywords", 0, total);
 
     const preloadTargets = keywordTargetsFromPreloadedSapRows(rows, newTargetRowId);
-    const canFillFromSite = !isTempWorkspace && Boolean(site.username?.trim() && site.appPassword?.trim());
+    const canFillFromSite = !isTempWorkspace && Boolean(site.siteUrl?.trim());
     const result = await hydratePreloadedEntitySapRows({
       apiKey: openRouterKey,
       model: researchModel,

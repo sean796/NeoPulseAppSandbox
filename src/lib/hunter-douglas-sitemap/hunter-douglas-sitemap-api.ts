@@ -34,9 +34,7 @@ export async function runHunterDouglasSitemapOptimizer(opts: {
     body: JSON.stringify({
       siteId: site.id,
       siteName: site.name,
-      siteUrl: site.siteUrl,
-      username: site.username,
-      appPassword: site.appPassword,
+      siteUrl: site.siteUrl,
       serviceCountry: readSiteServiceCountry(site),
       entitySitemapUrl: site.entitySitemapUrl,
       locations: site.locations,

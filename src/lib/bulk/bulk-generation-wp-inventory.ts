@@ -430,12 +430,12 @@ export async function ensureBulkGenerationWpInventory(
     clearBulkGenerationWpInventory(site.id);
   }
 
-  if (!site.siteUrl?.trim() || !site.username?.trim() || !site.appPassword?.trim()) {
+  if (!site.siteUrl?.trim()) {
     const empty: BulkGenerationWpInventory = {
       siteId: site.id,
       rows: [],
       fetchedAt: Date.now(),
-      error: "WordPress site credentials are required.",
+      error: "WordPress site URL is required.",
     };
     setBulkGenerationWpInventoryEntry(empty);
     return empty;
@@ -447,7 +447,7 @@ export async function ensureBulkGenerationWpInventory(
     onProgress?.(`Loading WordPress site inventory (${sourceCount} sitemap buckets in parallel)…`);
   }
 
-  if (force && site.siteUrl?.trim() && site.username?.trim() && site.appPassword?.trim()) {
+  if (force && site.siteUrl?.trim()) {
     const parallel = await fetchAllOverviewInventoriesParallel(site, {
       includeScheduled: true,
     });

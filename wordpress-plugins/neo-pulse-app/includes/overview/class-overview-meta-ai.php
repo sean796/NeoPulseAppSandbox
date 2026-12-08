@@ -55,6 +55,9 @@ class Neo_Pulse_App_Overview_Meta_Ai {
 		}
 
 		$wp = isset( $params['wordpress'] ) && is_array( $params['wordpress'] ) ? $params['wordpress'] : null;
+		if ( is_array( $wp ) && class_exists( 'Neo_Pulse_App_Sites_Sync' ) ) {
+			$wp = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run( $wp );
+		}
 		if ( ! $wp || empty( $wp['siteUrl'] ) || empty( $wp['username'] ) || empty( $wp['appPassword'] ) ) {
 			throw new Exception( 'wordpress: { siteUrl, username, appPassword } is required. Meta optimization uses the Content Optimizer pipeline (authenticated WordPress REST), not public page scraping.' );
 		}

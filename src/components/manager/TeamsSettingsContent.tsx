@@ -1,5 +1,3 @@
-import { Users } from "lucide-react";
-import { DASHBOARD_SETTINGS_PANEL_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
 import { TeamAgenciesPanel } from "@/components/manager/teams/TeamAgenciesPanel";
 import { TeamWorkspacePanel } from "@/components/manager/teams/TeamWorkspacePanel";
 import { TeamSeatManagerPanel } from "@/components/manager/teams/TeamSeatManagerPanel";
@@ -9,27 +7,49 @@ import { TeamMailTestPanel } from "@/components/manager/teams/TeamMailTestPanel"
 import { CareerSubmissionsAdminPanel } from "@/components/careers/CareerSubmissionsAdminPanel";
 import { useTeam } from "@/contexts/TeamContext";
 
-export function TeamsSettingsContent() {
+export type UsersStudioSectionId =
+  | "agencies"
+  | "workspace"
+  | "members"
+  | "add-member"
+  | "mail"
+  | "applicants";
+
+export type TeamsSettingsContentProps = {
+  activeSection: UsersStudioSectionId;
+};
+
+export function TeamsSettingsContent({ activeSection }: TeamsSettingsContentProps) {
   const { activeTeam, teams } = useTeam();
+  const hasTeam = teams.length > 0 && Boolean(activeTeam);
 
-  return (
-    <div className={`${DASHBOARD_SETTINGS_PANEL_CLASS} space-y-4 text-white`}>
-      <div className="flex items-center gap-2">
-        <Users className="h-5 w-5 text-white" aria-hidden />
-        <h2 className="text-base font-semibold text-white">Users</h2>
-      </div>
+  if (activeSection === "agencies") {
+    return <TeamAgenciesPanel />;
+  }
 
-      <TeamAgenciesPanel />
-      <TeamWorkspacePanel />
-      {teams.length > 0 && activeTeam ? (
-        <>
-          <TeamSeatManagerPanel />
-          <TeamInvitePanel />
-          <TeamMailTestPanel />
-          <TeamPendingInvitesPanel />
-        </>
-      ) : null}
-      <CareerSubmissionsAdminPanel />
-    </div>
-  );
+  if (activeSection === "workspace") {
+    return <TeamWorkspacePanel />;
+  }
+
+  if (activeSection === "members") {
+    if (!hasTeam) return null;
+    return (
+      <>
+        <TeamSeatManagerPanel />
+        <TeamPendingInvitesPanel />
+      </>
+    );
+  }
+
+  if (activeSection === "add-member") {
+    if (!hasTeam) return null;
+    return <TeamInvitePanel />;
+  }
+
+  if (activeSection === "mail") {
+    if (!hasTeam) return null;
+    return <TeamMailTestPanel />;
+  }
+
+  return <CareerSubmissionsAdminPanel />;
 }

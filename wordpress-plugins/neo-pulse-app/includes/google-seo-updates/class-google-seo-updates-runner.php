@@ -1,6 +1,6 @@
 <?php
 /**
- * OpenRouter online search for official Google SEO updates, append dated archive entry, rewrite livePrompt.
+ * DataForSEO SERP + OpenRouter research model for official Google SEO updates.
  *
  * @package Neo_Pulse_App
  */
@@ -11,8 +11,8 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 
 	const TZ = 'America/Edmonton';
 
-	/** Same online family as Fact Checker: live web search, no DataForSEO. */
-	const WEB_MODEL = 'openai/gpt-6-sol:online';
+	/** Non-:online research model. Grounding comes from DataForSEO Google Organic SERP. */
+	const WEB_MODEL = 'deepseek/deepseek-v4.1-flash';
 
 	/**
 	 * @param array{force?:bool,fromCron?:bool} $args
@@ -219,7 +219,7 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 	}
 
 	/**
-	 * One OpenRouter :online call: search official Google SEO pages and return extract JSON.
+	 * One DataForSEO SERP + OpenRouter research call per topic: extract official Google SEO updates JSON.
 	 *
 	 * @param array<string,mixed> $state
 	 * @param string[]            $known
@@ -235,6 +235,9 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 		$sources_checked = array();
 		$summary_lines = array();
 		unset( $known );
+		$model = class_exists( 'Neo_Pulse_App_Openrouter_Agent_Models' )
+			? Neo_Pulse_App_Openrouter_Agent_Models::resolve( Neo_Pulse_App_Openrouter_Agent_Models::CATEGORY_RESEARCH )
+			: self::WEB_MODEL;
 		foreach ( $topics as $topic ) {
 			if ( ! is_array( $topic ) ) {
 				continue;
@@ -244,7 +247,29 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 			if ( $system === '' || $user === '' ) {
 				continue;
 			}
-			$data = self::openrouter_json( self::WEB_MODEL, $system, $user, 4096 );
+			$query = self::topic_search_query( $user, $month, $year, (string) ( $topic['id'] ?? '' ) );
+			$evidence_block = '';
+			if ( class_exists( 'Neo_Pulse_App_Dataforseo_Google_Search_Evidence' ) ) {
+				$dfs = Neo_Pulse_App_Dataforseo_Google_Search_Evidence::fetch_queries(
+					array( $query ),
+					array(
+						'location_name' => 'United States',
+						'max_results'   => 10,
+					)
+				);
+				if ( is_wp_error( $dfs ) ) {
+					throw new RuntimeException( $dfs->get_error_message() );
+				}
+				$evidence_block = trim( (string) ( $dfs['formattedBlock'] ?? '' ) );
+			}
+			$user_with_evidence = $user;
+			if ( $evidence_block !== '' ) {
+				$user_with_evidence .= "\n\n" . $evidence_block
+					. "\n\nUse ONLY sourceUrl values present in DATAFORSEO GOOGLE SEARCH EVIDENCE. Never invent URLs. If none of the supplied results support a post-writing change for this topic, return {\"items\":[]}.";
+			} else {
+				$user_with_evidence .= "\n\nDATAFORSEO GOOGLE SEARCH EVIDENCE:\n(none returned)\n\nReturn {\"items\":[]} because no grounded SERP evidence is available.";
+			}
+			$data = self::openrouter_json( $model, $system, $user_with_evidence, 4096 );
 			$raw_items = isset( $data['items'] ) && is_array( $data['items'] ) ? $data['items'] : array();
 			foreach ( $raw_items as $item ) {
 				if ( ! is_array( $item ) ) {
@@ -286,6 +311,29 @@ class Neo_Pulse_App_Google_Seo_Updates_Runner {
 			'items'          => $items,
 			'sourcesChecked' => array_keys( $sources_checked ),
 		);
+	}
+
+	/**
+	 * Build a DataForSEO query from the topic user template Search line.
+	 */
+	private static function topic_search_query( string $user, string $month, string $year, string $topic_id ): string {
+		if ( preg_match( '/Search:\s*(.+)/i', $user, $m ) ) {
+			$query = trim( (string) $m[1] );
+			if ( $query !== '' ) {
+				return $query;
+			}
+		}
+		$defaults = array(
+			'core-update'    => 'Google core update ' . $month . ' ' . $year,
+			'ranking'        => 'Google Search ranking update ' . $month . ' ' . $year,
+			'ai-updates'     => 'Google AI Overviews AI Mode Gemini in Search ' . $month . ' ' . $year,
+			'search-central' => 'Google Search Central blog ' . $month . ' ' . $year,
+			'search-console' => 'Google Search Console issues ' . $month . ' ' . $year,
+		);
+		if ( isset( $defaults[ $topic_id ] ) ) {
+			return $defaults[ $topic_id ];
+		}
+		return 'Google SEO updates ' . $month . ' ' . $year;
 	}
 
 	private static function is_http_url( string $url ): bool {

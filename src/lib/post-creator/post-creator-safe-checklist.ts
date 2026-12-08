@@ -118,9 +118,6 @@ export async function buildPostCreatorSafeChecklistRows(
   const stored = getStoredSites().find((s) => s.id === site.id) ?? site;
 
   if (prefilledRows.length > 0) {
-    if (!stored.username?.trim() || !stored.appPassword?.trim()) {
-      throw new Error("WordPress credentials are required for post creation.");
-    }
     onProgress?.(`${prefilledRows.length} imported blog draft(s) ready`, 0.9);
     return {
       rows: prefilledRows.slice(0, Math.min(POST_CREATOR_MAX_POST_COUNT, prefilledRows.length)),
@@ -135,10 +132,6 @@ export async function buildPostCreatorSafeChecklistRows(
   const openRouterKey = await resolveOpenRouterApiKeyForHarness();
 
   if (await isCancelled?.()) throw new Error("Cancelled");
-
-  if (!stored.username?.trim() || !stored.appPassword?.trim()) {
-    throw new Error("WordPress credentials are required for post creation.");
-  }
 
   let inventory: LoadBulkSitemapInventoryResult;
   let bucketFiles: PostCreatorContentBucketFile[];

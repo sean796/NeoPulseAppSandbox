@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { notify } from "@/lib/app-notifications";
-import { DASHBOARD_SETTINGS_FIELD_CLASS } from "@/components/manager/dashboard/dashboard-panel-styles";
+import {
+  SETTINGS_STUDIO_DESC_CLASS,
+  SETTINGS_STUDIO_PANEL_TITLE_CLASS,
+  SETTINGS_STUDIO_SUBPANEL_CLASS,
+} from "@/components/manager/settings/settings-studio-surfaces";
 import { useTeam } from "@/contexts/TeamContext";
 import { addJobTitlePreset, updateTeamMember } from "@/lib/teams-api";
 import { useTeamPermission } from "@/hooks/use-team-permission";
@@ -9,8 +13,6 @@ import { ACCESS_ROLE_OPTIONS, type TeamMember } from "@/lib/teams-types";
 import { useAuth } from "@/contexts/AuthContext";
 import { TeamJobTitleField } from "@/components/manager/teams/TeamJobTitleField";
 import { Button, Field, SelectField, FloatingLabelTextarea } from "@/ui";
-
-const INPUT_CLASS = `${DASHBOARD_SETTINGS_FIELD_CLASS} min-w-0 flex-1 h-12`;
 
 export type TeamMemberProfilePanelProps = {
   member: TeamMember;
@@ -83,15 +85,16 @@ export function TeamMemberProfilePanel({ member, onClose, onSaved }: TeamMemberP
   }, [activeTeam, member.userId, onSaved, onClose]);
 
   return (
-    <div className="space-y-4 rounded-lg border border-white/[0.08] bg-ui-field/50 p-4">
-      <div className="space-y-2">
-        <p className="font-semibold text-white">Member profile</p>
-        <p className="text-base text-white">Job title appears on the team roster. Access role controls permissions.</p>
+    <div className={SETTINGS_STUDIO_SUBPANEL_CLASS} aria-label="Member profile">
+      <div className="flex flex-col gap-1">
+        <h3 className={SETTINGS_STUDIO_PANEL_TITLE_CLASS}>Member profile</h3>
+        <p className={SETTINGS_STUDIO_DESC_CLASS}>
+          Job title appears on the team roster. Access role controls permissions.
+        </p>
       </div>
 
-      {isSelf ? (
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Display name</p>
+      <div className="grid gap-2 lg:grid-cols-2">
+        {isSelf ? (
           <Field
             placeholder="Display name"
             value={displayName}
@@ -99,34 +102,19 @@ export function TeamMemberProfilePanel({ member, onClose, onSaved }: TeamMemberP
             aria-label="Display name"
             disabled={!canEdit}
           />
-        </div>
-      ) : (
-        <p className="text-base text-white">{member.displayName || member.email}</p>
-      )}
+        ) : (
+          <p className="flex h-8 items-center text-base text-white">{member.displayName || member.email}</p>
+        )}
 
-      <p className="text-base text-white">{member.email}</p>
+        <p className="flex h-8 items-center text-base text-zinc-400">{member.email}</p>
 
-      <div className="space-y-2">
-        <p className="font-semibold text-white">Job title</p>
         <TeamJobTitleField
           value={jobTitle}
           onChange={setJobTitle}
           presets={jobTitlePresets}
           disabled={!canEdit}
         />
-      </div>
 
-      <FloatingLabelTextarea
-        id={`member-bio-${member.userId}`}
-        label="Bio"
-        value={bio}
-        onChange={(e) => setBio(e.target.value)}
-        disabled={!canEdit}
-        className="min-h-[6rem] border-white/[0.08] bg-ui-field/50 text-base text-white"
-      />
-
-      <div className="space-y-2">
-        <p className="font-semibold text-white">Access role</p>
         {canEditRole ? (
           <SelectField
             placeholder="Access role"
@@ -136,13 +124,10 @@ export function TeamMemberProfilePanel({ member, onClose, onSaved }: TeamMemberP
             width="full"
           />
         ) : (
-          <p className="text-base text-white capitalize">{member.accessRole}</p>
+          <p className="flex h-8 items-center text-base capitalize text-white">{member.accessRole}</p>
         )}
-      </div>
 
-      {canSetPassword ? (
-        <div className="space-y-2">
-          <p className="font-semibold text-white">Password</p>
+        {canSetPassword ? (
           <Field
             type="password"
             value={password}
@@ -152,8 +137,17 @@ export function TeamMemberProfilePanel({ member, onClose, onSaved }: TeamMemberP
             autoComplete="new-password"
             disabled={!canEdit}
           />
-        </div>
-      ) : null}
+        ) : null}
+      </div>
+
+      <FloatingLabelTextarea
+        id={`member-bio-${member.userId}`}
+        label="Bio"
+        value={bio}
+        onChange={(e) => setBio(e.target.value)}
+        disabled={!canEdit}
+        className="min-h-[6rem] rounded-none border-0 bg-zinc-900 text-base text-white"
+      />
 
       <div className="flex flex-wrap gap-2">
         {canEdit ? (

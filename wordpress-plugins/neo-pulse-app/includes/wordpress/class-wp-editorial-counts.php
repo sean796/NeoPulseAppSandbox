@@ -107,7 +107,7 @@ class Neo_Pulse_App_Wp_Editorial_Counts {
 			'entityCountsAvailable' => $entity_counts_available,
 			'published'             => (int) $first['published'],
 			'scheduled'             => (int) $first['scheduled'],
-			'source'                => 'neo-mcp-wp-cli',
+			'source'                => 'neo-mcp-php',
 			'months'                => $months,
 			'entityCollection'      => self::SAP_REST_COLLECTION,
 		);

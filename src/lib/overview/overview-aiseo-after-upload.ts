@@ -44,7 +44,7 @@ export async function uploadOverviewAiseoWrittenRows(
   let uploaded = 0;
   let failed = 0;
   let skipped = 0;
-  if (!site.username?.trim() || !site.appPassword?.trim()) return { uploaded, failed, skipped };
+  if (!site.siteUrl?.trim()) return { uploaded, failed, skipped };
 
   const urls = indices.map((index) => rows[index]?.url).filter(Boolean) as string[];
   const extra = await params.resolveBindings(urls, site, undefined, { inventoryOnly: true });

@@ -23,7 +23,6 @@ import {
   prepareChecklistForPipeline,
 } from "@/lib/content-word-blocklist";
 import { generateChecklistFromSelections, generateBlueprintFromTemplate } from "../blog-template-builder";
-import type { ImageChecklistItem } from "../image-checklist-builder";
 import type { KeywordData } from "../keyword-types";
 import { BulkFileManager, type BulkGeneratedFile } from "../bulk-file-manager";
 import { sanitizeWordPressSlugSegment } from "../pulse-redirect-redirect-csv";
@@ -61,7 +60,8 @@ export type BulkRowChecklistBlueprintPhaseResult = {
   useAiImagePath: boolean;
   preBlogSeoSkeleton: ReturnType<typeof buildPreBlogSeoResearchSkeleton>;
   blueprintResult: Awaited<ReturnType<typeof generateBlueprintFromTemplate>> & { h2Outline?: string[] };
-  precomputedImageChecklist: ImageChecklistItem[];
+  /** Always empty: featured image runs at t=0 via prestartedFeaturedImagePromise. */
+  precomputedImageChecklist: [];
   precomputedMetaDescription: string | undefined;
   flowTitleForBlueprint: string;
   flowPurposeResolved: string;

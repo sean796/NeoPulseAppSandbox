@@ -1,4 +1,4 @@
-import type { WordPressSite } from '@/components/integrations/types';
+﻿import type { WordPressSite } from '@/components/integrations/types';
 import type { BulkGeneratedFile } from '@/lib/bulk-file-manager';
 import type { RunHistoryEntry } from '@/hooks/content-optimization/use-optimization-state';
 import type { SapMapsMediaBank } from '@/lib/bulk/sap-maps-media-bank';
@@ -114,6 +114,13 @@ export interface BulkProcessingOptions {
   linkPrefetchPromise?: Promise<void>;
   googleMapsImagePromise?: Promise<void>;
   googleMapsImageSerpLocation?: string;
+  /**
+   * Featured image lane started at t=0 (AI or Google Maps persist).
+   * Content/media and WordPress publish await this so image work never blocks research or section writing.
+   */
+  prestartedFeaturedImagePromise?: Promise<void>;
+  /** SEO warehouse + Hunter Douglas repo block started at t=0 in parallel with research. */
+  prestartedWarehousePromise?: Promise<string>;
   wordPressPostsByKeyword?: Map<
     string,
     Array<{

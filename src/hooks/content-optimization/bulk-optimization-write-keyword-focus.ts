@@ -44,7 +44,7 @@ export async function writeBulkResearchedKeywordFocusToWordPress(opts: {
   const { site, researchedIndices, prefetchedPendingCache, prefetchedPostFieldsCache, muteToasts } =
     opts;
 
-  if (!site.username || !site.appPassword || researchedIndices.length === 0) return;
+  if (!site.siteUrl || researchedIndices.length === 0) return;
 
   const unique = [...new Set(researchedIndices)].filter((i) => i >= 0);
 

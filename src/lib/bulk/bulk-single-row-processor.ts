@@ -1,4 +1,4 @@
-import { generateRowOutputs, generateBlueprintAndContent, addKeywordResearchSnapshotToBulkFiles, emitEntitySapPipelineHarnessDone, type CSVRow, type BulkProcessingOptions, type BulkHarnessSectionPayload } from '@/lib/bulk-auto-generate';
+import { type CSVRow, type BulkProcessingOptions, type BulkHarnessSectionPayload } from '@/lib/bulk-auto-generate';
 import { reduceHarnessSectionList } from '@/lib/bulk/harness-sections-reducer';
 import { BulkFileManager, type BulkGeneratedFile } from '@/lib/bulk-file-manager';
 import type { StoredFile } from '@/components/KnowledgeBaseTab';
@@ -9,7 +9,7 @@ import { fetchGoogleMapsImageForEntityWithFallback } from '@/lib/content-generat
 import { resolveSiteLocationLabel } from '@/lib/llm-audit/resolve-site-location-label';
 import { buildContentOptimizeHarnessPayload, buildGoogleImageEntitySapPipelineTitles, rowUsesGoogleImageFeatured } from '@/lib/overview/overview-content-optimize-pipeline';
 import { sapMapsImageFileName } from '@/lib/bulk/sap-maps-media-bank';
-import { buildBlogImportKeywordResearchStub, rowHasImportedBlogSections } from '@/lib/bulk/blog-import-parse';
+import { rowHasImportedBlogSections } from '@/lib/bulk/blog-import-parse';
 import { resolveBlogImportRowViaOpenRouter } from '@/lib/bulk/blog-import-openrouter-run';
 import {
   fileFromStoredImportRow,
@@ -20,6 +20,7 @@ import {
 import { resolveRowPostDestination } from '@/lib/bulk-post-destination-normalize';
 import type { BlogImportFormState } from '@/lib/bulk/blog-import-parse';
 import type { KeywordAnalysisOptions, KeywordAnalysisComplete } from '@/lib/keyword-types';
+import { runUnifiedBulkRowCreation } from '@/lib/bulk/bulk-unified-row-runner';
 import { logger } from "@/lib/logger";
 import { logBulkRunStep } from "@/lib/bulk/bulk-run-step-log";
 import type { Dispatch, SetStateAction } from 'react';
@@ -234,100 +235,10 @@ export async function processBulkSingleRow(
         }
       }
 
-      // Step 1: Fetch Wikipedia and run keyword research
-      let initialFiles: BulkGeneratedFile[] = [];
-      const rowOut = await generateRowOutputs(
-        rowIndex,
-        activeRow,
-        options,
-        fileManager,
-        analyzeKeyword,
-      );
-      initialFiles = rowOut.files;
-      const keywordResearchFromRow = rowOut.research;
-      allFiles.push(...initialFiles);
-
-      const useOpenRouterOnly = Boolean(options.openRouterOnly);
-      let finalKeywordData: import('@/lib/keyword-types').KeywordData;
-      let finalAiAnalysis: import('@/lib/keyword-types').KeywordAIAnalysis;
-      const primaryExternalCitationUrl: string | null = null;
-      let volumeDataForBlueprint: import('@/lib/keyword-types').KeywordData[];
-
-      if (useOpenRouterOnly) {
-        options.onProgress?.(rowIndex, 0, 'OpenRouter generation...');
-        const stub = buildBlogImportKeywordResearchStub(activeRow);
-        finalKeywordData = stub.keywordData;
-        finalAiAnalysis = stub.aiAnalysis;
-        volumeDataForBlueprint = [];
-
-        const dfsSnapshotTs = Date.now();
-        const dfsFile = addKeywordResearchSnapshotToBulkFiles(
-          rowIndex,
-          activeRow,
-          fileManager,
-          options,
-          dfsSnapshotTs,
-          {
-            keywordData: stub.keywordData,
-            aiAnalysis: stub.aiAnalysis,
-            keywordsVolumeData: [],
-            paaRawResponse: null,
-            primaryKeyword: stub.primaryKeyword,
-            semrush: null,
-            intelligentMerge: null,
-            primaryExternalCitationUrl,
-          },
-        );
-        allFiles.push(dfsFile);
-        emitEntitySapPipelineHarnessDone(options, rowIndex, activeRow, "Keyword research");
-      } else {
-        const csvPrimary = activeRow.keyword?.trim() || activeRow.keyword_focus?.trim() || '';
-        if (!keywordResearchFromRow?.result?.keywordData || !keywordResearchFromRow.aiAnalysis) {
-          throw new Error("Keyword research did not return keyword data for this row");
-        }
-        finalKeywordData = {
-          ...keywordResearchFromRow.result.keywordData,
-          keyword: csvPrimary || keywordResearchFromRow.result.keywordData.keyword,
-        };
-        finalAiAnalysis = keywordResearchFromRow.aiAnalysis;
-        const rowPaaRawResponse = keywordResearchFromRow?.paaRawResponse ?? paaRawResponse;
-        volumeDataForBlueprint = keywordResearchFromRow?.keywordsVolumeData ?? [];
-
-        const dfsSnapshotTs = Date.now();
-        const dfsFile = addKeywordResearchSnapshotToBulkFiles(
-          rowIndex,
-          row,
-          fileManager,
-          options,
-          dfsSnapshotTs,
-          {
-            keywordData: finalKeywordData,
-            aiAnalysis: finalAiAnalysis,
-            keywordsVolumeData: volumeDataForBlueprint,
-            paaRawResponse: rowPaaRawResponse,
-            primaryKeyword: csvPrimary || keywordResearchFromRow?.result?.primaryKeyword || finalKeywordData.keyword,
-            semrush: null,
-            intelligentMerge: null,
-            primaryExternalCitationUrl,
-          },
-        );
-        allFiles.push(dfsFile);
-        emitEntitySapPipelineHarnessDone(options, rowIndex, activeRow, "Keyword research");
-      }
-
-      // Step 3: Load knowledge base from localStorage (+ Wikipedia artifact from generateRowOutputs)
       const { knowledgeFiles, activeKnowledgeBaseText } = loadKnowledgeBaseFromStorage();
-      for (const f of initialFiles) {
-        if (f.mimeType.includes("csv") && f.fileName.toLowerCase().includes("wikipedia")) {
-          knowledgeFiles.push({ name: f.fileName, content: f.content });
-        }
-      }
-
-      // Step 4: Retrieve WordPress posts for this keyword (if available)
       const keywordLower = activeRow.keyword.toLowerCase().trim();
       const wordPressPosts = options.wordPressPostsByKeyword?.get(keywordLower);
 
-      // Step 5: Generate blueprint and content with knowledge base (including Wikipedia and WordPress posts)
       updateRowHarness(rowIndex, (prev) =>
         prev.filter(
           (section) =>
@@ -356,22 +267,20 @@ export async function processBulkSingleRow(
         },
       };
 
-      const blueprintFiles = await generateBlueprintAndContent(
+      void paaRawResponse;
+      const createdFiles = await runUnifiedBulkRowCreation({
         rowIndex,
-        activeRow,
-        finalKeywordData,
-        finalAiAnalysis,
-        volumeDataForBlueprint,
-        keywordResearchFromRow?.paaRawResponse ?? paaRawResponse,
-        optionsWithHarness,
+        row: activeRow,
+        options: optionsWithHarness,
         fileManager,
-        knowledgeFiles,
-        activeKnowledgeBaseText,
         connectedSite,
         wordPressPosts,
-        null
-      );
-      allFiles.push(...blueprintFiles);
+        analyzeKeyword,
+        knowledgeFiles,
+        activeKnowledgeBaseText,
+        openRouterOnlyKeywordStub: Boolean(options.openRouterOnly),
+      });
+      allFiles.push(...createdFiles);
 
       return allFiles;
     } catch (error) {

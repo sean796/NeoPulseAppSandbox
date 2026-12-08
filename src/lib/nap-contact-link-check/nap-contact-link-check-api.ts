@@ -14,9 +14,7 @@ export type NapContactLinkCheckRunResult = {
 export async function runNapContactLinkCheck(opts: {
   siteId: string;
   siteName?: string;
-  siteUrl: string;
-  username: string;
-  appPassword: string;
+  siteUrl: string;
   teamId?: number;
   site?: WordPressSite;
 }): Promise<NapContactLinkCheckRunResult> {
@@ -30,9 +28,7 @@ export async function runNapContactLinkCheck(opts: {
     body: JSON.stringify({
       siteId: opts.siteId,
       siteName: opts.siteName ?? site?.name,
-      siteUrl: opts.siteUrl,
-      username: opts.username,
-      appPassword: opts.appPassword,
+      siteUrl: opts.siteUrl,
       teamId: opts.teamId,
       locations: site?.locations,
       napInfo: site?.napInfo,

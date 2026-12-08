@@ -1,7 +1,7 @@
 ---
 name: aiseo-blog-audit
-description: Grade Auto SEO and live blog posts against the universal A1-G2 AISEO checklist via Neo MCP, surgically fix remaining fails, publish a Pre/Post Google Doc snapshot, and email sean@neodigital.ca. Use after Auto SEO batches and from Property Skills Off/Auto/Run.
-compatibility: Requires Neo Pulse hub with Neo MCP credentials, OpenRouter, Google Drive OAuth, and AgentMail. Not a browser script.
+description: Grade Auto SEO and live blog posts against the universal A1-G2 AISEO checklist via Neo MCP, surgically fix all failing checks in WordPress via Neo MCP, and publish a concise Fix Brief Google Doc listing what changed. Use after Auto SEO / Creator Studio batches and from Property Skills Off/Auto/Run.
+compatibility: Requires Neo Pulse hub with Neo MCP credentials, OpenRouter, and Google Drive OAuth. Not a browser script.
 metadata:
   author: neo-digital
   version: "1.0"
@@ -10,7 +10,7 @@ metadata:
 
 # AISEO Blog Audit
 
-Grade each target blog post Pre and Post against checklist rows A1-G2. Apply surgical Neo MCP edits only for Fail rows. Sync `neo_pulse_seo_schema_FAQPage` from on-page FAQ accordions. Purge page cache. Re-read the saved post for the final score. Upload one Markdown report as a native Google Doc and email `sean@neodigital.ca` with the score summary and Doc link.
+Grade each target blog post against checklist rows A1-G2. Apply surgical Neo MCP edits for every Fail row (HTML, SEO title/meta, FAQPage schema) across up to 2 fix passes, purge page cache, and re-read the saved post for the verified After score. Upload one concise Markdown Fix Brief as a native Google Doc showing ONLY what Neo MCP changed and any remaining fails (never dump passing rows; no email step).
 
 ## Triggers
 
@@ -25,22 +25,22 @@ Progress:
 - [ ] Step 1: Resolve site + posts (explicit Auto SEO list, or published `post` inventory via Neo MCP)
 - [ ] Step 2: Read live `post_content`, title, meta description, and FAQ meta (`faq`, `seo_faq`, `neo_pulse_seo_schema_FAQPage`)
 - [ ] Step 3: Grade Pre snapshot (beforeHtml when provided) and live Post HTML with OpenRouter + A1-G2 schema
-- [ ] Step 4: Apply surgical search/replace fixes for Fail rows only; sync FAQ schema; purge cache
-- [ ] Step 5: Re-read saved HTML and re-grade for verified After scores
-- [ ] Step 6: Write Markdown report to Google Drive as a native Doc; email Sean
+- [ ] Step 4: Apply surgical Neo MCP edits for every Fail row (HTML, SEO title/meta, FAQPage schema) across up to 2 fix passes; purge cache
+- [ ] Step 5: Re-read saved HTML via Neo MCP and re-grade for verified After scores
+- [ ] Step 6: Write concise Fix Brief Markdown to Google Drive as a native Doc (changes applied + any remaining fails only; no email step)
 
 ## Output
 
-One Google Doc named aiseo-blog-audit in the run Drive folder. Each post section lists Pre score, After score, checklist ids fixed, and any per-post errors. AgentMail sends the summary plus the Doc link to `sean@neodigital.ca`.
+One Google Doc named `aiseo-fix-brief` in the run Drive folder. Starts with a summary score table, then per-post sections listing ONLY **What Neo MCP Changed** (row id, summary, before/after snippet) and **Still Needs Attention** (only if any check still fails). Passing checks are never dumped.
 
 ## Gotchas
 
 - Client profile only (`/dashboard/{slug}`). Do not use the header connected site for Skill Run.
-- Blog posts only for inventory mode. Auto SEO may pass an explicit post list.
+- Blog posts only for inventory mode. Auto SEO / Creator Studio may pass an explicit post list.
 - Brand name and geo come from the Integrations site profile. Do not invent prices, warranties, or installer stories.
 - Surgical edits only. Preserve tables, TOC, FAQ accordion, and answer blocks that already pass.
-- Per-post Neo MCP or OpenRouter failures become error rows in the Doc. Do not claim Pass without a re-read.
-- Missing Drive OAuth or AgentMail key fails the Agent Run visibly; Markdown is still kept on the run result.
+- Per-post Neo MCP or OpenRouter failures become error notes in the Doc. Do not claim Pass without a re-read.
+- Missing Drive OAuth fails the Agent Run visibly; Markdown is still kept on the run result.
 
 ## When to read more
 

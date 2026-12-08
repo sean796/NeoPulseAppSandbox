@@ -55,6 +55,21 @@ class Neo_Pulse_App_Knowledge_Model_Route_Handlers {
 	/** @param array<string,mixed> $body */
 	private static function auto_graph( array $body ): void {
 		try {
+			if ( class_exists( 'Neo_Pulse_App_Sites_Sync' ) ) {
+				$hydrated = Neo_Pulse_App_Sites_Sync::hydrate_site_for_server_run(
+					array(
+						'id'          => trim( (string) ( $body['siteId'] ?? '' ) ),
+						'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
+						'username'    => trim( (string) ( $body['username'] ?? '' ) ),
+						'appPassword' => (string) ( $body['appPassword'] ?? '' ),
+					)
+				);
+				foreach ( array( 'siteUrl', 'username', 'appPassword' ) as $k ) {
+					if ( empty( $body[ $k ] ) && ! empty( $hydrated[ $k ] ) ) {
+						$body[ $k ] = (string) $hydrated[ $k ];
+					}
+				}
+			}
 			if ( empty( $body['siteId'] ) || empty( $body['siteUrl'] ) || empty( $body['username'] ) || empty( $body['appPassword'] ) ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'success' => false, 'error' => 'Missing required fields: siteId, siteUrl, username, appPassword' ), 400 );
 				return;

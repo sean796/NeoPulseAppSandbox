@@ -136,21 +136,19 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 	}
 
 	/**
-	 * List WordPress post_date calendar days (the date shown in wp-admin) via WP-CLI.
+	 * List WordPress post_date calendar days (the date shown in wp-admin) via Neo MCP PHP.
 	 *
 	 * @param string $post_type Post type slug.
 	 * @param string $status Post status.
 	 * @return array{ok:bool,dates?:array<int,string>,error?:string}
 	 */
 	public function list_post_dates_wp_cli( $post_type, $status ) {
-		$pt  = preg_replace( '/[^a-z0-9_-]/i', '', (string) $post_type );
-		$st  = preg_replace( '/[^a-z0-9_-]/i', '', (string) $status );
-		$cmd = sprintf(
-			'post list --post_type=%s --post_status=%s --posts_per_page=-1 --fields=ID,post_date --format=json',
-			$pt ? $pt : 'post',
-			$st ? $st : 'future'
-		);
-		$list = $this->post_rows_wp_cli( $cmd );
+		$pt    = preg_replace( '/[^a-z0-9_-]/i', '', (string) $post_type );
+		$st    = preg_replace( '/[^a-z0-9_-]/i', '', (string) $status );
+		$pt_js = wp_json_encode( $pt ? $pt : 'post' );
+		$st_js = wp_json_encode( $st ? $st : 'future' );
+		$code  = 'return (function(){ global $wpdb; return $wpdb->get_results($wpdb->prepare("SELECT ID, post_date FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s", ' . $pt_js . ', ' . $st_js . '), ARRAY_A); })();';
+		$list  = $this->post_rows_php( $code );
 		if ( empty( $list['ok'] ) ) {
 			return $list;
 		}
@@ -165,18 +163,16 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 	}
 
 	/**
-	 * One WP-CLI call: publish + future dates for posts and service-area pages.
+	 * One in-process Neo MCP PHP call: publish + future dates for posts and service-area pages.
 	 *
 	 * @param string $entity_pt SAP post type slug.
 	 * @return array{ok:bool,dates?:array{post:array{publish:array<int,string>,future:array<int,string>},entity:array{publish:array<int,string>,future:array<int,string>}},error?:string}
 	 */
 	public function list_editorial_posts_wp_cli( $entity_pt ) {
-		$ept  = preg_replace( '/[^a-z0-9_-]/i', '', (string) $entity_pt );
-		$cmd  = sprintf(
-			'post list --post_type=post,%s --post_status=publish,future --posts_per_page=-1 --fields=ID,post_type,post_status,post_date --format=json',
-			$ept ? $ept : 'service-area'
-		);
-		$list = $this->post_rows_wp_cli( $cmd );
+		$ept    = preg_replace( '/[^a-z0-9_-]/i', '', (string) $entity_pt );
+		$ept_js = wp_json_encode( $ept ? $ept : 'service-area' );
+		$code   = 'return (function(){ global $wpdb; return $wpdb->get_results($wpdb->prepare("SELECT ID, post_type, post_status, post_date FROM {$wpdb->posts} WHERE post_type IN (%s, %s) AND post_status IN (%s, %s)", "post", ' . $ept_js . ', "publish", "future"), ARRAY_A); })();';
+		$list   = $this->post_rows_php( $code );
 		if ( empty( $list['ok'] ) ) {
 			return $list;
 		}
@@ -198,38 +194,31 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 	}
 
 	/**
-	 * Run a WP-CLI post list command and decode its JSON rows.
+	 * Run an in-process Neo MCP PHP query returning wp_posts rows.
 	 *
-	 * @param string $cmd WP-CLI command.
+	 * @param string $code PHP code returning array of row arrays.
 	 * @return array{ok:bool,rows?:array<int,array<string,mixed>>,error?:string}
 	 */
-	private function post_rows_wp_cli( $cmd ) {
-		$res = $this->call_tool( 'neo-mcp_wp', 'run', array( 'command' => $cmd ) );
+	private function post_rows_php( $code ) {
+		$res = $this->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
 		if ( empty( $res['ok'] ) ) {
-			return array( 'ok' => false, 'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP WP-CLI failed' );
+			return array( 'ok' => false, 'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP PHP query failed' );
 		}
 
-		$stdout   = '';
-		$envelope = null;
-		$text     = isset( $res['text'] ) ? trim( (string) $res['text'] ) : '';
-		if ( $text !== '' ) {
-			$envelope = json_decode( $text, true );
-		}
-		if ( is_array( $envelope ) && isset( $envelope['stdout'] ) ) {
-			$stdout = trim( (string) $envelope['stdout'] );
-		} elseif ( is_array( $res['data'] ) && isset( $res['data']['stdout'] ) ) {
-			$stdout = trim( (string) $res['data']['stdout'] );
-		} else {
-			$stdout = $text;
+		$rows = null;
+		if ( isset( $res['data'] ) && is_array( $res['data'] ) ) {
+			$rows = $res['data'];
+		} elseif ( ! empty( $res['text'] ) ) {
+			$decoded = json_decode( trim( (string) $res['text'] ), true );
+			if ( is_array( $decoded ) && array_key_exists( 'return', $decoded ) && is_array( $decoded['return'] ) ) {
+				$rows = $decoded['return'];
+			} elseif ( is_array( $decoded ) ) {
+				$rows = $decoded;
+			}
 		}
 
-		if ( $stdout === '' || $stdout === '[]' ) {
-			return array( 'ok' => true, 'rows' => array() );
-		}
-
-		$rows = json_decode( $stdout, true );
 		if ( ! is_array( $rows ) ) {
-			return array( 'ok' => false, 'error' => 'Could not parse WP-CLI post list' );
+			return array( 'ok' => false, 'error' => 'Could not parse Neo MCP post list' );
 		}
 		return array( 'ok' => true, 'rows' => array_values( array_filter( $rows, 'is_array' ) ) );
 	}

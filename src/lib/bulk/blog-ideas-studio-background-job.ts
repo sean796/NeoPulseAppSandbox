@@ -14,6 +14,7 @@ import {
   resolvePostCreatorSchedule,
 } from "@/lib/post-creator/post-creator-schedule";
 import type { PostCreatorExecutionPayload } from "@/lib/tasks-types";
+import { logger } from "@/lib/logger";
 
 function isApiJargon(label: string): boolean {
   const s = label.toLowerCase();
@@ -46,9 +47,6 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
   if (!site?.id?.trim()) {
     throw new Error("Client from client URL is required.");
   }
-  if (!site.username?.trim() || !site.appPassword?.trim()) {
-    throw new Error("WordPress credentials are required.");
-  }
   if (args.signal?.aborted) {
     throw new Error("Cancelled");
   }
@@ -63,6 +61,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
   };
 
   report("Generating blog ideas", 5);
+  logger.start(`[Blog Ideas Studio] Starting background fill for ${site.name} (${postCount} posts)`);
   const ideasContext = await resolvePromptBulkIdeasContext(site);
   if (!ideasContext.isReady) {
     throw new Error(
@@ -79,8 +78,6 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     siteId: site.id,
     siteName: site.name,
     siteUrl: site.siteUrl,
-    username: site.username,
-    appPassword: site.appPassword,
     count: postCount,
     gscKeywords: ideasContext.gscKeywords,
     contentScope: ["posts"],
@@ -95,6 +92,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     ideas: neo.ideas,
     brandName: site.name,
   });
+  logger.info(`[Blog Ideas Studio] Generated ${rows.length} ideas`, rows.map((r) => r.title));
 
   if (args.signal?.aborted) {
     throw new Error("Cancelled");
@@ -133,6 +131,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     },
   });
 
+  logger.done(`[Blog Ideas Studio] Finished ${bulk.created}/${postCount} posts for ${site.name}`, bulk.urls);
   return {
     created: bulk.created,
     failed: bulk.failed,

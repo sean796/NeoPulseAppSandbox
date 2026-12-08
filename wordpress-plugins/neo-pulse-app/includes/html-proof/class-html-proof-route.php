@@ -29,9 +29,7 @@ class Neo_Pulse_App_Html_Proof_Route {
 				'id'          => $site_id,
 				'name'        => trim( (string) ( $body['siteName'] ?? '' ) ),
 				'siteUrl'     => trim( (string) ( $body['siteUrl'] ?? '' ) ),
-				'username'    => trim( (string) ( $body['username'] ?? '' ) ),
-				'appPassword' => (string) ( $body['appPassword'] ?? '' ),
-				'locations'   => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
+					'locations'   => isset( $body['locations'] ) && is_array( $body['locations'] ) ? $body['locations'] : array(),
 				'napInfo'     => isset( $body['napInfo'] ) && is_array( $body['napInfo'] ) ? $body['napInfo'] : array(),
 			);
 

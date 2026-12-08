@@ -1,6 +1,7 @@
 import type { BulkHarnessOutlineSection } from "@/lib/bulk/bulk-harness-outline";
 import { agentHasIllustrativeFeature } from "@/lib/bulk/bulk-harness-outline";
 import { HARNESS_ANSWER_ANCHOR_ID } from "@/lib/bulk/blog-harness-answer-agent";
+import { isBlogHarnessResearchAgent } from "@/lib/bulk/blog-harness-research-agent";
 import {
   BLOG_HARNESS_SUMMARY_AGENT_ID,
   isBlogHarnessSummaryAgent,
@@ -93,6 +94,7 @@ export function buildHarnessSectionAnchorMap(
   for (const section of outline) {
     if (section.agent.id === BLOG_HARNESS_SUMMARY_AGENT_ID) continue;
     if (isBlogHarnessSummaryAgent(section.agent)) continue;
+    if (isBlogHarnessResearchAgent(section.agent)) continue;
     if (section.index === 0 && section.displayTitle.trim().toLowerCase() === "overview") continue;
 
     let base = headingTitleToHarnessAnchorId(section.displayTitle);

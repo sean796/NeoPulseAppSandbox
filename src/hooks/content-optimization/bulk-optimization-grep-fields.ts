@@ -149,7 +149,7 @@ export async function bulkOptimizationGrepAcfKeywordFocus(params: {
     bulkInventorySnapshot,
   } = params;
 
-  if (!site.username || !site.appPassword || !bulkInventorySnapshot) return;
+  if (!site.siteUrl || !bulkInventorySnapshot) return;
 
   setBulkStep("Using inventory", "Applying keywords from loaded inventory…", 6);
   if (!muteToasts) {

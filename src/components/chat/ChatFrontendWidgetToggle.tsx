@@ -14,7 +14,7 @@ const ACTIVE_WP_SITE_STORAGE_KEY = "neo-pulse-active-wp-site-id";
 
 function resolveActiveWordPressSite(): WordPressSite | null {
   const sites = getStoredSites().filter(
-    (site) => site.enabled !== false && site.siteUrl?.trim() && site.username?.trim() && site.appPassword?.trim(),
+    (site) => site.enabled !== false && site.siteUrl?.trim(),
   );
   if (!sites.length) return null;
   try {

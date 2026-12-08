@@ -28,7 +28,7 @@ export function useServiceAreaData(site: WordPressSite) {
   }, [site.entitySitemapUrl, site.sitemaps]);
 
   const fetchServiceAreas = useCallback(async () => {
-    if (!site.username || !site.appPassword) {
+    if (!site.siteUrl) {
       return;
     }
 
@@ -128,7 +128,7 @@ export function useServiceAreaData(site: WordPressSite) {
 
   // Only fetch service areas when popover opens (lazy loading) - same as posts
   useEffect(() => {
-    if (open && site.username && site.appPassword && serviceAreas.length === 0 && !isLoading) {
+    if (open && site.siteUrl && serviceAreas.length === 0 && !isLoading) {
       fetchServiceAreas();
     }
   }, [open, site.username, site.appPassword, fetchServiceAreas, serviceAreas.length, isLoading]);
