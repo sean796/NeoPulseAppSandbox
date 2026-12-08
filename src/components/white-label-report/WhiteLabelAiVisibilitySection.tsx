@@ -211,7 +211,8 @@ export function WhiteLabelAiVisibilitySection({
   promptwatch: WhiteLabelPromptwatchPayload;
 }) {
   const [activeTab, setActiveTab] = useState<MetricTab>("share_of_voice");
-  const [scope, setScope] = useState<BrandScope>("all");
+  // Match PromptWatch default: My brands = SELF + DIRECT_COMPETITOR (not every detected brand).
+  const [scope, setScope] = useState<BrandScope>("competitors");
   const [focusedBrand, setFocusedBrand] = useState<string | null>(null);
 
   const allBrands = useMemo(() => promptwatch.topBrands ?? [], [promptwatch.topBrands]);
@@ -474,7 +475,7 @@ export function WhiteLabelAiVisibilitySection({
               }}
               className="h-8 shrink-0 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-3 text-base font-medium text-[var(--wl-ink)] hover:bg-white/5"
             >
-              {scope === "all" ? "All brands" : "Direct competitors"}
+              {scope === "competitors" ? "My brands" : "All brands"}
             </button>
           </div>
         </div>

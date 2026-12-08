@@ -71,7 +71,8 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 						array(
 							'range'     => 'day',
 							'limit'     => 20,
-							'relations' => array(),
+							// PromptWatch "My brands": empty relations = all detected brands (Home Depot, etc.).
+							'relations' => array( 'SELF', 'DIRECT_COMPETITOR' ),
 						)
 					),
 				),
@@ -82,7 +83,7 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 						array(
 							'range'     => 'day',
 							'limit'     => 20,
-							'relations' => array(),
+							'relations' => array( 'SELF', 'DIRECT_COMPETITOR' ),
 						)
 					),
 				),

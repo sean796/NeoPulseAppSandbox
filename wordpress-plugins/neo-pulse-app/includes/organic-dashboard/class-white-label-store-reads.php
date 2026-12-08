@@ -790,6 +790,25 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					'positionDelta'     => ( $p && $pos !== null && $p['position'] !== null ) ? round( round( $p['position'], 1 ) - $pos, 1 ) : null,
 				);
 			}
+			// PromptWatch "My brands" only (SELF + DIRECT_COMPETITOR). Drop detected extras (Home Depot, etc.).
+			$top = array_values(
+				array_filter(
+					$top,
+					static function ( array $row ): bool {
+						$rel = strtoupper( (string) ( $row['relation'] ?? '' ) );
+						return ! empty( $row['isSelf'] ) || 'DIRECT_COMPETITOR' === $rel || 'SELF' === $rel;
+					}
+				)
+			);
+			$mention_sum = 0;
+			foreach ( $top as $row ) {
+				$mention_sum += (int) ( $row['mentions'] ?? 0 );
+			}
+			if ( $mention_sum > 0 ) {
+				foreach ( $top as $i => $row ) {
+					$top[ $i ]['shareOfVoice'] = round( ( (int) ( $row['mentions'] ?? 0 ) / $mention_sum ) * 100, 1 );
+				}
+			}
 			usort(
 				$top,
 				static function ( array $a, array $b ): int {
