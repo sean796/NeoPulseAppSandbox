@@ -110,7 +110,7 @@ describe("reporting-fix-plan", () => {
     expect(readCachedFixPlan("fp-2", "site-a", 0)).toBeNull();
   });
 
-  it("builds optimizer execution payload with resolved absolute URLs", () => {
+  it("routes neo_mcp fixes to a plain task with resolved absolute URLs and no Creator Studio runner", () => {
     const cfg = buildPriorityFixExecution({
       siteId: "site-a",
       siteName: "You Junk It",
@@ -118,12 +118,12 @@ describe("reporting-fix-plan", () => {
       fix: { title: "Fix titles on core pages", route: "neo_mcp" },
       plan: SAMPLE_PLAN,
     });
-    expect(cfg.executionKind).toBe("content_optimizer");
+    expect(cfg.executionKind).toBe("");
     expect(cfg.executionPayload.targetUrls).toEqual([
       "https://youjunkit.ca/junk-removal/",
       "https://youjunkit.ca/dumpster-rental/",
     ]);
-    expect(cfg.executionPayload.updateMode).toBe("update");
+    expect(cfg.executionPayload.updateMode).toBeUndefined();
   });
 
   it("builds post_creator execution payload in draft mode", () => {
@@ -148,7 +148,7 @@ describe("reporting-fix-plan", () => {
     expect(cfg.executionPayload.scheduleDraftOnly).toBe(true);
   });
 
-  it("builds content_optimizer_meta payload with resolved URLs", () => {
+  it("routes meta-tag fixes on location pages to neo_mcp, never content_optimizer_meta", () => {
     const cfg = buildPriorityFixExecution({
       siteId: "site-c",
       siteName: "Blind Spot",
@@ -164,55 +164,50 @@ describe("reporting-fix-plan", () => {
         },
       },
     });
-    expect(cfg.executionKind).toBe("content_optimizer_meta");
-    expect(cfg.executionPayload.targetUrl).toBeUndefined();
+    expect(cfg.executionKind).toBe("");
     expect(cfg.executionPayload.targetUrls).toEqual(["https://shutterspot.com/location/sacramento/"]);
-    expect(cfg.executionPayload.targetBucket).toBe("all");
   });
 
-  it("normalizes legacy cached sap_generator plans with targetPages to content_optimizer", () => {
-    const legacyPlan = {
-      ...SAMPLE_PLAN,
-      targetPages: ["/location/sacramento/", "/location/rocklin/"],
-      execution: {
-        kind: "sap_generator",
-        postCount: 2,
-        optionalPrompt: "Update local service-area pages for consultations.",
-      },
-    } as unknown as DetailedFixPlan;
-
+  it("routes service-area page fixes to neo_mcp even when the cached plan says creator_studio", () => {
     const cfg = buildPriorityFixExecution({
       siteId: "site-d",
       siteName: "Blind Spot",
       siteUrl: "https://shutterspot.com",
       fix: { title: "Update local service-area pages for consultations", route: "creator_studio" },
-      plan: legacyPlan,
+      plan: {
+        ...SAMPLE_PLAN,
+        route: "neo_mcp",
+        targetPages: ["/location/sacramento/", "/location/rocklin/"],
+        execution: {
+          kind: "sap_generator",
+          postCount: 2,
+          optionalPrompt: "Update local service-area pages for consultations.",
+        },
+      } as unknown as DetailedFixPlan,
     });
-    expect(cfg.executionKind).toBe("content_optimizer");
-    expect(cfg.executionPayload.targetUrl).toBeUndefined();
+    expect(cfg.executionKind).toBe("");
     expect(cfg.executionPayload.targetUrls).toEqual([
       "https://shutterspot.com/location/sacramento/",
       "https://shutterspot.com/location/rocklin/",
     ]);
   });
 
-  it("normalizes legacy cached sap_generator plans without targetPages to post_creator", () => {
-    const legacyPlan = {
-      ...SAMPLE_PLAN,
-      targetPages: [],
-      execution: {
-        kind: "sap_generator",
-        postCount: 2,
-        optionalPrompt: "Create new local service-area content.",
-      },
-    } as unknown as DetailedFixPlan;
-
+  it("maps legacy cached sap_generator creator_studio plans to post_creator", () => {
     const cfg = buildPriorityFixExecution({
       siteId: "site-d",
       siteName: "Blind Spot",
       siteUrl: "https://shutterspot.com",
       fix: { title: "Create local guides", route: "creator_studio" },
-      plan: legacyPlan,
+      plan: {
+        ...SAMPLE_PLAN,
+        route: "creator_studio",
+        targetPages: [],
+        execution: {
+          kind: "sap_generator",
+          postCount: 2,
+          optionalPrompt: "Create new local service-area content.",
+        },
+      } as unknown as DetailedFixPlan,
     });
     expect(cfg.executionKind).toBe("post_creator");
     expect(cfg.executionPayload.postCount).toBe(2);

@@ -20,6 +20,11 @@ function resolveAbsoluteUrl(raw: string, siteUrl?: string): string | null {
   }
 }
 
+/**
+ * Existing-page fixes (route neo_mcp) have no in-app runner yet, so they become
+ * plain tasks with an empty execution kind. Only brand-new posts (creator_studio)
+ * reach the Creator Studio pipeline.
+ */
 export function buildPriorityFixExecution(args: {
   siteId: string;
   siteName: string;
@@ -28,25 +33,11 @@ export function buildPriorityFixExecution(args: {
   plan?: DetailedFixPlan | null;
 }): PriorityFixExecutionConfig {
   const { siteId, siteName, siteUrl, fix, plan } = args;
-  const rawKind = (plan?.execution?.kind as string | undefined) ??
-    (fix.route === "creator_studio" ? "post_creator" : "content_optimizer");
+  const route = plan?.route ?? fix.route;
 
   const resolvedUrls = (plan?.targetPages ?? [])
     .map((p) => resolveAbsoluteUrl(p, siteUrl))
     .filter((u): u is string => Boolean(u));
-
-  const kind: TaskExecutionKind =
-    rawKind === "sap_generator"
-      ? resolvedUrls.length > 0
-        ? "content_optimizer"
-        : "post_creator"
-      : rawKind === "post_creator" ||
-          rawKind === "content_optimizer" ||
-          rawKind === "content_optimizer_meta"
-        ? rawKind
-        : resolvedUrls.length > 0
-          ? "content_optimizer"
-          : "post_creator";
 
   const optionalPrompt = [
     plan?.execution?.optionalPrompt?.trim() || fix.title,
@@ -56,32 +47,30 @@ export function buildPriorityFixExecution(args: {
     .join("\n\n")
     .slice(0, 1500);
 
-  if (kind === "post_creator") {
-    const count = Math.max(1, Math.min(3, plan?.execution?.postCount || 1));
+  if (route === "neo_mcp") {
     return {
-      executionKind: "post_creator",
+      executionKind: "",
       executionPayload: {
         siteId,
         siteUrl,
         businessName: siteName,
-        postCount: count,
-        postDestination: "draft",
-        scheduleDraftOnly: true,
-        featuredImage: true,
+        targetUrls: resolvedUrls.length > 0 ? resolvedUrls : undefined,
         optionalPrompt,
       },
     };
   }
 
+  const count = Math.max(1, Math.min(3, plan?.execution?.postCount || 1));
   return {
-    executionKind: kind,
+    executionKind: "post_creator",
     executionPayload: {
       siteId,
       siteUrl,
       businessName: siteName,
-      targetBucket: "all",
-      targetUrls: resolvedUrls.length > 0 ? resolvedUrls : undefined,
-      updateMode: "update",
+      postCount: count,
+      postDestination: "draft",
+      scheduleDraftOnly: true,
+      featuredImage: true,
       optionalPrompt,
     },
   };
