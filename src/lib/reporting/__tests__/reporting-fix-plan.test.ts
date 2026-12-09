@@ -165,8 +165,9 @@ describe("reporting-fix-plan", () => {
       },
     });
     expect(cfg.executionKind).toBe("content_optimizer_meta");
-    expect(cfg.executionPayload.targetUrl).toBe("https://shutterspot.com/location/sacramento/");
-    expect(cfg.executionPayload.targetBucket).toBe("pages");
+    expect(cfg.executionPayload.targetUrl).toBeUndefined();
+    expect(cfg.executionPayload.targetUrls).toEqual(["https://shutterspot.com/location/sacramento/"]);
+    expect(cfg.executionPayload.targetBucket).toBe("all");
   });
 
   it("normalizes legacy cached sap_generator plans with targetPages to content_optimizer", () => {
@@ -188,7 +189,7 @@ describe("reporting-fix-plan", () => {
       plan: legacyPlan,
     });
     expect(cfg.executionKind).toBe("content_optimizer");
-    expect(cfg.executionPayload.targetUrl).toBe("https://shutterspot.com/location/sacramento/");
+    expect(cfg.executionPayload.targetUrl).toBeUndefined();
     expect(cfg.executionPayload.targetUrls).toEqual([
       "https://shutterspot.com/location/sacramento/",
       "https://shutterspot.com/location/rocklin/",
