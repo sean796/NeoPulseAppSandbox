@@ -236,6 +236,18 @@ export async function bulkOptimizationRunPostLoop(p: BulkPostLoopParams): Promis
       const fullCached = !!prefetchedPendingCache.get(i);
       if (fullCached) {
         const { pending: cachedPending, primaryKeyword: cachedKeyword } = prefetchedPendingCache.get(i)!;
+        const resolvedKeyword =
+          (cachedKeyword || "").trim() ||
+          String((cachedPending as { existingTitle?: string }).existingTitle || "")
+            .replace(/\s*[|–—-]\s*[^|–—-]+$/, "")
+            .trim() ||
+          url
+            .replace(/\/+$/, "")
+            .split("/")
+            .pop()
+            ?.replace(/[-_]+/g, " ")
+            .trim() ||
+          "page optimization";
         if (!bulkContinueOptimizationRef.current) {
           throw new Error("Bulk continue optimization handler is not ready.");
         }
@@ -255,7 +267,7 @@ export async function bulkOptimizationRunPostLoop(p: BulkPostLoopParams): Promis
 
         await bulkContinueOptimizationRef.current(
           site.id,
-          { query: cachedKeyword, clicks: 0, impressions: 0, ctr: 0, position: 0 },
+          { query: resolvedKeyword, clicks: 0, impressions: 0, ctr: 0, position: 0 },
         );
         recordGeneratedFilesForIndex(i, url);
         patchBulkMetaCompletedUrls(setOptimizationProgress, batchKey, batchCompletedCount + 1);
