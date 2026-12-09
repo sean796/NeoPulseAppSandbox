@@ -184,53 +184,46 @@ function TaskStatTile({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        className="flex w-full flex-col gap-2 px-4 py-3 text-left"
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <TaskStatusIcon isDone={isDone} />
-          <span className="truncate font-semibold text-white">{task.title}</span>
-          <span className="hidden shrink-0 rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300 sm:inline-flex">
-            {sourceLabel}
-          </span>
+        <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <TaskStatusIcon isDone={isDone} />
+            <span className="truncate font-semibold text-white">{task.title}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <DocLink docUrl={task.docUrl} />
+            <ChevronDown
+              className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3 tabular-nums">
-          <span className="hidden text-base text-zinc-400 md:inline">{metricTitle}</span>
-          <span className="font-bold text-white">{currentText}</span>
-          <span
-            className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
-            style={{ background: palette.pillBg, color: palette.pillText }}
-          >
-            {pillText}
-          </span>
-          <DocLink docUrl={task.docUrl} />
-          <ChevronDown
-            className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
-            aria-hidden
-          />
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-7 tabular-nums">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex shrink-0 items-center rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300">
+              {sourceLabel}
+            </span>
+            <span className="truncate text-base text-zinc-400" title={stat.target}>
+              {targetShort}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="text-base text-zinc-400">{metricTitle}</span>
+            <span className="font-bold text-white">{currentText}</span>
+            <span
+              className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
+              style={{ background: palette.pillBg, color: palette.pillText }}
+            >
+              {pillText}
+            </span>
+          </div>
         </div>
       </button>
 
       {open ? (
         <div className="space-y-3 px-4 pb-4 pt-1">
-          <div className="flex flex-wrap items-center gap-2 text-base">
-            <span
-              className="inline-flex items-center rounded px-2 py-0.5 font-semibold"
-              style={{
-                background: isDone ? "rgba(132, 189, 0, 0.16)" : "rgba(34, 211, 238, 0.14)",
-                color: isDone ? "#a3e635" : "#67e8f9",
-              }}
-            >
-              {isDone ? "Completed" : "Active"}
-            </span>
-            <span className="inline-flex items-center rounded bg-zinc-800 px-2 py-0.5 font-medium text-zinc-300 sm:hidden">
-              {sourceLabel}
-            </span>
-            <span className="truncate text-zinc-400" title={stat.target}>
-              {targetShort}
-            </span>
-          </div>
-
           <div className="rounded bg-zinc-900/90 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 tabular-nums">
