@@ -22,10 +22,20 @@ class Neo_Pulse_App_Task_Stat_Resolver {
 		$days   = Neo_Pulse_App_Task_Stat_Correlator::window_days( $period );
 
 		$match = null;
-		foreach ( Neo_Pulse_App_Task_Stat_Correlator::candidates( $body ) as $candidate ) {
-			if ( $candidate['source'] === $tracked['source'] && $candidate['target'] === $tracked['target'] && $candidate['metric'] === $tracked['metric'] ) {
-				$match = $candidate;
-				break;
+		if ( (string) $tracked['source'] === 'gsc_pages' ) {
+			$pm    = self::page_metrics( $tracked, $body );
+			$raw   = (string) $tracked['metric'] === 'clicks' ? (float) ( $pm['clicks'] ?? 0 ) : (float) ( $pm['impressions'] ?? 0 );
+			$match = array(
+				'raw'     => $raw,
+				'perDay'  => (bool) $tracked['perDay'],
+				'details' => (int) ( $pm['impressions'] ?? 0 ) . ' impressions',
+			);
+		} else {
+			foreach ( Neo_Pulse_App_Task_Stat_Correlator::candidates( $body ) as $candidate ) {
+				if ( $candidate['source'] === $tracked['source'] && $candidate['target'] === $tracked['target'] && $candidate['metric'] === $tracked['metric'] ) {
+					$match = $candidate;
+					break;
+				}
 			}
 		}
 
@@ -64,21 +74,42 @@ class Neo_Pulse_App_Task_Stat_Resolver {
 	 * @return array{clicks:int,impressions:int,avgPosition:?float,ctr:float,inSearch:bool}|null
 	 */
 	private static function page_metrics( array $tracked, array $body ): ?array {
-		if ( (string) $tracked['source'] !== 'gsc_page' ) {
+		$src = (string) $tracked['source'];
+		if ( $src !== 'gsc_page' && $src !== 'gsc_pages' ) {
 			return null;
 		}
+		$targets = $src === 'gsc_pages' && is_array( $tracked['targets'] ?? null )
+			? array_map( static fn( $u ) => rtrim( strtolower( trim( (string) $u ) ), '/' ), $tracked['targets'] )
+			: array( rtrim( strtolower( trim( (string) $tracked['target'] ) ), '/' ) );
+		$target_set = array_flip( array_filter( $targets ) );
+
+		$clicks = 0;
+		$impr   = 0;
+		$pos_w  = 0.0;
+		$found  = false;
 		foreach ( is_array( $body['gsc']['topPages'] ?? null ) ? $body['gsc']['topPages'] : array() as $row ) {
-			if ( is_array( $row ) && (string) ( $row['page'] ?? '' ) === (string) $tracked['target'] ) {
-				return array(
-					'clicks'      => (int) $row['clicks'],
-					'impressions' => (int) $row['impressions'],
-					'avgPosition' => round( (float) $row['position'], 1 ),
-					'ctr'         => (float) $row['ctr'],
-					'inSearch'    => true,
-				);
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$p = rtrim( strtolower( trim( (string) ( $row['page'] ?? '' ) ) ), '/' );
+			if ( isset( $target_set[ $p ] ) ) {
+				$found   = true;
+				$row_imp = (int) ( $row['impressions'] ?? 0 );
+				$clicks += (int) ( $row['clicks'] ?? 0 );
+				$impr   += $row_imp;
+				$pos_w  += (float) ( $row['position'] ?? 0 ) * max( 1, $row_imp );
 			}
 		}
-		return array( 'clicks' => 0, 'impressions' => 0, 'avgPosition' => null, 'ctr' => 0.0, 'inSearch' => false );
+		if ( ! $found ) {
+			return array( 'clicks' => 0, 'impressions' => 0, 'avgPosition' => null, 'ctr' => 0.0, 'inSearch' => false );
+		}
+		return array(
+			'clicks'      => $clicks,
+			'impressions' => $impr,
+			'avgPosition' => round( $pos_w / max( 1, $impr ), 1 ),
+			'ctr'         => $impr > 0 ? $clicks / $impr : 0.0,
+			'inSearch'    => true,
+		);
 	}
 
 	/**

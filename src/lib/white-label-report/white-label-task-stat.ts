@@ -54,6 +54,8 @@ export function taskStatSourceLabel(source: string): string {
   switch (source) {
     case "gsc_page":
       return "GSC Page";
+    case "gsc_pages":
+      return "Created Pages";
     case "gsc_query":
       return "GSC Query";
     case "gsc_site":
