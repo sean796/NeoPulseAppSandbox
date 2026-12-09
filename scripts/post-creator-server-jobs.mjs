@@ -23,12 +23,13 @@ function appendProgress(progressPath, data) {
   fs.appendFileSync(progressPath, `${JSON.stringify(data)}\n`, "utf8");
 }
 
-/** Node process diagnostics are not job progress. */
+/** Node process diagnostics and internal logger lines are not user-facing job progress. */
 export function isWorkerProgressNoise(text) {
   const trimmed = String(text ?? "").trim();
   if (!trimmed) return true;
   if (trimmed.includes("NODE_TLS_REJECT_UNAUTHORIZED")) return true;
   if (trimmed.includes("node --trace-warnings")) return true;
+  if (trimmed.includes("[LLM]") || trimmed.includes("[WP]")) return true;
   return (
     trimmed.startsWith("(node:") &&
     (trimmed.includes("Warning:") || trimmed.includes("DeprecationWarning"))

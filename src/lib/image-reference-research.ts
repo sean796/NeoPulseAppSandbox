@@ -103,8 +103,7 @@ export async function researchGoogleImageReferences(params: {
   /** Featured blog images: evidence plan + require grounded DataForSEO refs. */
   groundingProfile?: "default" | "featured";
 }): Promise<ImageReferenceResearchResult> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   const model = params.model || getResearchModel();
   const soloIntentPlan = Boolean(params.enablePlaceQueryFanOut);
   const featuredProfile = params.groundingProfile === "featured";

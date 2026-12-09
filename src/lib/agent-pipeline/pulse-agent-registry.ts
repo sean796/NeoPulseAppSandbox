@@ -379,6 +379,24 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "src/lib/automation-email-intro.ts",
   },
   {
+    id: "reporting.overview.portfolio-brief",
+    label: "Reporting Portfolio Overview Brief",
+    category: "decision",
+    domain: "reporting",
+    reason:
+      "Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics.",
+    sourceModule: "src/lib/reporting/reporting-overview-brief.ts",
+  },
+  {
+    id: "reporting.overview.fix-plan",
+    label: "Reporting Priority Fix Plan",
+    category: "decision",
+    domain: "reporting",
+    reason:
+      "Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps.",
+    sourceModule: "src/lib/reporting/reporting-fix-plan.ts",
+  },
+  {
     id: "reporting.tasks.weekly-summary-email",
     label: "Weekly Task Summary Email Writer",
     category: "blog",

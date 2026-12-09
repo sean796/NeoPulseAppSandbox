@@ -12,6 +12,8 @@ import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabel
 import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
+import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/WhiteLabelTaskGoalsSection";
+import { fetchSiteOutcomes, type SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
 import { ReportingStudioSplashOverlay } from "@/components/white-label-report/ReportingStudioSplashOverlay";
 import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga4ReportingDateRangePopover";
 import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
@@ -157,6 +159,29 @@ export default function WhiteLabelReportPage({
   );
   const appliedStart = dateHarness.compareRangeDraft.primary.startDate;
   const appliedEnd = dateHarness.compareRangeDraft.primary.endDate;
+
+  const [taskGoals, setTaskGoals] = useState<SeoOutcomeEntry[]>([]);
+  const [taskGoalsError, setTaskGoalsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!embedded || !embeddedSiteId) {
+      setTaskGoals([]);
+      setTaskGoalsError(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    setTaskGoalsError(null);
+    void fetchSiteOutcomes(embeddedSiteId, ctrl.signal).then((res) => {
+      if (ctrl.signal.aborted) return;
+      if (res.ok) {
+        setTaskGoals(res.entries);
+      } else {
+        setTaskGoals([]);
+        setTaskGoalsError(res.error ?? "Failed to load task goals");
+      }
+    });
+    return () => ctrl.abort();
+  }, [embedded, embeddedSiteId]);
 
   const [clientReport, setClientReport] = useState<WhiteLabelClientReport | null>(() =>
     !isAccounts && !needsSite && (token || sessionAuth)
@@ -598,13 +623,22 @@ export default function WhiteLabelReportPage({
             ) : activeTab === "spend" ? (
               <WhiteLabelSpendSection spend={clientReport.spend} />
             ) : activeTab === "seo" ? (
-              <WhiteLabelLeadsAndGscSection
-                ndusLeads={clientReport.ndusLeads!}
-                ga4={clientReport.ga4!}
-                gsc={clientReport.gsc!}
-                gbp={clientReport.gbp}
-                period={clientReport.period}
-              />
+              <>
+                {embedded ? (
+                  <WhiteLabelTaskGoalsSection
+                    entries={taskGoals}
+                    topPages={clientReport.gsc?.topPages ?? []}
+                    error={taskGoalsError}
+                  />
+                ) : null}
+                <WhiteLabelLeadsAndGscSection
+                  ndusLeads={clientReport.ndusLeads!}
+                  ga4={clientReport.ga4!}
+                  gsc={clientReport.gsc!}
+                  gbp={clientReport.gbp}
+                  period={clientReport.period}
+                />
+              </>
             ) : null}
           </div>
         ) : null}

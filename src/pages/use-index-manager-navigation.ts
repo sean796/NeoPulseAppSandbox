@@ -81,7 +81,12 @@ export function useIndexManagerNavigation({
         }
         return;
       }
-      if (isPulseHostPath(location.pathname) || location.pathname === "/agent-library" || location.pathname === "/changelog") {
+      if (
+        isPulseHostPath(location.pathname) ||
+        location.pathname === "/users" ||
+        location.pathname === "/agent-library" ||
+        location.pathname === "/changelog"
+      ) {
         navigate("/dashboard");
         return;
       }
@@ -151,6 +156,12 @@ export function useIndexManagerNavigation({
       }
       return;
     }
+    if (location.pathname === "/users") {
+      setManagerDashboardCluster("users");
+      writeStoredManagerSettingsCluster("users");
+      navigate("/dashboard", { replace: true });
+      return;
+    }
     if (location.pathname === "/agent-library") {
       setManagerDashboardCluster("agent-library");
       writeStoredManagerSettingsCluster("agent-library");
@@ -193,6 +204,12 @@ export function useIndexManagerNavigation({
         setManagerDashboardCluster("pulse-host");
         writeStoredManagerSettingsCluster("pulse-host");
         navigate(isPulseHostPath(location.pathname) ? location.pathname : "/pulse-host");
+        return;
+      }
+      if (tab === "users") {
+        setManagerDashboardCluster("users");
+        writeStoredManagerSettingsCluster("users");
+        navigate("/dashboard");
         return;
       }
       if (tab === "agent-library") {

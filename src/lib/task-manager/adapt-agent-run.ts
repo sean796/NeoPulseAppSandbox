@@ -6,6 +6,7 @@ import {
   resolveAgentRunRecipeKey,
 } from "@/lib/agent-runs/agent-run-navigation";
 import { agentRunSiteId } from "@/lib/agent-runs/agent-run-batch-key";
+import { isAgentRunNodeDiagnosticLabel } from "@/lib/agent-runs/agent-run-display";
 import { logger } from "@/lib/logger";
 import {
   getWorkspaceTask,
@@ -110,8 +111,8 @@ function progressFromAgentRun(run: AgentRun): number | undefined {
 }
 
 function stepFromAgentRun(run: AgentRun): string | undefined {
-  const steps = run.steps;
-  if (!steps?.length) return undefined;
+  const steps = (run.steps ?? []).filter((step) => !isAgentRunNodeDiagnosticLabel(step.label));
+  if (!steps.length) return undefined;
   const active = [...steps].reverse().find((step) => step.status === "running")
     ?? [...steps].reverse().find((step) => step.status === "done")
     ?? steps[steps.length - 1];
@@ -122,7 +123,7 @@ function stepFromAgentRun(run: AgentRun): string | undefined {
 function logLinesFromAgentRun(run: AgentRun): string[] {
   return (run.steps ?? [])
     .map((step) => (step.label ?? "").trim())
-    .filter((label) => label.length > 0);
+    .filter((label) => label.length > 0 && !isAgentRunNodeDiagnosticLabel(label));
 }
 
 function patchFromAgentRun(run: AgentRun) {

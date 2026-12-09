@@ -54,8 +54,7 @@ export async function analyzeScenarioInsertionPlan(args: {
   model?: string;
   signal?: AbortSignal;
 }): Promise<ScenarioPlacementPlan> {
-  const apiKey = args.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key is required for scenario placement");
+  const apiKey = args.apiKey?.trim() ?? "";
 
   const markdown = htmlBodyToMarkdownH2Projection(args.html);
   const sections = parseMarkdownSections(markdown).filter((s) => s.headerLevel === 2);

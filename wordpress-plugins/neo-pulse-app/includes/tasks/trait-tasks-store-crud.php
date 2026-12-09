@@ -484,16 +484,6 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 				? sanitize_key( (string) $payload['lastExecutionStatus'] )
 				: null,
 		);
-		$task = self::normalize_post_creator_task( $task, $project );
-		self::maybe_persist_post_creator_task( (int) $row['team_id'], (int) $row['id'], $payload, $task );
-		$task = self::normalize_gsc_reporting_task( $task, $project );
-		self::maybe_persist_gsc_reporting_task( (int) $row['team_id'], (int) $row['id'], $payload, $task );
-		$task = self::normalize_ads_reporting_task( $task, $project );
-		self::maybe_persist_ads_reporting_task( (int) $row['team_id'], (int) $row['id'], $payload, $task );
-		$task = self::normalize_research_local_dominator_task( $task, $project );
-		self::maybe_persist_research_local_dominator_task( (int) $row['team_id'], (int) $row['id'], $payload, $task );
-		$task = self::normalize_research_chatgpt_audit_task( $task, $project );
-		self::maybe_persist_research_chatgpt_audit_task( (int) $row['team_id'], (int) $row['id'], $payload, $task );
 		$task = self::normalize_automation_pulse_assignee( $task, $project, (int) $row['team_id'], (int) $row['id'] );
 		return $task;
 	}

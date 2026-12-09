@@ -7,49 +7,23 @@ import { TeamMailTestPanel } from "@/components/manager/teams/TeamMailTestPanel"
 import { CareerSubmissionsAdminPanel } from "@/components/careers/CareerSubmissionsAdminPanel";
 import { useTeam } from "@/contexts/TeamContext";
 
-export type UsersStudioSectionId =
-  | "agencies"
-  | "workspace"
-  | "members"
-  | "add-member"
-  | "mail"
-  | "applicants";
-
-export type TeamsSettingsContentProps = {
-  activeSection: UsersStudioSectionId;
-};
-
-export function TeamsSettingsContent({ activeSection }: TeamsSettingsContentProps) {
+export function TeamsSettingsContent() {
   const { activeTeam, teams } = useTeam();
   const hasTeam = teams.length > 0 && Boolean(activeTeam);
 
-  if (activeSection === "agencies") {
-    return <TeamAgenciesPanel />;
-  }
-
-  if (activeSection === "workspace") {
-    return <TeamWorkspacePanel />;
-  }
-
-  if (activeSection === "members") {
-    if (!hasTeam) return null;
-    return (
-      <>
-        <TeamSeatManagerPanel />
-        <TeamPendingInvitesPanel />
-      </>
-    );
-  }
-
-  if (activeSection === "add-member") {
-    if (!hasTeam) return null;
-    return <TeamInvitePanel />;
-  }
-
-  if (activeSection === "mail") {
-    if (!hasTeam) return null;
-    return <TeamMailTestPanel />;
-  }
-
-  return <CareerSubmissionsAdminPanel />;
+  return (
+    <>
+      <TeamAgenciesPanel />
+      <TeamWorkspacePanel />
+      {hasTeam ? (
+        <>
+          <TeamSeatManagerPanel />
+          <TeamPendingInvitesPanel />
+          <TeamInvitePanel />
+          <TeamMailTestPanel />
+        </>
+      ) : null}
+      <CareerSubmissionsAdminPanel />
+    </>
+  );
 }

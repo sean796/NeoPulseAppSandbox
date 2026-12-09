@@ -6,7 +6,6 @@ import { BlogGeneratorShell } from "@/components/blog-generator/BlogGeneratorShe
 import { IntegrationsTab } from "@/components/IntegrationsTab";
 import { ChatTabContent } from "@/components/chat/ChatTabContent";
 import { TasksTabContent } from "@/components/manager/tasks/TasksTabContent";
-import { UsersTabContent } from "@/components/manager/UsersTabContent";
 import { ImageStudioTabContent } from "@/components/video-generator/ImageStudioTabContent";
 import { VideoGeneratorTabContent } from "@/components/video-generator/VideoGeneratorTabContent";
 import { WhiteLabelEmbeddedHub } from "@/components/white-label-report/WhiteLabelEmbeddedHub";
@@ -75,7 +74,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
   const fullBleedTab =
     embedded &&
     (managerTab === "dashboard" ||
-      managerTab === "users" ||
       managerTab === "pulse-host" ||
       managerTab === "chat" ||
       managerTab === "tasks" ||
@@ -162,8 +160,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
                 "flex flex-col overflow-x-hidden overscroll-y-contain",
                 /* Integrations + Generator (incl. Opt): inner shells own vertical scroll; outer must not scroll */
                 managerTab === "dashboard" ||
-                  managerTab === "dashboard" ||
-                  managerTab === "users" ||
                   managerTab === "integrations" ||
                   managerTab === "knowledge" ||
                   managerTab === "generator" ||
@@ -246,10 +242,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
 
         <TabsContent value="tasks" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
           {managerTab === "tasks" ? <TasksTabContent /> : null}
-        </TabsContent>
-
-        <TabsContent value="users" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
-          {managerTab === "users" ? <UsersTabContent /> : null}
         </TabsContent>
 
         <ManagerWorkspaceSettingsTab

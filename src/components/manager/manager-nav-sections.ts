@@ -4,7 +4,6 @@ import {
   Clapperboard,
   Film,
   Image,
-  UserRound,
   Users,
   LayoutDashboard,
   MessageCircle,
@@ -82,7 +81,7 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
       {
         value: "dashboard-settings",
         label: "Settings",
-        description: "API keys, models, Google, Pulse Host, Agent Library, Skills Library, and Changelog",
+        description: "API keys, models, Google, Pulse Host, Users, Agent Library, Skills Library, and Changelog",
         icon: Settings2,
         openSettingsStudio: true,
       },
@@ -93,12 +92,6 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
     label: "Teams",
     icon: Users,
     items: [
-      {
-        value: "users",
-        label: "Users",
-        description: "Agency seats, invites, and member profiles",
-        icon: UserRound,
-      },
       {
         value: "chat",
         label: "Chat",

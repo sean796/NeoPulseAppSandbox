@@ -83,6 +83,8 @@ export type TaskSummaryClientMetrics = {
 export type TaskSummaryClientCard = {
   id: string;
   siteId: string;
+  /** Canonical site URL used for GSC page and query lookups. */
+  siteUrl?: string;
   name: string;
   tone: TaskSummaryHighlightTone;
   subtitle: string;

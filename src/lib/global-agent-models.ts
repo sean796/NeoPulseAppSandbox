@@ -40,10 +40,11 @@ export const TEXT_AGENT_MODEL_PRESETS: { value: string; label: string }[] = [
 ];
 
 export const DECISION_AGENT_MODEL_PRESETS: { value: string; label: string }[] = [
-  { value: "liquid/lfm-2.5-24b-a2b", label: "Liquid LFM2.5 24B (Checker & Router)" },
+  { value: GEMINI_4_HYDROGEN_MODEL, label: "Gemini 4 Hydrogen (Decision & Router)" },
   { value: GEMINI_FLASH_LITE_MODEL, label: "Gemini 2.5 Flash Lite" },
-  { value: DEEPSEEK_FLASH_MODEL, label: "DeepSeek V4.1 Flash" },
   { value: GEMINI_FLASH_MODEL, label: "Gemini 2.5 Flash" },
+  { value: DEEPSEEK_FLASH_MODEL, label: "DeepSeek V4.1 Flash" },
+  { value: "liquid/lfm-2.5-24b-a2b", label: "Liquid LFM2.5 24B (Checker & Router)" },
 ];
 
 export { IMAGE_MODEL_PRESETS, VIDEO_MODEL_PRESETS };

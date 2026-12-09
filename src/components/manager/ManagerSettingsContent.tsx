@@ -6,6 +6,7 @@ import { ManagerMasterRulesSettingsContent } from "@/components/manager/ManagerM
 import { DecisionTreeManagerContent } from "@/components/manager/decision-tree/DecisionTreeManagerContent";
 import { IntegrationsTab } from "@/components/IntegrationsTab";
 import { PulseHostTabContent } from "@/components/hosting/PulseHostTabContent";
+import { TeamsSettingsContent } from "@/components/manager/TeamsSettingsContent";
 import { AgentLibraryTabContent } from "@/components/manager/agents/AgentLibraryTabContent";
 import { ChangelogTabContent } from "@/components/manager/changelog/ChangelogTabContent";
 import { SettingsStudioShell } from "@/components/manager/settings/SettingsStudioShell";
@@ -309,6 +310,9 @@ export function ManagerSettingsContent({
       break;
     case "pulse-host":
       pane = <PulseHostTabContent />;
+      break;
+    case "users":
+      pane = <TeamsSettingsContent />;
       break;
     case "agent-library":
       pane = <AgentLibraryTabContent scope="agents" />;

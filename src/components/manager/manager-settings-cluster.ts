@@ -12,6 +12,7 @@ export type ManagerSettingsClusterId =
   | "decision-tree"
   | "google"
   | "pulse-host"
+  | "users"
   | "agent-library"
   | "skills-library"
   | "changelog";
@@ -27,6 +28,7 @@ const CLUSTER_IDS: readonly ManagerSettingsClusterId[] = [
   "decision-tree",
   "google",
   "pulse-host",
+  "users",
   "agent-library",
   "skills-library",
   "changelog",
@@ -39,6 +41,7 @@ const SETTINGS_ITEM_IDS: readonly ManagerSettingsItemId[] = [
   "decision-tree",
   "google",
   "pulse-host",
+  "users",
   "agent-library",
   "skills-library",
   "changelog",

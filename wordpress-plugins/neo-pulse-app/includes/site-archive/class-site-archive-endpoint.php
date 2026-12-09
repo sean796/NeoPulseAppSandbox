@@ -14,6 +14,29 @@ class Neo_Pulse_App_Site_Archive_Endpoint {
 	 * @param array<string,mixed> $body    JSON body.
 	 */
 	public static function dispatch_http( string $subpath, string $method, array $body ): void {
+		$subpath = trim( $subpath, '/' );
+		if ( $subpath === 'changes' && strtoupper( $method ) === 'POST' ) {
+			$user = Neo_Pulse_App_Auth_Session::require_user();
+			if ( ! $user ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unauthorized' ), 401 );
+				return;
+			}
+			$params = array(
+				'siteId'    => trim( (string) ( $body['siteId'] ?? '' ) ),
+				'siteName'  => trim( (string) ( $body['siteName'] ?? '' ) ),
+				'startDate' => trim( (string) ( $body['startDate'] ?? gmdate( 'Y-m-d', strtotime( '-90 days' ) ) ) ),
+				'endDate'   => trim( (string) ( $body['endDate'] ?? gmdate( 'Y-m-d' ) ) ),
+				'limit'     => isset( $body['limit'] ) ? max( 1, min( 30, (int) $body['limit'] ) ) : 25,
+			);
+			$res = Neo_Pulse_App_Platform_Data_Archive_Tools::tool_seo_repo_site_changes(
+				$body,
+				$params,
+				(string) ( $body['siteName'] ?? '' )
+			);
+			Neo_Pulse_App_Api_Dispatcher::send_json( $res, 200 );
+			return;
+		}
+
 		$auth = Neo_Pulse_App_White_Label_Sync_Endpoint::require_sync_key();
 		if ( $auth !== null ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( $auth['body'], $auth['statusCode'] );

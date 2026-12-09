@@ -25,7 +25,6 @@ import { buildPortfolioBlockedHosts } from "@/lib/portfolio-link-blocklist";
 import { getResearchModel } from "@/lib/optimization-settings-storage";
 import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
 import type { ResolvedPostCreatorSchedule } from "@/lib/post-creator/post-creator-schedule";
-import { extractChecklistItemTitle } from "@/lib/post-creator/post-creator-checklist-post-process";
 import { clearGoogleMapsImageSessionCache } from "@/lib/content-generation/google-maps-image-api";
 import {
   countSapMapsRowsByEntity,
@@ -154,13 +153,6 @@ async function processPostCreatorRow(
       if (payload.phase === "start") {
         const ext = options as PostCreatorBulkOptions;
         ext.postCreatorPhase.current = "content";
-        ext.harnessSectionIndex = payload.sectionIndex;
-        options.onProgress?.(
-          rowIndex,
-          totalRows,
-          `Harness ${payload.sectionIndex + 1}/${payload.totalSections}: ${extractChecklistItemTitle(payload.title)}…`,
-        );
-        ext.harnessSectionIndex = undefined;
       }
     },
   };
@@ -321,6 +313,25 @@ export async function runPostCreatorBulkRows(args: {
 
   const postCreatorPhase = { current: "keyword" as IntraRowPhase };
   const uploadedPosts: PostCreatorUploadedPost[] = [...priorUploadedPosts];
+  let lastEmittedProgress = "";
+  const formatRowProgressMessage = (rowIndex: number, raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    if (lower.startsWith("harness ")) return null;
+    const prefix = `Post ${rowIndex + 1}/${rows.length}: `;
+    if (lower.startsWith(`post ${rowIndex + 1}/${rows.length}:`)) {
+      return trimmed;
+    }
+    if (
+      lower.includes("generating blog content") ||
+      lower.includes("generating answer, overview") ||
+      lower.includes("(parallel)")
+    ) {
+      return `${prefix}writing content`;
+    }
+    return `${prefix}${trimmed}`;
+  };
   const bulkOptions: PostCreatorBulkOptions = {
     apiKey: dataForSeoKey,
     openRouterApiKey: openRouterKey,
@@ -341,11 +352,13 @@ export async function runPostCreatorBulkRows(args: {
     skipRowAiseoAudit,
     postCreatorPhase,
     onProgress: (rowIndex, _total, status) => {
-      if (!status?.trim()) return;
+      const formatted = formatRowProgressMessage(rowIndex, status ?? "");
+      if (!formatted || formatted === lastEmittedProgress) return;
+      lastEmittedProgress = formatted;
       onProgress?.({
         rowIndex,
         totalRows: rows.length,
-        message: status,
+        message: formatted,
         progress: rows.length > 0 ? (rowIndex + 0.5) / rows.length : undefined,
         intraRowPhase: postCreatorPhase.current,
         harnessSectionIndex: bulkOptions.harnessSectionIndex,

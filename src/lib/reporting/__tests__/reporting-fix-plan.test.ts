@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  DetailedFixPlanSchema,
+  fixPlanCacheKey,
+  readCachedFixPlan,
+  writeCachedFixPlan,
+  type DetailedFixPlan,
+} from "@/lib/reporting/reporting-fix-plan";
+import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
+
+function createMemoryLocalStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key: string) => store.get(key) ?? null,
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value));
+    },
+  };
+}
+
+const SAMPLE_PLAN: DetailedFixPlan = {
+  reasoning: {
+    observations: [
+      "GSC clicks dropped 52% from 44 to 21 while impressions remained flat.",
+      "Average position slipped to 29.2 on core junk removal and dumpster rental queries.",
+    ],
+    hypothesis:
+      "If we align title tags, H1s, and LocalBusiness schema with city-level junk removal and dumpster rental intent, then CTR and average position will recover because search snippets will match local commercial queries.",
+    successMetric:
+      "Recover GSC clicks from 21 toward 40+ and improve average position from 29.2 within 30 days.",
+  },
+  execution: {
+    kind: "content_optimizer",
+    postCount: 0,
+    optionalPrompt:
+      "Rewrite title tags, H1s, and LocalBusiness schema on /junk-removal/ and /dumpster-rental/.",
+  },
+  overview:
+    "Rewrite title tags, H1s, and LocalBusiness schema on core junk removal and dumpster rental pages to recover the 52% click drop.",
+  route: "neo_mcp",
+  targetPages: ["/junk-removal/", "/dumpster-rental/"],
+  todos: [
+    {
+      title: "Capture live before snapshot",
+      detail: "Read current titles, meta descriptions, H1s, and schema via Neo MCP.",
+      tool: "neo_mcp",
+    },
+    {
+      title: "Rewrite title tags and H1s",
+      detail: "Lead with service + city terms and pricing clarity on both service pages.",
+      tool: "neo_mcp",
+    },
+    {
+      title: "Inject LocalBusiness and FAQ schema",
+      detail: "Add structured JSON-LD matching the visible service and pricing copy.",
+      tool: "neo_mcp",
+    },
+    {
+      title: "Verify live pages and save proof",
+      detail: "Capture after snapshot and append before/after section to the site Google Doc.",
+      tool: "google_doc",
+    },
+  ],
+  verification: [
+    "Confirm updated title tags, H1s, and JSON-LD render on the live URLs.",
+    "Confirm before/after Google Doc proof is saved in the client Drive folder.",
+  ],
+  expectedImpact: "Lifts average position from 29.2 and reverses the 32% organic session decline.",
+};
+
+describe("reporting-fix-plan", () => {
+  beforeEach(() => {
+    const mem = createMemoryLocalStorage();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = mem;
+    (globalThis as unknown as { window: unknown }).window = { localStorage: mem };
+  });
+
+  it("validates a detailed fix plan against the schema", () => {
+    const parsed = DetailedFixPlanSchema.safeParse(SAMPLE_PLAN);
+    expect(parsed.success).toBe(true);
+  });
+
+  it("isolates cache keys by fingerprint, siteId, and fixIndex", () => {
+    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-1", "site-a", 1));
+    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-1", "site-b", 0));
+    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-2", "site-a", 0));
+  });
+
+  it("returns cached plan only when fingerprint, siteId, and fixIndex match", () => {
+    writeCachedFixPlan("fp-1", "site-a", 0, {
+      version: 1,
+      fingerprint: "fp-1",
+      generatedAt: "2026-12-09T16:50:00.000Z",
+      plan: SAMPLE_PLAN,
+    });
+
+    const hit = readCachedFixPlan("fp-1", "site-a", 0);
+    expect(hit?.plan.overview).toBe(SAMPLE_PLAN.overview);
+    expect(hit?.plan.reasoning.hypothesis).toBe(SAMPLE_PLAN.reasoning.hypothesis);
+
+    expect(readCachedFixPlan("fp-1", "site-a", 1)).toBeNull();
+    expect(readCachedFixPlan("fp-2", "site-a", 0)).toBeNull();
+  });
+
+  it("builds optimizer execution payload with resolved absolute URLs", () => {
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-a",
+      siteName: "You Junk It",
+      siteUrl: "https://youjunkit.ca",
+      fix: { title: "Fix titles on core pages", route: "neo_mcp" },
+      plan: SAMPLE_PLAN,
+    });
+    expect(cfg.executionKind).toBe("content_optimizer");
+    expect(cfg.executionPayload.targetUrls).toEqual([
+      "https://youjunkit.ca/junk-removal/",
+      "https://youjunkit.ca/dumpster-rental/",
+    ]);
+    expect(cfg.executionPayload.updateMode).toBe("update");
+  });
+
+  it("builds post_creator execution payload in draft mode", () => {
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-b",
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      fix: { title: "Build Hunter Douglas vs ALTA comparison guides", route: "creator_studio" },
+      plan: {
+        ...SAMPLE_PLAN,
+        route: "creator_studio",
+        execution: {
+          kind: "post_creator",
+          postCount: 2,
+          optionalPrompt: "Write 2 comparison guides for Hunter Douglas vs ALTA.",
+        },
+      },
+    });
+    expect(cfg.executionKind).toBe("post_creator");
+    expect(cfg.executionPayload.postCount).toBe(2);
+    expect(cfg.executionPayload.postDestination).toBe("draft");
+    expect(cfg.executionPayload.scheduleDraftOnly).toBe(true);
+  });
+});

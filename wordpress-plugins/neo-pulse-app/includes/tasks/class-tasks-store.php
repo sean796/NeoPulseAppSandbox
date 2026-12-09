@@ -12,7 +12,6 @@ require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-templates.php';
 require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-projects-sections.php';
 require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-crud.php';
 require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-recipe-defaults.php';
-require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-recipe-normalizers.php';
 require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-execution-payload.php';
 require_once $neo_pulse_app_tasks_store_dir . 'trait-tasks-store-queries-triggers.php';
 
@@ -39,7 +38,6 @@ class Neo_Pulse_App_Tasks_Store {
 	use Neo_Pulse_App_Tasks_Store_Trait_Projects_Sections;
 	use Neo_Pulse_App_Tasks_Store_Trait_Crud;
 	use Neo_Pulse_App_Tasks_Store_Trait_Recipe_Defaults;
-	use Neo_Pulse_App_Tasks_Store_Trait_Recipe_Normalizers;
 	use Neo_Pulse_App_Tasks_Store_Trait_Execution_Payload;
 	use Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers;
 

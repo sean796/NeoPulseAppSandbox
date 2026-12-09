@@ -104,11 +104,8 @@ export async function generateOptimizedContent(
   // === END CONTENT OPTIMIZER SPECIFICATION ===
 
 
-  // Load API key
-  const openRouterApiKey = loadApiKey();
-  if (!openRouterApiKey || openRouterApiKey.trim().length === 0) {
-    throw new Error('OpenRouter API key not found. Please set it in settings.');
-  }
+  // Load API key (optional: empty string routes through server OpenRouter app proxy)
+  const openRouterApiKey = loadApiKey()?.trim() ?? "";
 
   const skipMeta = skipMetaDescriptionGeneration === true;
 

@@ -1,5 +1,30 @@
-import skillMdRaw from "../../../skills/fact-checker/SKILL.md?raw";
-import factCheckRulesRaw from "../../../skills/fact-checker/references/fact-check-rules.md?raw";
+const viteRawSkillFiles: Record<string, string> =
+  typeof process === "undefined"
+    ? (import.meta.glob(
+        ["../../../skills/fact-checker/SKILL.md", "../../../skills/fact-checker/references/fact-check-rules.md"],
+        { query: "?raw", import: "default", eager: true },
+      ) as Record<string, string>)
+    : {};
+
+function readSkillMarkdown(relativePath: string): string {
+  const fromVite = viteRawSkillFiles[relativePath];
+  if (typeof fromVite === "string" && fromVite.length > 0) {
+    return fromVite;
+  }
+  if (typeof process !== "undefined") {
+    const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
+    if (typeof getBuiltin === "function") {
+      const fs = getBuiltin("node:fs") as { readFileSync: (p: URL, enc: "utf8") => string } | undefined;
+      if (fs) {
+        return fs.readFileSync(new URL(relativePath, import.meta.url), "utf8");
+      }
+    }
+  }
+  return "";
+}
+
+const skillMdRaw = readSkillMarkdown("../../../skills/fact-checker/SKILL.md");
+const factCheckRulesRaw = readSkillMarkdown("../../../skills/fact-checker/references/fact-check-rules.md");
 
 /** Calendar year appended to every fact-checker web search query. */
 export function getFactCheckerLatestYear(now: Date = new Date()): number {

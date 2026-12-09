@@ -316,7 +316,7 @@ class Neo_Pulse_App_Changelog_Route_Handlers {
 	/**
 	 * @return array<string,mixed>
 	 */
-	private static function payload(): array {
+	public static function payload(): array {
 		$state   = self::read_state();
 		$entries = $state['entries'];
 		usort(

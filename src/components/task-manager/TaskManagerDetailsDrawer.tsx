@@ -7,6 +7,7 @@ import {
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import { WorkspaceDetailsLiveMessage } from "@/components/shared/WorkspaceDetailsStack";
 import type { AgentRunLogTimelineRow } from "@/lib/agent-runs/agent-run-log-format";
+import { isAgentRunNodeDiagnosticLabel } from "@/lib/agent-runs/agent-run-display";
 import { formatAgentRunTimeOnly } from "@/lib/edmonton-time";
 import {
   isWorkspaceTaskTerminal,
@@ -48,7 +49,9 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
     });
   }
 
-  const logged = (task.logLines ?? []).filter((line) => line.trim().length > 0);
+  const logged = (task.logLines ?? []).filter(
+    (line) => line.trim().length > 0 && !isAgentRunNodeDiagnosticLabel(line),
+  );
   if (logged.length > 0) {
     logged.forEach((line, index) => {
       rows.push({
@@ -58,11 +61,11 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
         status: line.toLowerCase().includes("fail") || line.toLowerCase().includes("not confirmed") ? "error" : "done",
       });
     });
-  } else if (task.step?.trim() || pct) {
+  } else if ((task.step?.trim() && !isAgentRunNodeDiagnosticLabel(task.step)) || pct) {
     rows.push({
       key: `${task.id}-step`,
       timeLabel: updated,
-      label: task.step?.trim() || pct || "",
+      label: (task.step?.trim() && !isAgentRunNodeDiagnosticLabel(task.step) ? task.step.trim() : "") || pct || "",
       status: terminal ? (task.status === "done" ? "done" : "error") : "running",
       isActive: !terminal,
     });

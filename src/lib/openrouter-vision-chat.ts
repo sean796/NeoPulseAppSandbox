@@ -21,8 +21,7 @@ export async function openRouterVisionChatCompletion(params: {
   temperature?: number;
   maxTokens?: number;
 }): Promise<string> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
 
   const response = await postOpenRouterAppChatFetch( {
     method: "POST",

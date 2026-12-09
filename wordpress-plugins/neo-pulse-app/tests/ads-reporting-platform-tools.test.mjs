@@ -42,7 +42,6 @@ describe("ads reporting platform tools", () => {
     expect(resolver).toContain("googleAdsCustomerId");
 
     const store = readPhp("includes/tasks/class-tasks-store.php");
-    expect(store).toContain("normalize_ads_reporting_task");
     expect(store).toContain("ads-monthly-mom-report");
     expect(store).toContain("ads-mom-report");
 

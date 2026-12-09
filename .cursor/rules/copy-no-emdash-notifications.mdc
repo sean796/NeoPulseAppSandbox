@@ -11,10 +11,12 @@ alwaysApply: true
 - Prefer: a comma, a period and a new sentence, parentheses, or a hyphen when you need a short join (e.g. `DataForSEO + OpenRouter`).
 - Apply to user-visible strings, placeholders, `notify.*` messages, comments meant for product copy, and Markdown shown to users.
 
-## Helper text
+## Minimal redundancies (UI copy and code)
 
+- Do **not** repeat what an adjacent logo, heading, badge, or control already communicates (for example, never prefix splash status text with `"NEO Pulse · "` when the NEO Pulse logo is rendered above it).
 - Do **not** add explanatory blurbs under controls when the label or field already states the purpose (e.g. "No Integrations site required…" next to Temp seed).
 - Skip tips that only restate what the adjacent heading or button says.
+- In code, avoid redundant wrappers, duplicate labels, or repeated state/constants when one source of truth suffices.
 - If guidance is truly needed, keep it one short line and only where confusion is likely.
 
 ## Notifications

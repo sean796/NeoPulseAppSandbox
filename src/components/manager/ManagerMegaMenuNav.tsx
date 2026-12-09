@@ -4,7 +4,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import type { WordPressSite } from "@/components/integrations/types";
-import { openOrganicReporting } from "@/lib/reporting-nav";
+import {
+  NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT,
+  openOrganicReporting,
+} from "@/lib/reporting-nav";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/ui";
 
 import {
@@ -99,6 +102,7 @@ export function ManagerMegaMenuNav({
     (item: ManagerNavItem) => {
       if (item.children?.length) return;
       if (item.organicDashboard) {
+        window.dispatchEvent(new Event(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT));
         const site = resolveOrganicNavSite();
         if (site) {
           openOrganicReporting(navigate, location.pathname, site.id);

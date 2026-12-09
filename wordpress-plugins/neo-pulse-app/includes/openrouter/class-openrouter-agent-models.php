@@ -28,7 +28,7 @@ class Neo_Pulse_App_Openrouter_Agent_Models {
 	const DEFAULT_REPORT_MODEL   = 'deepseek/deepseek-v4.1-flash';
 	const DEFAULT_ADS_MODEL      = 'deepseek/deepseek-v4.1-flash';
 	const DEFAULT_VIDEO_MODEL    = 'heygen/video-1';
-	const DEFAULT_DECISION_MODEL = 'liquid/lfm-2.5-24b-a2b';
+	const DEFAULT_DECISION_MODEL = 'google/gemini-4-hydrogen';
 
 	const KEY_RESEARCH = 'neo-pulse-agent-research-model';
 	const KEY_BLOG     = 'neo-pulse-agent-blog-model';

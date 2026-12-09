@@ -5,6 +5,9 @@ export const ORGANIC_REPORTING_MANAGER_TAB = "organic-reporting";
 
 export const NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT = "neo-pulse-open-organic-reporting";
 
+/** Top-level Reporting menu: show the portfolio Overview hub, even when the tab is already mounted. */
+export const NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT = "neo-pulse-open-reporting-overview";
+
 export type OpenOrganicReportingDetail = { siteId: string };
 
 /** Index shell paths (`/`, `/dashboard/advance-blinds`, `/organic-reporting`, …). */

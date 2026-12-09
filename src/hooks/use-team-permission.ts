@@ -38,6 +38,7 @@ export function dashboardClusterToArea(cluster: string): TeamPermissionArea | nu
     "decision-tree": "ai-generation",
     google: "google",
     "pulse-host": "hosting",
+    users: "teams",
     "agent-library": "ai-generation",
     "skills-library": "ai-generation",
     changelog: "properties",

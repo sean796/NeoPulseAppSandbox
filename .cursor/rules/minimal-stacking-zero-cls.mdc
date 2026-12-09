@@ -4,40 +4,24 @@ globs: src/**/*.{tsx,ts,css}
 alwaysApply: true
 ---
 
-# Minimal stacking and zero CLS
+# Zero CLS (NO layout shift ever) and minimal stacking
 
-Flowbie UI must stay **stable and flat**. **Cumulative Layout Shift (CLS) is forbidden.** Do not ship patterns that move content after paint. Do not stack redundant wrappers or z-index layers when a simpler layout works.
+**Priority: highest (mandatory — apex UI rule).** **Cumulative Layout Shift (CLS) is strictly forbidden anywhere in the app.** Nothing may move, resize, grow, shrink, or jump by even 1px after paint or during state transitions (loading, saving, saved, hover, async data, modal open). Flowbie UI must stay **rock-solid, fixed-slot, and flat**.
 
-## Mandatory self-check (UI changes)
+## Mandatory self-check (every UI change — do not skip)
 
-**Will anything move, resize, or pop in after first paint?**
+**Will ANY button, badge, modal, toolbar, or sibling move or change width/height when state changes (idle -> loading -> done -> error)?**
 
-If yes, reserve space first or restructure so layout is fixed before data arrives.
-
-## Minimal element stacking
-
-**Forbidden:** deep wrapper trees, decorative nesting, overlapping absolute stacks, and z-index layering used to patch layout instead of fixing structure.
-
-### Do
-
-- Prefer **one semantic container** per section; siblings over nested shells.
-- Use **flex/grid** with gap and surface color for grouping (see flat design in `response-harness-mandatory-opener.mdc`).
-- Keep header/toolbar bands at **fixed height** (`UNIFIED_*_CLASS`, `h-8`, `min-h-8` patterns).
-- Collapse related controls into **one row or one column**, not wrapper inside wrapper inside card.
-
-### Do not
-
-- Do **not** add extra `<div>` / `<span>` wrappers "for spacing" when the parent can hold `gap` or padding.
-- Do **not** stack `absolute` + `relative` layers for normal document flow.
-- Do **not** use z-index towers (`z-10`, `z-20`, …) except for true overlays (modals, popovers, drawers).
-- Do **not** nest the same visual frame twice (card inside card, bordered box inside bordered box).
+If yes, lock its dimensions (`w-[...]`, `h-[...]`, `shrink-0`) BEFORE shipping. Never leave variable-width or variable-height state transitions.
 
 ## Zero CLS (explicitly forbidden practices)
 
-CLS happens when visible elements change size or position after load. **Treat any layout shift as a bug.**
+CLS happens when any visible element changes size or position after paint or on state change. **Treat any 1px shift as a blocking bug.**
 
 ### Forbidden
 
+- **Button width/height shifts on label or icon change**: swapping `"Send to Tasks"` -> `"Adding..."` -> `"Added to Tasks"` (or `"Save"` -> `"Saving..."` -> `"Saved"`) on an auto-width button so the button or its neighbors jump. Every stateful button MUST have a locked width (`w-[...]` / `[&>button]:w-full`) wide enough for its longest label.
+- **Modal/dialog height jumps**: using `max-h-[...]` alone on a modal that loads async content, causing the dialog box to grow or shrink when data arrives. Async modals MUST use a fixed height (`h-[82vh]`, `h-[640px]`, etc.) with `overflow-y-auto` inside the body.
 - Mounting/unmounting toolbar or header controls that **change band height** when state toggles.
 - Showing/hiding blocks without **reserved space** (no sudden height collapse or expansion).
 - Injecting banners, errors, or counts **above** content that pushes the page down without a reserved slot.

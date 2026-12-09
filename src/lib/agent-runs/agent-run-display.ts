@@ -121,6 +121,7 @@ export function isAgentRunNodeDiagnosticLabel(label: string | null | undefined):
   if (!trimmed) return false;
   if (trimmed.includes("NODE_TLS_REJECT_UNAUTHORIZED")) return true;
   if (trimmed.includes("node --trace-warnings")) return true;
+  if (trimmed.includes("[LLM]") || trimmed.includes("[WP]")) return true;
   return (
     trimmed.startsWith("(node:") &&
     (trimmed.includes("Warning:") || trimmed.includes("DeprecationWarning"))

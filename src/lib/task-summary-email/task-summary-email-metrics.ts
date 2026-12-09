@@ -62,8 +62,8 @@ export type WeeklySummaryMetrics = {
   fetchedAt: string;
 };
 
-/** Hub cold build can take ~10s; give up before the UI hangs forever. */
-const WEEKLY_SUMMARY_METRICS_TIMEOUT_MS = 45_000;
+/** Hub cold build across all clients can take >45s; allow up to 2 minutes before timing out. */
+const WEEKLY_SUMMARY_METRICS_TIMEOUT_MS = 120_000;
 
 function mergeAbortSignals(user?: AbortSignal, timeoutMs = WEEKLY_SUMMARY_METRICS_TIMEOUT_MS): AbortSignal {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -184,6 +184,7 @@ export function baselineClientCards(metrics: WeeklySummaryMetrics): TaskSummaryC
     return {
       id: `client-${client.site.id}`,
       siteId: client.site.id,
+      siteUrl: client.site.siteUrl,
       name: client.site.name,
       tone: toneFromMonthlyGa4(client.monthly, warmingPhase),
       subtitle: "",

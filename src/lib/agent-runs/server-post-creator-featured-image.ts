@@ -22,9 +22,6 @@ export async function generateServerPostCreatorFeaturedImage(args: {
   blueprintPurpose?: string;
 }): Promise<ServerPostCreatorFeaturedImageResult> {
   const apiKey = (await resolveOpenRouterApiKeyForHarness()).trim();
-  if (!apiKey) {
-    throw new Error("OpenRouter API key required for featured image.");
-  }
 
   const flowTitle = args.title.trim() || args.keyword.trim();
   const flowPurpose = args.blueprintPurpose?.trim() || buildFocusedArticlePurpose(args.keyword);

@@ -1,0 +1,464 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, Check, RefreshCw, Wand2, X } from "lucide-react";
+import { Button } from "@/ui";
+import { ExecutionPlanSplashOverlay } from "@/components/white-label-report/ExecutionPlanSplashOverlay";
+import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
+import {
+  getOrGenerateDetailedFixPlan,
+  type DetailedFixPlan,
+  type DetailedFixPlanResult,
+  type FixPlanTodo,
+} from "@/lib/reporting/reporting-fix-plan";
+import {
+  toneMeta,
+  type TaskSummaryClientCard,
+} from "@/lib/task-summary-email/task-summary-email-types";
+
+export type SelectedFixModalTarget = {
+  card: TaskSummaryClientCard;
+  fix: PriorityFix;
+  fixIndex: number;
+  taskKey: string;
+};
+
+type TaskState = "idle" | "saving" | "saved" | "error";
+
+const TOOL_META: Record<FixPlanTodo["tool"], { label: string; color: string }> = {
+  neo_mcp: { label: "Neo MCP", color: "#22d3ee" },
+  creator_studio: { label: "Creator Studio", color: "#f59e0b" },
+  google_doc: { label: "Google Doc", color: "#84bd00" },
+};
+
+export function formatDetailedPlanForTask(
+  fix: PriorityFix,
+  plan: DetailedFixPlan | null,
+  receiptDocUrl?: string | null,
+): string {
+  const receiptBlock = [
+    "",
+    "Google Doc Receipt:",
+    receiptDocUrl
+      ? `- Live Google Doc: ${receiptDocUrl}`
+      : "- Create and verify a finished Google Doc receipt with before/after live proof and link it to this task.",
+    "- Update this doc with before/after live snapshots and verification notes before marking the task complete.",
+  ];
+  if (!plan) {
+    return [
+      fix.title,
+      `Route: ${TOOL_META[fix.route].label}`,
+      ...receiptBlock,
+    ].join("\n");
+  }
+  return [
+    "Reasoning & Hypothesis:",
+    "Observations & Evidence:",
+    ...plan.reasoning.observations.map((obs) => `- ${obs}`),
+    `Hypothesis: ${plan.reasoning.hypothesis}`,
+    `Success Metric: ${plan.reasoning.successMetric}`,
+    "",
+    plan.overview,
+    `Route: ${TOOL_META[plan.route].label}`,
+    `Target pages: ${plan.targetPages.join("; ")}`,
+    "",
+    "Todos:",
+    ...plan.todos.map(
+      (todo, i) => `${i + 1}. [${TOOL_META[todo.tool].label}] ${todo.title} - ${todo.detail}`,
+    ),
+    "",
+    "Verification:",
+    ...plan.verification.map((item) => `- ${item}`),
+    "",
+    `Expected impact: ${plan.expectedImpact}`,
+    ...receiptBlock,
+  ].join("\n");
+}
+
+export function PriorityFixPlanModal({
+  target,
+  fingerprint,
+  taskState,
+  onClose,
+  onSendToTasks,
+}: {
+  target: SelectedFixModalTarget | null;
+  fingerprint: string;
+  taskState: TaskState;
+  onClose: () => void;
+  onSendToTasks: (
+    taskKey: string,
+    siteId: string,
+    siteName: string,
+    fix: PriorityFix,
+    plan: DetailedFixPlan | null,
+  ) => void;
+}) {
+  const [result, setResult] = useState<DetailedFixPlanResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [statusText, setStatusText] = useState("Building execution plan");
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const loadPlan = useCallback(
+    async (nextTarget: SelectedFixModalTarget, forceRefresh = false) => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      setLoading(true);
+      setStatusText("Pulling GSC page & query evidence");
+      setError(null);
+      try {
+        const res = await getOrGenerateDetailedFixPlan({
+          fingerprint,
+          card: nextTarget.card,
+          fix: nextTarget.fix,
+          fixIndex: nextTarget.fixIndex,
+          forceRefresh,
+          signal: ctrl.signal,
+          onStatus: (next) => {
+            if (!ctrl.signal.aborted) setStatusText(next);
+          },
+        });
+        if (!ctrl.signal.aborted) {
+          setResult(res);
+        }
+      } catch (err) {
+        if (!ctrl.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Failed to generate detailed plan.");
+        }
+      } finally {
+        if (!ctrl.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [fingerprint],
+  );
+
+  useEffect(() => {
+    if (!target) {
+      abortRef.current?.abort();
+      setResult(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setResult(null);
+    void loadPlan(target, false);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [loadPlan, target]);
+
+  useEffect(() => {
+    if (!target) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose, target]);
+
+  const [drawerWidth, setDrawerWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("neo-pulse-fix-plan-drawer-width:v1"));
+      if (Number.isFinite(saved) && saved >= 420 && saved <= 1400) return saved;
+    } catch {
+      // ignore
+    }
+    return 680;
+  });
+  const [dragging, setDragging] = useState(false);
+
+  const handleResizeStart = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = drawerWidth;
+      setDragging(true);
+      const onMove = (ev: PointerEvent) => {
+        const maxWidth = Math.max(480, Math.floor(window.innerWidth * 0.92));
+        const next = Math.min(maxWidth, Math.max(420, startWidth + (ev.clientX - startX)));
+        setDrawerWidth(next);
+      };
+      const onUp = (ev: PointerEvent) => {
+        const maxWidth = Math.max(480, Math.floor(window.innerWidth * 0.92));
+        const next = Math.min(maxWidth, Math.max(420, startWidth + (ev.clientX - startX)));
+        setDrawerWidth(next);
+        setDragging(false);
+        try {
+          localStorage.setItem("neo-pulse-fix-plan-drawer-width:v1", String(next));
+        } catch {
+          // ignore
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [drawerWidth],
+  );
+
+  const open = Boolean(target);
+  const tone = target ? toneMeta(target.card.tone) : null;
+  const activeRoute = result?.plan.route ?? target?.fix.route ?? "neo_mcp";
+  const routeBadge = TOOL_META[activeRoute];
+
+  return (
+    <aside
+      role="dialog"
+      aria-modal="false"
+      aria-label="Priority fix execution plan"
+      aria-hidden={!open}
+      style={{ width: `${drawerWidth}px` }}
+      className={`fixed bottom-12 left-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-40 flex max-w-[92vw] flex-col overflow-hidden border-r border-white/10 bg-[hsl(0_0%_6%)] text-white shadow-[8px_0_32px_rgba(0,0,0,0.55)] ${
+        dragging ? "select-none transition-none" : "transition-[transform,opacity] duration-200 ease-out"
+      } ${
+        open
+          ? "pointer-events-auto visible translate-x-0 opacity-100"
+          : "pointer-events-none invisible -translate-x-full opacity-0"
+      }`}
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize plan drawer"
+        onPointerDown={handleResizeStart}
+        className="absolute inset-y-0 right-0 z-50 w-2 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 active:bg-primary/70"
+      />
+      {target && tone ? (
+        <>
+          <header className="shrink-0 space-y-2.5 border-b border-zinc-900 bg-black px-5 py-4 text-left">
+        <div className="flex h-9 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+            <span className="truncate text-base font-bold text-white">
+              {target.card.name}
+            </span>
+            <span
+              className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
+              style={{ background: tone.badge, color: tone.dot }}
+            >
+              {tone.label}
+            </span>
+            <span
+              className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-bold"
+              style={{ color: routeBadge.color }}
+            >
+              {routeBadge.label}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="tool"
+              icon={RefreshCw}
+              className="gap-2 px-3"
+              disabled={loading}
+              onClick={() => void loadPlan(target, true)}
+            >
+              Refresh
+            </Button>
+            <div className="flex w-[168px] shrink-0 [&>button]:w-full [&>button]:justify-center">
+              <Button
+                type="button"
+                variant="run"
+                icon={Wand2}
+                className="gap-2"
+                disabled={taskState === "saving"}
+                aria-busy={taskState === "saving"}
+                onClick={() =>
+                  onSendToTasks(
+                    target.taskKey,
+                    target.card.siteId,
+                    target.card.name,
+                    target.fix,
+                    result?.plan ?? null,
+                  )
+                }
+              >
+                Send to Tasks
+              </Button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close plan pane"
+              title="Close plan pane"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <h3 className="text-lg font-bold leading-snug text-white">
+          {target.fix.title}
+        </h3>
+        <p className="truncate text-base text-muted-foreground">
+          {loading
+            ? "Building detailed execution plan..."
+            : result
+              ? result.fromCache
+                ? "Cached plan (0 tokens) · Runs live with before/after Google Doc proof"
+                : "Fresh plan · Runs live with before/after Google Doc proof"
+              : "Runs live with before/after Google Doc proof"}
+        </p>
+      </header>
+
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+              <ExecutionPlanSplashOverlay
+                visible={loading || (!result && !error)}
+                statusText={statusText}
+                ariaLabel={statusText}
+              />
+              <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
+                {error ? (
+                  <div
+                    className="flex items-center justify-between gap-4 rounded-xl bg-black px-4 py-3"
+                    style={{ borderLeft: "4px solid #ef4444" }}
+                  >
+                    <div className="flex items-center gap-2.5 text-base text-zinc-200">
+                      <AlertCircle className="h-5 w-5 shrink-0 text-[#ef4444]" aria-hidden />
+                      <span>{error}</span>
+                    </div>
+                    <Button type="button" variant="tool" onClick={() => void loadPlan(target, true)}>
+                      Retry
+                    </Button>
+                  </div>
+                ) : result ? (
+                  <>
+                    <section
+                      className="space-y-3 bg-zinc-900/60 px-4 py-3.5"
+                      style={{ borderTop: "2px solid #22d3ee" }}
+                    >
+                      <h4 className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+                        Reasoning &amp; Hypothesis
+                      </h4>
+                      <div>
+                        <p className="mb-1.5 text-base font-semibold text-white">
+                          Observations &amp; Evidence
+                        </p>
+                        <ul className="space-y-1.5">
+                          {result.plan.reasoning.observations.map((obs, i) => (
+                            <li
+                              key={`${obs}-${i}`}
+                              className="flex items-start gap-2 text-base leading-relaxed text-zinc-300"
+                            >
+                              <span
+                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
+                                aria-hidden
+                              />
+                              <span>{obs}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="border-t border-zinc-800/80 pt-3">
+                        <p className="mb-1 text-base font-semibold text-white">
+                          Hypothesis
+                        </p>
+                        <p className="text-base leading-relaxed text-zinc-200">
+                          {result.plan.reasoning.hypothesis}
+                        </p>
+                      </div>
+                      <div className="border-t border-zinc-800/80 pt-3">
+                        <p className="mb-1 text-base font-semibold text-white">
+                          Success Metric
+                        </p>
+                        <p className="text-base leading-relaxed text-[#84bd00]">
+                          {result.plan.reasoning.successMetric}
+                        </p>
+                      </div>
+                    </section>
+
+                    <section className="rounded-xl bg-black px-4 py-3.5">
+                      <h4 className="mb-1.5 text-base font-bold uppercase tracking-wider text-zinc-400">
+                        Overview
+                      </h4>
+                      <p className="text-base leading-relaxed text-zinc-100">{result.plan.overview}</p>
+                    </section>
+
+                    <section className="space-y-2">
+                      <h4 className="text-base font-bold uppercase tracking-wider text-zinc-400">
+                        Target Pages
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {result.plan.targetPages.map((page) => (
+                          <span
+                            key={page}
+                            className="rounded-full bg-black px-3 py-1 text-base font-medium text-zinc-200"
+                          >
+                            {page}
+                          </span>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="space-y-2">
+                      <h4 className="text-base font-bold uppercase tracking-wider text-zinc-400">
+                        Execution Todos
+                      </h4>
+                      <ol className="flex flex-col gap-2">
+                        {result.plan.todos.map((todo, idx) => {
+                          const tool = TOOL_META[todo.tool];
+                          return (
+                            <li
+                              key={`${idx}-${todo.title}`}
+                              className="flex flex-col gap-1.5 rounded-xl bg-black px-4 py-3"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
+                                    {idx + 1}
+                                  </span>
+                                  <span className="text-base font-bold text-white">{todo.title}</span>
+                                </div>
+                                <span
+                                  className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-bold"
+                                  style={{ color: tool.color }}
+                                >
+                                  {tool.label}
+                                </span>
+                              </div>
+                              <p className="pl-8 text-base leading-snug text-zinc-300">
+                                {todo.detail}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+
+                    <section className="rounded-xl bg-black px-4 py-3.5">
+                      <h4 className="mb-2 text-base font-bold uppercase tracking-wider text-zinc-400">
+                        Verification
+                      </h4>
+                      <ul className="space-y-1.5 text-base text-zinc-200">
+                        {result.plan.verification.map((item, idx) => (
+                          <li key={`${idx}-${item}`} className="flex items-start gap-2">
+                            <Check className="mt-1 h-4 w-4 shrink-0 text-[#84bd00]" aria-hidden />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
+                    <section
+                      className="rounded-xl bg-black px-4 py-3.5"
+                      style={{ borderLeft: "4px solid #84bd00" }}
+                    >
+                      <h4 className="mb-1 text-base font-bold uppercase tracking-wider text-[#84bd00]">
+                        Expected Impact
+                      </h4>
+                      <p className="text-base text-zinc-100">{result.plan.expectedImpact}</p>
+                    </section>
+                  </>
+                ) : null}
+              </div>
+          </div>
+        </>
+      ) : null}
+    </aside>
+  );
+}

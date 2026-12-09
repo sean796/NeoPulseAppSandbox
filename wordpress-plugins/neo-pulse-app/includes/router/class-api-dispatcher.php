@@ -235,6 +235,12 @@ class Neo_Pulse_App_Api_Dispatcher {
 			return;
 		}
 
+		if ( 0 === strpos( $route, 'seo-outcomes/' ) ) {
+			@set_time_limit( 60 );
+			Neo_Pulse_App_Seo_Outcomes_Endpoint::dispatch_http( substr( $route, strlen( 'seo-outcomes/' ) ), $method, $body );
+			return;
+		}
+
 		if ( 0 === strpos( $route, 'gsc/' ) ) {
 			Neo_Pulse_App_Gsc_Route_Handlers::dispatch_http( substr( $route, 4 ), $method, $body );
 			return;

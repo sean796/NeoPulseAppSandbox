@@ -85,10 +85,7 @@ export async function resolveBulkWordPressPostTitle(args: {
   const kw = args.focusKeyword.trim();
   const place = args.entity?.trim() ?? "";
   const model = args.model?.trim() || getMetaModel(args.siteId);
-  const apiKey = args.apiKey.trim();
-  if (!apiKey) {
-    throw new Error("Title agent requires an OpenRouter API key");
-  }
+  const apiKey = args.apiKey?.trim() ?? "";
 
   const candidateLines = [
     titleCandidateLine("research_seo_title", args.candidates.researchSeoTitle),

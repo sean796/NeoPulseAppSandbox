@@ -95,7 +95,7 @@ class Neo_Pulse_App_Wp_Post_Fields {
 		}
 
 		$payload_json = wp_json_encode( $decoded );
-		$code         = 'return (function(){ $post_id=' . (int) $post_id . '; $schema=json_decode(' . wp_json_encode( $payload_json ) . ', true); if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ return array("ok"=>false,"error"=>"Empty or invalid FAQPage schema"); } update_post_meta($post_id,"neo_pulse_seo_schema_FAQPage",wp_slash($schema)); return array("ok"=>true,"updated"=>array("neo_pulse_seo_schema_FAQPage")); })();';
+		$code         = 'return (function(){ $post_id=' . (int) $post_id . '; $schema=json_decode(' . wp_json_encode( $payload_json ) . ', true); if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ return array("ok"=>false,"error"=>"Empty or invalid FAQPage schema"); } update_post_meta($post_id,"rank_math_schema_FAQPage",wp_slash($schema)); return array("ok"=>true,"updated"=>array("rank_math_schema_FAQPage")); })();';
 
 		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
 		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
@@ -131,17 +131,20 @@ class Neo_Pulse_App_Wp_Post_Fields {
 			switch ( (string) $k ) {
 				case 'seo_title':
 				case 'neo_pulse_seo_title':
-					$meta['neo_pulse_seo_title'] = $str;
+				case 'rank_math_title':
+					$meta['rank_math_title'] = $str;
 					break;
 				case 'meta_description':
 				case 'seo_meta_description':
 				case 'neo_pulse_seo_description':
-					$meta['neo_pulse_seo_description'] = $str;
+				case 'rank_math_description':
+					$meta['rank_math_description'] = $str;
 					break;
 				case 'keyword_focus':
 				case 'focus_keyword':
 				case 'neo_pulse_seo_focus_keyword':
-					$meta['neo_pulse_seo_focus_keyword'] = $str;
+				case 'rank_math_focus_keyword':
+					$meta['rank_math_focus_keyword'] = $str;
 					$custom['keyword_focus'] = $str;
 					break;
 				case 'faq':
@@ -356,7 +359,7 @@ class Neo_Pulse_App_Wp_Post_Fields {
 		}
 
 		$fields_json = wp_json_encode( $acf_payload );
-		$code        = 'return (function(){ $post_id=' . (int) $post_id . '; $fields=json_decode(' . wp_json_encode( $fields_json ) . ', true); if(!is_array($fields)||!$fields){ return array("ok"=>false,"error"=>"No fields","updated"=>array()); } $updated=array(); foreach($fields as $name=>$value){ $name=(string)$name; if($name==="neo_pulse_seo_schema_FAQPage"){ $schema=$value; if(is_string($schema)){ $trim=trim($schema); if(preg_match("#<script[^>]*>([\\s\\S]*?)</script>#i",$trim,$m)){ $trim=trim($m[1]); } $schema=json_decode($trim,true); } if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ continue; } if(empty($schema["metadata"])||!is_array($schema["metadata"])){ $schema["metadata"]=array("title"=>"FAQ","type"=>"template","isPrimary"=>false); } update_post_meta($post_id,"neo_pulse_seo_schema_FAQPage",wp_slash($schema)); $updated[]=$name; continue; } if(function_exists("update_field")){ update_field($name,$value,$post_id); } update_post_meta($post_id,$name,$value); if($name==="seo_title"||$name==="neo_pulse_seo_title"){ update_post_meta($post_id,"neo_pulse_seo_title",$value); } if($name==="meta_description"||$name==="seo_meta_description"||$name==="neo_pulse_seo_description"){ update_post_meta($post_id,"neo_pulse_seo_description",$value); } if($name==="keyword_focus"||$name==="focus_keyword"||$name==="neo_pulse_seo_focus_keyword"){ update_post_meta($post_id,"neo_pulse_seo_focus_keyword",$value); update_post_meta($post_id,"keyword_focus",$value); } $updated[]=$name; } return array("ok"=>true,"updated"=>$updated,"method"=>"neo-mcp"); })();';
+		$code        = 'return (function(){ $post_id=' . (int) $post_id . '; $fields=json_decode(' . wp_json_encode( $fields_json ) . ', true); if(!is_array($fields)||!$fields){ return array("ok"=>false,"error"=>"No fields","updated"=>array()); } $updated=array(); foreach($fields as $name=>$value){ $name=(string)$name; if($name==="neo_pulse_seo_schema_FAQPage"||$name==="rank_math_schema_FAQPage"){ $schema=$value; if(is_string($schema)){ $trim=trim($schema); if(preg_match("#<script[^>]*>([\\s\\S]*?)</script>#i",$trim,$m)){ $trim=trim($m[1]); } $schema=json_decode($trim,true); } if(!is_array($schema)||empty($schema["@type"])||empty($schema["mainEntity"])||!is_array($schema["mainEntity"])){ continue; } if(empty($schema["metadata"])||!is_array($schema["metadata"])){ $schema["metadata"]=array("title"=>"FAQ","type"=>"template","isPrimary"=>false); } update_post_meta($post_id,"rank_math_schema_FAQPage",wp_slash($schema)); $updated[]="rank_math_schema_FAQPage"; continue; } if(function_exists("update_field")){ update_field($name,$value,$post_id); } update_post_meta($post_id,$name,$value); if($name==="seo_title"||$name==="neo_pulse_seo_title"||$name==="rank_math_title"){ update_post_meta($post_id,"rank_math_title",$value); } if($name==="meta_description"||$name==="seo_meta_description"||$name==="neo_pulse_seo_description"||$name==="rank_math_description"){ update_post_meta($post_id,"rank_math_description",$value); } if($name==="keyword_focus"||$name==="focus_keyword"||$name==="neo_pulse_seo_focus_keyword"||$name==="rank_math_focus_keyword"){ update_post_meta($post_id,"rank_math_focus_keyword",$value); update_post_meta($post_id,"keyword_focus",$value); } $updated[]=$name; } return array("ok"=>true,"updated"=>$updated,"method"=>"neo-mcp"); })();';
 
 		$mcp = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
 		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );

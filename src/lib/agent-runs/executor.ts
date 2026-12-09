@@ -18,6 +18,7 @@ import { AGENT_RUN_STEP_KEYS } from "@/lib/agent-runs/agent-run-step-keys";
 import { mergeAgentRunDeliveryFields } from "@/lib/agent-runs/agent-run-log-format";
 import { runTaskExecutionClientHarness } from "@/lib/agent-runs/run-task-execution-client";
 import { contentGapResultFromRun } from "@/lib/agent-runs/run-content-gap-check-client-harness";
+import { attachCompletionGoogleDocToTask } from "@/lib/agent-runs/task-completion-google-doc";
 import type { AgentRun, AgentRunResult } from "@/lib/agent-runs-types";
 import { isAgentRunTerminal } from "@/lib/agent-runs-types";
 import type { WordPressSite } from "@/components/integrations/types";
@@ -116,16 +117,26 @@ async function closeRunFromTaskExecution(run: AgentRun): Promise<AgentRunResult 
       },
       execResult,
     );
+    let finalResult = mergedResult;
+    if (run.taskId > 0) {
+      const attached = await attachCompletionGoogleDocToTask({
+        run,
+        result: mergedResult,
+      });
+      if (attached.ok && attached.webViewLink && !mergedResult.googleDriveWebViewLink) {
+        finalResult = { ...mergedResult, googleDriveWebViewLink: attached.webViewLink };
+      }
+    }
     await patchAgentRun(run.teamId, run.id, {
       status: "done",
-      result: mergedResult,
+      result: finalResult,
       clientBatchKey: run.clientBatchKey || run.result?.batchKey,
     });
     return {
       updated,
       message: execution.progress?.message || "Task execution completed",
       batchKey: run.clientBatchKey || run.result?.batchKey,
-      ...(mergedResult ?? {}),
+      ...(finalResult ?? {}),
     };
   }
 
@@ -361,19 +372,47 @@ async function executeAgentRunOnce(
     await flushAgentRunCheckpointPatch(teamId, activeRun.id);
     await finalizeOpenAgentRunSteps(teamId, activeRun.id, activeRun);
 
+    let finalResult = result;
+    if (activeRun.taskId > 0) {
+      const latestForDoc = (await fetchAgentRun(teamId, activeRun.id)) ?? activeRun;
+      const attached = await attachCompletionGoogleDocToTask({
+        run: latestForDoc,
+        result,
+        sites: pool,
+      });
+      if (attached.ok && attached.webViewLink) {
+        if (!result.googleDriveWebViewLink) {
+          finalResult = { ...result, googleDriveWebViewLink: attached.webViewLink };
+        }
+        await appendAgentRunStep(
+          teamId,
+          activeRun.id,
+          { label: "Attached completion Google Doc to task", status: "done" },
+          latestForDoc,
+        );
+      } else if (attached.error) {
+        await appendAgentRunStep(
+          teamId,
+          activeRun.id,
+          { label: `Completion Google Doc failed: ${attached.error}`, status: "error" },
+          latestForDoc,
+        );
+      }
+    }
+
     const terminalStatus = "done";
 
     patchAgentRunInList(activeRun.id, {
       status: terminalStatus,
       errorMessage: "",
-      result,
-      clientBatchKey: result.batchKey,
+      result: finalResult,
+      clientBatchKey: finalResult.batchKey,
     });
     await patchAgentRun(teamId, activeRun.id, {
       status: terminalStatus,
       errorMessage: "",
-      result,
-      clientBatchKey: result.batchKey,
+      result: finalResult,
+      clientBatchKey: finalResult.batchKey,
     });
 
   } catch (err) {

@@ -1,0 +1,36 @@
+---
+description: Canonical NEO Pulse splash and loading screen layout (logo + unique feature SVG + silver-sheen text)
+alwaysApply: true
+---
+
+# NEO Pulse splash screen standard (mandatory)
+
+Every full-pane splash screen or loading overlay in NEO Pulse MUST follow the **exact same canonical layout**. Never omit the NEO Pulse logo, never shift alignment, and never reuse another feature's SVG graphic for a different workspace.
+
+## Canonical layout (always identical)
+
+Centered vertically and horizontally on pure black (`bg-black`), `flex flex-col items-center justify-center gap-7 px-6 py-8 select-none`:
+
+1. **Top — Breathing NEO Pulse Logo**:
+   - Always render `<NeoPulseSplashMark size="splash" />` from `@/components/overview/studio/NeoPulseSplashMark`.
+   - Never ship a splash screen without the NEO Pulse logo.
+2. **Middle — Unique Feature SVG Graphic**:
+   - Container: `relative flex w-[22rem] max-w-[calc(100%-1rem)] flex-col items-center justify-center rounded-lg bg-zinc-900/70 px-4 py-4`.
+   - Inner SVG stage: `relative flex h-36 w-full items-center justify-center overflow-hidden` with `viewBox="0 0 320 148"`.
+   - **Must be a new, domain-specific architectural SVG graphic** tailored to that feature (flat zinc `#18181b` / `#27272a` panels, `#3f3f46` strokes, metallic silver sheen sweep, `#84bd00` NEO green accents).
+   - Use `useId()` for `<defs>` gradient and `clipPath` IDs so multiple overlays never collide.
+   - Do **not** copy or import `CreatorStudioSplashVisual` into unrelated features.
+3. **Bottom — Metallic Silver-Sheen Status Text**:
+   - Fixed-height slot (`flex h-14 w-full max-w-lg items-center justify-center px-4`) for **zero CLS**.
+   - `text-xl font-semibold tracking-tight text-center line-clamp-2` with animated metallic silver shimmer gradient (`linear-gradient(100deg, rgb(161 161 170) 35%, rgb(255 255 255) 50%, rgb(161 161 170) 65%)`, `backgroundSize: "200% 100%"`, `backgroundClip: "text"`, `color: "transparent"`).
+   - **Never repeat "NEO Pulse"** (e.g. `"NEO Pulse · ..."`) in `statusText` or `ariaLabel` — the NEO Pulse logo is already directly above it. Keep status text concise and action-only (e.g. `"Loading portfolio overview"`, `"Refreshing portfolio brief"`, `"Building execution plan"`).
+4. **Motion & Accessibility**:
+   - Include `@media (prefers-reduced-motion: reduce)` disabling splash animations.
+   - Use `role="status"`, `aria-live="polite"`, and a descriptive `aria-label`.
+   - Overlay mounts with `absolute inset-0 z-10` inside a `relative min-h-0 flex-1 overflow-hidden` container so showing/hiding causes **zero layout shift**.
+
+## Reference implementations
+
+- `src/components/white-label-report/ReportingStudioSplashOverlay.tsx` (Reporting & Portfolio Overview)
+- `src/components/manager/tasks/MeetingImportSplash.tsx` (Tasks & Meeting Import)
+- `src/components/overview/studio/ContentOptimizerSplashOverlay.tsx` (Content Optimizer)

@@ -505,9 +505,6 @@ export async function extractSectionMaterialClaims(input: {
   const plain = stripHtmlToPlain(input.sectionHtml ?? "");
   if (!plain) return [];
   const apiKey = input.apiKey?.trim() || (await resolveOpenRouterApiKeyForHarness());
-  if (!apiKey?.trim()) {
-    throw new Error("Fact checker failed: OpenRouter API key is not configured.");
-  }
   const model = getResearchModel(input.siteId ?? undefined);
   const { content } = await postOpenRouterAppChat({
     apiKey,
@@ -653,9 +650,6 @@ export async function runProductFactChecker(input: {
   const macro = buildMacroLocationFromSite(input.site);
   const clientHost = connectedSiteHost(macro.siteUrl || input.site?.siteUrl);
   const apiKey = await resolveOpenRouterApiKeyForHarness();
-  if (!apiKey?.trim()) {
-    throw new Error("Fact checker failed: OpenRouter API key is not configured.");
-  }
 
   input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Removing repeated explanations`);
   let workingHtml = html;

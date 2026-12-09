@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { TooltipProvider } from "@/ui";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Routes, Route, useParams } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useParams, useSearchParams } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -19,6 +19,7 @@ const SUBPATH_TABS = new Set(["dashboard", "generator", "pulse-host", "api"]);
 import HuddlePopupPage from "./pages/HuddlePopupPage";
 import OrganicReportingSiteRedirect from "./pages/OrganicReportingSiteRedirect";
 import WhiteLabelReportPage from "./pages/WhiteLabelReportPage";
+import { ReportingOverviewHub } from "@/components/white-label-report/ReportingOverviewHub";
 import HostingManagerPage from "./pages/manager/HostingManagerPage";
 import CareerApplyPage from "./pages/CareerApplyPage";
 import { isWhiteLabelCustomHost } from "@/lib/white-label-report/white-label-report-api";
@@ -61,8 +62,19 @@ const WHITE_LABEL_RESERVED = new Set([
   "manager",
   "white-label",
   "reporting",
+  "reporting-overview",
   "pulse-forge",
 ]);
+
+function ReportingOverviewSharePage() {
+  const [searchParams] = useSearchParams();
+  const token = (searchParams.get("wlk") || "").trim();
+  return (
+    <div className="fixed inset-0 z-50 flex min-h-dvh flex-col overflow-hidden bg-black">
+      <ReportingOverviewHub shareToken={token || "missing"} />
+    </div>
+  );
+}
 
 function WhiteLabelCustomHostClientRoute({ reserved }: { reserved: Set<string> }) {
   const { clientSlug } = useParams<{ clientSlug?: string }>();
@@ -202,6 +214,10 @@ const App = () => {
                             <WhiteLabelReportPage />
                           </div>
                         }
+                      />
+                      <Route
+                        path="/reporting-overview"
+                        element={<ReportingOverviewSharePage />}
                       />
                       {customWhiteLabelHost ? (
                         <>

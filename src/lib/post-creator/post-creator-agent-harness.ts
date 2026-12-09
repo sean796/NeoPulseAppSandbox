@@ -5,7 +5,9 @@ import { AGENT_RUN_STEP_KEYS, postCreatorHarnessStepKey, postCreatorRowStepKey }
 import type { AgentRunResumePoint } from "@/lib/agent-runs-types";
 import type { PostCreatorBlockedRow } from "@/lib/post-creator/post-creator-cannibalization-agent";
 import { runPostCreatorBulkRows } from "@/lib/post-creator/post-creator-bulk-runner";
-import { buildPostCreatorSafeChecklistRows } from "@/lib/post-creator/post-creator-safe-checklist";
+import { resolvePromptBulkIdeasContext } from "@/lib/bulk/prompt-bulk-ideas-context";
+import { fetchBlogIdeasNonCannibal } from "@/lib/bulk/blog-ideas-non-cannibal-api";
+import { mapNonCannibalIdeasToRows } from "@/lib/bulk/prompt-bulk-ideas-simple";
 import {
   buildPostCreatorWordPressPosting,
   resolvePostCreatorSchedule,
@@ -96,7 +98,6 @@ export async function runPostCreatorAgentHarness(
   let blockedRows: PostCreatorBlockedRow[] = Array.isArray(resumePayload.blockedRows)
     ? (resumePayload.blockedRows as PostCreatorBlockedRow[])
     : [];
-  let inventoryContext: Awaited<ReturnType<typeof buildPostCreatorSafeChecklistRows>>["inventory"];
 
   if (resumePhase === "bulk" && savedChecklist) {
     if (typeof resumePayload.intraRowPhase !== "string" || !resumePayload.intraRowPhase.trim()) {
@@ -120,52 +121,72 @@ export async function runPostCreatorAgentHarness(
       },
     );
   } else if (!savedChecklist) {
-    args.onProgress?.(
-      {
-        label: "Loading content bucket…",
-        step: 0,
-        total: totalSteps,
-        stepKey: AGENT_RUN_STEP_KEYS.contentBucket,
-      },
-      { phase: "ideation", postCount: schedule.postCount },
-    );
-
     if (await args.isCancelled?.()) {
       throw new Error("Cancelled");
     }
 
-    const checklist = await buildPostCreatorSafeChecklistRows({
-      site: args.site,
-      payload: { ...args.payload, postCount: schedule.postCount },
-      preflight: args.serverPreflight,
-      onProgress: (message) => {
-        args.onProgress?.(
-          {
-            label: message,
-            step: 1,
-            total: totalSteps,
-            stepKey: AGENT_RUN_STEP_KEYS.ideas,
-          },
-          { phase: "ideation", postCount: schedule.postCount },
-        );
-      },
-      onContentBucketReady: args.onContentBucketReady,
-      isCancelled: args.isCancelled,
-    });
-
-    if (checklist.rows.length < schedule.postCount) {
-      throw new Error(
-        `OpenRouter returned ${checklist.rows.length}/${schedule.postCount} blog ideas.`,
+    const prefilled = args.payload.prefilledImportRows;
+    if (Array.isArray(prefilled) && prefilled.length > 0) {
+      checklistRows = prefilled.slice(0, schedule.postCount).map((row) => ({
+        ...row,
+        featuredImage: schedule.featuredImage ? row.featuredImage || "y" : "n",
+      }));
+    } else {
+      args.onProgress?.(
+        {
+          label: "Generating blog ideas",
+          step: 1,
+          total: totalSteps,
+          stepKey: AGENT_RUN_STEP_KEYS.ideas,
+        },
+        { phase: "ideation", postCount: schedule.postCount },
       );
+
+      const ideasContext = await resolvePromptBulkIdeasContext(args.site);
+      if (!ideasContext.isReady) {
+        throw new Error(
+          "Site sitemap inventory and Data Repo keywords must be loaded before generating ideas.",
+        );
+      }
+      if (await args.isCancelled?.()) {
+        throw new Error("Cancelled");
+      }
+
+      const topic =
+        args.payload.optionalPrompt?.trim() ||
+        args.payload.keywordValue?.trim() ||
+        "";
+      const neo = await fetchBlogIdeasNonCannibal({
+        siteId: args.site.id,
+        siteName: args.site.name,
+        siteUrl: args.site.siteUrl,
+        count: schedule.postCount,
+        topic,
+        gscKeywords: ideasContext.gscKeywords,
+        contentScope: [args.payload.sitemapType === "entity" ? "entities" : "posts"],
+      });
+      if (!neo.ok || !neo.ideas) {
+        throw new Error(neo.error || "Creator Studio blog ideas failed.");
+      }
+      if (neo.ideas.length < schedule.postCount) {
+        throw new Error(
+          `Creator Studio returned ${neo.ideas.length}/${schedule.postCount} blog ideas.`,
+        );
+      }
+      checklistRows = mapNonCannibalIdeasToRows({
+        ideas: neo.ideas.slice(0, schedule.postCount),
+        brandName: args.site.name,
+      }).map((row) => ({
+        ...row,
+        featuredImage: schedule.featuredImage ? row.featuredImage || "y" : "n",
+      }));
     }
 
-    checklistRows = checklist.rows;
-    blockedRows = checklist.blockedRows;
-    inventoryContext = checklist.inventory;
+    blockedRows = [];
 
     args.onProgress?.(
       {
-        label: `${checklist.rows.length} blog ideas ready`,
+        label: `${checklistRows.length} blog idea${checklistRows.length === 1 ? "" : "s"} ready`,
         step: 1,
         total: totalSteps,
         stepKey: AGENT_RUN_STEP_KEYS.ideas,
@@ -173,7 +194,7 @@ export async function runPostCreatorAgentHarness(
       {
         phase: "ideation",
         postCount: schedule.postCount,
-        checklistRows: checklist.rows,
+        checklistRows,
       },
     );
 
@@ -188,7 +209,7 @@ export async function runPostCreatorAgentHarness(
         phase: "bulk",
         rowIndex: 0,
         postCount: schedule.postCount,
-        checklistRows: checklist.rows,
+        checklistRows,
         uploadedPosts: [],
         blockedRows,
         intraRowPhase: "keyword",
@@ -233,7 +254,6 @@ export async function runPostCreatorAgentHarness(
     rows: checklistRows,
     wordPressPosting,
     schedule,
-    inventoryContext,
     startRowIndex: resumePhase === "bulk" ? resumeRowIndex : 0,
     priorUploadedPosts: priorUploaded,
     resumeIntraRowPhase:

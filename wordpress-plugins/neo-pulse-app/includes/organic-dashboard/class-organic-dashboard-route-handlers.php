@@ -24,6 +24,18 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			return;
 		}
 
+		if ( $subpath === 'white-label/issue-overview-share' && $method === 'POST' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::issue_overview_share( $body );
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
+		if ( $subpath === 'white-label/overview-share' && $method === 'GET' ) {
+			$result = Neo_Pulse_App_Organic_Dashboard_White_Label::fetch_overview_share();
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
 		if ( $subpath === 'white-label/bulk-share-sheet' && $method === 'POST' ) {
 			$result = Neo_Pulse_App_Organic_Dashboard_White_Label_Bulk_Share::bulk_share_sheet( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );

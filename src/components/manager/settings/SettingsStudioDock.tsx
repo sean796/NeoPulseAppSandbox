@@ -8,6 +8,7 @@ import {
   ScrollText,
   Server,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import type { ManagerSettingsItemId } from "@/components/manager/manager-settings-cluster";
 import { DASHBOARD_SECTION_LABELS } from "@/components/manager/dashboard/dashboard-section-labels";
@@ -28,6 +29,7 @@ const SETTINGS_DOCK_ICONS: Record<ManagerSettingsItemId, LucideIcon> = {
   "decision-tree": GitBranch,
   google: Cloud,
   "pulse-host": Server,
+  users: UserRound,
   "agent-library": Bot,
   "skills-library": Puzzle,
   changelog: ScrollText,

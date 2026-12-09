@@ -91,13 +91,13 @@ export function resolveEffectiveExecutionKind(
   project?: Pick<TaskProject, "keyword" | "sourceTemplateKeyword"> | null,
 ): TaskExecutionKind {
   const kind = (task?.executionKind ?? "").trim();
-  if (kind === "post_creator" || kind === "gsc_reporting" || kind === "ads_reporting" || kind === "entity_page_creator" || kind === "entity_generator" || kind === "sap_generator" || kind === "local_dominator_export" || kind === "chatgpt_website_audit" || kind === "browser_automation" || kind === "content_gap_check") return kind;
+  if (kind) return kind as TaskExecutionKind;
   if (isEditorialPostCreatorTask(task, project)) return "post_creator";
   if (isGscReportingTask(task, project)) return "gsc_reporting";
   if (isAdsReportingTask(task, project)) return "ads_reporting";
   if (isResearchChatGptAuditTask(task, project)) return "chatgpt_website_audit";
   if (isResearchLocalDominatorTask(task, project)) return "local_dominator_export";
-  return (kind || "content_optimizer") as TaskExecutionKind;
+  return "content_optimizer";
 }
 
 export function isCalendarAutomationKind(kind: string | undefined | null): boolean {
@@ -333,33 +333,16 @@ export function resolveTaskForAutomationExecute(
   task: TeamTask,
   project?: Pick<TaskProject, "keyword" | "sourceTemplateKeyword"> | null,
 ): TeamTask {
-  if (isWorkflowRuntimeTask(task)) {
-    const kind: TaskExecutionKind =
-      ((task.executionKind ?? "").trim() as TaskExecutionKind) || resolveEffectiveExecutionKind(task, project);
+  const explicitKind = (task.executionKind ?? "").trim() as TaskExecutionKind | "";
+  if (explicitKind) {
     return {
       ...task,
-      executionKind: kind,
+      executionKind: explicitKind,
       scheduleMode:
-        isCalendarAutomationKind(kind) || task.scheduleMode === "calendar" ? "calendar" : task.scheduleMode,
+        isCalendarAutomationKind(explicitKind) || task.scheduleMode === "calendar" ? "calendar" : task.scheduleMode,
     };
   }
 
-  const gscResolved = resolveGscReportingTask(task, project);
-  if (gscResolved) {
-    return { ...task, ...gscResolved };
-  }
-  const researchResolved = resolveResearchLocalDominatorTask(task, project);
-  if (researchResolved) {
-    return { ...task, ...researchResolved };
-  }
-  const chatgptResolved = resolveResearchChatGptAuditTask(task, project);
-  if (chatgptResolved) {
-    return { ...task, ...chatgptResolved };
-  }
-  const editorial = resolveEditorialPostCreatorTask(task, project);
-  if (editorial) {
-    return { ...task, ...editorial };
-  }
   const kind = resolveEffectiveExecutionKind(task, project);
   return {
     ...task,

@@ -9,7 +9,105 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
-	private const AGENCY_SUBJECT = 'agency-overview';
+	private const AGENCY_SUBJECT         = 'agency-overview';
+	private const OVERVIEW_SHARE_SUBJECT = 'reporting-overview';
+	private const OVERVIEW_BRIEF_OPTION  = 'neo_pulse_reporting_overview_brief_snapshot';
+
+	/**
+	 * Issue a public share link for the Reporting Overview report and persist the latest brief snapshot.
+	 *
+	 * @param array<string,mixed> $body
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function issue_overview_share( array $body ): array {
+		$user = class_exists( 'Neo_Pulse_App_Auth_Session' ) ? Neo_Pulse_App_Auth_Session::require_user() : null;
+		if ( ! is_array( $user ) || empty( $user['id'] ) ) {
+			return array(
+				'statusCode' => 401,
+				'body'       => array(
+					'ok'    => false,
+					'error' => 'Sign in to create a Reporting Overview share link.',
+				),
+			);
+		}
+
+		if ( isset( $body['brief'] ) && is_array( $body['brief'] ) ) {
+			$snapshot = array(
+				'brief'       => $body['brief'],
+				'generatedAt' => isset( $body['generatedAt'] ) ? sanitize_text_field( (string) $body['generatedAt'] ) : gmdate( 'c' ),
+				'fingerprint' => isset( $body['fingerprint'] ) ? sanitize_text_field( (string) $body['fingerprint'] ) : '',
+			);
+			update_option( self::OVERVIEW_BRIEF_OPTION, $snapshot, false );
+		}
+
+		$token     = self::sign_token( self::OVERVIEW_SHARE_SUBJECT );
+		$origin    = self::share_public_origin();
+		$share_url = $origin . '/reporting-overview?wlk=' . rawurlencode( $token );
+
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'       => true,
+				'shareUrl' => $share_url,
+				'token'    => $token,
+			),
+		);
+	}
+
+	/**
+	 * Fetch the full Reporting Overview share bundle (metrics + brief + Google News + Pulse Changelog).
+	 * Accessible with a signed overview share token OR an authenticated Pulse session.
+	 *
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function fetch_overview_share(): array {
+		$token      = self::request_token();
+		$token_ok   = self::verify_token( $token, self::OVERVIEW_SHARE_SUBJECT );
+		$session_ok = class_exists( 'Neo_Pulse_App_Auth_Session' ) && is_array( Neo_Pulse_App_Auth_Session::current_user() );
+
+		if ( ! $token_ok && ! $session_ok ) {
+			return array(
+				'statusCode' => 401,
+				'body'       => array(
+					'ok'    => false,
+					'error' => 'Invalid or missing Reporting Overview share link.',
+				),
+			);
+		}
+
+		$metrics_res = Neo_Pulse_App_Organic_Dashboard_White_Label_Summary::fetch();
+		$metrics     = ( $metrics_res['statusCode'] ?? 500 ) === 200 ? $metrics_res['body'] : null;
+
+		$brief_snapshot = get_option( self::OVERVIEW_BRIEF_OPTION, null );
+		if ( ! is_array( $brief_snapshot ) || ! isset( $brief_snapshot['brief'] ) || ! is_array( $brief_snapshot['brief'] ) ) {
+			$brief_snapshot = null;
+		}
+
+		$google_seo = null;
+		if ( class_exists( 'Neo_Pulse_App_Google_Seo_Updates_Runner' ) ) {
+			$raw_state  = Neo_Pulse_App_Google_Seo_Updates_Runner::load_state();
+			$google_seo = Neo_Pulse_App_Google_Seo_Updates_Runner::public_state( $raw_state );
+		}
+
+		$changelog_entries = array();
+		if ( class_exists( 'Neo_Pulse_App_Changelog_Route_Handlers' ) ) {
+			$cl = Neo_Pulse_App_Changelog_Route_Handlers::payload();
+			if ( isset( $cl['entries'] ) && is_array( $cl['entries'] ) ) {
+				$changelog_entries = $cl['entries'];
+			}
+		}
+
+		return array(
+			'statusCode' => 200,
+			'body'       => array(
+				'ok'               => true,
+				'metrics'          => $metrics,
+				'briefSnapshot'    => $brief_snapshot,
+				'googleSeoArchive' => $google_seo,
+				'changelogEntries' => $changelog_entries,
+			),
+		);
+	}
 
 	/**
 	 * Issue a live white-label share URL for one Integrations site (requires session).

@@ -88,8 +88,7 @@ export async function deriveSerpH2Outline(input: {
   model?: string;
   siteId?: string;
 }): Promise<string[]> {
-  const apiKey = input.apiKey?.trim();
-  if (!apiKey) throw new Error("OpenRouter API key required for SERP H2 outline");
+  const apiKey = input.apiKey?.trim() ?? "";
 
   let brief = input.serpBrief ?? null;
   if (!brief && input.serpBriefJson?.trim()) {

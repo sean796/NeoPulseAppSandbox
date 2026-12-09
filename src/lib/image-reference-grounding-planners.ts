@@ -58,8 +58,7 @@ export async function fanOutPlaceSpatialTargets(params: {
   placeTarget: ImageGroundingTarget;
   maxPlaceTargets?: number;
 }): Promise<ImageGroundingTarget[]> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   const model = params.model || getResearchModel();
   const maxPlace = Math.max(
     1,
@@ -122,8 +121,7 @@ export async function fanOutSubjectTargets(params: {
   subjectTarget: ImageGroundingTarget;
   maxSubjectTargets?: number;
 }): Promise<ImageGroundingTarget[]> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   const model = params.model || getResearchModel();
   const maxSubject = Math.max(
     1,
@@ -191,8 +189,7 @@ export async function classifyImageGroundingTargets(params: {
   model?: string;
   context: ImageReferenceResearchContext;
 }): Promise<ImageGroundingClassification> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   /** Reasoning research models (e.g. DeepSeek) often ignore JSON mode; meta model handles json_object reliably. */
   const model = getMetaModel();
   const c = params.context;
@@ -304,8 +301,7 @@ export async function planImageEvidenceNeeds(params: {
   model?: string;
   context: ImageReferenceResearchContext;
 }): Promise<ImageEvidencePlan> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   const model = params.model || getResearchModel();
   const lines = buildContextLines(params.context, { maxBodyChars: 1000 });
   if (!lines.length) return { mode: "abstract", needs: [] };
@@ -370,8 +366,7 @@ export async function planFeaturedImageEvidenceNeeds(params: {
   model?: string;
   context: ImageReferenceResearchContext;
 }): Promise<ImageEvidencePlan> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) throw new Error("OpenRouter API key not found");
+  const apiKey = params.apiKey?.trim() ?? "";
   const lines = buildContextLines(params.context, { maxBodyChars: 0 });
   if (!lines.length) {
     return { mode: "abstract", needs: [] };

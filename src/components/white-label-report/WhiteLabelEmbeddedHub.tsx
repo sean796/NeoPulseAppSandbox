@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
-import { Check, ChevronDown, Link2, Search, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT } from "@/lib/reporting-nav";
+import { Check, LayoutGrid, Link2, Search, X } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
+import { ReportingOverviewHub } from "@/components/white-label-report/ReportingOverviewHub";
 import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
@@ -16,6 +18,11 @@ import {
   type StudioLeftDockItem,
 } from "@/components/overview/studio/StudioLeftDock";
 import { STUDIO_DOCK_ROW4_COUNT_CLASS } from "@/components/overview/studio/StudioLeftDockFrame";
+import {
+  MANAGER_NAV_TRIGGER_ACTIVE,
+  MANAGER_NAV_TRIGGER_BASE,
+  MANAGER_NAV_TRIGGER_INACTIVE,
+} from "@/components/manager/manager-top-bar-nav-styles";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
 import { cn } from "@/lib/utils";
 import type { WordPressSite } from "@/components/integrations/types";
@@ -27,6 +34,7 @@ function siteLabel(site: WordPressSite): string {
 export function WhiteLabelEmbeddedHub() {
   const { sites } = useWordPressSites();
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
+  const [viewMode, setViewMode] = useState<"overview" | "site">("overview");
   const [siteSearchQuery, setSiteSearchQuery] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
@@ -73,18 +81,32 @@ export function WhiteLabelEmbeddedHub() {
     }
   }, [activeSite?.id, shareBusy, sites]);
 
+  useEffect(() => {
+    const showOverview = () => setViewMode("overview");
+    window.addEventListener(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT, showOverview);
+    return () => window.removeEventListener(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT, showOverview);
+  }, []);
+
+  const handleSelectSite = useCallback(
+    (siteId: string) => {
+      setActiveWordPressSiteId(siteId);
+      setViewMode("site");
+    },
+    [setActiveWordPressSiteId],
+  );
+
   const items = useMemo((): StudioLeftDockItem[] => {
     return filteredSites.map((site) => {
       const label = siteLabel(site);
-      const active = site.id === activeWordPressSiteId;
+      const active = viewMode === "site" && site.id === activeWordPressSiteId;
       return {
         kind: "standard",
         id: site.id,
         selected: active,
         checked: active,
-        onToggleChecked: () => setActiveWordPressSiteId(site.id),
+        onToggleChecked: () => handleSelectSite(site.id),
         checkboxAriaLabel: `Select ${label}`,
-        onSelect: () => setActiveWordPressSiteId(site.id),
+        onSelect: () => handleSelectSite(site.id),
         children: (
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
             <span
@@ -102,7 +124,7 @@ export function WhiteLabelEmbeddedHub() {
         ),
       };
     });
-  }, [activeWordPressSiteId, filteredSites, setActiveWordPressSiteId]);
+  }, [activeWordPressSiteId, filteredSites, handleSelectSite, viewMode]);
 
   const dock = (
     <StudioLeftDock
@@ -113,12 +135,19 @@ export function WhiteLabelEmbeddedHub() {
         <p className="px-3 py-3 text-base text-muted-foreground">No sites match.</p>
       }
       row1={
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-base font-semibold text-white">
-            Sites
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
-        </div>
+        <button
+          type="button"
+          onClick={() => setViewMode("overview")}
+          aria-current={viewMode === "overview" ? "page" : undefined}
+          className={cn(
+            MANAGER_NAV_TRIGGER_BASE,
+            viewMode === "overview" ? MANAGER_NAV_TRIGGER_ACTIVE : MANAGER_NAV_TRIGGER_INACTIVE,
+            "h-8 min-h-8 w-full min-w-0 justify-start border-0 shadow-none",
+          )}
+        >
+          <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">Overview</span>
+        </button>
       }
       row2={
         <div className="relative flex w-full items-center">
@@ -178,14 +207,18 @@ export function WhiteLabelEmbeddedHub() {
     <StudioSplitShell
       dockNode={dock}
       main={
-        <WhiteLabelReportPage
-          embedded
-          embeddedSiteId={activeSite?.id ?? null}
-          embeddedClientSlug={clientSlug}
-          localGridContent={
-            <OrganicReportingLocalGridSection siteId={activeSite?.id ?? null} />
-          }
-        />
+        viewMode === "overview" ? (
+          <ReportingOverviewHub onSelectSite={handleSelectSite} />
+        ) : (
+          <WhiteLabelReportPage
+            embedded
+            embeddedSiteId={activeSite?.id ?? null}
+            embeddedClientSlug={clientSlug}
+            localGridContent={
+              <OrganicReportingLocalGridSection siteId={activeSite?.id ?? null} />
+            }
+          />
+        )
       }
     />
   );

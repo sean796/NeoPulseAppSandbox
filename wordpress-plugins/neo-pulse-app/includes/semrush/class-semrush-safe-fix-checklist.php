@@ -488,7 +488,7 @@ class Neo_Pulse_App_Semrush_Safe_Fix_Checklist {
 			return array( 'ok' => false, 'error' => 'missing url' );
 		}
 		$url_js = wp_json_encode( $url );
-		$code   = 'return (function(){ $url = ' . $url_js . '; $id = url_to_postid($url); if (!$id) { $path = (string) parse_url($url, PHP_URL_PATH); $slug = trim(basename((string)$path), "/"); $found = $slug !== "" ? get_posts(array("name"=>$slug,"post_type"=>"any","post_status"=>"any","numberposts"=>1)) : array(); if ($found) { $id = (int) $found[0]->ID; } } if (!$id) { return array("ok"=>false,"error"=>"post not found","title"=>""); } $seo = trim((string) get_post_meta($id, "neo_pulse_seo_title", true)); $title = $seo !== "" ? $seo : (string) get_the_title($id); return array("ok"=>true,"post_id"=>$id,"title"=>$title); })();';
+		$code   = 'return (function(){ $url = ' . $url_js . '; $id = url_to_postid($url); if (!$id) { $path = (string) parse_url($url, PHP_URL_PATH); $slug = trim(basename((string)$path), "/"); $found = $slug !== "" ? get_posts(array("name"=>$slug,"post_type"=>"any","post_status"=>"any","numberposts"=>1)) : array(); if ($found) { $id = (int) $found[0]->ID; } } if (!$id) { return array("ok"=>false,"error"=>"post not found","title"=>""); } $seo = trim((string) get_post_meta($id, "rank_math_title", true)); $title = $seo !== "" ? $seo : (string) get_the_title($id); return array("ok"=>true,"post_id"=>$id,"title"=>$title); })();';
 		$read = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
 		$data = self::tool_data( $read );
 		if ( empty( $data['ok'] ) && empty( $read['ok'] ) ) {

@@ -1,0 +1,462 @@
+/**
+ * OpenRouter decision-model brief for the Reporting Portfolio Overview Hub.
+ * Cached by a deterministic fingerprint of the compact metrics packet so repeat
+ * visits cost 0 tokens and regeneration only runs when reporting data changes.
+ */
+
+import { z } from "zod";
+import { createPulseAgent } from "@/lib/agent-pipeline";
+import { fetchWinRatesText } from "@/lib/reporting/reporting-outcomes-api";
+import {
+  baselineClientCards,
+  type WeeklySummaryMetrics,
+} from "@/lib/task-summary-email/task-summary-email-metrics";
+
+export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v4";
+
+export const PriorityFixSchema = z.object({
+  title: z.string().min(1).max(72),
+  route: z.enum(["neo_mcp", "creator_studio"]),
+});
+
+export type PriorityFix = z.infer<typeof PriorityFixSchema>;
+
+export const ReportingOverviewBriefSchema = z.object({
+  headline: z.string().min(1).max(110),
+  highlights: z.array(z.string().min(1).max(180)).max(5),
+  warnings: z.array(z.string().min(1).max(180)).max(5),
+  immediateActions: z.array(z.string().min(1).max(180)).max(5),
+  recommendations: z.array(z.string().min(1).max(180)).max(5),
+  siteCallouts: z.array(
+    z.object({
+      siteId: z.string().min(1),
+      fixes: z.array(PriorityFixSchema).min(2).max(5),
+    }),
+  ),
+});
+
+export type ReportingOverviewBrief = z.infer<typeof ReportingOverviewBriefSchema>;
+
+export type ReportingOverviewBriefResult = {
+  brief: ReportingOverviewBrief;
+  fingerprint: string;
+  generatedAt: string;
+  fromCache: boolean;
+};
+
+type CachedReportingOverviewBrief = {
+  version: 4;
+  fingerprint: string;
+  generatedAt: string;
+  brief: ReportingOverviewBrief;
+};
+
+export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "headline",
+    "highlights",
+    "warnings",
+    "immediateActions",
+    "recommendations",
+    "siteCallouts",
+  ],
+  properties: {
+    headline: { type: "string", minLength: 1, maxLength: 110 },
+    highlights: {
+      type: "array",
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 180 },
+    },
+    warnings: {
+      type: "array",
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 180 },
+    },
+    immediateActions: {
+      type: "array",
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 180 },
+    },
+    recommendations: {
+      type: "array",
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 180 },
+    },
+    siteCallouts: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["siteId", "fixes"],
+        properties: {
+          siteId: { type: "string", minLength: 1 },
+          fixes: {
+            type: "array",
+            minItems: 2,
+            maxItems: 5,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["title", "route"],
+              properties: {
+                title: { type: "string", minLength: 1, maxLength: 72 },
+                route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+function buildSiteMetricsEntry(
+  c: ReturnType<typeof baselineClientCards>[number],
+  raw: WeeklySummaryMetrics["clients"][number] | undefined,
+): Record<string, unknown> {
+  const m = raw?.monthly;
+  const gsc = m?.gsc
+    ? {
+        clicks: m.gsc.current.clicks,
+        priorClicks: m.gsc.prior?.clicks ?? null,
+        impressions: m.gsc.current.impressions,
+        priorImpressions: m.gsc.prior?.impressions ?? null,
+        avgPos: Number(m.gsc.current.avgPosition.toFixed(1)),
+        priorAvgPos: m.gsc.prior ? Number(m.gsc.prior.avgPosition.toFixed(1)) : null,
+      }
+    : null;
+  const gbp = m?.gbp
+    ? {
+        impressions: m.gbp.current.impressions,
+        priorImpressions: m.gbp.prior?.impressions ?? null,
+        calls: m.gbp.current.calls,
+        priorCalls: m.gbp.prior?.calls ?? null,
+        websiteClicks: m.gbp.current.websiteClicks,
+      }
+    : null;
+  const leads = m?.leads
+    ? {
+        total: m.leads.current.total,
+        priorTotal: m.leads.prior?.total ?? null,
+        organic: m.leads.current.organic,
+        gbp: m.leads.current.gbp,
+      }
+    : null;
+  const siteEntry: Record<string, unknown> = {
+    siteId: c.siteId,
+    name: c.name,
+    tone: c.tone,
+    warmingPhase: c.tone === "warming",
+    addedDate: c.metrics.addedDate,
+    season: c.metrics.seasonLabel,
+    month: c.metrics.monthLabel,
+    priorMonth: c.metrics.priorMonthLabel,
+    ga4: {
+      sessions: c.metrics.sessionsMonthly,
+      priorSessions: c.metrics.sessionsMonthlyPrior,
+      momPct: c.metrics.sessionsMonthlyPct,
+      sessions7d: c.metrics.sessions7d,
+    },
+    ai: {
+      visibilityPct: c.metrics.aiVisibilityPct,
+      visibilityDelta: c.metrics.aiVisibilityDelta,
+      shareOfVoicePct: m?.ai?.shareOfVoicePct ?? null,
+    },
+  };
+  if (gsc) siteEntry.gsc = gsc;
+  if (gbp) siteEntry.gbp = gbp;
+  if (leads) siteEntry.leads = leads;
+  return siteEntry;
+}
+
+/** Compact portfolio SEO repo packet (~4KB vs ~27KB) with GA4, GSC, GBP, AI visibility, and leads so the model can prescribe concrete ranking fixes. */
+function buildCompactOverviewPacket(metrics: WeeklySummaryMetrics): string {
+  const cards = baselineClientCards(metrics);
+  const clientById = new Map(metrics.clients.map((c) => [c.site.id, c]));
+  return JSON.stringify({
+    endDate: metrics.endDate,
+    siteCount: cards.length,
+    sites: cards.map((c) => buildSiteMetricsEntry(c, clientById.get(c.siteId))),
+  });
+}
+
+/** Deterministic FNV-1a 32-bit hex hash of the compact metrics payload. */
+export function computeReportingMetricsFingerprint(metrics: WeeklySummaryMetrics): string {
+  const payload = buildCompactOverviewPacket(metrics);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `v4-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+}
+
+export function readCachedReportingOverviewBrief(
+  fingerprint: string,
+): CachedReportingOverviewBrief | null {
+  try {
+    const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
+    if (parsed.version !== 4 || parsed.fingerprint !== fingerprint) return null;
+    const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
+    if (!valid.success) return null;
+    return {
+      version: 4,
+      fingerprint,
+      generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
+      brief: valid.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedReportingOverviewBrief(entry: CachedReportingOverviewBrief): void {
+  try {
+    localStorage.setItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const BriefAgentInputSchema = z.object({
+  endDate: z.string(),
+  metricsPacketJson: z.string(),
+  winRatesText: z.string(),
+});
+
+type BriefAgentInput = z.infer<typeof BriefAgentInputSchema>;
+
+const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingOverviewBrief>({
+  id: "reporting.overview.portfolio-brief",
+  label: "Reporting Portfolio Overview Brief",
+  category: "decision",
+  domain: "reporting",
+  reason:
+    "Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics.",
+  inputSchema: BriefAgentInputSchema,
+  outputSchema: ReportingOverviewBriefSchema,
+  temperature: 0.2,
+  responseFormat: {
+    type: "json_schema",
+    json_schema: {
+      name: "reporting_overview_portfolio_brief",
+      strict: true,
+      schema: REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA as unknown as Record<string, unknown>,
+    },
+  },
+  buildSystemPrompt: () =>
+    [
+      "You are a Senior AISEO strategist writing a sharp, client-specific portfolio brief for the Neo Pulse Reporting Hub.",
+      "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler, no generic SEO textbook advice.",
+      "GROUNDING: Every single bullet across ALL four sections (highlights, warnings, immediateActions, recommendations) MUST start with a specific 'Client Name:' from the metrics JSON and tie directly to that client's real numbers, season, or AI visibility gap. Never write generic advice like 'use clear site navigation', 'build firsthand guides', or 'evaluate post-update data'.",
+      "Preserve exact site display names (for example Blind Spot, Custom Shades of London, Blind Magic).",
+      "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER mention form tracking, conversion tracking, key events, GA4 setup, Search Console setup, analytics configuration, or enabling tracking. All tracking and repos are already connected. Prescribe ONLY the highest-impact organic ranking, CTR, content, entity/service-area page, internal linking, schema, GBP, and AI visibility tasks.",
+      "WARMING PHASE RULE: Never flag clients with warmingPhase true as warnings or anomalies. Note them constructively as warming/ramping.",
+      "FIELD RULES:",
+      "- headline: 1 crisp sentence (max 110 chars) summarizing overall portfolio momentum with concrete counts or leaders.",
+      "- highlights: 1 to 4 client-specific wins (format 'Client Name: concrete win with exact metric.').",
+      "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
+      "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
+      "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, schema blocks, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'.",
+    ].join(" "),
+  buildUserPrompt: (input) =>
+    [
+      `Reporting period ending: ${input.endDate}`,
+      "Client metrics JSON (every client, weekly + monthly):",
+      input.metricsPacketJson,
+      "Agency historical win rates by fix type (use to prioritize highest-ROI fixes first):",
+      input.winRatesText,
+      "Write the Reporting Portfolio Overview Brief JSON now.",
+    ].join("\n"),
+});
+
+export async function getOrGenerateReportingOverviewBrief(args: {
+  metrics: WeeklySummaryMetrics;
+  forceRefresh?: boolean;
+  signal?: AbortSignal;
+}): Promise<ReportingOverviewBriefResult> {
+  const fingerprint = computeReportingMetricsFingerprint(args.metrics);
+  if (!args.forceRefresh) {
+    const cached = readCachedReportingOverviewBrief(fingerprint);
+    if (cached) {
+      return {
+        brief: cached.brief,
+        fingerprint,
+        generatedAt: cached.generatedAt,
+        fromCache: true,
+      };
+    }
+  }
+
+  const metricsPacketJson = buildCompactOverviewPacket(args.metrics);
+  const winRatesText = await fetchWinRatesText(args.signal);
+  const data = await reportingOverviewBriefAgent.run(
+    {
+      endDate: args.metrics.endDate,
+      metricsPacketJson,
+      winRatesText,
+    },
+    {
+      signal: args.signal,
+      reasoning: { effort: "low", exclude: true },
+    },
+  );
+
+  const generatedAt = new Date().toISOString();
+  writeCachedReportingOverviewBrief({
+    version: 4,
+    fingerprint,
+    generatedAt,
+    brief: data,
+  });
+
+  return {
+    brief: data,
+    fingerprint,
+    generatedAt,
+    fromCache: false,
+  };
+}
+
+export const SitePriorityFixesSchema = z.object({
+  fixes: z.array(PriorityFixSchema).min(2).max(5),
+});
+
+export type SitePriorityFixesResponse = z.infer<typeof SitePriorityFixesSchema>;
+
+export const SITE_PRIORITY_FIXES_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["fixes"],
+  properties: {
+    fixes: {
+      type: "array",
+      minItems: 2,
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["title", "route"],
+        properties: {
+          title: { type: "string", minLength: 1, maxLength: 72 },
+          route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
+        },
+      },
+    },
+  },
+} as const;
+
+const SiteFixesAgentInputSchema = z.object({
+  endDate: z.string(),
+  siteMetricsJson: z.string(),
+  winRatesText: z.string(),
+  previousTitles: z.array(z.string()),
+  doneTitles: z.array(z.string()),
+});
+
+type SiteFixesAgentInput = z.infer<typeof SiteFixesAgentInputSchema>;
+
+const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriorityFixesResponse>({
+  id: "reporting.overview.site-fixes",
+  label: "Reporting Site Priority Fixes",
+  category: "decision",
+  domain: "reporting",
+  reason: "Generates a fresh set of high-impact Priority Fixes for one client site.",
+  inputSchema: SiteFixesAgentInputSchema,
+  outputSchema: SitePriorityFixesSchema,
+  temperature: 0.4,
+  responseFormat: {
+    type: "json_schema",
+    json_schema: {
+      name: "reporting_site_priority_fixes",
+      strict: true,
+      schema: SITE_PRIORITY_FIXES_JSON_SCHEMA as unknown as Record<string, unknown>,
+    },
+  },
+  buildSystemPrompt: () =>
+    [
+      "You are a Senior AISEO strategist generating a fresh set of high-impact Priority Fixes for ONE client site in the Neo Pulse Reporting Hub.",
+      "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler, no generic SEO textbook advice.",
+      "Preserve the exact client display name from the metrics JSON.",
+      "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'.",
+      "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes.",
+      "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, schema, GBP, or AI visibility fixes grounded in this site's numbers.",
+      "Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, schema blocks, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions).",
+    ].join(" "),
+  buildUserPrompt: (input) =>
+    [
+      `Reporting period ending: ${input.endDate}`,
+      "Client metrics JSON:",
+      input.siteMetricsJson,
+      "Agency historical win rates by fix type:",
+      input.winRatesText,
+      input.previousTitles.length > 0
+        ? `Already shown fixes (do NOT repeat these; generate fresh tasks):\n${input.previousTitles.map((t) => `- ${t}`).join("\n")}`
+        : "",
+      input.doneTitles.length > 0
+        ? `Completed fixes in Tasks (do NOT repeat these):\n${input.doneTitles.map((t) => `- ${t}`).join("\n")}`
+        : "",
+      "Return the fresh Priority Fixes JSON for this site now.",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+});
+
+export function updateCachedSitePriorityFixes(
+  metrics: WeeklySummaryMetrics,
+  siteId: string,
+  fixes: PriorityFix[],
+  generatedAt = new Date().toISOString(),
+): void {
+  const fingerprint = computeReportingMetricsFingerprint(metrics);
+  const cached = readCachedReportingOverviewBrief(fingerprint);
+  if (!cached) return;
+  const hasCallout = cached.brief.siteCallouts.some((c) => c.siteId === siteId);
+  const nextCallouts = hasCallout
+    ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, fixes } : c))
+    : [...cached.brief.siteCallouts, { siteId, fixes }];
+  writeCachedReportingOverviewBrief({
+    version: 4,
+    fingerprint,
+    generatedAt,
+    brief: { ...cached.brief, siteCallouts: nextCallouts },
+  });
+}
+
+export async function refreshSitePriorityFixes(args: {
+  metrics: WeeklySummaryMetrics;
+  siteId: string;
+  previousTitles?: string[];
+  doneTitles?: string[];
+  signal?: AbortSignal;
+}): Promise<{ fixes: PriorityFix[]; generatedAt: string }> {
+  const cards = baselineClientCards(args.metrics);
+  const card = cards.find((c) => c.siteId === args.siteId);
+  if (!card) {
+    throw new Error(`Site ${args.siteId} not found in reporting metrics.`);
+  }
+  const raw = args.metrics.clients.find((c) => c.site.id === args.siteId);
+  const siteMetricsJson = JSON.stringify(buildSiteMetricsEntry(card, raw));
+  const winRatesText = await fetchWinRatesText(args.signal);
+  const data = await reportingSiteFixesAgent.run(
+    {
+      endDate: args.metrics.endDate,
+      siteMetricsJson,
+      winRatesText,
+      previousTitles: (args.previousTitles ?? []).map((t) => t.trim()).filter(Boolean),
+      doneTitles: (args.doneTitles ?? []).map((t) => t.trim()).filter(Boolean),
+    },
+    {
+      signal: args.signal,
+      reasoning: { effort: "low", exclude: true },
+    },
+  );
+  const generatedAt = new Date().toISOString();
+  updateCachedSitePriorityFixes(args.metrics, args.siteId, data.fixes, generatedAt);
+  return { fixes: data.fixes, generatedAt };
+}

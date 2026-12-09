@@ -1,0 +1,427 @@
+/**
+ * On-demand Cursor-style detailed execution plan for a single Priority Fix.
+ * Cached in localStorage by (fingerprint, siteId, fixIndex) so reopening costs 0 tokens.
+ */
+
+import { z } from "zod";
+import { createPulseAgent } from "@/lib/agent-pipeline";
+import { backendApiUrl } from "@/lib/wordpress-api/connection";
+import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
+import {
+  fetchCompetitorDiffText,
+  fetchPortfolioPlaybooksText,
+} from "@/lib/reporting/reporting-outcomes-api";
+import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
+import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
+
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v7:";
+
+export const FixPlanReasoningSchema = z.object({
+  observations: z.array(z.string().min(1).max(400)).min(2).max(4),
+  hypothesis: z.string().min(1).max(600),
+  successMetric: z.string().min(1).max(400),
+});
+
+export const FixPlanExecutionSchema = z.object({
+  kind: z.enum([
+    "post_creator",
+    "sap_generator",
+    "content_optimizer",
+    "content_optimizer_meta",
+  ]),
+  postCount: z.number().int().min(0).max(3),
+  optionalPrompt: z.string().min(1).max(1200),
+});
+
+export const FixPlanTodoSchema = z.object({
+  title: z.string().min(1).max(160),
+  detail: z.string().min(1).max(450),
+  tool: z.enum(["neo_mcp", "creator_studio", "google_doc"]),
+});
+
+export const DetailedFixPlanSchema = z.object({
+  reasoning: FixPlanReasoningSchema,
+  execution: FixPlanExecutionSchema,
+  overview: z.string().min(1).max(700),
+  route: z.enum(["neo_mcp", "creator_studio"]),
+  targetPages: z.array(z.string().min(1).max(200)).min(1).max(5),
+  todos: z.array(FixPlanTodoSchema).min(3).max(6),
+  verification: z.array(z.string().min(1).max(400)).min(2).max(4),
+  expectedImpact: z.string().min(1).max(450),
+});
+
+export type FixPlanReasoning = z.infer<typeof FixPlanReasoningSchema>;
+export type FixPlanExecution = z.infer<typeof FixPlanExecutionSchema>;
+export type FixPlanTodo = z.infer<typeof FixPlanTodoSchema>;
+export type DetailedFixPlan = z.infer<typeof DetailedFixPlanSchema>;
+
+export type DetailedFixPlanResult = {
+  plan: DetailedFixPlan;
+  generatedAt: string;
+  fromCache: boolean;
+};
+
+type CachedFixPlan = {
+  version: 1;
+  fingerprint: string;
+  generatedAt: string;
+  plan: DetailedFixPlan;
+};
+
+export const DETAILED_FIX_PLAN_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "reasoning",
+    "execution",
+    "overview",
+    "route",
+    "targetPages",
+    "todos",
+    "verification",
+    "expectedImpact",
+  ],
+  properties: {
+    reasoning: {
+      type: "object",
+      additionalProperties: false,
+      required: ["observations", "hypothesis", "successMetric"],
+      properties: {
+        observations: {
+          type: "array",
+          minItems: 2,
+          maxItems: 4,
+          items: { type: "string", minLength: 1, maxLength: 400 },
+        },
+        hypothesis: { type: "string", minLength: 1, maxLength: 600 },
+        successMetric: { type: "string", minLength: 1, maxLength: 400 },
+      },
+    },
+    execution: {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind", "postCount", "optionalPrompt"],
+      properties: {
+        kind: {
+          type: "string",
+          enum: [
+            "post_creator",
+            "sap_generator",
+            "content_optimizer",
+            "content_optimizer_meta",
+          ],
+        },
+        postCount: { type: "integer", minimum: 0, maximum: 3 },
+        optionalPrompt: { type: "string", minLength: 1, maxLength: 1200 },
+      },
+    },
+    overview: { type: "string", minLength: 1, maxLength: 700 },
+    route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
+    targetPages: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 200 },
+    },
+    todos: {
+      type: "array",
+      minItems: 3,
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["title", "detail", "tool"],
+        properties: {
+          title: { type: "string", minLength: 1, maxLength: 160 },
+          detail: { type: "string", minLength: 1, maxLength: 450 },
+          tool: { type: "string", enum: ["neo_mcp", "creator_studio", "google_doc"] },
+        },
+      },
+    },
+    verification: {
+      type: "array",
+      minItems: 2,
+      maxItems: 4,
+      items: { type: "string", minLength: 1, maxLength: 400 },
+    },
+    expectedImpact: { type: "string", minLength: 1, maxLength: 450 },
+  },
+} as const;
+
+export function fixPlanCacheKey(fingerprint: string, siteId: string, fixIndex: number): string {
+  return `${REPORTING_FIX_PLAN_CACHE_PREFIX}${fingerprint}:${siteId}:${fixIndex}`;
+}
+
+export function readCachedFixPlan(
+  fingerprint: string,
+  siteId: string,
+  fixIndex: number,
+): CachedFixPlan | null {
+  try {
+    const raw = localStorage.getItem(fixPlanCacheKey(fingerprint, siteId, fixIndex));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedFixPlan>;
+    if (parsed.version !== 1 || parsed.fingerprint !== fingerprint) return null;
+    const valid = DetailedFixPlanSchema.safeParse(parsed.plan);
+    if (!valid.success) return null;
+    return {
+      version: 1,
+      fingerprint,
+      generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
+      plan: valid.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedFixPlan(
+  fingerprint: string,
+  siteId: string,
+  fixIndex: number,
+  entry: CachedFixPlan,
+): void {
+  try {
+    localStorage.setItem(fixPlanCacheKey(fingerprint, siteId, fixIndex), JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const FixPlanInputSchema = z.object({
+  siteName: z.string(),
+  siteMetricsJson: z.string(),
+  fixJson: z.string(),
+  waybackArchiveText: z.string(),
+  portfolioPlaybooksText: z.string(),
+  competitorDiffText: z.string(),
+  gscEvidenceText: z.string(),
+});
+
+type FixPlanInput = z.infer<typeof FixPlanInputSchema>;
+
+async function fetchGscPageAndQueryEvidence(
+  siteId?: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const trimmed = typeof siteId === "string" ? siteId.trim() : "";
+  if (!trimmed) return "No site ID available for page/query GSC evidence.";
+
+  const res = await fetch(backendApiUrl("/api/seo-outcomes/site-evidence"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ siteId: trimmed }),
+    signal,
+  }).catch(() => null);
+
+  if (!res || !res.ok) {
+    return "No page-level or query-level GSC rows returned from neo-pulse-seo-data for this property.";
+  }
+
+  const data = (await res.json().catch(() => null)) as {
+    pages?: Array<{
+      url?: string;
+      clicks?: number;
+      impressions?: number;
+      ctr?: number;
+      position?: number;
+    }>;
+    queries?: Array<{
+      query?: string;
+      clicks?: number;
+      impressions?: number;
+      ctr?: number;
+      position?: number;
+    }>;
+  } | null;
+
+  const lines: string[] = [];
+  const pages = Array.isArray(data?.pages) ? data.pages : [];
+  if (pages.length > 0) {
+    lines.push("Top GSC Pages from neo-pulse-seo-data (last 28d):");
+    for (const p of pages.slice(0, 12)) {
+      const path = (p.url ?? "").replace(/^https?:\/\/[^/]+/i, "") || "/";
+      const ctrPct = typeof p.ctr === "number" ? `${(p.ctr * 100).toFixed(1)}%` : "n/a";
+      const pos = typeof p.position === "number" ? p.position.toFixed(1) : "n/a";
+      lines.push(
+        `- ${path} | clicks=${p.clicks ?? 0} | impr=${p.impressions ?? 0} | ctr=${ctrPct} | pos=${pos}`,
+      );
+    }
+  }
+
+  const queries = Array.isArray(data?.queries) ? data.queries : [];
+  if (queries.length > 0) {
+    lines.push("Top GSC Queries from neo-pulse-seo-data (last 28d):");
+    for (const q of queries.slice(0, 20)) {
+      const ctrPct = typeof q.ctr === "number" ? `${(q.ctr * 100).toFixed(1)}%` : "n/a";
+      const pos = typeof q.position === "number" ? q.position.toFixed(1) : "n/a";
+      lines.push(
+        `- "${q.query ?? ""}" | clicks=${q.clicks ?? 0} | impr=${q.impressions ?? 0} | ctr=${ctrPct} | pos=${pos}`,
+      );
+    }
+  }
+
+  return lines.length > 0
+    ? lines.join("\n")
+    : "No page-level or query-level GSC rows returned from neo-pulse-seo-data for this property.";
+}
+
+async function fetchWaybackArchiveContext(
+  siteId: string,
+  siteName: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const res = await fetch(backendApiUrl("/site-archive/changes"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    }),
+    body: JSON.stringify({ siteId, siteName, limit: 25 }),
+    signal,
+  });
+  const data = (await res.json().catch(() => null)) as
+    | { ok?: boolean; note?: string; lines?: string[] }
+    | null;
+  if (!res.ok || !data) {
+    return "Wayback archive unavailable for this request.";
+  }
+  if (Array.isArray(data.lines) && data.lines.length > 0) {
+    return data.lines.join("\n");
+  }
+  return data.note || "No Wayback archive changes recorded for this site.";
+}
+
+const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
+  id: "reporting.overview.fix-plan",
+  label: "Reporting Priority Fix Plan",
+  category: "decision",
+  domain: "reporting",
+  reason:
+    "Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps.",
+  inputSchema: FixPlanInputSchema,
+  outputSchema: DetailedFixPlanSchema,
+  temperature: 0.2,
+  responseFormat: {
+    type: "json_schema",
+    json_schema: {
+      name: "reporting_priority_fix_plan",
+      strict: true,
+      schema: DETAILED_FIX_PLAN_JSON_SCHEMA as unknown as Record<string, unknown>,
+    },
+  },
+  buildSystemPrompt: () =>
+    [
+      "You are a Senior AISEO strategist briefing an agency owner or account manager on one client Priority Fix.",
+      "Write for HUMANS in clear, confident, plain English: high-level strategic framing paired with concrete, practical detail (which pages, what messaging or structure changes, and why it moves rankings and AI visibility).",
+      "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler, no generic textbook advice.",
+      "Preserve the exact client brand name (for example Blind Spot, Custom Shades of London, Blind Magic).",
+      "SCIENTIFIC METHOD (REASONING FIRST, STRICT SPECIFIC EVIDENCE): Treat every SEO plan as a falsifiable scientific experiment. Fill 'reasoning' FIRST before writing overview or todos:",
+      "- If the GSC evidence block says no rows or no site URL, the observations MUST state that page-level evidence is unavailable and the hypothesis MUST be marked as unverified. Never invent URLs, queries, or page numbers.",
+      "- NEVER rely on vague site-wide totals alone (e.g. 'monthly organic sessions fell 56%' or 'AI visibility is 32.8%') to justify a specific page or topic fix. A site-wide drop could lead to dozens of unrelated actions and is NOT sufficient evidence for this specific intervention.",
+      "- reasoning.observations: 2 to 4 SPECIFIC, granular pieces of evidence from the GSC Top Pages, GSC Top Queries, Wayback archive, or competitor snapshot that uniquely point to THIS exact fix over other possible fixes. Cite exact URL paths, exact search queries, exact impressions/clicks/CTR/position on those pages or queries, or specific missing/underperforming pages (for example: 'The /hunter-douglas/ page gets 1,420 impressions at position 14.2 with 0.4% CTR (6 clicks), showing high demand but weak snippet/content match' or 'Query \"hunter douglas vs alta\" has 310 impressions and 0 clicks because no comparison page exists').",
+      "- reasoning.hypothesis: 1 falsifiable cause-and-effect statement tying those EXACT observed pages/queries to the prescribed change ('If we [specific change] on [exact target pages], then [exact query/page metric] will improve because [specific causal mechanism]').",
+      "- reasoning.successMetric: 1 measurable KPI naming the exact target pages or queries, their current baseline from the evidence, and the target within 14 to 30 days.",
+      "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
+      "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'sap_generator' for new service-area/location pages, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites/FAQs/schema on existing pages.",
+      "- execution.postCount: 1 to 3 for 'post_creator' or 'sap_generator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
+      "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing.",
+      "VOICE & READABILITY RULES:",
+      "- NEVER write raw internal tool slugs (like 'neo_mcp', 'creator_studio', 'google_doc') or raw WordPress post IDs (like 'p=20781') inside overview, todo titles, todo details, verification, or expectedImpact. Put the tool only in the structured 'tool' field.",
+      "- Speak naturally like a senior SEO lead explaining the game plan to a colleague: e.g. 'Rewrite the homepage and Hunter Douglas page titles to lead with local service intent' instead of 'Edit title tags on / via neo_mcp'.",
+      "- WAYBACK ARCHIVE CONTEXT: Review the site's recent Wayback archive history. When recent site edits (new service-area pages, title/meta rewrites, schema or copy changes) help explain a traffic shift or inform this plan, reference them naturally in plain English (for example 'following last week's new service-area pages') without dumping raw post IDs.",
+      "- PROVEN PORTFOLIO PLAYBOOKS: Review the verified portfolio wins provided. When a similar fix type or vertical has a proven win, weave that insight naturally into the overview or expected impact (never invent outcomes when none are provided).",
+      "- NEVER mention form tracking, conversion tracking, key events, GA4 setup, GSC setup, or 'audit' steps.",
+      "STRUCTURED TOOL ROUTING ('tool' field only):",
+      "- 'neo_mcp': on-page WordPress edits (titles, meta, H1s, schema, internal links, FAQ blocks, live before/after snapshots).",
+      "- 'creator_studio': writing new or expanded long-form copy (service-area pages, blog posts, product/service pages).",
+      "- 'google_doc': saving the before/after proof Google Doc.",
+      "- todos: 4 to 6 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes; middle steps explain the exact strategic SEO/AISEO updates in plain language; final step verifies the live pages and saves the before/after proof.",
+      "- verification: 2 to 3 clear post-launch checks a human can verify.",
+    ].join(" "),
+  buildUserPrompt: (input) =>
+    [
+      `Client: ${input.siteName}`,
+      "Client metrics JSON:",
+      input.siteMetricsJson,
+      "Page-level & query-level GSC evidence (cite specific URLs, queries, impressions, clicks, CTR, and position):",
+      input.gscEvidenceText,
+      "Wayback site archive changelog (neo-pulse-seo-data):",
+      input.waybackArchiveText,
+      "Proven portfolio playbooks (verified past wins from neo-pulse-seo-data):",
+      input.portfolioPlaybooksText,
+      "Competitor & AI-citation snapshots for this site:",
+      input.competitorDiffText,
+      "Selected Priority Fix JSON:",
+      input.fixJson,
+      "Write the detailed execution plan JSON now.",
+    ].join("\n"),
+});
+
+export async function getOrGenerateDetailedFixPlan(args: {
+  fingerprint: string;
+  card: TaskSummaryClientCard;
+  fix: PriorityFix;
+  fixIndex: number;
+  forceRefresh?: boolean;
+  signal?: AbortSignal;
+  onStatus?: (status: string) => void;
+}): Promise<DetailedFixPlanResult> {
+  if (!args.forceRefresh) {
+    const cached = readCachedFixPlan(args.fingerprint, args.card.siteId, args.fixIndex);
+    if (cached) {
+      return {
+        plan: cached.plan,
+        generatedAt: cached.generatedAt,
+        fromCache: true,
+      };
+    }
+  }
+
+  args.onStatus?.("Pulling GSC page & query evidence");
+  const [waybackArchiveText, portfolioPlaybooksText, competitorDiffText, gscEvidenceText] =
+    await Promise.all([
+      fetchWaybackArchiveContext(args.card.siteId, args.card.name, args.signal),
+      fetchPortfolioPlaybooksText({ limit: 5, signal: args.signal }),
+      fetchCompetitorDiffText(args.card.siteId, args.signal),
+      fetchGscPageAndQueryEvidence(args.card.siteId, args.signal),
+    ]);
+
+  args.onStatus?.("Drafting hypothesis & execution plan");
+  const plan = await reportingFixPlanAgent.run(
+    {
+      siteName: args.card.name,
+      siteMetricsJson: JSON.stringify({
+        siteId: args.card.siteId,
+        name: args.card.name,
+        tone: args.card.tone,
+        metrics: args.card.metrics,
+      }),
+      fixJson: JSON.stringify(args.fix),
+      waybackArchiveText,
+      portfolioPlaybooksText,
+      competitorDiffText,
+      gscEvidenceText,
+    },
+    {
+      signal: args.signal,
+      reasoning: { effort: "low", exclude: true },
+    },
+  );
+
+  const generatedAt = new Date().toISOString();
+  writeCachedFixPlan(args.fingerprint, args.card.siteId, args.fixIndex, {
+    version: 1,
+    fingerprint: args.fingerprint,
+    generatedAt,
+    plan,
+  });
+
+  return {
+    plan,
+    generatedAt,
+    fromCache: false,
+  };
+}
