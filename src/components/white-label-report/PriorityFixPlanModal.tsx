@@ -18,7 +18,6 @@ import {
 export type SelectedFixModalTarget = {
   card: TaskSummaryClientCard;
   fix: PriorityFix;
-  fixIndex: number;
   taskKey: string;
 };
 
@@ -122,7 +121,6 @@ export function PriorityFixPlanModal({
           fingerprint,
           card: nextTarget.card,
           fix: nextTarget.fix,
-          fixIndex: nextTarget.fixIndex,
           forceRefresh,
           signal: ctrl.signal,
           onStatus: (next) => {

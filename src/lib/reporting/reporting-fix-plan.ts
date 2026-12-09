@@ -1,6 +1,6 @@
 /**
  * On-demand Cursor-style detailed execution plan for a single Priority Fix.
- * Cached in localStorage by (fingerprint, siteId, fixIndex) so reopening costs 0 tokens.
+ * Cached in localStorage by (fingerprint, siteId, fix title) so reopening costs 0 tokens.
  */
 
 import { z } from "zod";
@@ -14,7 +14,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v7:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v8:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -146,17 +146,17 @@ export const DETAILED_FIX_PLAN_JSON_SCHEMA = {
   },
 } as const;
 
-export function fixPlanCacheKey(fingerprint: string, siteId: string, fixIndex: number): string {
-  return `${REPORTING_FIX_PLAN_CACHE_PREFIX}${fingerprint}:${siteId}:${fixIndex}`;
+export function fixPlanCacheKey(fingerprint: string, siteId: string, fixKey: string): string {
+  return `${REPORTING_FIX_PLAN_CACHE_PREFIX}${fingerprint}:${siteId}:${fixKey}`;
 }
 
 export function readCachedFixPlan(
   fingerprint: string,
   siteId: string,
-  fixIndex: number,
+  fixKey: string,
 ): CachedFixPlan | null {
   try {
-    const raw = localStorage.getItem(fixPlanCacheKey(fingerprint, siteId, fixIndex));
+    const raw = localStorage.getItem(fixPlanCacheKey(fingerprint, siteId, fixKey));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedFixPlan>;
     if (parsed.version !== 1 || parsed.fingerprint !== fingerprint) return null;
@@ -176,11 +176,11 @@ export function readCachedFixPlan(
 export function writeCachedFixPlan(
   fingerprint: string,
   siteId: string,
-  fixIndex: number,
+  fixKey: string,
   entry: CachedFixPlan,
 ): void {
   try {
-    localStorage.setItem(fixPlanCacheKey(fingerprint, siteId, fixIndex), JSON.stringify(entry));
+    localStorage.setItem(fixPlanCacheKey(fingerprint, siteId, fixKey), JSON.stringify(entry));
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -362,13 +362,12 @@ export async function getOrGenerateDetailedFixPlan(args: {
   fingerprint: string;
   card: TaskSummaryClientCard;
   fix: PriorityFix;
-  fixIndex: number;
   forceRefresh?: boolean;
   signal?: AbortSignal;
   onStatus?: (status: string) => void;
 }): Promise<DetailedFixPlanResult> {
   if (!args.forceRefresh) {
-    const cached = readCachedFixPlan(args.fingerprint, args.card.siteId, args.fixIndex);
+    const cached = readCachedFixPlan(args.fingerprint, args.card.siteId, args.fix.title);
     if (cached) {
       return {
         plan: cached.plan,
@@ -410,7 +409,7 @@ export async function getOrGenerateDetailedFixPlan(args: {
   );
 
   const generatedAt = new Date().toISOString();
-  writeCachedFixPlan(args.fingerprint, args.card.siteId, args.fixIndex, {
+  writeCachedFixPlan(args.fingerprint, args.card.siteId, args.fix.title, {
     version: 1,
     fingerprint: args.fingerprint,
     generatedAt,

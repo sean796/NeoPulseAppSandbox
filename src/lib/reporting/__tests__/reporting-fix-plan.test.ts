@@ -89,26 +89,26 @@ describe("reporting-fix-plan", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("isolates cache keys by fingerprint, siteId, and fixIndex", () => {
-    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-1", "site-a", 1));
-    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-1", "site-b", 0));
-    expect(fixPlanCacheKey("fp-1", "site-a", 0)).not.toBe(fixPlanCacheKey("fp-2", "site-a", 0));
+  it("isolates cache keys by fingerprint, siteId, and fix title", () => {
+    expect(fixPlanCacheKey("fp-1", "site-a", "Fix A")).not.toBe(fixPlanCacheKey("fp-1", "site-a", "Fix B"));
+    expect(fixPlanCacheKey("fp-1", "site-a", "Fix A")).not.toBe(fixPlanCacheKey("fp-1", "site-b", "Fix A"));
+    expect(fixPlanCacheKey("fp-1", "site-a", "Fix A")).not.toBe(fixPlanCacheKey("fp-2", "site-a", "Fix A"));
   });
 
-  it("returns cached plan only when fingerprint, siteId, and fixIndex match", () => {
-    writeCachedFixPlan("fp-1", "site-a", 0, {
+  it("returns cached plan only when fingerprint, siteId, and fix title match", () => {
+    writeCachedFixPlan("fp-1", "site-a", "Fix A", {
       version: 1,
       fingerprint: "fp-1",
       generatedAt: "2026-12-09T16:50:00.000Z",
       plan: SAMPLE_PLAN,
     });
 
-    const hit = readCachedFixPlan("fp-1", "site-a", 0);
+    const hit = readCachedFixPlan("fp-1", "site-a", "Fix A");
     expect(hit?.plan.overview).toBe(SAMPLE_PLAN.overview);
     expect(hit?.plan.reasoning.hypothesis).toBe(SAMPLE_PLAN.reasoning.hypothesis);
 
-    expect(readCachedFixPlan("fp-1", "site-a", 1)).toBeNull();
-    expect(readCachedFixPlan("fp-2", "site-a", 0)).toBeNull();
+    expect(readCachedFixPlan("fp-1", "site-a", "Fix B")).toBeNull();
+    expect(readCachedFixPlan("fp-2", "site-a", "Fix A")).toBeNull();
   });
 
   it("routes neo_mcp fixes to the neo_mcp_edit runner with resolved absolute URLs", () => {

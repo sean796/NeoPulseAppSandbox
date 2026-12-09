@@ -703,7 +703,7 @@ function OverviewSiteCard({
           </div>
           <ol className="divide-y divide-zinc-800/70">
             {fixes.map((fix, idx) => {
-              const taskKey = `${card.siteId}:${idx}`;
+              const taskKey = `${card.siteId}:${fix.title}`;
               const isDone = taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status === "done";
               if (refreshingFixes && !isDone) {
                 return <PriorityFixShufflePlaceholder key={taskKey} index={idx} />;
@@ -718,7 +718,7 @@ function OverviewSiteCard({
                   done={isDone}
                   docUrl={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.docUrl}
                   readOnly={readOnly}
-                  onOpenPlan={() => onOpenPlan({ card, fix, fixIndex: idx, taskKey })}
+                  onOpenPlan={() => onOpenPlan({ card, fix, taskKey })}
                   onSend={() => onSendToTasks(taskKey, card.siteId, card.name, fix)}
                   onToggleDone={(checked) => onToggleDone(taskKey, card.siteId, card.name, fix, checked)}
                 />
@@ -1091,10 +1091,10 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       const plansByKey: Record<string, DetailedFixPlan> = {};
       if (briefResult?.brief) {
         for (const callout of briefResult.brief.siteCallouts ?? []) {
-          callout.fixes.forEach((_fix, idx) => {
-            const cached = readCachedFixPlan(briefResult.fingerprint, callout.siteId, idx);
+          callout.fixes.forEach((fix) => {
+            const cached = readCachedFixPlan(briefResult.fingerprint, callout.siteId, fix.title);
             if (cached?.plan) {
-              plansByKey[`${callout.siteId}:${idx}`] = cached.plan;
+              plansByKey[`${callout.siteId}:${fix.title}`] = cached.plan;
             }
           });
         }
@@ -1572,7 +1572,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                   readCachedFixPlan(
                     briefResult?.fingerprint ?? "default",
                     selectedFixTarget.card.siteId,
-                    selectedFixTarget.fixIndex,
+                    selectedFixTarget.fix.title,
                   )?.plan ??
                   null)
               : null
