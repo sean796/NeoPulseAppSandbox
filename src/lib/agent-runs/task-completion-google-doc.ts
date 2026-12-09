@@ -66,6 +66,45 @@ export function buildTaskCompletionGoogleDocMarkdown(args: {
     lines.push("", `- **Items Updated / Published:** ${result.updated}`);
   }
 
+  if (Array.isArray(result.pageEdits) && result.pageEdits.length > 0) {
+    lines.push("", "## Before / After Changes");
+    for (const edit of result.pageEdits) {
+      lines.push("", `### ${edit.url}`);
+      lines.push(`- **Status:** ${edit.ok ? "Verified" : `Failed (${edit.error || "unknown error"})`}`);
+      if (edit.summary) {
+        lines.push(`- **Change:** ${edit.summary}`);
+      }
+      if (edit.updated && edit.updated.length > 0) {
+        lines.push(`- **Fields Updated:** ${edit.updated.join(", ")}`);
+      }
+      if (edit.before && edit.after) {
+        if (edit.before.title !== edit.after.title) {
+          lines.push(`- **Post Title:**`);
+          lines.push(`  - Before: ${edit.before.title || "(empty)"}`);
+          lines.push(`  - After: ${edit.after.title || "(empty)"}`);
+        }
+        if (edit.before.rankMathTitle !== edit.after.rankMathTitle) {
+          lines.push(`- **Rank Math Title:**`);
+          lines.push(`  - Before: ${edit.before.rankMathTitle || "(empty)"}`);
+          lines.push(`  - After: ${edit.after.rankMathTitle || "(empty)"}`);
+        }
+        if (edit.before.rankMathDescription !== edit.after.rankMathDescription) {
+          lines.push(`- **Rank Math Description:**`);
+          lines.push(`  - Before: ${edit.before.rankMathDescription || "(empty)"}`);
+          lines.push(`  - After: ${edit.after.rankMathDescription || "(empty)"}`);
+        }
+        if (edit.before.contentLength !== edit.after.contentLength) {
+          lines.push(`- **Content Length:** ${edit.before.contentLength} -> ${edit.after.contentLength} chars`);
+        }
+        const beforeSchemas = edit.before.schemaTypes.join(", ") || "(none)";
+        const afterSchemas = edit.after.schemaTypes.join(", ") || "(none)";
+        if (beforeSchemas !== afterSchemas) {
+          lines.push(`- **Schema Types:** ${beforeSchemas} -> ${afterSchemas}`);
+        }
+      }
+    }
+  }
+
   if (urls.length > 0) {
     lines.push("", "### Published / Updated URLs");
     for (const item of urls) {

@@ -1555,6 +1555,17 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 ]?.docUrl ?? null)
               : null
           }
+          pageEdits={
+            selectedFixTarget
+              ? (agentRunsCtx?.runs ?? []).find(
+                  (r) =>
+                    r.title?.trim() ===
+                      priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix) &&
+                    Array.isArray(r.result?.pageEdits) &&
+                    r.result.pageEdits.length > 0,
+                )?.result?.pageEdits
+              : undefined
+          }
           savedPlan={
             selectedFixTarget
               ? (sharedPlansByKey[selectedFixTarget.taskKey] ??

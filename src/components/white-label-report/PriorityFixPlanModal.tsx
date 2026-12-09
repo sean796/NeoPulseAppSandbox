@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, RefreshCw, Wand2, X } from "lucide-react";
 import { Button } from "@/ui";
 import { ExecutionPlanSplashOverlay } from "@/components/white-label-report/ExecutionPlanSplashOverlay";
+import type { NeoMcpPageEditRow } from "@/lib/agent-runs-types";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import {
   getOrGenerateDetailedFixPlan,
@@ -79,6 +80,7 @@ export function PriorityFixPlanModal({
   taskState,
   taskError,
   docUrl,
+  pageEdits,
   savedPlan,
   readOnly = false,
   onClose,
@@ -89,6 +91,7 @@ export function PriorityFixPlanModal({
   taskState: TaskState;
   taskError?: string | null;
   docUrl?: string | null;
+  pageEdits?: NeoMcpPageEditRow[];
   savedPlan?: DetailedFixPlan | null;
   readOnly?: boolean;
   onClose: () => void;
@@ -356,6 +359,109 @@ export function PriorityFixPlanModal({
                     <AlertCircle className="h-5 w-5 shrink-0 text-[#ef4444]" aria-hidden />
                     <span>{taskError}</span>
                   </div>
+                ) : null}
+                {pageEdits && pageEdits.length > 0 ? (
+                  <section
+                    className="space-y-3 bg-zinc-900/60 px-4 py-3.5"
+                    style={{ borderTop: "2px solid #84bd00" }}
+                  >
+                    <h4 className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+                      Changes Applied (Before / After)
+                    </h4>
+                    <div className="space-y-3">
+                      {pageEdits.map((edit) => (
+                        <div key={edit.url} className="space-y-1.5 bg-black/70 px-3.5 py-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <a
+                              href={edit.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="truncate text-base font-semibold text-[#22d3ee] hover:underline"
+                            >
+                              {edit.url}
+                            </a>
+                            <span
+                              className={
+                                edit.ok
+                                  ? "shrink-0 text-base font-semibold text-[#84bd00]"
+                                  : "shrink-0 text-base font-semibold text-[#ef4444]"
+                              }
+                            >
+                              {edit.ok ? "Verified" : "Failed"}
+                            </span>
+                          </div>
+                          {edit.summary ? (
+                            <p className="text-base text-zinc-200">{edit.summary}</p>
+                          ) : null}
+                          {!edit.ok && edit.error ? (
+                            <p className="text-base text-[#ef4444]">{edit.error}</p>
+                          ) : null}
+                          {edit.before && edit.after ? (
+                            <div className="space-y-1.5 pt-1 text-base">
+                              {edit.before.title !== edit.after.title ? (
+                                <div>
+                                  <span className="font-semibold text-zinc-400">Post Title: </span>
+                                  <span className="text-zinc-400 line-through">
+                                    {edit.before.title || "(empty)"}
+                                  </span>
+                                  <span className="text-zinc-500"> {"->"} </span>
+                                  <span className="text-white">{edit.after.title || "(empty)"}</span>
+                                </div>
+                              ) : null}
+                              {edit.before.rankMathTitle !== edit.after.rankMathTitle ? (
+                                <div>
+                                  <span className="font-semibold text-zinc-400">SEO Title: </span>
+                                  <span className="text-zinc-400 line-through">
+                                    {edit.before.rankMathTitle || "(empty)"}
+                                  </span>
+                                  <span className="text-zinc-500"> {"->"} </span>
+                                  <span className="text-white">
+                                    {edit.after.rankMathTitle || "(empty)"}
+                                  </span>
+                                </div>
+                              ) : null}
+                              {edit.before.rankMathDescription !== edit.after.rankMathDescription ? (
+                                <div>
+                                  <span className="font-semibold text-zinc-400">
+                                    Meta Description:{" "}
+                                  </span>
+                                  <span className="text-zinc-400 line-through">
+                                    {edit.before.rankMathDescription || "(empty)"}
+                                  </span>
+                                  <span className="text-zinc-500"> {"->"} </span>
+                                  <span className="text-white">
+                                    {edit.after.rankMathDescription || "(empty)"}
+                                  </span>
+                                </div>
+                              ) : null}
+                              {edit.before.contentLength !== edit.after.contentLength ? (
+                                <div>
+                                  <span className="font-semibold text-zinc-400">Content: </span>
+                                  <span className="text-zinc-300 tabular-nums">
+                                    {edit.before.contentLength} {"->"} {edit.after.contentLength}{" "}
+                                    chars
+                                  </span>
+                                </div>
+                              ) : null}
+                              {edit.before.schemaTypes.join(",") !==
+                              edit.after.schemaTypes.join(",") ? (
+                                <div>
+                                  <span className="font-semibold text-zinc-400">Schema: </span>
+                                  <span className="text-zinc-400">
+                                    {edit.before.schemaTypes.join(", ") || "(none)"}
+                                  </span>
+                                  <span className="text-zinc-500"> {"->"} </span>
+                                  <span className="text-white">
+                                    {edit.after.schemaTypes.join(", ") || "(none)"}
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 ) : null}
                 {error ? (
                   <div
