@@ -367,97 +367,101 @@ export function PriorityFixPlanModal({
                       Changes Applied (Before / After)
                     </h4>
                     <div className="space-y-3">
-                      {pageEdits.map((edit) => (
-                        <div key={edit.url} className="space-y-1.5 bg-black/70 px-3.5 py-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <a
-                              href={edit.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="truncate text-base font-semibold text-[#22d3ee] hover:underline"
-                            >
-                              {edit.url}
-                            </a>
-                            <span
-                              className={
-                                edit.ok
-                                  ? "shrink-0 text-base font-semibold text-[#84bd00]"
-                                  : "shrink-0 text-base font-semibold text-[#ef4444]"
-                              }
-                            >
-                              {edit.ok ? "Verified" : "Failed"}
-                            </span>
-                          </div>
-                          {edit.summary ? (
-                            <p className="text-base text-zinc-200">{edit.summary}</p>
-                          ) : null}
-                          {!edit.ok && edit.error ? (
-                            <p className="text-base text-[#ef4444]">{edit.error}</p>
-                          ) : null}
-                          {edit.before && edit.after ? (
-                            <div className="space-y-1.5 pt-1 text-base">
-                              {edit.before.title !== edit.after.title ? (
-                                <div>
-                                  <span className="font-semibold text-zinc-400">Post Title: </span>
-                                  <span className="text-zinc-400 line-through">
-                                    {edit.before.title || "(empty)"}
-                                  </span>
-                                  <span className="text-zinc-500"> {"->"} </span>
-                                  <span className="text-white">{edit.after.title || "(empty)"}</span>
-                                </div>
-                              ) : null}
-                              {edit.before.rankMathTitle !== edit.after.rankMathTitle ? (
-                                <div>
-                                  <span className="font-semibold text-zinc-400">SEO Title: </span>
-                                  <span className="text-zinc-400 line-through">
-                                    {edit.before.rankMathTitle || "(empty)"}
-                                  </span>
-                                  <span className="text-zinc-500"> {"->"} </span>
-                                  <span className="text-white">
-                                    {edit.after.rankMathTitle || "(empty)"}
-                                  </span>
-                                </div>
-                              ) : null}
-                              {edit.before.rankMathDescription !== edit.after.rankMathDescription ? (
-                                <div>
-                                  <span className="font-semibold text-zinc-400">
-                                    Meta Description:{" "}
-                                  </span>
-                                  <span className="text-zinc-400 line-through">
-                                    {edit.before.rankMathDescription || "(empty)"}
-                                  </span>
-                                  <span className="text-zinc-500"> {"->"} </span>
-                                  <span className="text-white">
-                                    {edit.after.rankMathDescription || "(empty)"}
-                                  </span>
-                                </div>
-                              ) : null}
-                              {edit.before.contentLength !== edit.after.contentLength ? (
-                                <div>
-                                  <span className="font-semibold text-zinc-400">Content: </span>
-                                  <span className="text-zinc-300 tabular-nums">
-                                    {edit.before.contentLength} {"->"} {edit.after.contentLength}{" "}
-                                    chars
-                                  </span>
-                                </div>
-                              ) : null}
-                              {edit.before.schemaTypes.join(",") !==
-                              edit.after.schemaTypes.join(",") ? (
-                                <div>
-                                  <span className="font-semibold text-zinc-400">Schema: </span>
-                                  <span className="text-zinc-400">
-                                    {edit.before.schemaTypes.join(", ") || "(none)"}
-                                  </span>
-                                  <span className="text-zinc-500"> {"->"} </span>
-                                  <span className="text-white">
-                                    {edit.after.schemaTypes.join(", ") || "(none)"}
-                                  </span>
-                                </div>
-                              ) : null}
+                      {pageEdits.map((edit) => {
+                        const rows: Array<{ field: string; before: string; after: string }> = [];
+                        if (edit.before && edit.after) {
+                          if (edit.before.title !== edit.after.title) {
+                            rows.push({
+                              field: "Post Title",
+                              before: edit.before.title || "(empty)",
+                              after: edit.after.title || "(empty)",
+                            });
+                          }
+                          if (edit.before.rankMathTitle !== edit.after.rankMathTitle) {
+                            rows.push({
+                              field: "SEO Title",
+                              before: edit.before.rankMathTitle || "(empty)",
+                              after: edit.after.rankMathTitle || "(empty)",
+                            });
+                          }
+                          if (edit.before.rankMathDescription !== edit.after.rankMathDescription) {
+                            rows.push({
+                              field: "Meta Description",
+                              before: edit.before.rankMathDescription || "(empty)",
+                              after: edit.after.rankMathDescription || "(empty)",
+                            });
+                          }
+                          if (edit.before.contentLength !== edit.after.contentLength) {
+                            rows.push({
+                              field: "Page Content",
+                              before: `${edit.before.contentLength} chars`,
+                              after: `${edit.after.contentLength} chars`,
+                            });
+                          }
+                          if (
+                            edit.before.schemaTypes.join(",") !== edit.after.schemaTypes.join(",")
+                          ) {
+                            rows.push({
+                              field: "Schema",
+                              before: edit.before.schemaTypes.join(", ") || "(none)",
+                              after: edit.after.schemaTypes.join(", ") || "(none)",
+                            });
+                          }
+                        }
+                        return (
+                          <div key={edit.url} className="space-y-2 bg-black/70 px-3.5 py-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <a
+                                href={edit.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="truncate text-base font-semibold text-[#22d3ee] hover:underline"
+                              >
+                                {edit.url}
+                              </a>
+                              <span
+                                className={
+                                  edit.ok
+                                    ? "shrink-0 text-base font-semibold text-[#84bd00]"
+                                    : "shrink-0 text-base font-semibold text-[#ef4444]"
+                                }
+                              >
+                                {edit.ok ? "Verified" : "Failed"}
+                              </span>
                             </div>
-                          ) : null}
-                        </div>
-                      ))}
+                            {edit.summary ? (
+                              <p className="text-base text-zinc-300">{edit.summary}</p>
+                            ) : null}
+                            {!edit.ok && edit.error ? (
+                              <p className="text-base text-[#ef4444]">{edit.error}</p>
+                            ) : null}
+                            {rows.length > 0 ? (
+                              <div className="overflow-x-auto">
+                                <table className="w-full border-collapse text-left text-base">
+                                  <thead>
+                                    <tr className="border-b border-zinc-800 text-zinc-400">
+                                      <th className="w-36 py-1.5 pr-3 font-semibold">Field</th>
+                                      <th className="py-1.5 pr-3 font-semibold">Before</th>
+                                      <th className="py-1.5 font-semibold">After</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-zinc-800/70">
+                                    {rows.map((r) => (
+                                      <tr key={r.field} className="align-top">
+                                        <td className="py-2 pr-3 font-semibold text-zinc-300">
+                                          {r.field}
+                                        </td>
+                                        <td className="py-2 pr-3 text-zinc-400">{r.before}</td>
+                                        <td className="py-2 text-white">{r.after}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
                     </div>
                   </section>
                 ) : null}
