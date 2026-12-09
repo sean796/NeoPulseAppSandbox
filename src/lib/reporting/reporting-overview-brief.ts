@@ -8,6 +8,12 @@ import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
 import { fetchWinRatesText } from "@/lib/reporting/reporting-outcomes-api";
 import {
+  fetchPortfolioStrategyRewards,
+  fetchSiteStrategyRewards,
+  formatPortfolioStrategyRewardBlock,
+  formatSiteStrategyRewardBlock,
+} from "@/lib/reporting/strategy-rewards-api";
+import {
   baselineClientCards,
   type WeeklySummaryMetrics,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -352,7 +358,13 @@ export async function getOrGenerateReportingOverviewBrief(args: {
   }
 
   const metricsPacketJson = buildCompactOverviewPacket(args.metrics);
-  const winRatesText = await fetchWinRatesText(args.signal);
+  const [baseWinRatesText, portfolioRewards] = await Promise.all([
+    fetchWinRatesText(args.signal),
+    fetchPortfolioStrategyRewards(1),
+  ]);
+  const siteNames = Object.fromEntries(args.metrics.clients.map((c) => [c.site.id, c.site.name]));
+  const rewardBlock = formatPortfolioStrategyRewardBlock(portfolioRewards, siteNames);
+  const winRatesText = [baseWinRatesText, rewardBlock].filter(Boolean).join("\n\n");
   const data = await reportingOverviewBriefAgent.run(
     {
       endDate: args.metrics.endDate,
@@ -502,7 +514,12 @@ export async function refreshSitePriorityFixes(args: {
   const keptDone = args.keptDoneFixes ?? [];
   const raw = args.metrics.clients.find((c) => c.site.id === args.siteId);
   const siteMetricsJson = JSON.stringify(buildSiteMetricsEntry(card, raw));
-  const winRatesText = await fetchWinRatesText(args.signal);
+  const [baseWinRatesText, siteRewardSummary] = await Promise.all([
+    fetchWinRatesText(args.signal),
+    fetchSiteStrategyRewards(1, args.siteId),
+  ]);
+  const rewardBlock = formatSiteStrategyRewardBlock(siteRewardSummary, card.name);
+  const winRatesText = [baseWinRatesText, rewardBlock].filter(Boolean).join("\n\n");
   const data = await reportingSiteFixesAgent.run(
     {
       endDate: args.metrics.endDate,

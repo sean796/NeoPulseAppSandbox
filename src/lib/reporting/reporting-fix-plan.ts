@@ -6,6 +6,10 @@
 import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
+import {
+  fetchSiteStrategyRewards,
+  formatSiteStrategyRewardBlock,
+} from "@/lib/reporting/strategy-rewards-api";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import {
   fetchCompetitorDiffText,
@@ -378,13 +382,16 @@ export async function getOrGenerateDetailedFixPlan(args: {
   }
 
   args.onStatus?.("Pulling GSC page & query evidence");
-  const [waybackArchiveText, portfolioPlaybooksText, competitorDiffText, gscEvidenceText] =
+  const [waybackArchiveText, basePlaybooksText, competitorDiffText, gscEvidenceText, siteRewardSummary] =
     await Promise.all([
       fetchWaybackArchiveContext(args.card.siteId, args.card.name, args.signal),
       fetchPortfolioPlaybooksText({ limit: 5, signal: args.signal }),
       fetchCompetitorDiffText(args.card.siteId, args.signal),
       fetchGscPageAndQueryEvidence(args.card.siteId, args.signal),
+      fetchSiteStrategyRewards(1, args.card.siteId),
     ]);
+  const rewardBlock = formatSiteStrategyRewardBlock(siteRewardSummary, args.card.name);
+  const portfolioPlaybooksText = [basePlaybooksText, rewardBlock].filter(Boolean).join("\n\n");
 
   args.onStatus?.("Drafting hypothesis & execution plan");
   const plan = await reportingFixPlanAgent.run(

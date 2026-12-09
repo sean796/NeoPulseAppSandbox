@@ -382,6 +382,16 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			}
 		}
 
+		if ( $sub === 'strategy-rewards' && $method === 'GET' ) {
+			$site_id = trim( (string) ( $_GET['siteId'] ?? '' ) );
+			if ( $site_id !== '' ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'summary' => Neo_Pulse_App_Strategy_Reward_Store::summary_for_site( $site_id ) ) );
+			} else {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'sites' => Neo_Pulse_App_Strategy_Reward_Store::summary_all() ) );
+			}
+			return;
+		}
+
 		if ( preg_match( '#^tasks/(\d+)/correlate-stat$#', $sub, $m ) && $method === 'POST' ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( Neo_Pulse_App_Task_Stat_Correlator::correlate_task( $team_id, (int) $m[1], ! empty( $body['force'] ) ) );
 			return;

@@ -640,6 +640,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 					}
 				}
 				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $payload['trackedStat'], $stat_body );
+				if ( class_exists( 'Neo_Pulse_App_Strategy_Reward_Store' ) ) {
+					Neo_Pulse_App_Strategy_Reward_Store::maybe_record( $site_id, $item, $item['stat'] );
+				}
 			}
 			if ( $status === 'done' ) {
 				$done[] = $item;
