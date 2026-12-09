@@ -433,6 +433,7 @@ export async function refreshSitePriorityFixes(args: {
   siteId: string;
   previousTitles?: string[];
   doneTitles?: string[];
+  keptDoneFixes?: PriorityFix[];
   signal?: AbortSignal;
 }): Promise<{ fixes: PriorityFix[]; generatedAt: string }> {
   const cards = baselineClientCards(args.metrics);
@@ -440,6 +441,7 @@ export async function refreshSitePriorityFixes(args: {
   if (!card) {
     throw new Error(`Site ${args.siteId} not found in reporting metrics.`);
   }
+  const keptDone = args.keptDoneFixes ?? [];
   const raw = args.metrics.clients.find((c) => c.site.id === args.siteId);
   const siteMetricsJson = JSON.stringify(buildSiteMetricsEntry(card, raw));
   const winRatesText = await fetchWinRatesText(args.signal);
@@ -456,7 +458,13 @@ export async function refreshSitePriorityFixes(args: {
       reasoning: { effort: "low", exclude: true },
     },
   );
+  const keptKeys = new Set(keptDone.map((f) => f.title.trim().toLowerCase()));
+  const remainingSlots = Math.max(0, 5 - keptDone.length);
+  const freshFixes = data.fixes
+    .filter((f) => !keptKeys.has(f.title.trim().toLowerCase()))
+    .slice(0, remainingSlots);
+  const mergedFixes = [...keptDone, ...freshFixes];
   const generatedAt = new Date().toISOString();
-  updateCachedSitePriorityFixes(args.metrics, args.siteId, data.fixes, generatedAt);
-  return { fixes: data.fixes, generatedAt };
+  updateCachedSitePriorityFixes(args.metrics, args.siteId, mergedFixes, generatedAt);
+  return { fixes: mergedFixes, generatedAt };
 }

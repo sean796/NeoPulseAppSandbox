@@ -1182,7 +1182,11 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       setRefreshingSiteIds((prev) => ({ ...prev, [card.siteId]: true }));
       setSiteRefreshError((prev) => ({ ...prev, [card.siteId]: null }));
       const sitePrefix = `${card.name}: `;
-      const previousTitles = (fixesBySiteId.get(card.siteId) ?? []).map((f) => f.title);
+      const existingFixes = fixesBySiteId.get(card.siteId) ?? [];
+      const keptDoneFixes = existingFixes.filter(
+        (f) => taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done",
+      );
+      const previousTitles = existingFixes.map((f) => f.title);
       const doneTitles = Object.entries(taskByTitle)
         .filter(([title, ref]) => ref.status === "done" && title.startsWith(sitePrefix))
         .map(([title]) => title.slice(sitePrefix.length));
@@ -1192,6 +1196,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           siteId: card.siteId,
           previousTitles,
           doneTitles,
+          keptDoneFixes,
           signal: ctrl.signal,
         });
         if (ctrl.signal.aborted) return;
