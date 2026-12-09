@@ -229,6 +229,12 @@ class Neo_Pulse_App_Api_Dispatcher {
 			return;
 		}
 
+		if ( $route === 'neo-mcp-page-edit/run' && $method === 'POST' ) {
+			@set_time_limit( 300 );
+			self::send_handler_result( Neo_Pulse_App_Neo_Mcp_Page_Edit::run( $body ) );
+			return;
+		}
+
 		if ( 0 === strpos( $route, 'site-archive/' ) ) {
 			@set_time_limit( 300 );
 			Neo_Pulse_App_Site_Archive_Endpoint::dispatch_http( substr( $route, strlen( 'site-archive/' ) ), $method, $body );

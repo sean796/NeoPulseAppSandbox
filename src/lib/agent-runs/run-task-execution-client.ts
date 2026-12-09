@@ -28,6 +28,7 @@ import {
   runBrowserAutomationDirectHarness,
 } from "@/lib/agent-runs/run-browser-automation-client-harness";
 import { runContentGapCheckClientHarness } from "@/lib/agent-runs/run-content-gap-check-client-harness";
+import { runNeoMcpEditClientHarness } from "@/lib/agent-runs/run-neo-mcp-edit-client-harness";
 import {
   runPostCreatorClientHarness,
   shouldRunPostCreatorHarness,
@@ -154,6 +155,10 @@ export async function runTaskExecutionClientHarness(
 
   if (effectiveRecipe === "content_gap_check") {
     return runContentGapCheckClientHarness(run, site, contract, executionId, ctx, batchKey);
+  }
+
+  if (effectiveRecipe === "neo_mcp_edit") {
+    return runNeoMcpEditClientHarness(run, site, contract, executionId, ctx, batchKey);
   }
 
   if (effectiveRecipe === "entity_generator") {

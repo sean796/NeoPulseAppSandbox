@@ -36,6 +36,7 @@ export type TaskExecutionKind =
   | "dfs_llm_article_audit"
   | "browser_automation"
   | "content_gap_check"
+  | "neo_mcp_edit"
   | "csv_rows"
   | "";
 

@@ -44,6 +44,7 @@ export type AgentRunRecipeKey =
   | "dfs_llm_article_audit"
   | "browser_automation"
   | "content_gap_check"
+  | "neo_mcp_edit"
   | "semrush_safe_fix"
   | "posts_content_gap_check"
   | "entities_content_gap_check"
@@ -147,6 +148,27 @@ export type AgentRunBlockedRow = {
   conflictingUrl?: string;
 };
 
+/** One page edited through Neo MCP, with before/after snapshots from the live site. */
+export type NeoMcpPageEditRow = {
+  url: string;
+  ok: boolean;
+  error?: string | null;
+  summary?: string;
+  postId?: number;
+  updated?: string[];
+  verifyErrors?: string[];
+  before?: NeoMcpPageSnapshot;
+  after?: NeoMcpPageSnapshot;
+};
+
+export type NeoMcpPageSnapshot = {
+  title: string;
+  rankMathTitle: string;
+  rankMathDescription: string;
+  contentLength: number;
+  schemaTypes: string[];
+};
+
 export type AgentRunResult = {
   updated?: number;
   skipped?: number;
@@ -160,6 +182,7 @@ export type AgentRunResult = {
   executionMode?: "client" | "server";
   gridInputResolved?: boolean;
   urls?: string[];
+  pageEdits?: NeoMcpPageEditRow[];
   googleDriveWebViewLink?: string;
   googleDriveFileId?: string;
   googleDriveFileName?: string;
@@ -268,6 +291,7 @@ export function taskExecutionKindToRecipe(kind: string): AgentRunRecipeKey | nul
   if (kind === "dfs_llm_article_audit") return "dfs_llm_article_audit";
   if (kind === "browser_automation") return "browser_automation";
   if (kind === "content_gap_check") return "content_gap_check";
+  if (kind === "neo_mcp_edit") return "neo_mcp_edit";
   return null;
 }
 
@@ -295,6 +319,7 @@ function taskExecutionIsConfigured(
   if (kind === "entity_page_creator") return taskExecutionEntityPageCreatorIsConfigured(payload);
   if (kind === "entity_generator") return taskExecutionEntityGeneratorIsConfigured(payload);
   if (kind === "sap_generator") return taskExecutionSapGeneratorIsConfigured(payload);
+  if (kind === "neo_mcp_edit") return (payload?.targetUrls?.length ?? 0) > 0;
   return taskExecutionTargetIsConfigured(payload);
 }
 

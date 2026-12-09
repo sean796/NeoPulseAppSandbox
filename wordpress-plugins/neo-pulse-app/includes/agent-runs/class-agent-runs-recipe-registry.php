@@ -63,6 +63,10 @@ class Neo_Pulse_App_Agent_Runs_Recipe_Registry {
 			'title'       => 'Content gap check',
 			'managerTabs' => array( 'generator' ),
 		),
+		'neo_mcp_edit'              => array(
+			'title'       => 'Neo MCP page edit',
+			'managerTabs' => array( 'generator' ),
+		),
 		'semrush_safe_fix'          => array(
 			'title'       => 'Semrush safe fix',
 			'managerTabs' => array( 'dashboard' ),

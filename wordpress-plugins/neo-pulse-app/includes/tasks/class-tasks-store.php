@@ -21,7 +21,7 @@ class Neo_Pulse_App_Tasks_Store {
 
 	const RECURRENCE_RULES = array( 'none', 'daily', 'weekly', 'monthly', 'yearly' );
 
-	const EXECUTION_KINDS = array( 'content_optimizer', 'content_optimizer_meta', 'content_gap_check', 'gsc_reporting', 'ads_reporting', 'post_creator', 'entity_page_creator', 'entity_generator', 'sap_generator', 'local_dominator_export', 'chatgpt_website_audit', 'dfs_llm_article_audit', 'browser_automation' );
+	const EXECUTION_KINDS = array( 'content_optimizer', 'content_optimizer_meta', 'content_gap_check', 'gsc_reporting', 'ads_reporting', 'post_creator', 'entity_page_creator', 'entity_generator', 'sap_generator', 'local_dominator_export', 'chatgpt_website_audit', 'dfs_llm_article_audit', 'browser_automation', 'neo_mcp_edit' );
 	const EXECUTION_TARGET_BUCKETS = array( 'pages', 'posts', 'sap', 'all' );
 	const SCHEDULE_MODES = array( 'calendar', 'trigger' );
 	const TRIGGER_SOURCES = array( 'gsc', 'schedule', 'ga', 'semrush' );

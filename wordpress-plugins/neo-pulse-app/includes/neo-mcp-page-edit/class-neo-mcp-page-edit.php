@@ -1,0 +1,232 @@
+<?php
+/**
+ * Neo MCP page edit: read one existing page on a client site, ask OpenRouter for a
+ * strict JSON edit, apply it through Neo MCP PHP, then re-read and verify the saved values.
+ *
+ * @package Neo_Pulse_App
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Neo_Pulse_App_Neo_Mcp_Page_Edit {
+
+	const CONTENT_CHARS = 12000;
+	const SCHEMA_CHARS  = 2000;
+	const EDIT_FIELDS   = array( 'postTitle', 'rankMathTitle', 'rankMathDescription', 'appendHtml' );
+
+	/**
+	 * @param array<string,mixed> $body siteUrl, username, appPassword, url, optionalPrompt.
+	 * @return array{0:int,1:array<string,mixed>}
+	 */
+	public static function run( array $body ): array {
+		$site_url     = isset( $body['siteUrl'] ) ? (string) $body['siteUrl'] : '';
+		$username     = isset( $body['username'] ) ? (string) $body['username'] : '';
+		$app_password = isset( $body['appPassword'] ) ? (string) $body['appPassword'] : '';
+		$url          = isset( $body['url'] ) ? trim( (string) $body['url'] ) : '';
+		$task         = isset( $body['optionalPrompt'] ) ? trim( (string) $body['optionalPrompt'] ) : '';
+
+		if ( $site_url === '' || $username === '' || $app_password === '' || $url === '' || $task === '' ) {
+			return array( 400, array( 'ok' => false, 'error' => 'Missing required fields: siteUrl, username, appPassword, url, optionalPrompt' ) );
+		}
+
+		$mcp    = new Neo_Pulse_App_Neo_Mcp_Client( Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url ), $username, $app_password );
+		$before = self::read_page( $mcp, $url );
+		if ( empty( $before['ok'] ) ) {
+			return self::failed( $url, $before['error'] );
+		}
+
+		try {
+			$edit = self::propose_edit( $before['page'], $task );
+		} catch ( Exception $e ) {
+			return self::failed( $url, 'Edit proposal failed: ' . $e->getMessage() );
+		}
+
+		$applied = self::apply_edit( $mcp, (int) $before['page']['postId'], $edit );
+		if ( empty( $applied['ok'] ) ) {
+			return self::failed( $url, $applied['error'] );
+		}
+
+		$after = self::read_page( $mcp, $url );
+		if ( empty( $after['ok'] ) ) {
+			return self::failed( $url, 'Edit applied but the page could not be re-read: ' . $after['error'] );
+		}
+
+		$errors = self::verify( $before['page'], $after['page'], $edit );
+		return array(
+			200,
+			array(
+				'ok'           => $errors === array(),
+				'url'          => $url,
+				'postId'       => (int) $before['page']['postId'],
+				'summary'      => $edit['summary'],
+				'updated'      => $applied['updated'],
+				'verifyErrors' => $errors,
+				'error'        => $errors === array() ? null : implode( ' ', $errors ),
+				'before'       => self::snapshot( $before['page'] ),
+				'after'        => self::snapshot( $after['page'] ),
+			),
+		);
+	}
+
+	/**
+	 * @return array{ok:bool,page?:array<string,mixed>,error?:string}
+	 */
+	private static function read_page( Neo_Pulse_App_Neo_Mcp_Client $mcp, string $url ): array {
+		$code = 'return (function(){ $id = url_to_postid(' . self::php_string( $url ) . '); if (!$id) { return array("ok"=>false,"error"=>"No WordPress post matches this URL."); } $p = get_post($id); $schemas = array(); foreach (get_post_meta($id) as $key => $values) { if (strpos($key, "rank_math_schema_") === 0) { $schemas[substr($key, 17)] = mb_substr((string) wp_json_encode(maybe_unserialize($values[0])), 0, ' . self::SCHEMA_CHARS . '); } } return array("ok"=>true,"page"=>array("postId"=>(int) $id,"postType"=>$p->post_type,"title"=>$p->post_title,"content"=>mb_substr((string) $p->post_content, 0, ' . self::CONTENT_CHARS . '),"contentLength"=>strlen((string) $p->post_content),"rankMathTitle"=>(string) get_post_meta($id, "rank_math_title", true),"rankMathDescription"=>(string) get_post_meta($id, "rank_math_description", true),"schemaMeta"=>$schemas)); })();';
+
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array( 'ok' => false, 'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP PHP failed' );
+		}
+		$data = isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : null;
+		if ( $data === null ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP returned no page data' );
+		}
+		if ( empty( $data['ok'] ) ) {
+			return array( 'ok' => false, 'error' => isset( $data['error'] ) ? (string) $data['error'] : 'Page read failed' );
+		}
+		return array( 'ok' => true, 'page' => $data['page'] );
+	}
+
+	/**
+	 * @param array<string,mixed> $page
+	 * @return array<string,mixed>
+	 * @throws Exception When the model reply is not a valid edit.
+	 */
+	private static function propose_edit( array $page, string $task ): array {
+		$messages = array(
+			array( 'role' => 'system', 'content' => self::system_prompt() ),
+			array( 'role' => 'user', 'content' => (string) wp_json_encode( array( 'task' => $task, 'page' => $page ) ) ),
+		);
+		return self::validate_edit( Neo_Pulse_App_Chat_Openrouter::json_completion( $messages ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $json
+	 * @return array<string,mixed>
+	 * @throws Exception When the reply does not match the edit contract.
+	 */
+	private static function validate_edit( array $json ): array {
+		$summary = isset( $json['summary'] ) && is_string( $json['summary'] ) ? trim( $json['summary'] ) : '';
+		if ( $summary === '' ) {
+			throw new Exception( 'Model reply has no summary.' );
+		}
+
+		$edit = array( 'summary' => $summary );
+		foreach ( self::EDIT_FIELDS as $field ) {
+			$value = $json[ $field ] ?? null;
+			if ( $value !== null && ! is_string( $value ) ) {
+				throw new Exception( $field . ' must be a string or null.' );
+			}
+			$edit[ $field ] = $value !== null && trim( $value ) !== '' ? trim( $value ) : null;
+		}
+
+		$schema = $json['schemaJsonLd'] ?? null;
+		if ( $schema !== null && ( ! is_array( $schema ) || ! isset( $schema['@type'] ) || ! is_string( $schema['@type'] ) || $schema['@type'] === '' ) ) {
+			throw new Exception( 'schemaJsonLd must be an object with a string @type, or null.' );
+		}
+		$edit['schemaJsonLd'] = $schema;
+
+		$changes = array_filter(
+			array( $edit['postTitle'], $edit['rankMathTitle'], $edit['rankMathDescription'], $edit['appendHtml'], $edit['schemaJsonLd'] ),
+			function ( $value ) {
+				return $value !== null;
+			}
+		);
+		if ( array() === $changes ) {
+			throw new Exception( 'Model proposed no change.' );
+		}
+		return $edit;
+	}
+
+	/**
+	 * @param array<string,mixed> $edit
+	 * @return array{ok:bool,updated?:array<int,string>,error?:string}
+	 */
+	private static function apply_edit( Neo_Pulse_App_Neo_Mcp_Client $mcp, int $post_id, array $edit ): array {
+		$code = 'return (function(){ $id = ' . $post_id . '; $e = json_decode(' . self::php_string( (string) wp_json_encode( $edit ) ) . ', true); $updated = array(); $update = array("ID" => $id); if (!empty($e["postTitle"])) { $update["post_title"] = $e["postTitle"]; $updated[] = "postTitle"; } if (!empty($e["appendHtml"])) { $update["post_content"] = get_post_field("post_content", $id) . "\n\n" . $e["appendHtml"]; $updated[] = "appendHtml"; } if (count($update) > 1) { $r = wp_update_post(wp_slash($update), true); if (is_wp_error($r)) { return array("ok"=>false,"error"=>$r->get_error_message()); } } if (!empty($e["rankMathTitle"])) { update_post_meta($id, "rank_math_title", wp_slash($e["rankMathTitle"])); $updated[] = "rankMathTitle"; } if (!empty($e["rankMathDescription"])) { update_post_meta($id, "rank_math_description", wp_slash($e["rankMathDescription"])); $updated[] = "rankMathDescription"; } if (!empty($e["schemaJsonLd"])) { $s = $e["schemaJsonLd"]; $type = (string) $s["@type"]; $s["metadata"] = array("title" => $type, "type" => "template", "isPrimary" => false); update_post_meta($id, "rank_math_schema_" . $type, wp_slash($s)); $updated[] = "schema:" . $type; } return array("ok"=>true,"updated"=>$updated); })();';
+
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array( 'ok' => false, 'error' => isset( $res['error'] ) ? (string) $res['error'] : 'Neo MCP PHP write failed' );
+		}
+		$data = isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : null;
+		if ( $data === null ) {
+			return array( 'ok' => false, 'error' => 'Neo MCP returned no write result' );
+		}
+		if ( empty( $data['ok'] ) ) {
+			return array( 'ok' => false, 'error' => isset( $data['error'] ) ? (string) $data['error'] : 'Page write failed' );
+		}
+		return array( 'ok' => true, 'updated' => isset( $data['updated'] ) ? $data['updated'] : array() );
+	}
+
+	/**
+	 * @param array<string,mixed> $before
+	 * @param array<string,mixed> $after
+	 * @param array<string,mixed> $edit
+	 * @return array<int,string>
+	 */
+	private static function verify( array $before, array $after, array $edit ): array {
+		$errors = array();
+		if ( $edit['postTitle'] !== null && ! self::same( $after['title'], $edit['postTitle'] ) ) {
+			$errors[] = 'Post title did not save.';
+		}
+		if ( $edit['rankMathTitle'] !== null && ! self::same( $after['rankMathTitle'], $edit['rankMathTitle'] ) ) {
+			$errors[] = 'Rank Math title did not save.';
+		}
+		if ( $edit['rankMathDescription'] !== null && ! self::same( $after['rankMathDescription'], $edit['rankMathDescription'] ) ) {
+			$errors[] = 'Rank Math description did not save.';
+		}
+		if ( $edit['appendHtml'] !== null && $after['contentLength'] <= $before['contentLength'] ) {
+			$errors[] = 'Appended HTML is not in the saved content.';
+		}
+		if ( $edit['schemaJsonLd'] !== null && ! array_key_exists( $edit['schemaJsonLd']['@type'], $after['schemaMeta'] ) ) {
+			$errors[] = 'Schema did not save.';
+		}
+		return $errors;
+	}
+
+	/**
+	 * @param array<string,mixed> $page
+	 * @return array<string,mixed>
+	 */
+	private static function snapshot( array $page ): array {
+		return array(
+			'title'               => $page['title'],
+			'rankMathTitle'       => $page['rankMathTitle'],
+			'rankMathDescription' => $page['rankMathDescription'],
+			'contentLength'       => $page['contentLength'],
+			'schemaTypes'         => array_keys( $page['schemaMeta'] ),
+		);
+	}
+
+	private static function same( $a, $b ): bool {
+		return html_entity_decode( (string) $a, ENT_QUOTES, 'UTF-8' ) === html_entity_decode( (string) $b, ENT_QUOTES, 'UTF-8' );
+	}
+
+	/** Base64 keeps user text out of PHP string escaping on the remote site. */
+	private static function php_string( string $value ): string {
+		return "base64_decode('" . base64_encode( $value ) . "')";
+	}
+
+	private static function failed( string $url, string $error ): array {
+		return array( 200, array( 'ok' => false, 'url' => $url, 'error' => $error ) );
+	}
+
+	private static function system_prompt(): string {
+		return implode(
+			"\n",
+			array(
+				'You edit one existing WordPress page for SEO and AI search visibility.',
+				'Reply with ONLY a JSON object with exactly these keys:',
+				'{"summary": string, "postTitle": string|null, "rankMathTitle": string|null, "rankMathDescription": string|null, "schemaJsonLd": object|null, "appendHtml": string|null}',
+				'summary is one plain sentence describing the change.',
+				'Set a key to null when the task does not require changing it. Only change what the task asks for.',
+				'rankMathTitle must be at most 60 characters. rankMathDescription must be at most 160 characters.',
+				'schemaJsonLd is a complete schema.org object with a string "@type". Do not add a schema type that already exists on the page unless the task asks you to correct it.',
+				'appendHtml is an HTML block added to the end of the page body. Never rewrite or remove existing content.',
+				'Use only facts that appear in the task or the page. Never invent addresses, phone numbers, licence numbers, prices, reviews, or ratings.',
+			)
+		);
+	}
+}

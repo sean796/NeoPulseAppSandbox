@@ -21,9 +21,8 @@ function resolveAbsoluteUrl(raw: string, siteUrl?: string): string | null {
 }
 
 /**
- * Existing-page fixes (route neo_mcp) have no in-app runner yet, so they become
- * plain tasks with an empty execution kind. Only brand-new posts (creator_studio)
- * reach the Creator Studio pipeline.
+ * Existing-page fixes (route neo_mcp) run the Neo MCP page edit against each target URL.
+ * Only brand-new posts (creator_studio) reach the Creator Studio pipeline.
  */
 export function buildPriorityFixExecution(args: {
   siteId: string;
@@ -49,7 +48,7 @@ export function buildPriorityFixExecution(args: {
 
   if (route === "neo_mcp") {
     return {
-      executionKind: "",
+      executionKind: "neo_mcp_edit",
       executionPayload: {
         siteId,
         siteUrl,

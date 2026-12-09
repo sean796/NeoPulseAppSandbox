@@ -7,6 +7,7 @@ import {
   type DetailedFixPlan,
 } from "@/lib/reporting/reporting-fix-plan";
 import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
+import { taskExecutionKindToRecipe } from "@/lib/agent-runs-types";
 
 function createMemoryLocalStorage(): Storage {
   const store = new Map<string, string>();
@@ -110,7 +111,7 @@ describe("reporting-fix-plan", () => {
     expect(readCachedFixPlan("fp-2", "site-a", 0)).toBeNull();
   });
 
-  it("routes neo_mcp fixes to a plain task with resolved absolute URLs and no Creator Studio runner", () => {
+  it("routes neo_mcp fixes to the neo_mcp_edit runner with resolved absolute URLs", () => {
     const cfg = buildPriorityFixExecution({
       siteId: "site-a",
       siteName: "You Junk It",
@@ -118,7 +119,8 @@ describe("reporting-fix-plan", () => {
       fix: { title: "Fix titles on core pages", route: "neo_mcp" },
       plan: SAMPLE_PLAN,
     });
-    expect(cfg.executionKind).toBe("");
+    expect(cfg.executionKind).toBe("neo_mcp_edit");
+    expect(taskExecutionKindToRecipe(cfg.executionKind)).toBe("neo_mcp_edit");
     expect(cfg.executionPayload.targetUrls).toEqual([
       "https://youjunkit.ca/junk-removal/",
       "https://youjunkit.ca/dumpster-rental/",
@@ -164,7 +166,7 @@ describe("reporting-fix-plan", () => {
         },
       },
     });
-    expect(cfg.executionKind).toBe("");
+    expect(cfg.executionKind).toBe("neo_mcp_edit");
     expect(cfg.executionPayload.targetUrls).toEqual(["https://shutterspot.com/location/sacramento/"]);
   });
 
@@ -185,7 +187,7 @@ describe("reporting-fix-plan", () => {
         },
       } as unknown as DetailedFixPlan,
     });
-    expect(cfg.executionKind).toBe("");
+    expect(cfg.executionKind).toBe("neo_mcp_edit");
     expect(cfg.executionPayload.targetUrls).toEqual([
       "https://shutterspot.com/location/sacramento/",
       "https://shutterspot.com/location/rocklin/",

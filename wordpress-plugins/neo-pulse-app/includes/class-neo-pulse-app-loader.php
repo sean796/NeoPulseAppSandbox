@@ -362,6 +362,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/class-task-execution-coordinator.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-content-optimizer.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-content-gap-check.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-neo-mcp-edit.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-gsc-reporting.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-ads-reporting.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/task-execution/runners/class-task-execution-runner-post-creator.php';
@@ -501,6 +502,7 @@ class Neo_Pulse_App_Loader {
 		require_once $wp . 'class-wp-post-fields-by-url.php';
 		require_once $wp . 'class-wp-post-field-keys-discovery.php';
 		require_once $wp . 'class-neo-mcp-client.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/neo-mcp-page-edit/class-neo-mcp-page-edit.php';
 		require_once $wp . 'class-wp-ai-import-client.php';
 		require_once $wp . 'class-wp-editorial-counts.php';
 		require_once $wp . 'class-wp-overview-seo-item.php';

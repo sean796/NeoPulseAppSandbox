@@ -911,18 +911,16 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           return;
         }
         setTaskByTitle((prev) => ({ ...prev, [title]: { id: res.task!.id, status: res.task!.status } }));
-        if (executionKind) {
-          const runRes = startRunFromTask
-            ? await startRunFromTask(res.task, { openSidebar: true })
-            : { ok: false, error: "Agent runner unavailable" };
-          if (!runRes.ok) {
-            setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
-            setTaskErrorByKey((prev) => ({
-              ...prev,
-              [taskKey]: runRes.error ?? "Task created, but could not start agent run.",
-            }));
-            return;
-          }
+        const runRes = startRunFromTask
+          ? await startRunFromTask(res.task, { openSidebar: true })
+          : { ok: false, error: "Agent runner unavailable" };
+        if (!runRes.ok) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: runRes.error ?? "Task created, but could not start agent run.",
+          }));
+          return;
         }
         setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "idle" }));
         setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: null }));

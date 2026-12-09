@@ -24,6 +24,7 @@ class Neo_Pulse_App_Task_Execution_Registry {
 		'chatgpt_website_audit'  => 'Neo_Pulse_App_Task_Execution_Runner_ChatGpt_Audit',
 		'dfs_llm_article_audit'  => 'Neo_Pulse_App_Task_Execution_Runner_Dfs_Article_Audit',
 		'browser_automation'     => 'Neo_Pulse_App_Task_Execution_Runner_Browser_Automation',
+		'neo_mcp_edit'           => 'Neo_Pulse_App_Task_Execution_Runner_Neo_Mcp_Edit',
 	);
 
 	/**
