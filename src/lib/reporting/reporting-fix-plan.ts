@@ -18,7 +18,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v8:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v9:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -229,6 +229,7 @@ async function fetchGscPageAndQueryEvidence(
       ctr?: number;
       position?: number;
     }>;
+    allUrls?: string[];
     queries?: Array<{
       query?: string;
       clicks?: number;
@@ -261,6 +262,15 @@ async function fetchGscPageAndQueryEvidence(
       lines.push(
         `- "${q.query ?? ""}" | clicks=${q.clicks ?? 0} | impr=${q.impressions ?? 0} | ctr=${ctrPct} | pos=${pos}`,
       );
+    }
+  }
+
+  const allUrls = Array.isArray(data?.allUrls) ? data.allUrls : [];
+  if (allUrls.length > 0) {
+    lines.push("Verified Site URLs (copy exact paths verbatim; NEVER guess or shorten URLs):");
+    for (const rawUrl of allUrls.slice(0, 180)) {
+      const path = (rawUrl || "").replace(/^https?:\/\/[^/]+/i, "") || "/";
+      lines.push(`- ${path}`);
     }
   }
 
@@ -330,6 +340,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, FAQs, or schema on existing pages.",
       "- execution.postCount: 1 to 3 for 'post_creator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
       "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing.",
+      "- execution.targetUrls (CRITICAL): EVERY URL path in targetUrls MUST be copied VERBATIM from the Verified Site URLs or Top GSC Pages list in the evidence block. NEVER guess, shorten, or invent a URL path (for example never drop parent folders like '/operating-systems/' or '/hunter-douglas/shades/').",
       "VOICE & READABILITY RULES:",
       "- NEVER write raw internal tool slugs (like 'neo_mcp', 'creator_studio', 'google_doc') or raw WordPress post IDs (like 'p=20781') inside overview, todo titles, todo details, verification, or expectedImpact. Put the tool only in the structured 'tool' field.",
       "- Speak naturally like a senior SEO lead explaining the game plan to a colleague: e.g. 'Rewrite the homepage and Hunter Douglas page titles to lead with local service intent' instead of 'Edit title tags on / via neo_mcp'.",

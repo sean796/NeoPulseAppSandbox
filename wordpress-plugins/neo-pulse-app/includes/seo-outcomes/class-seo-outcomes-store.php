@@ -184,11 +184,22 @@ class Neo_Pulse_App_Seo_Outcomes_Store {
 			);
 		}
 
+		$all_urls = array();
+		foreach ( array_slice( $raw_pages, 0, 250 ) as $row ) {
+			if ( is_array( $row ) ) {
+				$u = trim( (string) ( $row['page'] ?? $row['url'] ?? '' ) );
+				if ( $u !== '' ) {
+					$all_urls[] = $u;
+				}
+			}
+		}
+
 		return array(
 			'ok'      => true,
 			'siteId'  => $site_id,
 			'source'  => 'neo-pulse-seo-data',
 			'pages'   => $pages,
+			'allUrls' => array_values( array_unique( $all_urls ) ),
 			'queries' => $queries,
 		);
 	}
