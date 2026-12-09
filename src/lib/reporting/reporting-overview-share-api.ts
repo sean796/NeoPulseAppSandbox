@@ -1,6 +1,7 @@
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import type { ReportingOverviewBrief } from "@/lib/reporting/reporting-overview-brief";
+import type { DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { GoogleSeoArchiveState } from "@/lib/google-seo-updates/google-seo-live-prompt";
 import type { ChangelogEntry } from "@/lib/changelog/changelog-api";
@@ -20,6 +21,7 @@ export type ReportingOverviewSharePayload = {
     brief: ReportingOverviewBrief;
     generatedAt?: string;
     fingerprint?: string;
+    plansByKey?: Record<string, DetailedFixPlan>;
   } | null;
   googleSeoArchive?: GoogleSeoArchiveState | null;
   changelogEntries?: ChangelogEntry[];
@@ -29,6 +31,7 @@ export async function issueReportingOverviewShareLink(args?: {
   brief?: ReportingOverviewBrief;
   generatedAt?: string;
   fingerprint?: string;
+  plansByKey?: Record<string, DetailedFixPlan>;
 }): Promise<ReportingOverviewShareIssueResult> {
   const res = await fetch(backendApiUrl("/organic-dashboard/white-label/issue-overview-share"), {
     method: "POST",

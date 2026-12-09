@@ -43,7 +43,7 @@ import {
   type PriorityFix,
   type ReportingOverviewBriefResult,
 } from "@/lib/reporting/reporting-overview-brief";
-import type { DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
+import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import {
   fetchRollbackCandidates,
   recordSeoOutcomeBaseline,
@@ -626,6 +626,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
 
   const [googleNewsEntry, setGoogleNewsEntry] = useState<GoogleSeoArchiveEntry | null>(null);
   const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
+  const [sharedPlansByKey, setSharedPlansByKey] = useState<Record<string, DetailedFixPlan>>({});
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
 
   const [toneFilter, setToneFilter] = useState<PriorityFilter>("all");
@@ -942,10 +943,22 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     if (shareState === "busy") return;
     setShareState("busy");
     try {
+      const plansByKey: Record<string, DetailedFixPlan> = {};
+      if (briefResult?.brief) {
+        for (const callout of briefResult.brief.siteCallouts ?? []) {
+          callout.fixes.forEach((_fix, idx) => {
+            const cached = readCachedFixPlan(briefResult.fingerprint, callout.siteId, idx);
+            if (cached?.plan) {
+              plansByKey[`${callout.siteId}:${idx}`] = cached.plan;
+            }
+          });
+        }
+      }
       const res = await issueReportingOverviewShareLink({
         brief: briefResult?.brief,
         generatedAt: briefResult?.generatedAt,
         fingerprint: briefResult?.fingerprint,
+        plansByKey,
       });
       await navigator.clipboard.writeText(res.shareUrl);
       setShareState("copied");
@@ -977,6 +990,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
               generatedAt: shared.briefSnapshot.generatedAt,
               fromCache: true,
             });
+            setSharedPlansByKey(shared.briefSnapshot.plansByKey ?? {});
           }
           setGoogleNewsEntry(selectLatestGoogleSeoEntryForSummary(shared.googleSeoArchive.entries));
           const rangeStart = shared.metrics.clients[0]?.weekly.startDate ?? shared.metrics.endDate;
@@ -1371,6 +1385,17 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
               ? (taskByTitle[
                   priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix)
                 ]?.docUrl ?? null)
+              : null
+          }
+          savedPlan={
+            selectedFixTarget
+              ? (sharedPlansByKey[selectedFixTarget.taskKey] ??
+                  readCachedFixPlan(
+                    briefResult?.fingerprint ?? "default",
+                    selectedFixTarget.card.siteId,
+                    selectedFixTarget.fixIndex,
+                  )?.plan ??
+                  null)
               : null
           }
           readOnly={readOnly}

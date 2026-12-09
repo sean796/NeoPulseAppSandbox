@@ -37,6 +37,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'generatedAt' => isset( $body['generatedAt'] ) ? sanitize_text_field( (string) $body['generatedAt'] ) : gmdate( 'c' ),
 				'fingerprint' => isset( $body['fingerprint'] ) ? sanitize_text_field( (string) $body['fingerprint'] ) : '',
 			);
+			if ( isset( $body['plansByKey'] ) && is_array( $body['plansByKey'] ) ) {
+				$snapshot['plansByKey'] = $body['plansByKey'];
+			}
 			update_option( self::OVERVIEW_BRIEF_OPTION, $snapshot, false );
 		}
 

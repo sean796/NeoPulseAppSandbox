@@ -79,6 +79,7 @@ export function PriorityFixPlanModal({
   taskState,
   taskError,
   docUrl,
+  savedPlan,
   readOnly = false,
   onClose,
   onSendToTasks,
@@ -88,6 +89,7 @@ export function PriorityFixPlanModal({
   taskState: TaskState;
   taskError?: string | null;
   docUrl?: string | null;
+  savedPlan?: DetailedFixPlan | null;
   readOnly?: boolean;
   onClose: () => void;
   onSendToTasks: (
@@ -148,12 +150,24 @@ export function PriorityFixPlanModal({
       setLoading(false);
       return;
     }
+    if (readOnly) {
+      abortRef.current?.abort();
+      setLoading(false);
+      if (savedPlan) {
+        setResult({ plan: savedPlan, fromCache: true, generatedAt: "" });
+        setError(null);
+      } else {
+        setResult(null);
+        setError("No saved plan is attached for this priority fix yet.");
+      }
+      return;
+    }
     setResult(null);
     void loadPlan(target, false);
     return () => {
       abortRef.current?.abort();
     };
-  }, [loadPlan, target]);
+  }, [loadPlan, readOnly, savedPlan, target]);
 
   useEffect(() => {
     if (!target) return;
