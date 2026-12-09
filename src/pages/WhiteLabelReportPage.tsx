@@ -11,6 +11,7 @@ import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/Wh
 import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabelPpcSection";
 import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
+import { WhiteLabelTasksSection } from "@/components/white-label-report/WhiteLabelTasksSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
 import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/WhiteLabelTaskGoalsSection";
 import { fetchSiteOutcomes, type SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
@@ -92,6 +93,7 @@ const STUDIO_REPORT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
   { id: "seo", label: "SEO" },
   { id: "local-grid", label: "Local Grid" },
   { id: "ppc", label: "PPC" },
+  { id: "tasks", label: "Tasks" },
   { id: "spend", label: "Spend" },
 ];
 
@@ -136,9 +138,11 @@ export default function WhiteLabelReportPage({
         ? "local-grid"
         : urlTab === "ppc"
             ? "ppc"
-            : urlTab === "spend" && embedded
-              ? "spend"
-              : "ai";
+            : urlTab === "tasks"
+              ? "tasks"
+              : urlTab === "spend" && embedded
+                ? "spend"
+                : "ai";
   const isLocalGridTab = embedded && activeTab === "local-grid";
   /** Each tab fetches only its own sections, so live PPC / Spend calls never block AI or SEO. */
   const apiTab = activeTab;
@@ -622,6 +626,8 @@ export default function WhiteLabelReportPage({
               />
             ) : activeTab === "spend" ? (
               <WhiteLabelSpendSection spend={clientReport.spend} />
+            ) : activeTab === "tasks" ? (
+              <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />
             ) : activeTab === "seo" ? (
               <>
                 {embedded ? (

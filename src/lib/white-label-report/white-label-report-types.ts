@@ -13,7 +13,16 @@ export type WhiteLabelPeriod = {
   endDate: string;
 };
 
-export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "all";
+export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "tasks" | "all";
+
+export type WhiteLabelClientTask = {
+  id: number;
+  title: string;
+  status: string;
+  dueDate?: string;
+  updatedAt?: string;
+  docUrl?: string | null;
+};
 
 export type WhiteLabelSpendPayload = {
   configured: boolean;
@@ -402,6 +411,7 @@ export type WhiteLabelClientReport = {
   ppc?: WhiteLabelPpcPayload;
   ranked?: WhiteLabelRankedPayload;
   localGrid?: WhiteLabelLocalGridPayload;
+  tasks?: WhiteLabelClientTask[];
   sources: {
     promptwatch?: string;
     gsc?: string;

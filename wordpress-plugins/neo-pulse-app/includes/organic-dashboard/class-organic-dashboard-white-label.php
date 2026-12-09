@@ -501,12 +501,89 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
 		$body['sources']   = $sources;
 		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
+		$body['tasks']     = self::public_tasks_for_site( $site_id );
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
 			$body['agencyUrl'] = self::public_origin() . '/reporting-overview?wlk=' . rawurlencode( self::sign_token( self::OVERVIEW_SHARE_SUBJECT ) );
 		}
 
 		return $body;
+	}
+
+	/**
+	 * Public task list for one client site (from neo_pulse_team_tasks, parent tasks only).
+	 *
+	 * @return list<array<string,mixed>>
+	 */
+	private static function public_tasks_for_site( string $site_id ): array {
+		$site_id = trim( $site_id );
+		if ( $site_id === '' ) {
+			return array();
+		}
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! ( $wpdb instanceof wpdb ) ) {
+			return array();
+		}
+		$tasks_table = $wpdb->prefix . 'neo_pulse_team_tasks';
+		$rows        = $wpdb->get_results(
+			"SELECT id, status, updated_at, payload_json FROM {$tasks_table} WHERE parent_task_id = 0 ORDER BY updated_at DESC LIMIT 250",
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+		$open = array();
+		$done = array();
+		foreach ( $rows as $row ) {
+			$payload = json_decode( (string) ( $row['payload_json'] ?? '' ), true );
+			if ( ! is_array( $payload ) ) {
+				continue;
+			}
+			$matched = false;
+			if ( isset( $payload['wordpressSiteIds'] ) && is_array( $payload['wordpressSiteIds'] ) ) {
+				foreach ( $payload['wordpressSiteIds'] as $raw_id ) {
+					if ( trim( (string) $raw_id ) === $site_id ) {
+						$matched = true;
+						break;
+					}
+				}
+			}
+			if ( ! $matched && trim( (string) ( $payload['wordpressSiteId'] ?? '' ) ) === $site_id ) {
+				$matched = true;
+			}
+			if ( ! $matched ) {
+				continue;
+			}
+			$title = trim( (string) ( $payload['title'] ?? '' ) );
+			if ( $title === '' ) {
+				continue;
+			}
+			$doc_url = '';
+			if ( isset( $payload['links'] ) && is_array( $payload['links'] ) ) {
+				foreach ( $payload['links'] as $link ) {
+					$url = is_array( $link ) ? trim( (string) ( $link['url'] ?? '' ) ) : '';
+					if ( $url !== '' && stripos( $url, 'docs.google.com' ) !== false ) {
+						$doc_url = $url;
+						break;
+					}
+				}
+			}
+			$status = (string) ( $row['status'] ?? 'todo' );
+			$item   = array(
+				'id'        => (int) ( $row['id'] ?? 0 ),
+				'title'     => $title,
+				'status'    => $status,
+				'dueDate'   => trim( (string) ( $payload['dueDate'] ?? '' ) ),
+				'updatedAt' => trim( (string) ( $row['updated_at'] ?? '' ) ),
+				'docUrl'    => $doc_url !== '' ? $doc_url : null,
+			);
+			if ( $status === 'done' ) {
+				$done[] = $item;
+			} else {
+				$open[] = $item;
+			}
+		}
+		return array_slice( array_merge( $open, $done ), 0, 50 );
 	}
 
 	/**
