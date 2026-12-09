@@ -865,6 +865,37 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           generatedAt: cached.generatedAt,
           fromCache: true,
         });
+      } else {
+        const serverShare = await fetchReportingOverviewShare().catch(() => null);
+        if (serverShare?.briefSnapshot?.brief) {
+          setBriefResult({
+            brief: serverShare.briefSnapshot.brief,
+            fingerprint: serverShare.briefSnapshot.fingerprint || fingerprint,
+            generatedAt: serverShare.briefSnapshot.generatedAt || new Date().toISOString(),
+            fromCache: true,
+          });
+        } else {
+          setMetricsLoading(false);
+          setBriefLoading(true);
+          try {
+            const generated = await getOrGenerateReportingOverviewBrief({
+              metrics: data,
+              forceRefresh: false,
+            });
+            setBriefResult(generated);
+            void issueReportingOverviewShareLink({
+              brief: generated.brief,
+              generatedAt: generated.generatedAt,
+              fingerprint: generated.fingerprint,
+            }).catch(() => {});
+          } catch (briefErr) {
+            setBriefError(
+              briefErr instanceof Error ? briefErr.message : "Failed to generate portfolio brief.",
+            );
+          } finally {
+            setBriefLoading(false);
+          }
+        }
       }
     } catch (err) {
       setMetricsError(
