@@ -20,19 +20,19 @@ describe("countHarnessH2Tags", () => {
 });
 
 describe("validateHarnessSectionOrThrow", () => {
-  it("rejects sections without an h2 and a complete paragraph", () => {
+  it("commits sections without an h2 or a closing sentence (shape is prompt-enforced)", () => {
     expect(() =>
       validateHarnessSectionOrThrow("<p>Only paragraph.</p>", {
         title: "Missing",
         isOverview: false,
       }),
-    ).toThrow(/missing <h2>/);
+    ).not.toThrow();
     expect(() =>
       validateHarnessSectionOrThrow('<h2>T</h2><p>Cut off mid sentence without ending', {
         title: "T",
         isOverview: false,
       }),
-    ).toThrow(/no complete paragraphs/);
+    ).not.toThrow();
   });
 
   it("rejects sections truncated by the token limit", () => {

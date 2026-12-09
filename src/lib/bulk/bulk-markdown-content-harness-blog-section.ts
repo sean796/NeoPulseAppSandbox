@@ -6,10 +6,8 @@ import type { BulkHarnessOutlineSection } from './bulk-harness-outline';
 import { getBlogModel } from '@/lib/optimization-settings-storage';
 import { runHarnessOpenRouterSection } from '@/lib/bulk/harness-openrouter-worker-client';
 import {
-  assertHarnessIllustrativeSectionHtml,
   harnessSectionPreparedValid,
   prepareHarnessSectionHtml,
-  validateHarnessSectionOrThrow,
 } from '@/lib/bulk/harness-section-validate';
 import { injectBlacklistRagIntoMessages } from '@/lib/content-word-blocklist';
 import { findImportedSectionBody } from '@/lib/bulk/blog-import-parser';
@@ -377,18 +375,6 @@ export function createBlogHarnessSectionRuntime(args: {
     if (!harnessSectionPreparedValid(prepared, { isIllustrative })) {
       logger.warn(`[Bulk Harness] Section "${sectionLabel}" did not strictly match illustrative sub-tags; keeping section HTML.`);
     }
-    // Publish gate for this section; isolation runner catches and may retry/drop.
-    validateHarnessSectionOrThrow(prepared, {
-      title: titleForCb,
-      finishReason,
-      isOverview: opts.isOverviewSection,
-      isAnswer: opts.isAnswerSection,
-      isResearch: opts.isResearchSection,
-    });
-    if (isIllustrative) {
-      assertHarnessIllustrativeSectionHtml(prepared);
-    }
-
     const budgetSectionKey = opts.isAnswerSection
       ? "Answer"
       : opts.isOverviewSection

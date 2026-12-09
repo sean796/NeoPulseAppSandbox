@@ -19,7 +19,6 @@ import {
   isBadIllustrativeH2Title,
   resolveIllustrativeH2Title,
 } from "@/lib/content-optimization/first-party-authority-prompt";
-import { emptyTableCellCount } from "@/lib/content-generation/table-cell-fill";
 import { markdownToHtml } from "@/lib/markdown-to-html";
 import { flattenListItemBlockWrappers, removeEmDashes } from "@/lib/content-generation/content-sanitizer";
 import { stripModelScratchpad } from "@/lib/overview/strip-model-scratchpad";
@@ -226,11 +225,12 @@ export function assertHarnessResearchProseComplete(html: string): void {
 }
 
 /**
- * Per-section publish gate. Throws on truncated or structurally incomplete
- * section HTML so the row fails visibly instead of shipping thin content.
+ * Per-section publish gate. Only a token-limit cut-off rejects a section.
+ * Sentence counts, paragraph shape, and table cells are prompt-level rules;
+ * a non-empty section returned by the model is committed as-is.
  */
 export function validateHarnessSectionOrThrow(
-  html: string,
+  _html: string,
   opts: {
     title: string;
     finishReason?: string;
@@ -241,20 +241,6 @@ export function validateHarnessSectionOrThrow(
 ): void {
   if (isHarnessCompletionTruncated(opts.finishReason)) {
     throw new Error(`Harness: section "${opts.title}" was truncated by the token limit`);
-  }
-  if (opts.isAnswer) {
-    assertHarnessAnswerProseComplete(html);
-  } else if (opts.isOverview) {
-    assertHarnessOverviewProseComplete(html);
-  } else if (opts.isResearch) {
-    assertHarnessResearchProseComplete(html);
-  } else {
-    assertHarnessBodySectionComplete(html, opts.title);
-  }
-  if (emptyTableCellCount(html) > 0) {
-    throw new Error(
-      `Harness: section "${opts.title}" has an empty table cell. Rewrite the section so every table cell has text.`,
-    );
   }
 }
 

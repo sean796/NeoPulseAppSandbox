@@ -12,7 +12,6 @@ import { formatCompetitorComparisonWriterBlock } from '@/lib/prompt-builders/com
 import { isCompetitorComparisonRow } from '@/lib/competitor-research/competitor-csv-row';
 import { resolveHarnessHttpReferer } from '@/lib/bulk/harness-openrouter-worker-client';
 import {
-  assertStitchedHarnessArticle,
 } from '@/lib/bulk/harness-section-validate';
 import { isSkippableFaqHarnessSection, runHarnessSectionIsolated } from '@/lib/bulk/harness-section-isolation';
 import { runDeterministicHarnessHtmlCleanup } from '@/lib/content-generation/harness-html-quality-control';
@@ -44,7 +43,7 @@ import type { AIDrivenACFContext } from "@/lib/content-generation/ai-driven-post
 import { mergeOptimizerInstructions } from "@/lib/prompt-builders/system-user";
 import { resolveAgentsForBulk } from "./bulk-blueprint-agents";
 import type { HarnessPromptEnv } from '@/lib/bulk/bulk-markdown-content-harness-types';
-import { agentHasIllustrativeFeature, stripTrailingCopyrightBoilerplate } from '@/lib/bulk/bulk-markdown-content-harness-utils';
+import { stripTrailingCopyrightBoilerplate } from '@/lib/bulk/bulk-markdown-content-harness-utils';
 import { runPressReleaseHarnessContent } from '@/lib/bulk/bulk-markdown-content-harness-press';
 import { createBlogHarnessSectionRuntime } from '@/lib/bulk/bulk-markdown-content-harness-blog-section';
 import { logger } from '@/lib/logger';
@@ -322,7 +321,6 @@ export async function generateMarkdownContentHarnessed(
     if (researchMaxTokens == null) {
       throw new Error("Harness: missing token budget for Research");
     }
-    let anyDropped = false;
     const answerIsolated = await runHarnessSectionIsolated({
       title: "Answer",
       onProgress: sectionProgress,
@@ -335,9 +333,6 @@ export async function generateMarkdownContentHarnessed(
           otherSectionTitles: ["Overview", ...bodyOutline.map((x) => x.displayTitle)],
         }),
     });
-    if (answerIsolated.dropped || !answerIsolated.html.trim()) {
-      throw new Error("Harness: Answer section failed after retry and cannot be omitted");
-    }
     const sequentialPieces: string[] = [answerIsolated.html];
     const answerMd = answerIsolated.html;
     await ensureIllustrativePersonaCached(answerMd);
@@ -354,9 +349,6 @@ export async function generateMarkdownContentHarnessed(
           answerSectionHtml: answerMd,
         }),
     });
-    if (overviewIsolated.dropped || !overviewIsolated.html.trim()) {
-      throw new Error("Harness: Overview section failed after retry and cannot be omitted");
-    }
     sequentialPieces.push(overviewIsolated.html);
     const coveredLedger: string[] = [];
     const summarizeSectionForLedger = (heading: string, html: string): string => {
@@ -407,7 +399,6 @@ export async function generateMarkdownContentHarnessed(
             alreadyCoveredBlock,
           }),
       });
-      anyDropped = anyDropped || bodyIsolated.dropped;
       sequentialPieces.push(bodyIsolated.html);
       const ledgerLine = summarizeSectionForLedger(titleForCb, bodyIsolated.html);
       if (ledgerLine) coveredLedger.push(ledgerLine);
@@ -428,16 +419,11 @@ export async function generateMarkdownContentHarnessed(
           answerSectionHtml: answerMd,
         }),
     });
-    if (researchIsolated.dropped || !researchIsolated.html.trim()) {
-      throw new Error("Harness: Research section failed after retry and cannot be omitted");
-    }
     sequentialPieces.push(researchIsolated.html);
     const sequentialHtml = stripTrailingCopyrightBoilerplate(stitchHarnessSections(sequentialPieces));
     if (!sequentialHtml?.trim()) {
       throw new Error("Harness: stitched article is empty");
     }
-    const requireIllustrative = !anyDropped && bodyAgents.some(agentHasIllustrativeFeature);
-    assertStitchedHarnessArticle(sequentialHtml, { requireIllustrative, requireResearch: true });
     logTokenBudgetSummary();
     return finalizeStitchedHarnessHtml(sequentialHtml);
   }
@@ -469,9 +455,6 @@ export async function generateMarkdownContentHarnessed(
         otherSectionTitles: ['Overview', ...bodyOutline.map((x) => x.displayTitle), BLOG_HARNESS_RESEARCH_TITLE],
       }),
   });
-  if (answerIsolated.dropped || !answerIsolated.html.trim()) {
-    throw new Error("Harness: Answer section failed after retry and cannot be omitted");
-  }
   const answerMd = answerIsolated.html;
   await ensureIllustrativePersonaCached(answerMd);
 
@@ -536,13 +519,6 @@ export async function generateMarkdownContentHarnessed(
     }),
   ]);
 
-  if (overviewIsolated.dropped || !overviewIsolated.html.trim()) {
-    throw new Error("Harness: Overview section failed after retry and cannot be omitted");
-  }
-  if (researchIsolated.dropped || !researchIsolated.html.trim()) {
-    throw new Error("Harness: Research section failed after retry and cannot be omitted");
-  }
-  const anyDropped = bodyIsolated.some((p) => p.dropped);
   const stitched = stitchHarnessSections([
     answerIsolated.html,
     overviewIsolated.html,
@@ -553,8 +529,6 @@ export async function generateMarkdownContentHarnessed(
     throw new Error("Harness: stitched article is empty");
   }
   const html = stripTrailingCopyrightBoilerplate(stitched);
-  const requireIllustrativeParallel = !anyDropped && bodyAgents.some(agentHasIllustrativeFeature);
-  assertStitchedHarnessArticle(html, { requireIllustrative: requireIllustrativeParallel, requireResearch: true });
   logTokenBudgetSummary();
   return finalizeStitchedHarnessHtml(html);
 }

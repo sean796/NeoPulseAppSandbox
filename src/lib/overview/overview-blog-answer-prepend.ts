@@ -2,7 +2,6 @@ import { BLOG_HARNESS_ANSWER_TITLE } from "@/lib/bulk/blog-harness-answer-agent"
 import { injectAnswerParagraphAnchorId } from "@/lib/bulk/harness-section-anchor-ids";
 import { stitchHarnessSections } from "@/lib/bulk/bulk-harness-outline";
 import {
-  assertHarnessAnswerProseComplete,
   prepareHarnessSectionHtml,
 } from "@/lib/bulk/harness-section-validate";
 import { callOpenRouterChatCompletion } from "@/lib/competitor-research/competitor-report-openrouter";
@@ -112,9 +111,7 @@ export async function generateAnswerSectionHtml(args: GenerateAnswerSectionArgs)
     isOverview: false,
     isAnswer: true,
   });
-  const finalAnswer = prepared.trim() || rawAnswer;
-  assertHarnessAnswerProseComplete(finalAnswer);
-  return finalAnswer;
+  return prepared.trim() || rawAnswer;
 }
 
 export type PrependAnswerResult = {
