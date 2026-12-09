@@ -4,6 +4,7 @@ import {
   formatTaskStatDelta,
   formatTaskStatRange,
   formatTaskStatValue,
+  taskPageMetricChips,
   taskStatTrend,
 } from "@/lib/white-label-report/white-label-task-stat";
 
@@ -89,6 +90,42 @@ describe("formatTaskStatValue", () => {
     expect(formatTaskStatValue({ ...base, metric: "position", perDay: false }, 22.5)).toBe("#22.5");
     expect(formatTaskStatValue({ ...base, metric: "visibility", perDay: false }, 32.8)).toBe("32.8%");
     expect(formatTaskStatValue(base, 3.4)).toBe("3.4/day");
+  });
+});
+
+describe("impressions stat", () => {
+  it("formats impressions as a daily average", () => {
+    const stat = makeStat({ metric: "impressions", label: "Impressions · Whole site" });
+    expect(formatTaskStatValue(stat, 120.5)).toBe("120.5/day");
+  });
+});
+
+describe("taskPageMetricChips", () => {
+  it("returns clicks, impressions, average position, and CTR for a page in search", () => {
+    const chips = taskPageMetricChips({
+      clicks: 3,
+      impressions: 1234,
+      avgPosition: 7.4,
+      ctr: 0.0243,
+      inSearch: true,
+    });
+    expect(chips).toEqual([
+      { label: "Clicks", value: "3" },
+      { label: "Impressions", value: "1,234" },
+      { label: "Avg position", value: "7.4" },
+      { label: "CTR", value: "2.4%" },
+    ]);
+  });
+
+  it("returns no chips when the page has no search rows in the window", () => {
+    expect(
+      taskPageMetricChips({ clicks: 0, impressions: 0, avgPosition: null, ctr: 0, inSearch: false }),
+    ).toEqual([]);
+  });
+
+  it("returns no chips for non-page targets", () => {
+    expect(taskPageMetricChips(null)).toEqual([]);
+    expect(taskPageMetricChips(undefined)).toEqual([]);
   });
 });
 

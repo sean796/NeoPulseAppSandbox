@@ -9,6 +9,7 @@ import {
   formatTaskStatRange,
   formatTaskStatValue,
   shortTaskStatTarget,
+  taskPageMetricChips,
   taskStatBarWidths,
   taskStatSourceLabel,
   taskStatTrend,
@@ -152,6 +153,7 @@ function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteL
   const sourceLabel = taskStatSourceLabel(stat.source);
   const targetShort = shortTaskStatTarget(stat.target);
   const sparkPoints = Array.isArray(stat.sparkline) ? stat.sparkline : [];
+  const pageChips = taskPageMetricChips(stat.pageMetrics);
   const metricTitle = stat.label.split("·")[0]?.trim() || stat.metric;
 
   const pillText =
@@ -217,6 +219,19 @@ function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteL
             invert={stat.lowerIsBetter}
           />
         </div>
+
+        {pageChips.length > 0 ? (
+          <div className="mt-3 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
+            {pageChips.map((chip) => (
+              <div key={chip.label} className="rounded bg-zinc-800 px-2.5 py-1.5">
+                <div className="text-base text-zinc-400">{chip.label}</div>
+                <div className="text-base font-bold text-white">{chip.value}</div>
+              </div>
+            ))}
+          </div>
+        ) : stat.pageMetrics && !stat.pageMetrics.inSearch ? (
+          <p className="mt-3 text-base text-zinc-400">No search data for this page in the window yet.</p>
+        ) : null}
 
         <div className="mt-3 space-y-2 tabular-nums">
           <div className="flex items-center gap-2.5 text-base">

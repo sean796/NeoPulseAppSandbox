@@ -69,6 +69,22 @@ export function taskStatSourceLabel(source: string): string {
   }
 }
 
+export type TaskPageMetricChip = { label: string; value: string };
+
+/** Search chips for a gsc_page target. Empty when the page has no search rows in the window. */
+export function taskPageMetricChips(pageMetrics: WhiteLabelTaskStat["pageMetrics"]): TaskPageMetricChip[] {
+  if (!pageMetrics || !pageMetrics.inSearch) return [];
+  return [
+    { label: "Clicks", value: pageMetrics.clicks.toLocaleString("en-US") },
+    { label: "Impressions", value: pageMetrics.impressions.toLocaleString("en-US") },
+    {
+      label: "Avg position",
+      value: pageMetrics.avgPosition === null ? "—" : formatOneDecimal(pageMetrics.avgPosition),
+    },
+    { label: "CTR", value: `${formatOneDecimal(pageMetrics.ctr * 100)}%` },
+  ];
+}
+
 /** Strips origin from full URLs so the path reads cleanly on the tile. */
 export function shortTaskStatTarget(target: string): string {
   const trimmed = target.trim();

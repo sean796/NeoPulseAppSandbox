@@ -36,6 +36,14 @@ export type WhiteLabelTaskStat = {
   window: { startDate: string; endDate: string; days: number };
   daysElapsed: number;
   sparkline?: number[];
+  /** GSC search metrics for a gsc_page target. inSearch=false means no rows in the window. */
+  pageMetrics?: {
+    clicks: number;
+    impressions: number;
+    avgPosition: number | null;
+    ctr: number;
+    inSearch: boolean;
+  } | null;
 };
 
 export type WhiteLabelClientTask = {

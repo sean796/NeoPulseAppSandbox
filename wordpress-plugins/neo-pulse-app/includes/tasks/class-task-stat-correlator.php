@@ -25,6 +25,7 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 	 */
 	const METRICS = array(
 		'clicks'     => array( 'label' => 'Clicks', 'perDay' => true, 'lowerIsBetter' => false ),
+		'impressions' => array( 'label' => 'Impressions', 'perDay' => true, 'lowerIsBetter' => false ),
 		'sessions'   => array( 'label' => 'Sessions', 'perDay' => true, 'lowerIsBetter' => false ),
 		'leads'      => array( 'label' => 'Leads', 'perDay' => true, 'lowerIsBetter' => false ),
 		'position'   => array( 'label' => 'Avg position', 'perDay' => false, 'lowerIsBetter' => true ),
@@ -36,13 +37,13 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 	 *
 	 * @return array{ok:bool,status?:string,error?:string,trackedStat?:array<string,mixed>}
 	 */
-	public static function correlate_task( int $team_id, int $task_id ): array {
+	public static function correlate_task( int $team_id, int $task_id, bool $force = false ): array {
 		$task = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
 		if ( ! is_array( $task ) ) {
 			return array( 'ok' => false, 'error' => 'Task not found' );
 		}
 		$payload = is_array( $task['payload'] ?? null ) ? $task['payload'] : array();
-		if ( is_array( $payload['trackedStat'] ?? null ) ) {
+		if ( ! $force && is_array( $payload['trackedStat'] ?? null ) ) {
 			return array( 'ok' => true, 'status' => 'existing', 'trackedStat' => $payload['trackedStat'] );
 		}
 
@@ -118,6 +119,7 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 			}
 			$impressions = (int) ( $row['impressions'] ?? 0 );
 			self::add( $out, 'gsc_page', $page, 'clicks', (float) ( $row['clicks'] ?? 0 ), $impressions . ' impressions' );
+			self::add( $out, 'gsc_page', $page, 'impressions', (float) $impressions, $impressions . ' impressions' );
 			self::add( $out, 'gsc_page', $page, 'position', (float) ( $row['position'] ?? 0 ), $impressions . ' impressions' );
 		}
 
@@ -128,12 +130,14 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 			}
 			$impressions = (int) ( $row['currentImpressions'] ?? 0 );
 			self::add( $out, 'gsc_query', $query, 'clicks', (float) ( $row['currentClicks'] ?? 0 ), $impressions . ' impressions' );
+			self::add( $out, 'gsc_query', $query, 'impressions', (float) $impressions, $impressions . ' impressions' );
 			self::add( $out, 'gsc_query', $query, 'position', (float) ( $row['currentRanking'] ?? 0 ), $impressions . ' impressions' );
 		}
 
 		$period = is_array( $stats['currentPeriod'] ?? null ) ? $stats['currentPeriod'] : array();
 		if ( isset( $period['clicks'] ) ) {
 			self::add( $out, 'gsc_site', 'site', 'clicks', (float) $period['clicks'], (int) ( $period['impressions'] ?? 0 ) . ' impressions' );
+			self::add( $out, 'gsc_site', 'site', 'impressions', (float) ( $period['impressions'] ?? 0 ), (int) ( $period['impressions'] ?? 0 ) . ' impressions' );
 		}
 
 		$ga4 = is_array( $body['ga4'] ?? null ) ? $body['ga4'] : array();
@@ -211,9 +215,16 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 			$lines[] = sprintf( '%s | %s | %s | %s | current %s | %s', $id, $c['source'], $c['target'], $c['metric'], round( (float) $c['raw'], 2 ), $c['details'] );
 		}
 		$targets = is_array( $payload['executionPayload']['targetUrls'] ?? null ) ? implode( ', ', array_map( 'strval', $payload['executionPayload']['targetUrls'] ) ) : '';
+		$links   = array();
+		foreach ( is_array( $payload['links'] ?? null ) ? $payload['links'] : array() as $link ) {
+			if ( is_array( $link ) && trim( (string) ( $link['url'] ?? '' ) ) !== '' ) {
+				$links[] = trim( (string) ( $link['label'] ?? '' ) ) . ' (' . trim( (string) $link['url'] ) . ')';
+			}
+		}
 		$user    = "Task title: " . (string) ( $task['title'] ?? '' ) . "\n"
 			. 'Task description: ' . mb_substr( (string) ( $task['description'] ?? '' ), 0, 1200 ) . "\n"
-			. 'Target URLs: ' . ( $targets !== '' ? $targets : 'none' ) . "\n\n"
+			. 'Target URLs: ' . ( $targets !== '' ? $targets : 'none' ) . "\n"
+			. 'Task links: ' . ( array() === $links ? 'none' : implode( '; ', array_slice( $links, 0, 30 ) ) ) . "\n\n"
 			. "Candidates (id | source | target | metric | current repo value | detail):\n" . implode( "\n", $lines );
 
 		$schema = array(
@@ -285,8 +296,10 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 			. 'Pick the single candidate whose movement the task\'s work is meant to change. '
 			. 'Pick a page or query candidate when the task names that URL, page, or search term. '
 			. 'Pick a whole-site candidate when the work changes site-wide elements. '
+			. 'Leads rule: never pick a leads candidate unless the task title or description explicitly targets leads, form submissions, calls, or bookings. '
+			. 'Content rule: for blog posts, service-area pages, or content creation work (created, published, wrote, or built pages), pick an impressions candidate over a clicks candidate for the same URL, because impressions appear before clicks on new content; use a whole-site impressions candidate when no created URL matches. '
 			. 'If no candidate is a sound measure of the goal, set hasStat to false and candidateId to null. '
-			. 'Never invent a candidate id. goalText is one plain sentence naming the measurable goal. Do not use em dashes.';
+			. 'Never invent a candidate id. goalText is one plain sentence naming the measurable goal, the same metric as the chosen candidate (clicks, impressions, position, sessions, leads, or visibility), and the exact target page or query text from that candidate. Do not use em dashes.';
 	}
 
 	/**

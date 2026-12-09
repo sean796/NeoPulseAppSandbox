@@ -52,7 +52,33 @@ class Neo_Pulse_App_Task_Stat_Resolver {
 			),
 			'daysElapsed'   => false === $recorded_at ? 0 : max( 0, (int) floor( ( time() - $recorded_at ) / DAY_IN_SECONDS ) ),
 			'sparkline'     => self::sparkline( $tracked, $body ),
+			'pageMetrics'   => self::page_metrics( $tracked, $body ),
 		);
+	}
+
+	/**
+	 * Search metrics for the bound page (gsc_page targets only). inSearch=false means the page has no GSC rows in the window.
+	 *
+	 * @param array<string,mixed> $tracked
+	 * @param array<string,mixed> $body
+	 * @return array{clicks:int,impressions:int,avgPosition:?float,ctr:float,inSearch:bool}|null
+	 */
+	private static function page_metrics( array $tracked, array $body ): ?array {
+		if ( (string) $tracked['source'] !== 'gsc_page' ) {
+			return null;
+		}
+		foreach ( is_array( $body['gsc']['topPages'] ?? null ) ? $body['gsc']['topPages'] : array() as $row ) {
+			if ( is_array( $row ) && (string) ( $row['page'] ?? '' ) === (string) $tracked['target'] ) {
+				return array(
+					'clicks'      => (int) $row['clicks'],
+					'impressions' => (int) $row['impressions'],
+					'avgPosition' => round( (float) $row['position'], 1 ),
+					'ctr'         => (float) $row['ctr'],
+					'inSearch'    => true,
+				);
+			}
+		}
+		return array( 'clicks' => 0, 'impressions' => 0, 'avgPosition' => null, 'ctr' => 0.0, 'inSearch' => false );
 	}
 
 	/**
