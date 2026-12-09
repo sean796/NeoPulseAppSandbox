@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, LayoutGrid, Link2, RefreshCw, Wand2 } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, LayoutGrid, Link2, RefreshCw, Wand2 } from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
@@ -70,6 +70,7 @@ import type { TaskSummaryChangelogEntry } from "@/lib/task-summary-email/task-su
 import {
   fetchReportingOverviewShare,
   issueReportingOverviewShareLink,
+  type MonthlyEditorialSummary,
 } from "@/lib/reporting/reporting-overview-share-api";
 
 type ReportingOverviewHubProps = {
@@ -296,8 +297,12 @@ function PriorityFixRow({
           aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}`}
           className="group flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
-            {index + 1}
+          <span
+            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center text-base font-bold tabular-nums ${
+              done ? "bg-[#84bd00] text-black" : "bg-zinc-900 text-[#22d3ee]"
+            }`}
+          >
+            {done ? <Check className="h-4 w-4 stroke-[3]" aria-hidden /> : index + 1}
           </span>
           <span
             className={`min-w-0 flex-1 text-base font-medium leading-snug group-hover:text-primary ${
@@ -391,6 +396,7 @@ function OverviewSiteCard({
   refreshError,
   readOnly,
   reportUrl,
+  monthlyEditorial,
   onSelect,
   onOpenPlan,
   onSendToTasks,
@@ -405,6 +411,7 @@ function OverviewSiteCard({
   refreshError: string | null;
   readOnly: boolean;
   reportUrl?: string | null;
+  monthlyEditorial?: MonthlyEditorialSummary | null;
   onSelect?: () => void;
   onOpenPlan: (target: SelectedFixModalTarget) => void;
   onSendToTasks: (
@@ -589,6 +596,56 @@ function OverviewSiteCard({
         <div className="flex w-full flex-col text-left">{cardHeaderAndMetrics}</div>
       )}
 
+      {monthlyEditorial && (monthlyEditorial.posts.length > 0 || monthlyEditorial.sap.length > 0) ? (
+        <div
+          className="mt-3 flex w-full flex-col gap-2 bg-black/50 px-3.5 py-2.5"
+          style={{ borderLeft: "2px solid #84bd00" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+              Content ({monthlyEditorial.month})
+            </span>
+            <span className="text-base tabular-nums text-zinc-400">
+              Blog posts: <strong className="text-white">{monthlyEditorial.posts.length}</strong>
+              {" · "}
+              SAP pages: <strong className="text-white">{monthlyEditorial.sap.length}</strong>
+            </span>
+          </div>
+          {monthlyEditorial.posts.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
+              <span className="shrink-0 font-semibold text-zinc-400">Posts:</span>
+              {monthlyEditorial.posts.map((item) => (
+                <a
+                  key={`post-${item.id}`}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-[#84bd00]"
+                >
+                  {item.title || item.url}
+                </a>
+              ))}
+            </div>
+          ) : null}
+          {monthlyEditorial.sap.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
+              <span className="shrink-0 font-semibold text-zinc-400">SAP:</span>
+              {monthlyEditorial.sap.map((item) => (
+                <a
+                  key={`sap-${item.id}`}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-[#84bd00]"
+                >
+                  {item.title || item.url}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {fixes.length > 0 ? (
         <div
           className="mt-3 flex w-full flex-col bg-black/50 px-3.5 py-2.5"
@@ -659,6 +716,9 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
   const [sharedPlansByKey, setSharedPlansByKey] = useState<Record<string, DetailedFixPlan>>({});
   const [siteShareUrls, setSiteShareUrls] = useState<Record<string, string>>({});
+  const [monthlyEditorialBySite, setMonthlyEditorialBySite] = useState<
+    Record<string, MonthlyEditorialSummary>
+  >({});
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
 
   const [toneFilter, setToneFilter] = useState<PriorityFilter>("all");
@@ -1028,15 +1088,18 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             });
             setSharedPlansByKey(shared.briefSnapshot.plansByKey ?? {});
           }
+          const liveStatusByTitle = shared.taskStatusByTitle ?? {};
+          const liveDocUrlByTitle = shared.taskDocUrlByTitle ?? {};
           setTaskByTitle(
             Object.fromEntries(
-              Object.entries(shared.briefSnapshot?.taskStatusByTitle ?? {}).map(([title, status]) => [
+              Object.entries(liveStatusByTitle).map(([title, status]) => [
                 title,
-                { id: -1, status },
+                { id: -1, status, docUrl: liveDocUrlByTitle[title] },
               ]),
             ),
           );
           setSiteShareUrls(shared.siteShareUrls ?? {});
+          setMonthlyEditorialBySite(shared.monthlyEditorialBySite ?? {});
           setGoogleNewsEntry(selectLatestGoogleSeoEntryForSummary(shared.googleSeoArchive.entries));
           const rangeStart = shared.metrics.clients[0]?.weekly.startDate ?? shared.metrics.endDate;
           const recent = selectChangelogEntriesForSummary(
@@ -1388,6 +1451,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     refreshError={siteRefreshError[card.siteId] ?? null}
                     readOnly={readOnly}
                     reportUrl={siteShareUrls[card.siteId] ?? null}
+                    monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
                     onSelect={
                       readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
                     }

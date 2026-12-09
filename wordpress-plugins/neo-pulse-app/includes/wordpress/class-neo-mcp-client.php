@@ -194,6 +194,51 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 	}
 
 	/**
+	 * One in-process Neo MCP PHP call: blog posts and SAP (service-area) pages for one calendar month (YYYY-MM) with permalinks.
+	 *
+	 * @param string $entity_pt SAP post type slug.
+	 * @param string $month_ym  Calendar month prefix YYYY-MM.
+	 * @return array{ok:bool,posts?:list<array<string,mixed>>,sap?:list<array<string,mixed>>,error?:string}
+	 */
+	public function list_monthly_editorial_items( $entity_pt, $month_ym ) {
+		if ( ! preg_match( '/^\d{4}-\d{2}$/', (string) $month_ym ) ) {
+			return array( 'ok' => false, 'error' => 'Invalid month format' );
+		}
+		$ept      = preg_replace( '/[^a-z0-9_-]/i', '', (string) $entity_pt );
+		$ept_js   = wp_json_encode( $ept ? $ept : 'service-area' );
+		$like_js  = wp_json_encode( $month_ym . '%' );
+		$code     = 'return (function(){ global $wpdb; $rows = $wpdb->get_results($wpdb->prepare("SELECT ID, post_type, post_status, post_date, post_title FROM {$wpdb->posts} WHERE post_type IN (%s, %s) AND post_status IN (%s, %s) AND post_date LIKE %s ORDER BY post_date DESC", "post", ' . $ept_js . ', "publish", "future", ' . $like_js . '), ARRAY_A); $out = array(); foreach ((array)$rows as $r) { $id = (int)$r["ID"]; $out[] = array("id" => $id, "type" => (string)$r["post_type"], "status" => (string)$r["post_status"], "date" => substr((string)$r["post_date"], 0, 10), "title" => html_entity_decode(wp_strip_all_tags((string)$r["post_title"]), ENT_QUOTES, "UTF-8"), "url" => (string)get_permalink($id)); } return $out; })();';
+		$list     = $this->post_rows_php( $code );
+		if ( empty( $list['ok'] ) ) {
+			return $list;
+		}
+		$posts = array();
+		$sap   = array();
+		foreach ( $list['rows'] as $row ) {
+			$item = array(
+				'id'     => (int) ( $row['id'] ?? 0 ),
+				'title'  => trim( (string) ( $row['title'] ?? '' ) ),
+				'url'    => trim( (string) ( $row['url'] ?? '' ) ),
+				'date'   => trim( (string) ( $row['date'] ?? '' ) ),
+				'status' => trim( (string) ( $row['status'] ?? 'publish' ) ),
+			);
+			if ( $item['url'] === '' ) {
+				continue;
+			}
+			if ( ( $row['type'] ?? '' ) === 'post' ) {
+				$posts[] = $item;
+			} else {
+				$sap[] = $item;
+			}
+		}
+		return array(
+			'ok'    => true,
+			'posts' => $posts,
+			'sap'   => $sap,
+		);
+	}
+
+	/**
 	 * Run an in-process Neo MCP PHP query returning wp_posts rows.
 	 *
 	 * @param string $code PHP code returning array of row arrays.

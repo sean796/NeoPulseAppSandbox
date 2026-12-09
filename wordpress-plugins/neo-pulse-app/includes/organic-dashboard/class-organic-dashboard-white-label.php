@@ -103,7 +103,11 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			}
 		}
 
-		$site_share_urls = array();
+		$site_share_urls           = array();
+		$monthly_editorial_by_site = array();
+		$month_ym                  = is_array( $metrics ) && ! empty( $metrics['endDate'] )
+			? substr( (string) $metrics['endDate'], 0, 7 )
+			: gmdate( 'Y-m' );
 		if ( is_array( $metrics ) && isset( $metrics['clients'] ) && is_array( $metrics['clients'] ) ) {
 			$origin   = self::share_public_origin();
 			$ads_base = self::ads_base_url();
@@ -123,6 +127,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 					$share_url .= '&adsUrl=' . rawurlencode( rtrim( $ads_base, '/' ) . '/' . rawurlencode( $slug ) );
 				}
 				$site_share_urls[ $sid ] = $share_url;
+				$ed                      = self::monthly_editorial_for_site( $site, $month_ym );
+				if ( $ed !== null ) {
+					$monthly_editorial_by_site[ $sid ] = $ed;
+				}
 			}
 		}
 
@@ -165,16 +173,56 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		return array(
 			'statusCode' => 200,
 			'body'       => array(
-				'ok'                => true,
-				'metrics'           => $metrics,
-				'briefSnapshot'     => $brief_snapshot,
-				'googleSeoArchive'  => $google_seo,
-				'changelogEntries'  => $changelog_entries,
-				'siteShareUrls'     => $site_share_urls,
-				'taskStatusByTitle' => $task_status_by_title,
-				'taskDocUrlByTitle' => $task_doc_url_by_title,
+				'ok'                     => true,
+				'metrics'                => $metrics,
+				'briefSnapshot'          => $brief_snapshot,
+				'googleSeoArchive'       => $google_seo,
+				'changelogEntries'       => $changelog_entries,
+				'siteShareUrls'          => $site_share_urls,
+				'monthlyEditorialBySite' => $monthly_editorial_by_site,
+				'taskStatusByTitle'      => $task_status_by_title,
+				'taskDocUrlByTitle'      => $task_doc_url_by_title,
 			),
 		);
+	}
+
+	/**
+	 * Monthly blog posts + SAP (service-area) pages for one site via Neo MCP, cached 1 hour.
+	 *
+	 * @param array<string,mixed> $site
+	 * @return array<string,mixed>|null
+	 */
+	private static function monthly_editorial_for_site( array $site, string $month_ym ): ?array {
+		$site_id      = trim( (string) ( $site['id'] ?? '' ) );
+		$site_url     = trim( (string) ( $site['siteUrl'] ?? '' ) );
+		$username     = trim( (string) ( $site['username'] ?? '' ) );
+		$app_password = trim( (string) ( $site['appPassword'] ?? '' ) );
+		if ( $site_id === '' || $site_url === '' || $username === '' || $app_password === '' ) {
+			return null;
+		}
+		if ( ! class_exists( 'Neo_Pulse_App_Neo_Mcp_Client' ) ) {
+			return null;
+		}
+		$cache_key = 'neo_pulse_wl_ed_' . md5( $site_id . '|' . $month_ym );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) && isset( $cached['month'] ) ) {
+			return $cached;
+		}
+		$normalized = class_exists( 'Neo_Pulse_App_Wp_Url_Normalize' )
+			? Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url )
+			: $site_url;
+		$mcp        = new Neo_Pulse_App_Neo_Mcp_Client( $normalized, $username, $app_password );
+		$res        = $mcp->list_monthly_editorial_items( 'service-area', $month_ym );
+		if ( empty( $res['ok'] ) ) {
+			return null;
+		}
+		$payload = array(
+			'month' => $month_ym,
+			'posts' => $res['posts'] ?? array(),
+			'sap'   => $res['sap'] ?? array(),
+		);
+		set_transient( $cache_key, $payload, HOUR_IN_SECONDS );
+		return $payload;
 	}
 
 	/**

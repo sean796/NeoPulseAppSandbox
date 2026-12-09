@@ -13,6 +13,20 @@ export type ReportingOverviewShareIssueResult = {
   error?: string;
 };
 
+export type MonthlyEditorialItem = {
+  id: number;
+  title: string;
+  url: string;
+  date: string;
+  status: string;
+};
+
+export type MonthlyEditorialSummary = {
+  month: string;
+  posts: MonthlyEditorialItem[];
+  sap: MonthlyEditorialItem[];
+};
+
 export type ReportingOverviewSharePayload = {
   ok: boolean;
   error?: string;
@@ -27,6 +41,9 @@ export type ReportingOverviewSharePayload = {
   googleSeoArchive?: GoogleSeoArchiveState | null;
   changelogEntries?: ChangelogEntry[];
   siteShareUrls?: Record<string, string>;
+  monthlyEditorialBySite?: Record<string, MonthlyEditorialSummary>;
+  taskStatusByTitle?: Record<string, string>;
+  taskDocUrlByTitle?: Record<string, string>;
 };
 
 export async function issueReportingOverviewShareLink(args?: {
