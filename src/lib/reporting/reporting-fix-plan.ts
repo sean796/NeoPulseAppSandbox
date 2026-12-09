@@ -25,7 +25,6 @@ export const FixPlanReasoningSchema = z.object({
 export const FixPlanExecutionSchema = z.object({
   kind: z.enum([
     "post_creator",
-    "sap_generator",
     "content_optimizer",
     "content_optimizer_meta",
   ]),
@@ -106,7 +105,6 @@ export const DETAILED_FIX_PLAN_JSON_SCHEMA = {
           type: "string",
           enum: [
             "post_creator",
-            "sap_generator",
             "content_optimizer",
             "content_optimizer_meta",
           ],
@@ -325,8 +323,8 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- reasoning.hypothesis: 1 falsifiable cause-and-effect statement tying those EXACT observed pages/queries to the prescribed change ('If we [specific change] on [exact target pages], then [exact query/page metric] will improve because [specific causal mechanism]').",
       "- reasoning.successMetric: 1 measurable KPI naming the exact target pages or queries, their current baseline from the evidence, and the target within 14 to 30 days.",
       "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
-      "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'sap_generator' for new service-area/location pages, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites/FAQs/schema on existing pages.",
-      "- execution.postCount: 1 to 3 for 'post_creator' or 'sap_generator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
+      "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, FAQs, or schema on existing pages.",
+      "- execution.postCount: 1 to 3 for 'post_creator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
       "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing.",
       "VOICE & READABILITY RULES:",
       "- NEVER write raw internal tool slugs (like 'neo_mcp', 'creator_studio', 'google_doc') or raw WordPress post IDs (like 'p=20781') inside overview, todo titles, todo details, verification, or expectedImpact. Put the tool only in the structured 'tool' field.",

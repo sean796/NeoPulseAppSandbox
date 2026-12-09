@@ -612,6 +612,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [taskStateByKey, setTaskStateByKey] = useState<
     Record<string, "idle" | "saving" | "saved" | "error">
   >({});
+  const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
   const [taskByTitle, setTaskByTitle] = useState<Record<string, PriorityFixTaskRef>>({});
   const [refreshingSiteIds, setRefreshingSiteIds] = useState<Record<string, boolean>>({});
   const [siteRefreshError, setSiteRefreshError] = useState<Record<string, string | null>>({});
@@ -710,9 +711,11 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       const teamId = activeTeam?.id;
       if (!teamId) {
         setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+        setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: "No active team selected." }));
         return;
       }
       setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "saving" }));
+      setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: null }));
       try {
         let projectId = defaultProjectIdRef.current;
         if (!projectId) {
@@ -721,6 +724,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         }
         if (!projectId) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: "Could not resolve Priority Fixes project." }));
           return;
         }
         const matchedCard = metrics
@@ -746,6 +750,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         });
         if (!res.ok || !res.task) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: res.error ?? "Failed to create task." }));
           return;
         }
         setTaskByTitle((prev) => ({ ...prev, [title]: { id: res.task!.id, status: res.task!.status } }));
@@ -754,9 +759,14 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           : { ok: false, error: "Agent runner unavailable" };
         if (!runRes.ok) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: runRes.error ?? "Task created, but could not start agent run.",
+          }));
           return;
         }
         setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "idle" }));
+        setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: null }));
         void recordSeoOutcomeBaseline({
           siteId,
           siteName,
@@ -1289,6 +1299,9 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           fingerprint={briefResult?.fingerprint ?? "default"}
           taskState={
             selectedFixTarget ? (taskStateByKey[selectedFixTarget.taskKey] ?? "idle") : "idle"
+          }
+          taskError={
+            selectedFixTarget ? (taskErrorByKey[selectedFixTarget.taskKey] ?? null) : null
           }
           onClose={() => setSelectedFixTarget(null)}
           onSendToTasks={handleSendToTasks}

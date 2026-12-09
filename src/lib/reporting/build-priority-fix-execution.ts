@@ -28,13 +28,25 @@ export function buildPriorityFixExecution(args: {
   plan?: DetailedFixPlan | null;
 }): PriorityFixExecutionConfig {
   const { siteId, siteName, siteUrl, fix, plan } = args;
-  const kind: TaskExecutionKind =
-    plan?.execution?.kind ??
+  const rawKind = (plan?.execution?.kind as string | undefined) ??
     (fix.route === "creator_studio" ? "post_creator" : "content_optimizer");
 
   const resolvedUrls = (plan?.targetPages ?? [])
     .map((p) => resolveAbsoluteUrl(p, siteUrl))
     .filter((u): u is string => Boolean(u));
+
+  const kind: TaskExecutionKind =
+    rawKind === "sap_generator"
+      ? resolvedUrls.length > 0
+        ? "content_optimizer"
+        : "post_creator"
+      : rawKind === "post_creator" ||
+          rawKind === "content_optimizer" ||
+          rawKind === "content_optimizer_meta"
+        ? rawKind
+        : resolvedUrls.length > 0
+          ? "content_optimizer"
+          : "post_creator";
 
   const optionalPrompt = [
     plan?.execution?.optionalPrompt?.trim() || fix.title,
@@ -56,23 +68,6 @@ export function buildPriorityFixExecution(args: {
         postDestination: "draft",
         scheduleDraftOnly: true,
         featuredImage: true,
-        optionalPrompt,
-      },
-    };
-  }
-
-  if (kind === "sap_generator") {
-    const count = Math.max(1, Math.min(3, plan?.execution?.postCount || 1));
-    return {
-      executionKind: "sap_generator",
-      executionPayload: {
-        siteId,
-        siteUrl,
-        businessName: siteName,
-        targetBucket: "sap",
-        entityPageCount: count,
-        postDestination: "draft",
-        scheduleDraftOnly: true,
         optionalPrompt,
       },
     };

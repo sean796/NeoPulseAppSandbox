@@ -77,12 +77,14 @@ export function PriorityFixPlanModal({
   target,
   fingerprint,
   taskState,
+  taskError,
   onClose,
   onSendToTasks,
 }: {
   target: SelectedFixModalTarget | null;
   fingerprint: string;
   taskState: TaskState;
+  taskError?: string | null;
   onClose: () => void;
   onSendToTasks: (
     taskKey: string,
@@ -313,6 +315,16 @@ export function PriorityFixPlanModal({
                 ariaLabel={statusText}
               />
               <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
+                {taskError ? (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2.5 rounded-xl bg-black px-4 py-3 text-base text-zinc-200"
+                    style={{ borderLeft: "4px solid #ef4444" }}
+                  >
+                    <AlertCircle className="h-5 w-5 shrink-0 text-[#ef4444]" aria-hidden />
+                    <span>{taskError}</span>
+                  </div>
+                ) : null}
                 {error ? (
                   <div
                     className="flex items-center justify-between gap-4 rounded-xl bg-black px-4 py-3"

@@ -147,4 +147,73 @@ describe("reporting-fix-plan", () => {
     expect(cfg.executionPayload.postDestination).toBe("draft");
     expect(cfg.executionPayload.scheduleDraftOnly).toBe(true);
   });
+
+  it("builds content_optimizer_meta payload with resolved URLs", () => {
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-c",
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      fix: { title: "Rewrite title tags for CTR", route: "neo_mcp" },
+      plan: {
+        ...SAMPLE_PLAN,
+        targetPages: ["/location/sacramento/"],
+        execution: {
+          kind: "content_optimizer_meta",
+          postCount: 0,
+          optionalPrompt: "Rewrite title and meta description on /location/sacramento/.",
+        },
+      },
+    });
+    expect(cfg.executionKind).toBe("content_optimizer_meta");
+    expect(cfg.executionPayload.targetUrl).toBe("https://shutterspot.com/location/sacramento/");
+    expect(cfg.executionPayload.targetBucket).toBe("pages");
+  });
+
+  it("normalizes legacy cached sap_generator plans with targetPages to content_optimizer", () => {
+    const legacyPlan = {
+      ...SAMPLE_PLAN,
+      targetPages: ["/location/sacramento/", "/location/rocklin/"],
+      execution: {
+        kind: "sap_generator",
+        postCount: 2,
+        optionalPrompt: "Update local service-area pages for consultations.",
+      },
+    } as unknown as DetailedFixPlan;
+
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-d",
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      fix: { title: "Update local service-area pages for consultations", route: "creator_studio" },
+      plan: legacyPlan,
+    });
+    expect(cfg.executionKind).toBe("content_optimizer");
+    expect(cfg.executionPayload.targetUrl).toBe("https://shutterspot.com/location/sacramento/");
+    expect(cfg.executionPayload.targetUrls).toEqual([
+      "https://shutterspot.com/location/sacramento/",
+      "https://shutterspot.com/location/rocklin/",
+    ]);
+  });
+
+  it("normalizes legacy cached sap_generator plans without targetPages to post_creator", () => {
+    const legacyPlan = {
+      ...SAMPLE_PLAN,
+      targetPages: [],
+      execution: {
+        kind: "sap_generator",
+        postCount: 2,
+        optionalPrompt: "Create new local service-area content.",
+      },
+    } as unknown as DetailedFixPlan;
+
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-d",
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      fix: { title: "Create local guides", route: "creator_studio" },
+      plan: legacyPlan,
+    });
+    expect(cfg.executionKind).toBe("post_creator");
+    expect(cfg.executionPayload.postCount).toBe(2);
+  });
 });
