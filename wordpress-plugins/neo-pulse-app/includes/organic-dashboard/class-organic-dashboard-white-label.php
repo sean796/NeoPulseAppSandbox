@@ -63,7 +63,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	public static function fetch_overview_share(): array {
 		$token      = self::request_token();
 		$token_ok   = self::verify_token( $token, self::OVERVIEW_SHARE_SUBJECT );
-		$session_ok = class_exists( 'Neo_Pulse_App_Auth_Session' ) && is_array( Neo_Pulse_App_Auth_Session::current_user() );
+		$session_ok = ! $token_ok && class_exists( 'Neo_Pulse_App_Auth_Session' ) && Neo_Pulse_App_Auth_Session::require_user() !== null;
 
 		if ( ! $token_ok && ! $session_ok ) {
 			return array(
