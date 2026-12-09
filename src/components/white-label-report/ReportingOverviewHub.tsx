@@ -760,6 +760,27 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   >({});
   const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
   const [taskByTitle, setTaskByTitle] = useState<Record<string, PriorityFixTaskRef>>({});
+  const effectiveTaskByTitle = useMemo(() => {
+    const runs = agentRunsCtx?.runs ?? [];
+    if (runs.length === 0) return taskByTitle;
+    let next: Record<string, PriorityFixTaskRef> | null = null;
+    for (const run of runs) {
+      const link = run.result?.googleDriveWebViewLink?.trim();
+      const title = run.title?.trim();
+      if (!link || !title) continue;
+      const existing = (next ?? taskByTitle)[title];
+      if (existing?.docUrl === link) continue;
+      if (!next) next = { ...taskByTitle };
+      next[title] = existing
+        ? { ...existing, docUrl: link }
+        : {
+            id: run.taskId || -1,
+            status: run.status === "done" ? "done" : "in_progress",
+            docUrl: link,
+          };
+    }
+    return next ?? taskByTitle;
+  }, [agentRunsCtx?.runs, taskByTitle]);
   const [refreshingSiteIds, setRefreshingSiteIds] = useState<Record<string, boolean>>({});
   const [siteRefreshError, setSiteRefreshError] = useState<Record<string, string | null>>({});
   const [selectedFixTarget, setSelectedFixTarget] = useState<SelectedFixModalTarget | null>(null);
@@ -1483,7 +1504,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     card={card}
                     fixes={fixesBySiteId.get(card.siteId) ?? []}
                     taskStateByKey={taskStateByKey}
-                    taskByTitle={taskByTitle}
+                    taskByTitle={effectiveTaskByTitle}
                     refreshingFixes={Boolean(refreshingSiteIds[card.siteId])}
                     refreshError={siteRefreshError[card.siteId] ?? null}
                     readOnly={readOnly}
@@ -1529,7 +1550,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           }
           docUrl={
             selectedFixTarget
-              ? (taskByTitle[
+              ? (effectiveTaskByTitle[
                   priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix)
                 ]?.docUrl ?? null)
               : null
