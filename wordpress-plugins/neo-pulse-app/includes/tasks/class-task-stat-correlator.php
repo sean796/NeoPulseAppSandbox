@@ -166,7 +166,7 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 	}
 
 	/** @return array{startDate:string,endDate:string} */
-	private static function baseline_window(): array {
+	public static function baseline_window(): array {
 		$end   = gmdate( 'Y-m-d', strtotime( gmdate( 'Y-m-d' ) . ' UTC' ) - DAY_IN_SECONDS );
 		$start = gmdate( 'Y-m-d', strtotime( $end . ' UTC' ) - ( self::BASELINE_DAYS - 1 ) * DAY_IN_SECONDS );
 		return array( 'startDate' => $start, 'endDate' => $end );

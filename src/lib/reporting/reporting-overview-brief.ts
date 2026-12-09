@@ -214,6 +214,64 @@ export function readCachedReportingOverviewBrief(
   }
 }
 
+export function readLatestCachedReportingOverviewBrief(): CachedReportingOverviewBrief | null {
+  try {
+    const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
+    if (parsed.version !== 4 || typeof parsed.fingerprint !== "string") return null;
+    const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
+    if (!valid.success) return null;
+    return {
+      version: 4,
+      fingerprint: parsed.fingerprint,
+      generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
+      brief: valid.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = "neo-pulse-reporting-overview-snapshot:v1";
+
+export type CachedReportingOverviewSnapshot = {
+  version: 1;
+  savedAt: string;
+  metrics: WeeklySummaryMetrics;
+};
+
+export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSnapshot | null {
+  try {
+    const raw = localStorage.getItem(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewSnapshot>;
+    if (parsed.version !== 1 || !parsed.metrics || !Array.isArray(parsed.metrics.clients)) {
+      return null;
+    }
+    return {
+      version: 1,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
+      metrics: parsed.metrics,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedReportingOverviewSnapshot(metrics: WeeklySummaryMetrics): void {
+  try {
+    const entry: CachedReportingOverviewSnapshot = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      metrics,
+    };
+    localStorage.setItem(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
 export function writeCachedReportingOverviewBrief(entry: CachedReportingOverviewBrief): void {
   try {
     localStorage.setItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY, JSON.stringify(entry));

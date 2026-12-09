@@ -48,3 +48,76 @@ function formatShortUtcDate(isoDay: string): string {
 export function formatTaskStatRange(startDate: string, endDate: string): string {
   return `${formatShortUtcDate(startDate)} to ${formatShortUtcDate(endDate)}`;
 }
+
+/** Short pill label for the repo metric source. */
+export function taskStatSourceLabel(source: string): string {
+  switch (source) {
+    case "gsc_page":
+      return "GSC Page";
+    case "gsc_query":
+      return "GSC Query";
+    case "gsc_site":
+      return "GSC Site";
+    case "ga4_site":
+      return "GA4 Organic";
+    case "promptwatch_site":
+      return "AI Visibility";
+    case "ndus_leads":
+      return "SEO Leads";
+    default:
+      return "Repo Stat";
+  }
+}
+
+/** Strips origin from full URLs so the path reads cleanly on the tile. */
+export function shortTaskStatTarget(target: string): string {
+  const trimmed = target.trim();
+  if (!trimmed || trimmed === "site") return "Whole site";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const u = new URL(trimmed);
+      return u.pathname || trimmed;
+    } catch {
+      return trimmed;
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Percentage widths (8..100) for the Now vs Base horizontal comparison bars.
+ * For position metrics (lowerIsBetter), #1 is 100% and higher ranks taper down cleanly.
+ */
+export function taskStatBarWidths(
+  stat: WhiteLabelTaskStat,
+): { nowPct: number; basePct: number } {
+  const baseVal = stat.baseline.value;
+  const nowVal = stat.current?.value ?? null;
+
+  if (stat.lowerIsBetter) {
+    const rankPct = (pos: number) =>
+      Math.max(10, Math.min(100, Math.round(100 - ((Math.max(1, pos) - 1) / 30) * 85)));
+    return {
+      nowPct: nowVal !== null ? rankPct(nowVal) : 0,
+      basePct: rankPct(baseVal),
+    };
+  }
+
+  if (stat.metric === "visibility") {
+    const clamp = (v: number) => Math.max(6, Math.min(100, Math.round(v)));
+    return {
+      nowPct: nowVal !== null ? clamp(nowVal) : 0,
+      basePct: clamp(baseVal),
+    };
+  }
+
+  const maxVal = Math.max(baseVal, nowVal ?? 0);
+  if (maxVal <= 0) {
+    return { nowPct: nowVal !== null ? 8 : 0, basePct: 8 };
+  }
+  const pct = (v: number) => Math.max(8, Math.min(100, Math.round((v / maxVal) * 100)));
+  return {
+    nowPct: nowVal !== null ? pct(nowVal) : 0,
+    basePct: pct(baseVal),
+  };
+}

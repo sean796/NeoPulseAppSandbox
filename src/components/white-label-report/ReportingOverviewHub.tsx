@@ -40,7 +40,11 @@ import {
   computeReportingMetricsFingerprint,
   getOrGenerateReportingOverviewBrief,
   readCachedReportingOverviewBrief,
+  readCachedReportingOverviewSnapshot,
+  readLatestCachedReportingOverviewBrief,
   refreshSitePriorityFixes,
+  writeCachedReportingOverviewBrief,
+  writeCachedReportingOverviewSnapshot,
   type PriorityFix,
   type ReportingOverviewBriefResult,
 } from "@/lib/reporting/reporting-overview-brief";
@@ -737,11 +741,31 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const { activeTeam, members } = useTeam();
   const agentRunsCtx = useContext(AgentRunsContext);
   const startRunFromTask = agentRunsCtx?.startRunFromTask;
-  const [metrics, setMetrics] = useState<WeeklySummaryMetrics | null>(null);
-  const [metricsLoading, setMetricsLoading] = useState(true);
+  const initialCachedSnapshot = useMemo(
+    () => (shareToken ? null : readCachedReportingOverviewSnapshot()),
+    [shareToken],
+  );
+  const initialCachedBrief = useMemo(
+    () => (shareToken ? null : readLatestCachedReportingOverviewBrief()),
+    [shareToken],
+  );
+  const hasInitialCache = Boolean(initialCachedSnapshot?.metrics && initialCachedBrief?.brief);
+  const [metrics, setMetrics] = useState<WeeklySummaryMetrics | null>(
+    () => initialCachedSnapshot?.metrics ?? null,
+  );
+  const [metricsLoading, setMetricsLoading] = useState(() => !hasInitialCache);
   const [metricsError, setMetricsError] = useState<string | null>(null);
 
-  const [briefResult, setBriefResult] = useState<ReportingOverviewBriefResult | null>(null);
+  const [briefResult, setBriefResult] = useState<ReportingOverviewBriefResult | null>(() =>
+    initialCachedBrief
+      ? {
+          brief: initialCachedBrief.brief,
+          fingerprint: initialCachedBrief.fingerprint,
+          generatedAt: initialCachedBrief.generatedAt,
+          fromCache: true,
+        }
+      : null,
+  );
   const [briefLoading, setBriefLoading] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
 
@@ -979,6 +1003,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     try {
       const data = await fetchWeeklySummaryMetrics();
       if (ctrl.signal.aborted) return;
+      writeCachedReportingOverviewSnapshot(data);
       setMetrics(data);
       setMetricsLoading(false);
 
@@ -1023,6 +1048,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         fetchGoogleSeoArchive().catch(() => null),
         fetchChangelogArchive().catch(() => null),
       ]);
+      writeCachedReportingOverviewSnapshot(data);
       setMetrics(data);
       if (googleArchive?.ok) {
         setGoogleNewsEntry(selectLatestGoogleSeoEntryForSummary(googleArchive.entries));
@@ -1048,10 +1074,18 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       } else {
         const serverShare = await fetchReportingOverviewShare().catch(() => null);
         if (serverShare?.briefSnapshot?.brief) {
+          const snapFingerprint = serverShare.briefSnapshot.fingerprint || fingerprint;
+          const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
+          writeCachedReportingOverviewBrief({
+            version: 4,
+            fingerprint: snapFingerprint,
+            generatedAt: snapGeneratedAt,
+            brief: serverShare.briefSnapshot.brief,
+          });
           setBriefResult({
             brief: serverShare.briefSnapshot.brief,
-            fingerprint: serverShare.briefSnapshot.fingerprint || fingerprint,
-            generatedAt: serverShare.briefSnapshot.generatedAt || new Date().toISOString(),
+            fingerprint: snapFingerprint,
+            generatedAt: snapGeneratedAt,
             fromCache: true,
           });
         } else {
@@ -1180,7 +1214,9 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       };
     }
 
-    void loadCachedOverview();
+    if (!hasInitialCache) {
+      void loadCachedOverview();
+    }
     void fetchRollbackCandidates(ctrl.signal).then((items) => {
       if (!ctrl.signal.aborted) setRollbacks(items);
     });
@@ -1192,7 +1228,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       }
       siteRefreshAbortRef.current.clear();
     };
-  }, [loadCachedOverview, shareToken]);
+  }, [hasInitialCache, loadCachedOverview, shareToken]);
 
   const cards = useMemo(
     () => (metrics ? baselineClientCards(metrics) : []),

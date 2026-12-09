@@ -549,7 +549,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
 		$body['sources']   = $sources;
 		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
-		$body['tasks']     = self::public_tasks_for_site( $site_id, $body );
+		$body['tasks']     = self::public_tasks_for_site( $site_id, $body, $site );
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
 			$body['agencyUrl'] = self::public_origin() . '/reporting-overview?wlk=' . rawurlencode( self::sign_token( self::OVERVIEW_SHARE_SUBJECT ) );
@@ -561,10 +561,11 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	/**
 	 * Public task list for one client site (from neo_pulse_team_tasks, parent tasks only).
 	 *
-	 * @param array<string,mixed> $body resolve_client_payload output for the selected period (task stats resolve against it).
+	 * @param array<string,mixed>      $body resolve_client_payload output for the selected period.
+	 * @param array<string,mixed>|null $site Optional site record so short report windows can resolve 28-day task stats.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function public_tasks_for_site( string $site_id, array $body ): array {
+	private static function public_tasks_for_site( string $site_id, array $body, ?array $site = null ): array {
 		$site_id = trim( $site_id );
 		if ( $site_id === '' ) {
 			return array();
@@ -627,7 +628,18 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'docUrl'    => $doc_url !== '' ? $doc_url : null,
 			);
 			if ( is_array( $payload['trackedStat'] ?? null ) ) {
-				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $payload['trackedStat'], $body );
+				if ( ! isset( $stat_body ) ) {
+					$period_days = is_array( $body['period'] ?? null )
+						? Neo_Pulse_App_Task_Stat_Correlator::window_days( $body['period'] )
+						: 0;
+					if ( $period_days < Neo_Pulse_App_Task_Stat_Correlator::BASELINE_DAYS && is_array( $site ) ) {
+						$stat_dates = Neo_Pulse_App_Task_Stat_Correlator::baseline_window();
+						$stat_body  = self::resolve_client_payload( $site, $stat_dates, array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc' ), false, 'seo' );
+					} else {
+						$stat_body = $body;
+					}
+				}
+				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $payload['trackedStat'], $stat_body );
 			}
 			if ( $status === 'done' ) {
 				$done[] = $item;

@@ -1,9 +1,16 @@
+import { useId } from "react";
 import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
-import type { WhiteLabelClientTask, WhiteLabelTaskStat } from "@/lib/white-label-report/white-label-report-types";
+import type {
+  WhiteLabelClientTask,
+  WhiteLabelTaskStat,
+} from "@/lib/white-label-report/white-label-report-types";
 import {
   formatTaskStatDelta,
   formatTaskStatRange,
   formatTaskStatValue,
+  shortTaskStatTarget,
+  taskStatBarWidths,
+  taskStatSourceLabel,
   taskStatTrend,
   type TaskStatTrend,
 } from "@/lib/white-label-report/white-label-task-stat";
@@ -16,11 +23,43 @@ function formatShortDate(raw?: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-const TREND_CLASS: Record<TaskStatTrend, string> = {
-  improved: "text-[#84bd00]",
-  regressed: "text-red-400",
-  flat: "text-zinc-400",
-  pending: "text-zinc-400",
+type AccentPalette = {
+  border: string;
+  bar: string;
+  spark: string;
+  pillBg: string;
+  pillText: string;
+};
+
+const TREND_PALETTE: Record<TaskStatTrend, AccentPalette> = {
+  improved: {
+    border: "#84bd00",
+    bar: "#84bd00",
+    spark: "#84bd00",
+    pillBg: "rgba(132, 189, 0, 0.16)",
+    pillText: "#a3e635",
+  },
+  regressed: {
+    border: "#ef4444",
+    bar: "#ef4444",
+    spark: "#ef4444",
+    pillBg: "rgba(239, 68, 68, 0.16)",
+    pillText: "#f87171",
+  },
+  flat: {
+    border: "#22d3ee",
+    bar: "#22d3ee",
+    spark: "#22d3ee",
+    pillBg: "rgba(34, 211, 238, 0.14)",
+    pillText: "#67e8f9",
+  },
+  pending: {
+    border: "#52525b",
+    bar: "#71717a",
+    spark: "#71717a",
+    pillBg: "rgba(113, 113, 122, 0.2)",
+    pillText: "#a1a1aa",
+  },
 };
 
 function DocLink({ docUrl }: { docUrl?: string | null }) {
@@ -30,7 +69,7 @@ function DocLink({ docUrl }: { docUrl?: string | null }) {
       href={docUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex shrink-0 items-center gap-1 font-medium text-[#84bd00] underline underline-offset-4 hover:opacity-80"
+      className="inline-flex shrink-0 items-center gap-1 rounded bg-[#84bd00]/15 px-2.5 py-1 text-base font-medium text-[#a3e635] transition-colors hover:bg-[#84bd00]/25"
     >
       Report Doc
       <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
@@ -42,7 +81,65 @@ function TaskStatusIcon({ isDone }: { isDone: boolean }) {
   return isDone ? (
     <CheckCircle2 className="h-5 w-5 shrink-0 text-[#84bd00]" aria-hidden />
   ) : (
-    <Circle className="h-5 w-5 shrink-0 text-zinc-500" aria-hidden />
+    <Circle className="h-5 w-5 shrink-0 text-[#22d3ee]" aria-hidden />
+  );
+}
+
+function MiniSparkline({
+  points,
+  color,
+  invert,
+}: {
+  points: number[];
+  color: string;
+  invert: boolean;
+}) {
+  const gradId = useId();
+  if (points.length < 2) return null;
+  const w = 112;
+  const h = 34;
+  const pad = 3;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min;
+
+  const coords = points.map((v, i) => {
+    const x = pad + (i / (points.length - 1)) * (w - pad * 2);
+    const norm = span === 0 ? 0.5 : (v - min) / span;
+    const yRatio = invert ? norm : 1 - norm;
+    const y = pad + yRatio * (h - pad * 2);
+    return { x, y };
+  });
+
+  const linePath = coords.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${h} L${coords[0].x.toFixed(1)},${h} Z`;
+  const last = coords[coords.length - 1];
+
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      className="shrink-0 overflow-visible"
+      aria-hidden
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      <path
+        d={linePath}
+        fill="none"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={last.x} cy={last.y} r="3" fill={color} />
+    </svg>
   );
 }
 
@@ -50,42 +147,121 @@ function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteL
   const isDone = task.status === "done";
   const delta = formatTaskStatDelta(stat);
   const trend = taskStatTrend(stat);
+  const palette = TREND_PALETTE[trend];
+  const bars = taskStatBarWidths(stat);
+  const sourceLabel = taskStatSourceLabel(stat.source);
+  const targetShort = shortTaskStatTarget(stat.target);
+  const sparkPoints = Array.isArray(stat.sparkline) ? stat.sparkline : [];
+  const metricTitle = stat.label.split("·")[0]?.trim() || stat.metric;
+
+  const pillText =
+    trend === "pending"
+      ? "Pending window"
+      : trend === "flat"
+        ? "On baseline"
+        : delta ?? "Tracking";
+
   return (
-    <article className="flex flex-col gap-3 bg-zinc-900 p-4 text-base">
+    <article
+      className="flex flex-col gap-3 rounded-md bg-[#141416] px-5 py-4 text-base transition-colors hover:bg-[#1a1a1e]"
+      style={{ borderLeft: `4px solid ${palette.border}` }}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <TaskStatusIcon isDone={isDone} />
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 shrink-0">
+            <TaskStatusIcon isDone={isDone} />
+          </span>
           <div className="min-w-0">
-            <p
-              className={
-                isDone
-                  ? "line-clamp-2 font-medium text-zinc-500 line-through"
-                  : "line-clamp-2 font-medium text-zinc-100"
-              }
-            >
+            <h3 className="line-clamp-2 text-base font-bold leading-snug text-white">
               {task.title}
-            </p>
-            <p className="truncate text-zinc-400">{stat.label}</p>
+            </h3>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
+                style={{
+                  background: isDone ? "rgba(132, 189, 0, 0.16)" : "rgba(34, 211, 238, 0.14)",
+                  color: isDone ? "#a3e635" : "#67e8f9",
+                }}
+              >
+                {isDone ? "Completed" : "Active"}
+              </span>
+              <span className="inline-flex items-center rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300">
+                {sourceLabel}
+              </span>
+              <span className="truncate text-base text-zinc-400" title={stat.target}>
+                {targetShort}
+              </span>
+            </div>
           </div>
         </div>
         <DocLink docUrl={task.docUrl} />
       </div>
-      <div className="flex items-end justify-between gap-3">
-        <span className="text-3xl font-semibold tabular-nums text-white">
-          {stat.current ? formatTaskStatValue(stat, stat.current.value) : "—"}
-        </span>
-        <span className={`tabular-nums font-medium ${TREND_CLASS[trend]}`}>{delta ?? ""}</span>
+
+      <div className="rounded bg-zinc-900/90 px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 tabular-nums">
+            <span className="text-base font-medium text-zinc-400">{metricTitle}</span>
+            <span className="text-2xl font-bold text-white">
+              {stat.current ? formatTaskStatValue(stat, stat.current.value) : "—"}
+            </span>
+            <span
+              className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold tabular-nums"
+              style={{ background: palette.pillBg, color: palette.pillText }}
+            >
+              {pillText}
+            </span>
+          </div>
+          <MiniSparkline
+            points={sparkPoints}
+            color={palette.spark}
+            invert={stat.lowerIsBetter}
+          />
+        </div>
+
+        <div className="mt-3 space-y-2 tabular-nums">
+          <div className="flex items-center gap-2.5 text-base">
+            <span className="w-12 shrink-0 text-zinc-300">Now</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${bars.nowPct}%`, background: palette.bar }}
+              />
+            </div>
+            <span className="w-20 shrink-0 text-right font-bold text-white">
+              {stat.current ? formatTaskStatValue(stat, stat.current.value) : "—"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2.5 text-base text-zinc-400">
+            <span className="w-12 shrink-0">Base</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className="h-full rounded-full bg-zinc-600"
+                style={{ width: `${bars.basePct}%` }}
+              />
+            </div>
+            <span className="w-20 shrink-0 text-right">
+              {formatTaskStatValue(stat, stat.baseline.value)}
+            </span>
+          </div>
+        </div>
       </div>
-      <p className="tabular-nums text-zinc-400">
-        Baseline {formatTaskStatValue(stat, stat.baseline.value)} ·{" "}
-        {formatTaskStatRange(stat.baseline.windowStart, stat.baseline.windowEnd)}
-      </p>
-      <p className="tabular-nums text-zinc-400">
-        {stat.inWindow
-          ? `${formatTaskStatRange(stat.window.startDate, stat.window.endDate)} · Day ${stat.daysElapsed}`
-          : "Not in this report period"}
-      </p>
-      <p className="text-zinc-400">{stat.goalText}</p>
+
+      <div
+        className="flex flex-col gap-1 bg-black/50 px-3.5 py-2.5"
+        style={{ borderLeft: `2px solid ${palette.border}` }}
+      >
+        <p className="text-base text-zinc-200">{stat.goalText}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-base tabular-nums text-zinc-400">
+          <span>
+            {stat.inWindow
+              ? `${formatTaskStatRange(stat.window.startDate, stat.window.endDate)} (${stat.window.days}d)`
+              : `Baseline ${formatTaskStatRange(stat.baseline.windowStart, stat.baseline.windowEnd)}`}
+          </span>
+          <span>
+            {stat.current?.details ? `${stat.current.details} · ` : ""}Day {stat.daysElapsed}
+          </span>
+        </div>
+      </div>
     </article>
   );
 }
@@ -97,15 +273,7 @@ function TaskRow({ task }: { task: WhiteLabelClientTask }) {
     <li className="flex items-center justify-between gap-3 px-4 py-3 text-base">
       <div className="flex min-w-0 items-center gap-3">
         <TaskStatusIcon isDone={isDone} />
-        <span
-          className={
-            isDone
-              ? "truncate font-medium text-zinc-500 line-through"
-              : "truncate font-medium text-zinc-100"
-          }
-        >
-          {task.title}
-        </span>
+        <span className="truncate font-medium text-zinc-100">{task.title}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {dateLabel ? <span className="text-base tabular-nums text-zinc-400">{dateLabel}</span> : null}
@@ -123,7 +291,7 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
 
   if (tasks.length === 0) {
     return (
-      <section className="bg-zinc-900 px-5 py-6 text-base text-zinc-400">
+      <section className="rounded-md bg-[#141416] px-5 py-6 text-base text-zinc-400">
         No tasks recorded for this client yet.
       </section>
     );
@@ -141,7 +309,7 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
       </div>
 
       {statTasks.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {statTasks.map(({ task, stat }) => (
             <TaskStatTile key={task.id} task={task} stat={stat} />
           ))}
@@ -149,7 +317,7 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
       ) : null}
 
       {plainTasks.length > 0 ? (
-        <div className="bg-zinc-900">
+        <div className="rounded-md bg-[#141416]">
           <ul className="divide-y divide-zinc-800">
             {plainTasks.map((task) => (
               <TaskRow key={task.id} task={task} />

@@ -35,6 +35,7 @@ export type WhiteLabelTaskStat = {
   inWindow: boolean;
   window: { startDate: string; endDate: string; days: number };
   daysElapsed: number;
+  sparkline?: number[];
 };
 
 export type WhiteLabelClientTask = {
