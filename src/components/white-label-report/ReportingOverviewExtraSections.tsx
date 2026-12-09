@@ -1,58 +1,67 @@
 import type { GoogleSeoArchiveEntry } from "@/lib/google-seo-updates/google-seo-live-prompt";
 import type { TaskSummaryChangelogEntry } from "@/lib/task-summary-email/task-summary-email-types";
 
+function firstShortSentence(raw: string | undefined, maxLen = 150): string {
+  const cleaned = (raw ?? "")
+    .replace(/^\s*[-•*]\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const dotIdx = cleaned.indexOf(". ");
+  const sentence = dotIdx > 18 && dotIdx < maxLen ? cleaned.slice(0, dotIdx + 1) : cleaned;
+  return sentence.length > maxLen ? `${sentence.slice(0, maxLen - 1).trimEnd()}…` : sentence;
+}
+
 export function GoogleNewsReportSection({
   entry,
 }: {
   entry: GoogleSeoArchiveEntry | null;
 }) {
   if (!entry) return null;
+  const bullets = entry.items.slice(0, 4);
   return (
     <section
       aria-label="Google News report"
-      className="flex flex-col gap-3 rounded-md bg-[#141416] px-5 py-4"
+      className="flex flex-col gap-2.5 rounded-md bg-[#141416] px-5 py-3.5"
       style={{ borderTop: "2px solid #22d3ee" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
-          Google News
-        </span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+            Google News
+          </span>
+          <span className="truncate text-base font-semibold text-white">{entry.title}</span>
+        </div>
         {entry.date ? (
-          <span className="text-base tabular-nums text-zinc-400">{entry.date}</span>
+          <span className="shrink-0 text-base tabular-nums text-zinc-400">{entry.date}</span>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold text-white">{entry.title}</h2>
-        {entry.summary?.trim() ? (
-          <p className="text-base leading-relaxed text-zinc-300">{entry.summary.trim()}</p>
-        ) : null}
-      </div>
-
-      {entry.items.length > 0 ? (
-        <ul className="divide-y divide-zinc-800/70">
-          {entry.items.slice(0, 6).map((item, idx) => (
-            <li key={`${item.title}-${idx}`} className="flex flex-col gap-1 py-2.5 first:pt-1 last:pb-0">
-              <div className="flex items-start gap-2.5">
+      {bullets.length > 0 ? (
+        <ul className="space-y-1.5">
+          {bullets.map((item, idx) => {
+            const blurb = firstShortSentence(item.whatChanged);
+            return (
+              <li
+                key={`${item.title}-${idx}`}
+                className="flex items-start gap-2.5 text-base leading-snug text-zinc-300"
+              >
                 <span
                   className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
                   aria-hidden
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="text-base font-semibold text-white">{item.title}</div>
-                  {item.whatChanged?.trim() ? (
-                    <p className="text-base leading-snug text-zinc-300">{item.whatChanged.trim()}</p>
-                  ) : null}
-                  {item.postRule?.trim() ? (
-                    <p className="mt-0.5 text-base leading-snug text-[#84bd00]">
-                      Action: {item.postRule.trim()}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </li>
-          ))}
+                <span className="min-w-0">
+                  <strong className="font-semibold text-white">{item.title}</strong>
+                  {blurb ? `: ${blurb}` : ""}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      ) : entry.summary?.trim() ? (
+        <p className="text-base leading-snug text-zinc-300">
+          {firstShortSentence(entry.summary, 220)}
+        </p>
       ) : null}
     </section>
   );
@@ -64,31 +73,31 @@ export function PulseChangelogSection({
   entry: TaskSummaryChangelogEntry | null;
 }) {
   if (!entry) return null;
+  const bullets =
+    entry.highlights.length > 0
+      ? entry.highlights.slice(0, 5)
+      : entry.sections.flatMap((s) => s.items).slice(0, 5);
   return (
     <section
       aria-label="Pulse Changelog"
-      className="flex flex-col gap-3 rounded-md bg-[#141416] px-5 py-4"
+      className="flex flex-col gap-2.5 rounded-md bg-[#141416] px-5 py-3.5"
       style={{ borderTop: "2px solid #84bd00" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
-          Pulse Changelog
-        </span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+            Pulse Changelog
+          </span>
+          <span className="truncate text-base font-semibold text-white">{entry.title}</span>
+        </div>
         {entry.date ? (
-          <span className="text-base tabular-nums text-zinc-400">{entry.date}</span>
+          <span className="shrink-0 text-base tabular-nums text-zinc-400">{entry.date}</span>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold text-white">{entry.title}</h2>
-        {entry.summary ? (
-          <p className="text-base leading-relaxed text-zinc-300">{entry.summary}</p>
-        ) : null}
-      </div>
-
-      {entry.highlights.length > 0 ? (
+      {bullets.length > 0 ? (
         <ul className="space-y-1.5">
-          {entry.highlights.map((item, idx) => (
+          {bullets.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2.5 text-base leading-snug text-zinc-200">
               <span
                 className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#84bd00]"
@@ -98,24 +107,10 @@ export function PulseChangelogSection({
             </li>
           ))}
         </ul>
-      ) : null}
-
-      {entry.sections.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 pt-1 lg:grid-cols-2">
-          {entry.sections.map((section, idx) => (
-            <div key={`${section.heading}-${idx}`} className="rounded-md bg-black/50 px-4 py-3">
-              <h3 className="mb-1.5 text-base font-semibold text-white">{section.heading}</h3>
-              <ul className="space-y-1">
-                {section.items.map((item, itemIdx) => (
-                  <li key={itemIdx} className="flex items-start gap-2 text-base leading-snug text-zinc-300">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" aria-hidden />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+      ) : entry.summary ? (
+        <p className="text-base leading-snug text-zinc-300">
+          {firstShortSentence(entry.summary, 220)}
+        </p>
       ) : null}
     </section>
   );
