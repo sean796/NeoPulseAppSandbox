@@ -104,15 +104,15 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		$site_share_urls = array();
-		if ( is_array( $metrics ) && isset( $metrics['cards'] ) && is_array( $metrics['cards'] ) ) {
+		if ( is_array( $metrics ) && isset( $metrics['clients'] ) && is_array( $metrics['clients'] ) ) {
 			$origin   = self::share_public_origin();
 			$ads_base = self::ads_base_url();
-			foreach ( $metrics['cards'] as $card ) {
-				if ( ! is_array( $card ) || empty( $card['siteId'] ) ) {
+			foreach ( $metrics['clients'] as $client_row ) {
+				if ( ! is_array( $client_row ) || ! isset( $client_row['site'] ) || ! is_array( $client_row['site'] ) ) {
 					continue;
 				}
-				$sid  = trim( (string) $card['siteId'] );
-				$site = self::find_site_by_id( $sid );
+				$sid  = trim( (string) ( $client_row['site']['id'] ?? '' ) );
+				$site = $sid !== '' ? self::find_site_by_id( $sid ) : null;
 				if ( ! is_array( $site ) ) {
 					continue;
 				}
