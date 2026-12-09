@@ -7,6 +7,7 @@ import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
 import { pulseAssigneeIds } from "@/lib/chat-neo-pulse";
 import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
 import {
+  correlateTaskStat,
   createProjectTask,
   createTaskProject,
   deleteTask,
@@ -932,6 +933,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           return;
         }
         setTaskByTitle((prev) => ({ ...prev, [title]: { id: res.task!.id, status: res.task!.status } }));
+        void correlateTaskStat(teamId, res.task!.id);
         const runRes = startRunFromTask
           ? await startRunFromTask(res.task)
           : { ok: false, error: "Agent runner unavailable" };

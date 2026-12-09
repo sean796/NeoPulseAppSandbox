@@ -382,6 +382,11 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			}
 		}
 
+		if ( preg_match( '#^tasks/(\d+)/correlate-stat$#', $sub, $m ) && $method === 'POST' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( Neo_Pulse_App_Task_Stat_Correlator::correlate_task( $team_id, (int) $m[1] ) );
+			return;
+		}
+
 		if ( preg_match( '#^tasks/(\d+)/notes$#', $sub, $m ) ) {
 			$task_id = (int) $m[1];
 			if ( $method === 'GET' ) {

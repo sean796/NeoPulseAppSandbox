@@ -549,7 +549,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 
 		$body['sources']   = $sources;
 		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
-		$body['tasks']     = self::public_tasks_for_site( $site_id );
+		$body['tasks']     = self::public_tasks_for_site( $site_id, $body );
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
 			$body['agencyUrl'] = self::public_origin() . '/reporting-overview?wlk=' . rawurlencode( self::sign_token( self::OVERVIEW_SHARE_SUBJECT ) );
@@ -561,9 +561,10 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	/**
 	 * Public task list for one client site (from neo_pulse_team_tasks, parent tasks only).
 	 *
+	 * @param array<string,mixed> $body resolve_client_payload output for the selected period (task stats resolve against it).
 	 * @return list<array<string,mixed>>
 	 */
-	private static function public_tasks_for_site( string $site_id ): array {
+	private static function public_tasks_for_site( string $site_id, array $body ): array {
 		$site_id = trim( $site_id );
 		if ( $site_id === '' ) {
 			return array();
@@ -625,6 +626,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'updatedAt' => trim( (string) ( $row['updated_at'] ?? '' ) ),
 				'docUrl'    => $doc_url !== '' ? $doc_url : null,
 			);
+			if ( is_array( $payload['trackedStat'] ?? null ) ) {
+				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $payload['trackedStat'], $body );
+			}
 			if ( $status === 'done' ) {
 				$done[] = $item;
 			} else {

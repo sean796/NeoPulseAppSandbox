@@ -265,6 +265,16 @@ export async function deleteTask(teamId: number, taskId: number): Promise<{ ok: 
   return { ok: Boolean(data.ok), error: data.error };
 }
 
+/** Binds the task to one repo metric (server-side agent). Returns the existing binding when one exists. */
+export async function correlateTaskStat(
+  teamId: number,
+  taskId: number,
+): Promise<{ ok: boolean; status?: string; error?: string }> {
+  const res = await api(`/teams/${teamId}/tasks/tasks/${taskId}/correlate-stat`, { method: "POST" });
+  const data = (await res.json()) as { ok?: boolean; status?: string; error?: string };
+  return { ok: Boolean(data.ok), status: data.status, error: data.error };
+}
+
 export async function addTaskNote(
   teamId: number,
   taskId: number,

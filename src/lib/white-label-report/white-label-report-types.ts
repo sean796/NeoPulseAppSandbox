@@ -15,6 +15,28 @@ export type WhiteLabelPeriod = {
 
 export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "tasks" | "all";
 
+/** Repo metric bound to a task, resolved against the selected report period. */
+export type WhiteLabelTaskStat = {
+  source: string;
+  target: string;
+  metric: string;
+  label: string;
+  goalText: string;
+  perDay: boolean;
+  lowerIsBetter: boolean;
+  baseline: {
+    value: number;
+    days: number;
+    windowStart: string;
+    windowEnd: string;
+    recordedAt: string;
+  };
+  current: { value: number; raw: number; details: string } | null;
+  inWindow: boolean;
+  window: { startDate: string; endDate: string; days: number };
+  daysElapsed: number;
+};
+
 export type WhiteLabelClientTask = {
   id: number;
   title: string;
@@ -22,6 +44,7 @@ export type WhiteLabelClientTask = {
   dueDate?: string;
   updatedAt?: string;
   docUrl?: string | null;
+  stat?: WhiteLabelTaskStat;
 };
 
 export type WhiteLabelSpendPayload = {

@@ -269,6 +269,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-promptwatch-weekly.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-schema.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-task-stat-resolver.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-bulk-share.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-organic-dashboard-white-label-summary.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/organic-dashboard/class-white-label-store-warehouse-reads.php';
@@ -336,6 +337,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-assignments.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-assets.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-route-handlers.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-stat-correlator.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/prompt-traces/class-prompt-traces-store.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/prompt-traces/class-prompt-trace-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/agent-runs/class-agent-runs-recipe-registry.php';

@@ -7,7 +7,7 @@ import type { AgentRun, AgentRunResult, NeoMcpPageEditRow } from "@/lib/agent-ru
 import { automationTitleFromRun } from "@/lib/automation-email-delivery";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import { effectiveSaveLocalArchive } from "@/lib/schedule-output-destination";
-import { patchTaskExecutionProgress } from "@/lib/tasks-api";
+import { correlateTaskStat, patchTaskExecutionProgress } from "@/lib/tasks-api";
 import type { TaskExecutionClientRunContract } from "@/lib/tasks-types";
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 
@@ -113,5 +113,7 @@ export async function runNeoMcpEditClientHarness(
     throw new Error(`No pages were updated. ${firstError}`);
   }
 
+  // Retries the stat binding when creation-time correlation failed. Existing bindings are returned as-is.
+  if (run.taskId > 0) void correlateTaskStat(run.teamId, run.taskId);
   return { ...result, ...deliveryResult };
 }

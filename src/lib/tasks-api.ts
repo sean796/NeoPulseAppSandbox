@@ -21,6 +21,7 @@ export {
   deleteTask,
   addTaskNote,
   createSubtask,
+  correlateTaskStat,
 } from "@/lib/tasks-api-projects";
 export {
   uploadTaskFile,
