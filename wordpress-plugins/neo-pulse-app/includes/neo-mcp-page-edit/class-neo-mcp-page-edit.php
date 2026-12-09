@@ -15,21 +15,28 @@ class Neo_Pulse_App_Neo_Mcp_Page_Edit {
 	const EDIT_FIELDS   = array( 'postTitle', 'rankMathTitle', 'rankMathDescription', 'appendHtml' );
 
 	/**
-	 * @param array<string,mixed> $body siteUrl, username, appPassword, url, optionalPrompt.
+	 * @param array<string,mixed> $body siteId, url, optionalPrompt.
 	 * @return array{0:int,1:array<string,mixed>}
 	 */
 	public static function run( array $body ): array {
-		$site_url     = isset( $body['siteUrl'] ) ? (string) $body['siteUrl'] : '';
-		$username     = isset( $body['username'] ) ? (string) $body['username'] : '';
-		$app_password = isset( $body['appPassword'] ) ? (string) $body['appPassword'] : '';
-		$url          = isset( $body['url'] ) ? trim( (string) $body['url'] ) : '';
-		$task         = isset( $body['optionalPrompt'] ) ? trim( (string) $body['optionalPrompt'] ) : '';
+		$site_id = isset( $body['siteId'] ) ? trim( (string) $body['siteId'] ) : '';
+		$url     = isset( $body['url'] ) ? trim( (string) $body['url'] ) : '';
+		$task    = isset( $body['optionalPrompt'] ) ? trim( (string) $body['optionalPrompt'] ) : '';
 
-		if ( $site_url === '' || $username === '' || $app_password === '' || $url === '' || $task === '' ) {
-			return array( 400, array( 'ok' => false, 'error' => 'Missing required fields: siteUrl, username, appPassword, url, optionalPrompt' ) );
+		if ( $site_id === '' || $url === '' || $task === '' ) {
+			return array( 400, array( 'ok' => false, 'error' => 'Missing required fields: siteId, url, optionalPrompt' ) );
 		}
 
-		$mcp    = new Neo_Pulse_App_Neo_Mcp_Client( Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url ), $username, $app_password );
+		$auth = Neo_Pulse_App_Task_Execution_Site_Resolver::wordpress_auth( $site_id );
+		if ( ! is_array( $auth ) ) {
+			return array( 400, array( 'ok' => false, 'error' => 'Site credentials not found on server for siteId: ' . $site_id ) );
+		}
+
+		$mcp    = new Neo_Pulse_App_Neo_Mcp_Client(
+			Neo_Pulse_App_Wp_Url_Normalize::normalize_url( (string) $auth['siteUrl'] ),
+			(string) $auth['username'],
+			(string) $auth['appPassword']
+		);
 		$before = self::read_page( $mcp, $url );
 		if ( empty( $before['ok'] ) ) {
 			return self::failed( $url, $before['error'] );

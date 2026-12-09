@@ -21,9 +21,7 @@ async function editOnePage(
     method: "POST",
     headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
-      siteUrl: site.siteUrl,
-      username: site.username,
-      appPassword: site.appPassword?.trim() ?? "",
+      siteId: site.id,
       url,
       optionalPrompt,
     }),
