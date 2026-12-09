@@ -243,7 +243,7 @@ const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string }>
   creator_studio: { label: "Creator Studio", color: "#f59e0b" },
 };
 
-type PriorityFixTaskRef = { id: number; status: string };
+type PriorityFixTaskRef = { id: number; status: string; docUrl?: string };
 
 function priorityFixTaskTitle(siteName: string, fix: PriorityFix): string {
   return `${siteName}: ${fix.title}`.slice(0, 180);
@@ -269,6 +269,7 @@ function PriorityFixRow({
   siteName,
   taskState,
   done,
+  docUrl,
   readOnly,
   onOpenPlan,
   onSend,
@@ -279,6 +280,7 @@ function PriorityFixRow({
   siteName: string;
   taskState: TaskState;
   done: boolean;
+  docUrl?: string;
   readOnly: boolean;
   onOpenPlan: () => void;
   onSend: () => void;
@@ -287,12 +289,17 @@ function PriorityFixRow({
   const route = ROUTE_META[fix.route];
   if (readOnly) {
     return (
-      <li className="flex items-center justify-between gap-3 px-2 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <li className="flex items-center justify-between gap-3 px-2 py-2 transition-colors hover:bg-zinc-900/60">
+        <button
+          type="button"
+          onClick={onOpenPlan}
+          aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}`}
+          className="group flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
             {index + 1}
           </span>
-          <span className="min-w-0 flex-1 text-base font-medium leading-snug text-white">
+          <span className="min-w-0 flex-1 text-base font-medium leading-snug text-white group-hover:text-primary">
             {fix.title}
           </span>
           <span
@@ -301,7 +308,20 @@ function PriorityFixRow({
           >
             {route.label}
           </span>
-        </div>
+          <span className="shrink-0 text-base text-zinc-400 group-hover:text-zinc-200">
+            View plan
+          </span>
+        </button>
+        {docUrl ? (
+          <a
+            href={docUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 bg-zinc-900 px-2.5 py-0.5 text-base font-medium text-[#84bd00] transition-colors hover:bg-zinc-800"
+          >
+            Google Doc
+          </a>
+        ) : null}
       </li>
     );
   }
@@ -576,6 +596,7 @@ function OverviewSiteCard({
                   siteName={card.name}
                   taskState={taskStateByKey[taskKey] ?? "idle"}
                   done={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status === "done"}
+                  docUrl={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.docUrl}
                   readOnly={readOnly}
                   onOpenPlan={() => onOpenPlan({ card, fix, fixIndex: idx, taskKey })}
                   onSend={() => onSendToTasks(taskKey, card.siteId, card.name, fix)}
@@ -634,7 +655,18 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       defaultProjectIdRef.current = projectId;
       const tasks = await fetchProjectTasks(teamId, projectId);
       if (cancelled) return;
-      setTaskByTitle(Object.fromEntries(tasks.map((t) => [t.title, { id: t.id, status: t.status }])));
+      setTaskByTitle(
+        Object.fromEntries(
+          tasks.map((t) => [
+            t.title,
+            {
+              id: t.id,
+              status: t.status,
+              docUrl: t.links?.find((l) => /docs\.google\.com/i.test(l.url))?.url,
+            },
+          ]),
+        ),
+      );
     })();
     return () => {
       cancelled = true;
@@ -1334,6 +1366,14 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           taskError={
             selectedFixTarget ? (taskErrorByKey[selectedFixTarget.taskKey] ?? null) : null
           }
+          docUrl={
+            selectedFixTarget
+              ? (taskByTitle[
+                  priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix)
+                ]?.docUrl ?? null)
+              : null
+          }
+          readOnly={readOnly}
           onClose={() => setSelectedFixTarget(null)}
           onSendToTasks={handleSendToTasks}
         />

@@ -78,6 +78,8 @@ export function PriorityFixPlanModal({
   fingerprint,
   taskState,
   taskError,
+  docUrl,
+  readOnly = false,
   onClose,
   onSendToTasks,
 }: {
@@ -85,6 +87,8 @@ export function PriorityFixPlanModal({
   fingerprint: string;
   taskState: TaskState;
   taskError?: string | null;
+  docUrl?: string | null;
+  readOnly?: boolean;
   onClose: () => void;
   onSendToTasks: (
     taskKey: string,
@@ -251,37 +255,51 @@ export function PriorityFixPlanModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="tool"
-              icon={RefreshCw}
-              className="gap-2 px-3"
-              disabled={loading}
-              onClick={() => void loadPlan(target, true)}
-            >
-              Refresh
-            </Button>
-            <div className="flex w-[168px] shrink-0 [&>button]:w-full [&>button]:justify-center">
-              <Button
-                type="button"
-                variant="run"
-                icon={Wand2}
-                className="gap-2"
-                disabled={taskState === "saving"}
-                aria-busy={taskState === "saving"}
-                onClick={() =>
-                  onSendToTasks(
-                    target.taskKey,
-                    target.card.siteId,
-                    target.card.name,
-                    target.fix,
-                    result?.plan ?? null,
-                  )
-                }
+            {docUrl ? (
+              <a
+                href={docUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 bg-zinc-900 px-3 text-base font-medium text-[#84bd00] transition-colors hover:bg-zinc-800"
               >
-                Send to Tasks
-              </Button>
-            </div>
+                Google Doc
+              </a>
+            ) : null}
+            {!readOnly ? (
+              <>
+                <Button
+                  type="button"
+                  variant="tool"
+                  icon={RefreshCw}
+                  className="gap-2 px-3"
+                  disabled={loading}
+                  onClick={() => void loadPlan(target, true)}
+                >
+                  Refresh
+                </Button>
+                <div className="flex w-[168px] shrink-0 [&>button]:w-full [&>button]:justify-center">
+                  <Button
+                    type="button"
+                    variant="run"
+                    icon={Wand2}
+                    className="gap-2"
+                    disabled={taskState === "saving"}
+                    aria-busy={taskState === "saving"}
+                    onClick={() =>
+                      onSendToTasks(
+                        target.taskKey,
+                        target.card.siteId,
+                        target.card.name,
+                        target.fix,
+                        result?.plan ?? null,
+                      )
+                    }
+                  >
+                    Send to Tasks
+                  </Button>
+                </div>
+              </>
+            ) : null}
             <button
               type="button"
               onClick={onClose}
