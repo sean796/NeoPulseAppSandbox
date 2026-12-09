@@ -697,7 +697,7 @@ function OverviewSiteCard({
                     : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
                 }`}
               >
-                <RefreshCw className={`h-4 w-4 ${refreshingFixes ? "animate-spin" : ""}`} aria-hidden />
+                <RefreshCw className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
           </div>
