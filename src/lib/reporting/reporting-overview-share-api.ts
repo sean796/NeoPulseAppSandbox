@@ -25,6 +25,7 @@ export type ReportingOverviewSharePayload = {
   } | null;
   googleSeoArchive?: GoogleSeoArchiveState | null;
   changelogEntries?: ChangelogEntry[];
+  siteShareUrls?: Record<string, string>;
 };
 
 export async function issueReportingOverviewShareLink(args?: {

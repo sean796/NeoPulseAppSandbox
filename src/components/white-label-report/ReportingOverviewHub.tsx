@@ -386,6 +386,7 @@ function OverviewSiteCard({
   refreshingFixes,
   refreshError,
   readOnly,
+  reportUrl,
   onSelect,
   onOpenPlan,
   onSendToTasks,
@@ -399,6 +400,7 @@ function OverviewSiteCard({
   refreshingFixes: boolean;
   refreshError: string | null;
   readOnly: boolean;
+  reportUrl?: string | null;
   onSelect?: () => void;
   onOpenPlan: (target: SelectedFixModalTarget) => void;
   onSendToTasks: (
@@ -444,45 +446,43 @@ function OverviewSiteCard({
         : { nowPct: 100, priorPct: 0 }
       : null;
 
-  return (
-    <div
-      className="flex w-full flex-col rounded-md bg-[#141416] px-5 py-4 transition-colors hover:bg-[#1a1a1e]"
-      style={{ borderLeft: `4px solid ${tone.border}` }}
-    >
-      <button
-        type="button"
-        onClick={onSelect}
-        disabled={!onSelect}
-        className={`group flex w-full flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-          onSelect ? "cursor-pointer" : "cursor-default"
-        }`}
-      >
-        <div className="flex w-full items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ background: tone.dot }}
-              aria-hidden
-            />
-            <h3 className={`truncate text-lg font-bold text-white ${onSelect ? "group-hover:text-primary" : ""}`}>
-              {card.name}
-            </h3>
-            <span
-              className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
-              style={{ background: tone.badge, color: tone.dot }}
-            >
-              {tone.label}
-            </span>
-          </div>
-          {onSelect ? (
-            <ArrowUpRight
-              className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-primary"
-              aria-hidden
-            />
-          ) : null}
+  const cardHeaderAndMetrics = (
+    <>
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ background: tone.dot }}
+            aria-hidden
+          />
+          <h3
+            className={`truncate text-lg font-bold text-white ${
+              onSelect || reportUrl ? "group-hover:text-primary" : ""
+            }`}
+          >
+            {card.name}
+          </h3>
+          <span
+            className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
+            style={{ background: tone.badge, color: tone.dot }}
+          >
+            {tone.label}
+          </span>
         </div>
+        {onSelect ? (
+          <ArrowUpRight
+            className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-primary"
+            aria-hidden
+          />
+        ) : reportUrl ? (
+          <span className="inline-flex shrink-0 items-center gap-1 text-base font-medium text-zinc-400 transition-colors group-hover:text-primary">
+            Report
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+          </span>
+        ) : null}
+      </div>
 
-        <div className="mt-2.5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-2.5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded bg-zinc-900/90 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -556,7 +556,34 @@ function OverviewSiteCard({
             ) : null}
           </div>
         </div>
-      </button>
+    </>
+  );
+
+  return (
+    <div
+      className="flex w-full flex-col rounded-md bg-[#141416] px-5 py-4 transition-colors hover:bg-[#1a1a1e]"
+      style={{ borderLeft: `4px solid ${tone.border}` }}
+    >
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          className="group flex w-full cursor-pointer flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {cardHeaderAndMetrics}
+        </button>
+      ) : reportUrl ? (
+        <a
+          href={reportUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex w-full cursor-pointer flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {cardHeaderAndMetrics}
+        </a>
+      ) : (
+        <div className="flex w-full flex-col text-left">{cardHeaderAndMetrics}</div>
+      )}
 
       {fixes.length > 0 ? (
         <div
@@ -627,6 +654,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [googleNewsEntry, setGoogleNewsEntry] = useState<GoogleSeoArchiveEntry | null>(null);
   const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
   const [sharedPlansByKey, setSharedPlansByKey] = useState<Record<string, DetailedFixPlan>>({});
+  const [siteShareUrls, setSiteShareUrls] = useState<Record<string, string>>({});
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
 
   const [toneFilter, setToneFilter] = useState<PriorityFilter>("all");
@@ -992,6 +1020,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             });
             setSharedPlansByKey(shared.briefSnapshot.plansByKey ?? {});
           }
+          setSiteShareUrls(shared.siteShareUrls ?? {});
           setGoogleNewsEntry(selectLatestGoogleSeoEntryForSummary(shared.googleSeoArchive.entries));
           const rangeStart = shared.metrics.clients[0]?.weekly.startDate ?? shared.metrics.endDate;
           const recent = selectChangelogEntriesForSummary(
@@ -1342,6 +1371,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     refreshingFixes={Boolean(refreshingSiteIds[card.siteId])}
                     refreshError={siteRefreshError[card.siteId] ?? null}
                     readOnly={readOnly}
+                    reportUrl={siteShareUrls[card.siteId] ?? null}
                     onSelect={
                       readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
                     }

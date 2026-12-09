@@ -100,6 +100,29 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			}
 		}
 
+		$site_share_urls = array();
+		if ( is_array( $metrics ) && isset( $metrics['cards'] ) && is_array( $metrics['cards'] ) ) {
+			$origin   = self::share_public_origin();
+			$ads_base = self::ads_base_url();
+			foreach ( $metrics['cards'] as $card ) {
+				if ( ! is_array( $card ) || empty( $card['siteId'] ) ) {
+					continue;
+				}
+				$sid  = trim( (string) $card['siteId'] );
+				$site = self::find_site_by_id( $sid );
+				if ( ! is_array( $site ) ) {
+					continue;
+				}
+				$slug      = self::client_slug_from_site( $site );
+				$site_tok  = self::sign_token( $sid );
+				$share_url = $origin . '/white-label/' . rawurlencode( $slug ) . '?wlk=' . rawurlencode( $site_tok );
+				if ( $ads_base !== '' ) {
+					$share_url .= '&adsUrl=' . rawurlencode( rtrim( $ads_base, '/' ) . '/' . rawurlencode( $slug ) );
+				}
+				$site_share_urls[ $sid ] = $share_url;
+			}
+		}
+
 		return array(
 			'statusCode' => 200,
 			'body'       => array(
@@ -108,6 +131,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'briefSnapshot'    => $brief_snapshot,
 				'googleSeoArchive' => $google_seo,
 				'changelogEntries' => $changelog_entries,
+				'siteShareUrls'    => $site_share_urls,
 			),
 		);
 	}
