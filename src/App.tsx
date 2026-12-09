@@ -183,27 +183,10 @@ const App = () => {
                         }
                       />
                       <Route
-                        path="/white-label"
-                        element={
-                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
-                            <WhiteLabelReportPage forceAccounts />
-                          </div>
-                        }
-                      />
-                      <Route
                         path="/white-label/:clientSlug"
                         element={
                           <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
                             <WhiteLabelReportPage />
-                          </div>
-                        }
-                      />
-                      {/* Public reporting hub aliases (no login). */}
-                      <Route
-                        path="/reporting"
-                        element={
-                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
-                            <WhiteLabelReportPage forceAccounts />
                           </div>
                         }
                       />
@@ -221,14 +204,7 @@ const App = () => {
                       />
                       {customWhiteLabelHost ? (
                         <>
-                          <Route
-                            path="/"
-                            element={
-                              <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
-                                <WhiteLabelReportPage forceAccounts />
-                              </div>
-                            }
-                          />
+                          <Route path="/" element={<ReportingOverviewSharePage />} />
                           <Route
                             path="/:clientSlug"
                             element={

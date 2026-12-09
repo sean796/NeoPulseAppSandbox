@@ -126,15 +126,53 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			}
 		}
 
+		$task_status_by_title  = array();
+		$task_doc_url_by_title = array();
+		global $wpdb;
+		if ( isset( $wpdb ) && $wpdb instanceof wpdb ) {
+			$tasks_table = $wpdb->prefix . 'neo_pulse_team_tasks';
+			$task_rows   = $wpdb->get_results(
+				"SELECT status, payload_json FROM {$tasks_table} WHERE parent_task_id = 0",
+				ARRAY_A
+			);
+			if ( is_array( $task_rows ) ) {
+				foreach ( $task_rows as $task_row ) {
+					$payload = json_decode( (string) ( $task_row['payload_json'] ?? '' ), true );
+					if ( ! is_array( $payload ) ) {
+						continue;
+					}
+					$title = trim( (string) ( $payload['title'] ?? '' ) );
+					if ( $title === '' ) {
+						continue;
+					}
+					$status = (string) ( $task_row['status'] ?? '' );
+					if ( ! isset( $task_status_by_title[ $title ] ) || $status === 'done' ) {
+						$task_status_by_title[ $title ] = $status;
+					}
+					if ( ! isset( $task_doc_url_by_title[ $title ] ) && isset( $payload['links'] ) && is_array( $payload['links'] ) ) {
+						foreach ( $payload['links'] as $link ) {
+							$url = is_array( $link ) ? trim( (string) ( $link['url'] ?? '' ) ) : '';
+							if ( $url !== '' && stripos( $url, 'docs.google.com' ) !== false ) {
+								$task_doc_url_by_title[ $title ] = $url;
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+
 		return array(
 			'statusCode' => 200,
 			'body'       => array(
-				'ok'               => true,
-				'metrics'          => $metrics,
-				'briefSnapshot'    => $brief_snapshot,
-				'googleSeoArchive' => $google_seo,
-				'changelogEntries' => $changelog_entries,
-				'siteShareUrls'    => $site_share_urls,
+				'ok'                => true,
+				'metrics'           => $metrics,
+				'briefSnapshot'     => $brief_snapshot,
+				'googleSeoArchive'  => $google_seo,
+				'changelogEntries'  => $changelog_entries,
+				'siteShareUrls'     => $site_share_urls,
+				'taskStatusByTitle' => $task_status_by_title,
+				'taskDocUrlByTitle' => $task_doc_url_by_title,
 			),
 		);
 	}
@@ -169,13 +207,13 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			);
 		}
 
-		$slug       = self::client_slug_from_site( $site );
-		$token      = self::sign_token( $site_id );
-		$agency_tok = self::sign_token( self::AGENCY_SUBJECT );
-		$origin     = self::share_public_origin();
-		$path       = '/white-label/' . rawurlencode( $slug );
-		$share_url  = $origin . $path . '?wlk=' . rawurlencode( $token );
-		$accounts   = $origin . '/white-label?wlk=' . rawurlencode( $agency_tok );
+		$slug         = self::client_slug_from_site( $site );
+		$token        = self::sign_token( $site_id );
+		$overview_tok = self::sign_token( self::OVERVIEW_SHARE_SUBJECT );
+		$origin       = self::share_public_origin();
+		$path         = '/white-label/' . rawurlencode( $slug );
+		$share_url    = $origin . $path . '?wlk=' . rawurlencode( $token );
+		$accounts     = $origin . '/reporting-overview?wlk=' . rawurlencode( $overview_tok );
 
 		$ads_base = self::ads_base_url();
 		$ads_url  = $ads_base !== '' ? rtrim( $ads_base, '/' ) . '/' . rawurlencode( $slug ) : '';
@@ -200,7 +238,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'siteName'      => trim( (string) ( $site['name'] ?? $slug ) ),
 				'siteUrl'       => trim( (string) ( $site['siteUrl'] ?? '' ) ),
 				'token'         => $token,
-				'agencyToken'   => $agency_tok,
+				'agencyToken'   => $overview_tok,
 				'adsUrl'        => $ads_url !== '' ? $ads_url : null,
 			),
 		);
@@ -465,7 +503,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		$body['calendar']  = self::build_calendar_block( $site_id, $dates, $calendar_meta );
 		$body['fetchedAt'] = gmdate( 'c' );
 		if ( $include_agency_url ) {
-			$body['agencyUrl'] = self::public_origin() . '/white-label?wlk=' . rawurlencode( self::sign_token( self::AGENCY_SUBJECT ) );
+			$body['agencyUrl'] = self::public_origin() . '/reporting-overview?wlk=' . rawurlencode( self::sign_token( self::OVERVIEW_SHARE_SUBJECT ) );
 		}
 
 		return $body;
