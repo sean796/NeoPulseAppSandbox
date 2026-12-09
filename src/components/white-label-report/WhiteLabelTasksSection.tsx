@@ -15,7 +15,7 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
 
   if (tasks.length === 0) {
     return (
-      <section className="rounded bg-white px-5 py-6 text-base text-zinc-600">
+      <section className="bg-zinc-900 px-5 py-6 text-base text-zinc-400">
         No tasks recorded for this client yet.
       </section>
     );
@@ -24,16 +24,16 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-l-2 border-[#84bd00] pl-3">
-        <h2 className="text-base font-bold uppercase tracking-wider text-zinc-900">
+        <h2 className="text-base font-bold uppercase tracking-wider text-white">
           Tasks &amp; Deliverables
         </h2>
-        <span className="text-base tabular-nums text-zinc-500">
+        <span className="text-base tabular-nums text-zinc-400">
           {openTasks.length} active · {doneTasks.length} completed
         </span>
       </div>
 
-      <div className="rounded bg-white">
-        <ul className="divide-y divide-zinc-200">
+      <div className="bg-zinc-900">
+        <ul className="divide-y divide-zinc-800">
           {tasks.map((task) => {
             const isDone = task.status === "done";
             const dateLabel = formatShortDate(task.dueDate || task.updatedAt);
@@ -46,13 +46,13 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
                   {isDone ? (
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-[#84bd00]" aria-hidden />
                   ) : (
-                    <Circle className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden />
+                    <Circle className="h-5 w-5 shrink-0 text-zinc-500" aria-hidden />
                   )}
                   <span
                     className={
                       isDone
                         ? "truncate font-medium text-zinc-500 line-through"
-                        : "truncate font-medium text-zinc-900"
+                        : "truncate font-medium text-zinc-100"
                     }
                   >
                     {task.title}
@@ -60,14 +60,14 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   {dateLabel ? (
-                    <span className="text-base tabular-nums text-zinc-500">{dateLabel}</span>
+                    <span className="text-base tabular-nums text-zinc-400">{dateLabel}</span>
                   ) : null}
                   {task.docUrl ? (
                     <a
                       href={task.docUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-[#5c8600] underline underline-offset-4 hover:opacity-80"
+                      className="inline-flex items-center gap-1 font-medium text-[#84bd00] underline underline-offset-4 hover:opacity-80"
                     >
                       Report Doc
                       <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
