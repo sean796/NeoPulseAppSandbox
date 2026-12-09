@@ -1,5 +1,5 @@
-import { useId } from "react";
-import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { useId, useState } from "react";
+import { CheckCircle2, ChevronDown, Circle, ExternalLink } from "lucide-react";
 import type {
   WhiteLabelClientTask,
   WhiteLabelTaskStat,
@@ -70,6 +70,7 @@ function DocLink({ docUrl }: { docUrl?: string | null }) {
       href={docUrl}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
       className="inline-flex shrink-0 items-center gap-1 rounded bg-[#84bd00]/15 px-2.5 py-1 text-base font-medium text-[#a3e635] transition-colors hover:bg-[#84bd00]/25"
     >
       Report Doc
@@ -144,7 +145,17 @@ function MiniSparkline({
   );
 }
 
-function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteLabelTaskStat }) {
+function TaskStatTile({
+  task,
+  stat,
+  open,
+  onToggle,
+}: {
+  task: WhiteLabelClientTask;
+  stat: WhiteLabelTaskStat;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const isDone = task.status === "done";
   const delta = formatTaskStatDelta(stat);
   const trend = taskStatTrend(stat);
@@ -155,6 +166,7 @@ function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteL
   const sparkPoints = Array.isArray(stat.sparkline) ? stat.sparkline : [];
   const pageChips = taskPageMetricChips(stat.pageMetrics);
   const metricTitle = stat.label.split("·")[0]?.trim() || stat.metric;
+  const currentText = stat.current ? formatTaskStatValue(stat, stat.current.value) : "—";
 
   const pillText =
     trend === "pending"
@@ -165,118 +177,138 @@ function TaskStatTile({ task, stat }: { task: WhiteLabelClientTask; stat: WhiteL
 
   return (
     <article
-      className="flex flex-col gap-3 rounded-md bg-[#141416] px-5 py-4 text-base transition-colors hover:bg-[#1a1a1e]"
+      className="rounded-md bg-[#141416] text-base transition-colors hover:bg-[#1a1a1e]"
       style={{ borderLeft: `4px solid ${palette.border}` }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="mt-0.5 shrink-0">
-            <TaskStatusIcon isDone={isDone} />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TaskStatusIcon isDone={isDone} />
+          <span className="truncate font-semibold text-white">{task.title}</span>
+          <span className="hidden shrink-0 rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300 sm:inline-flex">
+            {sourceLabel}
           </span>
-          <div className="min-w-0">
-            <h3 className="line-clamp-2 text-base font-bold leading-snug text-white">
-              {task.title}
-            </h3>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
-                style={{
-                  background: isDone ? "rgba(132, 189, 0, 0.16)" : "rgba(34, 211, 238, 0.14)",
-                  color: isDone ? "#a3e635" : "#67e8f9",
-                }}
-              >
-                {isDone ? "Completed" : "Active"}
-              </span>
-              <span className="inline-flex items-center rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300">
-                {sourceLabel}
-              </span>
-              <span className="truncate text-base text-zinc-400" title={stat.target}>
-                {targetShort}
-              </span>
-            </div>
-          </div>
         </div>
-        <DocLink docUrl={task.docUrl} />
-      </div>
 
-      <div className="rounded bg-zinc-900/90 px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 tabular-nums">
-            <span className="text-base font-medium text-zinc-400">{metricTitle}</span>
-            <span className="text-2xl font-bold text-white">
-              {stat.current ? formatTaskStatValue(stat, stat.current.value) : "—"}
-            </span>
-            <span
-              className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold tabular-nums"
-              style={{ background: palette.pillBg, color: palette.pillText }}
-            >
-              {pillText}
-            </span>
-          </div>
-          <MiniSparkline
-            points={sparkPoints}
-            color={palette.spark}
-            invert={stat.lowerIsBetter}
+        <div className="flex shrink-0 items-center gap-3 tabular-nums">
+          <span className="hidden text-base text-zinc-400 md:inline">{metricTitle}</span>
+          <span className="font-bold text-white">{currentText}</span>
+          <span
+            className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
+            style={{ background: palette.pillBg, color: palette.pillText }}
+          >
+            {pillText}
+          </span>
+          <DocLink docUrl={task.docUrl} />
+          <ChevronDown
+            className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
           />
         </div>
+      </button>
 
-        {pageChips.length > 0 ? (
-          <div className="mt-3 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
-            {pageChips.map((chip) => (
-              <div key={chip.label} className="rounded bg-zinc-800 px-2.5 py-1.5">
-                <div className="text-base text-zinc-400">{chip.label}</div>
-                <div className="text-base font-bold text-white">{chip.value}</div>
+      {open ? (
+        <div className="space-y-3 px-4 pb-4 pt-1">
+          <div className="flex flex-wrap items-center gap-2 text-base">
+            <span
+              className="inline-flex items-center rounded px-2 py-0.5 font-semibold"
+              style={{
+                background: isDone ? "rgba(132, 189, 0, 0.16)" : "rgba(34, 211, 238, 0.14)",
+                color: isDone ? "#a3e635" : "#67e8f9",
+              }}
+            >
+              {isDone ? "Completed" : "Active"}
+            </span>
+            <span className="inline-flex items-center rounded bg-zinc-800 px-2 py-0.5 font-medium text-zinc-300 sm:hidden">
+              {sourceLabel}
+            </span>
+            <span className="truncate text-zinc-400" title={stat.target}>
+              {targetShort}
+            </span>
+          </div>
+
+          <div className="rounded bg-zinc-900/90 px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 tabular-nums">
+                <span className="font-medium text-zinc-400">{metricTitle}</span>
+                <span className="text-2xl font-bold text-white">{currentText}</span>
+                <span
+                  className="inline-flex items-center rounded px-2 py-0.5 font-semibold tabular-nums"
+                  style={{ background: palette.pillBg, color: palette.pillText }}
+                >
+                  {pillText}
+                </span>
               </div>
-            ))}
-          </div>
-        ) : stat.pageMetrics && !stat.pageMetrics.inSearch ? (
-          <p className="mt-3 text-base text-zinc-400">No search data for this page in the window yet.</p>
-        ) : null}
-
-        <div className="mt-3 space-y-2 tabular-nums">
-          <div className="flex items-center gap-2.5 text-base">
-            <span className="w-12 shrink-0 text-zinc-300">Now</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${bars.nowPct}%`, background: palette.bar }}
+              <MiniSparkline
+                points={sparkPoints}
+                color={palette.spark}
+                invert={stat.lowerIsBetter}
               />
             </div>
-            <span className="w-20 shrink-0 text-right font-bold text-white">
-              {stat.current ? formatTaskStatValue(stat, stat.current.value) : "—"}
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5 text-base text-zinc-400">
-            <span className="w-12 shrink-0">Base</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-              <div
-                className="h-full rounded-full bg-zinc-600"
-                style={{ width: `${bars.basePct}%` }}
-              />
-            </div>
-            <span className="w-20 shrink-0 text-right">
-              {formatTaskStatValue(stat, stat.baseline.value)}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      <div
-        className="flex flex-col gap-1 bg-black/50 px-3.5 py-2.5"
-        style={{ borderLeft: `2px solid ${palette.border}` }}
-      >
-        <p className="text-base text-zinc-200">{stat.goalText}</p>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-base tabular-nums text-zinc-400">
-          <span>
-            {stat.inWindow
-              ? `${formatTaskStatRange(stat.window.startDate, stat.window.endDate)} (${stat.window.days}d)`
-              : `Baseline ${formatTaskStatRange(stat.baseline.windowStart, stat.baseline.windowEnd)}`}
-          </span>
-          <span>
-            {stat.current?.details ? `${stat.current.details} · ` : ""}Day {stat.daysElapsed}
-          </span>
+            {pageChips.length > 0 ? (
+              <div className="mt-3 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
+                {pageChips.map((chip) => (
+                  <div key={chip.label} className="rounded bg-zinc-800 px-2.5 py-1.5">
+                    <div className="text-zinc-400">{chip.label}</div>
+                    <div className="font-bold text-white">{chip.value}</div>
+                  </div>
+                ))}
+              </div>
+            ) : stat.pageMetrics && !stat.pageMetrics.inSearch ? (
+              <p className="mt-3 text-zinc-400">No search data for this page in the window yet.</p>
+            ) : null}
+
+            <div className="mt-3 space-y-2 tabular-nums">
+              <div className="flex items-center gap-2.5">
+                <span className="w-12 shrink-0 text-zinc-300">Now</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${bars.nowPct}%`, background: palette.bar }}
+                  />
+                </div>
+                <span className="w-20 shrink-0 text-right font-bold text-white">
+                  {currentText}
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 text-zinc-400">
+                <span className="w-12 shrink-0">Base</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-zinc-600"
+                    style={{ width: `${bars.basePct}%` }}
+                  />
+                </div>
+                <span className="w-20 shrink-0 text-right">
+                  {formatTaskStatValue(stat, stat.baseline.value)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="flex flex-col gap-1 bg-black/50 px-3.5 py-2.5"
+            style={{ borderLeft: `2px solid ${palette.border}` }}
+          >
+            <p className="text-zinc-200">{stat.goalText}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-zinc-400">
+              <span>
+                {stat.inWindow
+                  ? `${formatTaskStatRange(stat.window.startDate, stat.window.endDate)} (${stat.window.days}d)`
+                  : `Baseline ${formatTaskStatRange(stat.baseline.windowStart, stat.baseline.windowEnd)}`}
+              </span>
+              <span>
+                {stat.current?.details ? `${stat.current.details} · ` : ""}Day {stat.daysElapsed}
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : null}
     </article>
   );
 }
@@ -299,10 +331,20 @@ function TaskRow({ task }: { task: WhiteLabelClientTask }) {
 }
 
 export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[] }) {
+  const [openIds, setOpenIds] = useState<Set<number>>(() => new Set());
   const openTasks = tasks.filter((t) => t.status !== "done");
   const doneTasks = tasks.filter((t) => t.status === "done");
   const statTasks = tasks.flatMap((task) => (task.stat ? [{ task, stat: task.stat }] : []));
   const plainTasks = tasks.filter((t) => !t.stat);
+
+  const toggleTask = (id: number) => {
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   if (tasks.length === 0) {
     return (
@@ -324,9 +366,15 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
       </div>
 
       {statTasks.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2">
           {statTasks.map(({ task, stat }) => (
-            <TaskStatTile key={task.id} task={task} stat={stat} />
+            <TaskStatTile
+              key={task.id}
+              task={task}
+              stat={stat}
+              open={openIds.has(task.id)}
+              onToggle={() => toggleTask(task.id)}
+            />
           ))}
         </div>
       ) : null}
