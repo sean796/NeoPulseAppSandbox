@@ -912,7 +912,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         }
         setTaskByTitle((prev) => ({ ...prev, [title]: { id: res.task!.id, status: res.task!.status } }));
         const runRes = startRunFromTask
-          ? await startRunFromTask(res.task, { openSidebar: true })
+          ? await startRunFromTask(res.task)
           : { ok: false, error: "Agent runner unavailable" };
         if (!runRes.ok) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
