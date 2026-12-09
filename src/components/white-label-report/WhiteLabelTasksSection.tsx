@@ -282,6 +282,24 @@ function TaskStatTile({
                 </span>
               </div>
             </div>
+
+            {Array.isArray(stat.targets) && stat.targets.length > 0 ? (
+              <ul className="mt-3 space-y-1 border-t border-zinc-800 pt-2.5">
+                {stat.targets.map((url) => (
+                  <li key={url} className="truncate">
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-base text-zinc-300 transition-colors hover:text-[#a3e635]"
+                      title={url}
+                    >
+                      {shortTaskStatTarget(url)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
 
           <div

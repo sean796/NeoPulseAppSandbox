@@ -19,6 +19,7 @@ export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc"
 export type WhiteLabelTaskStat = {
   source: string;
   target: string;
+  targets?: string[] | null;
   metric: string;
   label: string;
   goalText: string;

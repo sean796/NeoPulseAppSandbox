@@ -43,6 +43,7 @@ class Neo_Pulse_App_Task_Stat_Resolver {
 		return array(
 			'source'        => (string) $tracked['source'],
 			'target'        => (string) $tracked['target'],
+			'targets'       => is_array( $tracked['targets'] ?? null ) ? array_values( $tracked['targets'] ) : null,
 			'metric'        => (string) $tracked['metric'],
 			'label'         => (string) $tracked['label'],
 			'goalText'      => (string) $tracked['goalText'],
