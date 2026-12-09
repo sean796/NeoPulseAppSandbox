@@ -342,6 +342,8 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
   buildUserPrompt: (input) =>
     [
       `Client: ${input.siteName}`,
+      "Selected Priority Fix JSON (PRIMARY TASK - focus the entire plan on this exact fix):",
+      input.fixJson,
       "Client metrics JSON:",
       input.siteMetricsJson,
       "Page-level & query-level GSC evidence (cite specific URLs, queries, impressions, clicks, CTR, and position):",
@@ -352,8 +354,6 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       input.portfolioPlaybooksText,
       "Competitor & AI-citation snapshots for this site:",
       input.competitorDiffText,
-      "Selected Priority Fix JSON:",
-      input.fixJson,
       "Write the detailed execution plan JSON now.",
     ].join("\n"),
 });
