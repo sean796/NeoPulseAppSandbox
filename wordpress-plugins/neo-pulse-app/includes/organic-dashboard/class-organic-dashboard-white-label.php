@@ -40,6 +40,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			if ( isset( $body['plansByKey'] ) && is_array( $body['plansByKey'] ) ) {
 				$snapshot['plansByKey'] = $body['plansByKey'];
 			}
+			if ( isset( $body['taskStatusByTitle'] ) && is_array( $body['taskStatusByTitle'] ) ) {
+				$snapshot['taskStatusByTitle'] = $body['taskStatusByTitle'];
+			}
 			update_option( self::OVERVIEW_BRIEF_OPTION, $snapshot, false );
 		}
 

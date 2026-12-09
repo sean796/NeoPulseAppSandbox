@@ -22,6 +22,7 @@ export type ReportingOverviewSharePayload = {
     generatedAt?: string;
     fingerprint?: string;
     plansByKey?: Record<string, DetailedFixPlan>;
+    taskStatusByTitle?: Record<string, string>;
   } | null;
   googleSeoArchive?: GoogleSeoArchiveState | null;
   changelogEntries?: ChangelogEntry[];
@@ -33,6 +34,7 @@ export async function issueReportingOverviewShareLink(args?: {
   generatedAt?: string;
   fingerprint?: string;
   plansByKey?: Record<string, DetailedFixPlan>;
+  taskStatusByTitle?: Record<string, string>;
 }): Promise<ReportingOverviewShareIssueResult> {
   const res = await fetch(backendApiUrl("/organic-dashboard/white-label/issue-overview-share"), {
     method: "POST",

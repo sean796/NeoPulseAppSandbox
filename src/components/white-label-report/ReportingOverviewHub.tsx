@@ -299,7 +299,11 @@ function PriorityFixRow({
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
             {index + 1}
           </span>
-          <span className="min-w-0 flex-1 text-base font-medium leading-snug text-white group-hover:text-primary">
+          <span
+            className={`min-w-0 flex-1 text-base font-medium leading-snug group-hover:text-primary ${
+              done ? "text-zinc-500 line-through" : "text-white"
+            }`}
+          >
             {fix.title}
           </span>
           <span
@@ -982,11 +986,15 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           });
         }
       }
+      const taskStatusByTitle = Object.fromEntries(
+        Object.entries(taskByTitle).map(([title, ref]) => [title, ref.status]),
+      );
       const res = await issueReportingOverviewShareLink({
         brief: briefResult?.brief,
         generatedAt: briefResult?.generatedAt,
         fingerprint: briefResult?.fingerprint,
         plansByKey,
+        taskStatusByTitle,
       });
       await navigator.clipboard.writeText(res.shareUrl);
       setShareState("copied");
@@ -999,7 +1007,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         setShareState((prev) => (prev === "error" ? "idle" : prev));
       }, 2800);
     }
-  }, [briefResult, shareState]);
+  }, [briefResult, shareState, taskByTitle]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -1020,6 +1028,14 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             });
             setSharedPlansByKey(shared.briefSnapshot.plansByKey ?? {});
           }
+          setTaskByTitle(
+            Object.fromEntries(
+              Object.entries(shared.briefSnapshot?.taskStatusByTitle ?? {}).map(([title, status]) => [
+                title,
+                { id: -1, status },
+              ]),
+            ),
+          );
           setSiteShareUrls(shared.siteShareUrls ?? {});
           setGoogleNewsEntry(selectLatestGoogleSeoEntryForSummary(shared.googleSeoArchive.entries));
           const rangeStart = shared.metrics.clients[0]?.weekly.startDate ?? shared.metrics.endDate;
