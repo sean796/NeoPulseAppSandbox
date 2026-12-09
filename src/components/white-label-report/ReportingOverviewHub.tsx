@@ -264,6 +264,34 @@ async function resolvePriorityFixesProjectId(teamId: number, create: boolean): P
   return created.ok && created.project ? created.project.id : null;
 }
 
+function PriorityFixShufflePlaceholder({ index }: { index: number }) {
+  const titleWidth = index % 2 === 0 ? 310 : 255;
+  return (
+    <li
+      className="flex items-center gap-3 px-2 py-2"
+      aria-busy="true"
+      aria-label={`Shuffling priority fix ${index + 1}`}
+    >
+      <svg
+        viewBox="0 0 640 24"
+        fill="none"
+        preserveAspectRatio="none"
+        className="h-6 w-full animate-pulse"
+        aria-hidden="true"
+      >
+        <rect x="0" y="4" width="16" height="16" fill="#27272a" />
+        <rect x="28" y="0" width="24" height="24" fill="#18181b" />
+        <rect x="36" y="7" width="8" height="10" fill="#22d3ee" fillOpacity="0.45" />
+        <rect x="64" y="5" width={titleWidth} height="14" fill="#27272a" />
+        <rect x="448" y="2" width="108" height="20" fill="#18181b" />
+        <rect x="466" y="8" width="72" height="8" fill="#22d3ee" fillOpacity="0.35" />
+        <rect x="568" y="6" width="44" height="12" fill="#27272a" />
+        <rect x="620" y="2" width="20" height="20" fill="#18181b" />
+      </svg>
+    </li>
+  );
+}
+
 function PriorityFixRow({
   index,
   fix,
@@ -669,13 +697,17 @@ function OverviewSiteCard({
                     : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
                 }`}
               >
-                <RefreshCw className="h-4 w-4" aria-hidden />
+                <RefreshCw className={`h-4 w-4 ${refreshingFixes ? "animate-spin" : ""}`} aria-hidden />
               </button>
             ) : null}
           </div>
           <ol className="divide-y divide-zinc-800/70">
             {fixes.map((fix, idx) => {
               const taskKey = `${card.siteId}:${idx}`;
+              const isDone = taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status === "done";
+              if (refreshingFixes && !isDone) {
+                return <PriorityFixShufflePlaceholder key={taskKey} index={idx} />;
+              }
               return (
                 <PriorityFixRow
                   key={taskKey}
@@ -683,7 +715,7 @@ function OverviewSiteCard({
                   fix={fix}
                   siteName={card.name}
                   taskState={taskStateByKey[taskKey] ?? "idle"}
-                  done={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status === "done"}
+                  done={isDone}
                   docUrl={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.docUrl}
                   readOnly={readOnly}
                   onOpenPlan={() => onOpenPlan({ card, fix, fixIndex: idx, taskKey })}
