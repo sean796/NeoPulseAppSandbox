@@ -12,7 +12,13 @@ import {
   type TaskSummaryClientCard,
 } from "@/lib/task-summary-email/task-summary-email-types";
 
-const CHANNEL_ACCENTS = ["#84bd00", "#a855f7", "#38bdf8", "#f97316"] as const;
+const SECTION_ACCENTS = {
+  executive: "#f43f5e",
+  talkingPoints: "#84bd00",
+  channels: ["#a855f7", "#38bdf8", "#f97316", "#facc15"],
+  work: "#14b8a6",
+  nextPlan: "#ec4899",
+} as const;
 
 const briefCacheBySiteId = new Map<string, DeepClientMeetingBrief>();
 
@@ -274,7 +280,7 @@ export function ClientMeetingNotesDrawer({
             <>
               <section
                 className="bg-black px-4 py-3.5"
-                style={{ borderLeft: `3px solid ${tone.border}` }}
+                style={{ borderLeft: `3px solid ${SECTION_ACCENTS.executive}` }}
               >
                 <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-zinc-300">
                   Executive Brief
@@ -287,7 +293,7 @@ export function ClientMeetingNotesDrawer({
                     >
                       <span
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ background: tone.border }}
+                        style={{ background: SECTION_ACCENTS.executive }}
                       />
                       <span>{renderScannableText(item)}</span>
                     </li>
@@ -296,7 +302,7 @@ export function ClientMeetingNotesDrawer({
               </section>
 
               {brief.clientCallScript.length > 0 ? (
-                <section className="bg-black px-4 py-3.5" style={{ borderLeft: "3px solid #84bd00" }}>
+                <section className="bg-black px-4 py-3.5" style={{ borderLeft: `3px solid ${SECTION_ACCENTS.talkingPoints}` }}>
                   <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-zinc-300">
                     Call Talking Points
                   </h3>
@@ -316,7 +322,7 @@ export function ClientMeetingNotesDrawer({
               {brief.channelDeepDive.length > 0 ? (
                 <section className="space-y-3">
                   {brief.channelDeepDive.map((item, idx) => {
-                    const accent = CHANNEL_ACCENTS[idx % CHANNEL_ACCENTS.length];
+                    const accent = SECTION_ACCENTS.channels[idx % SECTION_ACCENTS.channels.length];
                     return (
                       <div
                         key={idx}
@@ -351,7 +357,10 @@ export function ClientMeetingNotesDrawer({
 
               {brief.workCompletedAndImpact.length > 0 || publishedPosts.length > 0 ? (
                 <section className="bg-black px-4 py-3.5">
-                  <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+                  <h3
+                    className="pb-2 text-base font-semibold uppercase tracking-wider"
+                    style={{ color: SECTION_ACCENTS.work }}
+                  >
                     Work Completed
                   </h3>
                   {brief.workCompletedAndImpact.length > 0 ? (
@@ -362,7 +371,8 @@ export function ClientMeetingNotesDrawer({
                           className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                         >
                           <span
-                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
+                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                            style={{ background: SECTION_ACCENTS.work }}
                             aria-hidden
                           />
                           <span>{renderScannableText(item)}</span>
@@ -401,7 +411,10 @@ export function ClientMeetingNotesDrawer({
 
               {brief.next30DayPlan.length > 0 ? (
                 <section className="bg-black px-4 py-3.5">
-                  <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
+                  <h3
+                    className="pb-2 text-base font-semibold uppercase tracking-wider"
+                    style={{ color: SECTION_ACCENTS.nextPlan }}
+                  >
                     Next 30-Day Plan
                   </h3>
                   <ul className="divide-y divide-zinc-800/80 border-t border-zinc-800/80">
@@ -411,7 +424,8 @@ export function ClientMeetingNotesDrawer({
                         className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                       >
                         <span
-                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]"
+                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ background: SECTION_ACCENTS.nextPlan }}
                           aria-hidden
                         />
                         <span>{renderScannableText(step)}</span>
