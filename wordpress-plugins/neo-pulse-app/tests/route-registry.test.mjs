@@ -71,7 +71,7 @@ describe("neo-pulse-app route registry", () => {
     );
     const publicEntries = publicBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
     const machineEntries = machineBlock.match(/array\(\s*'(GET|POST)'/g) ?? [];
-    expect(publicEntries.length).toBe(25);
+    expect(publicEntries.length).toBe(27);
     expect(machineEntries.length).toBe(2);
     expect(dispatcherSource).not.toContain("organic-dashboard/client-report/");
     for (const entry of [
@@ -86,6 +86,7 @@ describe("neo-pulse-app route registry", () => {
       "'GET', 'teams/invites/accept'",
       "'GET', 'organic-dashboard/white-label/client'",
       "'GET', 'organic-dashboard/white-label/accounts'",
+      "'GET', 'organic-dashboard/white-label/overview-share'",
       "'GET', 'organic-dashboard/white-label/v1/*'",
       "'POST', 'organic-dashboard/white-label/mcp'",
       "'GET', 'organic-dashboard/white-label/mcp'",

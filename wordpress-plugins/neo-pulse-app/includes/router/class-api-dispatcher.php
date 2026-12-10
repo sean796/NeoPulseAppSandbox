@@ -121,6 +121,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'GET', 'organic-dashboard/white-label/client' ),
 			array( 'POST', 'organic-dashboard/white-label/client-meeting-brief' ),
 			array( 'GET', 'organic-dashboard/white-label/accounts' ),
+			array( 'GET', 'organic-dashboard/white-label/overview-share' ),
 			array( 'GET', 'organic-dashboard/white-label/v1/*' ),
 			array( 'POST', 'organic-dashboard/white-label/mcp' ),
 			array( 'GET', 'organic-dashboard/white-label/mcp' ),
