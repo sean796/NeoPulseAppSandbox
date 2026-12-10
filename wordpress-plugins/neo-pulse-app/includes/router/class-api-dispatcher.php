@@ -137,6 +137,8 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'GET', 'google-mcp/callback' ),
 			array( 'POST', 'careers/project-room/chat' ),
 			array( 'POST', 'careers/submit' ),
+			array( 'GET', 'design-surface/share' ),
+			array( 'POST', 'design-surface/mcp' ),
 		);
 	}
 
@@ -494,6 +496,11 @@ class Neo_Pulse_App_Api_Dispatcher {
 
 		if ( 0 === strpos( $route, 'auth/' ) ) {
 			Neo_Pulse_App_Auth_Route_Handlers::dispatch( substr( $route, 5 ), $method, $body );
+			return;
+		}
+
+		if ( 0 === strpos( $route, 'design-surface/' ) ) {
+			Neo_Pulse_App_Design_Surface_Route_Handlers::dispatch_http( substr( $route, 15 ), $method, $body );
 			return;
 		}
 

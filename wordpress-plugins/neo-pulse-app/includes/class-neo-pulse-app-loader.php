@@ -13,6 +13,7 @@ class Neo_Pulse_App_Loader {
 		self::includes();
 		Neo_Pulse_App_Data_Migration::maybe_migrate();
 		add_action( 'init', array( 'Neo_Pulse_App_White_Label_Store', 'maybe_install_tables' ) );
+		add_action( 'init', array( 'Neo_Pulse_App_Design_Surface_Store', 'maybe_install_tables' ) );
 		Neo_Pulse_App_Gmb_Oauth::maybe_migrate_legacy_config();
 		Neo_Pulse_App_Api_Dispatcher::init();
 		Neo_Pulse_App_Webhook_Dispatcher::init();
@@ -323,6 +324,11 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-calls.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-mentions.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-preferences.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-catalog.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-service.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-mcp.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-openrouter.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-neo-pulse.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-store.php';

@@ -1,0 +1,83 @@
+# Agent design surface (handoff)
+
+Status: implemented in this repo. Plan and Google Doc for review: "NEO Pulse agent design surface (Claude review, v2)".
+
+## What it is
+
+Two kinds of design document, both made of the same fields:
+
+- **User design**: one per signed-in user (keyed by user id, shown by email). It drives the logged-in Pulse report. Factory = today's embedded Pulse look (`EMBEDDED_PULSE_THEME`).
+- **Brand design**: one default **Agency** brand plus any number of named brands. Client share links use a brand. Each client is assigned one brand; unassigned clients use the default Agency brand. Factory = `DEFAULT_WHITE_LABEL_THEME`. Only owners and admins write brands.
+
+A design document holds:
+
+- `color`: 15 colour keys (`DESIGN_COLOR_KEYS`), each `#rgb`, `#rrggbb`, or `rgb()`/`rgba()`.
+- `shape.radius`: whole number 0 to 24 (px).
+- `visibility`: one boolean per report tab (`DESIGN_TAB_KEYS`: ai, seo, local-grid, ranked, ppc, spend, tasks).
+
+Design changes never touch report data. Reports still read the same data; only theme and tab visibility change.
+
+## Where things live
+
+| Layer | Path |
+|---|---|
+| TS catalog and factories | `src/lib/design-surface/design-surface-catalog.ts` |
+| TS theme mapping and tab filter | `src/lib/design-surface/design-surface-theme.ts` |
+| TS API client | `src/lib/design-surface/design-surface-api.ts` |
+| Report hook (user or share theme) | `src/lib/design-surface/use-report-design.ts` |
+| Settings pane | `src/components/manager/design/` (`DesignSettingsContent`, `DesignMyPanel`, `DesignBrandsPanel`, `DesignUsersPanel`, `DesignEditor`, `DesignPreviewCard`) |
+| PHP catalog and patch rules | `wordpress-plugins/neo-pulse-app/includes/design-surface/class-design-surface-catalog.php` |
+| Factory values (shared by PHP) | `wordpress-plugins/neo-pulse-app/includes/design-surface/design-surface-factory.json` |
+| Store (tables, tokens) | `.../class-design-surface-store.php` |
+| Business rules | `.../class-design-surface-service.php` |
+| HTTP routes | `.../class-design-surface-route-handlers.php` |
+| Agent MCP | `.../class-design-surface-mcp.php` |
+
+Tables (created on `init` via `dbDelta`, prefixed with `$wpdb->prefix`): `neo_pulse_design_user` (one row per user, holds the design and the token hash), `neo_pulse_design_brands`, and `neo_pulse_design_client_brands` (client slug to brand). Tokens are stored as `token_hash` on the user row, never raw. The `agency` brand is seeded as default on install.
+
+## Routes
+
+All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session::require_user()`.
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `me` | signed-in user | own design, `hasToken`, `canManageBrands` |
+| PATCH | `me` | signed-in user | change own design (all or nothing) |
+| POST | `me/reset` | signed-in user | emergency reset to factory; body must be `confirm: true` |
+| POST / DELETE | `token` | signed-in user | issue (shown once) or revoke the agent token |
+| GET | `users` | owner, admin | list users in teams they manage |
+| GET | `users/{id}` | viewer who can see that user | read another user's design (read-only) |
+| GET / POST | `brands` | all / owner, admin | list brands / create brand |
+| GET / PATCH | `brands/{slug}` | all / owner, admin | read / change brand |
+| POST | `brands/{slug}/reset` | owner, admin | reset brand to factory Agency; needs `confirm: true` |
+| GET / PUT | `assignments` | all / owner, admin | list / set client to brand |
+| GET | `share?clientSlug=` | public (no session, no user data) | brand design for a client share link |
+| POST | `mcp` | bearer token | JSON-RPC design MCP |
+
+## Agent MCP
+
+- Endpoint: `POST /api/design-surface/mcp`, JSON-RPC 2.0, protocol `2024-11-05`, server name `neo-pulse-design-surface`.
+- Auth: `Authorization: Bearer dsn_...` (48 hex after the prefix). Stored as SHA-256 only. Shown once when issued.
+- Each token acts as the user who issued it. Brand tools are allowed only for owner or admin.
+- Tools: `list_design_controls`, `get_my_design`, `patch_my_design`, `reset_my_design`, `list_design_users`, `get_user_design`, `list_brand_designs`, `get_brand_design`, `create_brand_design`, `patch_brand_design`, `reset_brand_design`, `list_brand_assignments`, `assign_brand_design`.
+- Tool errors come back with `isError: true` and the same message the route would return.
+
+## Rules that must hold
+
+- Users read and write only their own design. The MCP acts only as the token owner.
+- Owner and admin may view any user's design, read-only. They cannot write it.
+- User reset changes only that user's row. It never touches brands or other users.
+- Brand writes, brand reset, and client assignment need owner or admin.
+- Share links never show a logged-in user's design. They use the assigned brand, or the default Agency brand.
+- A patch is all or nothing. At least one report tab must stay visible.
+- Empty rows fall back to factory values. Corrupt stored JSON is reported as an error, with reset to factory as the fix.
+
+## Tests
+
+- `src/lib/design-surface/__tests__/design-surface-catalog.test.ts`: TS vs PHP keys, factory JSON vs TS factories, factory matches the current Pulse and Agency look, route and tool names, theme mapping, tab fallback, colour rule, and PHP patch rules run through the real PHP CLI.
+- `src/lib/design-surface/__tests__/design-surface-server-guards.test.ts`: source-level guards for confirm, owner/admin, viewer checks, session identity, public share route, and token resolution.
+
+## Known gaps
+
+- Service and route behaviour against a live WordPress database (user isolation across real rows, token reuse after revoke, share route output) still needs a manual check on the running site.
+- Controls from the first draft that have no consumer yet are not included: `shape.borderWidth`, `shape.controlRadius`, `shape.kpiAccentBar`, `type.labelCase`, `type.fontFamily`, shadow allowlist, compact density. Add them with a consumer and register them (see `.cursor/rules/agent-design-surface.mdc`).

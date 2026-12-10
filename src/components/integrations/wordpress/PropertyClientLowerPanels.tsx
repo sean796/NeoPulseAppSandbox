@@ -1,4 +1,4 @@
-import { ArrowUpRight, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
+import { ExternalLink, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
 import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
 import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
 import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -60,8 +60,8 @@ function KpiComparisonBars({
   );
 }
 
-export function OpenSidebarMark({ className = "h-7 w-7" }: { className?: string }) {
-  return <ArrowUpRight className={className} strokeWidth={2.75} aria-hidden />;
+export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
+  return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
 }
 
 function LeadRow({

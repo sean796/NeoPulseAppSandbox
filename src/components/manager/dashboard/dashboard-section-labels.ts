@@ -16,6 +16,7 @@ export const DASHBOARD_SECTION_ORDER: readonly ManagerSettingsClusterId[] = [
   "agent-library",
   "skills-library",
   "changelog",
+  "design",
 ] as const;
 
 /** Settings studio left dock (excludes Properties). */
@@ -30,6 +31,7 @@ export const SETTINGS_DOCK_ORDER: readonly ManagerSettingsItemId[] = [
   "agent-library",
   "skills-library",
   "changelog",
+  "design",
 ] as const;
 
 export const DASHBOARD_SECTION_LABELS: Record<ManagerSettingsClusterId, string> = {
@@ -44,4 +46,5 @@ export const DASHBOARD_SECTION_LABELS: Record<ManagerSettingsClusterId, string> 
   "agent-library": "Agent Library",
   "skills-library": "Skills Library",
   changelog: "Changelog",
+  design: "Design",
 };

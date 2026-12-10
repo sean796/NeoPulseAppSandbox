@@ -48,6 +48,8 @@ import {
   reportingSplashVisible,
 } from "@/lib/white-label-report/white-label-report-cover";
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
+import { useReportDesign } from "@/lib/design-surface/use-report-design";
+import { visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
 import { cn } from "@/lib/utils";
 
 function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
@@ -129,9 +131,15 @@ export default function WhiteLabelReportPage({
   const isAccounts = embedded ? false : forceAccounts || !clientSlug;
   const needsSite = embedded && !clientSlug && !siteId;
 
+  const { theme, design, loadError: designLoadError } = useReportDesign({ embedded, clientSlug });
+  const shownTabIds = useMemo(
+    () => visibleReportTabs(STUDIO_REPORT_TABS.map((t) => t.id), design),
+    [design],
+  );
+
   const urlTab = (searchParams.get("tab") || "").trim().toLowerCase();
   // Share links expose every tab except Spend, which stays Pulse-studio only.
-  const activeTab: WhiteLabelReportTab =
+  const requestedTab: WhiteLabelReportTab =
     urlTab === "seo"
       ? "seo"
       : urlTab === "local-grid"
@@ -143,6 +151,10 @@ export default function WhiteLabelReportPage({
               : urlTab === "spend" && embedded
                 ? "spend"
                 : "ai";
+  /** A tab hidden by the design falls back to the first visible tab. */
+  const activeTab: WhiteLabelReportTab = shownTabIds.includes(requestedTab)
+    ? requestedTab
+    : (shownTabIds[0] ?? "ai");
   const isLocalGridTab = embedded && activeTab === "local-grid";
   /** Each tab fetches only its own sections, so live PPC / Spend calls never block AI or SEO. */
   const apiTab = activeTab;
@@ -214,10 +226,6 @@ export default function WhiteLabelReportPage({
   });
   const [error, setError] = useState<string | null>(null);
 
-  const theme = useMemo(
-    () => (embedded ? EMBEDDED_PULSE_THEME : resolveWhiteLabelTheme()),
-    [embedded],
-  );
   const themeVars = useMemo(() => whiteLabelThemeCssVars(theme), [theme]);
 
   const handleTabChange = useCallback(
@@ -481,7 +489,7 @@ export default function WhiteLabelReportPage({
           }
           filters={
             <nav className="flex min-w-0 items-center gap-1" aria-label="Reporting views">
-              {STUDIO_REPORT_TABS.map((tab) => {
+              {STUDIO_REPORT_TABS.filter((tab) => shownTabIds.includes(tab.id)).map((tab) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
@@ -590,6 +598,12 @@ export default function WhiteLabelReportPage({
         {!loading && error ? (
           <div className={WL_UNAVAILABLE} role="alert">
             {error}
+          </div>
+        ) : null}
+
+        {designLoadError ? (
+          <div className={WL_UNAVAILABLE} role="alert">
+            Saved design could not load, so the factory look is shown. {designLoadError}
           </div>
         ) : null}
 

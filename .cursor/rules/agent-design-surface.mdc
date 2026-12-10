@@ -1,0 +1,35 @@
+---
+description: Design surface - every new UI control must be registered in the design catalog and exposed to the design MCP
+globs: src/**/*.{tsx,ts},wordpress-plugins/neo-pulse-app/includes/design-surface/**/*.php
+alwaysApply: true
+---
+
+# Design surface: register every new control
+
+The design surface lets each user (and each client brand) change colours, corner radius, and which report tabs show. Agents change the same things through the design MCP. A control that is not in the catalog cannot be changed by a user or an agent.
+
+## Mandatory check (every UI change)
+
+**Did I add a colour, shape value, or report tab that a user should be able to control?**
+
+If yes, register it in both catalogs in the same change:
+
+- TypeScript: `src/lib/design-surface/design-surface-catalog.ts` (`DESIGN_COLOR_KEYS` or `DESIGN_TAB_KEYS`, plus the label arrays `DESIGN_COLOR_CONTROLS` / `DESIGN_TAB_CONTROLS`, plus the factory values).
+- PHP: `wordpress-plugins/neo-pulse-app/includes/design-surface/class-design-surface-catalog.php` (`COLOR_KEYS` / `TAB_KEYS`), and `design-surface-factory.json` for the factory values.
+- The MCP `list_design_controls` tool reads the PHP catalog, so agents see the new control with no extra wiring.
+
+## Rules
+
+- Keep the TypeScript and PHP catalogs identical. `src/lib/design-surface/__tests__/design-surface-catalog.test.ts` fails when they drift. Do not skip or weaken that test.
+- Factory values in `design-surface-factory.json` must equal the TypeScript factory functions. The same test checks this.
+- A new control reads from the design document. Do not hard-code its colour in a component, and do not add a second design tree.
+- Never write report data through the design surface. It only stores look and visibility.
+- Reset and brand writes stay behind their confirm and owner/admin checks. Do not add a write path that skips them.
+
+## When something is not a design control
+
+Layout, copy, data, and behaviour are not design controls. Do not register them.
+
+## Handoff
+
+Full description for agents and reviewers: [`docs/handoffs/agent-design-surface.md`](../../docs/handoffs/agent-design-surface.md).

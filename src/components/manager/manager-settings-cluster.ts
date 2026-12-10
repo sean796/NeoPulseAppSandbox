@@ -15,7 +15,8 @@ export type ManagerSettingsClusterId =
   | "users"
   | "agent-library"
   | "skills-library"
-  | "changelog";
+  | "changelog"
+  | "design";
 
 /** Settings studio dock items (everything except Properties). */
 export type ManagerSettingsItemId = Exclude<ManagerSettingsClusterId, "properties">;
@@ -32,6 +33,7 @@ const CLUSTER_IDS: readonly ManagerSettingsClusterId[] = [
   "agent-library",
   "skills-library",
   "changelog",
+  "design",
 ];
 
 const SETTINGS_ITEM_IDS: readonly ManagerSettingsItemId[] = [
@@ -45,6 +47,7 @@ const SETTINGS_ITEM_IDS: readonly ManagerSettingsItemId[] = [
   "agent-library",
   "skills-library",
   "changelog",
+  "design",
 ];
 
 export function isManagerSettingsClusterId(value: string): value is ManagerSettingsClusterId {

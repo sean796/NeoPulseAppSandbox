@@ -9,6 +9,7 @@ import { PulseHostTabContent } from "@/components/hosting/PulseHostTabContent";
 import { TeamsSettingsContent } from "@/components/manager/TeamsSettingsContent";
 import { AgentLibraryTabContent } from "@/components/manager/agents/AgentLibraryTabContent";
 import { ChangelogTabContent } from "@/components/manager/changelog/ChangelogTabContent";
+import { DesignSettingsContent } from "@/components/manager/design/DesignSettingsContent";
 import { SettingsStudioShell } from "@/components/manager/settings/SettingsStudioShell";
 import {
   type ManagerSettingsClusterId,
@@ -322,6 +323,9 @@ export function ManagerSettingsContent({
       break;
     case "changelog":
       pane = <ChangelogTabContent />;
+      break;
+    case "design":
+      pane = <DesignSettingsContent />;
       break;
     default:
       pane = null;

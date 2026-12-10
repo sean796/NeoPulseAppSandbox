@@ -482,16 +482,17 @@ export function PropertyClientReport({
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
-              title={`Open report for ${siteName}`}
-              aria-label={`Open report for ${siteName}`}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-orange-500/15 text-orange-300 transition-colors hover:bg-orange-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <ChartColumn className="h-4 w-4" aria-hidden />
-            </button>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <div className="flex shrink-0 items-center justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
+                title={`Open report for ${siteName}`}
+                aria-label={`Open report for ${siteName}`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-orange-500/15 text-orange-300 transition-colors hover:bg-orange-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ChartColumn className="h-4 w-4" aria-hidden />
+              </button>
             <button
               type="button"
               disabled={shareState === "busy"}
@@ -535,11 +536,9 @@ export function PropertyClientReport({
                 <NotebookPen className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
+            </div>
             {actionButtons ? (
-              <>
-                <span className="mx-1 h-4 w-px shrink-0 bg-zinc-800" aria-hidden />
-                <div className="flex shrink-0 items-center gap-1">{actionButtons}</div>
-              </>
+              <div className="flex shrink-0 items-center justify-end gap-1">{actionButtons}</div>
             ) : null}
           </div>
         </div>

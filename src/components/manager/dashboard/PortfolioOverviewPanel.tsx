@@ -75,7 +75,7 @@ export function PortfolioOverviewPanel() {
   }, []);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+    <div className="animate-profile-fade flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
       <div className="min-h-[88px] shrink-0">
         {googleError ? (
           <section

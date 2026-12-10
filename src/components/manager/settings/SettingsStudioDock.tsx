@@ -4,6 +4,7 @@ import {
   Cloud,
   GitBranch,
   Key,
+  Palette,
   Puzzle,
   ScrollText,
   Server,
@@ -33,6 +34,7 @@ const SETTINGS_DOCK_ICONS: Record<ManagerSettingsItemId, LucideIcon> = {
   "agent-library": Bot,
   "skills-library": Puzzle,
   changelog: ScrollText,
+  design: Palette,
 };
 
 export type SettingsStudioDockProps = {
