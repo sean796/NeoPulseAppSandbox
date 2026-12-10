@@ -18,7 +18,8 @@
       "negative": "#f87171"
     },
     "shape": { "radius": 0 },
-    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true }
+    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
+    "type": { "fontFamily": "segoe" }
   },
   "agency": {
     "color": {
@@ -39,6 +40,7 @@
       "negative": "#dc2626"
     },
     "shape": { "radius": 2 },
-    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true }
+    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
+    "type": { "fontFamily": "segoe" }
   }
 }

@@ -30,6 +30,8 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 
 	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks' );
 
+	public const FONT_KEYS = array( 'segoe', 'inter', 'poppins' );
+
 	public const RADIUS_MIN = 0;
 	public const RADIUS_MAX = 24;
 
@@ -76,7 +78,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		if ( ! is_array( $patch ) || array() === $patch ) {
 			return array( 'ok' => false, 'error' => 'Patch must be a non-empty object.' );
 		}
-		$allowed = array( 'color', 'shape', 'visibility' );
+		$allowed = array( 'color', 'shape', 'visibility', 'type' );
 		foreach ( array_keys( $patch ) as $key ) {
 			if ( ! in_array( $key, $allowed, true ) ) {
 				return array( 'ok' => false, 'error' => 'Unknown design group: ' . (string) $key );
@@ -108,6 +110,19 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				}
 			}
 		}
+		if ( isset( $patch['type'] ) ) {
+			if ( ! is_array( $patch['type'] ) ) {
+				return array( 'ok' => false, 'error' => 'type must be an object.' );
+			}
+			foreach ( $patch['type'] as $key => $value ) {
+				if ( 'fontFamily' !== $key ) {
+					return array( 'ok' => false, 'error' => 'Unknown type control: ' . (string) $key );
+				}
+				if ( ! is_string( $value ) || ! in_array( $value, self::FONT_KEYS, true ) ) {
+					return array( 'ok' => false, 'error' => 'type.fontFamily must be segoe, inter, or poppins.' );
+				}
+			}
+		}
 		if ( isset( $patch['visibility'] ) ) {
 			if ( ! is_array( $patch['visibility'] ) ) {
 				return array( 'ok' => false, 'error' => 'visibility must be an object.' );
@@ -123,7 +138,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		}
 
 		$doc = $current;
-		foreach ( array( 'color', 'shape', 'visibility' ) as $group ) {
+		foreach ( array( 'color', 'shape', 'visibility', 'type' ) as $group ) {
 			if ( isset( $patch[ $group ] ) && is_array( $patch[ $group ] ) ) {
 				$doc[ $group ] = array_merge( $doc[ $group ], $patch[ $group ] );
 			}
@@ -145,8 +160,9 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			'color'      => array_fill_keys( self::COLOR_KEYS, '#000000' ),
 			'shape'      => array( 'radius' => 0 ),
 			'visibility' => array_fill_keys( self::TAB_KEYS, true ),
+			'type'       => array( 'fontFamily' => 'segoe' ),
 		);
-		foreach ( array( 'color', 'shape', 'visibility' ) as $group ) {
+		foreach ( array( 'color', 'shape', 'visibility', 'type' ) as $group ) {
 			if ( ! isset( $doc[ $group ] ) || ! is_array( $doc[ $group ] ) ) {
 				return false;
 			}
@@ -154,7 +170,24 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				return false;
 			}
 		}
+		if ( ! isset( $doc['type']['fontFamily'] ) || ! in_array( $doc['type']['fontFamily'], self::FONT_KEYS, true ) ) {
+			return false;
+		}
 		return true;
+	}
+
+	/**
+	 * Saved rows from before the font control have no type group. Fill that group from the factory.
+	 *
+	 * @param mixed $doc
+	 * @return mixed
+	 */
+	public static function complete_stored_document( $doc ) {
+		if ( ! is_array( $doc ) || isset( $doc['type'] ) ) {
+			return $doc;
+		}
+		$doc['type'] = array( 'fontFamily' => 'segoe' );
+		return $doc;
 	}
 
 	private static function is_color( string $value ): bool {

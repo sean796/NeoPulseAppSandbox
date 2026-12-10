@@ -39,13 +39,24 @@ export const DESIGN_TAB_KEYS = [
   "tasks",
 ] as const satisfies readonly Exclude<WhiteLabelReportTab, "all">[];
 
+/** Report font choices. `segoe` is the current Pulse and share-link factory. */
+export const DESIGN_FONT_KEYS = ["segoe", "inter", "poppins"] as const;
+
+export const DESIGN_FONT_STACKS = {
+  segoe: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+  inter: '"Inter", sans-serif',
+  poppins: '"Poppins", sans-serif',
+} as const;
+
 export type DesignColorKey = (typeof DESIGN_COLOR_KEYS)[number];
 export type DesignTabKey = (typeof DESIGN_TAB_KEYS)[number];
+export type DesignFontKey = (typeof DESIGN_FONT_KEYS)[number];
 
 export type DesignDocument = {
   color: Record<DesignColorKey, string>;
   shape: { radius: number };
   visibility: Record<DesignTabKey, boolean>;
+  type: { fontFamily: DesignFontKey };
 };
 
 export const DESIGN_RADIUS_MIN = 0;
@@ -67,6 +78,12 @@ export const DESIGN_COLOR_CONTROLS: readonly { key: DesignColorKey; label: strin
   { key: "dashedSeries", label: "Dashed series" },
   { key: "positive", label: "Positive status" },
   { key: "negative", label: "Negative status" },
+];
+
+export const DESIGN_FONT_CONTROLS: readonly { key: DesignFontKey; label: string }[] = [
+  { key: "segoe", label: "Segoe" },
+  { key: "inter", label: "Inter" },
+  { key: "poppins", label: "Poppins" },
 ];
 
 export const DESIGN_TAB_CONTROLS: readonly { key: DesignTabKey; label: string }[] = [
@@ -118,5 +135,11 @@ function designFromTheme(theme: WhiteLabelThemeConfig): DesignDocument {
     },
     shape: { radius: Number.parseInt(theme.radius, 10) },
     visibility: Object.fromEntries(DESIGN_TAB_KEYS.map((k) => [k, true])) as Record<DesignTabKey, boolean>,
+    type: { fontFamily: fontKeyForTheme(theme) },
   };
+}
+
+function fontKeyForTheme(theme: WhiteLabelThemeConfig): DesignFontKey {
+  const match = DESIGN_FONT_KEYS.find((key) => DESIGN_FONT_STACKS[key] === theme.fontFamily);
+  return match ?? "segoe";
 }

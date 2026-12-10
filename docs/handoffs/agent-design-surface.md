@@ -80,4 +80,5 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 ## Known gaps
 
 - Service and route behaviour against a live WordPress database (user isolation across real rows, token reuse after revoke, share route output) still needs a manual check on the running site.
-- Controls from the first draft that have no consumer yet are not included: `shape.borderWidth`, `shape.controlRadius`, `shape.kpiAccentBar`, `type.labelCase`, `type.fontFamily`, shadow allowlist, compact density. Add them with a consumer and register them (see `.cursor/rules/agent-design-surface.mdc`).
+- `type.fontFamily` is a report font choice: `segoe` (factory), `inter`, or `poppins`. The report theme uses that stack.
+- Controls from the first draft that have no consumer yet are not included: `shape.borderWidth`, `shape.controlRadius`, `shape.kpiAccentBar`, `type.labelCase`, shadow allowlist, compact density. Add them with a consumer and register them (see `.cursor/rules/agent-design-surface.mdc`).

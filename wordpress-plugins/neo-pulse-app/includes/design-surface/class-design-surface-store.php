@@ -388,7 +388,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 	 * @return array<string,mixed>|null
 	 */
 	private static function decode_valid( string $json ): ?array {
-		$doc = json_decode( $json, true );
+		$doc = Neo_Pulse_App_Design_Surface_Catalog::complete_stored_document( json_decode( $json, true ) );
 		if ( ! Neo_Pulse_App_Design_Surface_Catalog::is_valid_document( $doc ) ) {
 			return null;
 		}

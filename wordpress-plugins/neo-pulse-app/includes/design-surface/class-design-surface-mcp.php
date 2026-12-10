@@ -138,6 +138,7 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			'ok'         => true,
 			'color'      => Neo_Pulse_App_Design_Surface_Catalog::COLOR_KEYS,
 			'shape'      => array( 'radius' => array( 'min' => Neo_Pulse_App_Design_Surface_Catalog::RADIUS_MIN, 'max' => Neo_Pulse_App_Design_Surface_Catalog::RADIUS_MAX, 'unit' => 'px' ) ),
+			'type'       => array( 'fontFamily' => Neo_Pulse_App_Design_Surface_Catalog::FONT_KEYS ),
 			'visibility' => Neo_Pulse_App_Design_Surface_Catalog::TAB_KEYS,
 			'rules'      => array(
 				'Patches are all or nothing: one bad key or value rejects the whole patch.',
@@ -151,7 +152,7 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private static function tool_definitions(): array {
-		$patch = array( 'type' => 'object', 'description' => 'Partial design: {color?, shape?, visibility?}. Only the keys you send change.' );
+		$patch = array( 'type' => 'object', 'description' => 'Partial design: {color?, shape?, visibility?, type?}. type.fontFamily is segoe, inter, or poppins. Only the keys you send change.' );
 		$brand = array( 'type' => 'string', 'description' => 'Brand slug, for example "agency".' );
 		$confirm = array( 'type' => 'boolean', 'description' => 'Must be true.' );
 		return array(

@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DESIGN_COLOR_KEYS,
+  DESIGN_FONT_KEYS,
+  DESIGN_FONT_STACKS,
   DESIGN_RADIUS_MAX,
   DESIGN_RADIUS_MIN,
   DESIGN_TAB_KEYS,
@@ -59,6 +61,10 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
 
   it("PHP tab keys match the TypeScript catalog", () => {
     expect(readPhpArray(phpSource, "TAB_KEYS")).toEqual([...DESIGN_TAB_KEYS]);
+  });
+
+  it("PHP font keys match the TypeScript catalog", () => {
+    expect(readPhpArray(phpSource, "FONT_KEYS")).toEqual([...DESIGN_FONT_KEYS]);
   });
 
   it("PHP radius bounds match the TypeScript bounds", () => {
@@ -117,15 +123,16 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
 });
 
 describe("design to theme mapping", () => {
-  it("maps positive/negative to status colours and radius to px, keeping brand and font from the base", () => {
+  it("maps positive/negative to status colours, radius to px, and the chosen font, keeping the brand from the base", () => {
     const design = factoryAgencyBrandDesign();
     design.color.positive = "#00ff00";
     design.shape.radius = 12;
+    design.type.fontFamily = "poppins";
     const themed = designToWhiteLabelTheme(design, DEFAULT_WHITE_LABEL_THEME);
     expect(themed.colors.statusPositive).toBe("#00ff00");
     expect(themed.radius).toBe("12px");
     expect(themed.brand).toEqual(DEFAULT_WHITE_LABEL_THEME.brand);
-    expect(themed.fontFamily).toBe(DEFAULT_WHITE_LABEL_THEME.fontFamily);
+    expect(themed.fontFamily).toBe(DESIGN_FONT_STACKS.poppins);
   });
 
   it("hides tabs the design turns off and keeps tabs that are not design controls", () => {
@@ -178,6 +185,7 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
     const out = runPhpPatchCases({
       empty: {},
       unknownGroup: { font: { family: "x" } },
+      badFont: { type: { fontFamily: "comic sans" } },
       unknownColor: { color: { nope: validColor } },
       badColor: { color: { cardBg: "red" } },
       radiusTooBig: { shape: { radius: 30 } },
@@ -187,6 +195,13 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
     for (const name of Object.keys(out)) {
       expect(out[name]?.ok, name).toBe(false);
     }
+  });
+
+  it("accepts a Poppins font patch and stores it on the document", () => {
+    const out = runPhpPatchCases({ poppins: { type: { fontFamily: "poppins" } } });
+    expect(out.poppins?.ok).toBe(true);
+    const doc = out.poppins?.doc as { type: { fontFamily: string } };
+    expect(doc.type.fontFamily).toBe("poppins");
   });
 
   it("rejects a patch that would hide every report tab", () => {

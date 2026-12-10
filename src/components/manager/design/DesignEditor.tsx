@@ -1,12 +1,14 @@
 import { cn } from "@/lib/utils";
 import {
   DESIGN_COLOR_CONTROLS,
+  DESIGN_FONT_CONTROLS,
   DESIGN_RADIUS_MAX,
   DESIGN_RADIUS_MIN,
   DESIGN_TAB_CONTROLS,
   isDesignColor,
   type DesignColorKey,
   type DesignDocument,
+  type DesignFontKey,
   type DesignTabKey,
 } from "@/lib/design-surface/design-surface-catalog";
 
@@ -48,6 +50,8 @@ export function DesignEditor({ value, onChange, disabled = false }: DesignEditor
   };
   const setTab = (key: DesignTabKey, shown: boolean) =>
     onChange({ ...value, visibility: { ...value.visibility, [key]: shown } });
+  const setFont = (fontFamily: DesignFontKey) =>
+    onChange({ ...value, type: { ...value.type, fontFamily } });
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,6 +127,30 @@ export function DesignEditor({ value, onChange, disabled = false }: DesignEditor
             />
             <span className="text-base text-zinc-500">px corner radius</span>
           </div>
+        </div>
+      </section>
+
+      <section className={CARD}>
+        <h3 className="text-xl font-semibold tracking-tight text-zinc-100">Type</h3>
+        <div className="flex flex-wrap gap-2">
+          {DESIGN_FONT_CONTROLS.map(({ key, label }) => {
+            const selected = value.type.fontFamily === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={selected}
+                disabled={disabled}
+                onClick={() => setFont(key)}
+                className={cn(
+                  "inline-flex h-8 w-28 items-center justify-center rounded-md px-3 text-base font-medium transition-colors disabled:opacity-60",
+                  selected ? PILL_ON : PILL_OFF,
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </section>
 
