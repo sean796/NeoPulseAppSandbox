@@ -1,3 +1,4 @@
+import { LoggedInAsSelect } from "@/components/manager/LoggedInAsSelect";
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
 import { ManagerSettingsContent } from "@/components/manager/ManagerSettingsContent";
 import { saveDataForSEOApiKey, saveSemrushApiKey } from "@/lib/api";
@@ -49,6 +50,7 @@ export function ManagerWorkspaceStickyHeader({
                 onDashboardClusterChange={onManagerDashboardClusterChange}
               />
             </div>
+            <LoggedInAsSelect />
           </div>
         </div>
         {embeddedTopBarProgress ? (

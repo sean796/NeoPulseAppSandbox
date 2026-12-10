@@ -435,37 +435,37 @@ export function WhiteLabelAiVisibilitySection({
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex min-h-[84px] flex-col justify-between border-b border-r border-[var(--wl-border)] border-t-2 px-3.5 py-2.5 text-left transition-colors lg:col-span-2 lg:border-b-0",
+                  "flex h-[84px] flex-col justify-center gap-0 overflow-hidden border-b border-r border-[var(--wl-border)] border-t-2 px-3.5 text-left lg:col-span-2 lg:border-b-0",
                   active ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] hover:bg-[var(--wl-card-bg)]",
                 )}
                 style={{
                   borderTopColor: active ? "var(--wl-accent)" : "transparent",
                 }}
               >
-                <span className="truncate text-base font-medium text-[var(--wl-muted)]">
+                <span className="h-8 truncate text-2xl font-bold tabular-nums leading-8 text-[var(--wl-ink)]">
+                  {tab.value}
+                </span>
+                <span className="flex h-6 items-center text-base font-medium tabular-nums">
+                  <DeltaText value={tab.delta} suffix={tab.deltaSuffix ?? "%"} />
+                </span>
+                <span className="h-6 truncate text-base font-medium leading-6 text-[var(--wl-ink)]">
                   {tab.label}
                 </span>
-                <div className="mt-1 flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-bold tabular-nums text-[var(--wl-ink)]">
-                    {tab.value}
-                  </span>
-                  <DeltaText value={tab.delta} suffix={tab.deltaSuffix ?? "%"} />
-                </div>
               </button>
             );
           })}
 
           <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--wl-card-bg)] px-4 py-2.5 lg:col-span-4">
             <div className="min-w-0">
-              <p className="truncate text-base font-medium text-[var(--wl-muted)]">
-                {activeMetricHeading}
-              </p>
-              <p className="text-2xl font-bold tabular-nums text-[var(--wl-ink)]">
+              <p className="h-8 truncate text-2xl font-bold tabular-nums leading-8 text-[var(--wl-ink)]">
                 {formatCanadianNumber(
                   scopedMentionsTotal || promptwatch.totalMentions || 0,
                   0,
                 )}{" "}
-                <span className="text-base font-normal text-[var(--wl-muted)]">mentions</span>
+                <span className="text-base font-normal text-[var(--wl-ink)]">mentions</span>
+              </p>
+              <p className="h-6 truncate text-base font-medium leading-6 text-[var(--wl-ink)]">
+                {activeMetricHeading}
               </p>
             </div>
             <button

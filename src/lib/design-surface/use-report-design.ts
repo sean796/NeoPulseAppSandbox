@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
 import {
   DEFAULT_WHITE_LABEL_THEME,
   EMBEDDED_PULSE_THEME,
@@ -26,6 +27,8 @@ export type ReportDesign = {
  */
 export function useReportDesign(args: { embedded: boolean; clientSlug: string }): ReportDesign {
   const { embedded, clientSlug } = args;
+  const auth = useContext(AuthContext);
+  const userEmail = (auth?.user?.email || "").trim().toLowerCase();
   const base = embedded ? EMBEDDED_PULSE_THEME : DEFAULT_WHITE_LABEL_THEME;
   const factory = useMemo(
     () => (embedded ? factoryUserDesign() : factoryAgencyBrandDesign()),
@@ -37,7 +40,7 @@ export function useReportDesign(args: { embedded: boolean; clientSlug: string })
     design: null,
     error: null,
   });
-  const key = embedded ? "me" : `share:${clientSlug}`;
+  const key = embedded ? `me:${userEmail}` : `share:${clientSlug}`;
 
   useEffect(() => {
     let cancelled = false;

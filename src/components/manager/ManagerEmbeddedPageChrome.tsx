@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { LoggedInAsSelect } from "@/components/manager/LoggedInAsSelect";
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
 import { ManagerAppFooter } from "@/components/manager/ManagerAppFooter";
 import { NeoPulseAppBrand } from "@/components/manager/NeoPulseAppBrand";
@@ -79,6 +80,7 @@ export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode })
                   onDashboardClusterChange={onManagerDashboardClusterChange}
                 />
               </div>
+              <LoggedInAsSelect />
             </div>
           </div>
 

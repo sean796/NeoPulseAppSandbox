@@ -14,8 +14,20 @@ class Neo_Pulse_App_Auth_Session {
 	/** Owner sign-in used when the login email is left blank, and for local auto sign-in. */
 	const DEFAULT_LOGIN_EMAIL = 'sean@neodigital.ca';
 
+	/** Bot account excluded from browser sign-in. */
+	const BOT_LOGIN_EMAIL = 'pulse@neodigital.ca';
+
 	public static function is_allowed_login_email( string $email ): bool {
-		return in_array( $email, array( self::DEFAULT_LOGIN_EMAIL, 'matt@neodigital.ca' ), true );
+		$normalized = sanitize_email( strtolower( trim( $email ) ) );
+		if ( $normalized === '' || $normalized === self::BOT_LOGIN_EMAIL ) {
+			return false;
+		}
+		$user = Neo_Pulse_App_Teams_Store::get_user_by_email( $normalized );
+		if ( ! $user ) {
+			return false;
+		}
+		$teams = Neo_Pulse_App_Teams_Store::list_teams_for_user( (int) $user['id'] );
+		return count( $teams ) > 0;
 	}
 
 	public static function start(): void {
