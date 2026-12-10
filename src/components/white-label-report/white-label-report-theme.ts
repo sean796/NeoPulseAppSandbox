@@ -33,63 +33,45 @@ export type WhiteLabelThemeConfig = {
   fontFamily: string;
 };
 
+const NEW_DEFAULT_REPORT_COLORS = {
+  topBarBg: "#02050A",
+  topBarInk: "#FFFFFF",
+  primaryInk: "#02050A",
+  accentPrimary: "#84BD00",
+  accentSecondary: "#3F6B00",
+  canvasBg: "#EEF2F7",
+  cardBg: "#FFFFFF",
+  border: "#E3E8EE",
+  gridline: "#E3E8EE",
+  tableStripe: "#F6F8FA",
+  tableHeaderPill: "#EEF2F7",
+  mutedText: "#5F6B78",
+  dashedSeries: "#9AA4AF",
+  statusPositive: "#3F6B00",
+  statusNegative: "#B42318",
+} as const;
+
 export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
   brand: {
     name: "neodigital",
     accentPrefix: "neo",
     logoUrl: null,
   },
-  colors: {
-    topBarBg: "#0b0d0e",
-    topBarInk: "#ffffff",
-    primaryInk: "#111111",
-    accentPrimary: "#84bd00",
-    accentSecondary: "#4d7c0f",
-    canvasBg: "#ffffff",
-    cardBg: "#ffffff",
-    border: "#e5e7eb",
-    gridline: "#e5e7eb",
-    tableStripe: "rgba(0,0,0,0.03)",
-    tableHeaderPill: "rgba(0,0,0,0.06)",
-    mutedText: "#71717a",
-    dashedSeries: "#9ca3af",
-    statusPositive: "#4d7c0f",
-    statusNegative: "#dc2626",
-  },
-  radius: "2px",
-  fontFamily: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+  colors: { ...NEW_DEFAULT_REPORT_COLORS },
+  radius: "16px",
+  fontFamily: '"Poppins", sans-serif',
 };
 
-/** Pulse manager shell skin for embedded Reporting Studio only. Share links stay light. */
+/** Default reporting theme for embedded Reporting Studio (matches the default white-label design). */
 export const EMBEDDED_PULSE_THEME: WhiteLabelThemeConfig = {
   brand: {
     name: "Reporting",
     accentPrefix: "",
     logoUrl: null,
   },
-  colors: {
-    topBarBg: "#000000",
-    topBarInk: "#fafafa",
-    primaryInk: "#fafafa",
-    accentPrimary: "#84bd00",
-    accentSecondary: "#a3e635",
-    /** Page canvas black; widget/panel foreground grey for contrast. */
-    canvasBg: "#000000",
-    cardBg: "#18181b",
-    border: "rgba(255,255,255,0.08)",
-    /** Visible horizontal chart guides so series are not washed out on solid card fills. */
-    gridline: "rgba(255,255,255,0.22)",
-    /** Soft zebra only; keep contrast low so rows do not look boxed. */
-    tableStripe: "rgba(255,255,255,0.04)",
-    /** Header pill separator (stronger than zebra, not a full black well). */
-    tableHeaderPill: "rgba(255,255,255,0.08)",
-    mutedText: "#a1a1aa",
-    dashedSeries: "#71717a",
-    statusPositive: "#84bd00",
-    statusNegative: "#f87171",
-  },
-  radius: "0px",
-  fontFamily: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+  colors: { ...NEW_DEFAULT_REPORT_COLORS },
+  radius: "16px",
+  fontFamily: '"Poppins", sans-serif',
 };
 
 export type WhiteLabelThemeOverrides = {

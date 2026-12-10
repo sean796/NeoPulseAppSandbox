@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Design_Surface_Store {
 
 	private const DB_VERSION_OPTION = 'neo_pulse_design_surface_db_version';
-	private const DB_VERSION        = '2';
+	private const DB_VERSION        = '3';
 	public const AGENCY_SLUG        = 'agency';
 	public const MATT_SLUG          = 'matt';
 	/** client slug => user id of the login that last issued that client's share link. */
@@ -59,6 +59,20 @@ class Neo_Pulse_App_Design_Surface_Store {
 				KEY brand_id (brand_id)
 			) $charset;"
 		);
+		dbDelta(
+			'CREATE TABLE ' . self::tokens_table() . " (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				user_id BIGINT UNSIGNED NOT NULL,
+				label VARCHAR(120) NOT NULL,
+				token_hash CHAR(64) NOT NULL,
+				created_at DATETIME NOT NULL,
+				last_used_at DATETIME NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token_hash (token_hash),
+				KEY user_id (user_id)
+			) $charset;"
+		);
+		self::migrate_legacy_user_tokens();
 
 		if ( null === self::get_brand_by_slug( self::AGENCY_SLUG ) ) {
 			self::insert_brand( 'Agency', self::AGENCY_SLUG, Neo_Pulse_App_Design_Surface_Catalog::factory_agency(), true, 0 );
@@ -82,6 +96,26 @@ class Neo_Pulse_App_Design_Surface_Store {
 	public static function assignment_table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'neo_pulse_design_client_brands';
+	}
+
+	public static function tokens_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'neo_pulse_design_tokens';
+	}
+
+	/**
+	 * Copy legacy single-column token hashes into the multi-token table without revoking them.
+	 */
+	private static function migrate_legacy_user_tokens(): void {
+		global $wpdb;
+		$tokens = self::tokens_table();
+		$users  = self::user_table();
+		$wpdb->query(
+			"INSERT IGNORE INTO {$tokens} (user_id, label, token_hash, created_at)
+			SELECT user_id, 'Existing token', token_hash, COALESCE(token_created_at, updated_at)
+			FROM {$users}
+			WHERE token_hash IS NOT NULL AND token_hash <> ''"
+		);
 	}
 
 	/**
@@ -174,42 +208,97 @@ class Neo_Pulse_App_Design_Surface_Store {
 	}
 
 	/**
-	 * Issues a new agent token for the user. The raw token is returned once; only its hash is stored.
+	 * Lists active agent tokens for a user (metadata only; hashes and raw tokens are never returned).
+	 *
+	 * @return array<int,array<string,mixed>>
 	 */
-	public static function issue_token( int $user_id ): string {
+	public static function list_tokens( int $user_id ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, label, created_at, last_used_at FROM ' . self::tokens_table() . ' WHERE user_id = %d ORDER BY created_at DESC, id DESC',
+				$user_id
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+		return array_map(
+			static function ( array $row ): array {
+				return array(
+					'id'         => (int) $row['id'],
+					'label'      => (string) $row['label'],
+					'createdAt'  => (string) $row['created_at'],
+					'lastUsedAt' => isset( $row['last_used_at'] ) && $row['last_used_at'] !== '' ? (string) $row['last_used_at'] : null,
+				);
+			},
+			$rows
+		);
+	}
+
+	/**
+	 * Issues a new agent token for the user without revoking existing ones.
+	 * The raw token is returned once; only its SHA-256 hash is stored.
+	 *
+	 * @return array{token:string,row:array<string,mixed>}
+	 */
+	public static function issue_token( int $user_id, string $label = '' ): array {
+		$clean_label = trim( sanitize_text_field( $label ) );
+		if ( $clean_label === '' ) {
+			$clean_label = 'Agent token';
+		}
+		if ( strlen( $clean_label ) > 120 ) {
+			$clean_label = substr( $clean_label, 0, 120 );
+		}
 		$raw  = 'dsn_' . bin2hex( random_bytes( 24 ) );
 		$hash = hash( 'sha256', $raw );
 		$now  = current_time( 'mysql', true );
 		global $wpdb;
-		$exists = $wpdb->get_var(
-			$wpdb->prepare( 'SELECT user_id FROM ' . self::user_table() . ' WHERE user_id = %d', $user_id )
+		$wpdb->insert(
+			self::tokens_table(),
+			array(
+				'user_id'    => $user_id,
+				'label'      => $clean_label,
+				'token_hash' => $hash,
+				'created_at' => $now,
+			),
+			array( '%d', '%s', '%s', '%s' )
 		);
-		if ( $exists ) {
-			$wpdb->update(
-				self::user_table(),
-				array( 'token_hash' => $hash, 'token_created_at' => $now ),
-				array( 'user_id' => $user_id ),
-				array( '%s', '%s' ),
-				array( '%d' )
-			);
-		} else {
-			$wpdb->insert(
-				self::user_table(),
-				array(
-					'user_id'          => $user_id,
-					'doc_json'         => wp_json_encode( Neo_Pulse_App_Design_Surface_Catalog::factory_user() ),
-					'token_hash'       => $hash,
-					'token_created_at' => $now,
-					'updated_at'       => $now,
-				),
-				array( '%d', '%s', '%s', '%s', '%s' )
-			);
+		return array(
+			'token' => $raw,
+			'row'   => array(
+				'id'         => (int) $wpdb->insert_id,
+				'label'      => $clean_label,
+				'createdAt'  => $now,
+				'lastUsedAt' => null,
+			),
+		);
+	}
+
+	public static function revoke_token_by_id( int $user_id, int $token_id ): bool {
+		if ( $user_id <= 0 || $token_id <= 0 ) {
+			return false;
 		}
-		return $raw;
+		global $wpdb;
+		$deleted = $wpdb->delete(
+			self::tokens_table(),
+			array(
+				'id'      => $token_id,
+				'user_id' => $user_id,
+			),
+			array( '%d', '%d' )
+		);
+		return is_int( $deleted ) && $deleted > 0;
 	}
 
 	public static function revoke_token( int $user_id ): void {
 		global $wpdb;
+		$wpdb->delete(
+			self::tokens_table(),
+			array( 'user_id' => $user_id ),
+			array( '%d' )
+		);
 		$wpdb->update(
 			self::user_table(),
 			array( 'token_hash' => null, 'token_created_at' => null ),
@@ -221,10 +310,10 @@ class Neo_Pulse_App_Design_Surface_Store {
 
 	public static function has_token( int $user_id ): bool {
 		global $wpdb;
-		$hash = $wpdb->get_var(
-			$wpdb->prepare( 'SELECT token_hash FROM ' . self::user_table() . ' WHERE user_id = %d', $user_id )
+		$found = $wpdb->get_var(
+			$wpdb->prepare( 'SELECT id FROM ' . self::tokens_table() . ' WHERE user_id = %d LIMIT 1', $user_id )
 		);
-		return is_string( $hash ) && $hash !== '';
+		return null !== $found;
 	}
 
 	/**
@@ -235,13 +324,24 @@ class Neo_Pulse_App_Design_Surface_Store {
 			return null;
 		}
 		global $wpdb;
-		$id = $wpdb->get_var(
+		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT user_id FROM ' . self::user_table() . ' WHERE token_hash = %s',
+				'SELECT id, user_id FROM ' . self::tokens_table() . ' WHERE token_hash = %s',
 				hash( 'sha256', $raw )
-			)
+			),
+			ARRAY_A
 		);
-		return null === $id ? null : (int) $id;
+		if ( ! is_array( $row ) || empty( $row['user_id'] ) ) {
+			return null;
+		}
+		$wpdb->update(
+			self::tokens_table(),
+			array( 'last_used_at' => current_time( 'mysql', true ) ),
+			array( 'id' => (int) $row['id'] ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		return (int) $row['user_id'];
 	}
 
 	/**

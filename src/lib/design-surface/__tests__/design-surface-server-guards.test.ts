@@ -82,4 +82,17 @@ describe("design surface server guards (source-level)", () => {
     expect(store).toContain("factory_user()");
     expect(store).toContain("factory_agency()");
   });
+
+  it("multi-token storage migrates legacy hashes, appends without revoking, and revokes scoped to the user", () => {
+    const store = read("class-design-surface-store.php");
+    expect(store).toContain("neo_pulse_design_tokens");
+    expect(store).toContain("INSERT IGNORE INTO");
+    const issue = functionBody(store, "issue_token");
+    expect(issue).toContain("self::tokens_table()");
+    expect(issue).not.toContain("->update(");
+    const revokeById = functionBody(store, "revoke_token_by_id");
+    expect(revokeById).toContain("'id'      => $token_id");
+    expect(revokeById).toContain("'user_id' => $user_id");
+    expect(handlers).toContain("tokens/(\\d+)");
+  });
 });

@@ -1,9 +1,4 @@
 import type { WhiteLabelReportTab } from "@/lib/white-label-report/white-label-report-types";
-import {
-  DEFAULT_WHITE_LABEL_THEME,
-  EMBEDDED_PULSE_THEME,
-  type WhiteLabelThemeConfig,
-} from "@/components/white-label-report/white-label-report-theme";
 
 /**
  * Design surface catalog. Every design control lives here (TypeScript side).
@@ -104,42 +99,38 @@ export function isDesignColor(value: string): boolean {
   return HEX_COLOR.test(value) || RGBA_COLOR.test(value);
 }
 
-/** Factory for a logged-in user: today's embedded Pulse look. */
-export function factoryUserDesign(): DesignDocument {
-  return designFromTheme(EMBEDDED_PULSE_THEME);
-}
-
-/** Factory for the Agency brand: today's share-link look. */
-export function factoryAgencyBrandDesign(): DesignDocument {
-  return designFromTheme(DEFAULT_WHITE_LABEL_THEME);
-}
-
-function designFromTheme(theme: WhiteLabelThemeConfig): DesignDocument {
+/** Default reporting design for all users and brands. */
+function defaultReportingDesign(): DesignDocument {
   return {
     color: {
-      topBarBg: theme.colors.topBarBg,
-      topBarInk: theme.colors.topBarInk,
-      primaryInk: theme.colors.primaryInk,
-      accentPrimary: theme.colors.accentPrimary,
-      accentSecondary: theme.colors.accentSecondary,
-      canvasBg: theme.colors.canvasBg,
-      cardBg: theme.colors.cardBg,
-      border: theme.colors.border,
-      gridline: theme.colors.gridline,
-      tableStripe: theme.colors.tableStripe,
-      tableHeaderPill: theme.colors.tableHeaderPill,
-      mutedText: theme.colors.mutedText,
-      dashedSeries: theme.colors.dashedSeries,
-      positive: theme.colors.statusPositive,
-      negative: theme.colors.statusNegative,
+      topBarBg: "#02050A",
+      topBarInk: "#FFFFFF",
+      primaryInk: "#02050A",
+      accentPrimary: "#84BD00",
+      accentSecondary: "#3F6B00",
+      canvasBg: "#EEF2F7",
+      cardBg: "#FFFFFF",
+      border: "#E3E8EE",
+      gridline: "#E3E8EE",
+      tableStripe: "#F6F8FA",
+      tableHeaderPill: "#EEF2F7",
+      mutedText: "#5F6B78",
+      dashedSeries: "#9AA4AF",
+      positive: "#3F6B00",
+      negative: "#B42318",
     },
-    shape: { radius: Number.parseInt(theme.radius, 10) },
+    shape: { radius: 16 },
     visibility: Object.fromEntries(DESIGN_TAB_KEYS.map((k) => [k, true])) as Record<DesignTabKey, boolean>,
-    type: { fontFamily: fontKeyForTheme(theme) },
+    type: { fontFamily: "poppins" },
   };
 }
 
-function fontKeyForTheme(theme: WhiteLabelThemeConfig): DesignFontKey {
-  const match = DESIGN_FONT_KEYS.find((key) => DESIGN_FONT_STACKS[key] === theme.fontFamily);
-  return match ?? "segoe";
+/** Factory for a logged-in user. */
+export function factoryUserDesign(): DesignDocument {
+  return defaultReportingDesign();
+}
+
+/** Factory for the Agency brand. */
+export function factoryAgencyBrandDesign(): DesignDocument {
+  return defaultReportingDesign();
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/ui";
 import {
   DESIGN_COLOR_CONTROLS,
@@ -18,15 +18,18 @@ import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { EMBEDDED_PULSE_THEME } from "@/components/white-label-report/white-label-report-theme";
 import { DesignEditor } from "@/components/manager/design/DesignEditor";
 import { DesignPreviewCard } from "@/components/manager/design/DesignPreviewCard";
+import { DesignWorkspace } from "@/components/manager/design/DesignWorkspace";
 
 type Busy = "save" | "reset" | "token" | null;
 
-const CARD = "flex flex-col gap-3 rounded-xl bg-zinc-900/50 p-5";
+const CARD = "flex flex-col gap-3 bg-zinc-900 p-3";
 
 export function DesignMyPanel({
+  tabs,
   me,
   onMeChange,
 }: {
+  tabs: ReactNode;
   me: MyDesignData;
   onMeChange: (next: MyDesignData) => void;
 }) {
@@ -34,7 +37,9 @@ export function DesignMyPanel({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [tokenLabel, setTokenLabel] = useState("");
   const [newToken, setNewToken] = useState<string | null>(null);
+  const tokens = me.tokens ?? [];
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(me.design);
   const colorsValid = DESIGN_COLOR_CONTROLS.every(({ key }) => isDesignColor(draft.color[key]));
@@ -75,123 +80,168 @@ export function DesignMyPanel({
   const issueToken = async () => {
     setBusy("token");
     setError(null);
-    const res = await issueDesignToken();
+    const res = await issueDesignToken(tokenLabel.trim() || undefined);
     setBusy(null);
     if (res.ok === false) {
       setError(res.error);
       return;
     }
+    setTokenLabel("");
     setNewToken(res.token);
-    onMeChange({ ...me, hasToken: true });
+    const nextTokens = res.tokens ?? (res.tokenRow ? [res.tokenRow, ...tokens] : tokens);
+    onMeChange({ ...me, hasToken: true, tokens: nextTokens });
   };
 
-  const revokeToken = async () => {
+  const revokeToken = async (tokenId?: number) => {
     setBusy("token");
     setError(null);
-    const res = await revokeDesignToken();
+    const res = await revokeDesignToken(tokenId);
     setBusy(null);
     if (res.ok === false) {
       setError(res.error);
       return;
     }
-    setNewToken(null);
-    onMeChange({ ...me, hasToken: res.hasToken });
+    const nextTokens =
+      res.tokens ?? (typeof tokenId === "number" ? tokens.filter((t) => t.id !== tokenId) : []);
+    if (nextTokens.length === 0) setNewToken(null);
+    onMeChange({ ...me, hasToken: res.hasToken, tokens: nextTokens });
   };
 
-  return (
-    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 text-base text-zinc-300" role="status">
-            <span className={dirty ? "size-2 rounded-full bg-amber-400" : "size-2 rounded-full bg-zinc-500"} />
-            {dirty ? "Unsaved changes" : "All changes saved"}
-          </span>
-          <div className="ml-auto flex items-center gap-2">
-            <Button variant="quiet" onClick={() => setDraft(me.design)} disabled={!dirty || busy !== null}>
-              Discard
-            </Button>
-            <Button variant="tool" onClick={save} disabled={!canSave}>
-              Save design
-            </Button>
-          </div>
-        </div>
+  const actions = (
+    <>
+      <span className="inline-flex w-24 shrink-0 [&>button]:w-full">
+        <Button variant="quiet" onClick={() => setDraft(me.design)} disabled={!dirty || busy !== null}>
+          Discard
+        </Button>
+      </span>
+      <span className="inline-flex w-28 shrink-0 [&>button]:w-full">
+        <Button variant="tool" onClick={save} disabled={!canSave}>
+          Save design
+        </Button>
+      </span>
+    </>
+  );
 
-        {!colorsValid || !radiusValid ? (
-          <p className="text-base text-red-400" role="alert">
-            Fix the highlighted values before saving.
+  const editor = (
+    <div className="flex min-w-0 flex-col gap-4">
+      {!colorsValid || !radiusValid ? (
+        <p className="text-base text-red-400" role="alert">
+          Fix the highlighted values before saving.
+        </p>
+      ) : null}
+      {error ? (
+        <p className="text-base text-red-400" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <DesignEditor value={draft} onChange={setDraft} disabled={busy !== null} />
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className={CARD}>
+          <h3 className="text-base font-semibold text-zinc-100">Emergency reset</h3>
+          <p className="text-base text-zinc-400">
+            Replaces your design with the factory Pulse look. Brand designs and other users are not changed.
           </p>
-        ) : null}
-        {error ? (
-          <p className="text-base text-red-400" role="alert">
-            {error}
-          </p>
-        ) : null}
-
-        <DesignEditor value={draft} onChange={setDraft} disabled={busy !== null} />
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <section className={CARD}>
-            <h3 className="text-xl font-semibold tracking-tight text-zinc-100">Emergency reset</h3>
-            <p className="text-base text-zinc-400">
-              Replaces your design with the factory Pulse look. Brand designs and other users are not changed.
-            </p>
-            <div className="mt-auto flex flex-wrap items-center gap-2">
-              {confirmReset ? (
-                <>
-                  <Button variant="danger" onClick={resetToFactory} disabled={busy !== null}>
-                    Confirm reset to factory
-                  </Button>
-                  <Button variant="quiet" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button variant="danger" onClick={() => setConfirmReset(true)} disabled={busy !== null}>
-                  Reset to factory
+          <div className="mt-auto flex flex-wrap items-center gap-2">
+            {confirmReset ? (
+              <>
+                <Button variant="danger" onClick={resetToFactory} disabled={busy !== null}>
+                  Confirm reset to factory
                 </Button>
-              )}
-            </div>
-          </section>
+                <Button variant="quiet" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button variant="danger" onClick={() => setConfirmReset(true)} disabled={busy !== null}>
+                Reset to factory
+              </Button>
+            )}
+          </div>
+        </section>
 
-          <section className={CARD}>
-            <h3 className="text-xl font-semibold tracking-tight text-zinc-100">Agent access</h3>
-            <p className="break-all text-base text-zinc-400">{mcpUrl}</p>
+        <section className={CARD}>
+          <h3 className="text-base font-semibold text-zinc-100">Agent access</h3>
+          <p className="break-all text-base text-zinc-400">{mcpUrl}</p>
+          <div className="flex h-8 items-center gap-2">
+            <input
+              type="text"
+              value={tokenLabel}
+              onChange={(e) => setTokenLabel(e.target.value)}
+              placeholder="Token label (e.g. Cursor)"
+              aria-label="Token label"
+              maxLength={120}
+              disabled={busy !== null}
+              className="h-8 min-w-0 flex-1 rounded-none border-0 bg-black px-2.5 text-base text-zinc-100 placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2"
+            />
+            <span className="inline-flex w-32 shrink-0 [&>button]:w-full">
+              <Button variant="tool" onClick={() => void issueToken()} disabled={busy !== null}>
+                Create token
+              </Button>
+            </span>
+          </div>
+          <div className="flex h-8 min-w-0 items-center gap-2">
             {newToken ? (
-              <div className="flex min-w-0 items-center gap-2">
+              <>
                 <input
                   readOnly
                   aria-label="New agent token"
                   value={newToken}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="h-8 min-w-0 flex-1 rounded-md bg-zinc-950 px-2.5 text-base text-zinc-100"
+                  className="h-8 min-w-0 flex-1 rounded-none border-0 bg-black px-2.5 text-base text-zinc-100"
                 />
-                <Button variant="quiet" onClick={() => void navigator.clipboard.writeText(newToken)}>
-                  Copy
-                </Button>
-              </div>
+                <span className="inline-flex w-20 shrink-0 [&>button]:w-full">
+                  <Button variant="quiet" onClick={() => void navigator.clipboard.writeText(newToken)}>
+                    Copy
+                  </Button>
+                </span>
+              </>
             ) : (
-              <p className="text-base text-zinc-500">
-                {me.hasToken ? "Token active. A new one replaces it." : "No token yet."}
+              <p className="truncate text-base text-zinc-500">
+                Existing tokens stay active when you create another.
               </p>
             )}
-            <div className="mt-auto flex flex-wrap items-center gap-2">
-              <Button variant="tool" onClick={issueToken} disabled={busy !== null}>
-                {me.hasToken ? "Generate new token" : "Generate token"}
-              </Button>
-              {me.hasToken ? (
-                <Button variant="danger" onClick={revokeToken} disabled={busy !== null}>
-                  Revoke token
-                </Button>
-              ) : null}
-            </div>
-          </section>
-        </div>
+          </div>
+          {tokens.length > 0 ? (
+            <ul className="flex flex-col gap-1.5" aria-label="Active tokens">
+              {tokens.map((tok) => (
+                <li
+                  key={tok.id}
+                  className="flex h-9 items-center justify-between gap-2 bg-black px-2.5 text-base"
+                >
+                  <span className="min-w-0 truncate text-zinc-100" title={tok.label}>
+                    {tok.label}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-zinc-500">
+                    {tok.lastUsedAt ? `Used ${tok.lastUsedAt.slice(0, 10)}` : `Created ${tok.createdAt.slice(0, 10)}`}
+                  </span>
+                  <span className="inline-flex w-24 shrink-0 [&>button]:w-full">
+                    <Button
+                      variant="danger"
+                      onClick={() => void revokeToken(tok.id)}
+                      disabled={busy !== null}
+                    >
+                      Revoke
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-base text-zinc-500">No active tokens yet.</p>
+          )}
+        </section>
       </div>
-
-      <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4">
-        <h3 className="text-xl font-semibold tracking-tight text-zinc-100">Live preview</h3>
-        <DesignPreviewCard design={draft} base={EMBEDDED_PULSE_THEME} />
-      </aside>
     </div>
+  );
+
+  return (
+    <DesignWorkspace
+      tabs={tabs}
+      actions={actions}
+      editor={editor}
+      preview={<DesignPreviewCard design={draft} base={EMBEDDED_PULSE_THEME} />}
+    />
   );
 }

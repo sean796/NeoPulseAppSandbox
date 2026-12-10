@@ -23,10 +23,12 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( null === $doc ) {
 			return self::error( 500, self::CORRUPT );
 		}
+		$tokens = Neo_Pulse_App_Design_Surface_Store::list_tokens( $user_id );
 		return self::ok(
 			array(
 				'design'          => $doc,
-				'hasToken'        => Neo_Pulse_App_Design_Surface_Store::has_token( $user_id ),
+				'hasToken'        => count( $tokens ) > 0,
+				'tokens'          => $tokens,
 				'canManageBrands' => Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $user_id ),
 			)
 		);
@@ -67,12 +69,16 @@ class Neo_Pulse_App_Design_Surface_Service {
 	/**
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function issue_token( int $user_id ): array {
-		$raw = Neo_Pulse_App_Design_Surface_Store::issue_token( $user_id );
+	public static function issue_token( int $user_id, string $label = '' ): array {
+		$issued = Neo_Pulse_App_Design_Surface_Store::issue_token( $user_id, $label );
+		$tokens = Neo_Pulse_App_Design_Surface_Store::list_tokens( $user_id );
 		return self::ok(
 			array(
-				'token' => $raw,
-				'note'  => 'Copy this token now. It is shown once. Issuing a new token revokes the old one.',
+				'token'    => $issued['token'],
+				'tokenRow' => $issued['row'],
+				'tokens'   => $tokens,
+				'hasToken' => count( $tokens ) > 0,
+				'note'     => 'Copy this token now. It is shown once. Existing tokens stay active.',
 			)
 		);
 	}
@@ -80,9 +86,22 @@ class Neo_Pulse_App_Design_Surface_Service {
 	/**
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function revoke_token( int $user_id ): array {
-		Neo_Pulse_App_Design_Surface_Store::revoke_token( $user_id );
-		return self::ok( array( 'hasToken' => false ) );
+	public static function revoke_token( int $user_id, ?int $token_id = null ): array {
+		if ( null !== $token_id && $token_id > 0 ) {
+			$deleted = Neo_Pulse_App_Design_Surface_Store::revoke_token_by_id( $user_id, $token_id );
+			if ( ! $deleted ) {
+				return self::error( 404, 'Token not found.' );
+			}
+		} else {
+			Neo_Pulse_App_Design_Surface_Store::revoke_token( $user_id );
+		}
+		$tokens = Neo_Pulse_App_Design_Surface_Store::list_tokens( $user_id );
+		return self::ok(
+			array(
+				'hasToken' => count( $tokens ) > 0,
+				'tokens'   => $tokens,
+			)
+		);
 	}
 
 	/**

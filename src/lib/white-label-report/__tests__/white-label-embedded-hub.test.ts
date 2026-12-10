@@ -65,12 +65,12 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
       "utf8",
     );
     expect(theme).toContain("EMBEDDED_PULSE_THEME");
-    expect(theme).toContain('canvasBg: "#000000"');
-    expect(theme).toContain('cardBg: "#18181b"');
+    expect(theme).toContain('canvasBg: "#EEF2F7"');
+    expect(theme).toContain('cardBg: "#FFFFFF"');
     expect(theme).not.toContain("WL_REPORT_PULSE_SKIN_VALUE");
     const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
     expect(css).not.toContain('[data-wl-skin="pulse"]');
-    expect(theme).toContain('gridline: "rgba(255,255,255,0.22)"');
+    expect(theme).toContain('gridline: "#E3E8EE"');
     expect(theme).toContain("WL_CARTESIAN_GRID_PROPS");
     expect(theme).toContain("WL_CHART_SKY");
     expect(theme).toContain("WL_CHART_SERIES");

@@ -50,11 +50,17 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			return;
 		}
 		if ( $sub === 'token' && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Service::issue_token( $viewer_id ) );
+			$label = isset( $body['label'] ) && is_string( $body['label'] ) ? $body['label'] : '';
+			self::send( Neo_Pulse_App_Design_Surface_Service::issue_token( $viewer_id, $label ) );
 			return;
 		}
 		if ( $sub === 'token' && $method === 'DELETE' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Service::revoke_token( $viewer_id ) );
+			$token_id = isset( $body['tokenId'] ) ? (int) $body['tokenId'] : null;
+			self::send( Neo_Pulse_App_Design_Surface_Service::revoke_token( $viewer_id, $token_id ) );
+			return;
+		}
+		if ( preg_match( '#^tokens/(\d+)$#', $sub, $m ) && $method === 'DELETE' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Service::revoke_token( $viewer_id, (int) $m[1] ) );
 			return;
 		}
 		if ( $sub === 'users' && $method === 'GET' ) {

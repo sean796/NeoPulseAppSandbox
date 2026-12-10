@@ -4,9 +4,17 @@ import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog
 
 export type DesignApiResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
+export type DesignTokenRow = {
+  id: number;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+
 export type MyDesignData = {
   design: DesignDocument;
   hasToken: boolean;
+  tokens?: DesignTokenRow[];
   canManageBrands: boolean;
 };
 
@@ -68,11 +76,21 @@ export function resetMyDesign(): Promise<DesignApiResult<{ design: DesignDocumen
   return request("/design-surface/me/reset", { method: "POST", json: { confirm: true } });
 }
 
-export function issueDesignToken(): Promise<DesignApiResult<{ token: string; note: string }>> {
-  return request("/design-surface/token", { method: "POST" });
+export function issueDesignToken(
+  label?: string,
+): Promise<DesignApiResult<{ token: string; tokenRow?: DesignTokenRow; tokens?: DesignTokenRow[]; hasToken?: boolean; note: string }>> {
+  return request("/design-surface/token", {
+    method: "POST",
+    json: label ? { label } : {},
+  });
 }
 
-export function revokeDesignToken(): Promise<DesignApiResult<{ hasToken: boolean }>> {
+export function revokeDesignToken(
+  tokenId?: number,
+): Promise<DesignApiResult<{ hasToken: boolean; tokens?: DesignTokenRow[] }>> {
+  if (typeof tokenId === "number" && tokenId > 0) {
+    return request(`/design-surface/tokens/${tokenId}`, { method: "DELETE" });
+  }
   return request("/design-surface/token", { method: "DELETE" });
 }
 

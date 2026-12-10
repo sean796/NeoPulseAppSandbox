@@ -1,46 +1,46 @@
 {
   "user": {
     "color": {
-      "topBarBg": "#000000",
-      "topBarInk": "#fafafa",
-      "primaryInk": "#fafafa",
-      "accentPrimary": "#84bd00",
-      "accentSecondary": "#a3e635",
-      "canvasBg": "#000000",
-      "cardBg": "#18181b",
-      "border": "rgba(255,255,255,0.08)",
-      "gridline": "rgba(255,255,255,0.22)",
-      "tableStripe": "rgba(255,255,255,0.04)",
-      "tableHeaderPill": "rgba(255,255,255,0.08)",
-      "mutedText": "#a1a1aa",
-      "dashedSeries": "#71717a",
-      "positive": "#84bd00",
-      "negative": "#f87171"
+      "topBarBg": "#02050A",
+      "topBarInk": "#FFFFFF",
+      "primaryInk": "#02050A",
+      "accentPrimary": "#84BD00",
+      "accentSecondary": "#3F6B00",
+      "canvasBg": "#EEF2F7",
+      "cardBg": "#FFFFFF",
+      "border": "#E3E8EE",
+      "gridline": "#E3E8EE",
+      "tableStripe": "#F6F8FA",
+      "tableHeaderPill": "#EEF2F7",
+      "mutedText": "#5F6B78",
+      "dashedSeries": "#9AA4AF",
+      "positive": "#3F6B00",
+      "negative": "#B42318"
     },
-    "shape": { "radius": 0 },
+    "shape": { "radius": 16 },
     "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
-    "type": { "fontFamily": "segoe" }
+    "type": { "fontFamily": "poppins" }
   },
   "agency": {
     "color": {
-      "topBarBg": "#0b0d0e",
-      "topBarInk": "#ffffff",
-      "primaryInk": "#111111",
-      "accentPrimary": "#84bd00",
-      "accentSecondary": "#4d7c0f",
-      "canvasBg": "#ffffff",
-      "cardBg": "#ffffff",
-      "border": "#e5e7eb",
-      "gridline": "#e5e7eb",
-      "tableStripe": "rgba(0,0,0,0.03)",
-      "tableHeaderPill": "rgba(0,0,0,0.06)",
-      "mutedText": "#71717a",
-      "dashedSeries": "#9ca3af",
-      "positive": "#4d7c0f",
-      "negative": "#dc2626"
+      "topBarBg": "#02050A",
+      "topBarInk": "#FFFFFF",
+      "primaryInk": "#02050A",
+      "accentPrimary": "#84BD00",
+      "accentSecondary": "#3F6B00",
+      "canvasBg": "#EEF2F7",
+      "cardBg": "#FFFFFF",
+      "border": "#E3E8EE",
+      "gridline": "#E3E8EE",
+      "tableStripe": "#F6F8FA",
+      "tableHeaderPill": "#EEF2F7",
+      "mutedText": "#5F6B78",
+      "dashedSeries": "#9AA4AF",
+      "positive": "#3F6B00",
+      "negative": "#B42318"
     },
-    "shape": { "radius": 2 },
+    "shape": { "radius": 16 },
     "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
-    "type": { "fontFamily": "segoe" }
+    "type": { "fontFamily": "poppins" }
   }
 }
