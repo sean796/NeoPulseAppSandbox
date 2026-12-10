@@ -24,7 +24,7 @@ const briefCacheBySiteId = new Map<string, DeepClientMeetingBrief>();
 
 function renderScannableText(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const tokenRe = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)]+)/g;
+  const tokenRe = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -55,21 +55,6 @@ function renderScannableText(text: string): ReactNode[] {
           {label}
         </a>,
       );
-    } else {
-      const cleanHref = token.replace(/[.,;:]+$/, "");
-      const trailing = token.slice(cleanHref.length);
-      nodes.push(
-        <a
-          key={key++}
-          href={cleanHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-sky-400 underline decoration-sky-400/50 hover:text-sky-300"
-        >
-          {cleanHref.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-        </a>,
-      );
-      if (trailing) nodes.push(trailing);
     }
     lastIndex = match.index + token.length;
   }
