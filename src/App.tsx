@@ -182,6 +182,7 @@ const App = () => {
                           </ProtectedRoute>
                         }
                       />
+                      <Route path="/white-label" element={<ReportingOverviewSharePage />} />
                       <Route
                         path="/white-label/:clientSlug"
                         element={

@@ -314,7 +314,7 @@ export function propertiesEditorialTierChipClass(
 
 /** Dock property name: always white (idle + active). */
 export function propertiesDockNameClass(_selected?: boolean): string {
-  return "font-bold !text-white";
+  return "font-normal !text-white";
 }
 
 /** @deprecated Prefer propertiesDockNameClass(selected). Kept for non-dock list chrome. */

@@ -5,8 +5,6 @@ import {
   Check,
   CheckCircle2,
   Circle,
-  ClipboardList,
-  ExternalLink,
   Link2,
   MessageSquare,
   NotebookPen,
@@ -14,13 +12,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTeam } from "@/contexts/TeamContext";
+import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
 import {
   formatDetailedPlanForTask,
   PriorityFixPlanModal,
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
-import { PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
+import { OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientHighlightDetailDrawer,
   type SelectedHighlightTarget,
@@ -31,13 +30,16 @@ import {
   createTaskProject,
   fetchAllTeamTasks,
   fetchTaskProjects,
+  updateTask,
 } from "@/lib/tasks-api-projects";
-import type { TeamTask } from "@/lib/tasks-types";
+import type { TaskStatus, TeamTask } from "@/lib/tasks-types";
 import {
   computeReportingMetricsFingerprint,
   readCachedReportingOverviewSnapshot,
+  readDonePriorityFixesBySite,
   readLatestCachedReportingOverviewBrief,
   writeCachedReportingOverviewSnapshot,
+  writeDonePriorityFixesBySite,
   type PriorityFix,
 } from "@/lib/reporting/reporting-overview-brief";
 import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
@@ -115,6 +117,7 @@ export function PropertyClientReport({
   const location = useLocation();
   const { activeTeam } = useTeam();
   const teamId = activeTeam?.id;
+  const { startRunFromTask } = useAgentRunsContext();
   const [teamTasks, setTeamTasks] = useState<TeamTask[]>([]);
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
   const [notesOpen, setNotesOpen] = useState(false);
@@ -250,6 +253,7 @@ export function PropertyClientReport({
         const res = await createProjectTask(teamId, projectId, {
           title: `${targetSiteName}: ${fix.title}`,
           description: formatDetailedPlanForTask(fix, plan, null),
+          status: "todo",
           wordpressSiteId: targetSiteId,
           wordpressSiteIds: [targetSiteId],
           executionKind,
@@ -260,8 +264,17 @@ export function PropertyClientReport({
           setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: res.error ?? "Failed to create task." }));
           return;
         }
-        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "saved" }));
         setTeamTasks((prev) => [res.task!, ...prev]);
+        const runRes = await startRunFromTask(res.task);
+        if (!runRes.ok) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: runRes.error ?? "Task created, but the run did not start.",
+          }));
+          return;
+        }
+        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "idle" }));
       } catch (err) {
         setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
         setTaskErrorByKey((prev) => ({
@@ -270,7 +283,101 @@ export function PropertyClientReport({
         }));
       }
     },
-    [clientCard?.siteUrl, teamId],
+    [clientCard?.siteUrl, startRunFromTask, teamId],
+  );
+
+  const [doneFixRevision, setDoneFixRevision] = useState(0);
+  const doneFixTitles = useMemo(() => {
+    const stored = readDonePriorityFixesBySite()[siteId] ?? [];
+    return new Set(stored.map((fix) => fix.title.trim().toLowerCase()));
+  }, [doneFixRevision, siteId]);
+
+  const taskForFix = useCallback(
+    (fix: PriorityFix) => {
+      const titled = `${siteName}: ${fix.title}`;
+      return (
+        clientTasks.find((task) => task.title === titled || task.title === fix.title) ?? null
+      );
+    },
+    [clientTasks, siteName],
+  );
+
+  const setTaskStatus = useCallback(
+    async (task: TeamTask, status: TaskStatus) => {
+      if (!teamId) return;
+      setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? { ...row, status } : row)));
+      const res = await updateTask(teamId, task.id, { status });
+      if (!res.ok || !res.task) {
+        setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? task : row)));
+        return;
+      }
+      setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? res.task! : row)));
+    },
+    [teamId],
+  );
+
+  const rememberFixDone = useCallback(
+    (fix: PriorityFix, checked: boolean) => {
+      const current = readDonePriorityFixesBySite();
+      const siteDone = (current[siteId] ?? []).filter((row) => row.title !== fix.title);
+      writeDonePriorityFixesBySite({
+        ...current,
+        [siteId]: checked ? [...siteDone, fix] : siteDone,
+      });
+      setDoneFixRevision((n) => n + 1);
+    },
+    [siteId],
+  );
+
+  const toggleFixDone = useCallback(
+    async (fix: PriorityFix) => {
+      const existing = taskForFix(fix);
+      const nextDone = existing ? existing.status !== "done" : !doneFixTitles.has(fix.title.trim().toLowerCase());
+      rememberFixDone(fix, nextDone);
+      if (existing) await setTaskStatus(existing, nextDone ? "done" : "todo");
+    },
+    [doneFixTitles, rememberFixDone, setTaskStatus, taskForFix],
+  );
+
+  const openFixPlan = useCallback(
+    (fix: PriorityFix) => {
+      if (!clientCard) return;
+      setNotesOpen(false);
+      window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: "plan" } }));
+      setSelectedFixTarget({
+        card: clientCard,
+        fix,
+        taskKey: `${siteId}:${fix.title}`,
+      });
+    },
+    [clientCard, siteId],
+  );
+
+  const approveHighlightTask = useCallback(
+    async (recommendation: { title: string; detail: string }) => {
+      if (!teamId) return false;
+      const projects = await fetchTaskProjects(teamId);
+      let projectId =
+        projects.find((p) => (p.title ?? "").trim().toLowerCase() === "priority fixes")?.id ??
+        projects[0]?.id ??
+        null;
+      if (!projectId) {
+        const created = await createTaskProject(teamId, { title: "Priority Fixes" });
+        projectId = created.ok && created.project ? created.project.id : null;
+      }
+      if (!projectId) return false;
+      const res = await createProjectTask(teamId, projectId, {
+        title: `${siteName}: ${recommendation.title}`,
+        description: recommendation.detail,
+        status: "todo",
+        wordpressSiteId: siteId,
+        wordpressSiteIds: [siteId],
+      });
+      if (!res.ok || !res.task) return false;
+      setTeamTasks((prev) => [res.task!, ...prev]);
+      return true;
+    },
+    [siteId, siteName, teamId],
   );
 
   const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), [siteId]);
@@ -568,50 +675,62 @@ export function PropertyClientReport({
           <ol className="min-h-0 flex-1 divide-y divide-zinc-800/70 overflow-y-auto pr-1 [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-width:thin]">
             {fixes.length > 0 || clientTasks.length > 0 ? (
               <>
-                {fixes.map((fix, idx) => (
+                {fixes.map((fix, idx) => {
+                    const matched = taskForFix(fix);
+                    const done = matched
+                      ? matched.status === "done"
+                      : doneFixTitles.has(fix.title.trim().toLowerCase());
+                    return (
                     <li
                       key={`fix-${fix.title}-${idx}`}
-                      className="grid h-11 w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2 px-1"
+                      className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1"
                     >
-                      <span className="inline-flex h-6 w-6 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
-                        {idx + 1}
-                      </span>
-                      <span className="min-w-0 truncate text-base font-normal text-white">
+                      <button
+                        type="button"
+                        title={done ? "Mark open" : "Mark done"}
+                        aria-pressed={done}
+                        aria-label={done ? `Mark ${fix.title} open` : `Mark ${fix.title} done`}
+                        onClick={() => void toggleFixDone(fix)}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee] hover:bg-zinc-800"
+                      >
+                        {done ? <Check className="fix-row-done h-4 w-4" aria-hidden /> : idx + 1}
+                      </button>
+                      <span className={`min-w-0 truncate text-base font-normal ${done ? "text-zinc-400 line-through" : "text-white"}`}>
                         {fix.title}
                       </span>
                       <button
                         type="button"
                         title="Open plan"
                         aria-label={`Open plan for ${fix.title}`}
-                        onClick={() => {
-                          if (!clientCard) return;
-                          setNotesOpen(false);
-                          window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: "plan" } }));
-                          setSelectedFixTarget({
-                            card: clientCard,
-                            fix,
-                            taskKey: `${siteId}:${fix.title}`,
-                          });
-                        }}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center justify-self-end rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+                        onClick={() => openFixPlan(fix)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
                       >
-                        <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
+                        <OpenSidebarMark />
                       </button>
                     </li>
-                ))}
+                    );
+                })}
                 {clientTasks.map((task) => {
                   const done = task.status === "done";
-                  const docLink = task.links?.find((l) => /docs\.google\.com/i.test(l.url))?.url;
                   return (
                     <li
                       key={`task-${task.id}`}
-                      className="grid h-11 w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2 px-1"
+                      className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1"
                     >
-                      {done ? (
-                        <CheckCircle2 className="h-4 w-4 justify-self-center text-[#84bd00]" aria-hidden />
-                      ) : (
-                        <Circle className="h-4 w-4 justify-self-center text-zinc-500" aria-hidden />
-                      )}
+                      <button
+                        type="button"
+                        title={done ? "Mark open" : "Mark done"}
+                        aria-pressed={done}
+                        aria-label={done ? `Mark ${task.title} open` : `Mark ${task.title} done`}
+                        onClick={() => void setTaskStatus(task, done ? "todo" : "done")}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                      >
+                        {done ? (
+                          <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
+                        ) : (
+                          <Circle className="h-4 w-4" aria-hidden />
+                        )}
+                      </button>
                       <span
                         className={`min-w-0 truncate text-base font-normal ${
                           done ? "text-zinc-400 line-through" : "text-white"
@@ -619,21 +738,22 @@ export function PropertyClientReport({
                       >
                         {task.title}
                       </span>
-                      {docLink ? (
-                        <a
-                          href={docLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#84bd00]/15 px-2.5 text-base font-medium text-[#84bd00] hover:bg-[#84bd00]/25"
-                        >
-                          Doc
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                        </a>
-                      ) : (
-                        <span className="shrink-0 text-base text-zinc-500">
-                          {done ? "Done" : "Open"}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        title="Open plan"
+                        aria-label={`Open plan for ${task.title}`}
+                        onClick={() => {
+                          const prefix = `${siteName}: `;
+                          const title = task.title.startsWith(prefix)
+                            ? task.title.slice(prefix.length)
+                            : task.title;
+                          const matched = fixes.find((fix) => fix.title === title);
+                          openFixPlan(matched ?? { title, route: "creator_studio" });
+                        }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
+                      >
+                        <OpenSidebarMark />
+                      </button>
                     </li>
                   );
                 })}
@@ -651,6 +771,8 @@ export function PropertyClientReport({
 
       <ClientHighlightDetailDrawer
         target={selectedHighlightTarget}
+        existingTaskTitles={clientTasks.map((task) => task.title)}
+        onApproveTask={approveHighlightTask}
         onClose={() => setSelectedHighlightTarget(null)}
       />
 

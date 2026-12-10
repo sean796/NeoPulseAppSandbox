@@ -24,10 +24,24 @@ export type SelectedFixModalTarget = {
 
 type TaskState = "idle" | "saving" | "saved" | "error";
 
-const TOOL_META: Record<FixPlanTodo["tool"], { label: string; color: string }> = {
-  neo_mcp: { label: "Neo MCP", color: "#22d3ee" },
-  creator_studio: { label: "Creator Studio", color: "#f59e0b" },
-  google_doc: { label: "Google Doc", color: "#84bd00" },
+const STAT_TOKEN = /(\d[\d,]*(?:\.\d+)?%?)/g;
+
+function withBoldStats(text: string) {
+  return text.split(STAT_TOKEN).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-bold tabular-nums text-white">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+const TOOL_META: Record<FixPlanTodo["tool"], { label: string; bg: string; text: string }> = {
+  neo_mcp: { label: "Neo MCP", bg: "#22d3ee", text: "#ffffff" },
+  creator_studio: { label: "Creator Studio", bg: "#c4a046", text: "#3f2e08" },
+  google_doc: { label: "Google Doc", bg: "#84bd00", text: "#ffffff" },
 };
 
 export function formatDetailedPlanForTask(
@@ -169,16 +183,18 @@ export function PriorityFixPlanModal({
       setLoading(false);
       return;
     }
+    if (savedPlan) {
+      abortRef.current?.abort();
+      setResult({ plan: savedPlan, fromCache: true, generatedAt: "" });
+      setError(null);
+      setLoading(false);
+      return;
+    }
     if (readOnly) {
       abortRef.current?.abort();
       setLoading(false);
-      if (savedPlan) {
-        setResult({ plan: savedPlan, fromCache: true, generatedAt: "" });
-        setError(null);
-      } else {
-        setResult(null);
-        setError("No saved plan is attached for this priority fix yet.");
-      }
+      setResult(null);
+      setError("No saved plan is attached for this priority fix yet.");
       return;
     }
     setResult(null);
@@ -280,8 +296,8 @@ export function PriorityFixPlanModal({
               {tone.label}
             </span>
             <span
-              className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-bold"
-              style={{ color: routeBadge.color }}
+              className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
+              style={{ background: routeBadge.bg, color: routeBadge.text }}
             >
               {routeBadge.label}
             </span>
@@ -323,24 +339,10 @@ export function PriorityFixPlanModal({
                       result?.plan ?? null,
                     )
                   }
-                  className={`inline-flex h-8 w-[104px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base font-semibold transition-colors disabled:opacity-50 ${
-                    taskState === "saved"
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-white text-black hover:bg-zinc-200"
-                  }`}
+                  className="inline-flex h-8 w-[104px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-opacity hover:bg-zinc-200 disabled:opacity-70"
                 >
-                  {taskState === "saved" ? (
-                    <Check className="h-4 w-4 shrink-0" aria-hidden />
-                  ) : (
-                    <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
-                  )}
-                  <span>
-                    {taskState === "saving"
-                      ? "Starting..."
-                      : taskState === "saved"
-                        ? "Started"
-                        : "Start"}
-                  </span>
+                  <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>Start</span>
                 </button>
               </>
             ) : null}
@@ -511,7 +513,7 @@ export function PriorityFixPlanModal({
                   <>
                     <section
                       className="space-y-3 bg-zinc-900/60 px-4 py-3.5"
-                      style={{ borderTop: "2px solid #22d3ee" }}
+                      style={{ borderLeft: "2px solid #22d3ee" }}
                     >
                       <h4 className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
                         Reasoning &amp; Hypothesis
@@ -523,10 +525,10 @@ export function PriorityFixPlanModal({
                         <ul className="divide-y divide-zinc-800/80 bg-black/60">
                           {result.plan.reasoning.observations.map((obs, i) => (
                             <li
-                              key={`${obs}-${i}`}
-                              className="px-3.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                              key={`${i}`}
+                              className="px-3.5 py-2.5 text-base leading-snug text-zinc-200"
                             >
-                              {obs}
+                              {withBoldStats(obs)}
                             </li>
                           ))}
                         </ul>
@@ -535,15 +537,15 @@ export function PriorityFixPlanModal({
                         <p className="mb-1 text-base font-semibold text-white">
                           Hypothesis
                         </p>
-                        <p className="text-base leading-relaxed text-zinc-200">
-                          {result.plan.reasoning.hypothesis}
+                        <p className="text-base leading-snug text-zinc-200">
+                          {withBoldStats(result.plan.reasoning.hypothesis)}
                         </p>
                       </div>
                       <div className="border-t border-zinc-800/80 pt-3">
                         <p className="mb-1 text-base font-semibold text-white">
                           Success Metric
                         </p>
-                        <p className="text-base leading-relaxed text-[#84bd00]">
+                        <p className="text-base font-semibold leading-snug text-[#84bd00]">
                           {result.plan.reasoning.successMetric}
                         </p>
                       </div>
@@ -553,7 +555,9 @@ export function PriorityFixPlanModal({
                       <h4 className="mb-1.5 text-base font-bold uppercase tracking-wider text-zinc-400">
                         Overview
                       </h4>
-                      <p className="text-base leading-relaxed text-zinc-100">{result.plan.overview}</p>
+                      <p className="text-base leading-snug text-zinc-100">
+                        {withBoldStats(result.plan.overview)}
+                      </p>
                     </section>
 
                     <section className="space-y-2">
@@ -592,8 +596,8 @@ export function PriorityFixPlanModal({
                                   <span className="text-base font-bold text-white">{todo.title}</span>
                                 </div>
                                 <span
-                                  className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-bold"
-                                  style={{ color: tool.color }}
+                                  className="rounded-full px-2.5 py-0.5 text-base font-bold"
+                                  style={{ background: tool.bg, color: tool.text }}
                                 >
                                   {tool.label}
                                 </span>

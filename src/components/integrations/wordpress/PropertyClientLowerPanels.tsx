@@ -1,4 +1,4 @@
-import { ClipboardList, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
+import { ArrowUpRight, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
 import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
 import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
 import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -60,39 +60,35 @@ function KpiComparisonBars({
   );
 }
 
+export function OpenSidebarMark({ className = "h-7 w-7" }: { className?: string }) {
+  return <ArrowUpRight className={className} strokeWidth={2.75} aria-hidden />;
+}
+
 function LeadRow({
+  index,
   text,
-  onReadMore,
+  onOpen,
 }: {
+  index: number;
   text: string;
-  onReadMore?: () => void;
+  onOpen?: () => void;
 }) {
-  const colonIdx = text.indexOf(":");
-  const lead = colonIdx > 0 && colonIdx < 40 ? text.slice(0, colonIdx) : null;
-  const body = lead ? text.slice(colonIdx + 1).trim() : text;
   return (
-    <li className="flex items-center justify-between gap-3 bg-black/60 px-3 py-2.5 text-base leading-relaxed">
-      <div className="min-w-0 flex-1">
-        {lead ? (
-          <>
-            <span className="font-semibold text-white">{lead}</span>
-            <span className="text-zinc-300">: {body}</span>
-          </>
-        ) : (
-          <span className="text-base font-normal text-white">{body}</span>
-        )}
-      </div>
-      {onReadMore ? (
-        <button
-          type="button"
-          title="Read more"
-          aria-label="Read more"
-          onClick={onReadMore}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
-        </button>
-      ) : null}
+    <li className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1">
+      <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-base font-bold tabular-nums text-[#84bd00]">
+        {index + 1}
+      </span>
+      <span className="min-w-0 truncate text-base font-normal text-white">{text}</span>
+      <button
+        type="button"
+        title="Open highlight"
+        aria-label={`Open ${text}`}
+        disabled={!onOpen}
+        onClick={onOpen}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+      >
+        <OpenSidebarMark />
+      </button>
     </li>
   );
 }
@@ -256,15 +252,16 @@ export function PropertyClientHighlights({
         <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
       </div>
       {highlightItems.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-zinc-800/70">
+        <ol className="flex flex-col divide-y divide-zinc-800/70">
           {highlightItems.map((item, idx) => (
             <LeadRow
               key={idx}
+              index={idx}
               text={item.text}
-              onReadMore={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
+              onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
             />
           ))}
-        </ul>
+        </ol>
       ) : (
         <p className="py-2 text-base text-muted-foreground">
           Open Reporting once to populate client highlights.

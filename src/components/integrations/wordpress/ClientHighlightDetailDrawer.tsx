@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import { PropertySideDrawer } from "./PropertySideDrawer";
 import { ClientHighlightSplashOverlay } from "./ClientHighlightSplashOverlay";
@@ -14,6 +14,39 @@ export type SelectedHighlightTarget = {
   text: string;
   kind: "highlight" | "focus";
 };
+
+const STAT_TOKEN = /(\d[\d,]*(?:\.\d+)?%?)/g;
+
+function withBoldStats(text: string): ReactNode[] {
+  return text.split(STAT_TOKEN).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-bold tabular-nums text-white">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+function scanLines(text: string): string[] {
+  const lines = text.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  const cleaned = lines.map((line) => line.trim()).filter(Boolean);
+  return cleaned.length > 0 ? cleaned : [text];
+}
+
+function ScanCopy({ text, className }: { text: string; className: string }) {
+  const lines = scanLines(text);
+  return (
+    <div className="divide-y divide-white/[0.06]">
+      {lines.map((line, index) => (
+        <p key={index} className={className}>
+          {withBoldStats(line)}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 function tagPillClass(tag: string): string {
   const t = tag.toLowerCase();
@@ -31,22 +64,29 @@ function tagPillClass(tag: string): string {
 
 export function ClientHighlightDetailDrawer({
   target,
+  existingTaskTitles,
+  onApproveTask,
   onClose,
 }: {
   target: SelectedHighlightTarget | null;
+  existingTaskTitles: string[];
+  onApproveTask: (task: { title: string; detail: string }) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [explanation, setExplanation] = useState<HighlightExplanation | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [approveState, setApproveState] = useState<"idle" | "saving" | "saved">("idle");
 
   useEffect(() => {
     if (!target) {
       setExplanation(null);
       setLoading(false);
       setError(null);
+      setApproveState("idle");
       return;
     }
+    setApproveState("idle");
 
     const cached = readCachedHighlightExplanation(target.card.siteId, target.kind, target.text);
     if (cached) {
@@ -126,14 +166,16 @@ export function ClientHighlightDetailDrawer({
                   Overview
                 </h4>
                 <div className="divide-y divide-white/[0.06] rounded-lg bg-black/75">
-                  <div className="px-3.5 py-2.5">
-                    <p className="text-base leading-snug text-white">{explanation.whatItMeans}</p>
-                  </div>
+                  <ScanCopy
+                    text={explanation.whatItMeans}
+                    className="px-3.5 py-2.5 text-base leading-snug text-zinc-200"
+                  />
                   <div className="px-3.5 py-2.5">
                     <p className="text-base font-semibold text-white">Why it matters</p>
-                    <p className="mt-0.5 text-base leading-snug text-zinc-200">
-                      {explanation.whyItMatters}
-                    </p>
+                    <ScanCopy
+                      text={explanation.whyItMatters}
+                      className="mt-1 text-base leading-snug text-zinc-200"
+                    />
                   </div>
                 </div>
               </div>
@@ -163,7 +205,7 @@ export function ClientHighlightDetailDrawer({
                         </span>
                       </div>
                       <p className="pl-7 text-base leading-snug text-zinc-200">
-                        {driver.detail}
+                        {withBoldStats(driver.detail)}
                       </p>
                     </div>
                   ))}
@@ -194,9 +236,51 @@ export function ClientHighlightDetailDrawer({
                           {item.tag}
                         </span>
                       </div>
-                      <p className="pl-7 text-base leading-snug text-zinc-200">{item.detail}</p>
+                      <p className="pl-7 text-base leading-snug text-zinc-200">{withBoldStats(item.detail)}</p>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <h4 className="px-1 text-base font-semibold uppercase tracking-wider text-zinc-400">
+                  Do next
+                </h4>
+                <div className="rounded-lg bg-black/75 px-3.5 py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-base font-bold leading-snug text-white">
+                      {explanation.nextTask.title}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        approveState === "saving" ||
+                        approveState === "saved" ||
+                        existingTaskTitles.includes(
+                          `${target.card.name}: ${explanation.nextTask.title}`,
+                        )
+                      }
+                      onClick={() => {
+                        setApproveState("saving");
+                        void onApproveTask(explanation.nextTask).then((ok) => {
+                          setApproveState(ok ? "saved" : "idle");
+                        });
+                      }}
+                      className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-[#84bd00] text-base font-semibold text-black hover:bg-[#95d000] disabled:opacity-70"
+                    >
+                      {approveState === "saving"
+                        ? "Adding"
+                        : approveState === "saved" ||
+                            existingTaskTitles.includes(
+                              `${target.card.name}: ${explanation.nextTask.title}`,
+                            )
+                          ? "Added"
+                          : "Approve"}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-base leading-snug text-zinc-200">
+                    {withBoldStats(explanation.nextTask.detail)}
+                  </p>
                 </div>
               </div>
             </>

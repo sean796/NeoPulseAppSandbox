@@ -18,7 +18,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v10:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v11:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -333,9 +333,9 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "SCIENTIFIC METHOD (REASONING FIRST, STRICT SPECIFIC EVIDENCE): Treat every SEO plan as a falsifiable scientific experiment. Fill 'reasoning' FIRST before writing overview or todos:",
       "- If the GSC evidence block says no rows or no site URL, the observations MUST state that page-level evidence is unavailable and the hypothesis MUST be marked as unverified. Never invent URLs, queries, or page numbers.",
       "- NEVER rely on vague site-wide totals alone (e.g. 'monthly organic sessions fell 56%' or 'AI visibility is 32.8%') to justify a specific page or topic fix. A site-wide drop could lead to dozens of unrelated actions and is NOT sufficient evidence for this specific intervention.",
-      "- reasoning.observations: 2 to 4 SPECIFIC, granular pieces of evidence from the GSC Top Pages, GSC Top Queries, Wayback archive, or competitor snapshot that uniquely point to THIS exact fix over other possible fixes. Cite exact URL paths, exact search queries, exact impressions/clicks/CTR/position on those pages or queries, or specific missing/underperforming pages (for example: 'The /hunter-douglas/ page gets 1,420 impressions at position 14.2 with 0.4% CTR (6 clicks), showing high demand but weak snippet/content match' or 'Query \"hunter douglas vs alta\" has 310 impressions and 0 clicks because no comparison page exists').",
-      "- reasoning.hypothesis: 1 falsifiable cause-and-effect statement tying those EXACT observed pages/queries to the prescribed change ('If we [specific change] on [exact target pages], then [exact query/page metric] will improve because [specific causal mechanism]').",
-      "- reasoning.successMetric: 1 measurable KPI naming the exact target pages or queries, their current baseline from the evidence, and the target within 14 to 30 days.",
+      "- reasoning.observations: 2 to 4 short evidence lines. One fact per line, two sentences maximum. Name the page or query in plain words (Homepage, Hunter Douglas prices guide, blinds edmonton). Then give the numbers: impressions, clicks, CTR, position. Example: 'The homepage has 13,032 impressions at position 14.0 and only 98 clicks, a 0.8% CTR.' Do not paste URL paths, backticks, quotes, or a list of slugs in the sentence. URL paths belong only in targetPages and execution.targetUrls.",
+      "- reasoning.hypothesis: 2 short sentences. First sentence says what content we will change and on which pages, using those same plain page names. Second sentence says which metric should move and why. Do not chain URLs with commas. Do not use if-then grammar.",
+      "- reasoning.successMetric: 1 short line. Current number, target number, and the window in days. Name the pages in plain words. Example: 'Lift combined CTR on the homepage, the Edmonton page, and the Hunter Douglas prices guide from 1.1% to at least 2.2% within 30 days.'",
       "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
       "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, or FAQs on existing pages.",
       "- execution.postCount: 1 to 3 for 'post_creator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
@@ -344,6 +344,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "VOICE & READABILITY RULES:",
       "- NEVER write raw internal tool slugs (like 'neo_mcp', 'creator_studio', 'google_doc') or raw WordPress post IDs (like 'p=20781') inside overview, todo titles, todo details, verification, or expectedImpact. Put the tool only in the structured 'tool' field.",
       "- Speak naturally like a senior SEO lead explaining the game plan to a colleague: e.g. 'Rewrite the homepage and Hunter Douglas page titles to lead with local service intent' instead of 'Edit title tags on / via neo_mcp'.",
+      "- In overview, observations, hypothesis, successMetric, todo titles, and todo details, name pages in plain words. Never paste a URL path, a slash slug, backticks, or a comma-separated path list. Those paths stay in targetPages and execution.targetUrls only.",
       "- WAYBACK ARCHIVE CONTEXT: Review the site's recent Wayback archive history. When recent site edits (new service-area pages, title/meta rewrites, schema or copy changes) help explain a traffic shift or inform this plan, reference them naturally in plain English (for example 'following last week's new service-area pages') without dumping raw post IDs.",
       "- PROVEN PORTFOLIO PLAYBOOKS: Review the verified portfolio wins provided. When a similar fix type or vertical has a proven win, weave that insight naturally into the overview or expected impact (never invent outcomes when none are provided).",
       "- NEVER mention form tracking, conversion tracking, key events, GA4 setup, GSC setup, or 'audit' steps.",

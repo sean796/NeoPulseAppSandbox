@@ -30,6 +30,31 @@ import {
 } from "@/components/manager/settings/settings-studio-surfaces";
 
 const COPY = "font-sans text-base text-white";
+const MANUAL_RULES_FILE = "master-rules.md";
+
+function addedRuleCards(source: MasterInstructionSource): { id: string; title: string; body: string }[] {
+  const chunks = source.content
+    .split(/\n(?=\[)/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (chunks.length === 0) return [];
+  return chunks.map((chunk, index) => {
+    const lines = chunk.split("\n");
+    const headingMatch = lines[0]?.match(/^\[(.+)\]$/);
+    const title = headingMatch?.[1]?.trim() || source.name;
+    const bodyLines = headingMatch ? lines.slice(1) : lines;
+    const body = bodyLines
+      .map((line) => {
+        const tab = line.indexOf("\t");
+        if (tab < 0) return line.trim();
+        const label = line.slice(0, tab).replace(/_/g, " ");
+        return `${label}: ${line.slice(tab + 1).trim()}`;
+      })
+      .filter(Boolean)
+      .join("\n");
+    return { id: `${source.name}:${index}`, title, body };
+  });
+}
 
 function isGbpAddressJsonKind(kind: MasterInstructionSource["kind"]): boolean {
   return kind === "gbp-address-json";
@@ -82,6 +107,9 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
   const [sources, setSources] = useState<MasterInstructionSource[]>([]);
   const [manualText, setManualText] = useState("");
   const manualEditorRef = useRef<HTMLTextAreaElement>(null);
+  const manualDirtyRef = useRef(false);
+  const manualLoadedRef = useRef(false);
+  const pendingManualSaveRef = useRef<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,14 +123,30 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
     invalidateMasterInstructionsCache(siteId);
     void (async () => {
       try {
-        const payload = await loadMasterInstructionsFromCloud(siteId);
-        if (!cancelled) {
-          setSources(payload.sources);
+        const payload = await loadMasterInstructionsFromCloud(siteId, { siteUrl, siteName });
+        if (cancelled) return;
+        manualLoadedRef.current = true;
+        setSources(payload.sources);
+        const pending = pendingManualSaveRef.current;
+        if (pending !== null) {
+          pendingManualSaveRef.current = null;
+          const others = payload.sources.filter((s) => s.name !== "master-rules.md");
+          const trimmed = pending.trim();
+          const next: MasterInstructionSource[] = trimmed
+            ? [...others, { name: "master-rules.md", content: trimmed, uploadedAt: Date.now() }]
+            : others;
+          setManualText(pending);
+          const saved = await persist(next);
+          manualDirtyRef.current = !saved;
+          return;
+        }
+        if (!manualDirtyRef.current && document.activeElement !== manualEditorRef.current) {
           const manual = payload.sources.find((s) => s.name === "master-rules.md");
           setManualText(manual?.content ?? "");
         }
       } catch (e) {
         if (!cancelled) {
+          manualLoadedRef.current = true;
           notify.error(e instanceof Error ? e.message : "Could not load master instructions");
           setSources([]);
         }
@@ -118,32 +162,34 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
       const detail = (e as CustomEvent<{ siteId?: string }>).detail;
       if (detail?.siteId && detail.siteId !== siteId) return;
       invalidateMasterInstructionsCache(siteId);
-      void loadMasterInstructionsFromCloud(siteId).then((payload) => {
+      void loadMasterInstructionsFromCloud(siteId, { siteUrl, siteName }).then((payload) => {
         setSources(payload.sources);
       });
     };
     window.addEventListener(NEO_PULSE_MASTER_INSTRUCTIONS_CHANGED_EVENT, reload);
     return () => window.removeEventListener(NEO_PULSE_MASTER_INSTRUCTIONS_CHANGED_EVENT, reload);
-  }, [siteId]);
+  }, [siteId, siteName, siteUrl]);
 
   const persist = useCallback(
-    async (next: MasterInstructionSource[]) => {
+    async (next: MasterInstructionSource[]): Promise<boolean> => {
       setSources(next);
       try {
         await setMasterInstructions(siteId, { sources: next });
         const { notifyMasterInstructionsChanged } = await import("@/lib/master-rules-gbp-address-import");
         notifyMasterInstructionsChanged(siteId);
+        return true;
       } catch (e) {
         notify.error(e instanceof Error ? e.message : "Could not save master instructions");
         try {
-          const p = await loadMasterInstructionsFromCloud(siteId);
+          const p = await loadMasterInstructionsFromCloud(siteId, { siteUrl, siteName });
           setSources(p.sources);
         } catch {
           /* ignore */
         }
+        return false;
       }
     },
-    [siteId],
+    [siteId, siteName, siteUrl],
   );
 
   const processInstructionFiles = useCallback(
@@ -305,13 +351,25 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
     .map((s) => `=== FILE: ${s.name} ===\n${s.content}`)
     .join("\n\n");
 
-  const saveManualText = (nextContent: string) => {
+  const saveManualText = async (nextContent: string) => {
+    if (!manualLoadedRef.current) {
+      pendingManualSaveRef.current = nextContent;
+      manualDirtyRef.current = true;
+      setManualText(nextContent);
+      return;
+    }
     const trimmed = nextContent.trim();
     const others = sources.filter((s) => s.name !== "master-rules.md");
     const next: MasterInstructionSource[] = trimmed
-      ? [...others, { name: "master-rules.md", content: trimmed, addedAt: Date.now() }]
+      ? [
+          ...others,
+          { name: "master-rules.md", content: trimmed, uploadedAt: Date.now() },
+        ]
       : others;
-    void persist(next);
+    manualDirtyRef.current = true;
+    setManualText(nextContent);
+    const saved = await persist(next);
+    manualDirtyRef.current = !saved;
   };
 
   const applyFormat = (prefix: string, suffix = "") => {
@@ -321,6 +379,7 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
     const end = el.selectionEnd ?? manualText.length;
     const selected = manualText.slice(start, end) || "text";
     const next = `${manualText.slice(0, start)}${prefix}${selected}${suffix}${manualText.slice(end)}`;
+    manualDirtyRef.current = true;
     setManualText(next);
     requestAnimationFrame(() => {
       el.focus();
@@ -350,43 +409,63 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              disabled={disabled || busy}
               onClick={() => applyFormat("**", "**")}
               title="Bold"
-              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base font-bold text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base font-bold text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
             >
               B
             </button>
             <button
               type="button"
-              disabled={disabled || busy}
               onClick={() => applyFormat("_", "_")}
               title="Italic"
-              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base italic text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base italic text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
             >
               I
             </button>
             <button
               type="button"
-              disabled={disabled || busy}
               onClick={() => applyFormat("\n- ")}
               title="Bullet list"
-              className="inline-flex h-7 px-2 items-center justify-center rounded bg-zinc-900 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+              className="inline-flex h-7 items-center justify-center rounded bg-zinc-900 px-2 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
             >
               List
             </button>
+            <button
+              type="button"
+              onClick={() => saveManualText(manualText)}
+              className="inline-flex h-7 items-center justify-center rounded bg-[#84bd00] px-2.5 text-base font-semibold text-black transition-colors hover:bg-[#95d400]"
+            >
+              Save
+            </button>
           </div>
         </div>
+        {sources
+          .filter((source) => source.name !== MANUAL_RULES_FILE && source.content.trim())
+          .flatMap((source) => addedRuleCards(source))
+          .map((rule) => (
+            <div key={rule.id} className="rounded-md bg-zinc-900 px-3 py-2.5">
+              <div className="text-base font-semibold text-white">{rule.title}</div>
+              {rule.body ? (
+                <p className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-zinc-200">{rule.body}</p>
+              ) : null}
+            </div>
+          ))}
         <textarea
           ref={manualEditorRef}
           value={manualText}
-          disabled={disabled || busy}
-          onChange={(e) => setManualText(e.target.value)}
+          readOnly={false}
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            manualDirtyRef.current = true;
+            setManualText(e.target.value);
+          }}
           onBlur={(e) => saveManualText(e.target.value)}
           rows={5}
           placeholder="Write master rules, brand guidelines, tone, or restrictions..."
           aria-label="Master Rules"
-          className="w-full resize-y rounded-md bg-zinc-900 px-3 py-2.5 text-base leading-relaxed text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+          className="pointer-events-auto w-full resize-y rounded-md bg-zinc-900 px-3 py-2.5 text-base leading-relaxed text-white caret-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
         <div
           role="button"

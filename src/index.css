@@ -896,6 +896,13 @@ All colors MUST be HSL.
   opacity: 1 !important;
 }
 
+/** Checked priority-fix mark stays green under the overview white lock. */
+.properties-overview .fix-row-done,
+.properties-overview .fix-row-done :is(svg) {
+  color: #84bd00 !important;
+  -webkit-text-fill-color: #84bd00 !important;
+}
+
 /** Master Rules empty drop: muted icon/label (darker than forced overview white). */
 .properties-overview .master-rules-drop-hint {
   color: rgba(255, 255, 255, 0.4) !important;

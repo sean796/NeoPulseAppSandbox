@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-const CACHE_PREFIX = "neo-pulse-highlight-detail:v3:";
+const CACHE_PREFIX = "neo-pulse-highlight-detail:v4:";
 
 const HighlightInputSchema = z.object({
   siteName: z.string(),
@@ -23,6 +23,10 @@ export const HighlightExplanationSchema = z.object({
   keyStats: z.array(z.string().min(1)).min(1),
   keyDrivers: z.array(HighlightPointSchema).min(1),
   whatToWatch: z.array(HighlightPointSchema).min(1),
+  nextTask: z.object({
+    title: z.string().min(1),
+    detail: z.string().min(1),
+  }),
 });
 
 export type HighlightExplanation = z.infer<typeof HighlightExplanationSchema>;
@@ -66,13 +70,15 @@ const highlightDetailAgent = createPulseAgent({
   buildSystemPrompt: () =>
     [
       "You are a senior SEO and digital marketing strategist explaining a single client report highlight or focus point in depth.",
-      "Do NOT write a task plan, execution todos, or a hypothesis. Explain what this stat or focus point means in depth so an account manager or client understands the full picture.",
-      "Return ONLY valid JSON matching the schema: { whatItMeans, whyItMatters, keyStats, keyDrivers, whatToWatch }. No markdown, no em dashes.",
+      "Explain what this stat or focus point means so an account manager understands the picture, then recommend one next action.",
+      "Do NOT write a multi-step plan, execution todos, or a hypothesis.",
+      "Return ONLY valid JSON matching the schema: { whatItMeans, whyItMatters, keyStats, keyDrivers, whatToWatch, nextTask }. No markdown, no em dashes.",
       "- whatItMeans: 2 to 3 concise sentences explaining the highlight in plain English.",
       "- whyItMatters: 2 concise sentences explaining the business or search visibility impact.",
       "- keyStats: 3 to 5 ultra-scannable stat pills pulled directly from the client's metrics (e.g. '106,770 Impressions (+53%)', '1,116 Clicks', '1,357 Sessions (+36%)', '71.6% AI Visibility').",
       "- keyDrivers: 2 to 4 structured cards { title, tag, detail }. 'title' is a bold scannable 4 to 8 word headline, 'tag' is a 1 to 2 word source label (e.g. 'Search', 'GA4', 'GBP', 'AI Visibility', 'Seasonality'), 'detail' is 1 to 2 crisp sentences citing exact numbers.",
       "- whatToWatch: 2 to 3 structured cards { title, tag, detail } describing concrete signals to monitor next month.",
+      "- nextTask: exactly one content task the account manager can approve. It must be something to publish, rewrite, or capitalize on, grounded in this highlight's numbers. title is a 4 to 8 word headline that starts with Write, Publish, Rewrite, Expand, Add, or Build (examples: 'Publish off-season shade buying guides', 'Rewrite titles on high-impression pages', 'Expand the page that drove the call lift'). detail is 1 to 2 sentences naming the asset and the angle: what to fix, or what winning topic to capitalize on. Do not recommend a review, audit, report pull, or 'check whether'.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [

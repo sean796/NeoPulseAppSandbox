@@ -1,4 +1,5 @@
 import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { FolderPlus } from "lucide-react";
 import { TaskDockAdapter } from "@/components/manager/tasks/task-dock-adapter";
 import { TaskBatchComposer } from "@/components/manager/tasks/TaskBatchComposer";
@@ -35,6 +36,8 @@ const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   const [studioToolPane, setStudioToolPane] = React.useState<"none" | "gallery" | "import">("none");
   const didRefreshOnMountRef = React.useRef(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const {
     activeTeam,
@@ -123,6 +126,18 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     didRefreshOnMountRef.current = true;
     void refreshTasksWorkspace();
   }, [activeTeam?.id, refreshTasksWorkspace]);
+
+  React.useEffect(() => {
+    const state = location.state as { openTaskId?: number; openProjectId?: number } | null;
+    if (!state?.openTaskId) return;
+    if (state.openProjectId) {
+      setNavMode("project");
+      setActiveProjectId(state.openProjectId);
+    }
+    setStudioToolPane("none");
+    setSelectedTaskId(state.openTaskId);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate, setActiveProjectId, setNavMode, setSelectedTaskId]);
 
   const {
     patchTaskInView,

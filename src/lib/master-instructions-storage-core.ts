@@ -160,8 +160,11 @@ export function invalidateMasterInstructionsCache(_siteId: string): void {
  * Loads per-site master instructions from browser localStorage.
  * @deprecated Name retained for callers; no cloud fetch.
  */
-export async function loadMasterInstructionsFromCloud(siteId: string): Promise<MasterInstructionsPayload> {
-  return getMasterInstructionsPayload(siteId);
+export async function loadMasterInstructionsFromCloud(
+  siteId: string,
+  context?: { siteUrl?: string; siteName?: string },
+): Promise<MasterInstructionsPayload> {
+  return getMasterInstructionsPayload(siteId, context);
 }
 
 /** No-op: localStorage reads are synchronous. */
@@ -181,8 +184,16 @@ export function persistMasterInstructionsPayload(siteId: string, data: MasterIns
   memoryBySite.delete(siteId);
 }
 
-function withProfileMasterRules(siteId: string, payload: MasterInstructionsPayload): MasterInstructionsPayload {
-  const profileSources = profileMasterRuleSourcesForSite({ siteId });
+function withProfileMasterRules(
+  siteId: string,
+  payload: MasterInstructionsPayload,
+  context?: { siteUrl?: string; siteName?: string },
+): MasterInstructionsPayload {
+  const profileSources = profileMasterRuleSourcesForSite({
+    siteId,
+    siteUrl: context?.siteUrl,
+    siteName: context?.siteName,
+  });
   if (!profileSources.length) return payload;
 
   const canonical = profileSources[0];
@@ -209,9 +220,12 @@ function withProfileMasterRules(siteId: string, payload: MasterInstructionsPaylo
   return next;
 }
 
-export function getMasterInstructionsPayload(siteId: string | undefined | null): MasterInstructionsPayload {
+export function getMasterInstructionsPayload(
+  siteId: string | undefined | null,
+  context?: { siteUrl?: string; siteName?: string },
+): MasterInstructionsPayload {
   if (!siteId || typeof window === "undefined") return emptyPayload();
-  return withProfileMasterRules(siteId, readMasterInstructionsPayloadRaw(siteId));
+  return withProfileMasterRules(siteId, readMasterInstructionsPayloadRaw(siteId), context);
 }
 
 export function getMasterInstructionsText(siteId: string | undefined | null): string {
