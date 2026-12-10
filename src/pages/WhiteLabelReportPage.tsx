@@ -304,7 +304,7 @@ export default function WhiteLabelReportPage({
     async function load() {
       if (!token && !sessionAuth) {
         setLoading(false);
-        setError("Missing share token. Open this page from a White Label Share link.");
+        setError("Missing share token. Open this page from a client share link.");
         setClientReport(null);
         setAccountsOverview(null);
         return;
@@ -420,7 +420,7 @@ export default function WhiteLabelReportPage({
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load White Label report.");
+        setError(err instanceof Error ? err.message : "Failed to load client report.");
       } finally {
         if (!cancelled) setLoading(false);
       }

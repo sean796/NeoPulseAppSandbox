@@ -192,6 +192,14 @@ const App = () => {
                         }
                       />
                       <Route
+                        path="/client/:clientSlug"
+                        element={
+                          <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">
+                            <WhiteLabelReportPage />
+                          </div>
+                        }
+                      />
+                      <Route
                         path="/reporting/:clientSlug"
                         element={
                           <div className="fixed inset-0 z-50 min-h-dvh overflow-auto">

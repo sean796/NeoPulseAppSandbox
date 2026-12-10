@@ -34,6 +34,7 @@ export function isPublicReportingPath(pathname: string): boolean {
   return (
     path === "/white-label" ||
     path.startsWith("/white-label/") ||
+    path.startsWith("/client/") ||
     path === "/reporting" ||
     path.startsWith("/reporting/")
   );

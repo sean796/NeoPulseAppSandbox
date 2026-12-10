@@ -45,7 +45,7 @@ export function buildWhiteLabelClientPath(clientSlug: string): string {
   if (isWhiteLabelCustomHost()) {
     return `/${encodeURIComponent(slug)}`;
   }
-  return `/white-label/${encodeURIComponent(slug)}`;
+  return `/client/${encodeURIComponent(slug)}`;
 }
 
 export function buildWhiteLabelAccountsPath(): string {
@@ -65,7 +65,7 @@ export function buildWhiteLabelClientShareUrl(args: {
   const origin = (args.origin ?? readWhiteLabelPublicOrigin()).replace(/\/+$/, "");
   const path = isWhiteLabelCustomHost(new URL(origin).hostname)
     ? `/${encodeURIComponent(slug)}`
-    : `/white-label/${encodeURIComponent(slug)}`;
+    : `/client/${encodeURIComponent(slug)}`;
   const params = new URLSearchParams();
   params.set(WHITE_LABEL_TOKEN_PARAM, args.token);
   params.set(WHITE_LABEL_CLIENT_SHARE_PARAM, "1");

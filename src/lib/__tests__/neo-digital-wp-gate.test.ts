@@ -18,6 +18,7 @@ describe("neo-digital-wp-gate", () => {
   it("marks reporting hub paths public", () => {
     expect(isPublicReportingPath("/white-label")).toBe(true);
     expect(isPublicReportingPath("/white-label/blind-magic")).toBe(true);
+    expect(isPublicReportingPath("/client/blind-magic")).toBe(true);
     expect(isPublicReportingPath("/reporting")).toBe(true);
     expect(isPublicReportingPath("/reporting/blind-magic")).toBe(true);
     expect(isPublicReportingPath("/dashboard")).toBe(false);

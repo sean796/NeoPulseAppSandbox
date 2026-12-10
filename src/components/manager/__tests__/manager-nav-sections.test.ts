@@ -58,6 +58,14 @@ describe("manager nav sections", () => {
     expect(isManagerNavItemSelected("chat", item!, undefined, item!.generatorSection)).toBe(false);
   });
 
+  it("Reporting is a top-level section with Share hub under it", () => {
+    const reporting = MANAGER_NAV_SECTIONS.find((s) => s.id === "reporting");
+    expect(reporting?.label).toBe("Reporting");
+    expect(reporting?.items.map((i) => i.label)).toEqual(["Reporting", "Share hub"]);
+    const tools = MANAGER_NAV_SECTIONS.find((s) => s.id === "tools");
+    expect(tools?.items.some((i) => i.label === "Reporting")).toBe(false);
+  });
+
   it("Tools SEO lists Opt and Creator only", () => {
     const tools = MANAGER_NAV_SECTIONS.find((s) => s.id === "tools");
     const seo = tools?.items.find((i) => i.id === "tools-seo");

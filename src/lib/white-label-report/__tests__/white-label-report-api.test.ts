@@ -23,11 +23,11 @@ describe("white-label-report-api", () => {
     vi.unstubAllGlobals();
   });
 
-  it("builds /white-label client and accounts paths when no custom host is set", () => {
+  it("builds /client report paths and /white-label accounts paths when no custom host is set", () => {
     vi.stubEnv("VITE_WHITE_LABEL_CUSTOM_HOST", "");
     expect(readWhiteLabelCustomHost()).toBe("");
     expect(isWhiteLabelCustomHost("neo-pulse-static.onrender.com")).toBe(false);
-    expect(buildWhiteLabelClientPath("blind-magic")).toBe("/white-label/blind-magic");
+    expect(buildWhiteLabelClientPath("blind-magic")).toBe("/client/blind-magic");
     expect(buildWhiteLabelAccountsPath()).toBe("/white-label");
   });
 
@@ -58,7 +58,7 @@ describe("white-label-report-api", () => {
 
     const parsed = new URL(url);
     expect(parsed.origin).toBe("http://127.0.0.1:8080");
-    expect(parsed.pathname).toBe("/white-label/blind-magic");
+    expect(parsed.pathname).toBe("/client/blind-magic");
     expect(parsed.searchParams.get(WHITE_LABEL_TOKEN_PARAM)).toBe("tok_abc");
     expect(parsed.searchParams.get("k")).toBeNull();
     expect(parsed.searchParams.get("startDate")).toBe("2026-03-01");
@@ -105,7 +105,7 @@ describe("white-label-report-api", () => {
     expect(isWhiteLabelOk(result)).toBe(true);
     if (isWhiteLabelOk(result)) {
       expect(result.shareUrl).toBe(
-        "http://127.0.0.1:8080/white-label/blind-magic?wlk=client-tok&clientShare=1&startDate=2026-03-01&endDate=2026-03-07",
+        "http://127.0.0.1:8080/client/blind-magic?wlk=client-tok&clientShare=1&startDate=2026-03-01&endDate=2026-03-07",
       );
       expect(result.accountsUrl).toBe(
         "http://127.0.0.1:8080/white-label?wlk=agency-tok&startDate=2026-03-01&endDate=2026-03-07",

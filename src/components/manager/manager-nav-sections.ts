@@ -10,6 +10,7 @@ import {
   CheckSquare,
   Search,
   LineChart,
+  Link2,
   Wrench,
   Settings2,
 } from "lucide-react";
@@ -55,6 +56,8 @@ export type ManagerNavItem = {
   docsPath?: string;
   /** Opens the property-scoped organic dashboard for the active (or first) site. */
   organicDashboard?: boolean;
+  /** Opens the all-clients report grid in a new tab. */
+  shareHub?: boolean;
 };
 
 export type ManagerNavSection = {
@@ -107,6 +110,29 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
     ],
   },
   {
+    id: "reporting",
+    label: "Reporting",
+    icon: LineChart,
+    items: [
+      {
+        id: "reporting-overview",
+        value: "organic-reporting",
+        label: "Reporting",
+        description: "AI visibility, SEO performance, Local Grid, and spend per client",
+        icon: LineChart,
+        organicDashboard: true,
+      },
+      {
+        id: "reporting-share-hub",
+        value: "reporting-share-hub",
+        label: "Share hub",
+        description: "Open the all-clients report grid in a new tab",
+        icon: Link2,
+        shareHub: true,
+      },
+    ],
+  },
+  {
     id: "tools",
     label: "Tools",
     icon: Wrench,
@@ -118,14 +144,6 @@ export const MANAGER_NAV_SECTIONS: ManagerNavSection[] = [
         description: "Search engine optimization and sitemaps",
         icon: Search,
         children: [...buildSeoGeneratorNavItems()],
-      },
-      {
-        id: "tools-reporting",
-        value: "organic-reporting",
-        label: "Reporting",
-        description: "AI visibility, SEO performance, Local Grid, and spend per client",
-        icon: LineChart,
-        organicDashboard: true,
       },
       {
         id: "tools-video",

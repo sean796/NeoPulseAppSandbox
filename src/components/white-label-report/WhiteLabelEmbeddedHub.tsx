@@ -5,7 +5,7 @@ import {
   NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT,
   type OpenOrganicReportingDetail,
 } from "@/lib/reporting-nav";
-import { Check, LayoutGrid, Link2, Search, X } from "lucide-react";
+import { ExternalLink, LayoutGrid, Search } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
 import { ReportingOverviewHub } from "@/components/white-label-report/ReportingOverviewHub";
@@ -45,9 +45,6 @@ export function WhiteLabelEmbeddedHub() {
     initialSiteParam ? "site" : "overview",
   );
   const [siteSearchQuery, setSiteSearchQuery] = useState("");
-  const [shareBusy, setShareBusy] = useState(false);
-  const [shareFailed, setShareFailed] = useState(false);
-  const [shareCopied, setShareCopied] = useState(false);
   const activeSite = useMemo(
     () => sites.find((s) => s.id === activeWordPressSiteId) ?? null,
     [activeWordPressSiteId, sites],
@@ -66,29 +63,6 @@ export function WhiteLabelEmbeddedHub() {
     if (!activeSite) return null;
     return clientReportSitePathSegmentFromDisplayName(siteLabel(activeSite));
   }, [activeSite]);
-
-  /** Copies the agency hub URL: grid of every client, each card opens that client's report. */
-  const handleShare = useCallback(async () => {
-    const siteId = activeSite?.id ?? sites[0]?.id;
-    if (!siteId || shareBusy) return;
-    setShareBusy(true);
-    setShareFailed(false);
-    setShareCopied(false);
-    try {
-      const result = await issueWhiteLabelShareLink({ siteId });
-      if (!isWhiteLabelOk(result) || !result.accountsUrl) {
-        setShareFailed(true);
-        return;
-      }
-      await navigator.clipboard.writeText(result.accountsUrl);
-      setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2000);
-    } catch {
-      setShareFailed(true);
-    } finally {
-      setShareBusy(false);
-    }
-  }, [activeSite?.id, shareBusy, sites]);
 
   useEffect(() => {
     const siteParam = searchParams.get("site");
@@ -114,6 +88,21 @@ export function WhiteLabelEmbeddedHub() {
       window.removeEventListener(NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT, openSite);
     };
   }, [setActiveWordPressSiteId]);
+
+  const openClientReport = useCallback((siteId: string) => {
+    const popup = window.open("", "_blank");
+    void issueWhiteLabelShareLink({ siteId })
+      .then((result) => {
+        if (!isWhiteLabelOk(result) || !result.shareUrl) {
+          popup?.close();
+          return;
+        }
+        if (popup) popup.location.href = result.shareUrl;
+      })
+      .catch(() => {
+        popup?.close();
+      });
+  }, []);
 
   const handleSelectSite = useCallback(
     (siteId: string) => {
@@ -150,9 +139,20 @@ export function WhiteLabelEmbeddedHub() {
             </span>
           </div>
         ),
+        trailing: (
+          <Button
+            type="button"
+            variant="tool"
+            size="icon"
+            icon={ExternalLink}
+            aria-label={`Open report for ${label}`}
+            title={`Open report for ${label}`}
+            onClick={() => openClientReport(site.id)}
+          />
+        ),
       };
     });
-  }, [activeWordPressSiteId, filteredSites, handleSelectSite, viewMode]);
+  }, [activeWordPressSiteId, filteredSites, handleSelectSite, openClientReport, viewMode]);
 
   const dock = (
     <StudioLeftDock
@@ -216,16 +216,6 @@ export function WhiteLabelEmbeddedHub() {
               <span>{filteredSites.length} items</span>
             </span>
           </div>
-          <Button
-            variant={shareFailed ? "danger" : "run"}
-            icon={shareFailed ? X : shareCopied ? Check : Link2}
-            disabled={sites.length === 0 || shareBusy}
-            aria-busy={shareBusy}
-            title="Copy one link to the all-clients grid; each client opens its own report (no Spend)"
-            onClick={() => void handleShare()}
-          >
-            Share hub
-          </Button>
         </>
       }
     />

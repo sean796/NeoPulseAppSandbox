@@ -8,6 +8,10 @@ import {
   NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT,
   openOrganicReporting,
 } from "@/lib/reporting-nav";
+import {
+  isWhiteLabelOk,
+  issueWhiteLabelShareLink,
+} from "@/lib/white-label-report/white-label-report-api";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/ui";
 
 import {
@@ -101,6 +105,21 @@ export function ManagerMegaMenuNav({
   const applyNavItemSelection = useCallback(
     (item: ManagerNavItem) => {
       if (item.children?.length) return;
+      if (item.shareHub) {
+        const siteId = activeWordPressSiteId ?? sites.find((s) => s.enabled !== false)?.id;
+        if (!siteId) return;
+        const popup = window.open("", "_blank");
+        void issueWhiteLabelShareLink({ siteId }).then((result) => {
+          if (!isWhiteLabelOk(result) || !result.accountsUrl) {
+            popup?.close();
+            return;
+          }
+          if (popup) popup.location.href = result.accountsUrl;
+        }).catch(() => {
+          popup?.close();
+        });
+        return;
+      }
       if (item.organicDashboard) {
         window.dispatchEvent(new Event(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT));
         const site = resolveOrganicNavSite();
@@ -139,6 +158,8 @@ export function ManagerMegaMenuNav({
       onManagerTabChange,
       resolveOrganicNavSite,
       location.pathname,
+      activeWordPressSiteId,
+      sites,
     ],
   );
 
@@ -248,7 +269,7 @@ export function ManagerMegaMenuNav({
 
   const navItemAllowed = useCallback(
     (item: ManagerNavItem): boolean => {
-      if (item.docsPath || item.organicDashboard) return true;
+      if (item.docsPath || item.organicDashboard || item.shareHub) return true;
       if (item.dashboardCluster) {
         const area = dashboardClusterToArea(item.dashboardCluster);
         return !area || canRead(area);
@@ -298,7 +319,7 @@ export function ManagerMegaMenuNav({
     >
       {navSections.map((section) => {
         const active =
-          (section.id === "tools" && isOrganicDashboardRoute) ||
+          (section.id === "reporting" && isOrganicDashboardRoute) ||
           section.items.some((i) =>
             isManagerNavItemActive(managerTab, i, dashboardCluster, activeGeneratorSection),
           );

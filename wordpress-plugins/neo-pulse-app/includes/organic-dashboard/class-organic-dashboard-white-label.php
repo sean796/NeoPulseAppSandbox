@@ -139,7 +139,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				}
 				$slug      = self::client_slug_from_site( $site );
 				$site_tok  = self::sign_token( $sid );
-				$share_url = $origin . '/white-label/' . rawurlencode( $slug ) . '?wlk=' . rawurlencode( $site_tok );
+				$share_url = $origin . '/client/' . rawurlencode( $slug ) . '?wlk=' . rawurlencode( $site_tok );
 				if ( $ads_base !== '' ) {
 					$share_url .= '&adsUrl=' . rawurlencode( rtrim( $ads_base, '/' ) . '/' . rawurlencode( $slug ) );
 				}
@@ -255,7 +255,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'statusCode' => 401,
 				'body'       => array(
 					'ok'    => false,
-					'error' => 'Sign in to create a White Label Share link.',
+					'error' => 'Sign in to create a client share link.',
 				),
 			);
 		}
@@ -276,7 +276,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		$token        = self::sign_token( $site_id );
 		$overview_tok = self::sign_token( self::OVERVIEW_SHARE_SUBJECT );
 		$origin       = self::share_public_origin();
-		$path         = '/white-label/' . rawurlencode( $slug );
+		$path         = '/client/' . rawurlencode( $slug );
 		$share_url    = $origin . $path . '?wlk=' . rawurlencode( $token );
 		$accounts     = $origin . '/reporting-overview?wlk=' . rawurlencode( $overview_tok );
 
@@ -763,7 +763,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				);
 				if ( $include_share_tokens ) {
 					$card['clientToken'] = self::sign_token( $site_id );
-					$card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
+					$card['clientUrl']   = self::public_origin() . '/client/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
 				}
 				$cards[] = $card;
 			}
@@ -802,7 +802,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			);
 			if ( $include_share_tokens ) {
 				$card['clientToken'] = self::sign_token( $site_id );
-				$card['clientUrl']   = self::public_origin() . '/white-label/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
+				$card['clientUrl']   = self::public_origin() . '/client/' . rawurlencode( self::client_slug_from_site( $site ) ) . '?wlk=' . rawurlencode( self::sign_token( $site_id ) );
 			}
 			$cards[] = $card;
 		}

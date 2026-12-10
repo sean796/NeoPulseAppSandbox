@@ -32,10 +32,6 @@ import {
   type TeamTask,
 } from "@/lib/tasks-api";
 import {
-  isWhiteLabelOk,
-  issueWhiteLabelShareLink,
-} from "@/lib/white-label-report/white-label-report-api";
-import {
   baselineClientCards,
   fetchWeeklySummaryMetrics,
   type WeeklySummaryMetrics,
@@ -482,23 +478,16 @@ function CardSurfaceHit({
 
 function ReportCardActions({
   reportUrl,
-  reportShareState,
-  onCopyReportShare,
   showMeetingNotes,
   onOpenMeetingNotes,
   siteName,
 }: {
   reportUrl?: string | null;
-  reportShareState: "idle" | "busy" | "copied" | "error";
-  onCopyReportShare?: () => void;
   showMeetingNotes: boolean;
   onOpenMeetingNotes: () => void;
   siteName: string;
 }) {
-  if (!reportUrl && !onCopyReportShare && !showMeetingNotes) return null;
-  const shareLabel =
-    reportShareState === "copied" ? "Link copied" : reportShareState === "error" ? "Copy failed" : "Share report";
-  const shareCopied = reportShareState === "copied";
+  if (!reportUrl && !showMeetingNotes) return null;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       {reportUrl ? (
@@ -514,26 +503,6 @@ function ReportCardActions({
           </span>
           Report
         </a>
-      ) : null}
-      {onCopyReportShare ? (
-        <button
-          type="button"
-          disabled={reportShareState === "busy"}
-          onClick={onCopyReportShare}
-          aria-label={`Copy client report share link for ${siteName}`}
-          className={`${CARD_ACTION_PILL} w-[10rem]`}
-        >
-          <span
-            className={`${CARD_ACTION_DISC} ${shareCopied ? "bg-[#84bd00] text-black" : "bg-[#22d3ee] text-black"}`}
-          >
-            {shareCopied ? (
-              <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden />
-            ) : (
-              <Link2 className="h-3.5 w-3.5" aria-hidden />
-            )}
-          </span>
-          <span className="truncate">{shareLabel}</span>
-        </button>
       ) : null}
       {showMeetingNotes ? (
         <button
@@ -561,7 +530,6 @@ function OverviewSiteCard({
   refreshError,
   readOnly,
   reportUrl,
-  reportShareState,
   monthlyEditorial,
   onSelect,
   onOpenPlan,
@@ -569,7 +537,6 @@ function OverviewSiteCard({
   onToggleDone,
   onRefreshFixes,
   onOpenMeetingNotes,
-  onCopyReportShare,
 }: {
   card: ClientCard;
   fixes: PriorityFix[];
@@ -579,7 +546,6 @@ function OverviewSiteCard({
   refreshError: string | null;
   readOnly: boolean;
   reportUrl?: string | null;
-  reportShareState: "idle" | "busy" | "copied" | "error";
   monthlyEditorial?: MonthlyEditorialSummary | null;
   onSelect?: () => void;
   onOpenPlan: (target: SelectedFixModalTarget) => void;
@@ -593,7 +559,6 @@ function OverviewSiteCard({
   onToggleDone: (taskKey: string, siteId: string, siteName: string, fix: PriorityFix, checked: boolean) => void;
   onRefreshFixes: () => void;
   onOpenMeetingNotes: () => void;
-  onCopyReportShare?: () => void;
 }) {
   const tone = toneMeta(card.tone);
   const {
@@ -755,8 +720,6 @@ function OverviewSiteCard({
         </CardSurfaceHit>
         <ReportCardActions
           reportUrl={reportUrl}
-          reportShareState={reportShareState}
-          onCopyReportShare={onCopyReportShare}
           showMeetingNotes={readOnly}
           onOpenMeetingNotes={onOpenMeetingNotes}
           siteName={card.name}
@@ -918,42 +881,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
   const [sharedPlansByKey, setSharedPlansByKey] = useState<Record<string, DetailedFixPlan>>({});
   const [siteShareUrls, setSiteShareUrls] = useState<Record<string, string>>({});
-  const [siteShareState, setSiteShareState] = useState<
-    Record<string, "idle" | "busy" | "copied" | "error">
-  >({});
-
-  const handleCopyClientReportLink = useCallback(
-    async (siteId: string) => {
-      if (siteShareState[siteId] === "busy") return;
-      setSiteShareState((prev) => ({ ...prev, [siteId]: "busy" }));
-      try {
-        let url = siteShareUrls[siteId];
-        if (!url) {
-          const res = await issueWhiteLabelShareLink({ siteId });
-          if (!isWhiteLabelOk(res) || !res.shareUrl) {
-            throw new Error("Could not issue client report link");
-          }
-          url = res.shareUrl;
-          setSiteShareUrls((prev) => ({ ...prev, [siteId]: url! }));
-        }
-        await navigator.clipboard.writeText(url);
-        setSiteShareState((prev) => ({ ...prev, [siteId]: "copied" }));
-        window.setTimeout(() => {
-          setSiteShareState((prev) =>
-            prev[siteId] === "copied" ? { ...prev, [siteId]: "idle" } : prev,
-          );
-        }, 2400);
-      } catch {
-        setSiteShareState((prev) => ({ ...prev, [siteId]: "error" }));
-        window.setTimeout(() => {
-          setSiteShareState((prev) =>
-            prev[siteId] === "error" ? { ...prev, [siteId]: "idle" } : prev,
-          );
-        }, 2800);
-      }
-    },
-    [siteShareState, siteShareUrls],
-  );
   const [monthlyEditorialBySite, setMonthlyEditorialBySite] = useState<
     Record<string, MonthlyEditorialSummary>
   >({});
@@ -975,7 +902,13 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     if (runs.length === 0) return taskByTitle;
     let next: Record<string, PriorityFixTaskRef> | null = null;
     for (const run of runs) {
-      const link = run.result?.googleDriveWebViewLink?.trim();
+      const dedicated = run.result?.completionDocWebViewLink?.trim() ?? "";
+      const web = run.result?.googleDriveWebViewLink?.trim() ?? "";
+      const link = dedicated.includes("docs.google.com")
+        ? dedicated
+        : web.includes("docs.google.com/document")
+          ? web
+          : "";
       const title = run.title?.trim();
       if (!link || !title) continue;
       const existing = (next ?? taskByTitle)[title];
@@ -1882,7 +1815,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     refreshError={siteRefreshError[card.siteId] ?? null}
                     readOnly={readOnly}
                     reportUrl={siteShareUrls[card.siteId] ?? null}
-                    reportShareState={siteShareState[card.siteId] ?? "idle"}
                     monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
                     onSelect={
                       readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
@@ -1892,11 +1824,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     onToggleDone={handleToggleFixDone}
                     onRefreshFixes={() => void handleRefreshSiteFixes(card)}
                     onOpenMeetingNotes={() => setSelectedMeetingNotesCard(card)}
-                    onCopyReportShare={
-                      !readOnly || siteShareUrls[card.siteId]
-                        ? () => void handleCopyClientReportLink(card.siteId)
-                        : undefined
-                    }
                   />
                 ))}
               </div>
