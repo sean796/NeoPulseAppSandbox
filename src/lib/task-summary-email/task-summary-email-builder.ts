@@ -45,8 +45,8 @@ function renderPulseHubCta(hubUrl: string): string {
         <div style="font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.45;margin-bottom:14px;">Dive into live client traffic, AI visibility, priority fixes, and meeting briefs in one place.</div>
         <table role="presentation" cellpadding="0" cellspacing="0">
           <tr>
-            <td style="background:${TASK_SUMMARY_ACCENT};">
-              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#050505;text-decoration:none;letter-spacing:0.02em;">Open Pulse Reporting Hub &rarr;</a>
+            <td style="background:${TASK_SUMMARY_ACCENT};border-radius:9999px;">
+              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;border-radius:9999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#050505;text-decoration:none;letter-spacing:0.02em;">Open Pulse Reporting Hub &rarr;</a>
             </td>
           </tr>
         </table>
