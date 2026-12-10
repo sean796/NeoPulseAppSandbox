@@ -340,6 +340,9 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 					Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Could not create task' ), 400 );
 					return;
 				}
+				if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) ) {
+					Neo_Pulse_App_Tasks_Repo_Sync::sync_sites_quiet( Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $task ) );
+				}
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'task' => $task ) );
 				return;
 			}
@@ -380,6 +383,11 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'task' => $task ) );
 				return;
 			}
+		}
+
+		if ( $sub === 'sync-repo' && $method === 'POST' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( Neo_Pulse_App_Tasks_Repo_Sync::sync_all() );
+			return;
 		}
 
 		if ( $sub === 'strategy-rewards' && $method === 'GET' ) {
@@ -610,20 +618,32 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 		}
 
 		if ( $method === 'PATCH' ) {
-			$task = Neo_Pulse_App_Tasks_Store::update_task( $team_id, $task_id, $body, $user_id );
+			$before = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+			$task   = Neo_Pulse_App_Tasks_Store::update_task( $team_id, $task_id, $body, $user_id );
 			if ( ! $task ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 				return;
+			}
+			if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) ) {
+				$sids = array_merge(
+					is_array( $before ) ? Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $before ) : array(),
+					Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $task )
+				);
+				Neo_Pulse_App_Tasks_Repo_Sync::sync_sites_quiet( $sids );
 			}
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'task' => $task ) );
 			return;
 		}
 
 		if ( $method === 'DELETE' ) {
-			$ok = Neo_Pulse_App_Tasks_Store::delete_task( $team_id, $task_id );
+			$before = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+			$ok     = Neo_Pulse_App_Tasks_Store::delete_task( $team_id, $task_id );
 			if ( ! $ok ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 				return;
+			}
+			if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) && is_array( $before ) ) {
+				Neo_Pulse_App_Tasks_Repo_Sync::sync_sites_quiet( Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $before ) );
 			}
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true ) );
 			return;

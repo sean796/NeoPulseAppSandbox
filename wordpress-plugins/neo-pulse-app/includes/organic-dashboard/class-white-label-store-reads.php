@@ -847,6 +847,23 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			$pw_snap = Neo_Pulse_App_Github_Seo_Data::get_json( (string) ( $client['paths']['promptwatchSnapshot'] ?? '' ) );
 			$pw_snap = is_array( $pw_snap ) ? $pw_snap : array();
 			$meta    = is_array( $pw_snap['brandMeta'] ?? null ) ? $pw_snap['brandMeta'] : array();
+			if ( is_array( $pw_snap['topBrands'] ?? null ) ) {
+				foreach ( $pw_snap['topBrands'] as $tb ) {
+					if ( ! is_array( $tb ) ) {
+						continue;
+					}
+					$tb_name = trim( (string) ( $tb['name'] ?? '' ) );
+					if ( $tb_name === '' || isset( $meta[ $tb_name ] ) ) {
+						continue;
+					}
+					$meta[ $tb_name ] = array(
+						'domain'   => (string) ( $tb['domain'] ?? '' ),
+						'color'    => (string) ( $tb['color'] ?? '' ),
+						'relation' => (string) ( $tb['relation'] ?? '' ),
+						'isSelf'   => ! empty( $tb['isSelf'] ),
+					);
+				}
+			}
 
 			$vis_series  = self::series( $days, 'visibility_pct' );
 			$sent_series = self::series( $days, 'sentiment_score' );

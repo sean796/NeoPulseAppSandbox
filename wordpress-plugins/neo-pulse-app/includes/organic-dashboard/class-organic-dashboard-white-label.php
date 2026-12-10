@@ -570,64 +570,68 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		if ( $site_id === '' ) {
 			return array();
 		}
+		$merged = array();
 		global $wpdb;
-		if ( ! isset( $wpdb ) || ! ( $wpdb instanceof wpdb ) ) {
-			return array();
+		if ( isset( $wpdb ) && ( $wpdb instanceof wpdb ) ) {
+			$tasks_table = $wpdb->prefix . 'neo_pulse_team_tasks';
+			$rows        = $wpdb->get_results(
+				"SELECT id, status, updated_at, payload_json FROM {$tasks_table} WHERE parent_task_id = 0 OR parent_task_id IS NULL ORDER BY updated_at DESC LIMIT 250",
+				ARRAY_A
+			);
+			if ( is_array( $rows ) ) {
+				foreach ( $rows as $row ) {
+					$payload = json_decode( (string) ( $row['payload_json'] ?? '' ), true );
+					if ( ! is_array( $payload ) ) {
+						continue;
+					}
+					$matched = false;
+					if ( isset( $payload['wordpressSiteIds'] ) && is_array( $payload['wordpressSiteIds'] ) ) {
+						foreach ( $payload['wordpressSiteIds'] as $raw_id ) {
+							if ( trim( (string) $raw_id ) === $site_id ) {
+								$matched = true;
+								break;
+							}
+						}
+					}
+					if ( ! $matched && trim( (string) ( $payload['wordpressSiteId'] ?? '' ) ) === $site_id ) {
+						$matched = true;
+					}
+					if ( ! $matched ) {
+						continue;
+					}
+					$entry = class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' )
+						? Neo_Pulse_App_Tasks_Repo_Sync::build_entry( $row, $payload )
+						: null;
+					if ( is_array( $entry ) ) {
+						$merged[ (int) $entry['id'] ] = $entry;
+					}
+				}
+			}
 		}
-		$tasks_table = $wpdb->prefix . 'neo_pulse_team_tasks';
-		$rows        = $wpdb->get_results(
-			"SELECT id, status, updated_at, payload_json FROM {$tasks_table} WHERE parent_task_id = 0 ORDER BY updated_at DESC LIMIT 250",
-			ARRAY_A
-		);
-		if ( ! is_array( $rows ) ) {
-			return array();
+
+		if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) ) {
+			foreach ( Neo_Pulse_App_Tasks_Repo_Sync::read_for_site( $site_id ) as $repo_entry ) {
+				$rid = (int) ( $repo_entry['id'] ?? 0 );
+				if ( $rid > 0 && ! isset( $merged[ $rid ] ) ) {
+					$merged[ $rid ] = $repo_entry;
+				}
+			}
 		}
+
 		$open = array();
 		$done = array();
-		foreach ( $rows as $row ) {
-			$payload = json_decode( (string) ( $row['payload_json'] ?? '' ), true );
-			if ( ! is_array( $payload ) ) {
-				continue;
-			}
-			$matched = false;
-			if ( isset( $payload['wordpressSiteIds'] ) && is_array( $payload['wordpressSiteIds'] ) ) {
-				foreach ( $payload['wordpressSiteIds'] as $raw_id ) {
-					if ( trim( (string) $raw_id ) === $site_id ) {
-						$matched = true;
-						break;
-					}
-				}
-			}
-			if ( ! $matched && trim( (string) ( $payload['wordpressSiteId'] ?? '' ) ) === $site_id ) {
-				$matched = true;
-			}
-			if ( ! $matched ) {
-				continue;
-			}
-			$title = trim( (string) ( $payload['title'] ?? '' ) );
-			if ( $title === '' ) {
-				continue;
-			}
-			$doc_url = '';
-			if ( isset( $payload['links'] ) && is_array( $payload['links'] ) ) {
-				foreach ( $payload['links'] as $link ) {
-					$url = is_array( $link ) ? trim( (string) ( $link['url'] ?? '' ) ) : '';
-					if ( $url !== '' && stripos( $url, 'docs.google.com' ) !== false ) {
-						$doc_url = $url;
-						break;
-					}
-				}
-			}
-			$status = (string) ( $row['status'] ?? 'todo' );
+		foreach ( $merged as $entry ) {
+			$status = (string) ( $entry['status'] ?? 'todo' );
 			$item   = array(
-				'id'        => (int) ( $row['id'] ?? 0 ),
-				'title'     => $title,
+				'id'        => (int) ( $entry['id'] ?? 0 ),
+				'title'     => (string) ( $entry['title'] ?? '' ),
 				'status'    => $status,
-				'dueDate'   => trim( (string) ( $payload['dueDate'] ?? '' ) ),
-				'updatedAt' => trim( (string) ( $row['updated_at'] ?? '' ) ),
-				'docUrl'    => $doc_url !== '' ? $doc_url : null,
+				'dueDate'   => (string) ( $entry['dueDate'] ?? '' ),
+				'updatedAt' => (string) ( $entry['updatedAt'] ?? '' ),
+				'docUrl'    => ! empty( $entry['docUrl'] ) ? (string) $entry['docUrl'] : null,
+				'links'     => is_array( $entry['links'] ?? null ) ? $entry['links'] : array(),
 			);
-			if ( is_array( $payload['trackedStat'] ?? null ) ) {
+			if ( is_array( $entry['trackedStat'] ?? null ) ) {
 				if ( ! isset( $stat_body ) ) {
 					$period_days = is_array( $body['period'] ?? null )
 						? Neo_Pulse_App_Task_Stat_Correlator::window_days( $body['period'] )
@@ -639,7 +643,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 						$stat_body = $body;
 					}
 				}
-				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $payload['trackedStat'], $stat_body );
+				$item['stat'] = Neo_Pulse_App_Task_Stat_Resolver::resolve( $entry['trackedStat'], $stat_body );
 				if ( class_exists( 'Neo_Pulse_App_Strategy_Reward_Store' ) ) {
 					Neo_Pulse_App_Strategy_Reward_Store::maybe_record( $site_id, $item, $item['stat'] );
 				}

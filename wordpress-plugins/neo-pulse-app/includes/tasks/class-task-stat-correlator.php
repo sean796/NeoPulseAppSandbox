@@ -99,6 +99,9 @@ class Neo_Pulse_App_Task_Stat_Correlator {
 		if ( ! self::save_payload( $team_id, $task_id, $payload ) ) {
 			return array( 'ok' => false, 'error' => 'Could not save task stat binding' );
 		}
+		if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) ) {
+			Neo_Pulse_App_Tasks_Repo_Sync::sync_sites_quiet( Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $payload ) );
+		}
 		return array( 'ok' => true, 'status' => 'bound', 'trackedStat' => $tracked );
 	}
 

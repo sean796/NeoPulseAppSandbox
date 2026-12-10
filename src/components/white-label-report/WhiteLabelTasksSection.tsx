@@ -283,23 +283,39 @@ function TaskStatTile({
               </div>
             </div>
 
-            {Array.isArray(stat.targets) && stat.targets.length > 0 ? (
-              <ul className="mt-3 space-y-1 border-t border-zinc-800 pt-2.5">
-                {stat.targets.map((url) => (
-                  <li key={url} className="truncate">
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-base text-zinc-300 transition-colors hover:text-[#a3e635]"
-                      title={url}
-                    >
-                      {shortTaskStatTarget(url)}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {(() => {
+              const linkMap = new Map<string, string>();
+              for (const l of task.links ?? []) {
+                if (l.url) linkMap.set(l.url, l.label || shortTaskStatTarget(l.url));
+              }
+              for (const url of stat.targets ?? []) {
+                if (url && !linkMap.has(url)) linkMap.set(url, shortTaskStatTarget(url));
+              }
+              const entries = Array.from(linkMap.entries());
+              if (entries.length === 0) return null;
+              return (
+                <ul className="mt-3 space-y-1 border-t border-zinc-800 pt-2.5">
+                  {entries.map(([url, label]) => (
+                    <li key={url} className="flex items-center justify-between gap-2 truncate">
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="truncate text-base text-zinc-300 transition-colors hover:text-[#a3e635]"
+                        title={url}
+                      >
+                        {label}
+                      </a>
+                      {label !== shortTaskStatTarget(url) ? (
+                        <span className="shrink-0 text-base text-zinc-500">
+                          {shortTaskStatTarget(url)}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
           </div>
 
           <div
@@ -327,16 +343,36 @@ function TaskStatTile({
 function TaskRow({ task }: { task: WhiteLabelClientTask }) {
   const isDone = task.status === "done";
   const dateLabel = formatShortDate(task.dueDate || task.updatedAt);
+  const links = Array.isArray(task.links) ? task.links.filter((l) => Boolean(l.url)) : [];
   return (
-    <li className="flex items-center justify-between gap-3 px-4 py-3 text-base">
-      <div className="flex min-w-0 items-center gap-3">
-        <TaskStatusIcon isDone={isDone} />
-        <span className="truncate font-medium text-zinc-100">{task.title}</span>
+    <li className="flex flex-col gap-2 px-4 py-3 text-base">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <TaskStatusIcon isDone={isDone} />
+          <span className="truncate font-medium text-zinc-100">{task.title}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {dateLabel ? <span className="text-base tabular-nums text-zinc-400">{dateLabel}</span> : null}
+          <DocLink docUrl={task.docUrl} />
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
-        {dateLabel ? <span className="text-base tabular-nums text-zinc-400">{dateLabel}</span> : null}
-        <DocLink docUrl={task.docUrl} />
-      </div>
+      {links.length > 0 ? (
+        <ul className="space-y-1 pl-8">
+          {links.map((l) => (
+            <li key={l.url} className="truncate">
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-base text-zinc-300 transition-colors hover:text-[#a3e635]"
+                title={l.url}
+              >
+                {l.label || shortTaskStatTarget(l.url)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </li>
   );
 }

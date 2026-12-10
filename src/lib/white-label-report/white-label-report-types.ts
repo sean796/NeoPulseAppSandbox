@@ -54,6 +54,7 @@ export type WhiteLabelClientTask = {
   dueDate?: string;
   updatedAt?: string;
   docUrl?: string | null;
+  links?: Array<{ url: string; label?: string }>;
   stat?: WhiteLabelTaskStat;
 };
 
