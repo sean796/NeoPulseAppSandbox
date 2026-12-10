@@ -14,7 +14,7 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 	const CHAT_URL        = 'https://openrouter.ai/api/v1/chat/completions';
 	const MODEL           = 'google/gemini-2.5-flash-lite';
 	const CACHE_TTL       = DAY_IN_SECONDS;
-	const CACHE_KEY_PRE   = 'neo_pulse_client_meeting_brief_v3_';
+	const CACHE_KEY_PRE   = 'neo_pulse_client_meeting_brief_v4_';
 
 	/**
 	 * POST /api/organic-dashboard/white-label/client-meeting-brief
@@ -213,6 +213,7 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 				'You are the Head of AISEO at Neo Digital writing a thorough, self-contained Meeting Brief for an account lead who has NOT been working inside WordPress, GSC, or GA4 this month and needs to walk into a client call sounding completely informed and in command of the account.',
 				'WE are the SEO/AISEO experts who already know their products, services, and local markets. NEVER write generic fluff or weak questions like "confirm which products to prioritize" or "check if anything changed".',
 				'STRICT DATA GROUNDING: Use ONLY real numbers, real URLs, real GSC queries, real completed tasks, and real published blogs/service-area pages that appear verbatim in the Client Evidence Packet JSON. NEVER invent, estimate, or guess any metric, call count, impression count, AI visibility %, product line, query, or completed task. NEVER write filler bullets like "No data is logged for X" or "No prior data available" or "Not available this period". If a metric or channel has no data in the packet, OMIT that bullet or OMIT that channel card completely. Every single bullet must deliver real, concrete information. Write from our agency perspective ("we", "our team"). No em dashes.',
+				'SCANNABLE FORMATTING: Write clean, natural English with minimal symbols. Do NOT wrap queries, page titles, or terms in single quotes or parentheses. Wrap key numbers, percentages, positions, and query/topic names in **double asterisks** so they stand out in bold (example: **blind spot rocklin** drove **4 clicks** and **9 impressions** at position **1.2**). Format any page URL as a clean markdown link like [Homepage](https://example.com/) or [Roman vs Cellular Shades](https://example.com/roman-vs-cellular-shades/) instead of raw URLs in parentheses.',
 				'SECTION REQUIREMENTS:',
 				'1. executiveBullets: 3 to 4 short, scannable, number-first bullets covering the complete picture right now (traffic trend, seasonal context, top search rankings/queries, local GBP if present, AI visibility if present, and what our team shipped). Only mention metrics that exist in the packet. One punchy sentence per bullet.',
 				'2. channelDeepDive: Include ONLY the channels that have real data in the packet (typically 2 to 4 cards from: Organic Search & Rankings using topGscQueries/topGscPages, Local Google Business Profile & Calls if GBP metrics are non-null, AI Visibility & Citations if AI visibility is non-null, and Traffic & Seasonality using GA4 sessions/7-day pace/seasonality). NEVER output a card for a channel with no data. Each card has a short headline and 2 to 4 scannable, number-first bullets naming exact queries, URLs, clicks, impressions, positions, or session counts.',

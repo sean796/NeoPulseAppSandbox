@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, ExternalLink, NotebookPen, RefreshCw, X } from "lucide-react";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import {
@@ -13,6 +13,64 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-types";
 
 const briefCacheBySiteId = new Map<string, DeepClientMeetingBrief>();
+
+function renderScannableText(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const tokenRe = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)]+)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(
+        <strong key={key++} className="font-semibold text-white">
+          {token.slice(2, -2)}
+        </strong>,
+      );
+    } else if (token.startsWith("[")) {
+      const splitIdx = token.indexOf("](");
+      const label = token.slice(1, splitIdx);
+      const href = token.slice(splitIdx + 2, -1);
+      nodes.push(
+        <a
+          key={key++}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-sky-400 underline decoration-sky-400/50 hover:text-sky-300"
+        >
+          {label}
+        </a>,
+      );
+    } else {
+      const cleanHref = token.replace(/[.,;:]+$/, "");
+      const trailing = token.slice(cleanHref.length);
+      nodes.push(
+        <a
+          key={key++}
+          href={cleanHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-sky-400 underline decoration-sky-400/50 hover:text-sky-300"
+        >
+          {cleanHref.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+        </a>,
+      );
+      if (trailing) nodes.push(trailing);
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
 
 export function ClientMeetingNotesDrawer({
   card,
@@ -223,13 +281,13 @@ export function ClientMeetingNotesDrawer({
                   {brief.executiveBullets.map((item, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-100"
+                      className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                     >
                       <span
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
                         style={{ background: tone.border }}
                       />
-                      <span>{item}</span>
+                      <span>{renderScannableText(item)}</span>
                     </li>
                   ))}
                 </ul>
@@ -246,10 +304,10 @@ export function ClientMeetingNotesDrawer({
                         {item.bullets.map((bullet, bulletIdx) => (
                           <li
                             key={bulletIdx}
-                            className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                            className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                           >
                             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                            <span>{bullet}</span>
+                            <span>{renderScannableText(bullet)}</span>
                           </li>
                         ))}
                       </ul>
@@ -268,13 +326,13 @@ export function ClientMeetingNotesDrawer({
                       {brief.workCompletedAndImpact.map((item, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                          className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                         >
                           <span
                             className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
                             aria-hidden
                           />
-                          <span>{item}</span>
+                          <span>{renderScannableText(item)}</span>
                         </li>
                       ))}
                     </ul>
@@ -317,13 +375,13 @@ export function ClientMeetingNotesDrawer({
                     {brief.next30DayPlan.map((step, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
                       >
                         <span
                           className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]"
                           aria-hidden
                         />
-                        <span>{step}</span>
+                        <span>{renderScannableText(step)}</span>
                       </li>
                     ))}
                   </ul>
@@ -339,9 +397,9 @@ export function ClientMeetingNotesDrawer({
                     {brief.clientCallScript.map((line, idx) => (
                       <li
                         key={idx}
-                        className="py-2.5 text-base leading-relaxed text-zinc-100"
+                        className="py-2.5 text-base leading-relaxed text-zinc-300"
                       >
-                        &ldquo;{line}&rdquo;
+                        {renderScannableText(line)}
                       </li>
                     ))}
                   </ul>
