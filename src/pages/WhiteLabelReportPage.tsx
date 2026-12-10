@@ -20,11 +20,7 @@ import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga
 import type { Ga4ReportingDateHarness } from "@/components/research/reporting/Ga4ReportingDateRangePopover-types";
 import {
   DEFAULT_WHITE_LABEL_THEME,
-  EMBEDDED_PULSE_THEME,
-  resolveWhiteLabelTheme,
   whiteLabelThemeCssVars,
-  WL_REPORT_PULSE_SKIN_ATTR,
-  WL_REPORT_PULSE_SKIN_VALUE,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
@@ -468,9 +464,6 @@ export default function WhiteLabelReportPage({
         "text-base",
         embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
-      {...(embedded
-        ? { [WL_REPORT_PULSE_SKIN_ATTR]: WL_REPORT_PULSE_SKIN_VALUE }
-        : {})}
       style={themeVars}
     >
       {embedded ? (

@@ -157,19 +157,6 @@ All colors MUST be HSL.
     box-shadow: none;
   }
 
-  /** Embedded reporting: black page canvas, grey widget foreground surfaces. */
-  [data-wl-skin="pulse"] {
-    --wl-canvas: #000000;
-    --wl-card-bg: #18181b;
-    --wl-topbar-bg: #000000;
-    background-color: #000000;
-  }
-
-  [data-wl-skin="pulse"] .wl-panel,
-  [data-wl-skin="pulse"] .wl-kpi-card {
-    background-color: #18181b !important;
-  }
-
   /**
    * Primary shell: flat tile (no lime L/R frame).
    */

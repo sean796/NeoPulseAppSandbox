@@ -14,7 +14,7 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(workspace).not.toContain("OrganicReportingLocalGridSection");
   });
 
-  it("uses StudioLeftDock site chrome, dark embedded theme, and Local Grid tab next to SEO", () => {
+  it("uses StudioLeftDock site chrome, the saved report design, and Local Grid tab next to SEO", () => {
     const hub = readFileSync(
       join(process.cwd(), "src/components/white-label-report/WhiteLabelEmbeddedHub.tsx"),
       "utf8",
@@ -49,7 +49,8 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(page).toContain("embeddedSiteId");
     expect(page).toContain("localGridContent?: ReactNode");
     expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ppc", label: "PPC" },');
-    expect(page).toContain("EMBEDDED_PULSE_THEME");
+    expect(page).toContain("useReportDesign");
+    expect(page).not.toContain("data-wl-skin");
     expect(page).toContain("UniversalStudioHeader");
     expect(page).toContain("reportingSplashVisible");
     expect(page).toContain("clientReportMatchesRequest");
@@ -66,7 +67,9 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(theme).toContain("EMBEDDED_PULSE_THEME");
     expect(theme).toContain('canvasBg: "#000000"');
     expect(theme).toContain('cardBg: "#18181b"');
-    expect(theme).toContain("WL_REPORT_PULSE_SKIN_VALUE");
+    expect(theme).not.toContain("WL_REPORT_PULSE_SKIN_VALUE");
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    expect(css).not.toContain('[data-wl-skin="pulse"]');
     expect(theme).toContain('gridline: "rgba(255,255,255,0.22)"');
     expect(theme).toContain("WL_CARTESIAN_GRID_PROPS");
     expect(theme).toContain("WL_CHART_SKY");

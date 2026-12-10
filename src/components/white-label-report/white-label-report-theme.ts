@@ -178,10 +178,6 @@ export const WL_KPI_CARD_STYLE = { borderTopColor: "var(--wl-accent)" } as const
 export const WL_PANEL =
   "wl-panel rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] shadow-none";
 
-/** Root skin for embedded Pulse reporting (pure black widget fills). */
-export const WL_REPORT_PULSE_SKIN_ATTR = "data-wl-skin";
-export const WL_REPORT_PULSE_SKIN_VALUE = "pulse";
-
 /** Backwards-compatible aliases used by existing subcomponents. */
 export const WL_CARD = WL_KPI_CARD;
 export const WL_CARD_STYLE = WL_KPI_CARD_STYLE;
