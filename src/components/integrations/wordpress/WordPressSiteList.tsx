@@ -7,8 +7,10 @@ import {
   readCachedReportingOverviewSnapshot,
   writeCachedReportingOverviewSnapshot,
 } from "@/lib/reporting/reporting-overview-brief";
-import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-builder";
-import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
+import {
+  baselineClientCards,
+  fetchWeeklySummaryMetrics,
+} from "@/lib/task-summary-email/task-summary-email-metrics";
 import {
   toneMeta,
   type TaskSummaryHighlightTone,
