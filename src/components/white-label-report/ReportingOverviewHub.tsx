@@ -39,6 +39,9 @@ import { TaskSummaryPortfolioBar } from "@/components/manager/tasks/summary/Task
 import {
   computeReportingMetricsFingerprint,
   getOrGenerateReportingOverviewBrief,
+  readDonePriorityFixesBySite,
+  writeDonePriorityFixesBySite,
+  type DonePriorityFixesBySite,
   readCachedReportingOverviewBrief,
   readCachedReportingOverviewSnapshot,
   readLatestCachedReportingOverviewBrief,
@@ -785,6 +788,9 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   >({});
   const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
   const [taskByTitle, setTaskByTitle] = useState<Record<string, PriorityFixTaskRef>>({});
+  const [doneFixesBySite, setDoneFixesBySite] = useState<DonePriorityFixesBySite>(() =>
+    readDonePriorityFixesBySite(),
+  );
   const effectiveTaskByTitle = useMemo(() => {
     const runs = agentRunsCtx?.runs ?? [];
     if (runs.length === 0) return taskByTitle;
@@ -850,6 +856,13 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       if (!teamId) return;
       const title = priorityFixTaskTitle(siteName, fix);
       const existing = taskByTitle[title];
+      const siteDone = (doneFixesBySite[siteId] ?? []).filter((f) => f.title !== fix.title);
+      const nextDone: DonePriorityFixesBySite = {
+        ...doneFixesBySite,
+        [siteId]: checked ? [...siteDone, fix] : siteDone,
+      };
+      setDoneFixesBySite(nextDone);
+      writeDonePriorityFixesBySite(nextDone);
       if (checked) {
         setTaskByTitle((prev) => ({
           ...prev,
@@ -900,7 +913,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         });
       }
     },
-    [activeTeam?.id, taskByTitle],
+    [activeTeam?.id, doneFixesBySite, taskByTitle],
   );
 
   const handleSendToTasks = useCallback(
@@ -1258,12 +1271,46 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   }, [cards, sortBy, toneFilter]);
 
   const fixesBySiteId = useMemo(() => {
-    const map = new Map<string, PriorityFix[]>();
+    const briefFixes = new Map<string, PriorityFix[]>();
     for (const row of briefResult?.brief.siteCallouts ?? []) {
-      map.set(row.siteId, row.fixes);
+      briefFixes.set(row.siteId, row.fixes);
+    }
+    const map = new Map<string, PriorityFix[]>();
+    for (const siteId of new Set([...briefFixes.keys(), ...Object.keys(doneFixesBySite)])) {
+      const card = cards.find((c) => c.siteId === siteId);
+      const done = card
+        ? (doneFixesBySite[siteId] ?? []).filter(
+            (f) => taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done",
+          )
+        : [];
+      const doneTitles = new Set(done.map((f) => f.title));
+      const fresh = (briefFixes.get(siteId) ?? []).filter((f) => !doneTitles.has(f.title));
+      map.set(siteId, [...done, ...fresh]);
     }
     return map;
-  }, [briefResult]);
+  }, [briefResult, cards, doneFixesBySite, taskByTitle]);
+
+  useEffect(() => {
+    if (!briefResult) return;
+    setDoneFixesBySite((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const callout of briefResult.brief.siteCallouts) {
+        const card = cards.find((c) => c.siteId === callout.siteId);
+        if (!card) continue;
+        for (const fix of callout.fixes) {
+          if (taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status !== "done") continue;
+          const list = next[callout.siteId] ?? [];
+          if (list.some((f) => f.title === fix.title)) continue;
+          next[callout.siteId] = [...list, fix];
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      writeDonePriorityFixesBySite(next);
+      return next;
+    });
+  }, [briefResult, cards, taskByTitle]);
 
   const handleRefreshSiteFixes = useCallback(
     async (card: ClientCard) => {

@@ -239,6 +239,30 @@ export function readLatestCachedReportingOverviewBrief(): CachedReportingOvervie
   }
 }
 
+const DONE_PRIORITY_FIXES_CACHE_KEY = "neo-pulse-reporting-done-priority-fixes:v1";
+
+export type DonePriorityFixesBySite = Record<string, PriorityFix[]>;
+
+/** Completed Priority Fixes per site, kept so a regenerated brief never drops checked work. */
+export function readDonePriorityFixesBySite(): DonePriorityFixesBySite {
+  try {
+    const raw = localStorage.getItem(DONE_PRIORITY_FIXES_CACHE_KEY);
+    if (!raw) return {};
+    const valid = z.record(z.string(), z.array(PriorityFixSchema)).safeParse(JSON.parse(raw));
+    return valid.success ? valid.data : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeDonePriorityFixesBySite(next: DonePriorityFixesBySite): void {
+  try {
+    localStorage.setItem(DONE_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
 const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = "neo-pulse-reporting-overview-snapshot:v1";
 
 export type CachedReportingOverviewSnapshot = {
