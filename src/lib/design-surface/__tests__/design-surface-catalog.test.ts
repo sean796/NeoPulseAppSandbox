@@ -106,18 +106,30 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     const tools = [...mcp.matchAll(/self::tool\(\s*'([a-z_]+)'/g)].map((m) => m[1]);
     expect(tools).toEqual([
       "list_design_controls",
+      "validate_design_patch",
+      "get_design_diff",
+      "list_design_presets",
+      "apply_design_preset",
+      "clone_design",
+      "list_design_history",
+      "restore_design_revision",
       "get_my_design",
       "patch_my_design",
       "reset_my_design",
+      "list_my_tokens",
       "list_design_users",
       "get_user_design",
       "list_brand_designs",
       "get_brand_design",
       "create_brand_design",
       "patch_brand_design",
+      "rename_brand_design",
+      "delete_brand_design",
       "reset_brand_design",
       "list_brand_assignments",
       "assign_brand_design",
+      "unassign_brand_design",
+      "bulk_assign_brand_design",
     ]);
   });
 });

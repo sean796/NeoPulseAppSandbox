@@ -22,6 +22,11 @@ export const DESIGN_COLOR_KEYS = [
   "dashedSeries",
   "positive",
   "negative",
+  "cardHoverBg",
+  "badgeBg",
+  "badgeInk",
+  "chartTooltipBg",
+  "sectionBarColor",
 ] as const;
 
 export const DESIGN_TAB_KEYS = [
@@ -34,24 +39,129 @@ export const DESIGN_TAB_KEYS = [
   "tasks",
 ] as const satisfies readonly Exclude<WhiteLabelReportTab, "all">[];
 
-/** Report font choices. `segoe` is the current Pulse and share-link factory. */
-export const DESIGN_FONT_KEYS = ["segoe", "inter", "poppins"] as const;
+export const DESIGN_SECTION_VISIBILITY_KEYS = [
+  "showDateMeta",
+  "showClientLogo",
+  "showKpiDeltas",
+  "showSectionBadges",
+  "showFooter",
+] as const;
+
+export const DESIGN_FONT_KEYS = [
+  "segoe",
+  "inter",
+  "poppins",
+  "lato",
+  "dm-sans",
+  "plus-jakarta",
+  "space-grotesk",
+  "ibm-plex",
+  "roboto",
+  "montserrat",
+] as const;
+
+export const DESIGN_HEADING_FONT_KEYS = ["inherit", ...DESIGN_FONT_KEYS] as const;
 
 export const DESIGN_FONT_STACKS = {
   segoe: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
   inter: '"Inter", sans-serif',
   poppins: '"Poppins", sans-serif',
+  lato: '"Lato", sans-serif',
+  "dm-sans": '"DM Sans", sans-serif',
+  "plus-jakarta": '"Plus Jakarta Sans", sans-serif',
+  "space-grotesk": '"Space Grotesk", sans-serif',
+  "ibm-plex": '"IBM Plex Sans", sans-serif',
+  roboto: '"Roboto", sans-serif',
+  montserrat: '"Montserrat", sans-serif',
 } as const;
+
+export const DESIGN_GOOGLE_FONT_FAMILIES: Partial<Record<DesignFontKey, string>> = {
+  inter: "Inter:wght@400;500;600;700;800",
+  poppins: "Poppins:wght@400;500;600;700;800",
+  lato: "Lato:wght@400;700;900",
+  "dm-sans": "DM+Sans:wght@400;500;600;700;800",
+  "plus-jakarta": "Plus+Jakarta+Sans:wght@400;500;600;700;800",
+  "space-grotesk": "Space+Grotesk:wght@400;500;600;700",
+  "ibm-plex": "IBM+Plex+Sans:wght@400;500;600;700",
+  roboto: "Roboto:wght@400;500;700",
+  montserrat: "Montserrat:wght@400;500;600;700;800",
+};
+
+export const DESIGN_KPI_ACCENT_BAR_KEYS = ["top", "left", "none"] as const;
+export const DESIGN_SHADOW_KEYS = ["none", "subtle", "soft", "elevated"] as const;
+export const DESIGN_WEIGHT_KEYS = [600, 700, 800] as const;
+export const DESIGN_LABEL_CASE_KEYS = ["uppercase", "capitalize", "normal"] as const;
+export const DESIGN_LETTER_SPACING_KEYS = ["tight", "normal", "wide"] as const;
+export const DESIGN_KPI_SCALE_KEYS = ["compact", "default", "large"] as const;
+export const DESIGN_MAX_WIDTH_KEYS = ["5xl", "6xl", "7xl", "full"] as const;
+export const DESIGN_DENSITY_KEYS = ["compact", "comfortable", "spacious"] as const;
+export const DESIGN_HEADER_STYLE_KEYS = ["solid", "bordered", "minimal"] as const;
+export const DESIGN_SECTION_HEADING_STYLE_KEYS = ["bar", "underline", "plain"] as const;
+export const DESIGN_TABLE_STYLE_KEYS = ["striped", "bordered", "minimal"] as const;
+export const DESIGN_CHART_GRID_STYLE_KEYS = ["both", "horizontal", "none"] as const;
+export const DESIGN_CHART_GRID_DASH_KEYS = ["solid", "dashed", "dotted"] as const;
 
 export type DesignColorKey = (typeof DESIGN_COLOR_KEYS)[number];
 export type DesignTabKey = (typeof DESIGN_TAB_KEYS)[number];
+export type DesignSectionVisibilityKey = (typeof DESIGN_SECTION_VISIBILITY_KEYS)[number];
 export type DesignFontKey = (typeof DESIGN_FONT_KEYS)[number];
+export type DesignHeadingFontKey = (typeof DESIGN_HEADING_FONT_KEYS)[number];
+export type DesignKpiAccentBar = (typeof DESIGN_KPI_ACCENT_BAR_KEYS)[number];
+export type DesignShadow = (typeof DESIGN_SHADOW_KEYS)[number];
+export type DesignWeight = (typeof DESIGN_WEIGHT_KEYS)[number];
+export type DesignLabelCase = (typeof DESIGN_LABEL_CASE_KEYS)[number];
+export type DesignLetterSpacing = (typeof DESIGN_LETTER_SPACING_KEYS)[number];
+export type DesignKpiScale = (typeof DESIGN_KPI_SCALE_KEYS)[number];
+export type DesignMaxWidth = (typeof DESIGN_MAX_WIDTH_KEYS)[number];
+export type DesignDensity = (typeof DESIGN_DENSITY_KEYS)[number];
+export type DesignHeaderStyle = (typeof DESIGN_HEADER_STYLE_KEYS)[number];
+export type DesignSectionHeadingStyle = (typeof DESIGN_SECTION_HEADING_STYLE_KEYS)[number];
+export type DesignTableStyle = (typeof DESIGN_TABLE_STYLE_KEYS)[number];
+export type DesignChartGridStyle = (typeof DESIGN_CHART_GRID_STYLE_KEYS)[number];
+export type DesignChartGridDash = (typeof DESIGN_CHART_GRID_DASH_KEYS)[number];
 
 export type DesignDocument = {
   color: Record<DesignColorKey, string>;
-  shape: { radius: number };
-  visibility: Record<DesignTabKey, boolean>;
-  type: { fontFamily: DesignFontKey };
+  brand: {
+    name: string;
+    accentPrefix: string;
+    logoUrl: string;
+    footerText: string;
+  };
+  shape: {
+    radius: number;
+    controlRadius: number;
+    borderWidth: number;
+    kpiAccentBar: DesignKpiAccentBar;
+    kpiAccentWidth: number;
+    shadow: DesignShadow;
+  };
+  type: {
+    fontFamily: DesignFontKey;
+    headingFontFamily: DesignHeadingFontKey;
+    kpiWeight: DesignWeight;
+    headingWeight: DesignWeight;
+    labelCase: DesignLabelCase;
+    letterSpacing: DesignLetterSpacing;
+    kpiScale: DesignKpiScale;
+  };
+  layout: {
+    maxWidth: DesignMaxWidth;
+    density: DesignDensity;
+    headerStyle: DesignHeaderStyle;
+    sectionHeadingStyle: DesignSectionHeadingStyle;
+    tableStyle: DesignTableStyle;
+  };
+  charts: {
+    palette: string[];
+    strokeWidth: number;
+    barRadius: number;
+    gridStyle: DesignChartGridStyle;
+    gridDash: DesignChartGridDash;
+    fillOpacity: number;
+    showDots: boolean;
+  };
+  visibility: Record<DesignTabKey | DesignSectionVisibilityKey, boolean>;
 };
 
 export const DESIGN_RADIUS_MIN = 0;
@@ -118,10 +228,74 @@ function defaultReportingDesign(): DesignDocument {
       dashedSeries: "#9AA4AF",
       positive: "#3F6B00",
       negative: "#B42318",
+      cardHoverBg: "#F6F8FA",
+      badgeBg: "#EEF2F7",
+      badgeInk: "#02050A",
+      chartTooltipBg: "#FFFFFF",
+      sectionBarColor: "#84BD00",
     },
-    shape: { radius: 16 },
-    visibility: Object.fromEntries(DESIGN_TAB_KEYS.map((k) => [k, true])) as Record<DesignTabKey, boolean>,
-    type: { fontFamily: "poppins" },
+    brand: {
+      name: "",
+      accentPrefix: "",
+      logoUrl: "",
+      footerText: "",
+    },
+    shape: {
+      radius: 16,
+      controlRadius: 8,
+      borderWidth: 1,
+      kpiAccentBar: "top",
+      kpiAccentWidth: 2,
+      shadow: "none",
+    },
+    type: {
+      fontFamily: "poppins",
+      headingFontFamily: "inherit",
+      kpiWeight: 700,
+      headingWeight: 700,
+      labelCase: "uppercase",
+      letterSpacing: "normal",
+      kpiScale: "default",
+    },
+    layout: {
+      maxWidth: "6xl",
+      density: "comfortable",
+      headerStyle: "solid",
+      sectionHeadingStyle: "bar",
+      tableStyle: "striped",
+    },
+    charts: {
+      palette: [
+        "#84BD00",
+        "#38BDF8",
+        "#3F6B00",
+        "#60A5FA",
+        "#C084FC",
+        "#FBBF24",
+        "#FB7185",
+        "#22D3EE",
+      ],
+      strokeWidth: 2,
+      barRadius: 4,
+      gridStyle: "both",
+      gridDash: "solid",
+      fillOpacity: 0.15,
+      showDots: false,
+    },
+    visibility: {
+      ai: true,
+      seo: true,
+      "local-grid": true,
+      ranked: true,
+      ppc: true,
+      spend: true,
+      tasks: true,
+      showDateMeta: true,
+      showClientLogo: true,
+      showKpiDeltas: true,
+      showSectionBadges: true,
+      showFooter: true,
+    },
   };
 }
 

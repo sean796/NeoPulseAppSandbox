@@ -4,7 +4,6 @@ import {
   WhiteLabelReportHeader,
   type WhiteLabelReportTab,
 } from "@/components/white-label-report/WhiteLabelReportHeader";
-import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/WhiteLabelAiVisibilitySection";
 import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
 import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
@@ -45,7 +44,7 @@ import {
 } from "@/lib/white-label-report/white-label-report-cover";
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { useReportDesign } from "@/lib/design-surface/use-report-design";
-import { visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
+import { designGoogleFontHref, visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
 import { cn } from "@/lib/utils";
 
 function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
@@ -458,6 +457,31 @@ export default function WhiteLabelReportPage({
     reportIdentity,
   );
 
+  const fontHref = useMemo(() => designGoogleFontHref(design), [design]);
+  useEffect(() => {
+    if (!fontHref || typeof document === "undefined") return;
+    const id = "neo-pulse-design-google-fonts";
+    let link = document.getElementById(id) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      document.head.appendChild(link);
+    }
+    if (link.href !== fontHref) {
+      link.href = fontHref;
+    }
+  }, [fontHref]);
+
+  const maxWidthClass =
+    design.layout?.maxWidth === "5xl"
+      ? "max-w-5xl"
+      : design.layout?.maxWidth === "7xl"
+        ? "max-w-7xl"
+        : design.layout?.maxWidth === "full"
+          ? "max-w-none"
+          : "max-w-6xl";
+
   return (
     <div
       className={cn(
@@ -467,54 +491,38 @@ export default function WhiteLabelReportPage({
       style={themeVars}
     >
       {embedded ? (
-        <UniversalStudioHeader
-          hideDetailsPortal
-          busy={isLocalGridTab ? false : loading}
-          band1Left={
-            <div
-              className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground"
-              title="/reporting"
-            >
-              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base text-foreground mr-2 text-left">
-                /reporting
-              </span>
-            </div>
-          }
-          filters={
-            <nav className="flex min-w-0 items-center gap-1" aria-label="Reporting views">
-              {STUDIO_REPORT_TABS.filter((tab) => shownTabIds.includes(tab.id)).map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => handleTabChange(tab.id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
-                      active
-                        ? "bg-primary text-black"
-                        : "bg-transparent text-zinc-300 hover:text-white",
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
-          }
-          actions={
-            <>
-              <Ga4ReportingDateRangePopover
-                busy={loading}
-                value={dateHarness}
-                onApply={applyDateHarness}
-                todayYmdMax={maxEndDate}
-              />
-              {headerEnd}
-            </>
-          }
-        />
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 bg-black px-3">
+          <nav className="flex min-w-0 items-center gap-1" aria-label="Reporting views">
+            {STUDIO_REPORT_TABS.filter((tab) => shownTabIds.includes(tab.id)).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleTabChange(tab.id)}
+                  aria-pressed={active}
+                  className={cn(
+                    "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
+                    active
+                      ? "bg-primary text-black"
+                      : "bg-transparent text-zinc-300 hover:text-white",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="flex shrink-0 items-center gap-2">
+            <Ga4ReportingDateRangePopover
+              busy={loading}
+              value={dateHarness}
+              onApply={applyDateHarness}
+              todayYmdMax={maxEndDate}
+            />
+            {headerEnd}
+          </div>
+        </div>
       ) : (
         <WhiteLabelReportHeader
           mode={isAccounts ? "accounts" : "client"}
@@ -541,7 +549,8 @@ export default function WhiteLabelReportPage({
       >
         <div
           className={cn(
-            "mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6",
+            "mx-auto flex w-full flex-col gap-[var(--wl-section-gap,1.25rem)] px-4 py-5 sm:px-6",
+            maxWidthClass,
             splashVisible ? "invisible pointer-events-none" : undefined,
           )}
         >
@@ -560,7 +569,7 @@ export default function WhiteLabelReportPage({
             ) : null}
 
             <div className="flex min-w-0 items-center gap-3">
-              {!isAccounts && clientReport?.site.clientLogoUrl ? (
+              {!isAccounts && design.visibility.showClientLogo !== false && clientReport?.site.clientLogoUrl ? (
                 <img
                   src={clientReport.site.clientLogoUrl}
                   alt=""
@@ -583,7 +592,9 @@ export default function WhiteLabelReportPage({
                   todayYmdMax={maxEndDate}
                 />
               </div>
-              <span className="truncate">{fetchedDate ? `Data as of ${fetchedDate}.` : ""}</span>
+              {design.visibility.showDateMeta !== false ? (
+                <span className="truncate">{fetchedDate ? `Data as of ${fetchedDate}.` : ""}</span>
+              ) : null}
             </div>
           </div>
         ) : null}

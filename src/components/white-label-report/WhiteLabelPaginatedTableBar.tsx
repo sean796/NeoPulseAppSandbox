@@ -19,7 +19,7 @@ export function WhiteLabelSectionHeading({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2
         className={cn(WL_SECTION_TITLE, "border-l-[3px] pl-2.5 leading-tight")}
-        style={{ borderLeftColor: "var(--wl-accent)" }}
+        style={{ borderLeftColor: "var(--wl-section-bar, var(--wl-accent))" }}
       >
         {title}
       </h2>

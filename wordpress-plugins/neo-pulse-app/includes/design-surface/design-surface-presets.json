@@ -1,0 +1,418 @@
+{
+  "modern": {
+    "name": "Modern",
+    "description": "Default NEO light canvas, crisp white cards, Poppins type, 16px rounded corners.",
+    "patch": {
+      "color": {
+        "topBarBg": "#02050A",
+        "topBarInk": "#FFFFFF",
+        "primaryInk": "#02050A",
+        "accentPrimary": "#84BD00",
+        "accentSecondary": "#3F6B00",
+        "canvasBg": "#EEF2F7",
+        "cardBg": "#FFFFFF",
+        "border": "#E3E8EE",
+        "gridline": "#E3E8EE",
+        "tableStripe": "#F6F8FA",
+        "tableHeaderPill": "#EEF2F7",
+        "mutedText": "#5F6B78",
+        "dashedSeries": "#9AA4AF",
+        "positive": "#3F6B00",
+        "negative": "#B42318",
+        "cardHoverBg": "#F6F8FA",
+        "badgeBg": "#EEF2F7",
+        "badgeInk": "#02050A",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#84BD00"
+      },
+      "shape": {
+        "radius": 16,
+        "controlRadius": 8,
+        "borderWidth": 1,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 2,
+        "shadow": "none"
+      },
+      "type": {
+        "fontFamily": "poppins",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 700,
+        "headingWeight": 700,
+        "labelCase": "uppercase",
+        "letterSpacing": "normal",
+        "kpiScale": "default"
+      },
+      "layout": {
+        "maxWidth": "6xl",
+        "density": "comfortable",
+        "headerStyle": "solid",
+        "sectionHeadingStyle": "bar",
+        "tableStyle": "striped"
+      }
+    }
+  },
+  "light": {
+    "name": "Light",
+    "description": "Clean pure-white canvas, cool neutral borders, Inter type, subtle shadows.",
+    "patch": {
+      "color": {
+        "topBarBg": "#111827",
+        "topBarInk": "#FFFFFF",
+        "primaryInk": "#111827",
+        "accentPrimary": "#65A30D",
+        "accentSecondary": "#3F6212",
+        "canvasBg": "#F9FAFB",
+        "cardBg": "#FFFFFF",
+        "border": "#E5E7EB",
+        "gridline": "#E5E7EB",
+        "tableStripe": "#F9FAFB",
+        "tableHeaderPill": "#F3F4F6",
+        "mutedText": "#6B7280",
+        "dashedSeries": "#9CA3AF",
+        "positive": "#15803D",
+        "negative": "#DC2626",
+        "cardHoverBg": "#F3F4F6",
+        "badgeBg": "#F3F4F6",
+        "badgeInk": "#111827",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#65A30D"
+      },
+      "shape": {
+        "radius": 8,
+        "controlRadius": 6,
+        "borderWidth": 1,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 2,
+        "shadow": "subtle"
+      },
+      "type": {
+        "fontFamily": "inter",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 700,
+        "headingWeight": 600,
+        "labelCase": "uppercase",
+        "letterSpacing": "normal",
+        "kpiScale": "default"
+      },
+      "layout": {
+        "maxWidth": "6xl",
+        "density": "comfortable",
+        "headerStyle": "solid",
+        "sectionHeadingStyle": "bar",
+        "tableStyle": "striped"
+      }
+    }
+  },
+  "dark": {
+    "name": "Dark",
+    "description": "Classic Pulse black and zinc dark surface with NEO lime accents and crisp corners.",
+    "patch": {
+      "color": {
+        "topBarBg": "#000000",
+        "topBarInk": "#FAFAFA",
+        "primaryInk": "#FAFAFA",
+        "accentPrimary": "#84BD00",
+        "accentSecondary": "#A3E635",
+        "canvasBg": "#000000",
+        "cardBg": "#18181B",
+        "border": "rgba(255,255,255,0.08)",
+        "gridline": "rgba(255,255,255,0.18)",
+        "tableStripe": "rgba(255,255,255,0.04)",
+        "tableHeaderPill": "rgba(255,255,255,0.08)",
+        "mutedText": "#A1A1AA",
+        "dashedSeries": "#71717A",
+        "positive": "#84BD00",
+        "negative": "#F87171",
+        "cardHoverBg": "#27272A",
+        "badgeBg": "#27272A",
+        "badgeInk": "#FAFAFA",
+        "chartTooltipBg": "#09090B",
+        "sectionBarColor": "#84BD00"
+      },
+      "shape": {
+        "radius": 4,
+        "controlRadius": 4,
+        "borderWidth": 1,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 2,
+        "shadow": "none"
+      },
+      "type": {
+        "fontFamily": "segoe",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 700,
+        "headingWeight": 700,
+        "labelCase": "uppercase",
+        "letterSpacing": "normal",
+        "kpiScale": "default"
+      },
+      "layout": {
+        "maxWidth": "6xl",
+        "density": "comfortable",
+        "headerStyle": "solid",
+        "sectionHeadingStyle": "bar",
+        "tableStyle": "striped"
+      }
+    }
+  },
+  "paper": {
+    "name": "Paper",
+    "description": "Warm editorial off-white paper canvas, charcoal ink, bordered tables, crisp 2px corners.",
+    "patch": {
+      "color": {
+        "topBarBg": "#1C1917",
+        "topBarInk": "#FAF8F5",
+        "primaryInk": "#1C1917",
+        "accentPrimary": "#4D7C0F",
+        "accentSecondary": "#365314",
+        "canvasBg": "#FAF8F5",
+        "cardBg": "#FFFFFF",
+        "border": "#E7E5E4",
+        "gridline": "#E7E5E4",
+        "tableStripe": "#F5F5F4",
+        "tableHeaderPill": "#F5F5F4",
+        "mutedText": "#57534E",
+        "dashedSeries": "#A8A29E",
+        "positive": "#365314",
+        "negative": "#991B1B",
+        "cardHoverBg": "#F5F5F4",
+        "badgeBg": "#F5F5F4",
+        "badgeInk": "#1C1917",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#4D7C0F"
+      },
+      "shape": {
+        "radius": 2,
+        "controlRadius": 2,
+        "borderWidth": 1,
+        "kpiAccentBar": "left",
+        "kpiAccentWidth": 3,
+        "shadow": "none"
+      },
+      "type": {
+        "fontFamily": "ibm-plex",
+        "headingFontFamily": "dm-sans",
+        "kpiWeight": 700,
+        "headingWeight": 700,
+        "labelCase": "capitalize",
+        "letterSpacing": "normal",
+        "kpiScale": "default"
+      },
+      "layout": {
+        "maxWidth": "5xl",
+        "density": "comfortable",
+        "headerStyle": "bordered",
+        "sectionHeadingStyle": "underline",
+        "tableStyle": "bordered"
+      }
+    }
+  },
+  "executive": {
+    "name": "Executive",
+    "description": "Boardroom slate palette, Plus Jakarta Sans, soft card elevation, spacious rhythm.",
+    "patch": {
+      "color": {
+        "topBarBg": "#0F172A",
+        "topBarInk": "#F8FAFC",
+        "primaryInk": "#0F172A",
+        "accentPrimary": "#2563EB",
+        "accentSecondary": "#1D4ED8",
+        "canvasBg": "#F1F5F9",
+        "cardBg": "#FFFFFF",
+        "border": "#CBD5E1",
+        "gridline": "#E2E8F0",
+        "tableStripe": "#F8FAFC",
+        "tableHeaderPill": "#E2E8F0",
+        "mutedText": "#475569",
+        "dashedSeries": "#94A3B8",
+        "positive": "#047857",
+        "negative": "#B91C1C",
+        "cardHoverBg": "#F8FAFC",
+        "badgeBg": "#E2E8F0",
+        "badgeInk": "#0F172A",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#2563EB"
+      },
+      "shape": {
+        "radius": 12,
+        "controlRadius": 8,
+        "borderWidth": 1,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 3,
+        "shadow": "soft"
+      },
+      "type": {
+        "fontFamily": "plus-jakarta",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 800,
+        "headingWeight": 700,
+        "labelCase": "uppercase",
+        "letterSpacing": "wide",
+        "kpiScale": "large"
+      },
+      "layout": {
+        "maxWidth": "7xl",
+        "density": "spacious",
+        "headerStyle": "solid",
+        "sectionHeadingStyle": "bar",
+        "tableStyle": "striped"
+      }
+    }
+  },
+  "minimal": {
+    "name": "Minimal",
+    "description": "Pure white, hairline borders, 0px corners, plain headings, compact high-density layout.",
+    "patch": {
+      "color": {
+        "topBarBg": "#FFFFFF",
+        "topBarInk": "#111111",
+        "primaryInk": "#111111",
+        "accentPrimary": "#111111",
+        "accentSecondary": "#52525B",
+        "canvasBg": "#FFFFFF",
+        "cardBg": "#FFFFFF",
+        "border": "#E4E4E7",
+        "gridline": "#F4F4F5",
+        "tableStripe": "#FAFAFA",
+        "tableHeaderPill": "#F4F4F5",
+        "mutedText": "#71717A",
+        "dashedSeries": "#A1A1AA",
+        "positive": "#15803D",
+        "negative": "#DC2626",
+        "cardHoverBg": "#FAFAFA",
+        "badgeBg": "#F4F4F5",
+        "badgeInk": "#111111",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#111111"
+      },
+      "shape": {
+        "radius": 0,
+        "controlRadius": 0,
+        "borderWidth": 1,
+        "kpiAccentBar": "none",
+        "kpiAccentWidth": 0,
+        "shadow": "none"
+      },
+      "type": {
+        "fontFamily": "inter",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 600,
+        "headingWeight": 600,
+        "labelCase": "normal",
+        "letterSpacing": "tight",
+        "kpiScale": "compact"
+      },
+      "layout": {
+        "maxWidth": "7xl",
+        "density": "compact",
+        "headerStyle": "minimal",
+        "sectionHeadingStyle": "plain",
+        "tableStyle": "minimal"
+      }
+    }
+  },
+  "midnight": {
+    "name": "Midnight",
+    "description": "Deep navy dark theme with emerald and sky accents, Space Grotesk headings, 12px radius.",
+    "patch": {
+      "color": {
+        "topBarBg": "#020617",
+        "topBarInk": "#F8FAFC",
+        "primaryInk": "#F8FAFC",
+        "accentPrimary": "#10B981",
+        "accentSecondary": "#34D399",
+        "canvasBg": "#0B1120",
+        "cardBg": "#111827",
+        "border": "#1E293B",
+        "gridline": "#1E293B",
+        "tableStripe": "#0F172A",
+        "tableHeaderPill": "#1E293B",
+        "mutedText": "#94A3B8",
+        "dashedSeries": "#64748B",
+        "positive": "#34D399",
+        "negative": "#FB7185",
+        "cardHoverBg": "#1E293B",
+        "badgeBg": "#1E293B",
+        "badgeInk": "#F8FAFC",
+        "chartTooltipBg": "#020617",
+        "sectionBarColor": "#10B981"
+      },
+      "shape": {
+        "radius": 12,
+        "controlRadius": 8,
+        "borderWidth": 1,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 2,
+        "shadow": "subtle"
+      },
+      "type": {
+        "fontFamily": "inter",
+        "headingFontFamily": "space-grotesk",
+        "kpiWeight": 700,
+        "headingWeight": 700,
+        "labelCase": "uppercase",
+        "letterSpacing": "normal",
+        "kpiScale": "default"
+      },
+      "layout": {
+        "maxWidth": "6xl",
+        "density": "comfortable",
+        "headerStyle": "solid",
+        "sectionHeadingStyle": "bar",
+        "tableStyle": "striped"
+      }
+    }
+  },
+  "high-contrast": {
+    "name": "High Contrast",
+    "description": "Print-friendly WCAG AAA black-on-white contrast with bold 2px borders.",
+    "patch": {
+      "color": {
+        "topBarBg": "#000000",
+        "topBarInk": "#FFFFFF",
+        "primaryInk": "#000000",
+        "accentPrimary": "#000000",
+        "accentSecondary": "#1E3A8A",
+        "canvasBg": "#FFFFFF",
+        "cardBg": "#FFFFFF",
+        "border": "#000000",
+        "gridline": "#D4D4D8",
+        "tableStripe": "#F4F4F5",
+        "tableHeaderPill": "#E4E4E7",
+        "mutedText": "#27272A",
+        "dashedSeries": "#52525B",
+        "positive": "#14532D",
+        "negative": "#991B1B",
+        "cardHoverBg": "#F4F4F5",
+        "badgeBg": "#E4E4E7",
+        "badgeInk": "#000000",
+        "chartTooltipBg": "#FFFFFF",
+        "sectionBarColor": "#000000"
+      },
+      "shape": {
+        "radius": 4,
+        "controlRadius": 4,
+        "borderWidth": 2,
+        "kpiAccentBar": "top",
+        "kpiAccentWidth": 4,
+        "shadow": "none"
+      },
+      "type": {
+        "fontFamily": "lato",
+        "headingFontFamily": "inherit",
+        "kpiWeight": 800,
+        "headingWeight": 800,
+        "labelCase": "uppercase",
+        "letterSpacing": "normal",
+        "kpiScale": "large"
+      },
+      "layout": {
+        "maxWidth": "6xl",
+        "density": "comfortable",
+        "headerStyle": "bordered",
+        "sectionHeadingStyle": "underline",
+        "tableStyle": "bordered"
+      }
+    }
+  }
+}

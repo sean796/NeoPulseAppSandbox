@@ -1,14 +1,30 @@
 import type { CSSProperties } from "react";
+import type {
+  DesignChartGridDash,
+  DesignChartGridStyle,
+  DesignDensity,
+  DesignHeaderStyle,
+  DesignKpiAccentBar,
+  DesignKpiScale,
+  DesignLabelCase,
+  DesignLetterSpacing,
+  DesignMaxWidth,
+  DesignSectionHeadingStyle,
+  DesignShadow,
+  DesignTableStyle,
+  DesignWeight,
+} from "@/lib/design-surface/design-surface-catalog";
 
 /**
  * Central white-label theme configuration.
- * Swap brand name, logo, colors, radius, or font stack per client from this single object.
+ * Swap brand, colors, shape, typography, layout, and chart tokens from this single object.
  */
 export type WhiteLabelThemeConfig = {
   brand: {
     name: string;
     accentPrefix: string;
     logoUrl: string | null;
+    footerText?: string;
   };
   colors: {
     topBarBg: string;
@@ -20,17 +36,47 @@ export type WhiteLabelThemeConfig = {
     cardBg: string;
     border: string;
     gridline: string;
-    /** Subtle even-row zebra fill (no pill wells or cell borders). */
     tableStripe: string;
-    /** Header-row pill: one separator band above the body. */
     tableHeaderPill: string;
     mutedText: string;
     dashedSeries: string;
     statusPositive: string;
     statusNegative: string;
+    cardHoverBg?: string;
+    badgeBg?: string;
+    badgeInk?: string;
+    chartTooltipBg?: string;
+    sectionBarColor?: string;
   };
   radius: string;
+  controlRadius?: string;
+  borderWidth?: string;
+  kpiAccentBar?: DesignKpiAccentBar;
+  kpiAccentWidth?: string;
+  shadow?: DesignShadow;
   fontFamily: string;
+  headingFontFamily?: string;
+  kpiWeight?: DesignWeight;
+  headingWeight?: DesignWeight;
+  labelCase?: DesignLabelCase;
+  letterSpacing?: DesignLetterSpacing;
+  kpiScale?: DesignKpiScale;
+  layout?: {
+    maxWidth: DesignMaxWidth;
+    density: DesignDensity;
+    headerStyle: DesignHeaderStyle;
+    sectionHeadingStyle: DesignSectionHeadingStyle;
+    tableStyle: DesignTableStyle;
+  };
+  charts?: {
+    palette: string[];
+    strokeWidth: number;
+    barRadius: number;
+    gridStyle: DesignChartGridStyle;
+    gridDash: DesignChartGridDash;
+    fillOpacity: number;
+    showDots: boolean;
+  };
 };
 
 const NEW_DEFAULT_REPORT_COLORS = {
@@ -49,6 +95,11 @@ const NEW_DEFAULT_REPORT_COLORS = {
   dashedSeries: "#9AA4AF",
   statusPositive: "#3F6B00",
   statusNegative: "#B42318",
+  cardHoverBg: "#F6F8FA",
+  badgeBg: "#EEF2F7",
+  badgeInk: "#02050A",
+  chartTooltipBg: "#FFFFFF",
+  sectionBarColor: "#84BD00",
 } as const;
 
 export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
@@ -56,10 +107,22 @@ export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
     name: "neodigital",
     accentPrefix: "neo",
     logoUrl: null,
+    footerText: "",
   },
   colors: { ...NEW_DEFAULT_REPORT_COLORS },
   radius: "16px",
+  controlRadius: "8px",
+  borderWidth: "1px",
+  kpiAccentBar: "top",
+  kpiAccentWidth: "2px",
+  shadow: "none",
   fontFamily: '"Poppins", sans-serif',
+  headingFontFamily: '"Poppins", sans-serif',
+  kpiWeight: 700,
+  headingWeight: 700,
+  labelCase: "uppercase",
+  letterSpacing: "normal",
+  kpiScale: "default",
 };
 
 /** Default reporting theme for embedded Reporting Studio (matches the default white-label design). */
@@ -68,10 +131,22 @@ export const EMBEDDED_PULSE_THEME: WhiteLabelThemeConfig = {
     name: "Reporting",
     accentPrefix: "",
     logoUrl: null,
+    footerText: "",
   },
   colors: { ...NEW_DEFAULT_REPORT_COLORS },
   radius: "16px",
+  controlRadius: "8px",
+  borderWidth: "1px",
+  kpiAccentBar: "top",
+  kpiAccentWidth: "2px",
+  shadow: "none",
   fontFamily: '"Poppins", sans-serif',
+  headingFontFamily: '"Poppins", sans-serif',
+  kpiWeight: 700,
+  headingWeight: 700,
+  labelCase: "uppercase",
+  letterSpacing: "normal",
+  kpiScale: "default",
 };
 
 export type WhiteLabelThemeOverrides = {
@@ -87,6 +162,7 @@ export function resolveWhiteLabelTheme(
 ): WhiteLabelThemeConfig {
   if (!overrides) return base;
   return {
+    ...base,
     brand: { ...base.brand, ...overrides.brand },
     colors: { ...base.colors, ...overrides.colors },
     radius: overrides.radius ?? base.radius,
@@ -94,7 +170,37 @@ export function resolveWhiteLabelTheme(
   };
 }
 
+const SHADOW_CSS: Record<DesignShadow, string> = {
+  none: "none",
+  subtle: "0 1px 2px rgba(0, 0, 0, 0.06)",
+  soft: "0 4px 12px rgba(0, 0, 0, 0.08)",
+  elevated: "0 10px 28px rgba(0, 0, 0, 0.14)",
+};
+
+const LETTER_SPACING_CSS: Record<DesignLetterSpacing, string> = {
+  tight: "-0.02em",
+  normal: "0em",
+  wide: "0.06em",
+};
+
+const KPI_SIZE_CSS: Record<DesignKpiScale, string> = {
+  compact: "1.625rem",
+  default: "1.875rem",
+  large: "2.25rem",
+};
+
+const DENSITY_GAP_CSS: Record<DesignDensity, string> = {
+  compact: "0.75rem",
+  comfortable: "1.25rem",
+  spacious: "1.75rem",
+};
+
 export function whiteLabelThemeCssVars(theme: WhiteLabelThemeConfig): CSSProperties {
+  const shadow = SHADOW_CSS[theme.shadow ?? "none"];
+  const tracking = LETTER_SPACING_CSS[theme.letterSpacing ?? "normal"];
+  const kpiSize = KPI_SIZE_CSS[theme.kpiScale ?? "default"];
+  const densityGap = DENSITY_GAP_CSS[theme.layout?.density ?? "comfortable"];
+
   return {
     "--wl-topbar-bg": theme.colors.topBarBg,
     "--wl-topbar-ink": theme.colors.topBarInk,
@@ -111,7 +217,23 @@ export function whiteLabelThemeCssVars(theme: WhiteLabelThemeConfig): CSSPropert
     "--wl-dashed": theme.colors.dashedSeries,
     "--wl-positive": theme.colors.statusPositive,
     "--wl-negative": theme.colors.statusNegative,
+    "--wl-card-hover": theme.colors.cardHoverBg ?? theme.colors.tableStripe,
+    "--wl-badge-bg": theme.colors.badgeBg ?? theme.colors.tableHeaderPill,
+    "--wl-badge-ink": theme.colors.badgeInk ?? theme.colors.primaryInk,
+    "--wl-tooltip-bg": theme.colors.chartTooltipBg ?? theme.colors.cardBg,
+    "--wl-section-bar": theme.colors.sectionBarColor ?? theme.colors.accentPrimary,
     "--wl-radius": theme.radius,
+    "--wl-control-radius": theme.controlRadius ?? theme.radius,
+    "--wl-border-width": theme.borderWidth ?? "1px",
+    "--wl-kpi-accent-width": theme.kpiAccentWidth ?? "2px",
+    "--wl-shadow": shadow,
+    "--wl-heading-font": theme.headingFontFamily ?? theme.fontFamily,
+    "--wl-kpi-weight": String(theme.kpiWeight ?? 700),
+    "--wl-heading-weight": String(theme.headingWeight ?? 700),
+    "--wl-label-case": theme.labelCase ?? "uppercase",
+    "--wl-letter-spacing": tracking,
+    "--wl-kpi-size": kpiSize,
+    "--wl-section-gap": densityGap,
     fontFamily: theme.fontFamily,
     backgroundColor: theme.colors.canvasBg,
     color: theme.colors.primaryInk,
@@ -128,10 +250,6 @@ export const WL_POSITIVE = DEFAULT_WHITE_LABEL_THEME.colors.statusPositive;
 export const WL_NEGATIVE = DEFAULT_WHITE_LABEL_THEME.colors.statusNegative;
 export const WL_PAGE_BG = DEFAULT_WHITE_LABEL_THEME.colors.canvasBg;
 
-/**
- * Chart / KPI series colors for grey card fills (#18181b).
- * Never use black, near-black, or DEFAULT primaryInk (#111) as a stroke.
- */
 export const WL_CHART_SKY = "#38bdf8";
 export const WL_CHART_BLUE = "#60a5fa";
 export const WL_CHART_VIOLET = "#c084fc";
@@ -151,60 +269,50 @@ export const WL_CHART_SERIES = [
   WL_CHART_ZINC,
 ] as const;
 
-/** KPI card: card surface, thin border, sharp top lime accent line, flat surface. */
+/** KPI card: card surface, configurable border/radius/shadow/accent. */
 export const WL_KPI_CARD =
-  "wl-kpi-card rounded-[var(--wl-radius)] border border-[var(--wl-border)] border-t-2 bg-[var(--wl-card-bg)] shadow-none";
+  "wl-kpi-card rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] border-t-[length:var(--wl-kpi-accent-width,2px)] bg-[var(--wl-card-bg)] [box-shadow:var(--wl-shadow,none)]";
 export const WL_KPI_CARD_STYLE = { borderTopColor: "var(--wl-accent)" } as const;
 
-/** Chart / table panel: card surface, thin border, sharp minimal corners, no shadow. */
+/** Chart / table panel: card surface, configurable border/radius/shadow. */
 export const WL_PANEL =
-  "wl-panel rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] shadow-none";
+  "wl-panel rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] bg-[var(--wl-card-bg)] [box-shadow:var(--wl-shadow,none)]";
 
-/** Backwards-compatible aliases used by existing subcomponents. */
 export const WL_CARD = WL_KPI_CARD;
 export const WL_CARD_STYLE = WL_KPI_CARD_STYLE;
 
 export const WL_CHART_H = "h-[230px]";
-export const WL_KPI_VALUE = "text-3xl font-bold tabular-nums tracking-tight text-[var(--wl-ink)]";
+export const WL_KPI_VALUE =
+  "text-[length:var(--wl-kpi-size,1.875rem)] font-[number:var(--wl-kpi-weight,700)] tabular-nums tracking-tight text-[var(--wl-ink)]";
 export const WL_KPI_LABEL =
-  "text-base font-medium uppercase tracking-wider text-[var(--wl-muted)]";
+  "text-base font-medium [text-transform:var(--wl-label-case,uppercase)] [letter-spacing:var(--wl-letter-spacing,0.05em)] text-[var(--wl-muted)]";
 export const WL_SECTION_TITLE =
-  "text-base font-bold uppercase tracking-wider text-[var(--wl-ink)]";
+  "text-base font-[number:var(--wl-heading-weight,700)] [font-family:var(--wl-heading-font,inherit)] [text-transform:var(--wl-label-case,uppercase)] [letter-spacing:var(--wl-letter-spacing,0.05em)] text-[var(--wl-ink)]";
 
-/** Collapsed table; header pill separator + subtle even-row stripe. */
 export const WL_TABLE =
   "w-full border-collapse text-left text-base text-[var(--wl-ink)] [&_tbody_tr:nth-child(even)_td]:bg-[var(--wl-table-stripe)]";
-/** First row = separator pill; white ink headers. */
 export const WL_TH =
-  "bg-[var(--wl-table-header-pill)] px-2.5 py-1.5 font-semibold uppercase tracking-wider text-[var(--wl-ink)] first:rounded-l-[var(--wl-radius)] last:rounded-r-[var(--wl-radius)]";
-export const WL_TD =
-  "px-2.5 py-1.5 tabular-nums text-[var(--wl-ink)]";
-/** Fixed table row box so empty/filter/page swaps cannot change panel height (zero CLS). */
-export const WL_TABLE_ROW =
-  "h-9 align-middle";
-/** Header row matches body row height for stable thead+tbody math. */
-export const WL_TABLE_HEAD_ROW =
-  "h-9 align-middle";
+  "bg-[var(--wl-table-header-pill)] px-2.5 py-1.5 font-semibold [text-transform:var(--wl-label-case,uppercase)] tracking-wider text-[var(--wl-ink)] first:rounded-l-[var(--wl-control-radius,var(--wl-radius))] last:rounded-r-[var(--wl-control-radius,var(--wl-radius))]";
+export const WL_TD = "px-2.5 py-1.5 tabular-nums text-[var(--wl-ink)]";
+export const WL_TABLE_ROW = "h-9 align-middle";
+export const WL_TABLE_HEAD_ROW = "h-9 align-middle";
 
 export const WL_INPUT =
-  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2.5 text-base text-[var(--wl-ink)] placeholder:text-[var(--wl-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
+  "h-8 rounded-[var(--wl-control-radius,var(--wl-radius))] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2.5 text-base text-[var(--wl-ink)] placeholder:text-[var(--wl-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
 export const WL_SELECT =
-  "h-8 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2 text-base text-[var(--wl-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
+  "h-8 rounded-[var(--wl-control-radius,var(--wl-radius))] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-2 text-base text-[var(--wl-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wl-accent)]";
 export const WL_UNAVAILABLE =
-  "flex min-h-[96px] items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-4 text-base text-[var(--wl-muted)]";
+  "flex min-h-[96px] items-center justify-center rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-4 text-base text-[var(--wl-muted)]";
 
-/** Metric / series tiles that toggle active state. */
 export const WL_TILE_ACTIVE = "bg-[var(--wl-card-bg)]";
 export const WL_TILE_IDLE =
-  "bg-[var(--wl-canvas)] opacity-75 hover:bg-[var(--wl-card-bg)] hover:opacity-100";
+  "bg-[var(--wl-canvas)] opacity-75 hover:bg-[var(--wl-card-hover,var(--wl-card-bg))] hover:opacity-100";
 export const WL_SKELETON = "animate-pulse bg-[var(--wl-border)]";
-export const WL_HOVER_ROW = "hover:bg-white/5";
+export const WL_HOVER_ROW = "hover:bg-[var(--wl-card-hover,rgba(255,255,255,0.05))]";
 
-/** Axis tick/label color follows the active theme (light share or dark studio). */
 export const WL_CHART_GRID = "var(--wl-grid)";
 export const WL_CHART_AXIS = "var(--wl-muted)";
 
-/** Shared Recharts full grid (horizontal + vertical) for reporting charts. */
 export const WL_CARTESIAN_GRID_PROPS = {
   stroke: WL_CHART_GRID,
   strokeWidth: 1,
@@ -212,13 +320,12 @@ export const WL_CARTESIAN_GRID_PROPS = {
   vertical: true as const,
 };
 
-/** Shared Recharts tooltip styling (follows active dark Pulse studio or light share theme). */
 export const WL_CHART_TOOLTIP_PROPS = {
   cursor: false as const,
   contentStyle: {
-    borderRadius: "var(--wl-radius)",
-    border: "1px solid var(--wl-border)",
-    backgroundColor: "var(--wl-canvas)",
+    borderRadius: "var(--wl-control-radius, var(--wl-radius))",
+    border: "var(--wl-border-width, 1px) solid var(--wl-border)",
+    backgroundColor: "var(--wl-tooltip-bg, var(--wl-card-bg))",
     color: "var(--wl-ink)",
     fontSize: "1rem",
   },

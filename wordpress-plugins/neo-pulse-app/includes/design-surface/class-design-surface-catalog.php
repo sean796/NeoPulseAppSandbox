@@ -10,6 +10,8 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Design_Surface_Catalog {
 
+	public const GROUPS = array( 'color', 'brand', 'shape', 'type', 'layout', 'charts', 'visibility' );
+
 	public const COLOR_KEYS = array(
 		'topBarBg',
 		'topBarInk',
@@ -26,14 +28,76 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		'dashedSeries',
 		'positive',
 		'negative',
+		'cardHoverBg',
+		'badgeBg',
+		'badgeInk',
+		'chartTooltipBg',
+		'sectionBarColor',
 	);
 
 	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks' );
 
-	public const FONT_KEYS = array( 'segoe', 'inter', 'poppins' );
+	public const SECTION_VISIBILITY_KEYS = array(
+		'showDateMeta',
+		'showClientLogo',
+		'showKpiDeltas',
+		'showSectionBadges',
+		'showFooter',
+	);
+
+	public const FONT_KEYS = array(
+		'segoe',
+		'inter',
+		'poppins',
+		'lato',
+		'dm-sans',
+		'plus-jakarta',
+		'space-grotesk',
+		'ibm-plex',
+		'roboto',
+		'montserrat',
+	);
+
+	public const HEADING_FONT_KEYS = array(
+		'inherit',
+		'segoe',
+		'inter',
+		'poppins',
+		'lato',
+		'dm-sans',
+		'plus-jakarta',
+		'space-grotesk',
+		'ibm-plex',
+		'roboto',
+		'montserrat',
+	);
+
+	public const KPI_ACCENT_BAR_KEYS        = array( 'top', 'left', 'none' );
+	public const SHADOW_KEYS                = array( 'none', 'subtle', 'soft', 'elevated' );
+	public const WEIGHT_KEYS                = array( 600, 700, 800 );
+	public const LABEL_CASE_KEYS            = array( 'uppercase', 'capitalize', 'normal' );
+	public const LETTER_SPACING_KEYS        = array( 'tight', 'normal', 'wide' );
+	public const KPI_SCALE_KEYS             = array( 'compact', 'default', 'large' );
+	public const MAX_WIDTH_KEYS             = array( '5xl', '6xl', '7xl', 'full' );
+	public const DENSITY_KEYS               = array( 'compact', 'comfortable', 'spacious' );
+	public const HEADER_STYLE_KEYS          = array( 'solid', 'bordered', 'minimal' );
+	public const SECTION_HEADING_STYLE_KEYS = array( 'bar', 'underline', 'plain' );
+	public const TABLE_STYLE_KEYS           = array( 'striped', 'bordered', 'minimal' );
+	public const CHART_GRID_STYLE_KEYS      = array( 'both', 'horizontal', 'none' );
+	public const CHART_GRID_DASH_KEYS       = array( 'solid', 'dashed', 'dotted' );
 
 	public const RADIUS_MIN = 0;
 	public const RADIUS_MAX = 24;
+	public const BORDER_WIDTH_MIN      = 0;
+	public const BORDER_WIDTH_MAX      = 3;
+	public const KPI_ACCENT_WIDTH_MIN  = 0;
+	public const KPI_ACCENT_WIDTH_MAX  = 6;
+	public const CHART_STROKE_MIN      = 1;
+	public const CHART_STROKE_MAX      = 4;
+	public const CHART_BAR_RADIUS_MIN  = 0;
+	public const CHART_BAR_RADIUS_MAX  = 12;
+	public const CHART_PALETTE_MIN     = 4;
+	public const CHART_PALETTE_MAX     = 10;
 
 	private const HEX_PATTERN  = '/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/';
 	private const RGBA_PATTERN = '/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/';
@@ -68,6 +132,69 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 	}
 
 	/**
+	 * Full machine-readable catalog for list_design_controls (MCP and REST).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function controls_schema(): array {
+		return array(
+			'ok'         => true,
+			'groups'     => self::GROUPS,
+			'color'      => self::COLOR_KEYS,
+			'brand'      => array(
+				'name'         => array( 'type' => 'string', 'maxLength' => 80, 'note' => 'Empty string inherits default.' ),
+				'accentPrefix' => array( 'type' => 'string', 'maxLength' => 24 ),
+				'logoUrl'      => array( 'type' => 'string', 'maxLength' => 500, 'note' => 'https:// URL or empty string.' ),
+				'footerText'   => array( 'type' => 'string', 'maxLength' => 120 ),
+			),
+			'shape'      => array(
+				'radius'         => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
+				'controlRadius'  => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
+				'borderWidth'    => array( 'min' => self::BORDER_WIDTH_MIN, 'max' => self::BORDER_WIDTH_MAX, 'unit' => 'px' ),
+				'kpiAccentBar'   => self::KPI_ACCENT_BAR_KEYS,
+				'kpiAccentWidth' => array( 'min' => self::KPI_ACCENT_WIDTH_MIN, 'max' => self::KPI_ACCENT_WIDTH_MAX, 'unit' => 'px' ),
+				'shadow'         => self::SHADOW_KEYS,
+			),
+			'type'       => array(
+				'fontFamily'        => self::FONT_KEYS,
+				'headingFontFamily' => self::HEADING_FONT_KEYS,
+				'kpiWeight'         => self::WEIGHT_KEYS,
+				'headingWeight'     => self::WEIGHT_KEYS,
+				'labelCase'         => self::LABEL_CASE_KEYS,
+				'letterSpacing'     => self::LETTER_SPACING_KEYS,
+				'kpiScale'          => self::KPI_SCALE_KEYS,
+			),
+			'layout'     => array(
+				'maxWidth'            => self::MAX_WIDTH_KEYS,
+				'density'             => self::DENSITY_KEYS,
+				'headerStyle'         => self::HEADER_STYLE_KEYS,
+				'sectionHeadingStyle' => self::SECTION_HEADING_STYLE_KEYS,
+				'tableStyle'          => self::TABLE_STYLE_KEYS,
+			),
+			'charts'     => array(
+				'palette'     => array( 'type' => 'color[]', 'minItems' => self::CHART_PALETTE_MIN, 'maxItems' => self::CHART_PALETTE_MAX ),
+				'strokeWidth' => array( 'min' => self::CHART_STROKE_MIN, 'max' => self::CHART_STROKE_MAX, 'unit' => 'px' ),
+				'barRadius'   => array( 'min' => self::CHART_BAR_RADIUS_MIN, 'max' => self::CHART_BAR_RADIUS_MAX, 'unit' => 'px' ),
+				'gridStyle'   => self::CHART_GRID_STYLE_KEYS,
+				'gridDash'    => self::CHART_GRID_DASH_KEYS,
+				'fillOpacity' => array( 'min' => 0, 'max' => 1 ),
+				'showDots'    => array( 'type' => 'boolean' ),
+			),
+			'visibility' => array(
+				'tabs'     => self::TAB_KEYS,
+				'sections' => self::SECTION_VISIBILITY_KEYS,
+			),
+			'rules'      => array(
+				'Patches are all or nothing: one bad key or value rejects the whole patch.',
+				'Colours: #rgb, #rrggbb, or rgb()/rgba() with plain numbers.',
+				'At least one report tab in visibility must stay true.',
+				'brand.logoUrl must be an https:// URL or empty string.',
+				'reset_* and restore_* and delete_* tools require confirm: true.',
+			),
+		);
+	}
+
+	/**
 	 * Applies a partial patch on top of a full document. All or nothing.
 	 *
 	 * @param array<string,mixed> $current Full document.
@@ -78,72 +205,50 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		if ( ! is_array( $patch ) || array() === $patch ) {
 			return array( 'ok' => false, 'error' => 'Patch must be a non-empty object.' );
 		}
-		$allowed = array( 'color', 'shape', 'visibility', 'type' );
 		foreach ( array_keys( $patch ) as $key ) {
-			if ( ! in_array( $key, $allowed, true ) ) {
+			if ( ! in_array( $key, self::GROUPS, true ) ) {
 				return array( 'ok' => false, 'error' => 'Unknown design group: ' . (string) $key );
 			}
 		}
-		if ( isset( $patch['color'] ) ) {
-			if ( ! is_array( $patch['color'] ) ) {
-				return array( 'ok' => false, 'error' => 'color must be an object.' );
-			}
-			foreach ( $patch['color'] as $key => $value ) {
-				if ( ! in_array( $key, self::COLOR_KEYS, true ) ) {
-					return array( 'ok' => false, 'error' => 'Unknown color control: ' . (string) $key );
-				}
-				if ( ! is_string( $value ) || ! self::is_color( $value ) ) {
-					return array( 'ok' => false, 'error' => 'Invalid color for ' . $key . '. Use #rgb, #rrggbb, or rgb()/rgba().' );
-				}
-			}
+
+		$err = self::validate_color_patch( $patch['color'] ?? null );
+		if ( null === $err ) {
+			$err = self::validate_brand_patch( $patch['brand'] ?? null );
 		}
-		if ( isset( $patch['shape'] ) ) {
-			if ( ! is_array( $patch['shape'] ) ) {
-				return array( 'ok' => false, 'error' => 'shape must be an object.' );
-			}
-			foreach ( $patch['shape'] as $key => $value ) {
-				if ( 'radius' !== $key ) {
-					return array( 'ok' => false, 'error' => 'Unknown shape control: ' . (string) $key );
-				}
-				if ( ! is_int( $value ) || $value < self::RADIUS_MIN || $value > self::RADIUS_MAX ) {
-					return array( 'ok' => false, 'error' => 'shape.radius must be a whole number from ' . self::RADIUS_MIN . ' to ' . self::RADIUS_MAX . '.' );
-				}
-			}
+		if ( null === $err ) {
+			$err = self::validate_shape_patch( $patch['shape'] ?? null );
 		}
-		if ( isset( $patch['type'] ) ) {
-			if ( ! is_array( $patch['type'] ) ) {
-				return array( 'ok' => false, 'error' => 'type must be an object.' );
-			}
-			foreach ( $patch['type'] as $key => $value ) {
-				if ( 'fontFamily' !== $key ) {
-					return array( 'ok' => false, 'error' => 'Unknown type control: ' . (string) $key );
-				}
-				if ( ! is_string( $value ) || ! in_array( $value, self::FONT_KEYS, true ) ) {
-					return array( 'ok' => false, 'error' => 'type.fontFamily must be segoe, inter, or poppins.' );
-				}
-			}
+		if ( null === $err ) {
+			$err = self::validate_type_patch( $patch['type'] ?? null );
 		}
-		if ( isset( $patch['visibility'] ) ) {
-			if ( ! is_array( $patch['visibility'] ) ) {
-				return array( 'ok' => false, 'error' => 'visibility must be an object.' );
-			}
-			foreach ( $patch['visibility'] as $key => $value ) {
-				if ( ! in_array( $key, self::TAB_KEYS, true ) ) {
-					return array( 'ok' => false, 'error' => 'Unknown visibility control: ' . (string) $key );
-				}
-				if ( ! is_bool( $value ) ) {
-					return array( 'ok' => false, 'error' => 'visibility.' . $key . ' must be true or false.' );
-				}
-			}
+		if ( null === $err ) {
+			$err = self::validate_layout_patch( $patch['layout'] ?? null );
+		}
+		if ( null === $err ) {
+			$err = self::validate_charts_patch( $patch['charts'] ?? null );
+		}
+		if ( null === $err ) {
+			$err = self::validate_visibility_patch( $patch['visibility'] ?? null );
+		}
+		if ( null !== $err ) {
+			return array( 'ok' => false, 'error' => $err );
 		}
 
-		$doc = $current;
-		foreach ( array( 'color', 'shape', 'visibility', 'type' ) as $group ) {
+		$doc = self::complete_stored_document( $current );
+		foreach ( self::GROUPS as $group ) {
 			if ( isset( $patch[ $group ] ) && is_array( $patch[ $group ] ) ) {
 				$doc[ $group ] = array_merge( $doc[ $group ], $patch[ $group ] );
 			}
 		}
-		if ( ! in_array( true, $doc['visibility'], true ) ) {
+
+		$any_tab = false;
+		foreach ( self::TAB_KEYS as $tab ) {
+			if ( ! empty( $doc['visibility'][ $tab ] ) ) {
+				$any_tab = true;
+				break;
+			}
+		}
+		if ( ! $any_tab ) {
 			return array( 'ok' => false, 'error' => 'At least one report tab must stay visible.' );
 		}
 		return array( 'ok' => true, 'doc' => $doc );
@@ -156,41 +261,274 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		if ( ! is_array( $doc ) ) {
 			return false;
 		}
-		$full = array(
-			'color'      => array_fill_keys( self::COLOR_KEYS, '#000000' ),
-			'shape'      => array( 'radius' => 0 ),
-			'visibility' => array_fill_keys( self::TAB_KEYS, true ),
-			'type'       => array( 'fontFamily' => 'segoe' ),
-		);
-		foreach ( array( 'color', 'shape', 'visibility', 'type' ) as $group ) {
+		$factory = self::factory_user();
+		foreach ( self::GROUPS as $group ) {
 			if ( ! isset( $doc[ $group ] ) || ! is_array( $doc[ $group ] ) ) {
 				return false;
 			}
-			if ( array_diff_key( $full[ $group ], $doc[ $group ] ) !== array() ) {
+			if ( array_diff_key( $factory[ $group ], $doc[ $group ] ) !== array() ) {
 				return false;
 			}
 		}
-		if ( ! isset( $doc['type']['fontFamily'] ) || ! in_array( $doc['type']['fontFamily'], self::FONT_KEYS, true ) ) {
+		if ( ! in_array( $doc['type']['fontFamily'], self::FONT_KEYS, true ) ) {
 			return false;
 		}
 		return true;
 	}
 
 	/**
-	 * Saved rows from before the font control have no type group. Fill that group from the factory.
+	 * Hydrates older saved rows with any newly added groups or keys from the factory.
 	 *
 	 * @param mixed $doc
 	 * @return mixed
 	 */
 	public static function complete_stored_document( $doc ) {
-		if ( ! is_array( $doc ) || isset( $doc['type'] ) ) {
+		if ( ! is_array( $doc ) ) {
 			return $doc;
 		}
-		$doc['type'] = array( 'fontFamily' => 'segoe' );
+		$factory = self::factory_user();
+		foreach ( self::GROUPS as $group ) {
+			if ( ! isset( $doc[ $group ] ) || ! is_array( $doc[ $group ] ) ) {
+				$doc[ $group ] = $factory[ $group ];
+				continue;
+			}
+			foreach ( $factory[ $group ] as $key => $default_value ) {
+				if ( ! array_key_exists( $key, $doc[ $group ] ) ) {
+					$doc[ $group ][ $key ] = $default_value;
+				}
+			}
+		}
 		return $doc;
 	}
 
-	private static function is_color( string $value ): bool {
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_color_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'color must be an object.';
+		}
+		foreach ( $section as $key => $value ) {
+			if ( ! in_array( $key, self::COLOR_KEYS, true ) ) {
+				return 'Unknown color control: ' . (string) $key;
+			}
+			if ( ! is_string( $value ) || ! self::is_color( $value ) ) {
+				return 'Invalid color for ' . $key . '. Use #rgb, #rrggbb, or rgb()/rgba().';
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_brand_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'brand must be an object.';
+		}
+		$limits = array( 'name' => 80, 'accentPrefix' => 24, 'logoUrl' => 500, 'footerText' => 120 );
+		foreach ( $section as $key => $value ) {
+			if ( ! array_key_exists( $key, $limits ) ) {
+				return 'Unknown brand control: ' . (string) $key;
+			}
+			if ( ! is_string( $value ) || strlen( $value ) > $limits[ $key ] ) {
+				return 'brand.' . $key . ' must be a string up to ' . $limits[ $key ] . ' characters.';
+			}
+			if ( 'logoUrl' === $key && '' !== $value && 1 !== preg_match( '/^https:\/\/[^\s]+$/i', $value ) ) {
+				return 'brand.logoUrl must be an https:// URL or empty string.';
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_shape_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'shape must be an object.';
+		}
+		foreach ( $section as $key => $value ) {
+			if ( 'radius' === $key || 'controlRadius' === $key ) {
+				if ( ! is_int( $value ) || $value < self::RADIUS_MIN || $value > self::RADIUS_MAX ) {
+					return 'shape.' . $key . ' must be a whole number from ' . self::RADIUS_MIN . ' to ' . self::RADIUS_MAX . '.';
+				}
+			} elseif ( 'borderWidth' === $key ) {
+				if ( ! is_int( $value ) || $value < self::BORDER_WIDTH_MIN || $value > self::BORDER_WIDTH_MAX ) {
+					return 'shape.borderWidth must be a whole number from ' . self::BORDER_WIDTH_MIN . ' to ' . self::BORDER_WIDTH_MAX . '.';
+				}
+			} elseif ( 'kpiAccentWidth' === $key ) {
+				if ( ! is_int( $value ) || $value < self::KPI_ACCENT_WIDTH_MIN || $value > self::KPI_ACCENT_WIDTH_MAX ) {
+					return 'shape.kpiAccentWidth must be a whole number from ' . self::KPI_ACCENT_WIDTH_MIN . ' to ' . self::KPI_ACCENT_WIDTH_MAX . '.';
+				}
+			} elseif ( 'kpiAccentBar' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::KPI_ACCENT_BAR_KEYS, true ) ) {
+					return 'shape.kpiAccentBar must be top, left, or none.';
+				}
+			} elseif ( 'shadow' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::SHADOW_KEYS, true ) ) {
+					return 'shape.shadow must be none, subtle, soft, or elevated.';
+				}
+			} else {
+				return 'Unknown shape control: ' . (string) $key;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_type_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'type must be an object.';
+		}
+		foreach ( $section as $key => $value ) {
+			if ( 'fontFamily' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::FONT_KEYS, true ) ) {
+					return 'type.fontFamily must be one of: ' . implode( ', ', self::FONT_KEYS ) . '.';
+				}
+			} elseif ( 'headingFontFamily' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::HEADING_FONT_KEYS, true ) ) {
+					return 'type.headingFontFamily must be inherit or one of: ' . implode( ', ', self::FONT_KEYS ) . '.';
+				}
+			} elseif ( 'kpiWeight' === $key || 'headingWeight' === $key ) {
+				if ( ! is_int( $value ) || ! in_array( $value, self::WEIGHT_KEYS, true ) ) {
+					return 'type.' . $key . ' must be 600, 700, or 800.';
+				}
+			} elseif ( 'labelCase' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::LABEL_CASE_KEYS, true ) ) {
+					return 'type.labelCase must be uppercase, capitalize, or normal.';
+				}
+			} elseif ( 'letterSpacing' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::LETTER_SPACING_KEYS, true ) ) {
+					return 'type.letterSpacing must be tight, normal, or wide.';
+				}
+			} elseif ( 'kpiScale' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::KPI_SCALE_KEYS, true ) ) {
+					return 'type.kpiScale must be compact, default, or large.';
+				}
+			} else {
+				return 'Unknown type control: ' . (string) $key;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_layout_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'layout must be an object.';
+		}
+		$enums = array(
+			'maxWidth'            => self::MAX_WIDTH_KEYS,
+			'density'             => self::DENSITY_KEYS,
+			'headerStyle'         => self::HEADER_STYLE_KEYS,
+			'sectionHeadingStyle' => self::SECTION_HEADING_STYLE_KEYS,
+			'tableStyle'          => self::TABLE_STYLE_KEYS,
+		);
+		foreach ( $section as $key => $value ) {
+			if ( ! array_key_exists( $key, $enums ) ) {
+				return 'Unknown layout control: ' . (string) $key;
+			}
+			if ( ! is_string( $value ) || ! in_array( $value, $enums[ $key ], true ) ) {
+				return 'layout.' . $key . ' must be one of: ' . implode( ', ', $enums[ $key ] ) . '.';
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_charts_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'charts must be an object.';
+		}
+		foreach ( $section as $key => $value ) {
+			if ( 'palette' === $key ) {
+				if ( ! is_array( $value ) || count( $value ) < self::CHART_PALETTE_MIN || count( $value ) > self::CHART_PALETTE_MAX ) {
+					return 'charts.palette must be an array of ' . self::CHART_PALETTE_MIN . ' to ' . self::CHART_PALETTE_MAX . ' colors.';
+				}
+				foreach ( $value as $c ) {
+					if ( ! is_string( $c ) || ! self::is_color( $c ) ) {
+						return 'Invalid color in charts.palette. Use #rgb, #rrggbb, or rgb()/rgba().';
+					}
+				}
+			} elseif ( 'strokeWidth' === $key ) {
+				if ( ! is_int( $value ) || $value < self::CHART_STROKE_MIN || $value > self::CHART_STROKE_MAX ) {
+					return 'charts.strokeWidth must be a whole number from ' . self::CHART_STROKE_MIN . ' to ' . self::CHART_STROKE_MAX . '.';
+				}
+			} elseif ( 'barRadius' === $key ) {
+				if ( ! is_int( $value ) || $value < self::CHART_BAR_RADIUS_MIN || $value > self::CHART_BAR_RADIUS_MAX ) {
+					return 'charts.barRadius must be a whole number from ' . self::CHART_BAR_RADIUS_MIN . ' to ' . self::CHART_BAR_RADIUS_MAX . '.';
+				}
+			} elseif ( 'gridStyle' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::CHART_GRID_STYLE_KEYS, true ) ) {
+					return 'charts.gridStyle must be both, horizontal, or none.';
+				}
+			} elseif ( 'gridDash' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::CHART_GRID_DASH_KEYS, true ) ) {
+					return 'charts.gridDash must be solid, dashed, or dotted.';
+				}
+			} elseif ( 'fillOpacity' === $key ) {
+				if ( ( ! is_int( $value ) && ! is_float( $value ) ) || $value < 0 || $value > 1 ) {
+					return 'charts.fillOpacity must be a number between 0 and 1.';
+				}
+			} elseif ( 'showDots' === $key ) {
+				if ( ! is_bool( $value ) ) {
+					return 'charts.showDots must be true or false.';
+				}
+			} else {
+				return 'Unknown charts control: ' . (string) $key;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $section
+	 */
+	private static function validate_visibility_patch( $section ): ?string {
+		if ( null === $section ) {
+			return null;
+		}
+		if ( ! is_array( $section ) ) {
+			return 'visibility must be an object.';
+		}
+		$allowed = array_merge( self::TAB_KEYS, self::SECTION_VISIBILITY_KEYS );
+		foreach ( $section as $key => $value ) {
+			if ( ! in_array( $key, $allowed, true ) ) {
+				return 'Unknown visibility control: ' . (string) $key;
+			}
+			if ( ! is_bool( $value ) ) {
+				return 'visibility.' . $key . ' must be true or false.';
+			}
+		}
+		return null;
+	}
+
+	public static function is_color( string $value ): bool {
 		return 1 === preg_match( self::HEX_PATTERN, $value ) || 1 === preg_match( self::RGBA_PATTERN, $value );
 	}
 }

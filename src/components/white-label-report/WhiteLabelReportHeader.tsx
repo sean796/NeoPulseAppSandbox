@@ -60,13 +60,17 @@ export function WhiteLabelReportHeader({
   theme = DEFAULT_WHITE_LABEL_THEME,
   headerEnd,
 }: WhiteLabelReportHeaderProps) {
+  const headerStyle = theme.layout?.headerStyle ?? "solid";
   return (
     <header
-      className="sticky top-0 z-40 h-12 shrink-0 border-b-2 text-base"
+      className={cn(
+        "sticky top-0 z-40 h-12 shrink-0 text-base",
+        headerStyle === "minimal" ? "border-b" : "border-b-2",
+      )}
       style={{
-        backgroundColor: "var(--wl-topbar-bg)",
-        color: "var(--wl-topbar-ink)",
-        borderBottomColor: "var(--wl-accent)",
+        backgroundColor: headerStyle === "minimal" ? "var(--wl-card-bg)" : "var(--wl-topbar-bg)",
+        color: headerStyle === "minimal" ? "var(--wl-ink)" : "var(--wl-topbar-ink)",
+        borderBottomColor: headerStyle === "bordered" || headerStyle === "minimal" ? "var(--wl-border)" : "var(--wl-accent)",
       }}
     >
       <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">

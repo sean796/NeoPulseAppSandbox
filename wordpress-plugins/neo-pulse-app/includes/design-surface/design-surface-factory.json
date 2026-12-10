@@ -15,11 +15,75 @@
       "mutedText": "#5F6B78",
       "dashedSeries": "#9AA4AF",
       "positive": "#3F6B00",
-      "negative": "#B42318"
+      "negative": "#B42318",
+      "cardHoverBg": "#F6F8FA",
+      "badgeBg": "#EEF2F7",
+      "badgeInk": "#02050A",
+      "chartTooltipBg": "#FFFFFF",
+      "sectionBarColor": "#84BD00"
     },
-    "shape": { "radius": 16 },
-    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
-    "type": { "fontFamily": "poppins" }
+    "brand": {
+      "name": "",
+      "accentPrefix": "",
+      "logoUrl": "",
+      "footerText": ""
+    },
+    "shape": {
+      "radius": 16,
+      "controlRadius": 8,
+      "borderWidth": 1,
+      "kpiAccentBar": "top",
+      "kpiAccentWidth": 2,
+      "shadow": "none"
+    },
+    "type": {
+      "fontFamily": "poppins",
+      "headingFontFamily": "inherit",
+      "kpiWeight": 700,
+      "headingWeight": 700,
+      "labelCase": "uppercase",
+      "letterSpacing": "normal",
+      "kpiScale": "default"
+    },
+    "layout": {
+      "maxWidth": "6xl",
+      "density": "comfortable",
+      "headerStyle": "solid",
+      "sectionHeadingStyle": "bar",
+      "tableStyle": "striped"
+    },
+    "charts": {
+      "palette": [
+        "#84BD00",
+        "#38BDF8",
+        "#3F6B00",
+        "#60A5FA",
+        "#C084FC",
+        "#FBBF24",
+        "#FB7185",
+        "#22D3EE"
+      ],
+      "strokeWidth": 2,
+      "barRadius": 4,
+      "gridStyle": "both",
+      "gridDash": "solid",
+      "fillOpacity": 0.15,
+      "showDots": false
+    },
+    "visibility": {
+      "ai": true,
+      "seo": true,
+      "local-grid": true,
+      "ranked": true,
+      "ppc": true,
+      "spend": true,
+      "tasks": true,
+      "showDateMeta": true,
+      "showClientLogo": true,
+      "showKpiDeltas": true,
+      "showSectionBadges": true,
+      "showFooter": true
+    }
   },
   "agency": {
     "color": {
@@ -37,10 +101,74 @@
       "mutedText": "#5F6B78",
       "dashedSeries": "#9AA4AF",
       "positive": "#3F6B00",
-      "negative": "#B42318"
+      "negative": "#B42318",
+      "cardHoverBg": "#F6F8FA",
+      "badgeBg": "#EEF2F7",
+      "badgeInk": "#02050A",
+      "chartTooltipBg": "#FFFFFF",
+      "sectionBarColor": "#84BD00"
     },
-    "shape": { "radius": 16 },
-    "visibility": { "ai": true, "seo": true, "local-grid": true, "ranked": true, "ppc": true, "spend": true, "tasks": true },
-    "type": { "fontFamily": "poppins" }
+    "brand": {
+      "name": "",
+      "accentPrefix": "",
+      "logoUrl": "",
+      "footerText": ""
+    },
+    "shape": {
+      "radius": 16,
+      "controlRadius": 8,
+      "borderWidth": 1,
+      "kpiAccentBar": "top",
+      "kpiAccentWidth": 2,
+      "shadow": "none"
+    },
+    "type": {
+      "fontFamily": "poppins",
+      "headingFontFamily": "inherit",
+      "kpiWeight": 700,
+      "headingWeight": 700,
+      "labelCase": "uppercase",
+      "letterSpacing": "normal",
+      "kpiScale": "default"
+    },
+    "layout": {
+      "maxWidth": "6xl",
+      "density": "comfortable",
+      "headerStyle": "solid",
+      "sectionHeadingStyle": "bar",
+      "tableStyle": "striped"
+    },
+    "charts": {
+      "palette": [
+        "#84BD00",
+        "#38BDF8",
+        "#3F6B00",
+        "#60A5FA",
+        "#C084FC",
+        "#FBBF24",
+        "#FB7185",
+        "#22D3EE"
+      ],
+      "strokeWidth": 2,
+      "barRadius": 4,
+      "gridStyle": "both",
+      "gridDash": "solid",
+      "fillOpacity": 0.15,
+      "showDots": false
+    },
+    "visibility": {
+      "ai": true,
+      "seo": true,
+      "local-grid": true,
+      "ranked": true,
+      "ppc": true,
+      "spend": true,
+      "tasks": true,
+      "showDateMeta": true,
+      "showClientLogo": true,
+      "showKpiDeltas": true,
+      "showSectionBadges": true,
+      "showFooter": true
+    }
   }
 }

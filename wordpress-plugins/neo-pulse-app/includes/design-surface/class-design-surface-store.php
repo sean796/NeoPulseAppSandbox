@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Design_Surface_Store {
 
 	private const DB_VERSION_OPTION = 'neo_pulse_design_surface_db_version';
-	private const DB_VERSION        = '3';
+	private const DB_VERSION        = '4';
 	public const AGENCY_SLUG        = 'agency';
 	public const MATT_SLUG          = 'matt';
 	/** client slug => user id of the login that last issued that client's share link. */
@@ -73,6 +73,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 			) $charset;"
 		);
 		self::migrate_legacy_user_tokens();
+		dbDelta( Neo_Pulse_App_Design_Surface_Revisions::schema_sql( $charset ) );
 
 		if ( null === self::get_brand_by_slug( self::AGENCY_SLUG ) ) {
 			self::insert_brand( 'Agency', self::AGENCY_SLUG, Neo_Pulse_App_Design_Surface_Catalog::factory_agency(), true, 0 );
@@ -471,6 +472,39 @@ class Neo_Pulse_App_Design_Surface_Store {
 			array( 'client_slug' => $client_slug, 'brand_id' => $brand_id, 'updated_at' => $now, 'updated_by' => $updated_by ),
 			array( '%s', '%d', '%s', '%d' )
 		);
+	}
+
+	public static function unassign_brand( string $client_slug ): void {
+		global $wpdb;
+		$wpdb->delete( self::assignment_table(), array( 'client_slug' => $client_slug ), array( '%s' ) );
+	}
+
+	public static function rename_brand( int $brand_id, string $name, string $slug, int $updated_by ): bool {
+		global $wpdb;
+		$existing = self::get_brand_by_slug( $slug );
+		if ( null !== $existing && (int) $existing['id'] !== $brand_id ) {
+			return false;
+		}
+		$wpdb->update(
+			self::brand_table(),
+			array( 'name' => $name, 'slug' => $slug, 'updated_at' => gmdate( 'Y-m-d H:i:s' ), 'updated_by' => $updated_by ),
+			array( 'id' => $brand_id ),
+			array( '%s', '%s', '%s', '%d' ),
+			array( '%d' )
+		);
+		return true;
+	}
+
+	public static function delete_brand( int $brand_id, int $fallback_brand_id ): void {
+		global $wpdb;
+		$wpdb->update(
+			self::assignment_table(),
+			array( 'brand_id' => $fallback_brand_id, 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ),
+			array( 'brand_id' => $brand_id ),
+			array( '%d', '%s' ),
+			array( '%d' )
+		);
+		$wpdb->delete( self::brand_table(), array( 'id' => $brand_id ), array( '%d' ) );
 	}
 
 	/**

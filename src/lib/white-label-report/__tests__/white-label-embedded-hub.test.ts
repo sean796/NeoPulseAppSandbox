@@ -51,7 +51,8 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ppc", label: "PPC" },');
     expect(page).toContain("useReportDesign");
     expect(page).not.toContain("data-wl-skin");
-    expect(page).toContain("UniversalStudioHeader");
+    expect(page).not.toContain("UniversalStudioHeader");
+    expect(page).not.toContain('title="/reporting"');
     expect(page).toContain("reportingSplashVisible");
     expect(page).toContain("clientReportMatchesRequest");
     expect(page).not.toContain("WhiteLabelStudioToolbar");
