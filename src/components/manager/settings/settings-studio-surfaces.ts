@@ -1,5 +1,9 @@
 import { cn } from "@/lib/utils";
 
+import {
+  PROPERTIES_OVERVIEW_PANEL_CLASS,
+} from "@/components/integrations/wordpress/wordpress-properties-surfaces";
+
 /**
  * Settings studio tokens share Properties dock chrome, but the content stack
  * must NOT use `.properties-overview` (that CSS forces all text to white).
@@ -11,10 +15,12 @@ export {
   PROPERTIES_DOCK_ROW_CLASS as SETTINGS_STUDIO_DOCK_ROW_CLASS,
   PROPERTIES_DOCK_ACTIVE_ROW_CLASS as SETTINGS_STUDIO_DOCK_ACTIVE_ROW_CLASS,
   propertiesDockRowStripeClass as settingsDockRowStripeClass,
-  PROPERTIES_OVERVIEW_PANEL_CLASS as SETTINGS_STUDIO_PANEL_CLASS,
   PROPERTIES_OVERVIEW_PANEL_TITLE_CLASS as SETTINGS_STUDIO_PANEL_TITLE_CLASS,
   PROPERTIES_OVERVIEW_CTA_CLASS as SETTINGS_STUDIO_CTA_CLASS,
 } from "@/components/integrations/wordpress/wordpress-properties-surfaces";
+
+/** Panel inside SETTINGS_STUDIO_STACK_CLASS: shrink-0 so the stack scrolls instead of clipping rows. */
+export const SETTINGS_STUDIO_PANEL_CLASS = cn(PROPERTIES_OVERVIEW_PANEL_CLASS, "shrink-0");
 
 /** Fixed dock head row (matches Properties toolbar band height; no clip). */
 export const SETTINGS_STUDIO_DOCK_HEAD_CLASS =
