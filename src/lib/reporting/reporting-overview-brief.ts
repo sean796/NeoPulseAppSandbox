@@ -18,7 +18,7 @@ import {
   type WeeklySummaryMetrics,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 
-export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v7";
+export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v8";
 
 export const PriorityFixSchema = z.object({
   title: z.string().min(1).max(100),
@@ -28,9 +28,10 @@ export const PriorityFixSchema = z.object({
 export type PriorityFix = z.infer<typeof PriorityFixSchema>;
 
 export const ClientMeetingNotesSchema = z.object({
-  summary: z.string().min(1).max(320),
-  talkingPoints: z.array(z.string().min(1).max(240)).min(2).max(5),
-  questionsForLeads: z.array(z.string().min(1).max(220)).min(1).max(3),
+  executiveSummary: z.string().min(1).max(600),
+  siteHighlights: z.array(z.string().min(1).max(340)).min(3).max(5),
+  workAndTasks: z.array(z.string().min(1).max(340)).min(2).max(4),
+  nextMonthFocus: z.array(z.string().min(1).max(340)).min(2).max(4),
 });
 
 export type ClientMeetingNotes = z.infer<typeof ClientMeetingNotesSchema>;
@@ -61,7 +62,7 @@ export type ReportingOverviewBriefResult = {
 };
 
 type CachedReportingOverviewBrief = {
-  version: 7;
+  version: 8;
   fingerprint: string;
   generatedAt: string;
   brief: ReportingOverviewBrief;
@@ -132,20 +133,26 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
           meetingNotes: {
             type: "object",
             additionalProperties: false,
-            required: ["summary", "talkingPoints", "questionsForLeads"],
+            required: ["executiveSummary", "siteHighlights", "workAndTasks", "nextMonthFocus"],
             properties: {
-              summary: { type: "string", minLength: 1, maxLength: 320 },
-              talkingPoints: {
+              executiveSummary: { type: "string", minLength: 1, maxLength: 600 },
+              siteHighlights: {
+                type: "array",
+                minItems: 3,
+                maxItems: 5,
+                items: { type: "string", minLength: 1, maxLength: 340 },
+              },
+              workAndTasks: {
                 type: "array",
                 minItems: 2,
-                maxItems: 5,
-                items: { type: "string", minLength: 1, maxLength: 240 },
+                maxItems: 4,
+                items: { type: "string", minLength: 1, maxLength: 340 },
               },
-              questionsForLeads: {
+              nextMonthFocus: {
                 type: "array",
-                minItems: 1,
-                maxItems: 3,
-                items: { type: "string", minLength: 1, maxLength: 220 },
+                minItems: 2,
+                maxItems: 4,
+                items: { type: "string", minLength: 1, maxLength: 340 },
               },
             },
           },
@@ -214,14 +221,24 @@ function buildSiteMetricsEntry(
   return siteEntry;
 }
 
-/** Compact portfolio SEO repo packet (~4KB vs ~27KB) with GA4, GSC, GBP, AI visibility, and leads so the model can prescribe concrete ranking fixes. */
-function buildCompactOverviewPacket(metrics: WeeklySummaryMetrics): string {
+/** Compact portfolio SEO repo packet (~4KB vs ~27KB) with GA4, GSC, GBP, AI visibility, leads, and completed tasks so the model can prescribe concrete ranking fixes and detailed meeting briefs. */
+function buildCompactOverviewPacket(
+  metrics: WeeklySummaryMetrics,
+  completedTasksBySite?: Record<string, string[]>,
+): string {
   const cards = baselineClientCards(metrics);
   const clientById = new Map(metrics.clients.map((c) => [c.site.id, c]));
   return JSON.stringify({
     endDate: metrics.endDate,
     siteCount: cards.length,
-    sites: cards.map((c) => buildSiteMetricsEntry(c, clientById.get(c.siteId))),
+    sites: cards.map((c) => {
+      const entry = buildSiteMetricsEntry(c, clientById.get(c.siteId));
+      const completed = completedTasksBySite?.[c.siteId];
+      if (completed && completed.length > 0) {
+        entry.completedTasks = completed.slice(0, 8);
+      }
+      return entry;
+    }),
   });
 }
 
@@ -233,7 +250,7 @@ export function computeReportingMetricsFingerprint(metrics: WeeklySummaryMetrics
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v7-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v8-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function readCachedReportingOverviewBrief(
@@ -243,11 +260,11 @@ export function readCachedReportingOverviewBrief(
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 7 || parsed.fingerprint !== fingerprint) return null;
+    if (parsed.version !== 8 || parsed.fingerprint !== fingerprint) return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 7,
+      version: 8,
       fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -262,11 +279,11 @@ export function readLatestCachedReportingOverviewBrief(): CachedReportingOvervie
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 7 || typeof parsed.fingerprint !== "string") return null;
+    if (parsed.version !== 8 || typeof parsed.fingerprint !== "string") return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 7,
+      version: 8,
       fingerprint: parsed.fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -389,7 +406,7 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
       "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
       "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
-      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write this as an AISEO Handoff Sheet from OUR agency perspective using 'we' so our account leads can speak directly to the client in their meeting): summary (1 to 2 confident, client-ready opening sentences framing where the account stands with real numbers, seasonal context, and our focus); talkingPoints (3 to 5 concrete talking points written from our agency perspective explaining what the numbers mean, what we are shipping next across SEO, local GBP, and AI visibility, and how we are driving growth or recovery); questionsForLeads (1 to 3 proactive client-alignment prompts for the lead to confirm in the meeting, such as upcoming promos, priority services, or seasonal offers, never internal debugging questions like 'did something break').",
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account).",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -404,6 +421,7 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
 
 export async function getOrGenerateReportingOverviewBrief(args: {
   metrics: WeeklySummaryMetrics;
+  completedTasksBySite?: Record<string, string[]>;
   forceRefresh?: boolean;
   signal?: AbortSignal;
 }): Promise<ReportingOverviewBriefResult> {
@@ -420,7 +438,7 @@ export async function getOrGenerateReportingOverviewBrief(args: {
     }
   }
 
-  const metricsPacketJson = buildCompactOverviewPacket(args.metrics);
+  const metricsPacketJson = buildCompactOverviewPacket(args.metrics, args.completedTasksBySite);
   const [baseWinRatesText, portfolioRewards] = await Promise.all([
     fetchWinRatesText(args.signal),
     fetchPortfolioStrategyRewards(1),
@@ -442,7 +460,7 @@ export async function getOrGenerateReportingOverviewBrief(args: {
 
   const generatedAt = new Date().toISOString();
   writeCachedReportingOverviewBrief({
-    version: 7,
+    version: 8,
     fingerprint,
     generatedAt,
     brief: data,
@@ -555,7 +573,7 @@ export function updateCachedSitePriorityFixes(
     ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, fixes } : c))
     : [...cached.brief.siteCallouts, { siteId, fixes }];
   writeCachedReportingOverviewBrief({
-    version: 7,
+    version: 8,
     fingerprint,
     generatedAt,
     brief: { ...cached.brief, siteCallouts: nextCallouts },

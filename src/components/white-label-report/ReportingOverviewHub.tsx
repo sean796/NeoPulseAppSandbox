@@ -1043,8 +1043,24 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       setMetrics(data);
       setMetricsLoading(false);
 
+      const completedTasksBySite: Record<string, string[]> = {};
+      for (const client of data.clients) {
+        const prefix = `${client.site.name}: `;
+        const doneForSite = teamTasks
+          .filter(
+            (t) =>
+              t.status === "done" &&
+              (t.wordpressSiteId === client.site.id ||
+                (Array.isArray(t.wordpressSiteIds) && t.wordpressSiteIds.includes(client.site.id)) ||
+                t.title.startsWith(prefix)),
+          )
+          .map((t) => (t.title.startsWith(prefix) ? t.title.slice(prefix.length) : t.title));
+        if (doneForSite.length > 0) completedTasksBySite[client.site.id] = doneForSite;
+      }
+
       const result = await getOrGenerateReportingOverviewBrief({
         metrics: data,
+        completedTasksBySite,
         forceRefresh: true,
         signal: ctrl.signal,
       });
@@ -1116,7 +1132,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           const snapFingerprint = serverShare.briefSnapshot.fingerprint;
           const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
           writeCachedReportingOverviewBrief({
-            version: 7,
+            version: 8,
             fingerprint: snapFingerprint,
             generatedAt: snapGeneratedAt,
             brief: serverShare.briefSnapshot.brief,
@@ -1131,8 +1147,24 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           setMetricsLoading(false);
           setBriefLoading(true);
           try {
+            const completedTasksBySite: Record<string, string[]> = {};
+            for (const client of data.clients) {
+              const prefix = `${client.site.name}: `;
+              const doneForSite = teamTasks
+                .filter(
+                  (t) =>
+                    t.status === "done" &&
+                    (t.wordpressSiteId === client.site.id ||
+                      (Array.isArray(t.wordpressSiteIds) &&
+                        t.wordpressSiteIds.includes(client.site.id)) ||
+                      t.title.startsWith(prefix)),
+                )
+                .map((t) => (t.title.startsWith(prefix) ? t.title.slice(prefix.length) : t.title));
+              if (doneForSite.length > 0) completedTasksBySite[client.site.id] = doneForSite;
+            }
             const generated = await getOrGenerateReportingOverviewBrief({
               metrics: data,
+              completedTasksBySite,
               forceRefresh: false,
             });
             setBriefResult(generated);
