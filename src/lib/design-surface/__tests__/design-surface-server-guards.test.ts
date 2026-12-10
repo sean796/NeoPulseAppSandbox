@@ -49,6 +49,20 @@ describe("design surface server guards (source-level)", () => {
     expect(handlers).not.toMatch(/\$body\[\s*'userId'\s*\]|\$body\[\s*'user_id'\s*\]/);
   });
 
+  it("a share issued from a login uses that login's saved design", () => {
+    const share = functionBody(service, "share_brand_for_client");
+    expect(share).toContain("share_design_user_id");
+    expect(share).toContain("read_saved_user_design");
+    expect(share.indexOf("read_saved_user_design")).toBeLessThan(share.indexOf("::brand_for_client"));
+    const store = read("class-design-surface-store.php");
+    expect(store).toContain("function set_share_design_user");
+    const issuer = readFileSync(
+      join(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/organic-dashboard/class-organic-dashboard-white-label.php"),
+      "utf8",
+    );
+    expect(issuer).toContain("set_share_design_user( $slug, (int) $user['id'] )");
+  });
+
   it("the share lookup is public and handled before the session check", () => {
     const share = handlers.indexOf("$sub === 'share'");
     const session = handlers.indexOf("Neo_Pulse_App_Auth_Session::require_user()");

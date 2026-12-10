@@ -1,7 +1,7 @@
 <?php
 /**
  * /api/design-surface/* routes.
- * Session routes use the signed-in user. `share` is public and returns brand design only.
+ * Session routes use the signed-in user. `share` is public and returns the design for that client share.
  * `mcp` authenticates with the user's bearer token inside the MCP handler.
  *
  * @package Neo_Pulse_App

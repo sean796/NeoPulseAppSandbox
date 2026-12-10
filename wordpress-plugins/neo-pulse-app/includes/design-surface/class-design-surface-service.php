@@ -247,12 +247,25 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	/**
-	 * Public share-link lookup: the brand design for one client (no user data).
+	 * Public share-link lookup. No user identity in the response.
+	 * When a login has issued this client's share and that login has a saved design, the share uses that design.
+	 * Otherwise the assigned brand (Agency when none).
 	 *
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
 	public static function share_brand_for_client( string $client_slug ): array {
-		$brand = Neo_Pulse_App_Design_Surface_Store::brand_for_client( sanitize_title( $client_slug ) );
+		$slug    = sanitize_title( $client_slug );
+		$user_id = Neo_Pulse_App_Design_Surface_Store::share_design_user_id( $slug );
+		if ( $user_id > 0 ) {
+			$saved = Neo_Pulse_App_Design_Surface_Store::read_saved_user_design( $user_id );
+			if ( 'invalid' === $saved['state'] ) {
+				return self::error( 500, self::CORRUPT );
+			}
+			if ( 'ok' === $saved['state'] ) {
+				return self::ok( array( 'design' => $saved['doc'] ) );
+			}
+		}
+		$brand = Neo_Pulse_App_Design_Surface_Store::brand_for_client( $slug );
 		if ( null === $brand ) {
 			return self::error( 500, 'Brand design is missing or invalid.' );
 		}

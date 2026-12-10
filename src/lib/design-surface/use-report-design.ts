@@ -21,7 +21,7 @@ export type ReportDesign = {
 
 /**
  * Logged-in Pulse report: the signed-in user's design.
- * Share link: the brand design assigned to the client (Agency when none).
+ * Share link: the saved design of the login that issued the share, or the client's brand when that login has not saved one.
  * Until the design loads, the factory design for that surface is shown.
  */
 export function useReportDesign(args: { embedded: boolean; clientSlug: string }): ReportDesign {

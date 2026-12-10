@@ -273,6 +273,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		}
 
 		$slug         = self::client_slug_from_site( $site );
+		Neo_Pulse_App_Design_Surface_Store::set_share_design_user( $slug, (int) $user['id'] );
 		$token        = self::sign_token( $site_id );
 		$overview_tok = self::sign_token( self::OVERVIEW_SHARE_SUBJECT );
 		$origin       = self::share_public_origin();

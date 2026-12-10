@@ -14,6 +14,8 @@ class Neo_Pulse_App_Design_Surface_Store {
 	private const DB_VERSION        = '2';
 	public const AGENCY_SLUG        = 'agency';
 	public const MATT_SLUG          = 'matt';
+	/** client slug => user id of the login that last issued that client's share link. */
+	private const SHARE_USER_OPTION = 'neo_pulse_share_design_user';
 
 	public static function maybe_install_tables(): void {
 		if ( get_option( self::DB_VERSION_OPTION ) === self::DB_VERSION ) {
@@ -97,6 +99,51 @@ class Neo_Pulse_App_Design_Surface_Store {
 			return Neo_Pulse_App_Design_Surface_Catalog::factory_user();
 		}
 		return self::decode_valid( (string) $json );
+	}
+
+	/**
+	 * The design this user actually saved. Missing when they have no row.
+	 * Invalid when the row exists but will not parse.
+	 *
+	 * @return array{state:'missing'|'invalid'|'ok',doc?:array<string,mixed>}
+	 */
+	public static function read_saved_user_design( int $user_id ): array {
+		global $wpdb;
+		$json = $wpdb->get_var(
+			$wpdb->prepare( 'SELECT doc_json FROM ' . self::user_table() . ' WHERE user_id = %d', $user_id )
+		);
+		if ( null === $json ) {
+			return array( 'state' => 'missing' );
+		}
+		$doc = self::decode_valid( (string) $json );
+		if ( null === $doc ) {
+			return array( 'state' => 'invalid' );
+		}
+		return array( 'state' => 'ok', 'doc' => $doc );
+	}
+
+	/** Remember which login issued this client's share link. Later edits to that login's design show on the share. */
+	public static function set_share_design_user( string $client_slug, int $user_id ): void {
+		$slug = sanitize_title( $client_slug );
+		if ( $slug === '' || $user_id <= 0 ) {
+			return;
+		}
+		$map          = get_option( self::SHARE_USER_OPTION, array() );
+		$map          = is_array( $map ) ? $map : array();
+		$map[ $slug ] = $user_id;
+		update_option( self::SHARE_USER_OPTION, $map, false );
+	}
+
+	public static function share_design_user_id( string $client_slug ): int {
+		$slug = sanitize_title( $client_slug );
+		if ( $slug === '' ) {
+			return 0;
+		}
+		$map = get_option( self::SHARE_USER_OPTION, array() );
+		if ( ! is_array( $map ) || ! isset( $map[ $slug ] ) ) {
+			return 0;
+		}
+		return (int) $map[ $slug ];
 	}
 
 	/**
@@ -369,7 +416,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT DISTINCT u.id, u.email, u.display_name FROM ' . Neo_Pulse_App_Teams_Store::users_table() . ' u
+				'SELECT DISTINCT u.id, u.email, u.display_name FROM ' . Neo_Pulse_App_Teams_Store::users_table_sql() . ' u
 				INNER JOIN ' . $wpdb->prefix . 'neo_pulse_team_members m ON m.user_id = u.id AND m.status = %s
 				WHERE m.team_id IN (
 					SELECT team_id FROM ' . $wpdb->prefix . "neo_pulse_team_members
