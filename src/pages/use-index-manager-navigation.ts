@@ -241,13 +241,12 @@ export function useIndexManagerNavigation({
 
   const openOrganicReportingTab = useCallback(
     (siteId: string) => {
-      const enabled = sites.filter((s) => s.enabled !== false);
-      const site = enabled.find((s) => s.id === siteId);
+      const site = sites.find((s) => s.id === siteId);
       if (!site) return;
       setActiveWordPressSiteId(site.id);
-      handleManagerTabChange(ORGANIC_REPORTING_MANAGER_TAB);
+      navigate(`/organic-reporting?site=${encodeURIComponent(site.id)}`);
     },
-    [sites, setActiveWordPressSiteId, handleManagerTabChange],
+    [sites, setActiveWordPressSiteId, navigate],
   );
 
   useEffect(() => {

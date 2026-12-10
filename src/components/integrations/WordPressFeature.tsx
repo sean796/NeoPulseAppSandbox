@@ -430,8 +430,12 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
         </aside>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
           {propertySlug && displaySite ? (
-            <PropertyProfilePage
-              site={displaySite}
+            <div
+              key={displaySite.id}
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden animate-profile-fade"
+            >
+              <PropertyProfilePage
+                site={displaySite}
               activeSectionId={profileSectionId}
               onActiveSectionChange={setProfileSectionId}
               settingsSubSectionId={settingsSubSectionId}
@@ -474,6 +478,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
                 setSettingsSubSectionId("tests");
               }}
             />
+            </div>
           ) : (
             <PortfolioOverviewPanel />
           )}

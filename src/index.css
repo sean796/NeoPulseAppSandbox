@@ -377,7 +377,7 @@ All colors MUST be HSL.
   }
 
   html {
-    font-size: 100%;
+    font-size: 18px;
     scrollbar-gutter: auto;
   }
 
@@ -398,16 +398,32 @@ All colors MUST be HSL.
     padding-inline-end: 0;
   }
 
+  @keyframes neo-profile-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .animate-profile-fade {
+    animation: neo-profile-fade 180ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-profile-fade {
+      animation: none;
+    }
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     font-size: var(--font-size-min);
     line-height: 1.5;
-    letter-spacing: -0.011em;
     font-optical-sizing: auto;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
 
   /** HTML small element defaults to smaller than parent - enforce UI floor */
@@ -415,9 +431,9 @@ All colors MUST be HSL.
     font-size: var(--font-size-min);
   }
 
-  /** Content Optimizer / Overview tab: Inter + 1rem floor on all copy */
+  /** Content Optimizer / Overview tab: system UI + 1rem floor on all copy */
   .neo-pulse-overview-tab {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     font-size: var(--font-size-min);
   }
 
@@ -429,9 +445,9 @@ All colors MUST be HSL.
     font-size: inherit;
   }
 
-  /** API tab: Inter + 1rem floor; overrides WP theme link/table sizes on SPA. */
+  /** API tab: system UI + 1rem floor; overrides WP theme link/table sizes on SPA. */
   .neo-pulse-api-tab {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     font-size: var(--font-size-min);
   }
 

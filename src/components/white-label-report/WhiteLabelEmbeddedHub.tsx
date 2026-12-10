@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT } from "@/lib/reporting-nav";
+import { useSearchParams } from "react-router-dom";
+import {
+  NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT,
+  NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT,
+  type OpenOrganicReportingDetail,
+} from "@/lib/reporting-nav";
 import { Check, LayoutGrid, Link2, Search, X } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
@@ -34,7 +39,11 @@ function siteLabel(site: WordPressSite): string {
 export function WhiteLabelEmbeddedHub() {
   const { sites } = useWordPressSites();
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
-  const [viewMode, setViewMode] = useState<"overview" | "site">("overview");
+  const [searchParams] = useSearchParams();
+  const initialSiteParam = searchParams.get("site");
+  const [viewMode, setViewMode] = useState<"overview" | "site">(
+    initialSiteParam ? "site" : "overview",
+  );
   const [siteSearchQuery, setSiteSearchQuery] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
@@ -82,10 +91,29 @@ export function WhiteLabelEmbeddedHub() {
   }, [activeSite?.id, shareBusy, sites]);
 
   useEffect(() => {
+    const siteParam = searchParams.get("site");
+    if (siteParam) {
+      setActiveWordPressSiteId(siteParam);
+      setViewMode("site");
+    }
+  }, [searchParams, setActiveWordPressSiteId]);
+
+  useEffect(() => {
     const showOverview = () => setViewMode("overview");
+    const openSite = (event: Event) => {
+      const detail = (event as CustomEvent<OpenOrganicReportingDetail>).detail;
+      if (detail?.siteId) {
+        setActiveWordPressSiteId(detail.siteId);
+        setViewMode("site");
+      }
+    };
     window.addEventListener(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT, showOverview);
-    return () => window.removeEventListener(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT, showOverview);
-  }, []);
+    window.addEventListener(NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT, openSite);
+    return () => {
+      window.removeEventListener(NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT, showOverview);
+      window.removeEventListener(NEO_PULSE_OPEN_ORGANIC_REPORTING_EVENT, openSite);
+    };
+  }, [setActiveWordPressSiteId]);
 
   const handleSelectSite = useCallback(
     (siteId: string) => {

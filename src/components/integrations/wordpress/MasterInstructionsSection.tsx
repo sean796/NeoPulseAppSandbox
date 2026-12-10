@@ -80,6 +80,8 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const [sources, setSources] = useState<MasterInstructionSource[]>([]);
+  const [manualText, setManualText] = useState("");
+  const manualEditorRef = useRef<HTMLTextAreaElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -94,7 +96,11 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
     void (async () => {
       try {
         const payload = await loadMasterInstructionsFromCloud(siteId);
-        if (!cancelled) setSources(payload.sources);
+        if (!cancelled) {
+          setSources(payload.sources);
+          const manual = payload.sources.find((s) => s.name === "master-rules.md");
+          setManualText(manual?.content ?? "");
+        }
       } catch (e) {
         if (!cancelled) {
           notify.error(e instanceof Error ? e.message : "Could not load master instructions");
@@ -299,10 +305,33 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
     .map((s) => `=== FILE: ${s.name} ===\n${s.content}`)
     .join("\n\n");
 
+  const saveManualText = (nextContent: string) => {
+    const trimmed = nextContent.trim();
+    const others = sources.filter((s) => s.name !== "master-rules.md");
+    const next: MasterInstructionSource[] = trimmed
+      ? [...others, { name: "master-rules.md", content: trimmed, addedAt: Date.now() }]
+      : others;
+    void persist(next);
+  };
+
+  const applyFormat = (prefix: string, suffix = "") => {
+    const el = manualEditorRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? manualText.length;
+    const end = el.selectionEnd ?? manualText.length;
+    const selected = manualText.slice(start, end) || "text";
+    const next = `${manualText.slice(0, start)}${prefix}${selected}${suffix}${manualText.slice(end)}`;
+    setManualText(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    });
+  };
+
   if (layout === "dropdown") {
     return (
       <div
-        className={`mt-2 flex w-full flex-col gap-2 ${COPY}`}
+        className={`mt-2 flex w-full flex-col gap-2.5 ${COPY}`}
         onDragEnter={onDropZoneDragEnter}
         onDragLeave={onDropZoneDragLeave}
         onDragOver={onDropZoneDragOver}
@@ -316,17 +345,49 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
           disabled={disabled || busy}
           tabIndex={-1}
         />
-        <div className="flex h-8 shrink-0 items-center">
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2">
           <h3 className={PROPERTIES_OVERVIEW_PANEL_TITLE_CLASS}>Master Rules</h3>
-          <button
-            type="button"
-            className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Open master rules files"
-            onClick={() => setFilesOpen(true)}
-          >
-            <FileText className="h-4 w-4" aria-hidden />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => applyFormat("**", "**")}
+              title="Bold"
+              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base font-bold text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => applyFormat("_", "_")}
+              title="Italic"
+              className="inline-flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-base italic text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+            >
+              I
+            </button>
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => applyFormat("\n- ")}
+              title="Bullet list"
+              className="inline-flex h-7 px-2 items-center justify-center rounded bg-zinc-900 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+            >
+              List
+            </button>
+          </div>
         </div>
+        <textarea
+          ref={manualEditorRef}
+          value={manualText}
+          disabled={disabled || busy}
+          onChange={(e) => setManualText(e.target.value)}
+          onBlur={(e) => saveManualText(e.target.value)}
+          rows={5}
+          placeholder="Write master rules, brand guidelines, tone, or restrictions..."
+          aria-label="Master Rules"
+          className="w-full resize-y rounded-md bg-zinc-900 px-3 py-2.5 text-base leading-relaxed text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+        />
         <div
           role="button"
           tabIndex={disabled || busy ? -1 : 0}
@@ -341,7 +402,7 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
               onPickFiles();
             }
           }}
-          className={`flex h-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-white/25 bg-ui-field p-2 ${
+          className={`flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-white/20 bg-zinc-900/60 px-3 ${
             isDragging ? "ring-2 ring-primary" : ""
           }`}
         >
@@ -351,20 +412,11 @@ export const MasterInstructionsSection: React.FC<MasterInstructionsSectionProps>
             </span>
           ) : (
             <>
-              <Upload className="master-rules-drop-hint h-5 w-5" aria-hidden />
+              <Upload className="master-rules-drop-hint h-4 w-4" aria-hidden />
               <span className="master-rules-drop-hint text-base">Drop files</span>
             </>
           )}
         </div>
-        <MasterRulesFilesDialog
-          open={filesOpen}
-          onOpenChange={setFilesOpen}
-          sources={sources}
-          disabled={disabled}
-          editing={editing}
-          busy={busy}
-          onRemoveAt={removeAt}
-        />
       </div>
     );
   }

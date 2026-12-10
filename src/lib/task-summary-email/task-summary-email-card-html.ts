@@ -114,7 +114,7 @@ function barHtml(widthPct: number, fill: string, height = 8): string {
   const safe = Math.max(0, Math.min(100, Math.round(widthPct)));
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:${TRACK_BG};border-radius:999px;overflow:hidden;">
 <tr>
-${safe > 0 ? `<td width="${safe}%" height="${height}" style="background:${fill};height:${height}px;line-height:${height}px;font-size:1px;border-radius:999px;">&nbsp;</td>` : ""}
+${safe > 0 ? `<td bgcolor="${fill}" width="${safe}%" height="${height}" style="background-color:${fill};height:${height}px;line-height:${height}px;font-size:1px;border-radius:999px;">&nbsp;</td>` : ""}
 ${safe < 100 ? `<td width="${100 - safe}%" height="${height}" style="height:${height}px;line-height:${height}px;font-size:1px;">&nbsp;</td>` : ""}
 </tr>
 </table>`;
@@ -125,14 +125,14 @@ function renderPortfolioPulse(cards: TaskSummaryClientCard[]): string {
   if (counts.total === 0) return "";
   const seg = (n: number, color: string) =>
     n > 0
-      ? `<td width="${Math.max(4, Math.round((n / counts.total) * 100))}%" height="10" style="background:${color};height:10px;line-height:10px;font-size:1px;">&nbsp;</td>`
+      ? `<td bgcolor="${color}" width="${Math.max(4, Math.round((n / counts.total) * 100))}%" height="10" style="background-color:${color};height:10px;line-height:10px;font-size:1px;">&nbsp;</td>`
       : "";
   const badge = (n: number, label: string, color: string) =>
     n > 0
       ? `<span style="${FONT}font-size:13px;font-weight:700;color:${color};margin-right:14px;">&#9679; ${n} ${label}</span>`
       : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-radius:6px;margin:0 0 14px 0;">
-<tr><td style="padding:14px 18px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${CARD_BG}" style="background-color:${CARD_BG};border-radius:6px;margin:0 0 14px 0;">
+<tr><td bgcolor="${CARD_BG}" style="padding:14px 18px;background-color:${CARD_BG};">
 <div style="${FONT}font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};margin:0 0 8px 0;">Client pulse (${counts.total} sites)</div>
 <div style="margin:0 0 10px 0;">${badge(counts.improving, "Improving", "#22c55e")}${badge(counts.warming, "Warming phase", "#f59e0b")}${badge(counts.neutral, "Neutral", "#94a3b8")}${badge(counts.declining, "Declining", "#ef4444")}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:${TRACK_BG};border-radius:999px;overflow:hidden;">
@@ -237,19 +237,19 @@ function renderClientCard(card: TaskSummaryClientCard): string {
   const seasonPill = seasonLabelPill(card.metrics.seasonLabel);
   const subtitle = card.subtitle.trim();
   const callout = card.callout.trim();
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-left:4px solid ${tone.border};border-radius:6px;margin:0 0 14px 0;">
-<tr><td style="padding:18px 20px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${CARD_BG}" style="background-color:${CARD_BG};border-left:4px solid ${tone.border};border-radius:6px;margin:0 0 14px 0;">
+<tr><td bgcolor="${CARD_BG}" style="padding:18px 20px;background-color:${CARD_BG};">
 <div style="${FONT}font-size:17px;font-weight:700;color:${TEXT};line-height:1.3;margin:0 0 4px 0;"><span style="color:${tone.dot};">&#9679;</span> ${escapeHtml(card.name)} <span style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:${tone.dot};">${escapeHtml(tone.label)}</span>${seasonPill ? `&nbsp;&nbsp;${pillHtml(seasonPill)}` : ""}</div>
 ${subtitle ? `<div style="${FONT}font-size:14px;color:${MUTED};line-height:1.5;margin:0 0 12px 0;">${escapeHtml(subtitle)}</div>` : `<div style="height:8px;line-height:8px;font-size:1px;">&nbsp;</div>`}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
 <tr>
-<td width="49%" valign="top" style="background:${TILE_BG};border-radius:6px;padding:12px 14px;">${renderSessionsTile(card)}</td>
+<td bgcolor="${TILE_BG}" width="49%" valign="top" style="background-color:${TILE_BG};border-radius:6px;padding:12px 14px;">${renderSessionsTile(card)}</td>
 <td width="2%" style="font-size:1px;">&nbsp;</td>
-<td width="49%" valign="top" style="background:${TILE_BG};border-radius:6px;padding:12px 14px;">${renderAiTile(card)}</td>
+<td bgcolor="${TILE_BG}" width="49%" valign="top" style="background-color:${TILE_BG};border-radius:6px;padding:12px 14px;">${renderAiTile(card)}</td>
 </tr>
 </table>
 ${renderDoneTasks(card)}
-${callout ? `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.55;background:${TILE_BG};border-radius:4px;padding:10px 12px;margin:12px 0 0 0;">${escapeHtml(callout)}</div>` : ""}
+${callout ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TILE_BG}" style="margin:12px 0 0 0;background-color:${TILE_BG};"><tr><td bgcolor="${TILE_BG}" style="${FONT}font-size:14px;color:${TEXT};line-height:1.55;background-color:${TILE_BG};padding:10px 12px;">${escapeHtml(callout)}</td></tr></table>` : ""}
 </td></tr>
 </table>`;
 }

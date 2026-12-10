@@ -126,6 +126,8 @@ describe("task summary email builder", () => {
     const html = buildTaskSummaryEmailHtml(sampleDraft());
     expect(html).toContain("#0a0a0a");
     expect(html).toContain("#141416");
+    expect(html).toContain('bgcolor="#0a0a0a"');
+    expect(html).toContain('bgcolor="#141416"');
     expect(html).toContain("Weekly highlights");
     expect(html).toContain("Monthly highlights");
     expect(html).toContain("Anomalies to watch");
@@ -142,7 +144,8 @@ describe("task summary email builder", () => {
     expect(html).toContain("40.4%");
     expect(html).toContain(">Done</div>");
     expect(html).toContain("Blog optimization");
-    expect(html).toContain("background:#0d0d0f");
+    expect(html).toContain("background-color:#0d0d0f");
+    expect(html).toContain('bgcolor="#0d0d0f"');
     expect(html).toContain("border-left:4px solid #22c55e");
     expect(html).not.toContain("Done this week");
     expect(html).not.toContain("In progress");

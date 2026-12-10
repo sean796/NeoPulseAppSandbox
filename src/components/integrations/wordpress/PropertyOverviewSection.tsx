@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { requestPressReleaseCompose } from "@/components/keyword-research/bulk/studio-editor-modes";
 import { writeStoredBlogGeneratorSection } from "@/components/blog-generator/blog-generator-sections";
@@ -58,6 +58,7 @@ import type { WordPressSite } from "../types";
 import { propertyHostingLabel } from "./property-profile-view-model";
 import { MasterInstructionsSection } from "./MasterInstructionsSection";
 import { PropertyClientReport } from "./PropertyClientReport";
+import { PropertySideDrawer } from "./PropertySideDrawer";
 import { ProfileCountrySearchSelect, ProfileLocationSelect } from "./ProfileServiceAreaFields";
 import { SkillRunClockButton } from "./SkillRunClockButton";
 import type { SkillRunSchedule } from "@/lib/skill-run-schedule";
@@ -284,6 +285,7 @@ export function PropertyOverviewSection({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [editingIntegration, setEditingIntegration] = useState<"ga4" | "ads" | "gbp" | "semrush" | null>(null);
   const { activeTeam } = useTeam();
   const { sites } = useWordPressSites();
   const location = useLocation();
@@ -1528,175 +1530,293 @@ export function PropertyOverviewSection({
   );
 
   const profileHeader = (
-      <section className={cn(PROPERTIES_OVERVIEW_IDENTITY_CLASS, "flex-row items-start")} aria-label="Property">
-        <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "min-w-0 w-auto flex-1")}>
-          <IntegrationRow fadeKey={contentFadeKey} label="Name" value={editing ? undefined : site.name}>
-            {editing ? (
-              <Field
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                placeholder="Name"
-                aria-label="Name"
-              />
-            ) : null}
-          </IntegrationRow>
-          <IntegrationRow
-            fadeKey={contentFadeKey}
-            label="URL"
-            value={editing ? undefined : siteHostname(site)}
-            title={editing ? undefined : site.siteUrl}
-          >
-            {editing ? (
-              <Field
-                value={logoDraft}
-                onChange={(e) => setLogoDraft(e.target.value)}
-                placeholder="Logo URL"
-                aria-label="Logo URL"
-              />
-            ) : null}
-          </IntegrationRow>
-          {keywordLocationRows}
-        </dl>
-          <div className="flex w-[10.5rem] min-w-[10.5rem] max-w-[10.5rem] shrink-0 flex-col gap-1">
-            <div className="flex h-[5.75rem] w-full gap-1">
-              <div
-                className={cn(
-                  "flex h-[5.75rem] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-none border border-white/15",
-                  logoThemeDraft === "white" ? "bg-white" : "bg-black",
-                )}
-                aria-label={logoThemeDraft === "white" ? "Logo box white" : "Logo box black"}
-              >
-                <FadeText
-                  fadeKey={contentFadeKey}
-                  className="flex h-full w-full items-center justify-center"
+    <div className="space-y-4">
+      <div
+        className="divide-y divide-white/[0.06] rounded-lg bg-black/75 px-3.5"
+      >
+        <div className="flex items-center gap-3 py-3">
+          <div className="flex h-14 w-28 shrink-0 gap-1">
+            <div
+              className={cn(
+                "flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden rounded-sm border border-white/15",
+                logoThemeDraft === "white" ? "bg-white" : "bg-black",
+              )}
+              aria-label={logoThemeDraft === "white" ? "Logo box white" : "Logo box black"}
+            >
+              {(resolvePropertyClientLogoUrl(site.id, logoDraft) || logoUrl) ? (
+                <img
+                  src={resolvePropertyClientLogoUrl(site.id, logoDraft) || logoUrl}
+                  alt=""
+                  className="pointer-events-none h-full w-full object-contain object-center p-1"
+                />
+              ) : (
+                <span
+                  className={cn(
+                    "px-1 text-center text-base font-medium",
+                    logoThemeDraft === "white" ? "text-black/50" : "text-white/40",
+                  )}
                 >
-                  {(editing ? resolvePropertyClientLogoUrl(site.id, logoDraft) : logoUrl) ? (
-                    <img
-                      src={editing ? resolvePropertyClientLogoUrl(site.id, logoDraft) : logoUrl}
-                      alt=""
-                      className="pointer-events-none h-full w-full object-contain object-center p-1"
-                    />
-                  ) : (
-                    <span
-                      className={cn(
-                        "px-2 text-center text-base font-medium",
-                        logoThemeDraft === "white" ? "text-black/50" : "text-white/40",
-                      )}
-                    >
-                      No logo
-                    </span>
-                  )}
-                </FadeText>
-              </div>
-              <div
-                className="flex h-[5.75rem] w-5 shrink-0 flex-col gap-1"
-                role="group"
-                aria-label="Logo box theme"
-              >
-                <button
-                  type="button"
-                  className={cn(
-                    "min-h-0 w-5 flex-1 rounded-none border border-white/20 bg-black shadow-none",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    logoThemeDraft === "black" ? "opacity-100 ring-1 ring-white/40" : "opacity-40 hover:opacity-70",
-                  )}
-                  aria-label="Black logo box"
-                  aria-pressed={logoThemeDraft === "black"}
-                  disabled={!onPatchSite}
-                  title="Black logo box"
-                  onClick={() => setLogoThemeDraft("black")}
-                />
-                <button
-                  type="button"
-                  className={cn(
-                    "min-h-0 w-5 flex-1 rounded-none border border-white/20 bg-white shadow-none",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    logoThemeDraft === "white" ? "opacity-100 ring-1 ring-white/40" : "opacity-40 hover:opacity-70",
-                  )}
-                  aria-label="White logo box"
-                  aria-pressed={logoThemeDraft === "white"}
-                  disabled={!onPatchSite}
-                  title="White logo box"
-                  onClick={() => setLogoThemeDraft("white")}
-                />
-              </div>
+                  No logo
+                </span>
+              )}
             </div>
-            <div className="flex h-[5.75rem] w-full flex-col gap-1">
-          <span
-            className={cn(
-              PROPERTIES_OVERVIEW_PACKAGE_BADGE_CLASS,
-              "h-11 min-h-11 max-h-11 flex-none",
-              editorialPackage === "lite"
-                ? "border-0 bg-sky-500/10"
-                : editorialPackage === "standard"
-                  ? "border-0 bg-emerald-500/10"
-                  : "border-0 bg-zinc-500/10",
-            )}
-          >
-            <span
-              className={
-                editorialPackage === "lite"
-                  ? PROPERTIES_OVERVIEW_CHIP_DOT_LITE_CLASS
-                  : editorialPackage === "standard"
-                    ? PROPERTIES_OVERVIEW_CHIP_DOT_OK_CLASS
-                    : PROPERTIES_OVERVIEW_CHIP_DOT_MUTED_CLASS
-              }
-              aria-hidden
+            <div
+              className="flex h-full w-4 shrink-0 flex-col gap-1"
+              role="group"
+              aria-label="Logo box theme"
+            >
+              <button
+                type="button"
+                className={cn(
+                  "min-h-0 w-4 flex-1 rounded-sm border border-white/20 bg-black shadow-none",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  logoThemeDraft === "black" ? "opacity-100 ring-1 ring-white/40" : "opacity-40 hover:opacity-70",
+                )}
+                aria-label="Black logo box"
+                aria-pressed={logoThemeDraft === "black"}
+                disabled={!onPatchSite}
+                title="Black logo box"
+                onClick={() => setLogoThemeDraft("black")}
+              />
+              <button
+                type="button"
+                className={cn(
+                  "min-h-0 w-4 flex-1 rounded-sm border border-white/20 bg-white shadow-none",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  logoThemeDraft === "white" ? "opacity-100 ring-1 ring-white/40" : "opacity-40 hover:opacity-70",
+                )}
+                aria-label="White logo box"
+                aria-pressed={logoThemeDraft === "white"}
+                disabled={!onPatchSite}
+                title="White logo box"
+                onClick={() => setLogoThemeDraft("white")}
+              />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
+            <Field
+              value={logoDraft}
+              onChange={(e) => setLogoDraft(e.target.value)}
+              placeholder="Logo URL"
+              aria-label="Logo URL"
             />
-            <span>{editorialTier ?? "No editorial"}</span>
-          </span>
-          <div className="flex h-11 w-full shrink-0 items-center gap-1">
-            <button
-              type="button"
-              className={cn(
-                PROFILE_ACTION_BTN_CLASS,
-                settingsOpen && "bg-primary text-black hover:bg-primary/90 [&_svg]:text-black",
-              )}
-              aria-label="Open property settings"
-              aria-pressed={settingsOpen}
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings className="h-4 w-4 shrink-0" />
-            </button>
-            <button
-              type="button"
-              className={cn(
-                PROFILE_ACTION_BTN_CLASS,
-                editing && "bg-primary text-black hover:bg-primary/90 [&_svg]:text-black",
-                !onToggleEditing && "invisible pointer-events-none",
-              )}
-              aria-label={editing ? "Done editing property" : "Edit property"}
-              aria-pressed={editing}
-              disabled={!onToggleEditing}
-              onClick={onToggleEditing}
-            >
-              <Pencil className="h-4 w-4 shrink-0" />
-            </button>
-            <button
-              type="button"
-              className={cn(PROFILE_ACTION_BTN_CLASS, !onPatchSite && "invisible pointer-events-none")}
-              aria-label="Save property"
-              disabled={!onPatchSite}
-              onClick={persistOverviewDrafts}
-            >
-              <Save className="h-4 w-4 shrink-0" />
-            </button>
-            <button
-              type="button"
-              className={cn(PROFILE_ACTION_BTN_CLASS, !onDeleteProperty && "invisible pointer-events-none")}
-              aria-label="Delete property"
-              disabled={!onDeleteProperty}
-              onClick={() => {
-                setDeleteConfirmText("");
-                setDeleteOpen(true);
-              }}
-            >
-              <Trash2 className="h-4 w-4 shrink-0" />
-            </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-3 py-2.5">
+          <span className="w-24 shrink-0 text-base font-semibold text-white">
+            Name
+          </span>
+          <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
+            <Field
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Name"
+              aria-label="Name"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="divide-y divide-white/[0.06] rounded-lg bg-black/75 px-3.5">
+        <div className="flex items-center justify-between py-2.5">
+          <span className="inline-flex rounded-full bg-sky-500/15 px-2.5 py-0.5 text-base font-semibold text-sky-300">
+            Keywords
+          </span>
+          <Button
+            type="button"
+            variant="tool"
+            size="icon"
+            icon={Plus}
+            aria-label="Add keyword"
+            onClick={() =>
+              commitKeywordRows([
+                ...keywordRows,
+                {
+                  id: `kw-${site.id}-${Date.now()}`,
+                  keyword: "",
+                },
+              ])
+            }
+          />
+        </div>
+        {keywordRows.map((row, idx) => (
+          <div key={row.id} className="space-y-2 py-2.5">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
+                <Field
+                  value={row.keyword}
+                  onChange={(e) => {
+                    setKeywordRows(
+                      keywordRows.map((k, i) =>
+                        i === idx ? { ...k, keyword: e.target.value } : k,
+                      ),
+                    );
+                  }}
+                  onBlur={(e) => {
+                    commitKeywordRows(
+                      keywordRows.map((k, i) =>
+                        i === idx ? { ...k, keyword: e.target.value } : k,
+                      ),
+                    );
+                  }}
+                  placeholder={idx === 0 ? "Primary keyword" : `Keyword ${idx + 1}`}
+                  aria-label={idx === 0 ? "Keyword" : `Keyword ${idx + 1}`}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="tool"
+                size="icon"
+                icon={Trash2}
+                aria-label={`Remove keyword ${idx + 1}`}
+                onClick={() => commitKeywordRows(keywordRows.filter((_, i) => i !== idx))}
+              />
+            </div>
+            <div className="w-full [&>button]:w-full">
+              <SelectField
+                placeholder="Assign location"
+                width="auto"
+                value={row.locationId ?? "__unassigned__"}
+                options={assignLocationOptions}
+                onValueChange={(next) => {
+                  const locationId = next === "__unassigned__" ? undefined : next;
+                  commitKeywordRows(
+                    keywordRows.map((k, i) => (i === idx ? { ...k, locationId } : k)),
+                  );
+                }}
+              />
             </div>
           </div>
-      </section>
+        ))}
+      </div>
+
+      <div className="divide-y divide-white/[0.06] rounded-lg bg-black/75 px-3.5">
+        <div className="flex items-center justify-between py-2.5">
+          <span className="inline-flex rounded-full bg-cyan-200/15 px-2.5 py-0.5 text-base font-semibold text-cyan-200">
+            Locations
+          </span>
+          <Button
+            type="button"
+            variant="tool"
+            size="icon"
+            icon={Plus}
+            aria-label="Add location"
+            onClick={() => {
+              const country = countryDraft.trim();
+              commitExtraLocations([
+                ...extraLocationRows,
+                {
+                  id: `loc-${site.id}-extra-${Date.now()}`,
+                  city: "",
+                  state: isServiceCountry(country) ? nextStateForCountry(stateDraft, country) : "",
+                  country,
+                },
+              ]);
+            }}
+          />
+        </div>
+        <div className="space-y-2 py-2.5">
+          <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
+            <Field
+              value={cityDraft}
+              onChange={(e) => setCityDraft(e.target.value)}
+              placeholder="City"
+              aria-label="City"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0 [&_button]:w-full">
+            <ProfileLocationSelect
+              placeholder={regionPlaceholder(countryDraft)}
+              width="sm"
+              value={stateDraft}
+              options={serviceRegionOptions(countryDraft)}
+              disabled={!isServiceCountry(countryDraft)}
+              onChange={(next) => setStateDraft(next)}
+            />
+            <ProfileCountrySearchSelect
+              value={countryDraft}
+              onChange={(next) => {
+                setCountryDraft(next);
+                setStateDraft(nextStateForCountry(stateDraft, next));
+              }}
+            />
+          </div>
+        </div>
+        {extraLocationRows.map((row, idx) => {
+          const country =
+            row.country?.trim() ||
+            countryDraft ||
+            serviceCountry ||
+            inferServiceCountry(row.state, "");
+          return (
+            <div key={row.id} className="space-y-2 py-2.5">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
+                  <Field
+                    value={row.city}
+                    onChange={(e) => {
+                      setExtraLocationRows(
+                        extraLocationRows.map((r, i) =>
+                          i === idx ? { ...r, city: e.target.value } : r,
+                        ),
+                      );
+                    }}
+                    onBlur={(e) => {
+                      commitExtraLocations(
+                        extraLocationRows.map((r, i) =>
+                          i === idx ? { ...r, city: e.target.value } : r,
+                        ),
+                      );
+                    }}
+                    placeholder={`Location ${idx + 2} city`}
+                    aria-label={`Location ${idx + 2} city`}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="tool"
+                  size="icon"
+                  icon={Trash2}
+                  aria-label={`Remove location ${idx + 2}`}
+                  onClick={() =>
+                    commitExtraLocations(extraLocationRows.filter((_, i) => i !== idx))
+                  }
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0 [&_button]:w-full">
+                <ProfileLocationSelect
+                  placeholder={regionPlaceholder(country)}
+                  width="sm"
+                  value={row.state}
+                  options={serviceRegionOptions(country)}
+                  disabled={!isServiceCountry(country)}
+                  onChange={(next) => {
+                    commitExtraLocations(
+                      extraLocationRows.map((r, i) =>
+                        i === idx ? { ...r, state: next, country } : r,
+                      ),
+                    );
+                  }}
+                />
+                <ProfileCountrySearchSelect
+                  value={row.country}
+                  onChange={(next) => {
+                    commitExtraLocations(
+                      extraLocationRows.map((r, i) =>
+                        i === idx
+                          ? { ...r, country: next, state: nextStateForCountry(r.state, next) }
+                          : r,
+                      ),
+                    );
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 
   const primaryKeywordLabel =
@@ -1710,72 +1830,67 @@ export function PropertyOverviewSection({
     readSiteServiceState(site),
     additionalLocations.length,
   );
+  const openSideDrawer = useCallback((next: "settings" | "integrations" | "skills" | "delete" | null) => {
+    setSettingsOpen(next === "settings");
+    setIntegrationsOpen(next === "integrations");
+    setSkillsOpen(next === "skills");
+    setDeleteOpen(next === "delete");
+    if (next) {
+      window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: next } }));
+    }
+  }, []);
+
+  useEffect(() => {
+    // Settings is the edit surface: opening enters edit mode, closing leaves it.
+    if (settingsOpen !== editing) onToggleEditing?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- edge trigger on drawer open/close only
+  }, [settingsOpen]);
+
+  useEffect(() => {
+    const onOtherSidebar = (e: Event) => {
+      const source = (e as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === "notes" || source === "plan" || source === "highlight") {
+        setSettingsOpen(false);
+        setIntegrationsOpen(false);
+        setSkillsOpen(false);
+        setDeleteOpen(false);
+      }
+    };
+    window.addEventListener("neo-pulse:left-sidebar-open", onOtherSidebar);
+    return () => window.removeEventListener("neo-pulse:left-sidebar-open", onOtherSidebar);
+  }, []);
+
   const compactActionButtons = (
     <>
       <button
         type="button"
-        title="Integrations"
-        aria-label="Integrations"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
-        onClick={() => setIntegrationsOpen(true)}
-      >
-        <Plug className="h-4 w-4 shrink-0" />
-      </button>
-      <button
-        type="button"
-        title="Skills"
-        aria-label="Skills"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
-        onClick={() => setSkillsOpen(true)}
+        title="Skills & Integrations"
+        aria-label="Skills & Integrations"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-500/25 text-blue-400 transition-colors hover:bg-blue-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        onClick={() => openSideDrawer(skillsOpen || integrationsOpen ? null : "skills")}
       >
         <Sparkles className="h-4 w-4 shrink-0" />
       </button>
       <button
         type="button"
         title="Property settings"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#f5ff00]/20 text-[#f5ff00] transition-colors hover:bg-[#f5ff00]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         aria-label="Property settings"
-        onClick={() => setSettingsOpen(true)}
+        onClick={() => openSideDrawer(settingsOpen ? null : "settings")}
       >
         <Settings className="h-4 w-4 shrink-0" />
       </button>
       <button
         type="button"
         className={cn(
-          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
-          editing ? "bg-primary text-black" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
-          !onToggleEditing && "invisible pointer-events-none",
-        )}
-        aria-label={editing ? "Done editing property" : "Edit property"}
-        aria-pressed={editing}
-        disabled={!onToggleEditing}
-        onClick={onToggleEditing}
-      >
-        <Pencil className="h-4 w-4 shrink-0" />
-      </button>
-      <button
-        type="button"
-        className={cn(
-          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white",
-          !onPatchSite && "invisible pointer-events-none",
-        )}
-        aria-label="Save property"
-        disabled={!onPatchSite}
-        onClick={persistOverviewDrafts}
-      >
-        <Save className="h-4 w-4 shrink-0" />
-      </button>
-      <button
-        type="button"
-        className={cn(
-          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-[#ef4444]",
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-500/25 text-red-400 transition-colors hover:bg-red-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
           !onDeleteProperty && "invisible pointer-events-none",
         )}
         aria-label="Delete property"
         disabled={!onDeleteProperty}
         onClick={() => {
           setDeleteConfirmText("");
-          setDeleteOpen(true);
+          openSideDrawer(deleteOpen ? null : "delete");
         }}
       >
         <Trash2 className="h-4 w-4 shrink-0" />
@@ -1794,25 +1909,72 @@ export function PropertyOverviewSection({
         packageLabel={editorialContentPackageShortLabelForSite(site)}
         keyword={primaryKeywordLabel}
         locationLabel={locationSummaryLabel}
-        editing={editing}
-        editPanel={profileHeader}
+        onPackageClick={() => openSideDrawer("settings")}
+        onKeywordClick={() => openSideDrawer("settings")}
+        onLocationClick={() => openSideDrawer("settings")}
+        editing={false}
+        editPanel={null}
         actionButtons={compactActionButtons}
       />
 
-      <Dialog
-        open={deleteOpen}
-        onOpenChange={(open) => {
-          setDeleteOpen(open);
-          if (!open) setDeleteConfirmText("");
+      <PropertySideDrawer
+        open={deleteOpen || settingsOpen || integrationsOpen || skillsOpen}
+        contentKey={
+          deleteOpen
+            ? "delete"
+            : settingsOpen
+              ? "settings"
+              : integrationsOpen || skillsOpen
+                ? "skills-integrations"
+                : undefined
+        }
+        onClose={() => {
+          openSideDrawer(null);
+          setDeleteConfirmText("");
         }}
+        title={
+          deleteOpen
+            ? "Delete property"
+            : settingsOpen
+              ? "Settings"
+              : "Skills & Integrations"
+        }
+        badge={settingsOpen ? editorialContentPackageShortLabelForSite(site) : site.name}
+        badgeClassName={
+          deleteOpen
+            ? "shrink-0 truncate rounded-full bg-red-500/20 px-2.5 py-0.5 text-base font-semibold text-red-400"
+            : settingsOpen
+              ? "shrink-0 truncate rounded-full bg-amber-500/15 px-2.5 py-0.5 text-base font-semibold text-amber-300"
+              : undefined
+        }
+        headerAction={
+          settingsOpen && onPatchSite ? (
+            <button
+              type="button"
+              onClick={persistOverviewDrafts}
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-[#84bd00] px-3.5 text-base font-semibold text-black transition-colors hover:bg-[#95d400] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Save
+            </button>
+          ) : skillsOpen ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSkillsOpen(false);
+                openSkillsLibrary();
+              }}
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 px-3 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Library
+            </button>
+          ) : undefined
+        }
       >
-        <DialogContent className="rounded-none border-0 bg-zinc-950 text-white sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base">Delete property</DialogTitle>
-            <DialogDescription className="text-base text-muted-foreground">
-              This removes {site.name} from NEO Pulse. Type DELETE to confirm.
-            </DialogDescription>
-          </DialogHeader>
+        {deleteOpen ? (
+        <div className="space-y-4 rounded-md bg-black/60 p-4">
+          <p className="text-base text-zinc-300">
+            This removes {site.name} from NEO Pulse. Type DELETE to confirm.
+          </p>
           <Field
             value={deleteConfirmText}
             onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -1820,7 +1982,7 @@ export function PropertyOverviewSection({
             aria-label="Type DELETE to confirm"
             autoComplete="off"
           />
-          <DialogFooter>
+          <div className="flex items-center justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="quiet"
@@ -1843,42 +2005,14 @@ export function PropertyOverviewSection({
             >
               Delete
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog modal={false} open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogPortal>
-          <div
-            className="fixed inset-0 z-40 bg-black/80"
-            aria-hidden
-            onClick={() => setSettingsOpen(false)}
-          />
-        </DialogPortal>
-        <DialogContent
-          className="z-50 rounded-none border-0 bg-zinc-950 text-white sm:max-w-lg"
-          onPointerDownOutside={(event) => {
-            if (isSelectMenuTarget(event.target)) event.preventDefault();
-          }}
-          onFocusOutside={(event) => {
-            if (isSelectMenuTarget(event.target)) event.preventDefault();
-          }}
-          onInteractOutside={(event) => {
-            if (isSelectMenuTarget(event.target)) event.preventDefault();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle className="text-base">Settings</DialogTitle>
-            <DialogDescription className="sr-only">
-              Username, password, WordPress host, vertical, sitemap, and Master Rules for {site.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className={PROPERTIES_OVERVIEW_DL_CLASS}>
-            <div className={PROPERTIES_OVERVIEW_DL_ROW_CLASS}>
-              <span
-                className={PROPERTIES_OVERVIEW_DL_LABEL_CLASS}
-                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
-              >
+          </div>
+        </div>
+        ) : settingsOpen ? (
+        <div className="space-y-4">
+          {profileHeader}
+          <div className="divide-y divide-white/[0.06] rounded-lg bg-black/75 px-3.5">
+            <div className="flex items-center gap-3 py-2.5">
+              <span className="w-24 shrink-0 text-base font-semibold text-white">
                 Username
               </span>
               <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
@@ -1891,11 +2025,8 @@ export function PropertyOverviewSection({
                 />
               </div>
             </div>
-            <div className={PROPERTIES_OVERVIEW_DL_ROW_CLASS}>
-              <span
-                className={PROPERTIES_OVERVIEW_DL_LABEL_CLASS}
-                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
-              >
+            <div className="flex items-center gap-3 py-2.5">
+              <span className="w-24 shrink-0 text-base font-semibold text-white">
                 Password
               </span>
               <div className="min-w-0 flex-1 [&_input]:text-white [&_input]:[-webkit-text-fill-color:#fff]">
@@ -1909,139 +2040,200 @@ export function PropertyOverviewSection({
                 />
               </div>
             </div>
-            <div className={PROPERTIES_OVERVIEW_DL_ROW_CLASS}>
-              <span
-                className={PROPERTIES_OVERVIEW_DL_LABEL_CLASS}
-                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
-              >
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <span className="w-24 shrink-0 text-base font-semibold text-white">
                 WordPress
               </span>
               <span
-                className={cn(PROPERTIES_OVERVIEW_DL_VALUE_CLASS, "ml-auto text-right")}
+                className="truncate rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-medium text-zinc-300"
                 title={wpEngineAccountId || undefined}
-                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
               >
                 {propertyHostingLabel(site)}
               </span>
             </div>
-            <SelectField
-              key={`property-overview-vertical-${site.id}`}
-              placeholder="Vertical"
-              tone="data"
-              width="full"
-              value={verticalDraft}
-              options={verticalOptions.map((label) => ({ value: label, label }))}
-              onValueChange={(label) => setVerticalDraft(label)}
-            />
-            <SelectField
-              key={`property-overview-sitemap-${site.id}`}
-              placeholder="Sitemap"
-              tone="data"
-              width="full"
-              value={sitemapValue}
-              options={sitemapUrls.map((url) => ({
-                value: url,
-                label: sitemapOptionLabel(url),
-              }))}
-              onValueChange={(url) => {
-                setSitemapPick(url);
-                if (onSetEntitySitemap && url !== site.entitySitemapUrl?.trim()) {
-                  onSetEntitySitemap(url);
-                }
-              }}
-              disabled={sitemapUrls.length === 0}
+            <div className="flex items-center gap-3 py-2.5">
+              <span className="w-24 shrink-0 text-base font-semibold text-white">
+                Vertical
+              </span>
+              <div className="min-w-0 flex-1">
+                <SelectField
+                  key={`property-overview-vertical-${site.id}`}
+                  placeholder="Vertical"
+                  tone="data"
+                  width="full"
+                  value={verticalDraft}
+                  options={verticalOptions.map((label) => ({ value: label, label }))}
+                  onValueChange={(label) => setVerticalDraft(label)}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 py-2.5">
+              <span className="w-24 shrink-0 text-base font-semibold text-white">
+                Sitemap
+              </span>
+              <div className="min-w-0 flex-1">
+                <SelectField
+                  key={`property-overview-sitemap-${site.id}`}
+                  placeholder="Sitemap"
+                  tone="data"
+                  width="full"
+                  value={sitemapValue}
+                  options={sitemapUrls.map((url) => ({
+                    value: url,
+                    label: sitemapOptionLabel(url),
+                  }))}
+                  onValueChange={(url) => {
+                    setSitemapPick(url);
+                    if (onSetEntitySitemap && url !== site.entitySitemapUrl?.trim()) {
+                      onSetEntitySitemap(url);
+                    }
+                  }}
+                  disabled={sitemapUrls.length === 0}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="rounded-md bg-black/60 p-3.5">
+            <MasterInstructionsSection
+              siteId={site.id}
+              siteUrl={site.siteUrl}
+              siteName={site.name}
+              disabled={site.enabled === false}
+              layout="dropdown"
+              editing
             />
           </div>
-          <MasterInstructionsSection
-            siteId={site.id}
-            siteUrl={site.siteUrl}
-            siteName={site.name}
-            disabled={site.enabled === false}
-            layout="dropdown"
-            editing
-          />
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={integrationsOpen} onOpenChange={setIntegrationsOpen}>
-        <DialogContent className="rounded-none border-0 bg-zinc-950 text-white sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="text-base">Integrations</DialogTitle>
-          </DialogHeader>
-          <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "max-h-[60vh] overflow-y-auto")}>
-            <IntegrationRow fadeKey={contentFadeKey} label="GA4" value={editing ? undefined : ga4}>
-              {editing ? (
-                <Field
-                  value={ga4Draft}
-                  onChange={(e) => setGa4Draft(e.target.value)}
-                  placeholder="GA4"
-                  aria-label="GA4"
-                />
-              ) : null}
-            </IntegrationRow>
-            <IntegrationRow fadeKey={contentFadeKey} label="Google Ads" value={editing ? undefined : ads}>
-              {editing ? (
-                <Field
-                  value={adsDraft}
-                  onChange={(e) => setAdsDraft(e.target.value)}
-                  placeholder="Google Ads"
-                  aria-label="Google Ads"
-                />
-              ) : null}
-            </IntegrationRow>
-            <IntegrationRow fadeKey={contentFadeKey} label="GBP" value={editing ? undefined : gbp} title={gbpRaw || undefined}>
-              {editing ? (
-                <Field
-                  value={gbpDraft}
-                  onChange={(e) => setGbpDraft(e.target.value)}
-                  placeholder="GBP"
-                  aria-label="GBP"
-                />
-              ) : null}
-            </IntegrationRow>
-            <IntegrationRow fadeKey={contentFadeKey} label="Semrush" value={editing ? undefined : semrush}>
-              {editing ? (
-                <Field
-                  value={semrushDraft}
-                  onChange={(e) => setSemrushDraft(e.target.value)}
-                  placeholder="Semrush"
-                  aria-label="Semrush"
-                />
-              ) : null}
-            </IntegrationRow>
-          </dl>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={skillsOpen} onOpenChange={setSkillsOpen}>
-        <DialogContent className="rounded-none border-0 bg-zinc-950 text-white sm:max-w-2xl">
-          <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-8">
-            <DialogTitle className="text-base">Skills</DialogTitle>
+        </div>
+        ) : integrationsOpen || skillsOpen ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-1 rounded-md bg-black/75 p-1">
             <button
               type="button"
-              onClick={() => {
-                setSkillsOpen(false);
-                openSkillsLibrary();
-              }}
-              className="inline-flex h-8 shrink-0 items-center justify-center bg-zinc-900 px-3 text-base font-medium text-white hover:bg-primary hover:text-black"
+              onClick={() => openSideDrawer("skills")}
+              className={cn(
+                "h-8 rounded text-base font-semibold transition-colors",
+                skillsOpen ? "bg-blue-500/25 text-blue-300" : "text-zinc-400 hover:text-white",
+              )}
             >
-              Library
+              Skills
             </button>
-          </DialogHeader>
-          <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "max-h-[65vh] overflow-y-auto")}>
+            <button
+              type="button"
+              onClick={() => openSideDrawer("integrations")}
+              className={cn(
+                "h-8 rounded text-base font-semibold transition-colors",
+                integrationsOpen ? "bg-emerald-500/20 text-emerald-300" : "text-zinc-400 hover:text-white",
+              )}
+            >
+              Integrations
+            </button>
+          </div>
+          {integrationsOpen ? (
+        <dl key="tab-integrations" className="animate-profile-fade divide-y divide-white/[0.06] rounded-md bg-black/60 px-3.5">
+          {(
+            [
+              {
+                key: "ga4" as const,
+                label: "GA4",
+                display: ga4,
+                draft: ga4Draft,
+                setDraft: setGa4Draft,
+                save: (val: string) => onPatchSite?.({ ga4PropertyId: val.trim() || undefined }),
+              },
+              {
+                key: "ads" as const,
+                label: "Google Ads",
+                display: ads,
+                draft: adsDraft,
+                setDraft: setAdsDraft,
+                save: (val: string) => onPatchSite?.({ googleAdsCustomerId: val.trim() || undefined }),
+              },
+              {
+                key: "gbp" as const,
+                label: "GBP",
+                display: gbp,
+                title: gbpRaw || undefined,
+                draft: gbpDraft,
+                setDraft: setGbpDraft,
+                save: (val: string) =>
+                  onPatchSite?.({ gbpLocationId: persistGbpLocationIdInput(val) || undefined }),
+              },
+              {
+                key: "semrush" as const,
+                label: "Semrush",
+                display: semrush,
+                draft: semrushDraft,
+                setDraft: setSemrushDraft,
+                save: (val: string) => {
+                  const semrushKey =
+                    site.semrushProjectId !== undefined
+                      ? "semrushProjectId"
+                      : site.semrush_project_id !== undefined
+                        ? "semrush_project_id"
+                        : "semrushProjectId";
+                  onPatchSite?.({ [semrushKey]: val.trim() || undefined });
+                },
+              },
+            ] as const
+          ).map((item) => {
+            const isEditingRow = editing || editingIntegration === item.key;
+            return (
+              <div
+                key={item.key}
+                onClick={() => {
+                  if (!isEditingRow && onPatchSite) setEditingIntegration(item.key);
+                }}
+                className={cn(
+                  !isEditingRow && onPatchSite && "cursor-pointer transition-colors hover:bg-white/[0.03]",
+                )}
+              >
+                <IntegrationRow
+                  fadeKey={contentFadeKey}
+                  label={item.label}
+                  value={isEditingRow ? undefined : item.display}
+                  title={"title" in item ? item.title : undefined}
+                >
+                  {isEditingRow ? (
+                    <Field
+                      autoFocus={editingIntegration === item.key}
+                      value={item.draft}
+                      onChange={(e) => item.setDraft(e.target.value)}
+                      onBlur={(e) => {
+                        item.save(e.target.value);
+                        setEditingIntegration(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          item.save(e.currentTarget.value);
+                          setEditingIntegration(null);
+                        } else if (e.key === "Escape") {
+                          setEditingIntegration(null);
+                        }
+                      }}
+                      placeholder={item.label}
+                      aria-label={item.label}
+                    />
+                  ) : null}
+                </IntegrationRow>
+              </div>
+            );
+          })}
+        </dl>
+          ) : (
+        <dl key="tab-skills" className="animate-profile-fade divide-y divide-white/[0.06] rounded-md bg-black/60">
           {ASSIGNABLE_SITE_AGENTS.filter(
             (agent) =>
               agent.id !== "vertical.window-treatments.sitemap-optimizer" || siteUsesWindowTreatmentsSkill(site),
           ).map((agent) => {
             const assigned = assignedAgentIdsDraft.includes(agent.id);
             const setAssigned = (nextOn: boolean) => {
-              setAssignedAgentIdsDraft((current) =>
-                nextOn
-                  ? current.includes(agent.id)
-                    ? current
-                    : [...current, agent.id]
-                  : current.filter((id) => id !== agent.id),
-              );
+              const next = nextOn
+                ? assignedAgentIdsDraft.includes(agent.id)
+                  ? assignedAgentIdsDraft
+                  : [...assignedAgentIdsDraft, agent.id]
+                : assignedAgentIdsDraft.filter((id) => id !== agent.id);
+              setAssignedAgentIdsDraft(next);
+              onPatchSite?.({ assignedAgentIds: next });
             };
             const runNow = () => {
               if (agent.id === "content.posts.gap-check") {
@@ -2100,18 +2292,12 @@ export function PropertyOverviewSection({
             return (
               <div
                 key={agent.id}
-                className={cn(
-                  PROPERTIES_OVERVIEW_DL_ROW_CLASS,
-                  "h-11 max-h-11 min-h-11 w-full min-w-0 items-center overflow-hidden py-1",
-                )}
+                className="flex h-11 min-w-0 items-center justify-between gap-2 px-3.5"
               >
-                <dt
-                  className={PROPERTIES_OVERVIEW_DL_LABEL_CLASS}
-                  style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
-                >
+                <dt className="min-w-0 flex-1 whitespace-nowrap text-base font-normal text-zinc-100">
                   {agent.label}
                 </dt>
-                <dd className="ml-auto flex h-8 shrink-0 items-center gap-0.5">
+                <dd className="flex shrink-0 items-center gap-1">
                   <SkillRunClockButton
                     skillLabel={agent.label}
                     schedule={skillSchedulesDraft[agent.id]}
@@ -2127,8 +2313,12 @@ export function PropertyOverviewSection({
                   />
                   <button
                     type="button"
-                    className={ASSIGNED_AGENT_MODE_BTN_CLASS}
-                    data-active={!assigned ? "true" : "false"}
+                    className={cn(
+                      "inline-flex h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-base font-medium transition-colors disabled:opacity-50",
+                      !assigned
+                        ? "bg-zinc-800 text-white"
+                        : "bg-zinc-900/70 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200",
+                    )}
                     aria-pressed={!assigned}
                     disabled={!onPatchSite}
                     onClick={() => setAssigned(false)}
@@ -2137,8 +2327,12 @@ export function PropertyOverviewSection({
                   </button>
                   <button
                     type="button"
-                    className={ASSIGNED_AGENT_MODE_BTN_CLASS}
-                    data-active={assigned ? "true" : "false"}
+                    className={cn(
+                      "inline-flex h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-base font-medium transition-colors disabled:opacity-50",
+                      assigned
+                        ? "bg-[#84bd00]/15 text-[#84bd00]"
+                        : "bg-zinc-900/70 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200",
+                    )}
                     aria-pressed={assigned}
                     disabled={!onPatchSite}
                     onClick={() => setAssigned(true)}
@@ -2147,7 +2341,7 @@ export function PropertyOverviewSection({
                   </button>
                   <button
                     type="button"
-                    className={ASSIGNED_AGENT_MODE_BTN_CLASS}
+                    className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-white hover:text-black"
                     aria-label={`Run ${agent.label} now`}
                     onClick={runNow}
                   >
@@ -2158,8 +2352,10 @@ export function PropertyOverviewSection({
             );
           })}
           </dl>
-        </DialogContent>
-      </Dialog>
+          )}
+        </div>
+        ) : null}
+      </PropertySideDrawer>
     </div>
   );
 }

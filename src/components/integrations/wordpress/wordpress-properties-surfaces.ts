@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
 import type { WordPressPropertyRowDisplay } from "@/lib/wordpress-properties-row-display";
 
-/** Square controls across Properties (list rows, toolbar, expanded panels). */
+/** Square controls across Properties (inputs, checkboxes, comboboxes). */
 export const PROPERTIES_SQUARE_CONTROLS_CLASS =
-  "[&_button]:rounded-none [&_input]:rounded-none [&_[role=checkbox]]:rounded-none [&_[role=combobox]]:rounded-none";
+  "[&_input]:rounded-none [&_[role=checkbox]]:rounded-none [&_[role=combobox]]:rounded-none";
 
 /** Outer chrome for Properties list: flush under unified dashboard header (toolbar band). */
 export const PROPERTIES_SHELL = cn(

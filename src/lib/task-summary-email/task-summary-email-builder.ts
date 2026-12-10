@@ -38,14 +38,14 @@ function escapeHtml(value: string): string {
 
 function renderPulseHubCta(hubUrl: string): string {
   const safeUrl = escapeHtml(hubUrl);
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px 0;background:${TASK_SUMMARY_CARD_BG};border:1px solid #27272a;border-left:4px solid ${TASK_SUMMARY_ACCENT};">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TASK_SUMMARY_CARD_BG}" style="margin:0 0 12px 0;background-color:${TASK_SUMMARY_CARD_BG};border:1px solid #27272a;border-left:4px solid ${TASK_SUMMARY_ACCENT};">
     <tr>
-      <td style="padding:18px 20px;text-align:left;font-family:Arial,Helvetica,sans-serif;">
+      <td bgcolor="${TASK_SUMMARY_CARD_BG}" style="padding:18px 20px;background-color:${TASK_SUMMARY_CARD_BG};text-align:left;font-family:Arial,Helvetica,sans-serif;">
         <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${TASK_SUMMARY_ACCENT};margin-bottom:6px;">LIVE REPORTING HUB</div>
         <div style="font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.45;margin-bottom:14px;">Dive into live client traffic, AI visibility, priority fixes, and meeting briefs in one place.</div>
         <table role="presentation" cellpadding="0" cellspacing="0">
           <tr>
-            <td style="background:${TASK_SUMMARY_ACCENT};border-radius:9999px;">
+            <td bgcolor="${TASK_SUMMARY_ACCENT}" style="background-color:${TASK_SUMMARY_ACCENT};border-radius:9999px;">
               <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;border-radius:9999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#050505;text-decoration:none;letter-spacing:0.02em;">Open Pulse Reporting Hub &rarr;</a>
             </td>
           </tr>
@@ -59,17 +59,17 @@ function renderHeroBanner(heroUrl: string, hubUrl: string, dateRangeLabel: strin
   const safeHero = escapeHtml(heroUrl);
   const safeHub = escapeHtml(hubUrl);
   const dateRow = dateRangeLabel.trim()
-    ? `<div style="padding:10px 16px;background:${TASK_SUMMARY_CARD_BG};border-top:1px solid #27272a;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${TASK_SUMMARY_MUTED};">FINGER ON THE PULSE &middot; ${escapeHtml(dateRangeLabel.trim())}</div>`
+    ? `<tr><td bgcolor="${TASK_SUMMARY_CARD_BG}" style="padding:10px 16px;background-color:${TASK_SUMMARY_CARD_BG};border-top:1px solid #27272a;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${TASK_SUMMARY_MUTED};">FINGER ON THE PULSE &middot; ${escapeHtml(dateRangeLabel.trim())}</td></tr>`
     : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px 0;background:#050505;border:1px solid #27272a;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#050505" style="margin:0 0 12px 0;background-color:#050505;border:1px solid #27272a;">
     <tr>
-      <td style="padding:0;line-height:0;">
+      <td bgcolor="#050505" style="padding:0;background-color:#050505;line-height:0;">
         <a href="${safeHub}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;">
           <img src="${safeHero}" alt="Finger On The Pulse - Neo Digital Weekly Agency Pulse" width="680" style="display:block;width:100%;max-width:680px;height:auto;border:0;" />
         </a>
       </td>
     </tr>
-    ${dateRow ? `<tr><td style="padding:0;">${dateRow}</td></tr>` : ""}
+    ${dateRow}
   </table>`;
 }
 
@@ -106,11 +106,11 @@ function dividerListHtml(
         ? formatLeadInHtml(item.text)
         : escapeHtml(item.text.trim());
       const marker = numbered
-        ? `<td style="width:28px;vertical-align:top;padding:12px 8px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">${index + 1}.</td>`
-        : `<td style="width:16px;vertical-align:top;padding:12px 8px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">•</td>`;
+        ? `<td bgcolor="${TASK_SUMMARY_CARD_BG}" style="width:28px;vertical-align:top;padding:12px 8px 12px 0;background-color:${TASK_SUMMARY_CARD_BG};font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">${index + 1}.</td>`
+        : `<td bgcolor="${TASK_SUMMARY_CARD_BG}" style="width:16px;vertical-align:top;padding:12px 8px 12px 0;background-color:${TASK_SUMMARY_CARD_BG};font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">•</td>`;
       return `<tr>
   ${marker}
-  <td style="vertical-align:top;padding:12px 0;${isLast ? "" : DIVIDER}font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;">${body}</td>
+  <td bgcolor="${TASK_SUMMARY_CARD_BG}" style="vertical-align:top;padding:12px 0;${isLast ? "" : DIVIDER}background-color:${TASK_SUMMARY_CARD_BG};font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.55;">${body}</td>
 </tr>`;
     })
     .join("")}</table>`;
@@ -134,8 +134,8 @@ function cardShell(inner: string, borderColor?: string): string {
   const border = borderColor
     ? `border-left:4px solid ${borderColor};`
     : "border-left:4px solid transparent;";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px 0;background:${TASK_SUMMARY_CARD_BG};border-radius:6px;${border}">
-  <tr><td style="padding:18px 20px;">${inner}</td></tr>
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TASK_SUMMARY_CARD_BG}" style="margin:0 0 16px 0;background-color:${TASK_SUMMARY_CARD_BG};border-radius:6px;${border}">
+  <tr><td bgcolor="${TASK_SUMMARY_CARD_BG}" style="padding:18px 20px;background-color:${TASK_SUMMARY_CARD_BG};">${inner}</td></tr>
 </table>`;
 }
 
@@ -340,20 +340,20 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
   }
 </style>
 </head>
-<body style="margin:0;padding:0;background:${TASK_SUMMARY_SHELL_BG};">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${TASK_SUMMARY_SHELL_BG};">
+<body bgcolor="${TASK_SUMMARY_SHELL_BG}" style="margin:0;padding:0;background-color:${TASK_SUMMARY_SHELL_BG};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TASK_SUMMARY_SHELL_BG}" style="background-color:${TASK_SUMMARY_SHELL_BG};">
     <tr>
-      <td align="center" style="padding:16px 12px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;margin:0 auto;">
+      <td align="center" bgcolor="${TASK_SUMMARY_SHELL_BG}" style="padding:16px 12px;background-color:${TASK_SUMMARY_SHELL_BG};">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TASK_SUMMARY_SHELL_BG}" style="max-width:680px;margin:0 auto;background-color:${TASK_SUMMARY_SHELL_BG};">
           <tr>
-            <td style="padding:0;">${renderHeroBanner(
+            <td bgcolor="${TASK_SUMMARY_SHELL_BG}" style="padding:0;background-color:${TASK_SUMMARY_SHELL_BG};">${renderHeroBanner(
               draft.heroImageUrl?.trim() || DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
               draft.hubCtaUrl?.trim() || DEFAULT_PULSE_HUB_CTA_URL,
               draft.dateRangeLabel,
             )}</td>
           </tr>
           <tr>
-            <td>${parts.filter(Boolean).join("\n")}\n${renderPulseHubCta(
+            <td bgcolor="${TASK_SUMMARY_SHELL_BG}" style="background-color:${TASK_SUMMARY_SHELL_BG};">${parts.filter(Boolean).join("\n")}\n${renderPulseHubCta(
               draft.hubCtaUrl?.trim() || DEFAULT_PULSE_HUB_CTA_URL,
             )}</td>
           </tr>

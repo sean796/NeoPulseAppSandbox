@@ -257,7 +257,7 @@ function menuInnerSummary(
               title={`${displayName} · ${tierLabel}`}
               aria-label={`${displayName}, ${tierLabel} package`}
               className={cn(
-                "min-w-0 flex-1 truncate text-left text-xs font-bold leading-none text-white",
+                "min-w-0 flex-1 truncate py-0.5 text-left text-[0.875rem] font-bold leading-normal text-white",
                 propertiesDockNameClass(Boolean(options.dockActive)),
               )}
               style={{

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, RefreshCw, Wand2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { AlertCircle, ArrowLeft, Check, RefreshCw, Wand2 } from "lucide-react";
 import { Button } from "@/ui";
 import { ExecutionPlanSplashOverlay } from "@/components/white-label-report/ExecutionPlanSplashOverlay";
 import type { NeoMcpPageEditRow } from "@/lib/agent-runs-types";
@@ -36,39 +37,56 @@ export function formatDetailedPlanForTask(
 ): string {
   const receiptBlock = [
     "",
-    "Google Doc Receipt:",
+    "### Google Doc Receipt",
+    "",
     receiptDocUrl
-      ? `- Live Google Doc: ${receiptDocUrl}`
+      ? `- **Live Google Doc:** ${receiptDocUrl}`
       : "- Create and verify a finished Google Doc receipt with before/after live proof and link it to this task.",
     "- Update this doc with before/after live snapshots and verification notes before marking the task complete.",
   ];
   if (!plan) {
     return [
-      fix.title,
-      `Route: ${TOOL_META[fix.route].label}`,
+      `### ${fix.title}`,
+      "",
+      `**Route:** ${TOOL_META[fix.route].label}`,
       ...receiptBlock,
     ].join("\n");
   }
   return [
-    "Reasoning & Hypothesis:",
-    "Observations & Evidence:",
+    "### Observations & Evidence",
+    "",
     ...plan.reasoning.observations.map((obs) => `- ${obs}`),
-    `Hypothesis: ${plan.reasoning.hypothesis}`,
-    `Success Metric: ${plan.reasoning.successMetric}`,
+    "",
+    "### Hypothesis",
+    "",
+    plan.reasoning.hypothesis,
+    "",
+    "### Success Metric",
+    "",
+    plan.reasoning.successMetric,
+    "",
+    "### Overview",
     "",
     plan.overview,
-    `Route: ${TOOL_META[plan.route].label}`,
-    `Target pages: ${plan.targetPages.join("; ")}`,
     "",
-    "Todos:",
+    `**Route:** ${TOOL_META[fix.route].label}`,
+    "",
+    "**Target Pages:**",
+    ...plan.targetPages.map((page) => `- \`${page}\``),
+    "",
+    "### Execution Todos",
+    "",
     ...plan.todos.map(
-      (todo, i) => `${i + 1}. [${TOOL_META[todo.tool].label}] ${todo.title} - ${todo.detail}`,
+      (todo, i) => `${i + 1}. **[${TOOL_META[todo.tool].label}] ${todo.title}** - ${todo.detail}`,
     ),
     "",
-    "Verification:",
+    "### Verification",
+    "",
     ...plan.verification.map((item) => `- ${item}`),
     "",
-    `Expected impact: ${plan.expectedImpact}`,
+    "### Expected Impact",
+    "",
+    plan.expectedImpact,
     ...receiptBlock,
   ].join("\n");
 }
@@ -225,14 +243,14 @@ export function PriorityFixPlanModal({
   const activeRoute = result?.plan.route ?? target?.fix.route ?? "neo_mcp";
   const routeBadge = TOOL_META[activeRoute];
 
-  return (
+  const drawer = (
     <aside
       role="dialog"
       aria-modal="false"
       aria-label="Priority fix execution plan"
       aria-hidden={!open}
       style={{ width: `${drawerWidth}px` }}
-      className={`fixed bottom-12 left-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-40 flex max-w-[92vw] flex-col overflow-hidden border-r border-white/10 bg-[hsl(0_0%_6%)] text-white shadow-[8px_0_32px_rgba(0,0,0,0.55)] ${
+      className={`fixed bottom-12 left-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-[80] flex max-w-[92vw] flex-col overflow-hidden border-r border-white/10 bg-[hsl(0_0%_6%)] text-white shadow-[8px_0_32px_rgba(0,0,0,0.55)] ${
         dragging ? "select-none transition-none" : "transition-[transform,opacity] duration-200 ease-out"
       } ${
         open
@@ -282,47 +300,58 @@ export function PriorityFixPlanModal({
             ) : null}
             {!readOnly ? (
               <>
-                <Button
+                <button
                   type="button"
-                  variant="tool"
-                  icon={RefreshCw}
-                  className="gap-2 px-3"
                   disabled={loading}
                   onClick={() => void loadPlan(target, true)}
+                  title="Refresh plan"
+                  aria-label="Refresh plan"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-50"
                 >
-                  Refresh
-                </Button>
-                <div className="flex w-[168px] shrink-0 [&>button]:w-full [&>button]:justify-center">
-                  <Button
-                    type="button"
-                    variant="run"
-                    icon={Wand2}
-                    className="gap-2"
-                    disabled={taskState === "saving"}
-                    aria-busy={taskState === "saving"}
-                    onClick={() =>
-                      onSendToTasks(
-                        target.taskKey,
-                        target.card.siteId,
-                        target.card.name,
-                        target.fix,
-                        result?.plan ?? null,
-                      )
-                    }
-                  >
-                    Send to Tasks
-                  </Button>
-                </div>
+                  <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  disabled={taskState === "saving"}
+                  aria-busy={taskState === "saving"}
+                  onClick={() =>
+                    onSendToTasks(
+                      target.taskKey,
+                      target.card.siteId,
+                      target.card.name,
+                      target.fix,
+                      result?.plan ?? null,
+                    )
+                  }
+                  className={`inline-flex h-8 w-[104px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base font-semibold transition-colors disabled:opacity-50 ${
+                    taskState === "saved"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-white text-black hover:bg-zinc-200"
+                  }`}
+                >
+                  {taskState === "saved" ? (
+                    <Check className="h-4 w-4 shrink-0" aria-hidden />
+                  ) : (
+                    <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
+                  )}
+                  <span>
+                    {taskState === "saving"
+                      ? "Starting..."
+                      : taskState === "saved"
+                        ? "Started"
+                        : "Start"}
+                  </span>
+                </button>
               </>
             ) : null}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close plan pane"
-              title="Close plan pane"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Collapse plan pane"
+              title="Collapse plan pane"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
             >
-              <X className="h-4 w-4" aria-hidden />
+              <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
           </div>
         </div>
@@ -491,17 +520,13 @@ export function PriorityFixPlanModal({
                         <p className="mb-1.5 text-base font-semibold text-white">
                           Observations &amp; Evidence
                         </p>
-                        <ul className="space-y-1.5">
+                        <ul className="divide-y divide-zinc-800/80 bg-black/60">
                           {result.plan.reasoning.observations.map((obs, i) => (
                             <li
                               key={`${obs}-${i}`}
-                              className="flex items-start gap-2 text-base leading-relaxed text-zinc-300"
+                              className="px-3.5 py-2.5 text-base leading-relaxed text-zinc-200"
                             >
-                              <span
-                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
-                                aria-hidden
-                              />
-                              <span>{obs}</span>
+                              {obs}
                             </li>
                           ))}
                         </ul>
@@ -613,4 +638,6 @@ export function PriorityFixPlanModal({
       ) : null}
     </aside>
   );
+
+  return typeof document !== "undefined" ? createPortal(drawer, document.body) : drawer;
 }

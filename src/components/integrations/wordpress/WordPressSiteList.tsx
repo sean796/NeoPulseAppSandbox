@@ -102,13 +102,6 @@ interface WordPressSiteListProps {
   onDockStripeTailIndexChange?: (index: number) => void;
 }
 
-const DOCK_TONE_BG: Record<TaskSummaryHighlightTone, { idle: string; active: string }> = {
-  improving: { idle: "rgba(34, 197, 94, 0.08)", active: "rgba(34, 197, 94, 0.22)" },
-  warming: { idle: "rgba(245, 158, 11, 0.08)", active: "rgba(245, 158, 11, 0.22)" },
-  neutral: { idle: "rgba(100, 116, 139, 0.07)", active: "rgba(100, 116, 139, 0.20)" },
-  declining: { idle: "rgba(239, 68, 68, 0.09)", active: "rgba(239, 68, 68, 0.24)" },
-};
-
 export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
   sites,
   filteredSites,
@@ -411,9 +404,6 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
 
             const siteTone = isDock ? toneBySiteId.get(site.id) : undefined;
             const siteToneMeta = siteTone ? toneMeta(siteTone) : null;
-            const dockToneBg = siteTone
-              ? DOCK_TONE_BG[siteTone][isActive ? "active" : "idle"]
-              : undefined;
 
             return (
               <div key={site.id} className="min-w-0 w-full" data-dock-real-row={isDock ? "1" : undefined}>
@@ -423,8 +413,8 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
                     isDock
                       ? cn(
                           PROPERTIES_DOCK_ROW_CLASS,
-                          !siteTone && !isActive && propertiesDockRowStripeClass(index),
-                          !siteTone && isActive && PROPERTIES_DOCK_ACTIVE_ROW_CLASS,
+                          !isActive && propertiesDockRowStripeClass(index),
+                          isActive && "bg-white/[0.08]",
                         )
                       : propertiesRowOuterClass(
                           propertyRowDisplay,
@@ -438,9 +428,8 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
                       ? {
                           color: "#ffffff",
                           WebkitTextFillColor: "#ffffff",
-                          ...(dockToneBg ? { backgroundColor: dockToneBg } : {}),
                           ...(siteToneMeta
-                            ? { boxShadow: `inset 3px 0 0 ${siteToneMeta.border}` }
+                            ? { borderLeft: `3px solid ${siteToneMeta.border}` }
                             : {}),
                         }
                       : undefined

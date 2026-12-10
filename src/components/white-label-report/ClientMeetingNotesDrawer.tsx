@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, ExternalLink, NotebookPen, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AlertCircle, ArrowLeft, ChevronLeft, ExternalLink, GripVertical, NotebookPen, RefreshCw } from "lucide-react";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import {
   fetchClientMeetingBrief,
@@ -81,6 +82,44 @@ export function ClientMeetingNotesDrawer({
   const [brief, setBrief] = useState<DeepClientMeetingBrief | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [drawerWidth, setDrawerWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return 672;
+    const saved = Number(window.localStorage.getItem("neo-pulse.meeting-brief.width"));
+    return Number.isFinite(saved) && saved >= 420 && saved <= 1200 ? saved : 672;
+  });
+  const dragStartRef = useRef<{ x: number; width: number } | null>(null);
+
+  const handleResizePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragStartRef.current = { x: e.clientX, width: drawerWidth };
+    },
+    [drawerWidth],
+  );
+
+  const handleResizePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    const maxW = Math.min(1200, window.innerWidth - 48);
+    const next = Math.max(420, Math.min(maxW, Math.round(start.width + (e.clientX - start.x))));
+    setDrawerWidth(next);
+  }, []);
+
+  const handleResizePointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    dragStartRef.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setDrawerWidth((current) => {
+      try {
+        window.localStorage.setItem("neo-pulse.meeting-brief.width", String(current));
+      } catch {
+        // ignore storage errors
+      }
+      return current;
+    });
+  }, []);
 
   const loadBrief = useCallback(
     async (target: TaskSummaryClientCard, forceRefresh: boolean, signal?: AbortSignal) => {
@@ -149,17 +188,47 @@ export function ClientMeetingNotesDrawer({
     ...(monthlyEditorial?.sap ?? []),
   ];
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex"
+      className="fixed bottom-12 left-0 right-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-[80] flex animate-profile-fade"
       role="dialog"
       aria-modal="true"
       aria-label={`${card.name} AISEO meeting brief`}
     >
       <aside
-        className="flex h-full w-full max-w-2xl flex-col bg-[#111113] text-white shadow-2xl"
-        style={{ borderRight: `2px solid ${tone.border}` }}
+        className="relative flex h-full shrink-0 flex-col bg-[#111113] text-white shadow-2xl"
+        style={{
+          width: `${drawerWidth}px`,
+          maxWidth: "calc(100vw - 2rem)",
+          borderRight: `2px solid ${tone.border}`,
+        }}
       >
+        <button
+          type="button"
+          onClick={onClose}
+          title="Collapse meeting brief"
+          aria-label="Collapse meeting brief"
+          className="absolute right-0 top-1/2 z-30 flex h-10 w-6 -translate-y-[4.5rem] translate-x-1/2 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 shadow-lg ring-1 ring-zinc-700 transition-colors hover:bg-zinc-800 hover:text-primary"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+        </button>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Drag to resize meeting brief"
+          title="Drag to resize"
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizePointerUp}
+          onPointerCancel={handleResizePointerUp}
+          className="group absolute bottom-0 right-0 top-0 z-20 flex w-4 translate-x-1/2 cursor-col-resize select-none items-center justify-center touch-none"
+        >
+          <div className="flex h-12 w-3.5 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 shadow ring-1 ring-zinc-700/80 transition-colors group-hover:bg-zinc-800 group-hover:text-primary">
+            <GripVertical className="h-3.5 w-3.5" aria-hidden />
+          </div>
+        </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/90 px-6 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <NotebookPen className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -190,10 +259,11 @@ export function ClientMeetingNotesDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close meeting brief"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+              title="Collapse meeting brief"
+              aria-label="Collapse meeting brief"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
             >
-              <X className="h-4 w-4" aria-hidden />
+              <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
           </div>
         </div>
@@ -431,6 +501,7 @@ export function ClientMeetingNotesDrawer({
         onClick={onClose}
         className="flex-1 bg-black/60"
       />
-    </div>
+    </div>,
+    document.body,
   );
 }

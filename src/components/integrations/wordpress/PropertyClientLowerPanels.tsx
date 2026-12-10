@@ -1,4 +1,4 @@
-import { Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
+import { ClipboardList, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
 import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
 import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
 import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -60,20 +60,39 @@ function KpiComparisonBars({
   );
 }
 
-function LeadRow({ text }: { text: string }) {
+function LeadRow({
+  text,
+  onReadMore,
+}: {
+  text: string;
+  onReadMore?: () => void;
+}) {
   const colonIdx = text.indexOf(":");
   const lead = colonIdx > 0 && colonIdx < 40 ? text.slice(0, colonIdx) : null;
   const body = lead ? text.slice(colonIdx + 1).trim() : text;
   return (
-    <li className="bg-black/60 px-3 py-2.5 text-base leading-relaxed">
-      {lead ? (
-        <>
-          <span className="font-semibold text-white">{lead}</span>
-          <span className="text-zinc-300">: {body}</span>
-        </>
-      ) : (
-        <span className="text-zinc-200">{body}</span>
-      )}
+    <li className="flex items-center justify-between gap-3 bg-black/60 px-3 py-2.5 text-base leading-relaxed">
+      <div className="min-w-0 flex-1">
+        {lead ? (
+          <>
+            <span className="font-semibold text-white">{lead}</span>
+            <span className="text-zinc-300">: {body}</span>
+          </>
+        ) : (
+          <span className="text-base font-normal text-white">{body}</span>
+        )}
+      </div>
+      {onReadMore ? (
+        <button
+          type="button"
+          title="Read more"
+          aria-label="Read more"
+          onClick={onReadMore}
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -214,37 +233,43 @@ export function PropertyClientKpiRow({
 /** Client-only Highlights & Focus panel (0 CLS). */
 export function PropertyClientHighlights({
   meetingNotes,
+  onOpenHighlight,
 }: {
   meetingNotes: ClientMeetingNotes | null;
+  onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
 }) {
-  const highlightItems = [
-    ...(meetingNotes?.siteHighlights ?? []).slice(0, 3),
-    ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2),
+  const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
+    ...(meetingNotes?.siteHighlights ?? []).slice(0, 3).map((text) => ({ text, kind: "highlight" as const })),
+    ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2).map((text) => ({ text, kind: "focus" as const })),
   ];
 
   return (
-    <section
+    <div
       aria-label="Client highlights and focus"
-      className="flex min-h-[260px] shrink-0 flex-col rounded-md bg-[#141416] px-5 py-3.5"
-      style={{ borderTop: "2px solid #84bd00" }}
+      className="mt-3 flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      style={{ borderLeft: "2px solid #84bd00" }}
     >
-      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+      <div className="mb-1 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
         <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
           Client Highlights &amp; Focus
         </span>
-        <span className="text-base tabular-nums text-zinc-500">{highlightItems.length}</span>
+        <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
       </div>
       {highlightItems.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-zinc-800/80">
+        <ul className="flex flex-col divide-y divide-zinc-800/70">
           {highlightItems.map((item, idx) => (
-            <LeadRow key={idx} text={item} />
+            <LeadRow
+              key={idx}
+              text={item.text}
+              onReadMore={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
+            />
           ))}
         </ul>
       ) : (
-        <p className="text-base text-muted-foreground">
+        <p className="py-2 text-base text-muted-foreground">
           Open Reporting once to populate client highlights.
         </p>
       )}
-    </section>
+    </div>
   );
 }

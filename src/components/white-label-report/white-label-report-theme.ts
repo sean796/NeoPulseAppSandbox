@@ -57,7 +57,7 @@ export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
     statusNegative: "#dc2626",
   },
   radius: "2px",
-  fontFamily: '"Lato", "Inter", system-ui, -apple-system, sans-serif',
+  fontFamily: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
 };
 
 /** Pulse manager shell skin for embedded Reporting Studio only. Share links stay light. */
@@ -89,7 +89,7 @@ export const EMBEDDED_PULSE_THEME: WhiteLabelThemeConfig = {
     statusNegative: "#f87171",
   },
   radius: "0px",
-  fontFamily: '"Lato", "Inter", system-ui, -apple-system, sans-serif',
+  fontFamily: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
 };
 
 export type WhiteLabelThemeOverrides = {

@@ -15,16 +15,33 @@ import {
 } from "lucide-react";
 import { useTeam } from "@/contexts/TeamContext";
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
+import {
+  formatDetailedPlanForTask,
+  PriorityFixPlanModal,
+  type SelectedFixModalTarget,
+} from "@/components/white-label-report/PriorityFixPlanModal";
 import { PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
+import {
+  ClientHighlightDetailDrawer,
+  type SelectedHighlightTarget,
+} from "./ClientHighlightDetailDrawer";
 import { openOrganicReporting } from "@/lib/reporting-nav";
-import { fetchAllTeamTasks } from "@/lib/tasks-api-projects";
+import {
+  createProjectTask,
+  createTaskProject,
+  fetchAllTeamTasks,
+  fetchTaskProjects,
+} from "@/lib/tasks-api-projects";
 import type { TeamTask } from "@/lib/tasks-types";
 import {
+  computeReportingMetricsFingerprint,
   readCachedReportingOverviewSnapshot,
   readLatestCachedReportingOverviewBrief,
   writeCachedReportingOverviewSnapshot,
   type PriorityFix,
 } from "@/lib/reporting/reporting-overview-brief";
+import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
+import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
 import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-types";
 import {
@@ -72,6 +89,9 @@ export function PropertyClientReport({
   packageLabel,
   keyword,
   locationLabel,
+  onPackageClick,
+  onKeywordClick,
+  onLocationClick,
   editing,
   editPanel,
   actionButtons,
@@ -84,6 +104,9 @@ export function PropertyClientReport({
   packageLabel?: string | null;
   keyword?: string;
   locationLabel?: string;
+  onPackageClick?: () => void;
+  onKeywordClick?: () => void;
+  onLocationClick?: () => void;
   editing?: boolean;
   editPanel?: ReactNode;
   actionButtons?: ReactNode;
@@ -95,6 +118,22 @@ export function PropertyClientReport({
   const [teamTasks, setTeamTasks] = useState<TeamTask[]>([]);
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
   const [notesOpen, setNotesOpen] = useState(false);
+  const [selectedFixTarget, setSelectedFixTarget] = useState<SelectedFixModalTarget | null>(null);
+  const [selectedHighlightTarget, setSelectedHighlightTarget] =
+    useState<SelectedHighlightTarget | null>(null);
+
+  useEffect(() => {
+    const onOtherSidebar = (e: Event) => {
+      const source = (e as CustomEvent<{ source?: string }>).detail?.source;
+      if (source !== "notes") setNotesOpen(false);
+      if (source !== "plan") setSelectedFixTarget(null);
+      if (source !== "highlight") setSelectedHighlightTarget(null);
+    };
+    window.addEventListener("neo-pulse:left-sidebar-open", onOtherSidebar);
+    return () => window.removeEventListener("neo-pulse:left-sidebar-open", onOtherSidebar);
+  }, []);
+  const [taskStateByKey, setTaskStateByKey] = useState<Record<string, "idle" | "saving" | "saved" | "error">>({});
+  const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
     if (!teamId) return;
@@ -166,6 +205,74 @@ export function PropertyClientReport({
     return metrics.clients.find((c) => c.site.id === siteId) ?? null;
   }, [metrics, siteId]);
 
+  const metricsFingerprint = useMemo(
+    () => (metrics ? computeReportingMetricsFingerprint(metrics) : ""),
+    [metrics],
+  );
+
+  const handleSendFixToTasks = useCallback(
+    async (
+      taskKey: string,
+      targetSiteId: string,
+      targetSiteName: string,
+      fix: PriorityFix,
+      plan: DetailedFixPlan | null = null,
+    ) => {
+      if (!teamId) {
+        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+        setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: "No active team selected." }));
+        return;
+      }
+      setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "saving" }));
+      setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: null }));
+      try {
+        const projects = await fetchTaskProjects(teamId);
+        let projectId =
+          projects.find((p) => (p.title ?? "").trim().toLowerCase() === "priority fixes")?.id ??
+          projects[0]?.id ??
+          null;
+        if (!projectId) {
+          const created = await createTaskProject(teamId, { title: "Priority Fixes" });
+          projectId = created.ok && created.project ? created.project.id : null;
+        }
+        if (!projectId) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: "Could not resolve project." }));
+          return;
+        }
+        const { executionKind, executionPayload } = buildPriorityFixExecution({
+          siteId: targetSiteId,
+          siteName: targetSiteName,
+          siteUrl: clientCard?.siteUrl,
+          fix,
+          plan,
+        });
+        const res = await createProjectTask(teamId, projectId, {
+          title: `${targetSiteName}: ${fix.title}`,
+          description: formatDetailedPlanForTask(fix, plan, null),
+          wordpressSiteId: targetSiteId,
+          wordpressSiteIds: [targetSiteId],
+          executionKind,
+          executionPayload,
+        });
+        if (!res.ok || !res.task) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: res.error ?? "Failed to create task." }));
+          return;
+        }
+        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "saved" }));
+        setTeamTasks((prev) => [res.task!, ...prev]);
+      } catch (err) {
+        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+        setTaskErrorByKey((prev) => ({
+          ...prev,
+          [taskKey]: err instanceof Error ? err.message : "Failed to create task.",
+        }));
+      }
+    },
+    [clientCard?.siteUrl, teamId],
+  );
+
   const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), [siteId]);
   const callout = useMemo(
     () => cachedBrief?.brief.siteCallouts.find((c) => c.siteId === siteId) ?? null,
@@ -184,7 +291,6 @@ export function PropertyClientReport({
       : "GA4 organic sessions";
   const addedLabel = clientCard?.tone === "warming" ? formatAddedMonth(m?.addedDate ?? null) : null;
   const sessionsMeta = [
-    m?.sessions7d !== null && m?.sessions7d !== undefined ? `7d: ${formatCount(m.sessions7d)}` : null,
     addedLabel ? `Added ${addedLabel}` : null,
   ].filter(Boolean) as string[];
   const hasPrior =
@@ -203,51 +309,69 @@ export function PropertyClientReport({
     shareState === "copied" ? "Link copied" : shareState === "error" ? "Copy failed" : "Share report";
   const shareCopied = shareState === "copied";
 
-  const metaLine = [siteUrl, keyword, locationLabel].filter(Boolean).join(" · ");
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       <section
         aria-label={`Client report for ${siteName}`}
-        className="flex w-full shrink-0 flex-col rounded-md bg-[#141416] px-5 py-4"
+        className="flex shrink-0 w-full flex-col rounded-md bg-[#141416] px-5 py-4"
         style={{ borderLeft: `4px solid ${tone.border}` }}
       >
-        <div className="flex h-[3.25rem] w-full flex-nowrap items-center justify-between gap-3">
+        <div className="flex h-[4.25rem] w-full flex-nowrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {logoUrl ? (
               <div
-                className={`flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden border border-white/15 p-1 ${
+                className={`flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden border border-white/15 p-1 ${
                   logoTheme === "white" ? "bg-white" : "bg-black"
                 }`}
               >
                 <img src={logoUrl} alt="" className="h-full w-full object-contain" />
               </div>
             ) : null}
-            <div className="flex min-w-0 flex-col">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: tone.dot }}
-                  aria-hidden
-                />
-                <h3 className="truncate text-lg font-bold text-white">{siteName}</h3>
+            <div className="flex min-w-0 flex-col justify-center">
+              <h3 className="whitespace-nowrap text-lg font-bold leading-tight text-white">{siteName}</h3>
+              <div className="mt-1.5 flex h-7 flex-nowrap items-center gap-1.5 overflow-hidden">
                 {clientCard ? (
-                  <span
-                    className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
+                  <button
+                    type="button"
+                    onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
+                    title={`Open report for ${siteName}`}
+                    className="shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 text-base font-bold transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{ background: tone.badge, color: tone.dot }}
                   >
                     {tone.label}
-                  </span>
+                  </button>
                 ) : null}
                 {packageLabel ? (
-                  <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-base font-medium text-zinc-300">
+                  <button
+                    type="button"
+                    onClick={onPackageClick}
+                    title={`Open settings for ${siteName}`}
+                    className="shrink-0 cursor-pointer rounded-full bg-amber-500/15 px-2.5 py-0.5 text-base font-medium text-amber-300 transition hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
                     {packageLabel}
-                  </span>
+                  </button>
+                ) : null}
+                {keyword ? (
+                  <button
+                    type="button"
+                    onClick={onKeywordClick}
+                    title={`Edit keywords for ${siteName}`}
+                    className="shrink-0 cursor-pointer rounded-full bg-sky-500/15 px-2.5 py-0.5 text-base font-medium text-sky-300 transition hover:bg-sky-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    {keyword}
+                  </button>
+                ) : null}
+                {locationLabel ? (
+                  <button
+                    type="button"
+                    onClick={onLocationClick}
+                    title={`Edit locations for ${siteName}`}
+                    className="shrink-0 cursor-pointer rounded-full bg-cyan-200/15 px-2.5 py-0.5 text-base font-medium text-cyan-200 transition hover:bg-cyan-200/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    {locationLabel}
+                  </button>
                 ) : null}
               </div>
-              {metaLine ? (
-                <span className="truncate text-base text-zinc-400">{metaLine}</span>
-              ) : null}
             </div>
           </div>
 
@@ -255,48 +379,60 @@ export function PropertyClientReport({
             <button
               type="button"
               onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
+              title={`Open report for ${siteName}`}
               aria-label={`Open report for ${siteName}`}
-              className={`${CARD_ACTION_PILL} w-[6.75rem]`}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-orange-500/15 text-orange-300 transition-colors hover:bg-orange-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span className={`${CARD_ACTION_DISC} bg-[#84bd00] text-black`}>
-                <ChartColumn className="h-3.5 w-3.5" aria-hidden />
-              </span>
-              Report
+              <ChartColumn className="h-4 w-4" aria-hidden />
             </button>
             <button
               type="button"
               disabled={shareState === "busy"}
               onClick={() => void handleCopyShare()}
+              title={shareLabel}
               aria-label={`Copy client report share link for ${siteName}`}
-              className={`${CARD_ACTION_PILL} w-[10rem]`}
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+                shareCopied
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-teal-500/15 text-teal-300 hover:bg-teal-500/25"
+              }`}
             >
-              <span
-                className={`${CARD_ACTION_DISC} ${shareCopied ? "bg-[#84bd00] text-black" : "bg-[#22d3ee] text-black"}`}
-              >
-                {shareCopied ? (
-                  <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden />
-                ) : (
-                  <Link2 className="h-3.5 w-3.5" aria-hidden />
-                )}
-              </span>
-              <span className="truncate">{shareLabel}</span>
+              {shareCopied ? (
+                <Check className="h-4 w-4 stroke-[2.5]" aria-hidden />
+              ) : (
+                <Link2 className="h-4 w-4" aria-hidden />
+              )}
             </button>
             {meetingNotes ? (
               <button
                 type="button"
                 aria-expanded={notesOpen}
-                onClick={() => setNotesOpen((open) => !open)}
+                onClick={() => {
+                  setNotesOpen((open) => {
+                    const next = !open;
+                    if (next) {
+                      setSelectedFixTarget(null);
+                      window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: "notes" } }));
+                    }
+                    return next;
+                  });
+                }}
+                title={`Meeting notes for ${siteName}`}
                 aria-label={`Toggle meeting notes for ${siteName}`}
-                className={`${CARD_ACTION_PILL} w-[10.75rem]`}
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  notesOpen
+                    ? "bg-yellow-400/30 text-yellow-100"
+                    : "bg-yellow-400/15 text-yellow-300 hover:bg-yellow-400/25"
+                }`}
               >
-                <span className={`${CARD_ACTION_DISC} bg-[#f59e0b] text-black`}>
-                  <NotebookPen className="h-3.5 w-3.5" aria-hidden />
-                </span>
-                Meeting Notes
+                <NotebookPen className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
             {actionButtons ? (
-              <div className="ml-1 flex shrink-0 items-center gap-1">{actionButtons}</div>
+              <>
+                <span className="mx-1 h-4 w-px shrink-0 bg-zinc-800" aria-hidden />
+                <div className="flex shrink-0 items-center gap-1">{actionButtons}</div>
+              </>
             ) : null}
           </div>
         </div>
@@ -390,11 +526,38 @@ export function PropertyClientReport({
 
         <PropertyClientKpiRow summaryClient={summaryClient} />
 
+        <PropertyClientHighlights
+          meetingNotes={meetingNotes}
+          onOpenHighlight={
+            clientCard
+              ? (text, kind) => {
+                  setNotesOpen(false);
+                  setSelectedFixTarget(null);
+                  window.dispatchEvent(
+                    new CustomEvent("neo-pulse:left-sidebar-open", {
+                      detail: { source: "highlight" },
+                    }),
+                  );
+                  setSelectedHighlightTarget({
+                    card: clientCard,
+                    text,
+                    kind,
+                  });
+                }
+              : undefined
+          }
+        />
+      </section>
+
+      <section
+        aria-label="Priority fixes and tasks"
+        className="flex min-h-0 flex-1 flex-col rounded-md bg-[#141416] px-5 py-3.5"
+      >
         <div
-          className="mt-3 flex w-full flex-col bg-black/50 px-3.5 py-2.5"
+          className="flex min-h-0 w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
           style={{ borderLeft: "2px solid #22d3ee" }}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
             <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
               Priority Fixes &amp; Tasks
             </span>
@@ -402,43 +565,40 @@ export function PropertyClientReport({
               {fixes.length + clientTasks.length}
             </span>
           </div>
-          <ol className="h-[220px] divide-y divide-zinc-800/70 overflow-y-auto pr-1 [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-width:thin]">
+          <ol className="min-h-0 flex-1 divide-y divide-zinc-800/70 overflow-y-auto pr-1 [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-width:thin]">
             {fixes.length > 0 || clientTasks.length > 0 ? (
               <>
-                {fixes.map((fix, idx) => {
-                  const route = ROUTE_META[fix.route];
-                  const RouteIcon = route.Icon;
-                  return (
+                {fixes.map((fix, idx) => (
                     <li
                       key={`fix-${fix.title}-${idx}`}
-                      className="grid h-11 w-full grid-cols-[1.5rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1"
+                      className="grid h-11 w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2 px-1"
                     >
                       <span className="inline-flex h-6 w-6 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
                         {idx + 1}
                       </span>
-                      <span className="min-w-0 truncate text-base font-medium text-white">
+                      <span className="min-w-0 truncate text-base font-normal text-white">
                         {fix.title}
-                      </span>
-                      <span
-                        title={route.label}
-                        aria-label={route.label}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center justify-self-end rounded-full bg-zinc-900"
-                        style={{ color: route.color }}
-                      >
-                        <RouteIcon className="h-4 w-4" color={route.color} aria-hidden />
                       </span>
                       <button
                         type="button"
-                        title="Open in Reporting Hub"
-                        aria-label={`Open ${siteName} in Reporting Hub`}
-                        onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center justify-self-end rounded-full bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                        title="Open plan"
+                        aria-label={`Open plan for ${fix.title}`}
+                        onClick={() => {
+                          if (!clientCard) return;
+                          setNotesOpen(false);
+                          window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: "plan" } }));
+                          setSelectedFixTarget({
+                            card: clientCard,
+                            fix,
+                            taskKey: `${siteId}:${fix.title}`,
+                          });
+                        }}
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center justify-self-end rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
                       >
-                        <ClipboardList className="h-4 w-4" aria-hidden />
+                        <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
                       </button>
                     </li>
-                  );
-                })}
+                ))}
                 {clientTasks.map((task) => {
                   const done = task.status === "done";
                   const docLink = task.links?.find((l) => /docs\.google\.com/i.test(l.url))?.url;
@@ -453,7 +613,7 @@ export function PropertyClientReport({
                         <Circle className="h-4 w-4 justify-self-center text-zinc-500" aria-hidden />
                       )}
                       <span
-                        className={`min-w-0 truncate text-base font-medium ${
+                        className={`min-w-0 truncate text-base font-normal ${
                           done ? "text-zinc-400 line-through" : "text-white"
                         }`}
                       >
@@ -489,13 +649,42 @@ export function PropertyClientReport({
         </div>
       </section>
 
+      <ClientHighlightDetailDrawer
+        target={selectedHighlightTarget}
+        onClose={() => setSelectedHighlightTarget(null)}
+      />
+
       <ClientMeetingNotesDrawer
         card={notesOpen ? clientCard : null}
         fixes={fixes}
         onClose={() => setNotesOpen(false)}
       />
 
-      <PropertyClientHighlights meetingNotes={meetingNotes} />
+      <PriorityFixPlanModal
+        target={
+          selectedFixTarget && !selectedFixTarget.taskKey.includes(":highlight:")
+            ? selectedFixTarget
+            : null
+        }
+        fingerprint={metricsFingerprint}
+        taskState={
+          selectedFixTarget ? (taskStateByKey[selectedFixTarget.taskKey] ?? "idle") : "idle"
+        }
+        taskError={
+          selectedFixTarget ? (taskErrorByKey[selectedFixTarget.taskKey] ?? null) : null
+        }
+        savedPlan={
+          selectedFixTarget
+            ? (readCachedFixPlan(
+                metricsFingerprint,
+                selectedFixTarget.card.siteId,
+                selectedFixTarget.fix.title,
+              )?.plan ?? null)
+            : null
+        }
+        onClose={() => setSelectedFixTarget(null)}
+        onSendToTasks={handleSendFixToTasks}
+      />
     </div>
   );
 }

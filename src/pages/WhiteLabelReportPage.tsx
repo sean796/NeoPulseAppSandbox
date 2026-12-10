@@ -627,8 +627,6 @@ export default function WhiteLabelReportPage({
             ) : activeTab === "spend" ? (
               <WhiteLabelSpendSection spend={clientReport.spend} />
             ) : activeTab === "tasks" ? (
-              <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />
-            ) : activeTab === "seo" ? (
               <>
                 {embedded ? (
                   <WhiteLabelTaskGoalsSection
@@ -637,14 +635,16 @@ export default function WhiteLabelReportPage({
                     error={taskGoalsError}
                   />
                 ) : null}
-                <WhiteLabelLeadsAndGscSection
-                  ndusLeads={clientReport.ndusLeads!}
-                  ga4={clientReport.ga4!}
-                  gsc={clientReport.gsc!}
-                  gbp={clientReport.gbp}
-                  period={clientReport.period}
-                />
+                <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />
               </>
+            ) : activeTab === "seo" ? (
+              <WhiteLabelLeadsAndGscSection
+                ndusLeads={clientReport.ndusLeads!}
+                ga4={clientReport.ga4!}
+                gsc={clientReport.gsc!}
+                gbp={clientReport.gbp}
+                period={clientReport.period}
+              />
             ) : null}
           </div>
         ) : null}
