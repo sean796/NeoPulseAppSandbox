@@ -213,19 +213,17 @@ export function ClientMeetingNotesDrawer({
           ) : brief ? (
             <>
               <section
-                className="bg-zinc-900/60"
+                className="bg-zinc-900/60 px-4 py-3.5"
                 style={{ borderLeft: `3px solid ${tone.border}` }}
               >
-                <div className="px-4 pt-3.5 pb-2">
-                  <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-200">
-                    Executive Brief
-                  </span>
-                </div>
-                <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-300">
+                  Executive Brief
+                </h3>
+                <ul className="mt-2.5 space-y-1.5">
                   {brief.executiveBullets.map((item, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-100"
+                      className="flex items-start gap-2.5 bg-black px-3.5 py-2.5 text-base leading-relaxed text-zinc-100"
                     >
                       <span
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
@@ -240,19 +238,17 @@ export function ClientMeetingNotesDrawer({
               {brief.channelDeepDive.length > 0 ? (
                 <section className="space-y-3">
                   {brief.channelDeepDive.map((item, idx) => (
-                    <div key={idx} className="bg-zinc-900/60">
-                      <div className="px-4 pt-3.5 pb-2">
-                        <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-primary">
-                          {item.channel}
-                        </span>
-                      </div>
-                      <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                    <div key={idx} className="bg-zinc-900/60 px-4 py-3.5">
+                      <h3 className="text-base font-semibold uppercase tracking-wider text-primary">
+                        {item.channel}
+                      </h3>
+                      <ul className="mt-2.5 space-y-1.5">
                         {item.bullets.map((bullet, bulletIdx) => (
                           <li
                             key={bulletIdx}
-                            className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                            className="flex items-start gap-2.5 bg-black px-3.5 py-2.5 text-base leading-relaxed text-zinc-200"
                           >
-                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" />
+                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                             <span>{bullet}</span>
                           </li>
                         ))}
@@ -263,18 +259,16 @@ export function ClientMeetingNotesDrawer({
               ) : null}
 
               {brief.workCompletedAndImpact.length > 0 || publishedPosts.length > 0 ? (
-                <section className="bg-zinc-900/60">
-                  <div className="px-4 pt-3.5 pb-2">
-                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
-                      Work Completed
-                    </span>
-                  </div>
+                <section className="bg-zinc-900/60 px-4 py-3.5">
+                  <h3 className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+                    Work Completed
+                  </h3>
                   {brief.workCompletedAndImpact.length > 0 ? (
-                    <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                    <ul className="mt-2.5 space-y-1.5">
                       {brief.workCompletedAndImpact.map((item, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                          className="flex items-start gap-2.5 bg-black px-3.5 py-2.5 text-base leading-relaxed text-zinc-200"
                         >
                           <span
                             className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
@@ -286,15 +280,15 @@ export function ClientMeetingNotesDrawer({
                     </ul>
                   ) : null}
                   {publishedPosts.length > 0 ? (
-                    <div className="border-t border-zinc-800/80 px-4 py-3">
-                      <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-300">
+                    <div className="mt-3 border-t border-zinc-800/80 pt-3">
+                      <h4 className="text-base font-semibold uppercase tracking-wider text-zinc-400">
                         Published ({monthlyEditorial?.month ?? "This Month"})
-                      </span>
-                      <ul className="mt-2 divide-y divide-zinc-800/80">
+                      </h4>
+                      <ul className="mt-2 space-y-1.5">
                         {publishedPosts.map((post) => (
                           <li
                             key={post.id}
-                            className="flex items-center justify-between gap-2 py-2 text-base"
+                            className="flex items-center justify-between gap-2 bg-black px-3.5 py-2 text-base"
                           >
                             <a
                               href={post.url}
@@ -315,41 +309,37 @@ export function ClientMeetingNotesDrawer({
               ) : null}
 
               {brief.next30DayPlan.length > 0 ? (
-                <section className="bg-zinc-900/60">
-                  <div className="px-4 pt-3.5 pb-2">
-                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
-                      Next 30-Day Plan
-                    </span>
-                  </div>
-                  <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                <section className="bg-zinc-900/60 px-4 py-3.5">
+                  <h3 className="text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
+                    Next 30-Day Plan
+                  </h3>
+                  <ul className="mt-2.5 space-y-1.5">
                     {brief.next30DayPlan.map((step, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                        className="flex items-start gap-2.5 bg-black px-3.5 py-2.5 text-base leading-relaxed text-zinc-200"
                       >
-                      <span
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]"
-                        aria-hidden
-                      />
-                      <span>{step}</span>
-                    </li>
+                        <span
+                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]"
+                          aria-hidden
+                        />
+                        <span>{step}</span>
+                      </li>
                     ))}
                   </ul>
                 </section>
               ) : null}
 
               {brief.clientCallScript.length > 0 ? (
-                <section className="bg-zinc-900/60" style={{ borderLeft: "3px solid #84bd00" }}>
-                  <div className="px-4 pt-3.5 pb-2">
-                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-200">
-                      Call Talking Points
-                    </span>
-                  </div>
-                  <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                <section className="bg-zinc-900/60 px-4 py-3.5" style={{ borderLeft: "3px solid #84bd00" }}>
+                  <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-300">
+                    Call Talking Points
+                  </h3>
+                  <ul className="mt-2.5 space-y-1.5">
                     {brief.clientCallScript.map((line, idx) => (
                       <li
                         key={idx}
-                        className="py-2.5 text-base leading-relaxed text-zinc-100"
+                        className="bg-black px-3.5 py-2.5 text-base leading-relaxed text-zinc-100"
                       >
                         &ldquo;{line}&rdquo;
                       </li>
