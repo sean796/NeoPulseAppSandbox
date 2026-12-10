@@ -172,7 +172,7 @@ class Neo_Pulse_App_Auth_Route_Handlers {
 		if ( $login === '' ) {
 			$login = Neo_Pulse_App_Auth_Session::DEFAULT_LOGIN_EMAIL;
 		}
-		if ( $login !== Neo_Pulse_App_Auth_Session::DEFAULT_LOGIN_EMAIL ) {
+		if ( ! Neo_Pulse_App_Auth_Session::is_allowed_login_email( $login ) ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unknown email' ), 401 );
 			return;
 		}

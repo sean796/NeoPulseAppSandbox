@@ -11,8 +11,12 @@ class Neo_Pulse_App_Auth_Session {
 
 	const COOKIE_NAME = 'neo_pulse_session';
 
-	/** Sole allowed browser sign-in email (local + live). */
+	/** Owner sign-in used when the login email is left blank, and for local auto sign-in. */
 	const DEFAULT_LOGIN_EMAIL = 'sean@neodigital.ca';
+
+	public static function is_allowed_login_email( string $email ): bool {
+		return in_array( $email, array( self::DEFAULT_LOGIN_EMAIL, 'matt@neodigital.ca' ), true );
+	}
 
 	public static function start(): void {
 		// Kept for callers; signed cookies do not need PHP sessions.

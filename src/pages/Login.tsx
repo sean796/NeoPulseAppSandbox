@@ -28,6 +28,7 @@ export default function Login() {
     from?.pathname && from.pathname !== "/login" && from.pathname !== "/register"
       ? `${from.pathname}${from.search ?? ""}`
       : "/";
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,7 +56,8 @@ export default function Login() {
     setError("");
     setSubmitting(true);
     try {
-      const result = await login(DEFAULT_LOGIN_EMAIL);
+      const signInEmail = email.trim().toLowerCase() || DEFAULT_LOGIN_EMAIL;
+      const result = await login(signInEmail);
       if (result.ok) {
         navigate(returnTo, { replace: true });
       } else {
@@ -87,6 +89,15 @@ export default function Login() {
           />
         </div>
         <div className="space-y-dashboard">
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Email"
+            aria-label="Email"
+            autoComplete="username"
+            className="h-8 w-full rounded-none border-0 bg-zinc-900 px-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2"
+          />
           <div className="min-h-[3rem]">
             <RowButton
               type="button"
