@@ -1767,9 +1767,15 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         />
         <ClientMeetingNotesDrawer
           card={selectedMeetingNotesCard}
-          meetingNotes={
+          shareToken={shareToken}
+          fixes={
             selectedMeetingNotesCard
-              ? (meetingNotesBySiteId.get(selectedMeetingNotesCard.siteId) ?? null)
+              ? (fixesBySiteId.get(selectedMeetingNotesCard.siteId) ?? [])
+              : []
+          }
+          monthlyEditorial={
+            selectedMeetingNotesCard
+              ? (monthlyEditorialBySite[selectedMeetingNotesCard.siteId] ?? null)
               : null
           }
           onClose={() => setSelectedMeetingNotesCard(null)}

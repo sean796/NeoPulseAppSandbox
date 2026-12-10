@@ -66,6 +66,58 @@ export async function issueReportingOverviewShareLink(args?: {
   return data;
 }
 
+export type DeepClientMeetingBrief = {
+  executiveBrief: string;
+  channelDeepDive: Array<{
+    channel: string;
+    headline: string;
+    detail: string;
+  }>;
+  workCompletedAndImpact: string[];
+  next30DayPlan: string[];
+  clientCallScript: string[];
+};
+
+export type ClientMeetingBriefResponse = {
+  ok: boolean;
+  error?: string;
+  brief?: DeepClientMeetingBrief;
+  generatedAt?: string;
+  fromCache?: boolean;
+};
+
+export async function fetchClientMeetingBrief(args: {
+  siteId: string;
+  siteName: string;
+  wlk?: string;
+  forceRefresh?: boolean;
+  cardMetrics?: Record<string, unknown>;
+  fixes?: Array<{ title: string; route: string }>;
+  monthlyEditorial?: MonthlyEditorialSummary | null;
+  signal?: AbortSignal;
+}): Promise<ClientMeetingBriefResponse> {
+  const res = await fetch(backendApiUrl("/organic-dashboard/white-label/client-meeting-brief"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      siteId: args.siteId,
+      siteName: args.siteName,
+      wlk: args.wlk ?? "",
+      forceRefresh: Boolean(args.forceRefresh),
+      cardMetrics: args.cardMetrics ?? {},
+      fixes: args.fixes ?? [],
+      monthlyEditorial: args.monthlyEditorial ?? null,
+    }),
+    signal: args.signal,
+  });
+  const data = (await res.json().catch(() => ({}))) as ClientMeetingBriefResponse;
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `Meeting brief failed (${res.status})`);
+  }
+  return data;
+}
+
 export async function fetchReportingOverviewShare(
   token?: string,
   signal?: AbortSignal,

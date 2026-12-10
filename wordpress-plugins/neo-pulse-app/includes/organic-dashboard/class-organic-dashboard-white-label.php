@@ -66,6 +66,23 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 *
 	 * @return array{statusCode:int,body:array<string,mixed>}
 	 */
+	public static function verify_overview_share_access( string $token ): bool {
+		if ( $token !== '' && self::verify_token( $token, self::OVERVIEW_SHARE_SUBJECT ) ) {
+			return true;
+		}
+		return class_exists( 'Neo_Pulse_App_Auth_Session' ) && Neo_Pulse_App_Auth_Session::require_user() !== null;
+	}
+
+	/**
+	 * Public tasks list for one client site (local DB + tasks repo).
+	 *
+	 * @param string $site_id Site ID.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function tasks_for_site_public( string $site_id ): array {
+		return self::public_tasks_for_site( $site_id, array(), null );
+	}
+
 	public static function fetch_overview_share(): array {
 		$token      = self::request_token();
 		$token_ok   = self::verify_token( $token, self::OVERVIEW_SHARE_SUBJECT );

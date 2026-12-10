@@ -22,6 +22,7 @@ class Neo_Pulse_App_Api_Route_Registry {
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/issue-link' ),
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/issue-overview-share' ),
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/overview-share' ),
+			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/client-meeting-brief' ),
 			array( 'method' => 'POST', 'path' => 'organic-dashboard/white-label/bulk-share-sheet' ),
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/client' ),
 			array( 'method' => 'GET', 'path' => 'organic-dashboard/white-label/accounts' ),

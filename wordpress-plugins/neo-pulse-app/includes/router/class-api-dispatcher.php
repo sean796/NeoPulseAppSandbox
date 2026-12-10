@@ -119,6 +119,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 			array( 'POST', 'auth/reset' ),
 			array( 'GET', 'teams/invites/accept' ),
 			array( 'GET', 'organic-dashboard/white-label/client' ),
+			array( 'POST', 'organic-dashboard/white-label/client-meeting-brief' ),
 			array( 'GET', 'organic-dashboard/white-label/accounts' ),
 			array( 'GET', 'organic-dashboard/white-label/v1/*' ),
 			array( 'POST', 'organic-dashboard/white-label/mcp' ),

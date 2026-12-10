@@ -36,6 +36,12 @@ class Neo_Pulse_App_Organic_Dashboard_Route_Handlers {
 			return;
 		}
 
+		if ( $subpath === 'white-label/client-meeting-brief' && $method === 'POST' ) {
+			$result = Neo_Pulse_App_Client_Meeting_Brief::handle( $body );
+			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
+			return;
+		}
+
 		if ( $subpath === 'white-label/bulk-share-sheet' && $method === 'POST' ) {
 			$result = Neo_Pulse_App_Organic_Dashboard_White_Label_Bulk_Share::bulk_share_sheet( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $result['body'], $result['statusCode'] );
