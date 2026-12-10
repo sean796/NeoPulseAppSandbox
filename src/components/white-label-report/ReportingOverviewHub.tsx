@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
-import { GoogleDriveBrandIcon } from "@/components/shared/GoogleDriveBrandIcon";
+import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
@@ -400,11 +400,11 @@ function PriorityFixRow({
             href={docUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title="Google Drive"
-            aria-label={`Open Google Drive doc for fix ${index + 1} for ${siteName}`}
+            title="Google Doc"
+            aria-label={`Open Google Doc for fix ${index + 1} for ${siteName}`}
             className={`${PRIORITY_FIX_ICON_BTN} transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
           >
-            <GoogleDriveBrandIcon />
+            <GoogleDocBrandIcon />
           </a>
         ) : (
           <span className={PRIORITY_FIX_ICON_SLOT} aria-hidden />
