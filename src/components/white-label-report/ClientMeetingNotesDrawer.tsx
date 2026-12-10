@@ -213,17 +213,19 @@ export function ClientMeetingNotesDrawer({
           ) : brief ? (
             <>
               <section
-                className="bg-zinc-900/70 px-4 py-4"
+                className="bg-zinc-900/60"
                 style={{ borderLeft: `3px solid ${tone.border}` }}
               >
-                <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-400">
-                  Executive Brief
-                </h3>
-                <ul className="mt-2 space-y-2">
+                <div className="px-4 pt-3.5 pb-2">
+                  <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-200">
+                    Executive Brief
+                  </span>
+                </div>
+                <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
                   {brief.executiveBullets.map((item, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-100"
+                      className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-100"
                     >
                       <span
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
@@ -235,24 +237,20 @@ export function ClientMeetingNotesDrawer({
                 </ul>
               </section>
 
-              <section className="space-y-2.5">
-                <h3 className="text-base font-semibold uppercase tracking-wider text-primary">
-                  Channel Deep Dive (What Happened &amp; Why)
-                </h3>
-                <div className="space-y-2.5">
+              {brief.channelDeepDive.length > 0 ? (
+                <section className="space-y-3">
                   {brief.channelDeepDive.map((item, idx) => (
-                    <div key={idx} className="bg-zinc-900/60 px-4 py-3.5">
-                      <div className="text-base font-semibold uppercase tracking-wider text-primary">
-                        {item.channel}
+                    <div key={idx} className="bg-zinc-900/60">
+                      <div className="px-4 pt-3.5 pb-2">
+                        <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-primary">
+                          {item.channel}
+                        </span>
                       </div>
-                      <div className="mt-1 text-base font-semibold text-white">
-                        {item.headline}
-                      </div>
-                      <ul className="mt-2 space-y-1.5">
+                      <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
                         {item.bullets.map((bullet, bulletIdx) => (
                           <li
                             key={bulletIdx}
-                            className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-300"
+                            className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
                           >
                             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" />
                             <span>{bullet}</span>
@@ -261,88 +259,104 @@ export function ClientMeetingNotesDrawer({
                       </ul>
                     </div>
                   ))}
-                </div>
-              </section>
+                </section>
+              ) : null}
 
-              <section className="space-y-2.5">
-                <h3 className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
-                  Work Our Team Completed &amp; Shipped
-                </h3>
-                <ul className="space-y-2">
-                  {brief.workCompletedAndImpact.map((item, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2.5 bg-zinc-900/60 px-4 py-3 text-base leading-relaxed text-zinc-200"
-                    >
-                      <span
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
-                        aria-hidden
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-                {publishedPosts.length > 0 ? (
-                  <div className="bg-zinc-950/70 px-4 py-3">
-                    <div className="text-base font-semibold text-zinc-400">
-                      Published Content ({monthlyEditorial?.month ?? "This Month"})
-                    </div>
-                    <ul className="mt-2 space-y-1.5">
-                      {publishedPosts.map((post) => (
-                        <li key={post.id} className="flex items-center justify-between gap-2 text-base">
-                          <a
-                            href={post.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-w-0 items-center gap-1.5 text-zinc-200 underline decoration-zinc-700 hover:text-primary"
-                          >
-                            <span className="truncate">{post.title}</span>
-                            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                          </a>
-                          <span className="shrink-0 text-base text-zinc-500">{post.date}</span>
+              {brief.workCompletedAndImpact.length > 0 || publishedPosts.length > 0 ? (
+                <section className="bg-zinc-900/60">
+                  <div className="px-4 pt-3.5 pb-2">
+                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+                      Work Completed
+                    </span>
+                  </div>
+                  {brief.workCompletedAndImpact.length > 0 ? (
+                    <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                      {brief.workCompletedAndImpact.map((item, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                        >
+                          <span
+                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22d3ee]"
+                            aria-hidden
+                          />
+                          <span>{item}</span>
                         </li>
                       ))}
                     </ul>
-                  </div>
-                ) : null}
-              </section>
+                  ) : null}
+                  {publishedPosts.length > 0 ? (
+                    <div className="border-t border-zinc-800/80 px-4 py-3">
+                      <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-300">
+                        Published ({monthlyEditorial?.month ?? "This Month"})
+                      </span>
+                      <ul className="mt-2 divide-y divide-zinc-800/80">
+                        {publishedPosts.map((post) => (
+                          <li
+                            key={post.id}
+                            className="flex items-center justify-between gap-2 py-2 text-base"
+                          >
+                            <a
+                              href={post.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-w-0 items-center gap-1.5 text-zinc-200 underline decoration-zinc-700 hover:text-primary"
+                            >
+                              <span className="truncate">{post.title}</span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            </a>
+                            <span className="shrink-0 text-base text-zinc-500">{post.date}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
 
-              <section className="space-y-2.5">
-                <h3 className="text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
-                  Next 30-Day AISEO Plan
-                </h3>
-                <ul className="space-y-2">
-                  {brief.next30DayPlan.map((step, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2.5 bg-zinc-900/60 px-4 py-3 text-base leading-relaxed text-zinc-200"
-                    >
+              {brief.next30DayPlan.length > 0 ? (
+                <section className="bg-zinc-900/60">
+                  <div className="px-4 pt-3.5 pb-2">
+                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
+                      Next 30-Day Plan
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                    {brief.next30DayPlan.map((step, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-200"
+                      >
                       <span
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]"
                         aria-hidden
                       />
                       <span>{step}</span>
                     </li>
-                  ))}
-                </ul>
-              </section>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
 
-              <section className="space-y-2.5">
-                <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-300">
-                  Ready-to-Say Call Talking Points
-                </h3>
-                <ul className="space-y-2">
-                  {brief.clientCallScript.map((line, idx) => (
-                    <li
-                      key={idx}
-                      className="bg-zinc-900/80 px-4 py-3 text-base leading-relaxed text-zinc-100"
-                      style={{ borderLeft: "3px solid #84bd00" }}
-                    >
-                      &ldquo;{line}&rdquo;
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              {brief.clientCallScript.length > 0 ? (
+                <section className="bg-zinc-900/60" style={{ borderLeft: "3px solid #84bd00" }}>
+                  <div className="px-4 pt-3.5 pb-2">
+                    <span className="inline-block bg-black px-3 py-1 text-base font-semibold uppercase tracking-wider text-zinc-200">
+                      Call Talking Points
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-zinc-800/80 px-4 pb-2">
+                    {brief.clientCallScript.map((line, idx) => (
+                      <li
+                        key={idx}
+                        className="py-2.5 text-base leading-relaxed text-zinc-100"
+                      >
+                        &ldquo;{line}&rdquo;
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
             </>
           ) : null}
         </div>
