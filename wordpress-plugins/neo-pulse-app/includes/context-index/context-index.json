@@ -1,0 +1,339 @@
+{
+  "entries": [
+    {
+      "id": "aiseo.meta.all-meta-batch",
+      "description": "Generates coordinated SEO Title (50-60 chars) and Meta Description (130-150 chars) grounded in the row research brief.",
+      "path": "src/lib/overview/overview-ai-all-meta-batch-agent.ts"
+    },
+    {
+      "id": "aiseo.meta.title",
+      "description": "Rewrites a single page or post title in Title Case with natural focus-keyword weaving and zero colons or brand prefixes.",
+      "path": "src/hooks/overview/use-overview-ai-optimize.ts"
+    },
+    {
+      "id": "aiseo.meta.description",
+      "description": "Writes a 130-150 character SERP meta description containing the exact focus keyword phrase and specific searcher value.",
+      "path": "src/hooks/overview/use-overview-ai-optimize.ts"
+    },
+    {
+      "id": "aiseo.meta.faq",
+      "description": "Generates conversational buyer Q&A pairs for ACF FAQ schema and appends the open-accordion FAQ section.",
+      "path": "src/lib/overview/overview-faq-harness-run.ts"
+    },
+    {
+      "id": "aiseo.research.keywords-content",
+      "description": "Derives a 2-5 word short-tail primary focus keyword (`keyword_focus`) from URL path hint, title, meta, and research brief.",
+      "path": "src/lib/overview/overview-keyword-batch-agent.ts"
+    },
+    {
+      "id": "aiseo.research.keywords-entity",
+      "description": "Derives a localized service-area focus keyword (`[Service] [Neighborhood/City] [ST]`) from URL, title, and NAP context.",
+      "path": "src/lib/overview/overview-keyword-batch-agent.ts"
+    },
+    {
+      "id": "aiseo.research.topic-fanout-planner",
+      "description": "Plans localized buyer research questions and named government/utility programs for SERP and QFO web audits.",
+      "path": "src/lib/content-optimization/topic-research-fanout-orchestration.ts"
+    },
+    {
+      "id": "aiseo.research.factual-verification",
+      "description": "Extracts checkable claims from page copy and verifies dollar amounts, rates, and program status against official government domains.",
+      "path": "src/lib/content-optimization/topic-research-fanout-verification.ts"
+    },
+    {
+      "id": "aiseo.research.first-party-claims",
+      "description": "Extracts verifiable first-party business facts from ChatGPT authority responses, SWOT notes, and GBP Master Rules.",
+      "path": "src/lib/content-optimization/topic-research-fanout-orchestration.ts"
+    },
+    {
+      "id": "aiseo.research.illustrative-persona",
+      "description": "Extracts a named buyer persona, decision hook, blockquote narrative, and site-first recommendation for `[ILLUSTRATIVE]` sections.",
+      "path": "src/lib/content-optimization/topic-research-fanout-illustrative.ts"
+    },
+    {
+      "id": "aiseo.research.authority-links",
+      "description": "Classifies non-competing government, municipal, education, and news URLs from the LLM audit for external citation weaving.",
+      "path": "src/lib/llm-audit/llm-audit-authority-links.ts"
+    },
+    {
+      "id": "aiseo.content.headers",
+      "description": "Audits existing H2 headings against GSC queries and SERP brief to replace generic or weak H2s in place.",
+      "path": "src/lib/overview/overview-blog-headers-plan-stream.ts"
+    },
+    {
+      "id": "aiseo.content.links",
+      "description": "Selects contextual internal link destinations and natural 2-5 word anchors from verified site inventory.",
+      "path": "src/lib/overview/overview-blog-links-link-intent.ts"
+    },
+    {
+      "id": "aiseo.content.answer",
+      "description": "Writes or replaces the leading answer paragraph for AI Overviews and featured snippets. No Answer heading.",
+      "path": "src/lib/overview/overview-blog-overview-prepend.ts"
+    },
+    {
+      "id": "aiseo.content.overview",
+      "description": "Writes the `<h2>Overview</h2>` summary and bold-label key-point bullets with `#anchor` jump links to body H2s.",
+      "path": "src/lib/overview/overview-blog-overview-prepend.ts"
+    },
+    {
+      "id": "aiseo.content.scenario-placement",
+      "description": "Selects which existing body H2 the `[ILLUSTRATIVE]` scenario should follow and generates its topical `Scenario:` H2 title.",
+      "path": "src/lib/overview/overview-blog-scenario-placement-agent.ts"
+    },
+    {
+      "id": "aiseo.content.scenario-writer",
+      "description": "Writes the HTML `Scenario:` H2 section with general decision hook, persona blockquote, and `Recommendation:` H3.",
+      "path": "src/lib/overview/overview-blog-scenario-section.ts"
+    },
+    {
+      "id": "aiseo.content.extra-text",
+      "description": "Generates staged `<h2>` + `<h3>` supplementary HTML with internal links for the `seo_extra_text` ACF field.",
+      "path": "src/lib/content-generation/page-extra-content-generator.ts"
+    },
+    {
+      "id": "blog.checklist.generator",
+      "description": "Builds a numbered, intent-ordered section checklist from SERP PAA, Semrush clusters, and research brief.",
+      "path": "src/lib/blog-template-checklist-generate.ts"
+    },
+    {
+      "id": "blog.blueprint.generator",
+      "description": "Transforms a section checklist into a structured JSON blueprint of section writer agents with H2/H3 counts and link assignments.",
+      "path": "src/lib/blog-template-blueprint-generate.ts"
+    },
+    {
+      "id": "blog.harness.section-writer",
+      "description": "Streams HTML or Markdown for each blueprint section in parallel Web Workers with strict word-blacklist and link-marker rules.",
+      "path": "src/lib/bulk/bulk-markdown-content-harness.ts"
+    },
+    {
+      "id": "blog.harness.html-qc",
+      "description": "Repairs leaked markdown or malformed tags in stitched harness HTML before WordPress upload.",
+      "path": "src/lib/content-generation/harness-html-quality-control.ts"
+    },
+    {
+      "id": "blog.ideas.prompt-bulk",
+      "description": "Generates and refines non-cannibalizing blog ideas, titles, and focus keywords from a seed prompt and site inventory.",
+      "path": "src/lib/bulk/prompt-bulk-ideas-refine-agent.ts"
+    },
+    {
+      "id": "blog.slug.seo-generator",
+      "description": "Generates short, keyword-focused URL slugs for new WordPress posts and SAP pages.",
+      "path": "src/lib/seo-slug-generator.ts"
+    },
+    {
+      "id": "entity.sap.strategy-from-grid",
+      "description": "Builds service-area page (SAP) rows, geographic entities, and localized titles from Local Dominator grid data and Wikipedia pools.",
+      "path": "src/lib/local-seo-strategy-from-grid.ts"
+    },
+    {
+      "id": "entity.sap.title-agent",
+      "description": "Generates localized SAP titles weaving service keyword and neighborhood/city entity.",
+      "path": "src/lib/local-analysis/entity-sap-title-agent.ts"
+    },
+    {
+      "id": "entity.sap.meta-agent",
+      "description": "Generates localized 130-150 character meta descriptions for service-area pages.",
+      "path": "src/lib/local-analysis/entity-sap-meta-agent.ts"
+    },
+    {
+      "id": "image.checklist.planner",
+      "description": "Analyzes article or section copy to produce visual scene requirements and physical plausibility constraints.",
+      "path": "src/lib/image-generator/run-image-checklist.ts"
+    },
+    {
+      "id": "image.reference.vision-picker",
+      "description": "Scores DataForSEO Google Images candidates via multimodal vision to ground AI image generation in real place/product photos.",
+      "path": "src/lib/image-reference-research.ts"
+    },
+    {
+      "id": "image.generator.openrouter",
+      "description": "Generates 16:9 or 1:1 featured, in-content, and local place images using the configured Image agent model.",
+      "path": "src/lib/image-api.ts"
+    },
+    {
+      "id": "image.filename.seo-slug",
+      "description": "Generates a clean 3-8 word hyphenated SEO filename slug for uploaded WordPress media.",
+      "path": "src/lib/image-filename-generator.ts"
+    },
+    {
+      "id": "sitemap.optimizer.cluster",
+      "description": "Clusters site URLs by topic/entity, detects keyword cannibalization, and proposes 301 consolidation/merge plans.",
+      "path": "src/lib/sitemap-optimizer/sitemap-optimizer-cluster-agent.ts"
+    },
+    {
+      "id": "competitor.research.cluster",
+      "description": "Clusters seed and competitor keywords into non-overlapping buyer intent groups.",
+      "path": "src/lib/competitor-research/competitor-keyword-cluster-openrouter.ts"
+    },
+    {
+      "id": "competitor.research.report",
+      "description": "Synthesizes competitor keyword gaps, traffic tiers, and backlink profiles into an executive SEO strategy report.",
+      "path": "src/lib/competitor-research/competitor-report-agent.ts"
+    },
+    {
+      "id": "reporting.gsc.section-writer",
+      "description": "Plans and writes month-over-month Google Search Console executive report sections and query cluster insights.",
+      "path": "src/lib/gsc-reporting/gsc-reporting-agent-harness.ts"
+    },
+    {
+      "id": "reporting.chat.call-summary",
+      "description": "Summarizes speaker-labeled call transcripts into concise notes and owner-assigned action items.",
+      "path": "src/lib/chat-call-summary.ts"
+    },
+    {
+      "id": "ads.ppc.reporting",
+      "description": "Analyzes Google Ads campaign, ad group, and conversion metrics to write PPC performance reports.",
+      "path": "src/lib/ads-reporting/ads-reporting-agent-harness.ts"
+    },
+    {
+      "id": "video.storyboard.director",
+      "description": "Plans multi-scene video storyboards, camera directions, and narration scripts before HeyGen video rendering.",
+      "path": "src/lib/video-generator/video-director-agent.ts"
+    },
+    {
+      "id": "video.render.heygen",
+      "description": "Renders storyboard scenes and voice narration into video clips using the configured Video agent model.",
+      "path": "src/components/video-generator/useVideoGenerator.ts"
+    },
+    {
+      "id": "wikipedia.entity.resolver",
+      "description": "Validates MediaWiki pages and extracts structured geographic/community facts for local SEO grounding.",
+      "path": "src/lib/wikipedia/validate-wikipedia-place-page-openrouter.ts"
+    },
+    {
+      "id": "reporting.automation.email-intro",
+      "description": "Generates executive email intro copy, metric highlights, talking points, and client Q&A from completed automation deliverables.",
+      "path": "src/lib/automation-email-intro.ts"
+    },
+    {
+      "id": "reporting.overview.portfolio-brief",
+      "description": "Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics.",
+      "path": "src/lib/reporting/reporting-overview-brief.ts"
+    },
+    {
+      "id": "reporting.overview.fix-plan",
+      "description": "Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps.",
+      "path": "src/lib/reporting/reporting-fix-plan.ts"
+    },
+    {
+      "id": "reporting.tasks.weekly-summary-email",
+      "description": "Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft.",
+      "path": "src/lib/task-summary-email/task-summary-email-agent.ts"
+    },
+    {
+      "id": "tasks.studio.combined-title",
+      "description": "Synthesizes a concise parent card title from multiple subtasks combined in Task Studio.",
+      "path": "src/lib/tasks-title-agent.ts"
+    },
+    {
+      "id": "tasks.meeting-import.extract",
+      "description": "Extracts concrete actionable Manager Tasks that Sean needs to do from Gmail inbox emails and Gemini meeting transcripts.",
+      "path": "src/lib/task-meeting-import/meeting-import-agent.ts"
+    },
+    {
+      "id": "workflow.agentmail.intake-classifier",
+      "description": "Classifies inbound AgentMail messages and attachments into blog creation requests, draft sources, and context briefs.",
+      "path": "src/lib/agentmail/agentmail-email-intake.ts"
+    },
+    {
+      "id": "workflow.drive.folder-disambiguator",
+      "description": "Selects the matching client and purpose Google Drive destination folder from multiple candidate folders.",
+      "path": "src/lib/google-drive/disambiguate-drive-folder.ts"
+    },
+    {
+      "id": "reporting.changelog.app-update-log",
+      "description": "Turns git commits since the last archived entry into one plain-language changelog entry for the Neo Pulse web app, grouped into themes with highlights.",
+      "path": "src/lib/changelog/changelog-agent.ts"
+    },
+    {
+      "id": "reporting.semrush.safe-fix",
+      "description": "Applies no-approval Semrush Site Audit fixes (missing title/meta/alt, broken internal links and images) via Neo MCP, then rescans for HTTP 200.",
+      "path": "src/lib/semrush-safe-fix/semrush-safe-fix-agent.ts"
+    },
+    {
+      "id": "content.posts.gap-check",
+      "description": "Counts next-month published and scheduled blog posts for one site, and when short of the site blog quota starts Blog Ideas (GSC) until WordPress upload finishes.",
+      "path": "skills/posts-content-gap-check/SKILL.md"
+    },
+    {
+      "id": "content.entities.gap-check",
+      "description": "Counts next-month published and scheduled service-area pages for one site, and when short of the site SAP quota runs the locations grid, builds the entity CSV, and creates the missing pages.",
+      "path": "skills/entities-content-gap-check/SKILL.md"
+    },
+    {
+      "id": "content.internal-links.money-pages",
+      "description": "Loads GSC-ranked page-sitemap money pages, plans top-down AISEO links from those money pages to supporting blogs and related money pages, applies via Neo MCP, and emails sean@neodigital.ca a follow-up report.",
+      "path": "skills/money-page-internal-links/SKILL.md"
+    },
+    {
+      "id": "content.editorial.audit",
+      "description": "Reads every blog post and service-area page on one Integrations property, writes the errors into one Google Sheet, and emails sean@neodigital.ca.",
+      "path": "skills/editorial-content-audit/SKILL.md"
+    },
+    {
+      "id": "content.product.fact-check",
+      "description": "Reads every blog post and service-area page on one Integrations property, grounds product and service claims with an OpenRouter web model, writes claim rows into one Google Sheet named fact-checker, and emails sean@neodigital.ca.",
+      "path": "skills/fact-checker/SKILL.md"
+    },
+    {
+      "id": "content.html.proof",
+      "description": "Proofs published posts, pages, and public CPTs on one Integrations property: fixes broken HTML, rewrites only later duplicate H2 sections, patches Overview anchors when a later heading changes, writes a Google Sheet named html-proof, and emails sean@neodigital.ca.",
+      "path": "skills/html-proof/SKILL.md"
+    },
+    {
+      "id": "content.editorial.originality",
+      "description": "Reads every blog post and service-area page on one Integrations property, grades originality and authority, writes one scorecard row plus a revised article into a Google Sheet named originality-authority, and emails sean@neodigital.ca. Does not edit the site.",
+      "path": "skills/originality-authority/SKILL.md"
+    },
+    {
+      "id": "content.aiseo.audit",
+      "description": "Grades blog posts against the A1-G2 AISEO checklist via Neo MCP, surgically fixes remaining fails, publishes a Pre/Post Google Doc snapshot, and emails sean@neodigital.ca. Runs after Auto SEO batches and from Property Skills.",
+      "path": "skills/aiseo-blog-audit/SKILL.md"
+    },
+    {
+      "id": "content.blog.cannibalization-audit",
+      "description": "Asks that site's Neo MCP which published /blog/ posts should redirect and which one URL each group keeps, writes one Pulse Redirect sheet (id, source, matching, destination, type, category, status, ignore), and emails sean@neodigital.ca. Suggests only; does not apply 301s until accepted.",
+      "path": "skills/cannibalization-audit/SKILL.md"
+    },
+    {
+      "id": "content.press-release.draft",
+      "description": "Opens focused Press Release compose for the active property (topic to markdown via the existing harness). Assigned on client profiles; Run does not start a background job.",
+      "path": "skills/press-release/SKILL.md"
+    },
+    {
+      "id": "content.research.brief",
+      "description": "Profile skill for citation and backlink research. Tools SEO no longer lists a Research page. Run opens Creator Studio.",
+      "path": "skills/research/SKILL.md"
+    },
+    {
+      "id": "seo.google.updates",
+      "description": "Searches official Google Search Central sources every Monday and on Generate, appends one dated archive entry of major SEO changes that affect post writing, and rewrites the standing livePrompt injected beside the word blacklist on content actions. Profile agnostic.",
+      "path": "skills/google-seo-updates/SKILL.md"
+    },
+    {
+      "id": "vertical.window-treatments.guide",
+      "description": "Standing Hunter Douglas dealer rules for blinds clients. Injected on every content run for Window treatments clients plus Tailored Interiors and Interiors by Laura. Skills Library only; not assigned on profiles.",
+      "path": "skills/window-treatments-vertical/SKILL.md"
+    },
+    {
+      "id": "vertical.window-treatments.sitemap-optimizer",
+      "description": "Walks the blog and service-area sitemaps of one blinds client over WordPress REST, makes surgical copy, trademark, dealer fit, and Canada/US region lineup fixes, places region-matched Hunter Douglas photos and videos (never PDFs or product-guide specifications), writes a Google Doc report, and emails sean@neodigital.ca. Shows on window treatments clients only.",
+      "path": "skills/hunter-douglas-sitemap-optimizer/SKILL.md"
+    },
+    {
+      "id": "content.blog.table-usage",
+      "description": "Standing table rules for every blog post. Injected on content runs and blog idea generation. A table is used only when the article type needs a comparison. Skills Library only; not assigned on profiles.",
+      "path": "skills/blog-table-usage/SKILL.md"
+    },
+    {
+      "id": "content.nap.contact-links",
+      "description": "Scans published site content (posts, pages, and public CPTs) for bare or non-E164 phones and emails, then rewrites them to trackable tel:+… and mailto: links using the property NAP. Use when Property Skills Run or Auto should fix clickable contact links for tracking across the whole site.",
+      "path": "skills/nap-contact-link-check/SKILL.md"
+    },
+    {
+      "id": "content.scenario.without-persona",
+      "description": "Keep blog and service-area scenarios free of invented homeowner first names. Use situation openers (In this scenario / Consider a common situation / For example / In most cases) with a homeowner / their wording. Rewrites live pages via OpenRouter and saves only accepted HTML. Use when Property Skills or an agent must remove fictional people from illustrative examples.",
+      "path": "skills/scenario-without-persona/SKILL.md"
+    }
+  ]
+}

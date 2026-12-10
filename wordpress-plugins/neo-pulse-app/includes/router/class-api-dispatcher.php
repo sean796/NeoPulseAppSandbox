@@ -472,6 +472,13 @@ class Neo_Pulse_App_Api_Dispatcher {
 			return;
 		}
 
+		if ( 0 === strpos( $route, 'context-index/' ) || $route === 'context-index' ) {
+			// strlen('context-index/') === 14.
+			$context_idx_route = $route === 'context-index' ? '' : substr( $route, 14 );
+			Neo_Pulse_App_Context_Index_Route::dispatch_http( $context_idx_route, $method, $body );
+			return;
+		}
+
 		if ( 0 === strpos( $route, 'changelog/' ) || $route === 'changelog' ) {
 			$changelog_route = $route === 'changelog' ? '' : substr( $route, 10 );
 			Neo_Pulse_App_Changelog_Route_Handlers::dispatch_http( $changelog_route, $method, $body );

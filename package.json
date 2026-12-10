@@ -47,6 +47,7 @@
     "smoke:neo-pulse": "node scripts/neo-pulse-smoke.cjs",
     "test:neo-pulse-app": "vitest run wordpress-plugins/neo-pulse-app/tests",
     "docs:api:generate": "node scripts/generate-api-docs.mjs",
+    "context-index:build": "tsx scripts/context-index/build-context-index.ts",
     "check:no-secrets": "node scripts/check-no-secrets.mjs",
     "check:no-secrets:all": "node scripts/check-no-secrets.mjs --all-tracked",
     "check:circular": "node scripts/check-circular-imports.mjs",

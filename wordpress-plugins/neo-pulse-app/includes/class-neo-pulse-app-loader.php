@@ -464,6 +464,8 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/agent-library/class-agent-library-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/skills-library/class-skills-library-store.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/skills-library/class-skills-library-route.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/context-index/class-context-index-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/context-index/class-context-index-route.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/changelog/class-changelog-schedule.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/changelog/class-changelog-newsletter-runner.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/changelog/class-changelog-newsletter-cron.php';

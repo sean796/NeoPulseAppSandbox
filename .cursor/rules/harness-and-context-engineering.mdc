@@ -28,6 +28,7 @@ Use this when adding or changing LLM calls, agents, tools, RAG, or prompt-shaped
 When building or updating agents, workflows (`createStep`, `createWorkflow`), tools, memory, durable harnesses, evals, or context engineering in NEO Pulse, source the local Pulse Engine playbook directly from `docs/api/pulse-engine/` (the engine is local, `src/lib/agent-pipeline/`; playbook pages vendor upstream Mastra docs as design reference):
 
 - `docs/api/pulse-engine/overview.md` - NEO Pulse Pulse Engine architecture (`src/lib/agent-pipeline/index.ts`, `PULSE_AGENT_REGISTRY`, category model routing)
+- `docs/api/pulse-engine/context-index.md` - Generated lookup catalog (`id`, one-line description, `path`) for every registered agent and product skill. Read this index first, then open at most three matching paths for the task.
 - `docs/api/pulse-engine/workflows-and-steps.md` - NEO Pulse `createStep` and `createWorkflow` Details drawer + artifact contracts
 - `docs/api/pulse-engine/agents-and-models.md` - 7 category model variables (`research`, `blog`, `image`, `meta`, `report`, `ads`, `video`)
 - `docs/api/pulse-engine/agent-registry.md` - Full catalog of all 47 registered NEO Pulse agents

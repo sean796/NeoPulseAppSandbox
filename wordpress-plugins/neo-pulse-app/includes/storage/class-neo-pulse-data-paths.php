@@ -149,6 +149,10 @@ class Neo_Pulse_App_Data_Paths {
 		return self::root() . '/skills-library.json';
 	}
 
+	public static function context_index_runs_path(): string {
+		return self::root() . '/context-index-runs.json';
+	}
+
 	public static function changelog_path(): string {
 		return self::root() . '/changelog.json';
 	}
