@@ -83,6 +83,11 @@ function sampleMetrics(sessions = 1200): WeeklySummaryMetrics {
 
 const SAMPLE_BRIEF: ReportingOverviewBrief = {
   headline: "Portfolio organic sessions and AI visibility trended up this period.",
+  notes: [
+    "Portfolio organic sessions and AI visibility trended up this period.",
+    "Blind Magic climbed 20% MoM to 1,200 sessions with 42.5% AI visibility.",
+    "Align leads on expanding commercial blind pages and tracking warming accounts.",
+  ],
   highlights: ["Blind Magic: Monthly GA4 sessions climbed 20% to 1,200."],
   warnings: [],
   immediateActions: ["Blind Magic: Expand top-performing commercial blind pages."],
@@ -122,7 +127,7 @@ describe("reporting-overview-brief", () => {
   it("returns cached brief only when the fingerprint matches", () => {
     const fp = computeReportingMetricsFingerprint(sampleMetrics(1200));
     writeCachedReportingOverviewBrief({
-      version: 5,
+      version: 6,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: SAMPLE_BRIEF,
@@ -166,7 +171,7 @@ describe("reporting-overview-brief", () => {
       { title: "Keep other site fix two", route: "creator_studio" },
     ];
     writeCachedReportingOverviewBrief({
-      version: 5,
+      version: 6,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: {

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Check, LayoutGrid, Link2, RefreshCw, Wand2 } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, LayoutGrid, Link2, NotebookPen, RefreshCw, Wand2 } from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
@@ -49,9 +49,11 @@ import {
   refreshSitePriorityFixes,
   writeCachedReportingOverviewBrief,
   writeCachedReportingOverviewSnapshot,
+  type ClientMeetingNotes,
   type PriorityFix,
   type ReportingOverviewBriefResult,
 } from "@/lib/reporting/reporting-overview-brief";
+import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
 import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import {
   fetchRollbackCandidates,
@@ -439,6 +441,7 @@ function OverviewSiteCard({
   onSendToTasks,
   onToggleDone,
   onRefreshFixes,
+  onOpenMeetingNotes,
 }: {
   card: ClientCard;
   fixes: PriorityFix[];
@@ -460,6 +463,7 @@ function OverviewSiteCard({
   ) => void;
   onToggleDone: (taskKey: string, siteId: string, siteName: string, fix: PriorityFix, checked: boolean) => void;
   onRefreshFixes: () => void;
+  onOpenMeetingNotes: () => void;
 }) {
   const tone = toneMeta(card.tone);
   const {
@@ -692,23 +696,33 @@ function OverviewSiteCard({
             <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
               Priority Fixes
             </span>
-            {!readOnly ? (
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                disabled={refreshingFixes}
-                aria-busy={refreshingFixes}
-                onClick={onRefreshFixes}
-                title={refreshError ? `Refresh failed: ${refreshError}` : `Refresh priority fixes for ${card.name}`}
-                aria-label={`Refresh priority fixes for ${card.name}`}
-                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
-                  refreshError
-                    ? "text-[#ef4444] hover:bg-zinc-800"
-                    : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
-                }`}
+                onClick={onOpenMeetingNotes}
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <RefreshCw className="h-4 w-4" aria-hidden />
+                <NotebookPen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                Meeting Notes
               </button>
-            ) : null}
+              {!readOnly ? (
+                <button
+                  type="button"
+                  disabled={refreshingFixes}
+                  aria-busy={refreshingFixes}
+                  onClick={onRefreshFixes}
+                  title={refreshError ? `Refresh failed: ${refreshError}` : `Refresh priority fixes for ${card.name}`}
+                  aria-label={`Refresh priority fixes for ${card.name}`}
+                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+                    refreshError
+                      ? "text-[#ef4444] hover:bg-zinc-800"
+                      : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
+                  }`}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden />
+                </button>
+              ) : null}
+            </div>
           </div>
           <ol className="divide-y divide-zinc-800/70">
             {fixes.map((fix, idx) => {
@@ -819,6 +833,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [refreshingSiteIds, setRefreshingSiteIds] = useState<Record<string, boolean>>({});
   const [siteRefreshError, setSiteRefreshError] = useState<Record<string, string | null>>({});
   const [selectedFixTarget, setSelectedFixTarget] = useState<SelectedFixModalTarget | null>(null);
+  const [selectedMeetingNotesCard, setSelectedMeetingNotesCard] = useState<ClientCard | null>(null);
   const [rollbacks, setRollbacks] = useState<SeoRollbackCandidate[]>([]);
 
   const briefAbortRef = useRef<AbortController | null>(null);
@@ -1099,7 +1114,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           const snapFingerprint = serverShare.briefSnapshot.fingerprint;
           const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
           writeCachedReportingOverviewBrief({
-            version: 5,
+            version: 6,
             fingerprint: snapFingerprint,
             generatedAt: snapGeneratedAt,
             brief: serverShare.briefSnapshot.brief,
@@ -1275,6 +1290,14 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     const filtered = toneFilter === "all" ? cards : cards.filter((c) => c.tone === toneFilter);
     return sortOverviewCards(filtered, sortBy);
   }, [cards, sortBy, toneFilter]);
+
+  const meetingNotesBySiteId = useMemo(() => {
+    const map = new Map<string, ClientMeetingNotes>();
+    for (const row of briefResult?.brief.siteCallouts ?? []) {
+      if (row.meetingNotes) map.set(row.siteId, row.meetingNotes);
+    }
+    return map;
+  }, [briefResult]);
 
   const fixesBySiteId = useMemo(() => {
     const briefFixes = new Map<string, PriorityFix[]>();
@@ -1537,7 +1560,51 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="flex flex-col gap-4">
+                {(briefLoading && !briefResult) || (briefResult?.brief.notes?.length ?? 0) > 0 ? (
+                  <section
+                    aria-label="Portfolio Notes"
+                    className="flex flex-col bg-zinc-900/60 px-5 py-4"
+                    style={{ borderTop: "2px solid #84bd00" }}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <NotebookPen className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                        <h3 className="text-base font-semibold uppercase tracking-wider text-primary">
+                          Notes
+                        </h3>
+                      </div>
+                      {briefResult?.brief.notes?.length ? (
+                        <span className="text-base font-medium tabular-nums text-zinc-500">
+                          {briefResult.brief.notes.length}
+                        </span>
+                      ) : null}
+                    </div>
+                    {briefLoading && !briefResult ? (
+                      <div className="space-y-2 py-2">
+                        <div className="h-4 w-11/12 animate-pulse bg-zinc-800/70" />
+                        <div className="h-4 w-5/6 animate-pulse bg-zinc-800/50" />
+                        <div className="h-4 w-3/4 animate-pulse bg-zinc-800/50" />
+                      </div>
+                    ) : (
+                      <ul className="space-y-2 pt-1">
+                        {(briefResult?.brief.notes ?? []).map((note, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-200"
+                          >
+                            <span
+                              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                              aria-hidden
+                            />
+                            <span>{note}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <BriefBulletCard
                   title="Highlights"
                   accent="#84bd00"
@@ -1566,6 +1633,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                   emptyLabel="No recommendations yet."
                   loading={briefLoading && !briefResult}
                 />
+                </div>
               </div>
             )}
 
@@ -1643,6 +1711,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     onSendToTasks={handleSendToTasks}
                     onToggleDone={handleToggleFixDone}
                     onRefreshFixes={() => void handleRefreshSiteFixes(card)}
+                    onOpenMeetingNotes={() => setSelectedMeetingNotesCard(card)}
                   />
                 ))}
               </div>
@@ -1706,6 +1775,15 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           readOnly={readOnly}
           onClose={() => setSelectedFixTarget(null)}
           onSendToTasks={handleSendToTasks}
+        />
+        <ClientMeetingNotesDrawer
+          card={selectedMeetingNotesCard}
+          meetingNotes={
+            selectedMeetingNotesCard
+              ? (meetingNotesBySiteId.get(selectedMeetingNotesCard.siteId) ?? null)
+              : null
+          }
+          onClose={() => setSelectedMeetingNotesCard(null)}
         />
       </div>
     </div>
