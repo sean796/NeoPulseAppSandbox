@@ -314,10 +314,10 @@ function PriorityFixShufflePlaceholder({ index, readOnly }: { index: number; rea
       aria-label={`Shuffling priority fix ${index + 1}`}
     >
       {readOnly ? null : <span className="h-6 w-6 animate-pulse bg-zinc-800" />}
-      <div className={PRIORITY_FIX_MAIN_GRID}>
+      <div className={readOnly ? "group grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_1.75rem] items-center gap-x-2" : PRIORITY_FIX_MAIN_GRID}>
         <span className="h-6 w-6 animate-pulse bg-zinc-800" />
         <span className="block h-4 w-2/3 animate-pulse bg-zinc-800" />
-        <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
+        {readOnly ? null : <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />}
         <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
       </div>
       <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
@@ -354,6 +354,9 @@ function PriorityFixRow({
     done ? "text-zinc-500 line-through" : "text-white"
   }`;
   const planLabel = readOnly ? "View plan" : "Open plan";
+  const rowGrid = readOnly
+    ? "group grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_1.75rem] items-center gap-x-2"
+    : PRIORITY_FIX_MAIN_GRID;
   const main = (
     <>
       <span
@@ -368,9 +371,11 @@ function PriorityFixRow({
         {readOnly && done ? <Check className="h-4 w-4 stroke-[3]" aria-hidden /> : index + 1}
       </span>
       <span className={titleClass}>{fix.title}</span>
-      <span title={route.label} className={PRIORITY_FIX_ICON_BTN} style={{ color: route.color }}>
-        <RouteIcon className="h-4 w-4" aria-hidden />
-      </span>
+      {readOnly ? null : (
+        <span title={route.label} className={PRIORITY_FIX_ICON_BTN} style={{ color: route.color }}>
+          <RouteIcon className="h-4 w-4" aria-hidden />
+        </span>
+      )}
       <span
         title={planLabel}
         className={`${PRIORITY_FIX_ICON_BTN} text-zinc-400 group-hover:text-zinc-200`}
@@ -386,7 +391,7 @@ function PriorityFixRow({
           type="button"
           onClick={onOpenPlan}
           aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}. ${route.label}`}
-          className={`${PRIORITY_FIX_MAIN_GRID} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+          className={`${rowGrid} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
         >
           {main}
         </button>
@@ -419,7 +424,7 @@ function PriorityFixRow({
         type="button"
         onClick={onOpenPlan}
         aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}. ${route.label}`}
-        className={`${PRIORITY_FIX_MAIN_GRID} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+        className={`${rowGrid} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       >
         {main}
       </button>
