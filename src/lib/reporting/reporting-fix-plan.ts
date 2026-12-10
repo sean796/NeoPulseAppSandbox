@@ -18,7 +18,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v9:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v10:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -337,7 +337,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- reasoning.hypothesis: 1 falsifiable cause-and-effect statement tying those EXACT observed pages/queries to the prescribed change ('If we [specific change] on [exact target pages], then [exact query/page metric] will improve because [specific causal mechanism]').",
       "- reasoning.successMetric: 1 measurable KPI naming the exact target pages or queries, their current baseline from the evidence, and the target within 14 to 30 days.",
       "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
-      "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, FAQs, or schema on existing pages.",
+      "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, or FAQs on existing pages.",
       "- execution.postCount: 1 to 3 for 'post_creator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
       "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing.",
       "- execution.targetUrls (CRITICAL): EVERY URL path in targetUrls MUST be copied VERBATIM from the Verified Site URLs or Top GSC Pages list in the evidence block. NEVER guess, shorten, or invent a URL path (for example never drop parent folders like '/operating-systems/' or '/hunter-douglas/shades/').",
@@ -347,8 +347,9 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- WAYBACK ARCHIVE CONTEXT: Review the site's recent Wayback archive history. When recent site edits (new service-area pages, title/meta rewrites, schema or copy changes) help explain a traffic shift or inform this plan, reference them naturally in plain English (for example 'following last week's new service-area pages') without dumping raw post IDs.",
       "- PROVEN PORTFOLIO PLAYBOOKS: Review the verified portfolio wins provided. When a similar fix type or vertical has a proven win, weave that insight naturally into the overview or expected impact (never invent outcomes when none are provided).",
       "- NEVER mention form tracking, conversion tracking, key events, GA4 setup, GSC setup, or 'audit' steps.",
+      "- SCHEMA ALREADY INSTALLED (STRICT): Every Neo Digital client site already has sitewide LocalBusiness, Organization, Service, and page-level JSON-LD schema active. Do NOT add steps or instructions to inject generic LocalBusiness, Organization, or Service schema blocks; focus on titles/metas, H1s, copy depth, internal links, FAQs, and local relevance.",
       "STRUCTURED TOOL ROUTING ('tool' field only):",
-      "- 'neo_mcp': every change to an existing WordPress page, including service-area/location pages, product/service pages, and home pages (titles, meta, H1s, schema, internal links, FAQ blocks, copy rewrites or expansions, live before/after snapshots).",
+      "- 'neo_mcp': every change to an existing WordPress page, including service-area/location pages, product/service pages, and home pages (titles, meta, H1s, internal links, FAQ blocks, copy rewrites or expansions, live before/after snapshots).",
       "- 'creator_studio': ONLY brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy.",
       "- 'google_doc': saving the before/after proof Google Doc.",
       "- todos: 4 to 6 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes; middle steps explain the exact strategic SEO/AISEO updates in plain language; final step verifies the live pages and saves the before/after proof.",
