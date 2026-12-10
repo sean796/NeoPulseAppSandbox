@@ -219,9 +219,20 @@ export function ClientMeetingNotesDrawer({
                 <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-400">
                   Executive Brief
                 </h3>
-                <p className="mt-2 text-base leading-relaxed text-zinc-100">
-                  {brief.executiveBrief}
-                </p>
+                <ul className="mt-2 space-y-2">
+                  {brief.executiveBullets.map((item, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-100"
+                    >
+                      <span
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ background: tone.border }}
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </section>
 
               <section className="space-y-2.5">
@@ -237,9 +248,17 @@ export function ClientMeetingNotesDrawer({
                       <div className="mt-1 text-base font-semibold text-white">
                         {item.headline}
                       </div>
-                      <p className="mt-1 text-base leading-relaxed text-zinc-300">
-                        {item.detail}
-                      </p>
+                      <ul className="mt-2 space-y-1.5">
+                        {item.bullets.map((bullet, bulletIdx) => (
+                          <li
+                            key={bulletIdx}
+                            className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-300"
+                          >
+                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ))}
                 </div>

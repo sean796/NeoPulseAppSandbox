@@ -14,7 +14,7 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 	const CHAT_URL        = 'https://openrouter.ai/api/v1/chat/completions';
 	const MODEL           = 'google/gemini-2.5-flash-lite';
 	const CACHE_TTL       = DAY_IN_SECONDS;
-	const CACHE_KEY_PRE   = 'neo_pulse_client_meeting_brief_v1_';
+	const CACHE_KEY_PRE   = 'neo_pulse_client_meeting_brief_v3_';
 
 	/**
 	 * POST /api/organic-dashboard/white-label/client-meeting-brief
@@ -78,9 +78,8 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 		$evidence_res = class_exists( 'Neo_Pulse_App_Seo_Outcomes_Store' )
 			? Neo_Pulse_App_Seo_Outcomes_Store::get_site_evidence( array( 'siteId' => $site_id ) )
 			: array();
-		$evidence     = is_array( $evidence_res['body']['evidence'] ?? null )
-			? $evidence_res['body']['evidence']
-			: ( is_array( $evidence_res['body'] ?? null ) ? $evidence_res['body'] : array() );
+		$top_queries  = is_array( $evidence_res['queries'] ?? null ) ? array_slice( $evidence_res['queries'], 0, 15 ) : array();
+		$top_pages    = is_array( $evidence_res['pages'] ?? null ) ? array_slice( $evidence_res['pages'], 0, 15 ) : array();
 
 		$tasks = Neo_Pulse_App_Organic_Dashboard_White_Label::tasks_for_site_public( $site_id );
 
@@ -112,17 +111,14 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 
 		$packet = array(
 			'siteId'           => $site_id,
-			'siteName'         => $site_name !== '' ? $site_name : (string) ( $evidence['siteName'] ?? $site_id ),
-			'siteUrl'          => (string) ( $evidence['siteUrl'] ?? '' ),
+			'siteName'         => $site_name !== '' ? $site_name : $site_id,
 			'cardMetrics'      => is_array( $body['cardMetrics'] ?? null ) ? $body['cardMetrics'] : array(),
 			'priorityFixes'    => is_array( $body['fixes'] ?? null ) ? $body['fixes'] : array(),
 			'monthlyEditorial' => is_array( $body['monthlyEditorial'] ?? null ) ? $body['monthlyEditorial'] : null,
 			'completedTasks'   => array_slice( $completed_tasks, 0, 15 ),
 			'activeTasks'      => array_slice( $active_tasks, 0, 10 ),
-			'topGscQueries'    => array_slice( is_array( $evidence['topQueries'] ?? null ) ? $evidence['topQueries'] : array(), 0, 15 ),
-			'topGscPages'      => array_slice( is_array( $evidence['topPages'] ?? null ) ? $evidence['topPages'] : array(), 0, 15 ),
-			'waybackChanges'   => array_slice( is_array( $evidence['waybackHistory'] ?? null ) ? $evidence['waybackHistory'] : array(), 0, 8 ),
-			'aiVisibility'     => $evidence['aiVisibility'] ?? null,
+			'topGscQueries'    => $top_queries,
+			'topGscPages'      => $top_pages,
 		);
 
 		$brief = self::call_openrouter( $api_key, $packet );
@@ -169,24 +165,30 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 			'type'                 => 'object',
 			'additionalProperties' => false,
 			'required'             => array(
-				'executiveBrief',
+				'executiveBullets',
 				'channelDeepDive',
 				'workCompletedAndImpact',
 				'next30DayPlan',
 				'clientCallScript',
 			),
 			'properties'           => array(
-				'executiveBrief'         => array( 'type' => 'string' ),
+				'executiveBullets'       => array(
+					'type'  => 'array',
+					'items' => array( 'type' => 'string' ),
+				),
 				'channelDeepDive'        => array(
 					'type'  => 'array',
 					'items' => array(
 						'type'                 => 'object',
 						'additionalProperties' => false,
-						'required'             => array( 'channel', 'headline', 'detail' ),
+						'required'             => array( 'channel', 'headline', 'bullets' ),
 						'properties'           => array(
 							'channel'  => array( 'type' => 'string' ),
 							'headline' => array( 'type' => 'string' ),
-							'detail'   => array( 'type' => 'string' ),
+							'bullets'  => array(
+								'type'  => 'array',
+								'items' => array( 'type' => 'string' ),
+							),
 						),
 					),
 				),
@@ -210,10 +212,10 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 			array(
 				'You are the Head of AISEO at Neo Digital writing a thorough, self-contained Meeting Brief for an account lead who has NOT been working inside WordPress, GSC, or GA4 this month and needs to walk into a client call sounding completely informed and in command of the account.',
 				'WE are the SEO/AISEO experts who already know their products, services, and local markets. NEVER write generic fluff or weak questions like "confirm which products to prioritize" or "check if anything changed".',
-				'STRICT DATA GROUNDING: Use ONLY real numbers, real URLs, real GSC queries, real completed tasks, real published blogs/service-area pages, and real Wayback edits that appear verbatim in the Client Evidence Packet JSON. NEVER invent, estimate, or guess any metric, call count, impression count, AI visibility %, product line, query, or completed task. If a channel or list is empty/null in the packet, state plainly that no data is logged for it this period. Write from our agency perspective ("we", "our team"). No em dashes.',
+				'STRICT DATA GROUNDING: Use ONLY real numbers, real URLs, real GSC queries, real completed tasks, and real published blogs/service-area pages that appear verbatim in the Client Evidence Packet JSON. NEVER invent, estimate, or guess any metric, call count, impression count, AI visibility %, product line, query, or completed task. NEVER write filler bullets like "No data is logged for X" or "No prior data available" or "Not available this period". If a metric or channel has no data in the packet, OMIT that bullet or OMIT that channel card completely. Every single bullet must deliver real, concrete information. Write from our agency perspective ("we", "our team"). No em dashes.',
 				'SECTION REQUIREMENTS:',
-				'1. executiveBrief: 3 to 4 detailed, plain-English sentences summarizing the complete picture right now (traffic trend, seasonal context, search rankings, local GBP calls/impressions, AI visibility, and our exact strategic response).',
-				'2. channelDeepDive: 4 rich cards covering (a) Organic Search & Rankings (name exact top queries and landing pages from topGscQueries/topGscPages, clicks, impressions, average position, and why traffic moved), (b) Local Google Business Profile & Calls (impressions, calls, website clicks, local demand), (c) AI Visibility & Citations (current AI visibility %, Share of Voice, competitive posture), and (d) Traffic & Seasonality (GA4 sessions MoM, 7-day pace, busy/off-season framing). Each detail must be 2 to 3 substantive sentences.',
+				'1. executiveBullets: 3 to 4 short, scannable, number-first bullets covering the complete picture right now (traffic trend, seasonal context, top search rankings/queries, local GBP if present, AI visibility if present, and what our team shipped). Only mention metrics that exist in the packet. One punchy sentence per bullet.',
+				'2. channelDeepDive: Include ONLY the channels that have real data in the packet (typically 2 to 4 cards from: Organic Search & Rankings using topGscQueries/topGscPages, Local Google Business Profile & Calls if GBP metrics are non-null, AI Visibility & Citations if AI visibility is non-null, and Traffic & Seasonality using GA4 sessions/7-day pace/seasonality). NEVER output a card for a channel with no data. Each card has a short headline and 2 to 4 scannable, number-first bullets naming exact queries, URLs, clicks, impressions, positions, or session counts.',
 				'3. workCompletedAndImpact: 3 to 6 detailed bullets naming the EXACT completed tasks (from completedTasks), published blogs/service-area pages (from monthlyEditorial), and recent site updates (from waybackChanges), explaining in plain English what our team actually shipped and how each item impacts rankings, local visibility, or conversions. If a task has a trackedStat delta, cite it.',
 				'4. next30DayPlan: 3 to 5 concrete, expert action items our team is executing next (grounded in priorityFixes and topGscPages/topGscQueries), naming specific pages, content topics, and ranking/CTR/AI visibility goals.',
 				'5. clientCallScript: 2 to 4 natural, ready-to-say talking points the account lead can speak directly on the client call so they sound confident, proactive, and deeply familiar with the site.',
@@ -273,7 +275,7 @@ class Neo_Pulse_App_Client_Meeting_Brief {
 		$decoded = json_decode( $raw, true );
 		$content = (string) ( $decoded['choices'][0]['message']['content'] ?? '' );
 		$brief   = json_decode( trim( $content ), true );
-		if ( ! is_array( $brief ) || empty( $brief['executiveBrief'] ) ) {
+		if ( ! is_array( $brief ) || empty( $brief['executiveBullets'] ) ) {
 			return new WP_Error( 'openrouter_parse', 'Model returned invalid Meeting Brief JSON.' );
 		}
 

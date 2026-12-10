@@ -67,11 +67,11 @@ export async function issueReportingOverviewShareLink(args?: {
 }
 
 export type DeepClientMeetingBrief = {
-  executiveBrief: string;
+  executiveBullets: string[];
   channelDeepDive: Array<{
     channel: string;
     headline: string;
-    detail: string;
+    bullets: string[];
   }>;
   workCompletedAndImpact: string[];
   next30DayPlan: string[];
