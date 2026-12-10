@@ -26,10 +26,11 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					? $google
 					: self::skipped( 'seo_data_missing', 'Site not found in Integrations or neo-pulse-seo-data catalog.' );
 			}
-			$snap = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
-			if ( is_array( $snap ) && isset( $snap['ga4'] ) && is_array( $snap['ga4'] ) ) {
-				$status = (string) ( $snap['sources']['ga4'] ?? ( ! empty( $snap['ga4']['skipped'] ) ? 'skipped' : 'ok' ) );
-				return array( 'status' => $status, 'payload' => $snap['ga4'] );
+			$snap    = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
+			$section = self::usable_snapshot_section( $snap, 'ga4' );
+			if ( is_array( $section ) ) {
+				$status = (string) ( $snap['sources']['ga4'] ?? 'ok' );
+				return array( 'status' => $status, 'payload' => $section );
 			}
 			$path  = (string) ( $client['paths']['timeseries']['ga4'] ?? '' );
 			$rows  = $path !== '' ? Neo_Pulse_App_Github_Seo_Data::get_jsonl( $path ) : array();
@@ -107,10 +108,11 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 					? $google
 					: self::skipped( 'seo_data_missing', 'Site not found in Integrations or neo-pulse-seo-data catalog.' );
 			}
-			$snap = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
-			if ( is_array( $snap ) && isset( $snap['gsc'] ) && is_array( $snap['gsc'] ) ) {
-				$status = (string) ( $snap['sources']['gsc'] ?? ( ! empty( $snap['gsc']['skipped'] ) ? 'skipped' : 'ok' ) );
-				return array( 'status' => $status, 'payload' => $snap['gsc'] );
+			$snap    = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
+			$section = self::usable_snapshot_section( $snap, 'gsc' );
+			if ( is_array( $section ) ) {
+				$status = (string) ( $snap['sources']['gsc'] ?? 'ok' );
+				return array( 'status' => $status, 'payload' => $section );
 			}
 			$path   = (string) ( $client['paths']['timeseries']['gsc'] ?? '' );
 			$rows   = $path !== '' ? Neo_Pulse_App_Github_Seo_Data::get_jsonl( $path ) : array();
@@ -242,10 +244,11 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			if ( ! is_array( $client ) ) {
 				return self::skipped( 'seo_data_missing', 'Site not found in neo-pulse-seo-data catalog.' );
 			}
-			$snap   = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
-			if ( is_array( $snap ) && isset( $snap['ndusLeads'] ) && is_array( $snap['ndusLeads'] ) ) {
-				$status = (string) ( $snap['sources']['ndusLeads'] ?? ( ! empty( $snap['ndusLeads']['skipped'] ) ? 'skipped' : 'ok' ) );
-				return array( 'status' => $status, 'payload' => $snap['ndusLeads'] );
+			$snap    = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
+			$section = self::usable_snapshot_section( $snap, 'ndusLeads' );
+			if ( is_array( $section ) ) {
+				$status = (string) ( $snap['sources']['ndusLeads'] ?? 'ok' );
+				return array( 'status' => $status, 'payload' => $section );
 			}
 			$path = (string) ( $client['paths']['monthly']['summary'] ?? '' );
 			$rows = $path !== '' ? Neo_Pulse_App_Github_Seo_Data::get_jsonl( $path ) : array();
@@ -801,10 +804,19 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			if ( ! is_array( $client ) ) {
 				return self::skipped( 'seo_data_missing', 'Site not found in neo-pulse-seo-data catalog.' );
 			}
-			$snap   = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
-			if ( is_array( $snap ) && isset( $snap['promptwatch'] ) && is_array( $snap['promptwatch'] ) ) {
-				$status  = (string) ( $snap['sources']['promptwatch'] ?? ( ! empty( $snap['promptwatch']['skipped'] ) ? 'skipped' : 'ok' ) );
-				$payload = Neo_Pulse_App_White_Label_Store_Warehouse_Reads::filter_my_brands_payload( $snap['promptwatch'] );
+			$snap    = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
+			$section = self::usable_snapshot_section( $snap, 'promptwatch' );
+			if ( is_array( $section ) ) {
+				$by_type = is_array( $section['sentimentByPromptType'] ?? null ) ? $section['sentimentByPromptType'] : array();
+				if ( $by_type === array() ) {
+					foreach ( self::PW_SENTIMENT_TYPES as $def ) {
+						$by_type[] = array( 'type' => $def[0], 'label' => $def[1], 'score' => null );
+					}
+				}
+				$by_type = self::fill_sentiment_by_type_from_snapshots( $client, $start, $end, $by_type );
+				$section['sentimentByPromptType'] = self::fill_sentiment_by_type_from_promptwatch( $client, $start, $end, $by_type );
+				$status  = (string) ( $snap['sources']['promptwatch'] ?? 'ok' );
+				$payload = Neo_Pulse_App_White_Label_Store_Warehouse_Reads::filter_my_brands_payload( $section );
 				return array( 'status' => $status, 'payload' => $payload );
 			}
 			$path = (string) ( $client['paths']['timeseries']['promptwatch'] ?? '' );
@@ -913,6 +925,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			}
 			// Timeseries JSONL often lacks typed daily columns; period snapshots hold the averages.
 			$by_type = self::fill_sentiment_by_type_from_snapshots( $client, $start, $end, $by_type );
+			$by_type = self::fill_sentiment_by_type_from_promptwatch( $client, $start, $end, $by_type );
 			$payload = Neo_Pulse_App_White_Label_Store_Warehouse_Reads::filter_my_brands_payload(
 				array(
 					'success'               => true,
@@ -1014,6 +1027,23 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 		return array_slice( $out, 0, 25 );
 	}
 
+	/**
+	 * A warehouse-empty preset snapshot must not hide JSONL history.
+	 *
+	 * @param array<string,mixed>|null $snap
+	 * @return array<string,mixed>|null
+	 */
+	private static function usable_snapshot_section( ?array $snap, string $key ): ?array {
+		if ( ! is_array( $snap ) || ! isset( $snap[ $key ] ) || ! is_array( $snap[ $key ] ) ) {
+			return null;
+		}
+		$section = $snap[ $key ];
+		if ( ! empty( $section['skipped'] ) || empty( $section['success'] ) ) {
+			return null;
+		}
+		return $section;
+	}
+
 	/** @return array{status:string,payload:array<string,mixed>} */
 	private static function skipped( string $reason, string $error ): array {
 		return array(
@@ -1071,6 +1101,65 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 		$out = array();
 		foreach ( $by_type as $row ) {
 			$type = (string) ( $row['type'] ?? '' );
+			$out[] = array(
+				'type'  => $type,
+				'label' => (string) ( $row['label'] ?? $type ),
+				'score' => array_key_exists( $type, $by_key ) ? $by_key[ $type ] : ( $row['score'] ?? null ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Stored daily files have the overall sentiment score and not the three prompt types.
+	 * Ask PromptWatch for those averages when they are missing. Leave the rows unchanged when the call has nothing.
+	 *
+	 * @param array<string,mixed> $client
+	 * @param list<array{type:string,label:string,score:?float}> $by_type
+	 * @return list<array{type:string,label:string,score:?float}>
+	 */
+	private static function fill_sentiment_by_type_from_promptwatch( array $client, string $start, string $end, array $by_type ): array {
+		$missing = false;
+		foreach ( $by_type as $row ) {
+			if ( ! isset( $row['score'] ) || $row['score'] === null ) {
+				$missing = true;
+				break;
+			}
+		}
+		if ( ! $missing ) {
+			return $by_type;
+		}
+		$domain = trim( (string) ( $client['domain'] ?? '' ) );
+		$domain = (string) preg_replace( '#^https?://#', '', $domain );
+		$domain = (string) preg_replace( '/^www\./', '', $domain );
+		if ( $domain === '' ) {
+			return $by_type;
+		}
+		$site_url = 'https://' . $domain;
+		$fresh    = Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly::sentiment_by_prompt_type(
+			array(
+				'site_url' => $site_url,
+				'body'     => array( 'siteUrl' => $site_url ),
+				'primary'  => array( 'startDate' => $start, 'endDate' => $end ),
+			)
+		);
+		$by_key = array();
+		foreach ( $fresh as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$type = (string) ( $row['type'] ?? '' );
+			if ( $type === '' || ! isset( $row['score'] ) || $row['score'] === null ) {
+				continue;
+			}
+			$by_key[ $type ] = is_numeric( $row['score'] ) ? round( (float) $row['score'], 1 ) : null;
+		}
+		if ( $by_key === array() ) {
+			return $by_type;
+		}
+		$out = array();
+		foreach ( $by_type as $row ) {
+			$type  = (string) ( $row['type'] ?? '' );
 			$out[] = array(
 				'type'  => $type,
 				'label' => (string) ( $row['label'] ?? $type ),

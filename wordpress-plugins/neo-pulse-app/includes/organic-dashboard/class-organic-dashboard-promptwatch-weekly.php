@@ -375,6 +375,73 @@ class Neo_Pulse_App_Organic_Dashboard_Promptwatch_Weekly {
 	}
 
 	/**
+	 * Organic, competitor-comparison, and brand-specific sentiment for one period.
+	 * The stored report keeps the overall score. These three come from PromptWatch when that breakdown is missing.
+	 *
+	 * @param array<string,mixed> $context
+	 * @return list<array{type:string,label:string,score:?float}>
+	 */
+	public static function sentiment_by_prompt_type( array $context ): array {
+		$types = array(
+			'ORGANIC'                => array( 'label' => 'Organic', 'key' => 'sentiment_organic' ),
+			'COMPETITOR_COMPARISON'  => array( 'label' => 'Competitor Comparison', 'key' => 'sentiment_comp' ),
+			'BRAND_SPECIFIC'         => array( 'label' => 'Brand Specific', 'key' => 'sentiment_brand' ),
+		);
+		$empty = array();
+		foreach ( $types as $type => $def ) {
+			$empty[] = array( 'type' => $type, 'label' => $def['label'], 'score' => null );
+		}
+
+		$resolved = Neo_Pulse_App_Organic_Dashboard_Promptwatch::resolve_project_and_key( $context );
+		if ( empty( $resolved['ok'] ) ) {
+			return $empty;
+		}
+
+		$primary = is_array( $context['primary'] ?? null ) ? $context['primary'] : array();
+		$start   = trim( (string) ( $primary['startDate'] ?? '' ) );
+		$end     = trim( (string) ( $primary['endDate'] ?? '' ) );
+		$cache_key = 'neo_pulse_pw_sent_types_v1_' . substr( md5( (string) $resolved['projectId'] . '|' . $start . '|' . $end ), 0, 16 );
+		if ( function_exists( 'get_transient' ) ) {
+			$cached = get_transient( $cache_key );
+			if ( is_array( $cached ) && ! empty( $cached ) ) {
+				return $cached;
+			}
+		}
+
+		$date_args = array(
+			'projectId' => (string) $resolved['projectId'],
+			'range'     => 'day',
+		);
+		if ( $start !== '' ) {
+			$date_args['startDate'] = $start;
+		}
+		if ( $end !== '' ) {
+			$date_args['endDate'] = $end;
+		}
+		$calls = array();
+		foreach ( $types as $type => $def ) {
+			$calls[ $def['key'] ] = array(
+				'name'      => 'getSentimentTimeSeries',
+				'arguments' => array_merge( $date_args, array( 'promptTypes' => array( $type ) ) ),
+			);
+		}
+		$mcp = Neo_Pulse_App_Organic_Dashboard_Promptwatch::mcp_tools_batch( (string) $resolved['apiKey'], $calls );
+		$out = array();
+		$any = false;
+		foreach ( $types as $type => $def ) {
+			$score = self::avg_series( self::series_points( $mcp[ $def['key'] ] ?? null ) );
+			if ( $score !== null ) {
+				$any = true;
+			}
+			$out[] = array( 'type' => $type, 'label' => $def['label'], 'score' => $score );
+		}
+		if ( $any && function_exists( 'set_transient' ) ) {
+			set_transient( $cache_key, $out, self::CACHE_TTL );
+		}
+		return $out;
+	}
+
+	/**
 	 * @param mixed $raw
 	 * @return array<int,array{date:string,value:float}>
 	 */
