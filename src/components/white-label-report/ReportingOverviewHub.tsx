@@ -11,9 +11,10 @@ import {
   createProjectTask,
   createTaskProject,
   deleteTask,
-  fetchProjectTasks,
+  fetchAllTeamTasks,
   fetchTaskProjects,
   updateTask,
+  type TeamTask,
 } from "@/lib/tasks-api";
 import {
   baselineClientCards,
@@ -712,7 +713,9 @@ function OverviewSiteCard({
           <ol className="divide-y divide-zinc-800/70">
             {fixes.map((fix, idx) => {
               const taskKey = `${card.siteId}:${fix.title}`;
-              const isDone = taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status === "done";
+              const taskRef =
+                taskByTitle[priorityFixTaskTitle(card.name, fix)] ?? taskByTitle[fix.title];
+              const isDone = taskRef?.status === "done";
               if (refreshingFixes && !isDone) {
                 return <PriorityFixShufflePlaceholder key={taskKey} index={idx} />;
               }
@@ -724,7 +727,7 @@ function OverviewSiteCard({
                   siteName={card.name}
                   taskState={taskStateByKey[taskKey] ?? "idle"}
                   done={isDone}
-                  docUrl={taskByTitle[priorityFixTaskTitle(card.name, fix)]?.docUrl}
+                  docUrl={taskRef?.docUrl}
                   readOnly={readOnly}
                   onOpenPlan={() => onOpenPlan({ card, fix, taskKey })}
                   onSend={() => onSendToTasks(taskKey, card.siteId, card.name, fix)}
@@ -788,6 +791,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   >({});
   const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
   const [taskByTitle, setTaskByTitle] = useState<Record<string, PriorityFixTaskRef>>({});
+  const [teamTasks, setTeamTasks] = useState<TeamTask[]>([]);
   const [doneFixesBySite, setDoneFixesBySite] = useState<DonePriorityFixesBySite>(() =>
     readDonePriorityFixesBySite(),
   );
@@ -827,11 +831,13 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     if (!teamId) return;
     let cancelled = false;
     void (async () => {
-      const projectId = await resolvePriorityFixesProjectId(teamId, false);
-      if (!projectId || cancelled) return;
-      defaultProjectIdRef.current = projectId;
-      const tasks = await fetchProjectTasks(teamId, projectId);
+      const [projectId, tasks] = await Promise.all([
+        resolvePriorityFixesProjectId(teamId, false),
+        fetchAllTeamTasks(teamId),
+      ]);
       if (cancelled) return;
+      if (projectId) defaultProjectIdRef.current = projectId;
+      setTeamTasks(tasks);
       setTaskByTitle(
         Object.fromEntries(
           tasks.map((t) => [
@@ -1275,20 +1281,52 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     for (const row of briefResult?.brief.siteCallouts ?? []) {
       briefFixes.set(row.siteId, row.fixes);
     }
+    const cardBySiteId = new Map(cards.map((c) => [c.siteId, c]));
+    const siteIds = new Set<string>([
+      ...briefFixes.keys(),
+      ...Object.keys(doneFixesBySite),
+      ...cards.map((c) => c.siteId),
+    ]);
     const map = new Map<string, PriorityFix[]>();
-    for (const siteId of new Set([...briefFixes.keys(), ...Object.keys(doneFixesBySite)])) {
-      const card = cards.find((c) => c.siteId === siteId);
-      const done = card
-        ? (doneFixesBySite[siteId] ?? []).filter(
-            (f) => taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done",
-          )
-        : [];
-      const doneTitles = new Set(done.map((f) => f.title));
-      const fresh = (briefFixes.get(siteId) ?? []).filter((f) => !doneTitles.has(f.title));
-      map.set(siteId, [...done, ...fresh]);
+    for (const siteId of siteIds) {
+      const card = cardBySiteId.get(siteId);
+      const doneList: PriorityFix[] = [];
+      const seenTitles = new Set<string>();
+      const pushDone = (fix: PriorityFix) => {
+        const key = fix.title.trim().toLowerCase();
+        if (!key || seenTitles.has(key)) return;
+        seenTitles.add(key);
+        doneList.push(fix);
+      };
+      if (card) {
+        const prefix = `${card.name}: `;
+        for (const t of teamTasks) {
+          if (t.status !== "done") continue;
+          const matchesSite =
+            t.wordpressSiteId === siteId ||
+            (Array.isArray(t.wordpressSiteIds) && t.wordpressSiteIds.includes(siteId)) ||
+            t.title.startsWith(prefix);
+          if (!matchesSite) continue;
+          const displayTitle = t.title.startsWith(prefix) ? t.title.slice(prefix.length) : t.title;
+          const route: PriorityFix["route"] =
+            t.executionKind === "post_creator" || /blog|service area|guide|post/i.test(t.title)
+              ? "creator_studio"
+              : "neo_mcp";
+          pushDone({ title: displayTitle, route });
+        }
+        for (const f of doneFixesBySite[siteId] ?? []) {
+          if (taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done") {
+            pushDone(f);
+          }
+        }
+      }
+      const fresh = (briefFixes.get(siteId) ?? []).filter(
+        (f) => !seenTitles.has(f.title.trim().toLowerCase()),
+      );
+      map.set(siteId, [...doneList, ...fresh]);
     }
     return map;
-  }, [briefResult, cards, doneFixesBySite, taskByTitle]);
+  }, [briefResult, cards, doneFixesBySite, taskByTitle, teamTasks]);
 
   useEffect(() => {
     if (!briefResult) return;
