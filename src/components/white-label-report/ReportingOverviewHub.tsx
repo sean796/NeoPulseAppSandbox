@@ -17,6 +17,10 @@ import {
   type TeamTask,
 } from "@/lib/tasks-api";
 import {
+  isWhiteLabelOk,
+  issueWhiteLabelShareLink,
+} from "@/lib/white-label-report/white-label-report-api";
+import {
   baselineClientCards,
   fetchWeeklySummaryMetrics,
   type WeeklySummaryMetrics,
@@ -435,6 +439,7 @@ function OverviewSiteCard({
   refreshError,
   readOnly,
   reportUrl,
+  reportShareState,
   monthlyEditorial,
   onSelect,
   onOpenPlan,
@@ -442,6 +447,7 @@ function OverviewSiteCard({
   onToggleDone,
   onRefreshFixes,
   onOpenMeetingNotes,
+  onCopyReportShare,
 }: {
   card: ClientCard;
   fixes: PriorityFix[];
@@ -451,6 +457,7 @@ function OverviewSiteCard({
   refreshError: string | null;
   readOnly: boolean;
   reportUrl?: string | null;
+  reportShareState: "idle" | "busy" | "copied" | "error";
   monthlyEditorial?: MonthlyEditorialSummary | null;
   onSelect?: () => void;
   onOpenPlan: (target: SelectedFixModalTarget) => void;
@@ -464,6 +471,7 @@ function OverviewSiteCard({
   onToggleDone: (taskKey: string, siteId: string, siteName: string, fix: PriorityFix, checked: boolean) => void;
   onRefreshFixes: () => void;
   onOpenMeetingNotes: () => void;
+  onCopyReportShare?: () => void;
 }) {
   const tone = toneMeta(card.tone);
   const {
@@ -697,6 +705,24 @@ function OverviewSiteCard({
               Priority Fixes
             </span>
             <div className="flex shrink-0 items-center gap-2">
+              {onCopyReportShare ? (
+                <button
+                  type="button"
+                  disabled={reportShareState === "busy"}
+                  onClick={onCopyReportShare}
+                  aria-label={`Copy client report share link for ${card.name}`}
+                  className="inline-flex h-7 w-[136px] shrink-0 items-center justify-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                >
+                  <Link2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    {reportShareState === "copied"
+                      ? "Link copied"
+                      : reportShareState === "error"
+                        ? "Copy failed"
+                        : "Share report"}
+                  </span>
+                </button>
+              ) : null}
               {readOnly ? (
                 <button
                   type="button"
@@ -795,6 +821,42 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
   const [sharedPlansByKey, setSharedPlansByKey] = useState<Record<string, DetailedFixPlan>>({});
   const [siteShareUrls, setSiteShareUrls] = useState<Record<string, string>>({});
+  const [siteShareState, setSiteShareState] = useState<
+    Record<string, "idle" | "busy" | "copied" | "error">
+  >({});
+
+  const handleCopyClientReportLink = useCallback(
+    async (siteId: string) => {
+      if (siteShareState[siteId] === "busy") return;
+      setSiteShareState((prev) => ({ ...prev, [siteId]: "busy" }));
+      try {
+        let url = siteShareUrls[siteId];
+        if (!url) {
+          const res = await issueWhiteLabelShareLink({ siteId });
+          if (!isWhiteLabelOk(res) || !res.shareUrl) {
+            throw new Error("Could not issue client report link");
+          }
+          url = res.shareUrl;
+          setSiteShareUrls((prev) => ({ ...prev, [siteId]: url! }));
+        }
+        await navigator.clipboard.writeText(url);
+        setSiteShareState((prev) => ({ ...prev, [siteId]: "copied" }));
+        window.setTimeout(() => {
+          setSiteShareState((prev) =>
+            prev[siteId] === "copied" ? { ...prev, [siteId]: "idle" } : prev,
+          );
+        }, 2400);
+      } catch {
+        setSiteShareState((prev) => ({ ...prev, [siteId]: "error" }));
+        window.setTimeout(() => {
+          setSiteShareState((prev) =>
+            prev[siteId] === "error" ? { ...prev, [siteId]: "idle" } : prev,
+          );
+        }, 2800);
+      }
+    },
+    [siteShareState, siteShareUrls],
+  );
   const [monthlyEditorialBySite, setMonthlyEditorialBySite] = useState<
     Record<string, MonthlyEditorialSummary>
   >({});
@@ -1191,44 +1253,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     }
   }, []);
 
-  const handleShareOverview = useCallback(async () => {
-    if (shareState === "busy") return;
-    setShareState("busy");
-    try {
-      const plansByKey: Record<string, DetailedFixPlan> = {};
-      if (briefResult?.brief) {
-        for (const callout of briefResult.brief.siteCallouts ?? []) {
-          callout.fixes.forEach((fix) => {
-            const cached = readCachedFixPlan(briefResult.fingerprint, callout.siteId, fix.title);
-            if (cached?.plan) {
-              plansByKey[`${callout.siteId}:${fix.title}`] = cached.plan;
-            }
-          });
-        }
-      }
-      const taskStatusByTitle = Object.fromEntries(
-        Object.entries(taskByTitle).map(([title, ref]) => [title, ref.status]),
-      );
-      const res = await issueReportingOverviewShareLink({
-        brief: briefResult?.brief,
-        generatedAt: briefResult?.generatedAt,
-        fingerprint: briefResult?.fingerprint,
-        plansByKey,
-        taskStatusByTitle,
-      });
-      await navigator.clipboard.writeText(res.shareUrl);
-      setShareState("copied");
-      window.setTimeout(() => {
-        setShareState((prev) => (prev === "copied" ? "idle" : prev));
-      }, 2400);
-    } catch {
-      setShareState("error");
-      window.setTimeout(() => {
-        setShareState((prev) => (prev === "error" ? "idle" : prev));
-      }, 2800);
-    }
-  }, [briefResult, shareState, taskByTitle]);
-
   useEffect(() => {
     const ctrl = new AbortController();
     if (shareToken) {
@@ -1376,6 +1400,26 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             pushDone(f);
           }
         }
+        const openFromTasks: PriorityFix[] = [];
+        for (const [fullTitle, ref] of Object.entries(taskByTitle)) {
+          if (!fullTitle.startsWith(prefix)) continue;
+          const displayTitle = fullTitle.slice(prefix.length).trim();
+          if (!displayTitle) continue;
+          const route: PriorityFix["route"] = /blog|service area|guide|post/i.test(displayTitle)
+            ? "creator_studio"
+            : "neo_mcp";
+          if (ref?.status === "done") {
+            pushDone({ title: displayTitle, route });
+          } else if (!seenTitles.has(displayTitle.toLowerCase())) {
+            seenTitles.add(displayTitle.toLowerCase());
+            openFromTasks.push({ title: displayTitle, route });
+          }
+        }
+        const fresh = (briefFixes.get(siteId) ?? []).filter(
+          (f) => !seenTitles.has(f.title.trim().toLowerCase()),
+        );
+        map.set(siteId, [...doneList, ...openFromTasks, ...fresh]);
+        continue;
       }
       const fresh = (briefFixes.get(siteId) ?? []).filter(
         (f) => !seenTitles.has(f.title.trim().toLowerCase()),
@@ -1384,6 +1428,53 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
     }
     return map;
   }, [briefResult, cards, doneFixesBySite, taskByTitle, teamTasks]);
+
+  const handleShareOverview = useCallback(async () => {
+    if (shareState === "busy") return;
+    setShareState("busy");
+    try {
+      const plansByKey: Record<string, DetailedFixPlan> = {};
+      const sharedBrief = briefResult?.brief
+        ? {
+            ...briefResult.brief,
+            siteCallouts: (briefResult.brief.siteCallouts ?? []).map((callout) => {
+              const mergedFixes = fixesBySiteId.get(callout.siteId) ?? callout.fixes;
+              mergedFixes.forEach((fix) => {
+                const cached = readCachedFixPlan(
+                  briefResult.fingerprint,
+                  callout.siteId,
+                  fix.title,
+                );
+                if (cached?.plan) {
+                  plansByKey[`${callout.siteId}:${fix.title}`] = cached.plan;
+                }
+              });
+              return { ...callout, fixes: mergedFixes };
+            }),
+          }
+        : undefined;
+      const taskStatusByTitle = Object.fromEntries(
+        Object.entries(taskByTitle).map(([title, ref]) => [title, ref.status]),
+      );
+      const res = await issueReportingOverviewShareLink({
+        brief: sharedBrief,
+        generatedAt: briefResult?.generatedAt,
+        fingerprint: briefResult?.fingerprint,
+        plansByKey,
+        taskStatusByTitle,
+      });
+      await navigator.clipboard.writeText(res.shareUrl);
+      setShareState("copied");
+      window.setTimeout(() => {
+        setShareState((prev) => (prev === "copied" ? "idle" : prev));
+      }, 2400);
+    } catch {
+      setShareState("error");
+      window.setTimeout(() => {
+        setShareState((prev) => (prev === "error" ? "idle" : prev));
+      }, 2800);
+    }
+  }, [briefResult, fixesBySiteId, shareState, taskByTitle]);
 
   useEffect(() => {
     if (!briefResult) return;
@@ -1568,64 +1659,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             ) : null}
             <TaskSummaryPortfolioBar cards={cards} />
 
-            {briefResult?.brief.headline ? (
-              <section
-                className="bg-zinc-900/60 px-5 py-3.5"
-                style={{ borderLeft: "2px solid #84bd00" }}
-              >
-                <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
-              </section>
-            ) : null}
-
-            <GoogleNewsReportSection entry={googleNewsEntry} />
-
-            {briefError ? (
-              <div
-                className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #ef4444" }}
-              >
-                <span className="text-base text-zinc-200">{briefError}</span>
-                <Button
-                  type="button"
-                  variant="tool"
-                  onClick={() => void generateOverview()}
-                >
-                  Retry brief
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <BriefBulletCard
-                  title="Highlights"
-                  accent="#84bd00"
-                  items={briefResult?.brief.highlights ?? []}
-                  emptyLabel="No portfolio highlights yet."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Anomalies & Warnings"
-                  accent="#ef4444"
-                  items={briefResult?.brief.warnings ?? []}
-                  emptyLabel="No anomalies or warnings flagged."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Immediate Actions"
-                  accent="#f59e0b"
-                  items={briefResult?.brief.immediateActions ?? []}
-                  emptyLabel="No immediate actions required."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Recommendations"
-                  accent="#22d3ee"
-                  items={briefResult?.brief.recommendations ?? []}
-                  emptyLabel="No recommendations yet."
-                  loading={briefLoading && !briefResult}
-                />
-              </div>
-            )}
-
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter sites by priority">
                 {FILTER_ORDER.map((filterKey) => {
@@ -1692,6 +1725,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     refreshError={siteRefreshError[card.siteId] ?? null}
                     readOnly={readOnly}
                     reportUrl={siteShareUrls[card.siteId] ?? null}
+                    reportShareState={siteShareState[card.siteId] ?? "idle"}
                     monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
                     onSelect={
                       readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
@@ -1701,8 +1735,71 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                     onToggleDone={handleToggleFixDone}
                     onRefreshFixes={() => void handleRefreshSiteFixes(card)}
                     onOpenMeetingNotes={() => setSelectedMeetingNotesCard(card)}
+                    onCopyReportShare={
+                      !readOnly || siteShareUrls[card.siteId]
+                        ? () => void handleCopyClientReportLink(card.siteId)
+                        : undefined
+                    }
                   />
                 ))}
+              </div>
+            )}
+
+            {briefResult?.brief.headline ? (
+              <section
+                className="bg-zinc-900/60 px-5 py-3.5"
+                style={{ borderLeft: "2px solid #84bd00" }}
+              >
+                <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
+              </section>
+            ) : null}
+
+            <GoogleNewsReportSection entry={googleNewsEntry} />
+
+            {briefError ? (
+              <div
+                className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4"
+                style={{ borderLeft: "4px solid #ef4444" }}
+              >
+                <span className="text-base text-zinc-200">{briefError}</span>
+                <Button
+                  type="button"
+                  variant="tool"
+                  onClick={() => void generateOverview()}
+                >
+                  Retry brief
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <BriefBulletCard
+                  title="Highlights"
+                  accent="#84bd00"
+                  items={briefResult?.brief.highlights ?? []}
+                  emptyLabel="No portfolio highlights yet."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Anomalies & Warnings"
+                  accent="#ef4444"
+                  items={briefResult?.brief.warnings ?? []}
+                  emptyLabel="No anomalies or warnings flagged."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Immediate Actions"
+                  accent="#f59e0b"
+                  items={briefResult?.brief.immediateActions ?? []}
+                  emptyLabel="No immediate actions required."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Recommendations"
+                  accent="#22d3ee"
+                  items={briefResult?.brief.recommendations ?? []}
+                  emptyLabel="No recommendations yet."
+                  loading={briefLoading && !briefResult}
+                />
               </div>
             )}
 
