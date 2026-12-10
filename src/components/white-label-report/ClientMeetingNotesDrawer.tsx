@@ -295,6 +295,24 @@ export function ClientMeetingNotesDrawer({
                 </ul>
               </section>
 
+              {brief.clientCallScript.length > 0 ? (
+                <section className="bg-black px-4 py-3.5" style={{ borderLeft: "3px solid #84bd00" }}>
+                  <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-zinc-300">
+                    Call Talking Points
+                  </h3>
+                  <ul className="divide-y divide-zinc-800/80 border-t border-zinc-800/80">
+                    {brief.clientCallScript.map((line, idx) => (
+                      <li
+                        key={idx}
+                        className="py-2.5 text-base leading-relaxed text-zinc-300"
+                      >
+                        {renderScannableText(line)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
               {brief.channelDeepDive.length > 0 ? (
                 <section className="space-y-3">
                   {brief.channelDeepDive.map((item, idx) => {
@@ -403,23 +421,6 @@ export function ClientMeetingNotesDrawer({
                 </section>
               ) : null}
 
-              {brief.clientCallScript.length > 0 ? (
-                <section className="bg-black px-4 py-3.5" style={{ borderLeft: "3px solid #84bd00" }}>
-                  <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-zinc-300">
-                    Call Talking Points
-                  </h3>
-                  <ul className="divide-y divide-zinc-800/80 border-t border-zinc-800/80">
-                    {brief.clientCallScript.map((line, idx) => (
-                      <li
-                        key={idx}
-                        className="py-2.5 text-base leading-relaxed text-zinc-300"
-                      >
-                        {renderScannableText(line)}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
             </>
           ) : null}
         </div>
