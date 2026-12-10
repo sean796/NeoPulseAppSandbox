@@ -18,6 +18,9 @@ class Neo_Pulse_App_Task_Stat_Resolver {
 	 * @return array<string,mixed>
 	 */
 	public static function resolve( array $tracked, array $body ): array {
+		if ( ! isset( $body['period'] ) || ! is_array( $body['period'] ) ) {
+			return $tracked;
+		}
 		$period = $body['period'];
 		$days   = Neo_Pulse_App_Task_Stat_Correlator::window_days( $period );
 
