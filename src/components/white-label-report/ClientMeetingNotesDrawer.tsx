@@ -12,6 +12,8 @@ import {
   type TaskSummaryClientCard,
 } from "@/lib/task-summary-email/task-summary-email-types";
 
+const CHANNEL_ACCENTS = ["#84bd00", "#a855f7", "#38bdf8", "#f97316"] as const;
+
 const briefCacheBySiteId = new Map<string, DeepClientMeetingBrief>();
 
 function renderScannableText(text: string): ReactNode[] {
@@ -295,24 +297,37 @@ export function ClientMeetingNotesDrawer({
 
               {brief.channelDeepDive.length > 0 ? (
                 <section className="space-y-3">
-                  {brief.channelDeepDive.map((item, idx) => (
-                    <div key={idx} className="bg-black px-4 py-3.5">
-                      <h3 className="pb-2 text-base font-semibold uppercase tracking-wider text-primary">
-                        {item.channel}
-                      </h3>
-                      <ul className="divide-y divide-zinc-800/80 border-t border-zinc-800/80">
-                        {item.bullets.map((bullet, bulletIdx) => (
-                          <li
-                            key={bulletIdx}
-                            className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
-                          >
-                            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                            <span>{renderScannableText(bullet)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                  {brief.channelDeepDive.map((item, idx) => {
+                    const accent = CHANNEL_ACCENTS[idx % CHANNEL_ACCENTS.length];
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-black px-4 py-3.5"
+                        style={{ borderLeft: `3px solid ${accent}` }}
+                      >
+                        <h3
+                          className="pb-2 text-base font-semibold uppercase tracking-wider"
+                          style={{ color: accent }}
+                        >
+                          {item.channel}
+                        </h3>
+                        <ul className="divide-y divide-zinc-800/80 border-t border-zinc-800/80">
+                          {item.bullets.map((bullet, bulletIdx) => (
+                            <li
+                              key={bulletIdx}
+                              className="flex items-start gap-2.5 py-2.5 text-base leading-relaxed text-zinc-300"
+                            >
+                              <span
+                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                                style={{ background: accent }}
+                              />
+                              <span>{renderScannableText(bullet)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
                 </section>
               ) : null}
 
