@@ -1560,51 +1560,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
-                {(briefLoading && !briefResult) || (briefResult?.brief.notes?.length ?? 0) > 0 ? (
-                  <section
-                    aria-label="Portfolio Notes"
-                    className="flex flex-col bg-zinc-900/60 px-5 py-4"
-                    style={{ borderTop: "2px solid #84bd00" }}
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <NotebookPen className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                        <h3 className="text-base font-semibold uppercase tracking-wider text-primary">
-                          Notes
-                        </h3>
-                      </div>
-                      {briefResult?.brief.notes?.length ? (
-                        <span className="text-base font-medium tabular-nums text-zinc-500">
-                          {briefResult.brief.notes.length}
-                        </span>
-                      ) : null}
-                    </div>
-                    {briefLoading && !briefResult ? (
-                      <div className="space-y-2 py-2">
-                        <div className="h-4 w-11/12 animate-pulse bg-zinc-800/70" />
-                        <div className="h-4 w-5/6 animate-pulse bg-zinc-800/50" />
-                        <div className="h-4 w-3/4 animate-pulse bg-zinc-800/50" />
-                      </div>
-                    ) : (
-                      <ul className="space-y-2 pt-1">
-                        {(briefResult?.brief.notes ?? []).map((note, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2.5 text-base leading-relaxed text-zinc-200"
-                          >
-                            <span
-                              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
-                              aria-hidden
-                            />
-                            <span>{note}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                ) : null}
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <BriefBulletCard
                   title="Highlights"
                   accent="#84bd00"
@@ -1633,7 +1589,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                   emptyLabel="No recommendations yet."
                   loading={briefLoading && !briefResult}
                 />
-                </div>
               </div>
             )}
 
