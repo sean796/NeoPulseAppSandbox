@@ -90,6 +90,13 @@ export function TaskSummaryEmailDock({
           className={BULK_HEADER_FIELD}
           aria-label="Subject"
         />
+        <Input
+          value={draft.hubCtaUrl ?? ""}
+          onChange={(e) => patch({ hubCtaUrl: e.target.value })}
+          placeholder="Pulse Hub CTA URL (https://pulse.neodigital.ca)"
+          className={BULK_HEADER_FIELD}
+          aria-label="Pulse Hub CTA URL"
+        />
         <div className="flex flex-wrap gap-1.5">
           {humanMembers.map((member) => (
             <Button

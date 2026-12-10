@@ -103,12 +103,18 @@ export type TaskSummaryDeliveryDefaults = {
   replyTo: string;
 };
 
+export const DEFAULT_PULSE_HUB_CTA_URL = "https://pulse.neodigital.ca";
+export const DEFAULT_FINGER_ON_THE_PULSE_HERO_URL =
+  "https://neo-pulse-static.onrender.com/email/finger-on-the-pulse-hero.png";
+
 export type TaskSummaryEmailDraft = {
   subject: string;
   reportHeading: string;
   dateRangeLabel: string;
   rangeStartIso: string;
   rangeEndIso: string;
+  hubCtaUrl?: string;
+  heroImageUrl?: string;
   executiveHeadline: string;
   /** One bullet per completed site / SEO outcome. */
   executiveSummary: TaskSummaryListItem[];
@@ -176,11 +182,13 @@ export function emptyTaskSummaryDraft(
   delivery?: Partial<TaskSummaryDeliveryDefaults>,
 ): TaskSummaryEmailDraft {
   return {
-    subject: "Neo Digital Weekly",
-    reportHeading: "Neo Digital Weekly",
+    subject: "Finger On The Pulse",
+    reportHeading: "Finger On The Pulse",
     dateRangeLabel,
     rangeStartIso,
     rangeEndIso,
+    hubCtaUrl: DEFAULT_PULSE_HUB_CTA_URL,
+    heroImageUrl: DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
     executiveHeadline: "",
     executiveSummary: [],
     executiveGoogleNews: "",
@@ -250,8 +258,9 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
   sectionOrder = insertBefore(sectionOrder, "changelog", "footer");
   sectionOrder = insertBefore(sectionOrder, "seoUpdates", "footer");
   const subjectRaw = (draft.subject ?? "").trim();
-  const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Neo Digital Weekly";
-  const subject = subjectHead.split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || "Neo Digital Weekly";
+  const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Finger On The Pulse";
+  const subject =
+    subjectHead.split(/\s+/).filter(Boolean).slice(0, 5).join(" ") || "Finger On The Pulse";
   const normalizeList = (raw: unknown, prefix: string): TaskSummaryListItem[] => {
     if (!Array.isArray(raw)) return [];
     return raw
@@ -282,7 +291,15 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
   return {
     ...current,
     subject,
-    reportHeading: "Neo Digital Weekly",
+    reportHeading: "Finger On The Pulse",
+    hubCtaUrl:
+      typeof draft.hubCtaUrl === "string" && draft.hubCtaUrl.trim()
+        ? draft.hubCtaUrl.trim()
+        : DEFAULT_PULSE_HUB_CTA_URL,
+    heroImageUrl:
+      typeof draft.heroImageUrl === "string" && draft.heroImageUrl.trim()
+        ? draft.heroImageUrl.trim()
+        : DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
     executiveSummary,
     executiveGoogleNews:
       typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",

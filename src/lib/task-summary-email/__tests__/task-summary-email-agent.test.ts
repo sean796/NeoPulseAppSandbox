@@ -188,7 +188,7 @@ describe("task-summary-email-agent contract", () => {
     const context = runSpy.mock.calls[0]?.[1] as { apiKey?: string } | undefined;
     expect(context?.apiKey).toBeUndefined();
     expect(draft.clientCards).toHaveLength(2);
-    expect(draft.reportHeading).toBe("Neo Digital Weekly");
+    expect(draft.reportHeading).toBe("Finger On The Pulse");
     runSpy.mockRestore();
   });
 });

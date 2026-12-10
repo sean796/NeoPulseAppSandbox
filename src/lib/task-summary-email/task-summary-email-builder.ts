@@ -3,6 +3,8 @@
  */
 
 import {
+  DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
+  DEFAULT_PULSE_HUB_CTA_URL,
   TASK_SUMMARY_SECTION_ORDER,
   type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
@@ -32,6 +34,43 @@ function escapeHtml(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function renderPulseHubCta(hubUrl: string): string {
+  const safeUrl = escapeHtml(hubUrl);
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px 0;background:${TASK_SUMMARY_CARD_BG};border:1px solid #27272a;border-left:4px solid ${TASK_SUMMARY_ACCENT};">
+    <tr>
+      <td style="padding:18px 20px;text-align:left;font-family:Arial,Helvetica,sans-serif;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${TASK_SUMMARY_ACCENT};margin-bottom:6px;">LIVE REPORTING HUB</div>
+        <div style="font-size:15px;color:${TASK_SUMMARY_TEXT};line-height:1.45;margin-bottom:14px;">Dive into live client traffic, AI visibility, priority fixes, and meeting briefs in one place.</div>
+        <table role="presentation" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="background:${TASK_SUMMARY_ACCENT};">
+              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#050505;text-decoration:none;letter-spacing:0.02em;">Open Pulse Reporting Hub &rarr;</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>`;
+}
+
+function renderHeroBanner(heroUrl: string, hubUrl: string, dateRangeLabel: string): string {
+  const safeHero = escapeHtml(heroUrl);
+  const safeHub = escapeHtml(hubUrl);
+  const dateRow = dateRangeLabel.trim()
+    ? `<div style="padding:10px 16px;background:${TASK_SUMMARY_CARD_BG};border-top:1px solid #27272a;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${TASK_SUMMARY_MUTED};">FINGER ON THE PULSE &middot; ${escapeHtml(dateRangeLabel.trim())}</div>`
+    : "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px 0;background:#050505;border:1px solid #27272a;">
+    <tr>
+      <td style="padding:0;line-height:0;">
+        <a href="${safeHub}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;">
+          <img src="${safeHero}" alt="Finger On The Pulse - Neo Digital Weekly Agency Pulse" width="680" style="display:block;width:100%;max-width:680px;height:auto;border:0;" />
+        </a>
+      </td>
+    </tr>
+    ${dateRow ? `<tr><td style="padding:0;">${dateRow}</td></tr>` : ""}
+  </table>`;
 }
 
 function enabledItems(items: TaskSummaryListItem[]): TaskSummaryListItem[] {
@@ -307,12 +346,16 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
       <td align="center" style="padding:16px 12px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;margin:0 auto;">
           <tr>
-            <td style="padding:0 0 12px 0;text-align:left;">
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:${TASK_SUMMARY_TEXT};line-height:1.2;">Neo Digital Weekly</div>
-            </td>
+            <td style="padding:0;">${renderHeroBanner(
+              draft.heroImageUrl?.trim() || DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
+              draft.hubCtaUrl?.trim() || DEFAULT_PULSE_HUB_CTA_URL,
+              draft.dateRangeLabel,
+            )}</td>
           </tr>
           <tr>
-            <td>${parts.filter(Boolean).join("\n")}</td>
+            <td>${parts.filter(Boolean).join("\n")}\n${renderPulseHubCta(
+              draft.hubCtaUrl?.trim() || DEFAULT_PULSE_HUB_CTA_URL,
+            )}</td>
           </tr>
         </table>
       </td>
@@ -324,7 +367,8 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
 
 export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string {
   const lines: string[] = [];
-  lines.push("Neo Digital Weekly");
+  lines.push("Finger On The Pulse");
+  lines.push(`Pulse Reporting Hub: ${draft.hubCtaUrl?.trim() || DEFAULT_PULSE_HUB_CTA_URL}`);
   lines.push("");
 
   for (const section of orderedEnabledSections(draft)) {
@@ -423,7 +467,7 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
 export function buildTaskSummaryEmailParts(draft: TaskSummaryEmailDraft): TaskSummaryEmailParts {
   const override = draft.htmlOverride?.trim() ?? "";
   return {
-    subject: draft.subject.trim() || "Neo Digital Weekly",
+    subject: draft.subject.trim() || "Finger On The Pulse",
     html: override || buildTaskSummaryEmailHtml(draft),
     text: buildTaskSummaryEmailText(draft),
   };
