@@ -21,18 +21,18 @@ import {
 export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v5";
 
 export const PriorityFixSchema = z.object({
-  title: z.string().min(1).max(72),
+  title: z.string().min(1).max(100),
   route: z.enum(["neo_mcp", "creator_studio"]),
 });
 
 export type PriorityFix = z.infer<typeof PriorityFixSchema>;
 
 export const ReportingOverviewBriefSchema = z.object({
-  headline: z.string().min(1).max(110),
-  highlights: z.array(z.string().min(1).max(180)).max(5),
-  warnings: z.array(z.string().min(1).max(180)).max(5),
-  immediateActions: z.array(z.string().min(1).max(180)).max(5),
-  recommendations: z.array(z.string().min(1).max(180)).max(5),
+  headline: z.string().min(1).max(200),
+  highlights: z.array(z.string().min(1).max(240)).max(5),
+  warnings: z.array(z.string().min(1).max(240)).max(5),
+  immediateActions: z.array(z.string().min(1).max(240)).max(5),
+  recommendations: z.array(z.string().min(1).max(240)).max(5),
   siteCallouts: z.array(
     z.object({
       siteId: z.string().min(1),
@@ -51,7 +51,7 @@ export type ReportingOverviewBriefResult = {
 };
 
 type CachedReportingOverviewBrief = {
-  version: 4;
+  version: 5;
   fingerprint: string;
   generatedAt: string;
   brief: ReportingOverviewBrief;
@@ -69,26 +69,26 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
     "siteCallouts",
   ],
   properties: {
-    headline: { type: "string", minLength: 1, maxLength: 110 },
+    headline: { type: "string", minLength: 1, maxLength: 200 },
     highlights: {
       type: "array",
       maxItems: 5,
-      items: { type: "string", minLength: 1, maxLength: 180 },
+      items: { type: "string", minLength: 1, maxLength: 240 },
     },
     warnings: {
       type: "array",
       maxItems: 5,
-      items: { type: "string", minLength: 1, maxLength: 180 },
+      items: { type: "string", minLength: 1, maxLength: 240 },
     },
     immediateActions: {
       type: "array",
       maxItems: 5,
-      items: { type: "string", minLength: 1, maxLength: 180 },
+      items: { type: "string", minLength: 1, maxLength: 240 },
     },
     recommendations: {
       type: "array",
       maxItems: 5,
-      items: { type: "string", minLength: 1, maxLength: 180 },
+      items: { type: "string", minLength: 1, maxLength: 240 },
     },
     siteCallouts: {
       type: "array",
@@ -107,7 +107,7 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
               additionalProperties: false,
               required: ["title", "route"],
               properties: {
-                title: { type: "string", minLength: 1, maxLength: 72 },
+                title: { type: "string", minLength: 1, maxLength: 100 },
                 route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
               },
             },
@@ -196,7 +196,7 @@ export function computeReportingMetricsFingerprint(metrics: WeeklySummaryMetrics
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v4-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v5-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function readCachedReportingOverviewBrief(
@@ -206,11 +206,11 @@ export function readCachedReportingOverviewBrief(
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 4 || parsed.fingerprint !== fingerprint) return null;
+    if (parsed.version !== 5 || parsed.fingerprint !== fingerprint) return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 4,
+      version: 5,
       fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -225,11 +225,11 @@ export function readLatestCachedReportingOverviewBrief(): CachedReportingOvervie
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 4 || typeof parsed.fingerprint !== "string") return null;
+    if (parsed.version !== 5 || typeof parsed.fingerprint !== "string") return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 4,
+      version: 5,
       fingerprint: parsed.fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -319,10 +319,10 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "GROUNDING: Every single bullet across ALL four sections (highlights, warnings, immediateActions, recommendations) MUST start with a specific 'Client Name:' from the metrics JSON and tie directly to that client's real numbers, season, or AI visibility gap. Never write generic advice like 'use clear site navigation', 'build firsthand guides', or 'evaluate post-update data'.",
       "Preserve exact site display names (for example Blind Spot, Custom Shades of London, Blind Magic).",
       "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER mention form tracking, conversion tracking, key events, GA4 setup, Search Console setup, analytics configuration, or enabling tracking. All tracking and repos are already connected. Prescribe ONLY the highest-impact organic ranking, CTR, content, entity/service-area page, internal linking, GBP, and AI visibility tasks.",
-      "SCHEMA ALREADY INSTALLED (STRICT): Every Neo Digital client site ALREADY has sitewide LocalBusiness, Organization, Service, and page-level JSON-LD schema active. NEVER recommend adding LocalBusiness, Organization, Service, FAQ, or generic schema blocks as a Priority Fix, Immediate Action, or Recommendation.",
+      "SCHEMA ALREADY INSTALLED (STRICT): Every Neo Digital client site ALREADY has sitewide LocalBusiness, Organization, Service, Product, and page-level JSON-LD schema active. NEVER recommend adding LocalBusiness, Organization, Service, Product, FAQ, or any schema / JSON-LD blocks as a Priority Fix, Immediate Action, or Recommendation.",
       "WARMING PHASE RULE: Never flag clients with warmingPhase true as warnings or anomalies. Note them constructively as warming/ramping.",
       "FIELD RULES:",
-      "- headline: 1 crisp sentence (max 110 chars) summarizing overall portfolio momentum with concrete counts or leaders.",
+      "- headline: 1 crisp sentence (max 140 chars) summarizing overall portfolio momentum with concrete counts or leaders.",
       "- highlights: 1 to 4 client-specific wins (format 'Client Name: concrete win with exact metric.').",
       "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
       "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
@@ -380,7 +380,7 @@ export async function getOrGenerateReportingOverviewBrief(args: {
 
   const generatedAt = new Date().toISOString();
   writeCachedReportingOverviewBrief({
-    version: 4,
+    version: 5,
     fingerprint,
     generatedAt,
     brief: data,
@@ -413,10 +413,10 @@ export const SITE_PRIORITY_FIXES_JSON_SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: ["title", "route"],
-        properties: {
-          title: { type: "string", minLength: 1, maxLength: 72 },
-          route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
-        },
+              properties: {
+                title: { type: "string", minLength: 1, maxLength: 100 },
+                route: { type: "string", enum: ["neo_mcp", "creator_studio"] },
+              },
       },
     },
   },
@@ -457,7 +457,7 @@ const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriori
       "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'.",
       "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes.",
       "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, GBP, or AI visibility fixes grounded in this site's numbers.",
-      "SCHEMA ALREADY INSTALLED (STRICT): Every Neo Digital client site ALREADY has sitewide LocalBusiness, Organization, Service, and page-level JSON-LD schema active. NEVER propose adding LocalBusiness, Organization, Service, FAQ, or generic schema blocks.",
+      "SCHEMA ALREADY INSTALLED (STRICT): Every Neo Digital client site ALREADY has sitewide LocalBusiness, Organization, Service, Product, and page-level JSON-LD schema active. NEVER propose adding LocalBusiness, Organization, Service, Product, FAQ, or any schema / JSON-LD blocks.",
       "Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy).",
     ].join(" "),
   buildUserPrompt: (input) =>
@@ -493,7 +493,7 @@ export function updateCachedSitePriorityFixes(
     ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, fixes } : c))
     : [...cached.brief.siteCallouts, { siteId, fixes }];
   writeCachedReportingOverviewBrief({
-    version: 4,
+    version: 5,
     fingerprint,
     generatedAt,
     brief: { ...cached.brief, siteCallouts: nextCallouts },

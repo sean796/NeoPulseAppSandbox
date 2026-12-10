@@ -122,7 +122,7 @@ describe("reporting-overview-brief", () => {
   it("returns cached brief only when the fingerprint matches", () => {
     const fp = computeReportingMetricsFingerprint(sampleMetrics(1200));
     writeCachedReportingOverviewBrief({
-      version: 4,
+      version: 5,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: SAMPLE_BRIEF,
@@ -166,7 +166,7 @@ describe("reporting-overview-brief", () => {
       { title: "Keep other site fix two", route: "creator_studio" },
     ];
     writeCachedReportingOverviewBrief({
-      version: 4,
+      version: 5,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: {

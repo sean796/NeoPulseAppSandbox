@@ -1073,11 +1073,14 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         });
       } else {
         const serverShare = await fetchReportingOverviewShare().catch(() => null);
-        if (serverShare?.briefSnapshot?.brief) {
-          const snapFingerprint = serverShare.briefSnapshot.fingerprint || fingerprint;
+        if (
+          serverShare?.briefSnapshot?.brief &&
+          serverShare.briefSnapshot.fingerprint === fingerprint
+        ) {
+          const snapFingerprint = serverShare.briefSnapshot.fingerprint;
           const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
           writeCachedReportingOverviewBrief({
-            version: 4,
+            version: 5,
             fingerprint: snapFingerprint,
             generatedAt: snapGeneratedAt,
             brief: serverShare.briefSnapshot.brief,
