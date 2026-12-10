@@ -55,7 +55,7 @@ export function ClientMeetingNotesDrawer({
                   {tone.label}
                 </span>
               </div>
-              <p className="text-base text-zinc-400">Meeting Notes</p>
+              <p className="text-base text-zinc-400">AISEO Meeting Handoff</p>
             </div>
           </div>
           <button
@@ -98,7 +98,7 @@ export function ClientMeetingNotesDrawer({
             <>
               <section className="bg-zinc-900/70 px-4 py-3.5" style={{ borderLeft: `3px solid ${tone.border}` }}>
                 <h3 className="text-base font-semibold uppercase tracking-wider text-zinc-400">
-                  Account Summary
+                  The Story (Lead Opening)
                 </h3>
                 <p className="mt-1.5 text-base leading-relaxed text-zinc-100">
                   {meetingNotes.summary}
@@ -107,7 +107,7 @@ export function ClientMeetingNotesDrawer({
 
               <section className="space-y-2.5">
                 <h3 className="text-base font-semibold uppercase tracking-wider text-primary">
-                  Talking Points for Leads
+                  What We&apos;re Doing &amp; Key Talking Points
                 </h3>
                 <ul className="space-y-2">
                   {meetingNotes.talkingPoints.map((point, idx) => (
@@ -127,7 +127,7 @@ export function ClientMeetingNotesDrawer({
 
               <section className="space-y-2.5">
                 <h3 className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
-                  Questions &amp; Decisions
+                  Confirm With Client
                 </h3>
                 <ul className="space-y-2">
                   {meetingNotes.questionsForLeads.map((q, idx) => (

@@ -18,7 +18,7 @@ import {
   type WeeklySummaryMetrics,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 
-export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v6";
+export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v7";
 
 export const PriorityFixSchema = z.object({
   title: z.string().min(1).max(100),
@@ -61,7 +61,7 @@ export type ReportingOverviewBriefResult = {
 };
 
 type CachedReportingOverviewBrief = {
-  version: 6;
+  version: 7;
   fingerprint: string;
   generatedAt: string;
   brief: ReportingOverviewBrief;
@@ -233,7 +233,7 @@ export function computeReportingMetricsFingerprint(metrics: WeeklySummaryMetrics
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v6-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v7-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function readCachedReportingOverviewBrief(
@@ -243,11 +243,11 @@ export function readCachedReportingOverviewBrief(
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 6 || parsed.fingerprint !== fingerprint) return null;
+    if (parsed.version !== 7 || parsed.fingerprint !== fingerprint) return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 6,
+      version: 7,
       fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -262,11 +262,11 @@ export function readLatestCachedReportingOverviewBrief(): CachedReportingOvervie
     const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 6 || typeof parsed.fingerprint !== "string") return null;
+    if (parsed.version !== 7 || typeof parsed.fingerprint !== "string") return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 6,
+      version: 7,
       fingerprint: parsed.fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -389,7 +389,7 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
       "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
       "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
-      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (tailored for account leads to address in their meeting for this specific client): summary (1 to 2 crisp sentences summarizing where this account stands right now with real numbers); talkingPoints (3 to 5 concrete, account-specific points to cover in the meeting grounded in their GA4, GSC, GBP, AI visibility, and season); questionsForLeads (1 to 3 sharp discussion or decision questions for the meeting).",
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write this as an AISEO Handoff Sheet from OUR agency perspective using 'we' so our account leads can speak directly to the client in their meeting): summary (1 to 2 confident, client-ready opening sentences framing where the account stands with real numbers, seasonal context, and our focus); talkingPoints (3 to 5 concrete talking points written from our agency perspective explaining what the numbers mean, what we are shipping next across SEO, local GBP, and AI visibility, and how we are driving growth or recovery); questionsForLeads (1 to 3 proactive client-alignment prompts for the lead to confirm in the meeting, such as upcoming promos, priority services, or seasonal offers, never internal debugging questions like 'did something break').",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -442,7 +442,7 @@ export async function getOrGenerateReportingOverviewBrief(args: {
 
   const generatedAt = new Date().toISOString();
   writeCachedReportingOverviewBrief({
-    version: 6,
+    version: 7,
     fingerprint,
     generatedAt,
     brief: data,
@@ -555,7 +555,7 @@ export function updateCachedSitePriorityFixes(
     ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, fixes } : c))
     : [...cached.brief.siteCallouts, { siteId, fixes }];
   writeCachedReportingOverviewBrief({
-    version: 6,
+    version: 7,
     fingerprint,
     generatedAt,
     brief: { ...cached.brief, siteCallouts: nextCallouts },

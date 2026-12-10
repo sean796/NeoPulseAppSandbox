@@ -1114,7 +1114,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           const snapFingerprint = serverShare.briefSnapshot.fingerprint;
           const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
           writeCachedReportingOverviewBrief({
-            version: 6,
+            version: 7,
             fingerprint: snapFingerprint,
             generatedAt: snapGeneratedAt,
             brief: serverShare.briefSnapshot.brief,
