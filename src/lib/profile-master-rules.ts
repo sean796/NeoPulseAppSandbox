@@ -13,7 +13,11 @@ rule\tRefer to the firm as KWB Accountants & Advisors or KWB CPAs in client-faci
 [KWB office geography]
 office_locations\tYellowknife; Red Deer; Edmonton; other locations
 prohibited_framing\tDo not state or imply that KWB is located only in Edmonton or that Edmonton is the sole office.
-rule\tKWB has offices and team members in multiple cities including Yellowknife, Red Deer, Edmonton, and other locations. Use multi-location or region-wide framing when describing where the firm operates. Do not default copy to Edmonton-based or located in Edmonton as if that were the only office unless the page topic is specifically about the Edmonton office.`;
+rule\tKWB has offices and team members in multiple cities including Yellowknife, Red Deer, Edmonton, and other locations. Use multi-location or region-wide framing when describing where the firm operates. Do not default copy to Edmonton-based or located in Edmonton as if that were the only office unless the page topic is specifically about the Edmonton office.
+
+[KWB video policy]
+video_archive\thttps://kwbllp.com/video-library/
+rule\tKWB already has videos on site in /video-library/ (channel @kwbaccountantsadvisors1624). Only repurpose KWB's own videos from /video-library/. Never link or embed external third-party videos that are not in KWB's /video-library/ archive.`;
 
 export const SHUTTER_SPOT_BRAND_RULE_CONTENT = `[Blind Spot brand naming]
 canonical_public_name\tBlind Spot

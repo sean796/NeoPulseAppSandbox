@@ -1,8 +1,19 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/ui";
 import { cn } from "@/lib/utils";
 import { CompactWordPressTile } from "./CompactWordPressTile";
 import { SiteDisplayNameDialog } from "@/components/manager/SiteDisplayNameDialog";
+import {
+  readCachedReportingOverviewSnapshot,
+  writeCachedReportingOverviewSnapshot,
+} from "@/lib/reporting/reporting-overview-brief";
+import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-builder";
+import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
+import {
+  toneMeta,
+  type TaskSummaryHighlightTone,
+  type WeeklySummaryMetrics,
+} from "@/lib/task-summary-email/task-summary-email-types";
 import type { WordPressSite } from "../types";
 import type { OptimizationActivityTileStats, QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 import { OPTIMIZATION_TILE_COUNTS_ENABLED } from "@/lib/wordpress-optimization-tile-counts";
@@ -89,6 +100,13 @@ interface WordPressSiteListProps {
   onDockStripeTailIndexChange?: (index: number) => void;
 }
 
+const DOCK_TONE_BG: Record<TaskSummaryHighlightTone, { idle: string; active: string }> = {
+  improving: { idle: "rgba(34, 197, 94, 0.08)", active: "rgba(34, 197, 94, 0.22)" },
+  warming: { idle: "rgba(245, 158, 11, 0.08)", active: "rgba(245, 158, 11, 0.22)" },
+  neutral: { idle: "rgba(100, 116, 139, 0.07)", active: "rgba(100, 116, 139, 0.20)" },
+  declining: { idle: "rgba(239, 68, 68, 0.09)", active: "rgba(239, 68, 68, 0.24)" },
+};
+
 export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
   sites,
   filteredSites,
@@ -141,6 +159,31 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
   const dockScrollRef = useRef<HTMLDivElement | null>(null);
   const dockStackRef = useRef<HTMLDivElement | null>(null);
   const [dockFillerCount, setDockFillerCount] = useState(0);
+  const [summaryMetrics, setSummaryMetrics] = useState<WeeklySummaryMetrics | null>(
+    () => (isDock ? readCachedReportingOverviewSnapshot()?.metrics ?? null : null),
+  );
+
+  useEffect(() => {
+    if (!isDock) return;
+    const controller = new AbortController();
+    fetchWeeklySummaryMetrics(controller.signal)
+      .then((fresh) => {
+        if (controller.signal.aborted) return;
+        writeCachedReportingOverviewSnapshot(fresh);
+        setSummaryMetrics(fresh);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isDock]);
+
+  const toneBySiteId = useMemo(() => {
+    const map = new Map<string, TaskSummaryHighlightTone>();
+    if (!isDock || !summaryMetrics) return map;
+    for (const card of baselineClientCards(summaryMetrics)) {
+      map.set(card.siteId, card.tone);
+    }
+    return map;
+  }, [isDock, summaryMetrics]);
 
   useLayoutEffect(() => {
     if (!isDock) {
@@ -364,15 +407,22 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
               </div>
             );
 
+            const siteTone = isDock ? toneBySiteId.get(site.id) : undefined;
+            const siteToneMeta = siteTone ? toneMeta(siteTone) : null;
+            const dockToneBg = siteTone
+              ? DOCK_TONE_BG[siteTone][isActive ? "active" : "idle"]
+              : undefined;
+
             return (
               <div key={site.id} className="min-w-0 w-full" data-dock-real-row={isDock ? "1" : undefined}>
                 <div
+                  title={siteToneMeta ? `${site.name} (${siteToneMeta.label})` : undefined}
                   className={cn(
                     isDock
                       ? cn(
                           PROPERTIES_DOCK_ROW_CLASS,
-                          !isActive && propertiesDockRowStripeClass(index),
-                          isActive && PROPERTIES_DOCK_ACTIVE_ROW_CLASS,
+                          !siteTone && !isActive && propertiesDockRowStripeClass(index),
+                          !siteTone && isActive && PROPERTIES_DOCK_ACTIVE_ROW_CLASS,
                         )
                       : propertiesRowOuterClass(
                           propertyRowDisplay,
@@ -383,7 +433,14 @@ export const WordPressSiteList: React.FC<WordPressSiteListProps> = ({
                   )}
                   style={
                     isDock
-                      ? { color: "#ffffff", WebkitTextFillColor: "#ffffff" }
+                      ? {
+                          color: "#ffffff",
+                          WebkitTextFillColor: "#ffffff",
+                          ...(dockToneBg ? { backgroundColor: dockToneBg } : {}),
+                          ...(siteToneMeta
+                            ? { boxShadow: `inset 3px 0 0 ${siteToneMeta.border}` }
+                            : {}),
+                        }
                       : undefined
                   }
                   onClick={isDock ? () => onOpenProfile(site) : undefined}

@@ -8,6 +8,7 @@ Universal pass for any live client blog. Score every row. Evidence must quote or
 - No full rewrite of a solid article. Fix failing rows only.
 - Every external link (any host other than the client site) keeps `rel="nofollow noopener noreferrer"`, including manufacturer and government citations. Never remove `nofollow` from an external link. Internal links never get `nofollow`.
 - Brand name stays canonical from the site profile.
+- **Videos (all clients)**: only repurpose the client's own videos that already live on their site (their on-site video library or media archive). Never link or embed third-party external videos not on the client's site.
 - Preserve existing tables, headings, TOC, FAQ accordion, and answer blocks that already pass.
 
 ## A. Direct answer and extractability

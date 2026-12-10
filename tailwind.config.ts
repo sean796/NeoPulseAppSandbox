@@ -16,7 +16,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Lato", "sans-serif"],
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
       },
       /** xs/sm are 1rem minimum - keep all UI text at or above 1rem (see .cursor/rules/typography-min-1rem.mdc) */
       fontSize: {

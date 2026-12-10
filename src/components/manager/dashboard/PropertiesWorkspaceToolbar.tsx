@@ -1,9 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
-import { Download, Plus, RotateCcw, Upload } from "lucide-react";
+import { Download, LayoutGrid, Plus, RotateCcw, Upload } from "lucide-react";
 import { OPTIMIZATION_TILE_COUNTS_ENABLED } from "@/lib/wordpress-optimization-tile-counts";
 import { Button, Field, SelectField } from "@/ui";
 
 export type PropertiesWorkspaceToolbarProps = {
+  portfolioOverviewActive?: boolean;
+  onOpenPortfolioOverview?: () => void;
   siteSearchQuery: string;
   onSearchChange: (query: string) => void;
   editorialPackageFilter: "all" | "standard" | "lite" | "unassigned";
@@ -27,6 +29,8 @@ export type PropertiesDockFooterActionsProps = {
 
 /** Dock head: filters on top, search full-width underneath. */
 export function PropertiesWorkspaceToolbar({
+  portfolioOverviewActive = false,
+  onOpenPortfolioOverview,
   siteSearchQuery,
   onSearchChange,
   editorialPackageFilter,
@@ -44,6 +48,21 @@ export function PropertiesWorkspaceToolbar({
 
   return (
     <div className="neo-pulse-properties-dock-head flex w-full min-w-0 shrink-0 flex-col gap-1.5 bg-zinc-950 py-1.5 z-10">
+      {onOpenPortfolioOverview ? (
+        <button
+          type="button"
+          onClick={onOpenPortfolioOverview}
+          aria-current={portfolioOverviewActive ? "page" : undefined}
+          className={`flex h-9 w-full items-center gap-2 px-3 text-left text-base font-semibold transition-colors ${
+            portfolioOverviewActive
+              ? "bg-[#84bd00]/15 text-[#84bd00]"
+              : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800 hover:text-white"
+          }`}
+        >
+          <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">Portfolio Summary</span>
+        </button>
+      ) : null}
       <div className="flex h-8 w-full min-w-0 items-center gap-1.5">
         <div className="min-w-0 flex-1">
           <SelectField

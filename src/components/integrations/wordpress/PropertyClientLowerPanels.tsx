@@ -1,0 +1,250 @@
+import { Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
+import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
+import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
+import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
+
+function pctDelta(current: number | null | undefined, prior: number | null | undefined): number | null {
+  if (current == null || prior == null || prior <= 0) return null;
+  return Math.round(((current - prior) / prior) * 100);
+}
+
+function KpiDeltaBadge({ pct }: { pct: number | null }) {
+  if (pct === null) return null;
+  const positive = pct >= 0;
+  return (
+    <span
+      className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-base font-bold tabular-nums"
+      style={{
+        background: positive ? "rgba(132,189,0,0.16)" : "rgba(239,68,68,0.16)",
+        color: positive ? "#84bd00" : "#ef4444",
+      }}
+    >
+      {positive ? `+${pct}%` : `${pct}%`}
+    </span>
+  );
+}
+
+function KpiComparisonBars({
+  current,
+  prior,
+  accent,
+  emptyLabel,
+}: {
+  current: number | null | undefined;
+  prior: number | null | undefined;
+  accent: string;
+  emptyLabel: string;
+}) {
+  if (current == null) {
+    return <p className="text-base text-muted-foreground">{emptyLabel}</p>;
+  }
+  const hasPrior = prior != null && prior > 0;
+  const bars = hasPrior ? comparisonBarWidths(current, prior) : { nowPct: 100, priorPct: 0 };
+  return (
+    <div className="space-y-1.5 tabular-nums">
+      <div className="flex items-center gap-3 text-base">
+        <span className="w-12 shrink-0 text-zinc-300">Now</span>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+          <div className="h-full rounded-full" style={{ width: `${bars.nowPct}%`, background: accent }} />
+        </div>
+        <span className="w-14 shrink-0 text-right font-bold text-white">{formatCount(current)}</span>
+      </div>
+      <div className="flex items-center gap-3 text-base text-zinc-400">
+        <span className="w-12 shrink-0">Prev</span>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
+          <div className="h-full rounded-full bg-zinc-600" style={{ width: `${bars.priorPct}%` }} />
+        </div>
+        <span className="w-14 shrink-0 text-right">{hasPrior ? formatCount(prior) : "-"}</span>
+      </div>
+    </div>
+  );
+}
+
+function LeadRow({ text }: { text: string }) {
+  const colonIdx = text.indexOf(":");
+  const lead = colonIdx > 0 && colonIdx < 40 ? text.slice(0, colonIdx) : null;
+  const body = lead ? text.slice(colonIdx + 1).trim() : text;
+  return (
+    <li className="bg-black/60 px-3 py-2.5 text-base leading-relaxed">
+      {lead ? (
+        <>
+          <span className="font-semibold text-white">{lead}</span>
+          <span className="text-zinc-300">: {body}</span>
+        </>
+      ) : (
+        <span className="text-zinc-200">{body}</span>
+      )}
+    </li>
+  );
+}
+
+/** Client-only horizontal 4-card KPI row (0 CLS). */
+export function PropertyClientKpiRow({
+  summaryClient,
+}: {
+  summaryClient: SummaryClient | null;
+}) {
+  const gsc = summaryClient?.monthly.gsc ?? null;
+  const gbp = summaryClient?.monthly.gbp ?? null;
+  const leads = summaryClient?.monthly.leads ?? null;
+
+  const clicksPct = pctDelta(gsc?.current.clicks, gsc?.prior?.clicks);
+  const imprPct = pctDelta(gsc?.current.impressions, gsc?.prior?.impressions);
+  const callsPct = pctDelta(gbp?.current.calls, gbp?.prior?.calls);
+  const leadsPct = pctDelta(leads?.current.total, leads?.prior?.total);
+  const gbpViewsPct = pctDelta(gbp?.current.impressions, gbp?.prior?.impressions);
+
+  return (
+    <div className="mt-3 grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section
+          aria-label="Search clicks"
+          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          style={{ borderTop: "2px solid #84bd00" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-[#84bd00]">
+                <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="truncate text-base font-semibold text-white">Search Clicks</span>
+            </div>
+            <KpiDeltaBadge pct={clicksPct} />
+          </div>
+          <KpiComparisonBars
+            current={gsc?.current.clicks}
+            prior={gsc?.prior?.clicks}
+            accent="#84bd00"
+            emptyLabel="No Search Console data"
+          />
+        </section>
+
+        <section
+          aria-label="Search views"
+          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          style={{ borderTop: "2px solid #22d3ee" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-[#22d3ee]">
+                <Eye className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="truncate text-base font-semibold text-white">Search Views</span>
+            </div>
+            <KpiDeltaBadge pct={imprPct} />
+          </div>
+          <KpiComparisonBars
+            current={gsc?.current.impressions}
+            prior={gsc?.prior?.impressions}
+            accent="#22d3ee"
+            emptyLabel="No Search Console data"
+          />
+        </section>
+
+        <section
+          aria-label="Phone calls"
+          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          style={{ borderTop: "2px solid #f59e0b" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f59e0b]/15 text-[#f59e0b]">
+                <PhoneCall className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="truncate text-base font-semibold text-white">Phone Calls</span>
+            </div>
+            <KpiDeltaBadge pct={callsPct} />
+          </div>
+          <KpiComparisonBars
+            current={gbp?.current.calls}
+            prior={gbp?.prior?.calls}
+            accent="#f59e0b"
+            emptyLabel="No Google Business data"
+          />
+        </section>
+
+        {leads ? (
+          <section
+            aria-label="Total leads"
+            className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+            style={{ borderTop: "2px solid #a1a1aa" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-200">
+                  <Target className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <span className="truncate text-base font-semibold text-white">Total Leads</span>
+              </div>
+              <KpiDeltaBadge pct={leadsPct} />
+            </div>
+            <KpiComparisonBars
+              current={leads.current.total}
+              prior={leads.prior?.total}
+              accent="#a1a1aa"
+              emptyLabel="No leads data"
+            />
+          </section>
+        ) : (
+          <section
+            aria-label="Google Maps views"
+            className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+            style={{ borderTop: "2px solid #a1a1aa" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-200">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <span className="truncate text-base font-semibold text-white">Maps Views</span>
+              </div>
+              <KpiDeltaBadge pct={gbpViewsPct} />
+            </div>
+            <KpiComparisonBars
+              current={gbp?.current.impressions}
+              prior={gbp?.prior?.impressions}
+              accent="#a1a1aa"
+              emptyLabel="No Google Business data"
+            />
+          </section>
+        )}
+      </div>
+  );
+}
+
+/** Client-only Highlights & Focus panel (0 CLS). */
+export function PropertyClientHighlights({
+  meetingNotes,
+}: {
+  meetingNotes: ClientMeetingNotes | null;
+}) {
+  const highlightItems = [
+    ...(meetingNotes?.siteHighlights ?? []).slice(0, 3),
+    ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2),
+  ];
+
+  return (
+    <section
+      aria-label="Client highlights and focus"
+      className="flex min-h-[260px] shrink-0 flex-col rounded-md bg-[#141416] px-5 py-3.5"
+      style={{ borderTop: "2px solid #84bd00" }}
+    >
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+        <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+          Client Highlights &amp; Focus
+        </span>
+        <span className="text-base tabular-nums text-zinc-500">{highlightItems.length}</span>
+      </div>
+      {highlightItems.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-zinc-800/80">
+          {highlightItems.map((item, idx) => (
+            <LeadRow key={idx} text={item} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-base text-muted-foreground">
+          Open Reporting once to populate client highlights.
+        </p>
+      )}
+    </section>
+  );
+}

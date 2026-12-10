@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { useLocation, useNavigate } from "react-router-dom";
 import { requestPressReleaseCompose } from "@/components/keyword-research/bulk/studio-editor-modes";
 import { writeStoredBlogGeneratorSection } from "@/components/blog-generator/blog-generator-sections";
-import { Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
+import { Pencil, Plug, Plus, Save, Settings, Sparkles, Trash2 } from "lucide-react";
 import { runSemrushSafeFix } from "@/lib/semrush-safe-fix/semrush-safe-fix-api";
 import { runPostsContentGapCheck } from "@/lib/posts-content-gap/posts-content-gap-api";
 import { runEntitiesContentGapCheck } from "@/lib/entities-content-gap/entities-content-gap-api";
@@ -57,6 +57,7 @@ import { openSkillsLibrary } from "@/lib/open-skills-library";
 import type { WordPressSite } from "../types";
 import { propertyHostingLabel } from "./property-profile-view-model";
 import { MasterInstructionsSection } from "./MasterInstructionsSection";
+import { PropertyClientReport } from "./PropertyClientReport";
 import { ProfileCountrySearchSelect, ProfileLocationSelect } from "./ProfileServiceAreaFields";
 import { SkillRunClockButton } from "./SkillRunClockButton";
 import type { SkillRunSchedule } from "@/lib/skill-run-schedule";
@@ -281,6 +282,8 @@ export function PropertyOverviewSection({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const { activeTeam } = useTeam();
   const { sites } = useWordPressSites();
   const location = useLocation();
@@ -1524,8 +1527,7 @@ export function PropertyOverviewSection({
     </>
   );
 
-  return (
-    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "flex-1")}>
+  const profileHeader = (
       <section className={cn(PROPERTIES_OVERVIEW_IDENTITY_CLASS, "flex-row items-start")} aria-label="Property">
         <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "min-w-0 w-auto flex-1")}>
           <IntegrationRow fadeKey={contentFadeKey} label="Name" value={editing ? undefined : site.name}>
@@ -1695,6 +1697,107 @@ export function PropertyOverviewSection({
             </div>
           </div>
       </section>
+  );
+
+  const primaryKeywordLabel =
+    localKeywords[0]?.keyword || primaryKeyword
+      ? `${localKeywords[0]?.keyword || primaryKeyword}${
+          localKeywords.length > 1 ? ` (+${localKeywords.length - 1})` : ""
+        }`
+      : "";
+  const locationSummaryLabel = profileLocationSummary(
+    readSiteServiceCity(site),
+    readSiteServiceState(site),
+    additionalLocations.length,
+  );
+  const compactActionButtons = (
+    <>
+      <button
+        type="button"
+        title="Integrations"
+        aria-label="Integrations"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+        onClick={() => setIntegrationsOpen(true)}
+      >
+        <Plug className="h-4 w-4 shrink-0" />
+      </button>
+      <button
+        type="button"
+        title="Skills"
+        aria-label="Skills"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+        onClick={() => setSkillsOpen(true)}
+      >
+        <Sparkles className="h-4 w-4 shrink-0" />
+      </button>
+      <button
+        type="button"
+        title="Property settings"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+        aria-label="Property settings"
+        onClick={() => setSettingsOpen(true)}
+      >
+        <Settings className="h-4 w-4 shrink-0" />
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
+          editing ? "bg-primary text-black" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
+          !onToggleEditing && "invisible pointer-events-none",
+        )}
+        aria-label={editing ? "Done editing property" : "Edit property"}
+        aria-pressed={editing}
+        disabled={!onToggleEditing}
+        onClick={onToggleEditing}
+      >
+        <Pencil className="h-4 w-4 shrink-0" />
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white",
+          !onPatchSite && "invisible pointer-events-none",
+        )}
+        aria-label="Save property"
+        disabled={!onPatchSite}
+        onClick={persistOverviewDrafts}
+      >
+        <Save className="h-4 w-4 shrink-0" />
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-[#ef4444]",
+          !onDeleteProperty && "invisible pointer-events-none",
+        )}
+        aria-label="Delete property"
+        disabled={!onDeleteProperty}
+        onClick={() => {
+          setDeleteConfirmText("");
+          setDeleteOpen(true);
+        }}
+      >
+        <Trash2 className="h-4 w-4 shrink-0" />
+      </button>
+    </>
+  );
+
+  return (
+    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "flex-1 overflow-hidden")}>
+      <PropertyClientReport
+        siteId={site.id}
+        siteName={site.name}
+        siteUrl={siteHostname(site)}
+        logoUrl={editing ? resolvePropertyClientLogoUrl(site.id, logoDraft) : logoUrl}
+        logoTheme={logoThemeDraft}
+        packageLabel={editorialContentPackageShortLabelForSite(site)}
+        keyword={primaryKeywordLabel}
+        locationLabel={locationSummaryLabel}
+        editing={editing}
+        editPanel={profileHeader}
+        actionButtons={compactActionButtons}
+      />
 
       <Dialog
         open={deleteOpen}
@@ -1860,13 +1963,12 @@ export function PropertyOverviewSection({
         </DialogContent>
       </Dialog>
 
-      <div className="grid min-h-0 w-full flex-1 grid-cols-2 items-stretch gap-3">
-        <section
-          className={cn(PROPERTIES_OVERVIEW_PANEL_CLASS, workspacePanel)}
-          aria-label="Integrations"
-        >
-          <PanelHeading title="Integrations" />
-          <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "min-h-0 flex-1 overflow-y-auto")}>
+      <Dialog open={integrationsOpen} onOpenChange={setIntegrationsOpen}>
+        <DialogContent className="rounded-none border-0 bg-zinc-950 text-white sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Integrations</DialogTitle>
+          </DialogHeader>
+          <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "max-h-[60vh] overflow-y-auto")}>
             <IntegrationRow fadeKey={contentFadeKey} label="GA4" value={editing ? undefined : ga4}>
               {editing ? (
                 <Field
@@ -1908,24 +2010,25 @@ export function PropertyOverviewSection({
               ) : null}
             </IntegrationRow>
           </dl>
-        </section>
-        <section
-          className={cn(PROPERTIES_OVERVIEW_PANEL_CLASS, workspacePanel)}
-          aria-label="Skills"
-        >
-        <PanelHeading
-          title="Skills"
-          end={
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={skillsOpen} onOpenChange={setSkillsOpen}>
+        <DialogContent className="rounded-none border-0 bg-zinc-950 text-white sm:max-w-2xl">
+          <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-8">
+            <DialogTitle className="text-base">Skills</DialogTitle>
             <button
               type="button"
-              onClick={() => openSkillsLibrary()}
-              className="ml-auto inline-flex h-8 shrink-0 items-center justify-center bg-black px-3 text-base font-medium text-white hover:bg-primary hover:text-black"
+              onClick={() => {
+                setSkillsOpen(false);
+                openSkillsLibrary();
+              }}
+              className="inline-flex h-8 shrink-0 items-center justify-center bg-zinc-900 px-3 text-base font-medium text-white hover:bg-primary hover:text-black"
             >
               Library
             </button>
-          }
-        />
-        <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "min-h-0 flex-1 overflow-y-auto")}>
+          </DialogHeader>
+          <dl className={cn(PROPERTIES_OVERVIEW_DL_CLASS, "max-h-[65vh] overflow-y-auto")}>
           {ASSIGNABLE_SITE_AGENTS.filter(
             (agent) =>
               agent.id !== "vertical.window-treatments.sitemap-optimizer" || siteUsesWindowTreatmentsSkill(site),
@@ -2054,9 +2157,9 @@ export function PropertyOverviewSection({
               </div>
             );
           })}
-        </dl>
-        </section>
-      </div>
+          </dl>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -71,6 +71,8 @@ describe("KWB profile master rules", () => {
     expect(row?.content).toContain("Yellowknife");
     expect(row?.content).toContain("Red Deer");
     expect(row?.content).toContain("[KWB office geography]");
+    expect(row?.content).toContain("[KWB video policy]");
+    expect(row?.content).toContain("/video-library/");
   });
 
   it("updates an outdated KWB profile rule in place", () => {

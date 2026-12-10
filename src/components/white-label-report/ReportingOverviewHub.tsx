@@ -1,6 +1,21 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Check, LayoutGrid, Link2, NotebookPen, RefreshCw, Wand2 } from "lucide-react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  ChartColumn,
+  Check,
+  ClipboardList,
+  LayoutGrid,
+  Link2,
+  MessageSquare,
+  NotebookPen,
+  RefreshCw,
+  Wand2,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
+import { GoogleDriveBrandIcon } from "@/components/shared/GoogleDriveBrandIcon";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
@@ -254,9 +269,9 @@ function BriefBulletCard({
 
 type TaskState = "idle" | "saving" | "saved" | "error";
 
-const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string }> = {
-  neo_mcp: { label: "Neo MCP edit", color: "#22d3ee" },
-  creator_studio: { label: "Creator Studio", color: "#f59e0b" },
+const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string; Icon: LucideIcon }> = {
+  neo_mcp: { label: "Neo MCP edit", color: "#22d3ee", Icon: Wrench },
+  creator_studio: { label: "Creator Studio", color: "#f59e0b", Icon: MessageSquare },
 };
 
 type PriorityFixTaskRef = { id: number; status: string; docUrl?: string };
@@ -279,30 +294,33 @@ async function resolvePriorityFixesProjectId(teamId: number, create: boolean): P
   return created.ok && created.project ? created.project.id : null;
 }
 
-function PriorityFixShufflePlaceholder({ index }: { index: number }) {
-  const titleWidth = index % 2 === 0 ? 310 : 255;
+/** Title, then route icon and plan icon. Drive icon or wand is the same 1.75rem slot beside them. */
+const PRIORITY_FIX_MAIN_GRID =
+  "group grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2";
+
+const PRIORITY_FIX_ICON_SLOT = "h-7 w-7 shrink-0 justify-self-end";
+const PRIORITY_FIX_ICON_BTN =
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center justify-self-end rounded-full bg-zinc-900";
+
+function PriorityFixShufflePlaceholder({ index, readOnly }: { index: number; readOnly: boolean }) {
   return (
     <li
-      className="flex items-center gap-3 px-2 py-2"
+      className={
+        readOnly
+          ? "grid w-full grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-2 px-2 py-2"
+          : "grid w-full grid-cols-[1.5rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-2 py-2"
+      }
       aria-busy="true"
       aria-label={`Shuffling priority fix ${index + 1}`}
     >
-      <svg
-        viewBox="0 0 640 24"
-        fill="none"
-        preserveAspectRatio="none"
-        className="h-6 w-full animate-pulse"
-        aria-hidden="true"
-      >
-        <rect x="0" y="4" width="16" height="16" fill="#27272a" />
-        <rect x="28" y="0" width="24" height="24" fill="#18181b" />
-        <rect x="36" y="7" width="8" height="10" fill="#22d3ee" fillOpacity="0.45" />
-        <rect x="64" y="5" width={titleWidth} height="14" fill="#27272a" />
-        <rect x="448" y="2" width="108" height="20" fill="#18181b" />
-        <rect x="466" y="8" width="72" height="8" fill="#22d3ee" fillOpacity="0.35" />
-        <rect x="568" y="6" width="44" height="12" fill="#27272a" />
-        <rect x="620" y="2" width="20" height="20" fill="#18181b" />
-      </svg>
+      {readOnly ? null : <span className="h-6 w-6 animate-pulse bg-zinc-800" />}
+      <div className={PRIORITY_FIX_MAIN_GRID}>
+        <span className="h-6 w-6 animate-pulse bg-zinc-800" />
+        <span className="block h-4 w-2/3 animate-pulse bg-zinc-800" />
+        <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
+        <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
+      </div>
+      <span className={`${PRIORITY_FIX_ICON_BTN} animate-pulse`} />
     </li>
   );
 }
@@ -331,85 +349,79 @@ function PriorityFixRow({
   onToggleDone: (checked: boolean) => void;
 }) {
   const route = ROUTE_META[fix.route];
+  const RouteIcon = route.Icon;
+  const titleClass = `min-w-0 truncate text-base font-medium leading-snug group-hover:text-primary ${
+    done ? "text-zinc-500 line-through" : "text-white"
+  }`;
+  const planLabel = readOnly ? "View plan" : "Open plan";
+  const main = (
+    <>
+      <span
+        className={`inline-flex h-6 w-6 items-center justify-center text-base font-bold tabular-nums ${
+          readOnly
+            ? done
+              ? "bg-[#84bd00] text-black"
+              : "bg-zinc-900 text-[#22d3ee]"
+            : "bg-zinc-900 text-[#22d3ee]"
+        }`}
+      >
+        {readOnly && done ? <Check className="h-4 w-4 stroke-[3]" aria-hidden /> : index + 1}
+      </span>
+      <span className={titleClass}>{fix.title}</span>
+      <span title={route.label} className={PRIORITY_FIX_ICON_BTN} style={{ color: route.color }}>
+        <RouteIcon className="h-4 w-4" aria-hidden />
+      </span>
+      <span
+        title={planLabel}
+        className={`${PRIORITY_FIX_ICON_BTN} text-zinc-400 group-hover:text-zinc-200`}
+      >
+        <ClipboardList className="h-4 w-4" aria-hidden />
+      </span>
+    </>
+  );
   if (readOnly) {
     return (
-      <li className="flex items-center justify-between gap-3 px-2 py-2 transition-colors hover:bg-zinc-900/60">
+      <li className="grid w-full grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-2 px-2 py-2 transition-colors hover:bg-zinc-900/60">
         <button
           type="button"
           onClick={onOpenPlan}
-          aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}`}
-          className="group flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}. ${route.label}`}
+          className={`${PRIORITY_FIX_MAIN_GRID} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
         >
-          <span
-            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center text-base font-bold tabular-nums ${
-              done ? "bg-[#84bd00] text-black" : "bg-zinc-900 text-[#22d3ee]"
-            }`}
-          >
-            {done ? <Check className="h-4 w-4 stroke-[3]" aria-hidden /> : index + 1}
-          </span>
-          <span
-            className={`min-w-0 flex-1 text-base font-medium leading-snug group-hover:text-primary ${
-              done ? "text-zinc-500 line-through" : "text-white"
-            }`}
-          >
-            {fix.title}
-          </span>
-          <span
-            className="inline-flex w-32 shrink-0 items-center justify-center bg-zinc-900 px-2 py-0.5 text-base font-semibold"
-            style={{ color: route.color }}
-          >
-            {route.label}
-          </span>
-          <span className="shrink-0 text-base text-zinc-400 group-hover:text-zinc-200">
-            View plan
-          </span>
+          {main}
         </button>
         {docUrl ? (
           <a
             href={docUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 bg-zinc-900 px-2.5 py-0.5 text-base font-medium text-[#84bd00] transition-colors hover:bg-zinc-800"
+            title="Google Drive"
+            aria-label={`Open Google Drive doc for fix ${index + 1} for ${siteName}`}
+            className={`${PRIORITY_FIX_ICON_BTN} transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
           >
-            Google Doc
+            <GoogleDriveBrandIcon />
           </a>
-        ) : null}
+        ) : (
+          <span className={PRIORITY_FIX_ICON_SLOT} aria-hidden />
+        )}
       </li>
     );
   }
   return (
-    <li className="flex items-center justify-between gap-3 px-2 py-2 transition-colors hover:bg-zinc-900/60">
+    <li className="grid w-full grid-cols-[1.5rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-2 py-2 transition-colors hover:bg-zinc-900/60">
       <Checkbox
         checked={done}
         onCheckedChange={(checked) => onToggleDone(checked === true)}
         aria-label={`Mark priority fix ${index + 1} for ${siteName} done in Tasks`}
-        className={`shrink-0 ${DASHBOARD_LIST_CHECKBOX_CLASS}`}
+        className={`justify-self-center ${DASHBOARD_LIST_CHECKBOX_CLASS}`}
       />
       <button
         type="button"
         onClick={onOpenPlan}
-        aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}`}
-        className="group flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label={`Open detailed plan for fix ${index + 1} for ${siteName}. ${route.label}`}
+        className={`${PRIORITY_FIX_MAIN_GRID} text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       >
-        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee]">
-          {index + 1}
-        </span>
-        <span
-          className={`min-w-0 flex-1 text-base font-medium leading-snug group-hover:text-primary ${
-            done ? "text-zinc-500 line-through" : "text-white"
-          }`}
-        >
-          {fix.title}
-        </span>
-        <span
-          className="inline-flex w-32 shrink-0 items-center justify-center bg-zinc-900 px-2 py-0.5 text-base font-semibold"
-          style={{ color: route.color }}
-        >
-          {route.label}
-        </span>
-        <span className="shrink-0 text-base text-zinc-400 group-hover:text-zinc-200">
-          Open plan
-        </span>
+        {main}
       </button>
       <button
         type="button"
@@ -418,7 +430,7 @@ function PriorityFixRow({
         onClick={onSend}
         title="Start in Task Manager"
         aria-label={`Start priority fix ${index + 1} for ${siteName} in Task Manager`}
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+        className={`${PRIORITY_FIX_ICON_BTN} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
           taskState === "error"
             ? "text-[#ef4444] hover:bg-zinc-800"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
@@ -427,6 +439,111 @@ function PriorityFixRow({
         <Wand2 className="h-4 w-4" aria-hidden />
       </button>
     </li>
+  );
+}
+
+const CARD_ACTION_PILL =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-zinc-900 pl-1 pr-2.5 text-base font-medium text-zinc-100 transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50";
+
+const CARD_ACTION_DISC = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full";
+
+function CardSurfaceHit({
+  onSelect,
+  reportUrl,
+  className,
+  children,
+}: {
+  onSelect?: () => void;
+  reportUrl?: string | null;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onSelect) {
+    return (
+      <button type="button" onClick={onSelect} className={className}>
+        {children}
+      </button>
+    );
+  }
+  if (reportUrl) {
+    return (
+      <a href={reportUrl} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return <div className={className}>{children}</div>;
+}
+
+function ReportCardActions({
+  reportUrl,
+  reportShareState,
+  onCopyReportShare,
+  showMeetingNotes,
+  onOpenMeetingNotes,
+  siteName,
+}: {
+  reportUrl?: string | null;
+  reportShareState: "idle" | "busy" | "copied" | "error";
+  onCopyReportShare?: () => void;
+  showMeetingNotes: boolean;
+  onOpenMeetingNotes: () => void;
+  siteName: string;
+}) {
+  if (!reportUrl && !onCopyReportShare && !showMeetingNotes) return null;
+  const shareLabel =
+    reportShareState === "copied" ? "Link copied" : reportShareState === "error" ? "Copy failed" : "Share report";
+  const shareCopied = reportShareState === "copied";
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      {reportUrl ? (
+        <a
+          href={reportUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open report for ${siteName}`}
+          className={`${CARD_ACTION_PILL} w-[6.75rem]`}
+        >
+          <span className={`${CARD_ACTION_DISC} bg-[#84bd00] text-black`}>
+            <ChartColumn className="h-3.5 w-3.5" aria-hidden />
+          </span>
+          Report
+        </a>
+      ) : null}
+      {onCopyReportShare ? (
+        <button
+          type="button"
+          disabled={reportShareState === "busy"}
+          onClick={onCopyReportShare}
+          aria-label={`Copy client report share link for ${siteName}`}
+          className={`${CARD_ACTION_PILL} w-[10rem]`}
+        >
+          <span
+            className={`${CARD_ACTION_DISC} ${shareCopied ? "bg-[#84bd00] text-black" : "bg-[#22d3ee] text-black"}`}
+          >
+            {shareCopied ? (
+              <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </span>
+          <span className="truncate">{shareLabel}</span>
+        </button>
+      ) : null}
+      {showMeetingNotes ? (
+        <button
+          type="button"
+          onClick={onOpenMeetingNotes}
+          aria-label={`Open meeting notes for ${siteName}`}
+          className={`${CARD_ACTION_PILL} w-[10.75rem]`}
+        >
+          <span className={`${CARD_ACTION_DISC} bg-[#f59e0b] text-black`}>
+            <NotebookPen className="h-3.5 w-3.5" aria-hidden />
+          </span>
+          Meeting Notes
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -506,57 +623,55 @@ function OverviewSiteCard({
         : { nowPct: 100, priorPct: 0 }
       : null;
 
-  const cardHeaderAndMetrics = (
-    <>
-      <div className="flex w-full items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ background: tone.dot }}
-            aria-hidden
-          />
-          <h3
-            className={`truncate text-lg font-bold text-white ${
-              onSelect || reportUrl ? "group-hover:text-primary" : ""
-            }`}
-          >
-            {card.name}
-          </h3>
-          <span
-            className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
-            style={{ background: tone.badge, color: tone.dot }}
-          >
-            {tone.label}
-          </span>
-        </div>
-        {onSelect ? (
-          <ArrowUpRight
-            className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-primary"
-            aria-hidden
-          />
-        ) : reportUrl ? (
-          <span className="inline-flex shrink-0 items-center gap-1 text-base font-medium text-zinc-400 transition-colors group-hover:text-primary">
-            Report
-            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
-          </span>
-        ) : null}
+  const nameAndTone = (
+    <div className="flex w-full min-w-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          style={{ background: tone.dot }}
+          aria-hidden
+        />
+        <h3
+          className={`truncate text-lg font-bold text-white ${
+            onSelect || reportUrl ? "group-hover:text-primary" : ""
+          }`}
+        >
+          {card.name}
+        </h3>
+        <span
+          className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
+          style={{ background: tone.badge, color: tone.dot }}
+        >
+          {tone.label}
+        </span>
       </div>
+      {onSelect && !reportUrl ? (
+        <ArrowUpRight
+          className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-primary"
+          aria-hidden
+        />
+      ) : null}
+    </div>
+  );
 
-      <div className="mt-2.5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+  const metricsBlock = (
+      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded bg-zinc-900/90 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-base font-medium text-zinc-400">
-                  {sessionsHeading}
-                </span>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2">
+              <span className="truncate text-base font-medium text-zinc-400">
+                {sessionsHeading}
+              </span>
+              <span className="flex items-center gap-2 whitespace-nowrap">
                 {sessionsMeta.map((m) => (
-                  <span key={m} className="shrink-0 text-base tabular-nums text-zinc-500">
+                  <span key={m} className="text-base tabular-nums text-zinc-500">
                     {m}
                   </span>
                 ))}
                 <MetricPill pill={seasonLabelPill(seasonLabel)} />
-              </div>
-              <MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />
+              </span>
+              <span className="justify-self-end">
+                <MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />
+              </span>
             </div>
             {bars && sessionsMonthly !== null ? (
               <div className="mt-2 space-y-1.5 tabular-nums">
@@ -615,8 +730,7 @@ function OverviewSiteCard({
               </div>
             ) : null}
           </div>
-        </div>
-    </>
+      </div>
   );
 
   return (
@@ -624,26 +738,34 @@ function OverviewSiteCard({
       className="flex w-full flex-col rounded-md bg-[#141416] px-5 py-4 transition-colors hover:bg-[#1a1a1e]"
       style={{ borderLeft: `4px solid ${tone.border}` }}
     >
-      {onSelect ? (
-        <button
-          type="button"
-          onClick={onSelect}
-          className="group flex w-full cursor-pointer flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      <div className="flex w-full items-center justify-between gap-2">
+        <CardSurfaceHit
+          onSelect={onSelect}
+          reportUrl={onSelect ? null : reportUrl}
+          className={`group flex min-w-0 flex-1 items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            onSelect || reportUrl ? "cursor-pointer" : ""
+          }`}
         >
-          {cardHeaderAndMetrics}
-        </button>
-      ) : reportUrl ? (
-        <a
-          href={reportUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group flex w-full cursor-pointer flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {cardHeaderAndMetrics}
-        </a>
-      ) : (
-        <div className="flex w-full flex-col text-left">{cardHeaderAndMetrics}</div>
-      )}
+          {nameAndTone}
+        </CardSurfaceHit>
+        <ReportCardActions
+          reportUrl={reportUrl}
+          reportShareState={reportShareState}
+          onCopyReportShare={onCopyReportShare}
+          showMeetingNotes={readOnly}
+          onOpenMeetingNotes={onOpenMeetingNotes}
+          siteName={card.name}
+        />
+      </div>
+      <CardSurfaceHit
+        onSelect={onSelect}
+        reportUrl={onSelect ? null : reportUrl}
+        className={`mt-2.5 flex w-full flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          onSelect || reportUrl ? "cursor-pointer" : ""
+        }`}
+      >
+        {metricsBlock}
+      </CardSurfaceHit>
 
       {monthlyEditorial && (monthlyEditorial.posts.length > 0 || monthlyEditorial.sap.length > 0) ? (
         <div
@@ -704,36 +826,7 @@ function OverviewSiteCard({
             <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
               Priority Fixes
             </span>
-            <div className="flex shrink-0 items-center gap-2">
-              {onCopyReportShare ? (
-                <button
-                  type="button"
-                  disabled={reportShareState === "busy"}
-                  onClick={onCopyReportShare}
-                  aria-label={`Copy client report share link for ${card.name}`}
-                  className="inline-flex h-7 w-[136px] shrink-0 items-center justify-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-                >
-                  <Link2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                  <span>
-                    {reportShareState === "copied"
-                      ? "Link copied"
-                      : reportShareState === "error"
-                        ? "Copy failed"
-                        : "Share report"}
-                  </span>
-                </button>
-              ) : null}
-              {readOnly ? (
-                <button
-                  type="button"
-                  onClick={onOpenMeetingNotes}
-                  className="inline-flex h-7 shrink-0 items-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <NotebookPen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                  Meeting Notes
-                </button>
-              ) : null}
-              {!readOnly ? (
+            {!readOnly ? (
                 <button
                   type="button"
                   disabled={refreshingFixes}
@@ -750,7 +843,6 @@ function OverviewSiteCard({
                   <RefreshCw className="h-4 w-4" aria-hidden />
                 </button>
               ) : null}
-            </div>
           </div>
           <ol className="divide-y divide-zinc-800/70">
             {fixes.map((fix, idx) => {
@@ -759,7 +851,7 @@ function OverviewSiteCard({
                 taskByTitle[priorityFixTaskTitle(card.name, fix)] ?? taskByTitle[fix.title];
               const isDone = taskRef?.status === "done";
               if (refreshingFixes && !isDone) {
-                return <PriorityFixShufflePlaceholder key={taskKey} index={idx} />;
+                return <PriorityFixShufflePlaceholder key={taskKey} index={idx} readOnly={readOnly} />;
               }
               return (
                 <PriorityFixRow
@@ -1659,6 +1751,66 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             ) : null}
             <TaskSummaryPortfolioBar cards={cards} />
 
+            {briefResult?.brief.headline ? (
+              <section
+                className="bg-zinc-900/60 px-5 py-3.5"
+                style={{ borderLeft: "2px solid #84bd00" }}
+              >
+                <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
+              </section>
+            ) : null}
+
+            <GoogleNewsReportSection entry={googleNewsEntry} />
+
+            {briefError ? (
+              <div
+                className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4"
+                style={{ borderLeft: "4px solid #ef4444" }}
+              >
+                <span className="text-base text-zinc-200">{briefError}</span>
+                <Button
+                  type="button"
+                  variant="tool"
+                  onClick={() => void generateOverview()}
+                >
+                  Retry brief
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <BriefBulletCard
+                  title="Highlights"
+                  accent="#84bd00"
+                  items={briefResult?.brief.highlights ?? []}
+                  emptyLabel="No portfolio highlights yet."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Anomalies & Warnings"
+                  accent="#ef4444"
+                  items={briefResult?.brief.warnings ?? []}
+                  emptyLabel="No anomalies or warnings flagged."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Immediate Actions"
+                  accent="#f59e0b"
+                  items={briefResult?.brief.immediateActions ?? []}
+                  emptyLabel="No immediate actions required."
+                  loading={briefLoading && !briefResult}
+                />
+                <BriefBulletCard
+                  title="Recommendations"
+                  accent="#22d3ee"
+                  items={briefResult?.brief.recommendations ?? []}
+                  emptyLabel="No recommendations yet."
+                  loading={briefLoading && !briefResult}
+                />
+              </div>
+            )}
+
+            <PulseChangelogSection entry={changelogEntry} />
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter sites by priority">
                 {FILTER_ORDER.map((filterKey) => {
@@ -1744,66 +1896,6 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 ))}
               </div>
             )}
-
-            {briefResult?.brief.headline ? (
-              <section
-                className="bg-zinc-900/60 px-5 py-3.5"
-                style={{ borderLeft: "2px solid #84bd00" }}
-              >
-                <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
-              </section>
-            ) : null}
-
-            <GoogleNewsReportSection entry={googleNewsEntry} />
-
-            {briefError ? (
-              <div
-                className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #ef4444" }}
-              >
-                <span className="text-base text-zinc-200">{briefError}</span>
-                <Button
-                  type="button"
-                  variant="tool"
-                  onClick={() => void generateOverview()}
-                >
-                  Retry brief
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <BriefBulletCard
-                  title="Highlights"
-                  accent="#84bd00"
-                  items={briefResult?.brief.highlights ?? []}
-                  emptyLabel="No portfolio highlights yet."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Anomalies & Warnings"
-                  accent="#ef4444"
-                  items={briefResult?.brief.warnings ?? []}
-                  emptyLabel="No anomalies or warnings flagged."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Immediate Actions"
-                  accent="#f59e0b"
-                  items={briefResult?.brief.immediateActions ?? []}
-                  emptyLabel="No immediate actions required."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Recommendations"
-                  accent="#22d3ee"
-                  items={briefResult?.brief.recommendations ?? []}
-                  emptyLabel="No recommendations yet."
-                  loading={briefLoading && !briefResult}
-                />
-              </div>
-            )}
-
-            <PulseChangelogSection entry={changelogEntry} />
           </div>
         ) : !metricsLoading && !briefLoading ? (
           <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center gap-4 text-center">

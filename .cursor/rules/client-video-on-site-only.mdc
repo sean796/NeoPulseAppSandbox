@@ -1,0 +1,19 @@
+---
+description: Universal on-site-only video repurposing rule for all clients, plus KWB /videolibrary/ master rule
+alwaysApply: true
+---
+
+# Client videos: on-site archive only (no external third-party videos)
+
+## Universal rule (every client)
+
+- Only repurpose or embed the client's own videos that already live on their site (their on-site video library or WordPress media archive).
+- Never link or embed third-party external videos (YouTube, Vimeo, or other external hosts) that are not in the client's own on-site video archive.
+- If a client has no matching on-site video for a post, omit the video rather than linking an external third-party video.
+
+## KWB master rule (`kwbllp.com`)
+
+- KWB already has videos on site in `/video-library/` (`https://kwbllp.com/video-library/`, channel `@kwbaccountantsadvisors1624`).
+- Always repurpose KWB's own videos from `/video-library/` only.
+- Never link or embed external videos that are not in KWB's `/video-library/` archive.
+- Videos that are in KWB's `/video-library/` archive (even if hosted on YouTube or Vimeo) are KWB's own videos and are allowed.

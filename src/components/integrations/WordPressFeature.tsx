@@ -23,6 +23,7 @@ import {
   PropertiesDockFooterActions,
   PropertiesWorkspaceToolbar,
 } from "@/components/manager/dashboard/PropertiesWorkspaceToolbar";
+import { PortfolioOverviewPanel } from "@/components/manager/dashboard/PortfolioOverviewPanel";
 import { AddClientDockPanel } from "./wordpress/AddClientDockPanel";
 import { PROPERTIES_DOCK_CLASS, PROPERTIES_EMPTY } from "./wordpress/wordpress-properties-surfaces";
 import { useWordPressFeatureForm } from "./use-wordpress-feature-form";
@@ -309,31 +310,23 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
 
   /**
    * URL ↔ profile sync:
-   * - /dashboard → redirect to first dock client's named slug
-   * - /dashboard/{slug} → matching client; unknown slug → first client slug
+   * - /dashboard → Portfolio Overview main page (no redirect)
+   * - /dashboard/{slug} → matching client; unknown slug → /dashboard
    */
   useEffect(() => {
-    if (tierFilteredSites.length === 0) return;
-    const first = tierFilteredSites[0];
-    const firstPath = propertyDashboardPath(first);
+    if (!propertySlug) return;
+    if (tierFilteredSites.length === 0 && sites.length === 0) return;
 
-    if (propertySlug) {
-      const match =
-        findSiteByDashboardSlug(tierFilteredSites, propertySlug) ??
-        findSiteByDashboardSlug(sites, propertySlug);
-      if (!match) {
-        if (profileSiteId !== first.id) openProfile(first.id);
-        if (location.pathname !== firstPath) navigate(firstPath, { replace: true });
-        return;
-      }
-      if (profileSiteId !== match.id) openProfile(match.id);
-      const matchPath = propertyDashboardPath(match);
-      if (location.pathname !== matchPath) navigate(matchPath, { replace: true });
+    const match =
+      findSiteByDashboardSlug(tierFilteredSites, propertySlug) ??
+      findSiteByDashboardSlug(sites, propertySlug);
+    if (!match) {
+      if (location.pathname !== "/dashboard") navigate("/dashboard", { replace: true });
       return;
     }
-
-    if (profileSiteId !== first.id) openProfile(first.id);
-    if (location.pathname !== firstPath) navigate(firstPath, { replace: true });
+    if (profileSiteId !== match.id) openProfile(match.id);
+    const matchPath = propertyDashboardPath(match);
+    if (location.pathname !== matchPath) navigate(matchPath, { replace: true });
   }, [
     propertySlug,
     tierFilteredSites,
@@ -353,6 +346,10 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
           style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
         >
           <PropertiesWorkspaceToolbar
+            portfolioOverviewActive={!propertySlug}
+            onOpenPortfolioOverview={() => {
+              if (location.pathname !== "/dashboard") navigate("/dashboard");
+            }}
             siteSearchQuery={siteSearchQuery}
             onSearchChange={setSiteSearchQuery}
             editorialPackageFilter={editorialPackageFilter}
@@ -406,7 +403,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
             onEditorialMonthChange={setEditorialSelectedMonthKey}
             propertyRowDisplay="compact"
             layout="dock"
-            activeSiteId={displaySite?.id}
+            activeSiteId={propertySlug ? displaySite?.id : undefined}
           />
           <AddClientDockPanel
             open={addClientPanelOpen}
@@ -432,7 +429,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
           />
         </aside>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-          {displaySite ? (
+          {propertySlug && displaySite ? (
             <PropertyProfilePage
               site={displaySite}
               activeSectionId={profileSectionId}
@@ -478,15 +475,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
               }}
             />
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col px-3 pt-3">
-              <div className={PROPERTIES_EMPTY}>
-                <p className="text-base text-foreground">
-                  {sites.length === 0
-                    ? "No WordPress sites connected. Use Add Site to connect your first property."
-                    : "No properties match the current filter."}
-                </p>
-              </div>
-            </div>
+            <PortfolioOverviewPanel />
           )}
         </div>
       </div>
