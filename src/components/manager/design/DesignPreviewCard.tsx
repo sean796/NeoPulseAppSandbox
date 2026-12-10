@@ -1,7 +1,8 @@
+import { useEffect } from "react";
 import type { WhiteLabelThemeConfig } from "@/components/white-label-report/white-label-report-theme";
 import { whiteLabelThemeCssVars } from "@/components/white-label-report/white-label-report-theme";
 import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog";
-import { designToWhiteLabelTheme } from "@/lib/design-surface/design-surface-theme";
+import { designGoogleFontHref, designToWhiteLabelTheme } from "@/lib/design-surface/design-surface-theme";
 
 const SOLID_LINE = "0,38 25,30 50,34 75,20 100,24 125,14 150,18 175,8 200,12";
 const DASHED_LINE = "0,46 25,44 50,40 75,42 100,36 125,38 150,30 175,32 200,26";
@@ -37,17 +38,27 @@ function Kpi({ label, value, delta, positive }: { label: string; value: string; 
 /** Mini report built from the draft design. Uses the same theme variables as the live reports. Saves nothing. */
 export function DesignPreviewCard({ design, base }: { design: DesignDocument; base: WhiteLabelThemeConfig }) {
   const theme: WhiteLabelThemeConfig = designToWhiteLabelTheme(design, base);
+  const fontHref = designGoogleFontHref(design);
+  useEffect(() => {
+    if (!fontHref) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = fontHref;
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [fontHref]);
   return (
-    <div
-      style={{
-        ...whiteLabelThemeCssVars(theme),
-        background: "var(--wl-canvas)",
-        color: "var(--wl-ink)",
-        fontFamily: theme.fontFamily,
-      }}
-      aria-label="Live preview"
-      className="flex flex-col gap-3 rounded-xl p-3"
-    >
+    <div className="bg-zinc-900 p-3">
+      <div
+        style={{
+          ...whiteLabelThemeCssVars(theme),
+          background: "var(--wl-canvas)",
+          color: "var(--wl-ink)",
+          fontFamily: theme.fontFamily,
+        }}
+        aria-label="Live preview"
+        className="flex flex-col gap-3 p-3"
+      >
       <div
         style={{ background: "var(--wl-topbar-bg)", color: "var(--wl-topbar-ink)", borderRadius: "var(--wl-radius)" }}
         className="flex items-center justify-between gap-2 px-3 py-2"
@@ -118,6 +129,7 @@ export function DesignPreviewCard({ design, base }: { design: DesignDocument; ba
           </tbody>
         </table>
       </div>
+    </div>
     </div>
   );
 }

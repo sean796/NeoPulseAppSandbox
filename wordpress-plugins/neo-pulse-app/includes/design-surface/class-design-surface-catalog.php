@@ -33,6 +33,14 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		'badgeInk',
 		'chartTooltipBg',
 		'sectionBarColor',
+		'appChromeBg',
+		'appSurfaceBg',
+		'appPanelBg',
+		'appPanelHoverBg',
+		'appAccent',
+		'appDataAccent',
+		'appWarning',
+		'appDanger',
 	);
 
 	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks' );
@@ -43,33 +51,6 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		'showKpiDeltas',
 		'showSectionBadges',
 		'showFooter',
-	);
-
-	public const FONT_KEYS = array(
-		'segoe',
-		'inter',
-		'poppins',
-		'lato',
-		'dm-sans',
-		'plus-jakarta',
-		'space-grotesk',
-		'ibm-plex',
-		'roboto',
-		'montserrat',
-	);
-
-	public const HEADING_FONT_KEYS = array(
-		'inherit',
-		'segoe',
-		'inter',
-		'poppins',
-		'lato',
-		'dm-sans',
-		'plus-jakarta',
-		'space-grotesk',
-		'ibm-plex',
-		'roboto',
-		'montserrat',
 	);
 
 	public const KPI_ACCENT_BAR_KEYS        = array( 'top', 'left', 'none' );
@@ -156,8 +137,8 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				'shadow'         => self::SHADOW_KEYS,
 			),
 			'type'       => array(
-				'fontFamily'        => self::FONT_KEYS,
-				'headingFontFamily' => self::HEADING_FONT_KEYS,
+				'fontFamily'        => array( 'type' => 'google-font-family', 'note' => 'Any family from list_google_fonts (Google Fonts or Segoe UI).' ),
+				'headingFontFamily' => array( 'type' => 'google-font-family', 'note' => '"inherit" or any family from list_google_fonts.' ),
 				'kpiWeight'         => self::WEIGHT_KEYS,
 				'headingWeight'     => self::WEIGHT_KEYS,
 				'labelCase'         => self::LABEL_CASE_KEYS,
@@ -188,6 +169,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				'Patches are all or nothing: one bad key or value rejects the whole patch.',
 				'Colours: #rgb, #rrggbb, or rgb()/rgba() with plain numbers.',
 				'At least one report tab in visibility must stay true.',
+				'Fonts: use a family name from list_google_fonts. Old keys such as poppins are converted on read.',
 				'brand.logoUrl must be an https:// URL or empty string.',
 				'reset_* and restore_* and delete_* tools require confirm: true.',
 			),
@@ -270,7 +252,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				return false;
 			}
 		}
-		if ( ! in_array( $doc['type']['fontFamily'], self::FONT_KEYS, true ) ) {
+		if ( ! Neo_Pulse_App_Design_Surface_Fonts::is_known( $doc['type']['fontFamily'] ) ) {
 			return false;
 		}
 		return true;
@@ -296,6 +278,11 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				if ( ! array_key_exists( $key, $doc[ $group ] ) ) {
 					$doc[ $group ][ $key ] = $default_value;
 				}
+			}
+		}
+		foreach ( array( 'fontFamily', 'headingFontFamily' ) as $key ) {
+			if ( is_string( $doc['type'][ $key ] ?? null ) ) {
+				$doc['type'][ $key ] = Neo_Pulse_App_Design_Surface_Fonts::normalize( $doc['type'][ $key ] );
 			}
 		}
 		return $doc;
@@ -397,12 +384,12 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		}
 		foreach ( $section as $key => $value ) {
 			if ( 'fontFamily' === $key ) {
-				if ( ! is_string( $value ) || ! in_array( $value, self::FONT_KEYS, true ) ) {
-					return 'type.fontFamily must be one of: ' . implode( ', ', self::FONT_KEYS ) . '.';
+				if ( ! Neo_Pulse_App_Design_Surface_Fonts::is_known( $value ) ) {
+					return 'type.fontFamily must be a family name from list_google_fonts.';
 				}
 			} elseif ( 'headingFontFamily' === $key ) {
-				if ( ! is_string( $value ) || ! in_array( $value, self::HEADING_FONT_KEYS, true ) ) {
-					return 'type.headingFontFamily must be inherit or one of: ' . implode( ', ', self::FONT_KEYS ) . '.';
+				if ( 'inherit' !== $value && ! Neo_Pulse_App_Design_Surface_Fonts::is_known( $value ) ) {
+					return 'type.headingFontFamily must be inherit or a family name from list_google_fonts.';
 				}
 			} elseif ( 'kpiWeight' === $key || 'headingWeight' === $key ) {
 				if ( ! is_int( $value ) || ! in_array( $value, self::WEIGHT_KEYS, true ) ) {

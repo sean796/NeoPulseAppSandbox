@@ -25,7 +25,7 @@ export function ManagerAppFooter({
   return (
     <footer
       data-neo-pulse-manager-footer
-      className="relative z-[1] mt-0 w-full shrink-0 overflow-hidden bg-[#09090b]"
+      className="relative z-[1] mt-0 w-full shrink-0 overflow-hidden bg-app-chrome"
       role="contentinfo"
     >
       <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-4 px-5 py-2.5 md:px-6 md:py-3">

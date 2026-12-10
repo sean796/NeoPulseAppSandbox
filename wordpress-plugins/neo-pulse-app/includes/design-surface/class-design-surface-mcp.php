@@ -101,6 +101,16 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 		switch ( $name ) {
 			case 'list_design_controls':
 				return array( 'status' => 200, 'body' => Neo_Pulse_App_Design_Surface_Catalog::controls_schema() );
+			case 'list_google_fonts':
+				return array(
+					'status' => 200,
+					'body'   => Neo_Pulse_App_Design_Surface_Fonts::search(
+						(string) ( $a['query'] ?? '' ),
+						(string) ( $a['category'] ?? '' ),
+						(int) ( $a['limit'] ?? 50 ),
+						(int) ( $a['offset'] ?? 0 )
+					),
+				);
 			case 'validate_design_patch':
 				return $svc::validate_patch( $user_id, (string) ( $a['target'] ?? 'me' ), $a['patch'] ?? null );
 			case 'get_design_diff':
@@ -164,6 +174,7 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 
 		return array(
 			self::tool( 'list_design_controls', 'List every design control across all 7 groups, allowed enums, bounds, and rules.', array() ),
+			self::tool( 'list_google_fonts', 'Search every Google Font family plus Segoe UI. Pass a family name as type.fontFamily or type.headingFontFamily in a design patch.', array( 'query' => array( 'type' => 'string', 'description' => 'Case-insensitive name match. Empty lists all.' ), 'category' => array( 'type' => 'string', 'description' => 'Sans Serif, Serif, Display, Handwriting, Monospace, or System.' ), 'limit' => array( 'type' => 'integer', 'description' => '1 to 200, default 50.' ), 'offset' => array( 'type' => 'integer' ) ) ),
 			self::tool( 'validate_design_patch', 'Dry-run a patch without saving. Returns merged document and WCAG contrast ratios.', array( 'target' => $target, 'patch' => $patch ), array( 'patch' ) ),
 			self::tool( 'get_design_diff', 'Show only the fields that differ from factory or another target.', array( 'target' => $target, 'against' => array( 'type' => 'string', 'description' => '"factory" or another target.' ) ) ),
 			self::tool( 'list_design_presets', 'List built-in named themes (modern, light, dark, paper, executive, minimal, midnight, high-contrast).', array() ),

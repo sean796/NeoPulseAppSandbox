@@ -68,6 +68,16 @@ All colors MUST be HSL.
     --ui-danger-edge: 0 72.2% 50.6%;
     --ui-danger-surface: 0 74.7% 15.5%;
 
+    /* App design-surface tokens (overridden live by DesignDocument via applyAppDesignTokens) */
+    --app-chrome-bg: #09090b;
+    --app-surface-bg: #0d0d0f;
+    --app-panel-bg: #141416;
+    --app-panel-hover-bg: #1a1a1e;
+    --app-accent: #84bd00;
+    --app-data-accent: #22d3ee;
+    --app-warning: #f59e0b;
+    --app-danger: #ef4444;
+
     --shadow-tile: 0 4px 24px -4px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(0 0% 100% / 0.06);
     /* Subtle chartreuse halo - hover / emphasis on tiles and rows */
     --shadow-tile-pop:

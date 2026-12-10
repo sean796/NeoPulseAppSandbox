@@ -266,8 +266,8 @@ function BriefBulletCard({
 type TaskState = "idle" | "saving" | "saved" | "error";
 
 const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string; Icon: LucideIcon }> = {
-  neo_mcp: { label: "Neo MCP edit", color: "#22d3ee", Icon: Wrench },
-  creator_studio: { label: "Creator Studio", color: "#f59e0b", Icon: MessageSquare },
+  neo_mcp: { label: "Neo MCP edit", color: "var(--app-data-accent)", Icon: Wrench },
+  creator_studio: { label: "Creator Studio", color: "var(--app-warning)", Icon: MessageSquare },
 };
 
 type PriorityFixTaskRef = { id: number; status: string; docUrl?: string };
@@ -359,9 +359,9 @@ function PriorityFixRow({
         className={`inline-flex h-6 w-6 items-center justify-center text-base font-bold tabular-nums ${
           readOnly
             ? done
-              ? "bg-[#84bd00] text-black"
-              : "bg-zinc-900 text-[#22d3ee]"
-            : "bg-zinc-900 text-[#22d3ee]"
+              ? "bg-app-accent text-black"
+              : "bg-zinc-900 text-app-data"
+            : "bg-zinc-900 text-app-data"
         }`}
       >
         {readOnly && done ? <Check className="h-4 w-4 stroke-[3]" aria-hidden /> : index + 1}
@@ -433,8 +433,8 @@ function PriorityFixRow({
         aria-label={`Start priority fix ${index + 1} for ${siteName} in Task Manager`}
         className={`${PRIORITY_FIX_ICON_BTN} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
           taskState === "error"
-            ? "text-[#ef4444] hover:bg-zinc-800"
-            : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
+            ? "text-app-danger hover:bg-zinc-800"
+            : "text-zinc-400 hover:bg-zinc-800 hover:text-app-data"
         }`}
       >
         <Wand2 className="h-4 w-4" aria-hidden />
@@ -498,7 +498,7 @@ function ReportCardActions({
           aria-label={`Open report for ${siteName}`}
           className={`${CARD_ACTION_PILL} w-[6.75rem]`}
         >
-          <span className={`${CARD_ACTION_DISC} bg-[#84bd00] text-black`}>
+          <span className={`${CARD_ACTION_DISC} bg-app-accent text-black`}>
             <ChartColumn className="h-3.5 w-3.5" aria-hidden />
           </span>
           Report
@@ -511,7 +511,7 @@ function ReportCardActions({
           aria-label={`Open meeting notes for ${siteName}`}
           className={`${CARD_ACTION_PILL} w-[10.75rem]`}
         >
-          <span className={`${CARD_ACTION_DISC} bg-[#f59e0b] text-black`}>
+          <span className={`${CARD_ACTION_DISC} bg-app-warning text-black`}>
             <NotebookPen className="h-3.5 w-3.5" aria-hidden />
           </span>
           Meeting Notes
@@ -694,7 +694,7 @@ function OverviewSiteCard({
             {aiVisibilityPct !== null ? (
               <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-[#22d3ee]"
+                  className="h-full rounded-full bg-app-data"
                   style={{ width: `${gaugeWidthPct(aiVisibilityPct)}%` }}
                 />
               </div>
@@ -705,7 +705,7 @@ function OverviewSiteCard({
 
   return (
     <div
-      className="flex w-full flex-col rounded-md bg-[#141416] px-5 py-4 transition-colors hover:bg-[#1a1a1e]"
+      className="flex w-full flex-col rounded-md bg-app-panel px-5 py-4 transition-colors hover:bg-app-panel-hover"
       style={{ borderLeft: `4px solid ${tone.border}` }}
     >
       <div className="flex w-full items-center justify-between gap-2">
@@ -738,10 +738,10 @@ function OverviewSiteCard({
       {monthlyEditorial && (monthlyEditorial.posts.length > 0 || monthlyEditorial.sap.length > 0) ? (
         <div
           className="mt-3 flex w-full flex-col gap-2 bg-black/50 px-3.5 py-2.5"
-          style={{ borderLeft: "2px solid #84bd00" }}
+          style={{ borderLeft: "2px solid var(--app-accent)" }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+            <span className="text-base font-semibold uppercase tracking-wider text-app-accent">
               Content ({monthlyEditorial.month})
             </span>
             <span className="text-base tabular-nums text-zinc-400">
@@ -759,7 +759,7 @@ function OverviewSiteCard({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-[#84bd00]"
+                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-app-accent"
                 >
                   {item.title || item.url}
                 </a>
@@ -775,7 +775,7 @@ function OverviewSiteCard({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-[#84bd00]"
+                  className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-app-accent"
                 >
                   {item.title || item.url}
                 </a>
@@ -788,10 +788,10 @@ function OverviewSiteCard({
       {fixes.length > 0 ? (
         <div
           className="mt-3 flex w-full flex-col bg-black/50 px-3.5 py-2.5"
-          style={{ borderLeft: "2px solid #22d3ee" }}
+          style={{ borderLeft: "2px solid var(--app-data-accent)" }}
         >
           <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-            <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+            <span className="text-base font-semibold uppercase tracking-wider text-app-data">
               Priority Fixes
             </span>
             {!readOnly ? (
@@ -804,8 +804,8 @@ function OverviewSiteCard({
                   aria-label={`Refresh priority fixes for ${card.name}`}
                   className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
                     refreshError
-                      ? "text-[#ef4444] hover:bg-zinc-800"
-                      : "text-zinc-400 hover:bg-zinc-800 hover:text-[#22d3ee]"
+                      ? "text-app-danger hover:bg-zinc-800"
+                      : "text-zinc-400 hover:bg-zinc-800 hover:text-app-data"
                   }`}
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden />
@@ -1642,9 +1642,9 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           />
         <div className="h-full overflow-y-auto px-6 py-5">
         {metricsError && !metrics ? (
-          <div className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4" style={{ borderLeft: "4px solid #ef4444" }}>
+          <div className="flex items-center justify-between gap-4 rounded-md bg-app-panel px-5 py-4" style={{ borderLeft: "4px solid var(--app-danger)" }}>
             <div className="flex items-center gap-2.5 text-base text-zinc-200">
-              <AlertCircle className="h-5 w-5 shrink-0 text-[#ef4444]" aria-hidden />
+              <AlertCircle className="h-5 w-5 shrink-0 text-app-danger" aria-hidden />
               <span>{metricsError}</span>
             </div>
             {!readOnly ? (
@@ -1662,10 +1662,10 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             {rollbacks.length > 0 ? (
               <section
                 aria-label="Post-edit rollback guardrails"
-                className="flex flex-col gap-2 rounded-md bg-[#141416] px-5 py-3.5"
-                style={{ borderLeft: "4px solid #ef4444" }}
+                className="flex flex-col gap-2 rounded-md bg-app-panel px-5 py-3.5"
+                style={{ borderLeft: "4px solid var(--app-danger)" }}
               >
-                <span className="text-base font-semibold uppercase tracking-wider text-[#ef4444]">
+                <span className="text-base font-semibold uppercase tracking-wider text-app-danger">
                   Rollback Guardrails ({rollbacks.length})
                 </span>
                 <ul className="space-y-1.5">
@@ -1678,7 +1678,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                         <strong className="text-white">{r.siteName}:</strong> {r.title}
                       </span>
                       {typeof r.bestDeltaPct === "number" ? (
-                        <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 font-bold tabular-nums text-[#ef4444]">
+                        <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 font-bold tabular-nums text-app-danger">
                           {r.bestDeltaPct.toFixed(1)}% sessions
                         </span>
                       ) : null}
@@ -1692,7 +1692,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             {briefResult?.brief.headline ? (
               <section
                 className="bg-zinc-900/60 px-5 py-3.5"
-                style={{ borderLeft: "2px solid #84bd00" }}
+                style={{ borderLeft: "2px solid var(--app-accent)" }}
               >
                 <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
               </section>
@@ -1702,8 +1702,8 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
 
             {briefError ? (
               <div
-                className="flex items-center justify-between gap-4 rounded-md bg-[#141416] px-5 py-4"
-                style={{ borderLeft: "4px solid #ef4444" }}
+                className="flex items-center justify-between gap-4 rounded-md bg-app-panel px-5 py-4"
+                style={{ borderLeft: "4px solid var(--app-danger)" }}
               >
                 <span className="text-base text-zinc-200">{briefError}</span>
                 <Button
@@ -1718,28 +1718,28 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <BriefBulletCard
                   title="Highlights"
-                  accent="#84bd00"
+                  accent="var(--app-accent)"
                   items={briefResult?.brief.highlights ?? []}
                   emptyLabel="No portfolio highlights yet."
                   loading={briefLoading && !briefResult}
                 />
                 <BriefBulletCard
                   title="Anomalies & Warnings"
-                  accent="#ef4444"
+                  accent="var(--app-danger)"
                   items={briefResult?.brief.warnings ?? []}
                   emptyLabel="No anomalies or warnings flagged."
                   loading={briefLoading && !briefResult}
                 />
                 <BriefBulletCard
                   title="Immediate Actions"
-                  accent="#f59e0b"
+                  accent="var(--app-warning)"
                   items={briefResult?.brief.immediateActions ?? []}
                   emptyLabel="No immediate actions required."
                   loading={briefLoading && !briefResult}
                 />
                 <BriefBulletCard
                   title="Recommendations"
-                  accent="#22d3ee"
+                  accent="var(--app-data-accent)"
                   items={briefResult?.brief.recommendations ?? []}
                   emptyLabel="No recommendations yet."
                   loading={briefLoading && !briefResult}
@@ -1799,7 +1799,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             </div>
 
             {visibleCards.length === 0 ? (
-              <div className="rounded-md bg-[#141416] px-5 py-6 text-base text-muted-foreground">
+              <div className="rounded-md bg-app-panel px-5 py-6 text-base text-muted-foreground">
                 No sites match this filter.
               </div>
             ) : (

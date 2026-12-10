@@ -20,7 +20,15 @@
       "badgeBg": "#EEF2F7",
       "badgeInk": "#02050A",
       "chartTooltipBg": "#FFFFFF",
-      "sectionBarColor": "#84BD00"
+      "sectionBarColor": "#84BD00",
+      "appChromeBg": "#09090B",
+      "appSurfaceBg": "#0D0D0F",
+      "appPanelBg": "#141416",
+      "appPanelHoverBg": "#1A1A1E",
+      "appAccent": "#84BD00",
+      "appDataAccent": "#22D3EE",
+      "appWarning": "#F59E0B",
+      "appDanger": "#EF4444"
     },
     "brand": {
       "name": "",
@@ -37,7 +45,7 @@
       "shadow": "none"
     },
     "type": {
-      "fontFamily": "poppins",
+      "fontFamily": "Poppins",
       "headingFontFamily": "inherit",
       "kpiWeight": 700,
       "headingWeight": 700,
@@ -106,7 +114,15 @@
       "badgeBg": "#EEF2F7",
       "badgeInk": "#02050A",
       "chartTooltipBg": "#FFFFFF",
-      "sectionBarColor": "#84BD00"
+      "sectionBarColor": "#84BD00",
+      "appChromeBg": "#09090B",
+      "appSurfaceBg": "#0D0D0F",
+      "appPanelBg": "#141416",
+      "appPanelHoverBg": "#1A1A1E",
+      "appAccent": "#84BD00",
+      "appDataAccent": "#22D3EE",
+      "appWarning": "#F59E0B",
+      "appDanger": "#EF4444"
     },
     "brand": {
       "name": "",
@@ -123,7 +139,7 @@
       "shadow": "none"
     },
     "type": {
-      "fontFamily": "poppins",
+      "fontFamily": "Poppins",
       "headingFontFamily": "inherit",
       "kpiWeight": 700,
       "headingWeight": 700,

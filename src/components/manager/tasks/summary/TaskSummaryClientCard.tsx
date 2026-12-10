@@ -37,7 +37,7 @@ export function TaskSummaryPortfolioBar({ cards }: { cards: ClientCard[] }): Rea
   if (counts.total <= 1) return null;
   const pct = (n: number) => `${Math.max(4, Math.round((n / counts.total) * 100))}%`;
   return (
-    <section className="rounded-md bg-[#141416] px-5 py-4">
+    <section className="rounded-md bg-app-panel px-5 py-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
           Client pulse ({counts.total} sites)
@@ -47,13 +47,13 @@ export function TaskSummaryPortfolioBar({ cards }: { cards: ClientCard[] }): Rea
             <span className="text-[#22c55e]">● {counts.improving} Improving</span>
           ) : null}
           {counts.warming > 0 ? (
-            <span className="text-[#f59e0b]">● {counts.warming} Warming phase</span>
+            <span className="text-app-warning">● {counts.warming} Warming phase</span>
           ) : null}
           {counts.neutral > 0 ? (
             <span className="text-[#94a3b8]">● {counts.neutral} Neutral</span>
           ) : null}
           {counts.declining > 0 ? (
-            <span className="text-[#ef4444]">● {counts.declining} Declining</span>
+            <span className="text-app-danger">● {counts.declining} Declining</span>
           ) : null}
         </div>
       </div>
@@ -125,7 +125,7 @@ export function TaskSummaryClientCard({
 
   return (
     <section
-      className="rounded-md bg-[#141416] px-5 py-4"
+      className="rounded-md bg-app-panel px-5 py-4"
       style={{ borderLeft: `4px solid ${tone.border}` }}
     >
       <div className="flex h-8 items-center justify-between gap-2">
@@ -174,7 +174,7 @@ export function TaskSummaryClientCard({
       />
 
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-md bg-[#0d0d0f] p-3.5">
+        <div className="rounded-md bg-app-surface p-3.5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
               {sessionsHeading}
@@ -236,7 +236,7 @@ export function TaskSummaryClientCard({
           )}
         </div>
 
-        <div className="rounded-md bg-[#0d0d0f] p-3.5">
+        <div className="rounded-md bg-app-surface p-3.5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
               AI visibility
@@ -250,7 +250,7 @@ export function TaskSummaryClientCard({
               <p className="mb-3 text-2xl font-bold tabular-nums text-white">{aiVisibilityPct}%</p>
               <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-[#84bd00]"
+                  className="h-full rounded-full bg-app-accent"
                   style={{ width: `${gaugeWidthPct(aiVisibilityPct)}%` }}
                 />
               </div>
@@ -270,14 +270,14 @@ export function TaskSummaryClientCard({
           <ul className="space-y-0.5">
             {doneTasks.map((task) => (
               <li key={task.id} className="text-base leading-6 text-white">
-                <span className="font-bold text-[#84bd00]">✓</span> {task.text}
+                <span className="font-bold text-app-accent">✓</span> {task.text}
               </li>
             ))}
           </ul>
         </div>
       ) : null}
 
-      <div className="mt-3 rounded bg-[#0d0d0f] px-3">
+      <div className="mt-3 rounded bg-app-surface px-3">
         <EditableRow
           text={card.callout}
           cardEditing={cardEditing}

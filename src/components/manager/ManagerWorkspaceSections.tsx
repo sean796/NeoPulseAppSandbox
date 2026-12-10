@@ -25,7 +25,7 @@ export function ManagerWorkspaceStickyHeader({
   embeddedTopBarProgress,
 }: ManagerWorkspaceStickyHeaderProps) {
   return (
-      <div className="neo-pulse-embedded-sticky-chrome sticky top-0 z-[60] w-full shrink-0 bg-[#09090b]">
+      <div className="neo-pulse-embedded-sticky-chrome sticky top-0 z-[60] w-full shrink-0 bg-app-chrome">
         <div
           data-neo-pulse-manager-sticky-nav
           className={cn(MANAGER_TOP_BAR_ROW_CLASS, MANAGER_TOP_BAR_CLASS, "text-foreground shadow-none")}

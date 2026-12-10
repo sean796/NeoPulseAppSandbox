@@ -80,21 +80,21 @@ export function PortfolioOverviewPanel() {
         {googleError ? (
           <section
             aria-label="Google News report"
-            className="flex items-center gap-2.5 rounded-md bg-[#141416] px-5 py-3.5 text-base text-zinc-200"
-            style={{ borderTop: "2px solid #ef4444" }}
+            className="flex items-center gap-2.5 rounded-md bg-app-panel px-5 py-3.5 text-base text-zinc-200"
+            style={{ borderTop: "2px solid var(--app-danger)" }}
           >
-            <AlertCircle className="h-4 w-4 shrink-0 text-[#ef4444]" aria-hidden />
+            <AlertCircle className="h-4 w-4 shrink-0 text-app-danger" aria-hidden />
             <span>Google bulletin unavailable: {googleError}</span>
           </section>
         ) : googleEntry ? (
           <section
             aria-label="Google News report"
-            className="flex flex-col gap-2.5 rounded-md bg-[#141416] px-5 py-3.5"
-            style={{ borderTop: "2px solid #22d3ee" }}
+            className="flex flex-col gap-2.5 rounded-md bg-app-panel px-5 py-3.5"
+            style={{ borderTop: "2px solid var(--app-data-accent)" }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+                <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-app-data">
                   Google News
                 </span>
                 <span className="truncate text-base font-semibold text-white">
@@ -125,10 +125,10 @@ export function PortfolioOverviewPanel() {
         ) : (
           <section
             aria-label="Google News report"
-            className="flex flex-col gap-1 rounded-md bg-[#141416] px-5 py-3.5"
-            style={{ borderTop: "2px solid #22d3ee" }}
+            className="flex flex-col gap-1 rounded-md bg-app-panel px-5 py-3.5"
+            style={{ borderTop: "2px solid var(--app-data-accent)" }}
           >
-            <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
+            <span className="text-base font-semibold uppercase tracking-wider text-app-data">
               Google News
             </span>
             <p className="text-base text-muted-foreground">
@@ -141,11 +141,11 @@ export function PortfolioOverviewPanel() {
       <div className="grid shrink-0 grid-cols-1 gap-3 lg:grid-cols-2">
         <section
           aria-label="Portfolio highlights"
-          className="flex min-h-[210px] flex-col rounded-md bg-[#141416] px-5 py-3.5"
-          style={{ borderTop: "2px solid #84bd00" }}
+          className="flex min-h-[210px] flex-col rounded-md bg-app-panel px-5 py-3.5"
+          style={{ borderTop: "2px solid var(--app-accent)" }}
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-            <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+            <span className="text-base font-semibold uppercase tracking-wider text-app-accent">
               Portfolio Highlights
             </span>
             <span className="text-base tabular-nums text-zinc-500">
@@ -165,11 +165,11 @@ export function PortfolioOverviewPanel() {
 
         <section
           aria-label="Portfolio immediate actions"
-          className="flex min-h-[210px] flex-col rounded-md bg-[#141416] px-5 py-3.5"
-          style={{ borderTop: "2px solid #f59e0b" }}
+          className="flex min-h-[210px] flex-col rounded-md bg-app-panel px-5 py-3.5"
+          style={{ borderTop: "2px solid var(--app-warning)" }}
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-            <span className="text-base font-semibold uppercase tracking-wider text-[#f59e0b]">
+            <span className="text-base font-semibold uppercase tracking-wider text-app-warning">
               Immediate Actions
             </span>
             <span className="text-base tabular-nums text-zinc-500">
@@ -191,7 +191,7 @@ export function PortfolioOverviewPanel() {
       {changelogEntry ? (
         <section
           aria-label="Pulse changelog"
-          className="flex shrink-0 flex-col gap-2.5 rounded-md bg-[#141416] px-5 py-3.5"
+          className="flex shrink-0 flex-col gap-2.5 rounded-md bg-app-panel px-5 py-3.5"
           style={{ borderTop: "2px solid #a1a1aa" }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">

@@ -128,7 +128,7 @@ function ChangelogCard({
 
   return (
     <section
-      className="rounded-md bg-[#141416] px-5 py-4"
+      className="rounded-md bg-app-panel px-5 py-4"
       style={{ borderLeft: "4px solid #84bd00" }}
     >
       <div className="mb-2 flex h-7 items-center justify-between gap-2">
@@ -250,7 +250,7 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
             return (
               <section
                 key="executive"
-                className="rounded-md bg-[#141416] px-5 py-4"
+                className="rounded-md bg-app-panel px-5 py-4"
                 style={{ borderLeft: "4px solid transparent" }}
               >
                 <div className="mb-1 flex h-7 items-center justify-between gap-2">
@@ -328,7 +328,7 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
             return (
               <section
                 key={section}
-                className="rounded-md bg-[#141416] px-5 py-4"
+                className="rounded-md bg-app-panel px-5 py-4"
                 style={{ borderLeft: `4px solid ${meta.color}` }}
               >
                 <InlineEditableList

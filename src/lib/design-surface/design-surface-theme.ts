@@ -1,12 +1,7 @@
 import type { WhiteLabelThemeConfig } from "@/components/white-label-report/white-label-report-theme";
 import type { WhiteLabelReportTab } from "@/lib/white-label-report/white-label-report-types";
-import {
-  DESIGN_FONT_STACKS,
-  DESIGN_GOOGLE_FONT_FAMILIES,
-  DESIGN_TAB_KEYS,
-  type DesignDocument,
-  type DesignFontKey,
-} from "@/lib/design-surface/design-surface-catalog";
+import { DESIGN_TAB_KEYS, type DesignDocument } from "@/lib/design-surface/design-surface-catalog";
+import { designFontStack, findDesignFont } from "@/lib/design-surface/design-surface-fonts";
 
 /** Applies a full design document on top of a base white-label theme. */
 export function designToWhiteLabelTheme(
@@ -14,11 +9,9 @@ export function designToWhiteLabelTheme(
   base: WhiteLabelThemeConfig,
 ): WhiteLabelThemeConfig {
   const c = design.color;
-  const bodyFont = DESIGN_FONT_STACKS[design.type.fontFamily];
+  const bodyFont = designFontStack(design.type.fontFamily);
   const headingFont =
-    design.type.headingFontFamily === "inherit"
-      ? bodyFont
-      : DESIGN_FONT_STACKS[design.type.headingFontFamily];
+    design.type.headingFontFamily === "inherit" ? bodyFont : designFontStack(design.type.headingFontFamily);
 
   return {
     brand: {
@@ -67,18 +60,17 @@ export function designToWhiteLabelTheme(
   };
 }
 
-/** Builds a Google Fonts stylesheet URL when the design uses web fonts, or null for system fonts. */
+/** Builds a Google Fonts stylesheet URL for the body and heading families, or null when neither loads from Google. */
 export function designGoogleFontHref(design: DesignDocument): string | null {
-  const keys = new Set<DesignFontKey>();
-  keys.add(design.type.fontFamily);
+  const families = new Set<string>([design.type.fontFamily]);
   if (design.type.headingFontFamily !== "inherit") {
-    keys.add(design.type.headingFontFamily);
+    families.add(design.type.headingFontFamily);
   }
-  const families = [...keys]
-    .map((k) => DESIGN_GOOGLE_FONT_FAMILIES[k])
-    .filter((f): f is string => Boolean(f));
-  if (families.length === 0) return null;
-  return `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join("&")}&display=swap`;
+  const specs = [...families]
+    .map((family) => findDesignFont(family)?.spec)
+    .filter((spec): spec is string => Boolean(spec));
+  if (specs.length === 0) return null;
+  return `https://fonts.googleapis.com/css2?${specs.map((spec) => `family=${spec}`).join("&")}&display=swap`;
 }
 
 /** Tabs the design shows. The "all" tab is never hidden. */
@@ -90,4 +82,19 @@ export function visibleReportTabs<T extends WhiteLabelReportTab>(
     if (!(DESIGN_TAB_KEYS as readonly string[]).includes(tab)) return true;
     return design.visibility[tab as (typeof DESIGN_TAB_KEYS)[number]] !== false;
   });
+}
+
+/** Applies the app-wide design-surface tokens to `:root` so all main screens respond live. */
+export function applyAppDesignTokens(design: DesignDocument): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement.style;
+  const c = design.color;
+  root.setProperty("--app-chrome-bg", c.appChromeBg);
+  root.setProperty("--app-surface-bg", c.appSurfaceBg);
+  root.setProperty("--app-panel-bg", c.appPanelBg);
+  root.setProperty("--app-panel-hover-bg", c.appPanelHoverBg);
+  root.setProperty("--app-accent", c.appAccent);
+  root.setProperty("--app-data-accent", c.appDataAccent);
+  root.setProperty("--app-warning", c.appWarning);
+  root.setProperty("--app-danger", c.appDanger);
 }

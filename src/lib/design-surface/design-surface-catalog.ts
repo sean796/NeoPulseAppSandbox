@@ -27,6 +27,14 @@ export const DESIGN_COLOR_KEYS = [
   "badgeInk",
   "chartTooltipBg",
   "sectionBarColor",
+  "appChromeBg",
+  "appSurfaceBg",
+  "appPanelBg",
+  "appPanelHoverBg",
+  "appAccent",
+  "appDataAccent",
+  "appWarning",
+  "appDanger",
 ] as const;
 
 export const DESIGN_TAB_KEYS = [
@@ -47,46 +55,6 @@ export const DESIGN_SECTION_VISIBILITY_KEYS = [
   "showFooter",
 ] as const;
 
-export const DESIGN_FONT_KEYS = [
-  "segoe",
-  "inter",
-  "poppins",
-  "lato",
-  "dm-sans",
-  "plus-jakarta",
-  "space-grotesk",
-  "ibm-plex",
-  "roboto",
-  "montserrat",
-] as const;
-
-export const DESIGN_HEADING_FONT_KEYS = ["inherit", ...DESIGN_FONT_KEYS] as const;
-
-export const DESIGN_FONT_STACKS = {
-  segoe: '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
-  inter: '"Inter", sans-serif',
-  poppins: '"Poppins", sans-serif',
-  lato: '"Lato", sans-serif',
-  "dm-sans": '"DM Sans", sans-serif',
-  "plus-jakarta": '"Plus Jakarta Sans", sans-serif',
-  "space-grotesk": '"Space Grotesk", sans-serif',
-  "ibm-plex": '"IBM Plex Sans", sans-serif',
-  roboto: '"Roboto", sans-serif',
-  montserrat: '"Montserrat", sans-serif',
-} as const;
-
-export const DESIGN_GOOGLE_FONT_FAMILIES: Partial<Record<DesignFontKey, string>> = {
-  inter: "Inter:wght@400;500;600;700;800",
-  poppins: "Poppins:wght@400;500;600;700;800",
-  lato: "Lato:wght@400;700;900",
-  "dm-sans": "DM+Sans:wght@400;500;600;700;800",
-  "plus-jakarta": "Plus+Jakarta+Sans:wght@400;500;600;700;800",
-  "space-grotesk": "Space+Grotesk:wght@400;500;600;700",
-  "ibm-plex": "IBM+Plex+Sans:wght@400;500;600;700",
-  roboto: "Roboto:wght@400;500;700",
-  montserrat: "Montserrat:wght@400;500;600;700;800",
-};
-
 export const DESIGN_KPI_ACCENT_BAR_KEYS = ["top", "left", "none"] as const;
 export const DESIGN_SHADOW_KEYS = ["none", "subtle", "soft", "elevated"] as const;
 export const DESIGN_WEIGHT_KEYS = [600, 700, 800] as const;
@@ -104,8 +72,6 @@ export const DESIGN_CHART_GRID_DASH_KEYS = ["solid", "dashed", "dotted"] as cons
 export type DesignColorKey = (typeof DESIGN_COLOR_KEYS)[number];
 export type DesignTabKey = (typeof DESIGN_TAB_KEYS)[number];
 export type DesignSectionVisibilityKey = (typeof DESIGN_SECTION_VISIBILITY_KEYS)[number];
-export type DesignFontKey = (typeof DESIGN_FONT_KEYS)[number];
-export type DesignHeadingFontKey = (typeof DESIGN_HEADING_FONT_KEYS)[number];
 export type DesignKpiAccentBar = (typeof DESIGN_KPI_ACCENT_BAR_KEYS)[number];
 export type DesignShadow = (typeof DESIGN_SHADOW_KEYS)[number];
 export type DesignWeight = (typeof DESIGN_WEIGHT_KEYS)[number];
@@ -137,8 +103,9 @@ export type DesignDocument = {
     shadow: DesignShadow;
   };
   type: {
-    fontFamily: DesignFontKey;
-    headingFontFamily: DesignHeadingFontKey;
+    /** A Google Font family name (or Segoe UI). Headings also accept "inherit". */
+    fontFamily: string;
+    headingFontFamily: string;
     kpiWeight: DesignWeight;
     headingWeight: DesignWeight;
     labelCase: DesignLabelCase;
@@ -183,12 +150,14 @@ export const DESIGN_COLOR_CONTROLS: readonly { key: DesignColorKey; label: strin
   { key: "dashedSeries", label: "Dashed series" },
   { key: "positive", label: "Positive status" },
   { key: "negative", label: "Negative status" },
-];
-
-export const DESIGN_FONT_CONTROLS: readonly { key: DesignFontKey; label: string }[] = [
-  { key: "segoe", label: "Segoe" },
-  { key: "inter", label: "Inter" },
-  { key: "poppins", label: "Poppins" },
+  { key: "appChromeBg", label: "App top bar & footer" },
+  { key: "appSurfaceBg", label: "App inset surface" },
+  { key: "appPanelBg", label: "App panel" },
+  { key: "appPanelHoverBg", label: "App panel hover" },
+  { key: "appAccent", label: "App brand accent" },
+  { key: "appDataAccent", label: "App data accent" },
+  { key: "appWarning", label: "App warning" },
+  { key: "appDanger", label: "App danger" },
 ];
 
 export const DESIGN_TAB_CONTROLS: readonly { key: DesignTabKey; label: string }[] = [
@@ -233,6 +202,14 @@ function defaultReportingDesign(): DesignDocument {
       badgeInk: "#02050A",
       chartTooltipBg: "#FFFFFF",
       sectionBarColor: "#84BD00",
+      appChromeBg: "#09090B",
+      appSurfaceBg: "#0D0D0F",
+      appPanelBg: "#141416",
+      appPanelHoverBg: "#1A1A1E",
+      appAccent: "#84BD00",
+      appDataAccent: "#22D3EE",
+      appWarning: "#F59E0B",
+      appDanger: "#EF4444",
     },
     brand: {
       name: "",
@@ -249,7 +226,7 @@ function defaultReportingDesign(): DesignDocument {
       shadow: "none",
     },
     type: {
-      fontFamily: "poppins",
+      fontFamily: "Poppins",
       headingFontFamily: "inherit",
       kpiWeight: 700,
       headingWeight: 700,

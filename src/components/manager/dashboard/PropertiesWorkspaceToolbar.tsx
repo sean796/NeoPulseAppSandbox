@@ -55,7 +55,7 @@ export function PropertiesWorkspaceToolbar({
           aria-current={portfolioOverviewActive ? "page" : undefined}
           className={`flex h-9 w-full items-center gap-2 px-3 text-left text-base font-semibold transition-colors ${
             portfolioOverviewActive
-              ? "bg-[#84bd00]/15 text-[#84bd00]"
+              ? "bg-[color-mix(in_srgb,var(--app-accent)_15%,transparent)] text-app-accent"
               : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800 hover:text-white"
           }`}
         >
@@ -137,7 +137,7 @@ export function PropertiesDockFooterActions({
   onAddSite,
 }: PropertiesDockFooterActionsProps) {
   return (
-    <div className="neo-pulse-properties-dock-foot z-10 flex h-10 w-full min-w-0 shrink-0 items-center gap-1.5 bg-[#111113] px-1 py-1">
+    <div className="neo-pulse-properties-dock-foot z-10 flex h-10 w-full min-w-0 shrink-0 items-center gap-1.5 bg-app-surface px-1 py-1">
       <div className="min-w-0 flex-1">
         <button
           type="button"

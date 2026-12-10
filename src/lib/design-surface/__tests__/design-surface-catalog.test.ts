@@ -4,8 +4,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DESIGN_COLOR_KEYS,
-  DESIGN_FONT_KEYS,
-  DESIGN_FONT_STACKS,
   DESIGN_RADIUS_MAX,
   DESIGN_RADIUS_MIN,
   DESIGN_TAB_KEYS,
@@ -17,10 +15,16 @@ import {
   DEFAULT_WHITE_LABEL_THEME,
   EMBEDDED_PULSE_THEME,
 } from "@/components/white-label-report/white-label-report-theme";
-import { designToWhiteLabelTheme, visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
+import {
+  designGoogleFontHref,
+  designToWhiteLabelTheme,
+  visibleReportTabs,
+} from "@/lib/design-surface/design-surface-theme";
+import { DESIGN_FONTS, designFontStack, searchDesignFonts } from "@/lib/design-surface/design-surface-fonts";
 
 const PLUGIN_DESIGN_DIR = join(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/design-surface");
 const CATALOG_PHP = join(PLUGIN_DESIGN_DIR, "class-design-surface-catalog.php");
+const FONTS_PHP = join(PLUGIN_DESIGN_DIR, "class-design-surface-fonts.php");
 const FACTORY_JSON = join(PLUGIN_DESIGN_DIR, "design-surface-factory.json");
 
 function readPhpArray(source: string, constName: string): string[] {
@@ -29,10 +33,26 @@ function readPhpArray(source: string, constName: string): string[] {
   return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1] as string);
 }
 
+/** Evaluates one PHP expression against the real catalog and font classes. Returns the JSON-decoded result. */
+function runPhpExpression(expression: string): unknown {
+  const script = [
+    "define('ABSPATH', '/');",
+    "require getenv('FONTS_FILE');",
+    "require getenv('CATALOG_FILE');",
+    `echo json_encode( ${expression} );`,
+  ].join("\n");
+  const raw = execFileSync("php", ["-r", script], {
+    env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP },
+    encoding: "utf8",
+  });
+  return JSON.parse(raw);
+}
+
 /** Runs the real PHP catalog with the CLI. Returns the patch results keyed by case name. */
 function runPhpPatchCases(cases: Record<string, unknown>): Record<string, { ok: boolean; error?: string; doc?: unknown }> {
   const script = [
     "define('ABSPATH', '/');",
+    "require getenv('FONTS_FILE');",
     "require getenv('CATALOG_FILE');",
     "$cls = 'Neo_Pulse_App_Design_Surface_Catalog';",
     "$out = array();",
@@ -42,7 +62,7 @@ function runPhpPatchCases(cases: Record<string, unknown>): Record<string, { ok: 
     "echo json_encode( $out );",
   ].join("\n");
   const raw = execFileSync("php", ["-r", script], {
-    env: { ...process.env, CATALOG_FILE: CATALOG_PHP, CASES: JSON.stringify(cases) },
+    env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP, CASES: JSON.stringify(cases) },
     encoding: "utf8",
   });
   return JSON.parse(raw) as Record<string, { ok: boolean; error?: string; doc?: unknown }>;
@@ -63,8 +83,10 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(readPhpArray(phpSource, "TAB_KEYS")).toEqual([...DESIGN_TAB_KEYS]);
   });
 
-  it("PHP font keys match the TypeScript catalog", () => {
-    expect(readPhpArray(phpSource, "FONT_KEYS")).toEqual([...DESIGN_FONT_KEYS]);
+  it("PHP and TypeScript read the same Google Fonts catalog", () => {
+    const out = runPhpExpression(`count( Neo_Pulse_App_Design_Surface_Fonts::all() )`);
+    expect(out).toBe(DESIGN_FONTS.length);
+    expect(readFileSync(FONTS_PHP, "utf8")).toContain("google-fonts-catalog.json");
   });
 
   it("PHP radius bounds match the TypeScript bounds", () => {
@@ -106,6 +128,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     const tools = [...mcp.matchAll(/self::tool\(\s*'([a-z_]+)'/g)].map((m) => m[1]);
     expect(tools).toEqual([
       "list_design_controls",
+      "list_google_fonts",
       "validate_design_patch",
       "get_design_diff",
       "list_design_presets",
@@ -139,12 +162,30 @@ describe("design to theme mapping", () => {
     const design = factoryAgencyBrandDesign();
     design.color.positive = "#00ff00";
     design.shape.radius = 12;
-    design.type.fontFamily = "poppins";
+    design.type.fontFamily = "Poppins";
     const themed = designToWhiteLabelTheme(design, DEFAULT_WHITE_LABEL_THEME);
     expect(themed.colors.statusPositive).toBe("#00ff00");
     expect(themed.radius).toBe("12px");
     expect(themed.brand).toEqual(DEFAULT_WHITE_LABEL_THEME.brand);
-    expect(themed.fontFamily).toBe(DESIGN_FONT_STACKS.poppins);
+    expect(themed.fontFamily).toBe('"Poppins", sans-serif');
+  });
+
+  it("uses a serif stack for serif families and builds a Google href only for loadable families", () => {
+    const design = factoryUserDesign();
+    design.type.fontFamily = "Playfair Display";
+    design.type.headingFontFamily = "Segoe UI";
+    expect(designFontStack("Playfair Display")).toBe('"Playfair Display", serif');
+    expect(designGoogleFontHref(design)).toMatch(/^https:\/\/fonts\.googleapis\.com\/css2\?family=Playfair\+Display:wght@/);
+    expect(designGoogleFontHref(design)).not.toContain("Segoe");
+    design.type.fontFamily = "Segoe UI";
+    expect(designGoogleFontHref(design)).toBeNull();
+  });
+
+  it("searches the full family list by name, case-insensitively, and reports the total", () => {
+    const hits = searchDesignFonts("POPPINS", 5);
+    expect(hits.fonts.map((f) => f.family)).toContain("Poppins");
+    expect(hits.total).toBeGreaterThanOrEqual(hits.fonts.length);
+    expect(searchDesignFonts("", 3).fonts).toHaveLength(3);
   });
 
   it("hides tabs the design turns off and keeps tabs that are not design controls", () => {
@@ -209,11 +250,43 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
     }
   });
 
-  it("accepts a Poppins font patch and stores it on the document", () => {
-    const out = runPhpPatchCases({ poppins: { type: { fontFamily: "poppins" } } });
-    expect(out.poppins?.ok).toBe(true);
-    const doc = out.poppins?.doc as { type: { fontFamily: string } };
-    expect(doc.type.fontFamily).toBe("poppins");
+  it("accepts any Google Font family name and stores it on the document", () => {
+    const out = runPhpPatchCases({
+      inter: { type: { fontFamily: "Inter" } },
+      serif: { type: { fontFamily: "Playfair Display", headingFontFamily: "Playfair Display" } },
+    });
+    expect(out.inter?.ok).toBe(true);
+    expect((out.inter?.doc as { type: { fontFamily: string } }).type.fontFamily).toBe("Inter");
+    expect(out.serif?.ok).toBe(true);
+  });
+
+  it("rejects a font name that is not in the Google Fonts list and the old lowercase keys", () => {
+    const out = runPhpPatchCases({
+      unknownFamily: { type: { fontFamily: "Comic Sans MS" } },
+      oldKey: { type: { fontFamily: "poppins" } },
+      badHeading: { type: { headingFontFamily: "Comic Sans MS" } },
+    });
+    expect(out.unknownFamily?.ok).toBe(false);
+    expect(out.oldKey?.ok).toBe(false);
+    expect(out.badHeading?.ok).toBe(false);
+  });
+
+  it("converts saved first-release font keys to family names when a stored document is read", () => {
+    const type = runPhpExpression(
+      `Neo_Pulse_App_Design_Surface_Catalog::complete_stored_document( array( 'type' => array( 'fontFamily' => 'poppins', 'headingFontFamily' => 'dm-sans' ) ) )['type']`,
+    ) as { fontFamily: string; headingFontFamily: string };
+    expect(type.fontFamily).toBe("Poppins");
+    expect(type.headingFontFamily).toBe("DM Sans");
+  });
+
+  it("searches Google Fonts through the PHP catalog with the same result as TypeScript", () => {
+    const php = runPhpExpression(`Neo_Pulse_App_Design_Surface_Fonts::search( 'poppins', '', 5, 0 )`) as {
+      total: number;
+      fonts: { family: string }[];
+    };
+    const ts = searchDesignFonts("poppins", 5);
+    expect(php.total).toBe(ts.total);
+    expect(php.fonts.map((f) => f.family)).toEqual(ts.fonts.map((f) => f.family));
   });
 
   it("rejects a patch that would hide every report tab", () => {

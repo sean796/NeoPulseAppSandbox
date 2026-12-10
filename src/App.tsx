@@ -12,6 +12,12 @@ import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import { LegacyHashRedirect } from "@/components/LegacyHashRedirect";
 import { MANAGER_TAB_ROUTES } from "@/lib/manager-tab-routes";
+import { useAppDesignTokens } from "@/lib/design-surface/use-app-design-tokens";
+
+function AppDesignTokensLoader() {
+  useAppDesignTokens();
+  return null;
+}
 
 /** Tabs whose workspace owns deeper path segments (sections, runs, docs). */
 const SUBPATH_TABS = new Set(["dashboard", "generator", "pulse-host", "api"]);
@@ -115,6 +121,7 @@ const App = () => {
               >
                 <AuthProvider>
                   <TeamProvider>
+                  <AppDesignTokensLoader />
                   <LegacyHashRedirect />
                   <ErrorBoundary>
                     <Routes>

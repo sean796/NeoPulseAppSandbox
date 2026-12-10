@@ -136,6 +136,16 @@ export default {
           },
         },
         canvas: "hsl(var(--canvas-bg))",
+        app: {
+          chrome: "var(--app-chrome-bg)",
+          surface: "var(--app-surface-bg)",
+          panel: "var(--app-panel-bg)",
+          "panel-hover": "var(--app-panel-hover-bg)",
+          accent: "var(--app-accent)",
+          data: "var(--app-data-accent)",
+          warning: "var(--app-warning)",
+          danger: "var(--app-danger)",
+        },
         node: {
           bg: "hsl(var(--node-bg))",
           border: "hsl(var(--node-border))",

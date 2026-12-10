@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/ui";
+import { applyAppDesignTokens } from "@/lib/design-surface/design-surface-theme";
 import {
   DESIGN_COLOR_CONTROLS,
   DESIGN_RADIUS_MAX,
@@ -34,6 +35,12 @@ export function DesignMyPanel({
   onMeChange: (next: MyDesignData) => void;
 }) {
   const [draft, setDraft] = useState<DesignDocument>(me.design);
+  const savedRef = useRef(me.design);
+  savedRef.current = me.design;
+  useEffect(() => {
+    applyAppDesignTokens(draft);
+  }, [draft]);
+  useEffect(() => () => applyAppDesignTokens(savedRef.current), []);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);

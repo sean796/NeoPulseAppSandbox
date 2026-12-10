@@ -2,7 +2,7 @@ import { WORKSPACE_PILL_ACTIVE } from "@/components/shared/workspace-pill-styles
 import { cn } from "@/lib/utils";
 
 /** Square grey nav controls for the manager top bar (same #09090b as the sidebars). */
-export const MANAGER_TOP_BAR_CLASS = "bg-[#09090b]";
+export const MANAGER_TOP_BAR_CLASS = "bg-app-chrome";
 
 export const MANAGER_NAV_TRIGGER_BASE =
   "inline-flex items-center gap-2 rounded-none px-3 text-base font-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-0";

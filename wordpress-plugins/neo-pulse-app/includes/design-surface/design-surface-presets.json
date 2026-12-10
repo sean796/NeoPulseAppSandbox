@@ -23,7 +23,15 @@
         "badgeBg": "#EEF2F7",
         "badgeInk": "#02050A",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#84BD00"
+        "sectionBarColor": "#84BD00",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 16,
@@ -34,7 +42,7 @@
         "shadow": "none"
       },
       "type": {
-        "fontFamily": "poppins",
+        "fontFamily": "Poppins",
         "headingFontFamily": "inherit",
         "kpiWeight": 700,
         "headingWeight": 700,
@@ -75,7 +83,15 @@
         "badgeBg": "#F3F4F6",
         "badgeInk": "#111827",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#65A30D"
+        "sectionBarColor": "#65A30D",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 8,
@@ -86,7 +102,7 @@
         "shadow": "subtle"
       },
       "type": {
-        "fontFamily": "inter",
+        "fontFamily": "Inter",
         "headingFontFamily": "inherit",
         "kpiWeight": 700,
         "headingWeight": 600,
@@ -127,7 +143,15 @@
         "badgeBg": "#27272A",
         "badgeInk": "#FAFAFA",
         "chartTooltipBg": "#09090B",
-        "sectionBarColor": "#84BD00"
+        "sectionBarColor": "#84BD00",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 4,
@@ -138,7 +162,7 @@
         "shadow": "none"
       },
       "type": {
-        "fontFamily": "segoe",
+        "fontFamily": "Segoe UI",
         "headingFontFamily": "inherit",
         "kpiWeight": 700,
         "headingWeight": 700,
@@ -179,7 +203,15 @@
         "badgeBg": "#F5F5F4",
         "badgeInk": "#1C1917",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#4D7C0F"
+        "sectionBarColor": "#4D7C0F",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 2,
@@ -190,8 +222,8 @@
         "shadow": "none"
       },
       "type": {
-        "fontFamily": "ibm-plex",
-        "headingFontFamily": "dm-sans",
+        "fontFamily": "IBM Plex Sans",
+        "headingFontFamily": "DM Sans",
         "kpiWeight": 700,
         "headingWeight": 700,
         "labelCase": "capitalize",
@@ -231,7 +263,15 @@
         "badgeBg": "#E2E8F0",
         "badgeInk": "#0F172A",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#2563EB"
+        "sectionBarColor": "#2563EB",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 12,
@@ -242,7 +282,7 @@
         "shadow": "soft"
       },
       "type": {
-        "fontFamily": "plus-jakarta",
+        "fontFamily": "Plus Jakarta Sans",
         "headingFontFamily": "inherit",
         "kpiWeight": 800,
         "headingWeight": 700,
@@ -283,7 +323,15 @@
         "badgeBg": "#F4F4F5",
         "badgeInk": "#111111",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#111111"
+        "sectionBarColor": "#111111",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 0,
@@ -294,7 +342,7 @@
         "shadow": "none"
       },
       "type": {
-        "fontFamily": "inter",
+        "fontFamily": "Inter",
         "headingFontFamily": "inherit",
         "kpiWeight": 600,
         "headingWeight": 600,
@@ -335,7 +383,15 @@
         "badgeBg": "#1E293B",
         "badgeInk": "#F8FAFC",
         "chartTooltipBg": "#020617",
-        "sectionBarColor": "#10B981"
+        "sectionBarColor": "#10B981",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 12,
@@ -346,8 +402,8 @@
         "shadow": "subtle"
       },
       "type": {
-        "fontFamily": "inter",
-        "headingFontFamily": "space-grotesk",
+        "fontFamily": "Inter",
+        "headingFontFamily": "Space Grotesk",
         "kpiWeight": 700,
         "headingWeight": 700,
         "labelCase": "uppercase",
@@ -387,7 +443,15 @@
         "badgeBg": "#E4E4E7",
         "badgeInk": "#000000",
         "chartTooltipBg": "#FFFFFF",
-        "sectionBarColor": "#000000"
+        "sectionBarColor": "#000000",
+        "appChromeBg": "#09090B",
+        "appSurfaceBg": "#0D0D0F",
+        "appPanelBg": "#141416",
+        "appPanelHoverBg": "#1A1A1E",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#22D3EE",
+        "appWarning": "#F59E0B",
+        "appDanger": "#EF4444"
       },
       "shape": {
         "radius": 4,
@@ -398,7 +462,7 @@
         "shadow": "none"
       },
       "type": {
-        "fontFamily": "lato",
+        "fontFamily": "Lato",
         "headingFontFamily": "inherit",
         "kpiWeight": 800,
         "headingWeight": 800,
