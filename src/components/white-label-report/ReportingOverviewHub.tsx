@@ -697,14 +697,16 @@ function OverviewSiteCard({
               Priority Fixes
             </span>
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={onOpenMeetingNotes}
-                className="inline-flex h-7 shrink-0 items-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <NotebookPen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                Meeting Notes
-              </button>
+              {readOnly ? (
+                <button
+                  type="button"
+                  onClick={onOpenMeetingNotes}
+                  className="inline-flex h-7 shrink-0 items-center gap-1.5 bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <NotebookPen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                  Meeting Notes
+                </button>
+              ) : null}
               {!readOnly ? (
                 <button
                   type="button"
