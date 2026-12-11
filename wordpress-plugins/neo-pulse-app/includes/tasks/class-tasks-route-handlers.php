@@ -20,9 +20,10 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 	public static function dispatch( array $team, array $member, string $sub, string $method, array $body, int $user_id ): void {
 		Neo_Pulse_App_Tasks_Store::install_tables();
 		Neo_Pulse_App_Task_Execution_Store::install_tables();
-		$team_id = (int) $team['id'];
-		$sub     = trim( $sub, '/' );
-		$method  = strtoupper( $method );
+		$team_id        = (int) $team['id'];
+		$sub            = trim( $sub, '/' );
+		$method         = strtoupper( $method );
+		$scoped_task_id = Neo_Pulse_App_Auth_Session::scoped_task_id();
 
 		if ( ! Neo_Pulse_App_Tasks_Store::is_active_member( $member ) ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Forbidden' ), 403 );
@@ -59,7 +60,7 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'              => true,
-					'tasks'           => Neo_Pulse_App_Tasks_Store::list_my_tasks( $team_id, $user_id ),
+					'tasks'           => Neo_Pulse_App_Tasks_Store::list_my_tasks( $team_id, $user_id, $scoped_task_id ),
 					'completedToday'  => Neo_Pulse_App_Tasks_Store::count_completed_today( $team_id ),
 				)
 			);
@@ -70,7 +71,7 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::list_all_team_tasks( $team_id ),
+					'tasks' => Neo_Pulse_App_Tasks_Store::list_all_team_tasks( $team_id, $user_id, $scoped_task_id ),
 				)
 			);
 			return;
@@ -80,17 +81,26 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::list_pulse_assigned_tasks( $team_id ),
+					'tasks' => Neo_Pulse_App_Tasks_Store::list_pulse_assigned_tasks( $team_id, $user_id, $scoped_task_id ),
 				)
 			);
 			return;
 		}
 
 		if ( $sub === 'calendar-automations' && $method === 'GET' ) {
+			$all_cal = Neo_Pulse_App_Tasks_Store::list_calendar_automation_tasks( $team_id );
+			$visible = array_values(
+				array_filter(
+					$all_cal,
+					static function ( $t ) use ( $user_id, $scoped_task_id ): bool {
+						return is_array( $t ) && Neo_Pulse_App_Tasks_Store::task_visible_to_user( $t, $user_id, $scoped_task_id );
+					}
+				)
+			);
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::list_calendar_automation_tasks( $team_id ),
+					'tasks' => $visible,
 				)
 			);
 			return;
@@ -101,7 +111,7 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::search_tasks( $team_id, $q ),
+					'tasks' => Neo_Pulse_App_Tasks_Store::search_tasks( $team_id, $q, $user_id, $scoped_task_id ),
 				)
 			);
 			return;
@@ -329,12 +339,16 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 				Neo_Pulse_App_Api_Dispatcher::send_json(
 					array(
 						'ok'    => true,
-						'tasks' => Neo_Pulse_App_Tasks_Store::list_tasks( $team_id, $project_id ),
+						'tasks' => Neo_Pulse_App_Tasks_Store::list_tasks( $team_id, $project_id, true, $user_id, $scoped_task_id ),
 					)
 				);
 				return;
 			}
 			if ( $method === 'POST' ) {
+				if ( $scoped_task_id !== null && $scoped_task_id > 0 ) {
+					Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Task-scoped token cannot create new tasks' ), 403 );
+					return;
+				}
 				$task = Neo_Pulse_App_Tasks_Store::create_task( $team_id, $project_id, $user_id, $body );
 				if ( ! $task ) {
 					Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Could not create task' ), 400 );
@@ -348,8 +362,50 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			}
 		}
 
+		if ( preg_match( '#^tasks/(\d+)/token(?:/(rotate))?$#', $sub, $m ) ) {
+			$task_id = (int) $m[1];
+			$action  = isset( $m[2] ) ? (string) $m[2] : '';
+			$task    = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+			if ( ! $task || ! Neo_Pulse_App_Tasks_Store::task_visible_to_user( $task, $user_id, $scoped_task_id ) ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
+				return;
+			}
+			if ( $method === 'GET' && $action === '' ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json(
+					array(
+						'ok'        => true,
+						'taskToken' => Neo_Pulse_App_Task_Tokens_Store::get_active_meta( $task_id ),
+					)
+				);
+				return;
+			}
+			if ( ! Neo_Pulse_App_Tasks_Store::can_manage_task_token( $task, $user_id ) ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Only the task owner can manage this token' ), 403 );
+				return;
+			}
+			if ( $method === 'POST' && $action === 'rotate' ) {
+				$label  = isset( $body['label'] ) ? (string) $body['label'] : 'Task owner token';
+				$issued = Neo_Pulse_App_Task_Tokens_Store::rotate_for_task( $team_id, $task_id, $user_id, $label );
+				Neo_Pulse_App_Api_Dispatcher::send_json(
+					array(
+						'ok'        => true,
+						'token'     => $issued['token'],
+						'taskToken' => $issued['meta'],
+					)
+				);
+				return;
+			}
+			if ( $method === 'DELETE' && $action === '' ) {
+				Neo_Pulse_App_Task_Tokens_Store::revoke_for_task( $task_id, $user_id );
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'taskToken' => null ) );
+				return;
+			}
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Method not allowed' ), 405 );
+			return;
+		}
+
 		if ( preg_match( '#^tasks/(\d+)$#', $sub, $m ) ) {
-			self::dispatch_task( $team_id, (int) $m[1], $method, $body, $user_id );
+			self::dispatch_task( $team_id, (int) $m[1], $method, $body, $user_id, $scoped_task_id );
 			return;
 		}
 
@@ -598,10 +654,10 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 	/**
 	 * @param array<string,mixed> $body
 	 */
-	private static function dispatch_task( int $team_id, int $task_id, string $method, array $body, int $user_id ): void {
+	private static function dispatch_task( int $team_id, int $task_id, string $method, array $body, int $user_id, ?int $scoped_task_id = null ): void {
 		if ( $method === 'GET' ) {
 			$task = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
-			if ( ! $task ) {
+			if ( ! $task || ! Neo_Pulse_App_Tasks_Store::task_visible_to_user( $task, $user_id, $scoped_task_id ) ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 				return;
 			}
@@ -619,6 +675,10 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 
 		if ( $method === 'PATCH' ) {
 			$before = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+			if ( ! $before || ! Neo_Pulse_App_Tasks_Store::task_visible_to_user( $before, $user_id, $scoped_task_id ) ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
+				return;
+			}
 			$task   = Neo_Pulse_App_Tasks_Store::update_task( $team_id, $task_id, $body, $user_id );
 			if ( ! $task ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
@@ -637,6 +697,10 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 
 		if ( $method === 'DELETE' ) {
 			$before = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+			if ( ! $before || ! Neo_Pulse_App_Tasks_Store::task_visible_to_user( $before, $user_id, $scoped_task_id ) ) {
+				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
+				return;
+			}
 			$ok     = Neo_Pulse_App_Tasks_Store::delete_task( $team_id, $task_id );
 			if ( ! $ok ) {
 				Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );

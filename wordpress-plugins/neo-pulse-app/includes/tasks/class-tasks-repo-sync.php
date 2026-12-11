@@ -181,7 +181,7 @@ class Neo_Pulse_App_Tasks_Repo_Sync {
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$rows  = $wpdb->get_results(
-			"SELECT id, status, payload_json, updated_at FROM {$table} WHERE parent_task_id = 0 OR parent_task_id IS NULL ORDER BY updated_at DESC, id DESC LIMIT 500",
+			"SELECT id, status, payload_json, updated_at FROM {$table} WHERE (parent_task_id = 0 OR parent_task_id IS NULL) AND visibility = 'shared' ORDER BY updated_at DESC, id DESC LIMIT 500",
 			ARRAY_A
 		);
 		$by_site = array();

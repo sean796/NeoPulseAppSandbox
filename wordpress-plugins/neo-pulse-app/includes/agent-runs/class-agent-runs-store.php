@@ -210,6 +210,30 @@ class Neo_Pulse_App_Agent_Runs_Store {
 		return null;
 	}
 
+	/**
+	 * Whether $viewer_user_id may view or mutate an agent run.
+	 *
+	 * @param array<string,mixed> $run
+	 */
+	public static function run_visible_to_user( array $run, int $viewer_user_id, ?int $scoped_task_id = null ): bool {
+		if ( $viewer_user_id <= 0 ) {
+			return false;
+		}
+		$task_id = (int) ( $run['taskId'] ?? 0 );
+		if ( $scoped_task_id !== null && $scoped_task_id > 0 && $task_id !== $scoped_task_id ) {
+			return false;
+		}
+		if ( $task_id > 0 && class_exists( 'Neo_Pulse_App_Tasks_Store' ) ) {
+			$team_id = (int) ( $run['teamId'] ?? 0 );
+			$task    = $team_id > 0 ? Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id ) : null;
+			if ( is_array( $task ) ) {
+				return Neo_Pulse_App_Tasks_Store::task_visible_to_user( $task, $viewer_user_id, $scoped_task_id );
+			}
+		}
+		$created_by = (int) ( $run['createdBy'] ?? 0 );
+		return $created_by <= 0 || $created_by === $viewer_user_id;
+	}
+
 	public static function list_runs( int $team_id, array $filters = array() ): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_agent_runs';

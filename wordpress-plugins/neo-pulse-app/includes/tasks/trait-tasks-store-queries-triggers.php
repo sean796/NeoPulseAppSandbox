@@ -12,7 +12,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function list_my_tasks( int $team_id, int $user_id ): array {
+	public static function list_my_tasks( int $team_id, int $user_id, ?int $scoped_task_id = null ): array {
 		global $wpdb;
 		$table    = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$projects = $wpdb->prefix . 'neo_pulse_team_task_projects';
@@ -29,54 +29,26 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 		if ( ! is_array( $rows ) ) {
 			return array();
 		}
-		$out    = array();
-		$seen   = array();
-		$flo_id = self::pulse_bot_user_id();
-
+		$out = array();
 		foreach ( $rows as $row ) {
 			$formatted = self::format_task( $row );
 			if ( ! $formatted ) {
 				continue;
 			}
-			$id = (int) ( $formatted['id'] ?? 0 );
-			if ( $id <= 0 ) {
+			if ( ! self::task_visible_to_user( $formatted, $user_id, $scoped_task_id ) ) {
 				continue;
 			}
-			$assignees = $formatted['assigneeIds'];
-			if ( ! in_array( $user_id, $assignees, true ) ) {
-				continue;
-			}
-			$out[]        = $formatted;
-			$seen[ $id ] = true;
+			$out[] = $formatted;
 		}
-
-		if ( $flo_id > 0 ) {
-			foreach ( $rows as $row ) {
-				$formatted = self::format_task( $row );
-				if ( ! $formatted ) {
-					continue;
-				}
-				$id = (int) ( $formatted['id'] ?? 0 );
-				if ( $id <= 0 || isset( $seen[ $id ] ) ) {
-					continue;
-				}
-				$assignees = $formatted['assigneeIds'];
-				if ( ! in_array( $flo_id, $assignees, true ) ) {
-					continue;
-				}
-				$out[] = $formatted;
-			}
-		}
-
 		return $out;
 	}
 
 	/**
-	 * All top-level tasks across non-archived projects for the team.
+	 * All top-level tasks across non-archived projects visible to $viewer_user_id.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function list_all_team_tasks( int $team_id ): array {
+	public static function list_all_team_tasks( int $team_id, int $viewer_user_id = 0, ?int $scoped_task_id = null ): array {
 		global $wpdb;
 		$table    = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$projects = $wpdb->prefix . 'neo_pulse_team_task_projects';
@@ -99,25 +71,28 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 			if ( ! $formatted ) {
 				continue;
 			}
+			if ( $viewer_user_id > 0 && ! self::task_visible_to_user( $formatted, $viewer_user_id, $scoped_task_id ) ) {
+				continue;
+			}
 			$out[] = $formatted;
 		}
 		return $out;
 	}
 
 	/**
-	 * Tasks assigned to the Pulse AI bot user (read-only context for Assist).
+	 * Tasks assigned to the Pulse AI bot user that are visible to $viewer_user_id.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function list_pulse_assigned_tasks( int $team_id ): array {
+	public static function list_pulse_assigned_tasks( int $team_id, int $viewer_user_id = 0, ?int $scoped_task_id = null ): array {
 		$flo_id = self::pulse_bot_user_id();
 		if ( $flo_id <= 0 ) {
 			return array();
 		}
-		$tasks = self::list_my_tasks( $team_id, $flo_id );
+		$tasks = self::list_all_team_tasks( $team_id, $viewer_user_id, $scoped_task_id );
 		$out   = array();
 		foreach ( $tasks as $task ) {
-			if ( ! is_array( $task ) ) {
+			if ( ! is_array( $task ) || ! self::task_has_pulse_assignee( $task ) ) {
 				continue;
 			}
 			$desc = (string) ( $task['description'] ?? '' );
@@ -166,7 +141,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function search_tasks( int $team_id, string $query ): array {
+	public static function search_tasks( int $team_id, string $query, int $viewer_user_id = 0, ?int $scoped_task_id = null ): array {
 		$query = trim( $query );
 		if ( $query === '' ) {
 			return array();
@@ -188,9 +163,13 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 		$out = array();
 		foreach ( $rows as $row ) {
 			$formatted = self::format_task( $row );
-			if ( $formatted ) {
-				$out[] = $formatted;
+			if ( ! $formatted ) {
+				continue;
 			}
+			if ( $viewer_user_id > 0 && ! self::task_visible_to_user( $formatted, $viewer_user_id, $scoped_task_id ) ) {
+				continue;
+			}
+			$out[] = $formatted;
 		}
 		return $out;
 	}

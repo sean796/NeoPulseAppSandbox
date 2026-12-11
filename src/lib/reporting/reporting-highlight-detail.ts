@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
 import { fetchGscPageAndQueryEvidence } from "@/lib/reporting/reporting-fix-plan";
+import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
 const CACHE_PREFIX = "neo-pulse-highlight-detail:v5:";
@@ -53,7 +54,7 @@ export function readCachedHighlightExplanation(
   text: string,
 ): CachedHighlightExplanation | null {
   try {
-    const raw = localStorage.getItem(cacheKey(siteId, kind, text));
+    const raw = readScopedStorage(cacheKey(siteId, kind, text));
 
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedHighlightExplanation;
@@ -155,7 +156,7 @@ function writeCachedHighlightExplanation(
     generatedAt: new Date().toISOString(),
   };
   try {
-    localStorage.setItem(cacheKey(siteId, kind, text), JSON.stringify(entry));
+    writeScopedStorage(cacheKey(siteId, kind, text), JSON.stringify(entry));
   } catch {
     // ignore storage quota errors
   }

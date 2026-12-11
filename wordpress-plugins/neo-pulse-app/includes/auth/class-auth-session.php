@@ -89,13 +89,21 @@ class Neo_Pulse_App_Auth_Session {
 		);
 	}
 
-	private static function read_token_from_request(): string {
+	private static function read_bearer_header(): string {
 		$auth = isset( $_SERVER['HTTP_AUTHORIZATION'] ) ? (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] ) : '';
 		if ( $auth === '' && isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) {
 			$auth = (string) wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] );
 		}
 		if ( preg_match( '/^Bearer\s+(\S+)/i', $auth, $m ) ) {
 			return rawurldecode( $m[1] );
+		}
+		return '';
+	}
+
+	private static function read_token_from_request(): string {
+		$bearer = self::read_bearer_header();
+		if ( $bearer !== '' ) {
+			return $bearer;
 		}
 		if ( isset( $_COOKIE[ self::COOKIE_NAME ] ) ) {
 			return rawurldecode( (string) wp_unslash( $_COOKIE[ self::COOKIE_NAME ] ) );
@@ -114,14 +122,84 @@ class Neo_Pulse_App_Auth_Session {
 	}
 
 	/**
-	 * @return array{uid:int,tid:?int,exp:int}|null
+	 * Resolves the active auth context from Bearer token (session, persistent dsn_ user token,
+	 * or persistent tsk_ task token) or session cookie.
+	 *
+	 * @return array{uid:int,tid:?int,scope:string,scoped_task_id:?int}|null
 	 */
-	private static function read_payload(): ?array {
+	public static function resolve_auth_context(): ?array {
+		$bearer = self::read_bearer_header();
+		if ( $bearer !== '' ) {
+			if ( str_starts_with( $bearer, 'tsk_' ) && class_exists( 'Neo_Pulse_App_Task_Tokens_Store' ) ) {
+				$resolved = Neo_Pulse_App_Task_Tokens_Store::resolve_token( $bearer );
+				if ( ! is_array( $resolved ) ) {
+					return null;
+				}
+				return array(
+					'uid'            => (int) $resolved['ownerUserId'],
+					'tid'            => (int) $resolved['teamId'] > 0 ? (int) $resolved['teamId'] : null,
+					'scope'          => 'task_token',
+					'scoped_task_id' => (int) $resolved['taskId'],
+				);
+			}
+			if ( str_starts_with( $bearer, 'dsn_' ) && class_exists( 'Neo_Pulse_App_Design_Surface_Store' ) ) {
+				$uid = Neo_Pulse_App_Design_Surface_Store::user_id_for_token( $bearer );
+				if ( $uid === null || $uid <= 0 ) {
+					return null;
+				}
+				return array(
+					'uid'            => $uid,
+					'tid'            => null,
+					'scope'          => 'user_token',
+					'scoped_task_id' => null,
+				);
+			}
+			$decoded = self::decode_token( $bearer );
+			if ( ! is_array( $decoded ) ) {
+				return null;
+			}
+			return array(
+				'uid'            => (int) $decoded['uid'],
+				'tid'            => $decoded['tid'],
+				'scope'          => 'session',
+				'scoped_task_id' => null,
+			);
+		}
+
 		$token = self::read_token_from_request();
 		if ( $token === '' ) {
 			return null;
 		}
-		return self::decode_token( $token );
+		$decoded = self::decode_token( $token );
+		if ( ! is_array( $decoded ) ) {
+			return null;
+		}
+		return array(
+			'uid'            => (int) $decoded['uid'],
+			'tid'            => $decoded['tid'],
+			'scope'          => 'session',
+			'scoped_task_id' => null,
+		);
+	}
+
+	/**
+	 * @return array{uid:int,tid:?int,exp:int}|null
+	 */
+	private static function read_payload(): ?array {
+		$ctx = self::resolve_auth_context();
+		if ( ! is_array( $ctx ) ) {
+			return null;
+		}
+		return array(
+			'uid' => (int) $ctx['uid'],
+			'tid' => $ctx['tid'],
+			'exp' => time() + 60,
+		);
+	}
+
+	public static function scoped_task_id(): ?int {
+		$ctx = self::resolve_auth_context();
+		return is_array( $ctx ) && isset( $ctx['scoped_task_id'] ) ? (int) $ctx['scoped_task_id'] : null;
 	}
 
 	private static function encode_token( int $user_id, ?int $team_id ): string {
@@ -247,6 +325,9 @@ class Neo_Pulse_App_Auth_Session {
 
 	public static function require_user(): ?array {
 		$user_id = self::user_id();
+		if ( $user_id === null && self::read_bearer_header() !== '' ) {
+			return null;
+		}
 		if ( $user_id === null && self::is_local_dev_host() ) {
 			$user = self::sign_in_default_user();
 			if ( $user ) {

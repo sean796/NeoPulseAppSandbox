@@ -12,6 +12,7 @@ import {
   writeStoredWpGate,
 } from "@/lib/neo-digital-wp-gate";
 import { fetchAuthMe, loginWithEmail, logoutApi } from "@/lib/teams-api";
+import { setActiveUserCacheScope } from "@/lib/reporting/user-cache-scope";
 import type { AuthUser, TeamPermissions, TeamSummary } from "@/lib/teams-types";
 import { AuthContext } from "./AuthContext";
 
@@ -113,6 +114,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, [applyMe]);
+
+  useEffect(() => {
+    setActiveUserCacheScope(user?.id ?? null);
+  }, [user?.id]);
 
   useEffect(() => {
     void checkAuth();

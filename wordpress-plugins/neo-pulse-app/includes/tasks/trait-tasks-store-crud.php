@@ -12,7 +12,13 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function list_tasks( int $team_id, int $project_id, bool $top_level_only = true ): array {
+	public static function list_tasks(
+		int $team_id,
+		int $project_id,
+		bool $top_level_only = true,
+		int $viewer_user_id = 0,
+		?int $scoped_task_id = null
+	): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$sql   = "SELECT * FROM {$table} WHERE team_id = %d AND project_id = %d";
@@ -27,9 +33,13 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		$out = array();
 		foreach ( $rows as $row ) {
 			$formatted = self::format_task( $row );
-			if ( $formatted ) {
-				$out[] = $formatted;
+			if ( ! $formatted ) {
+				continue;
 			}
+			if ( $viewer_user_id > 0 && ! self::task_visible_to_user( $formatted, $viewer_user_id, $scoped_task_id ) ) {
+				continue;
+			}
+			$out[] = $formatted;
 		}
 		return $out;
 	}
@@ -116,8 +126,17 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		$project = self::get_project( $team_id, $project_id );
 		$payload = self::merge_automation_pulse_assignee_into_payload( $team_id, $payload, $project );
 
-		$sort_order = isset( $body['sortOrder'] ) ? (int) $body['sortOrder'] : 0;
-		$completed  = $status === 'done' ? gmdate( 'Y-m-d H:i:s' ) : null;
+		$sort_order    = isset( $body['sortOrder'] ) ? (int) $body['sortOrder'] : 0;
+		$completed     = $status === 'done' ? gmdate( 'Y-m-d H:i:s' ) : null;
+		$visibility    = self::normalize_visibility( $body['visibility'] ?? 'private' );
+		$bot_id        = self::pulse_bot_user_id();
+		$owner_user_id = ( $user_id > 0 && ( $bot_id <= 0 || $user_id !== $bot_id ) ) ? $user_id : 0;
+		if ( $owner_user_id <= 0 && class_exists( 'Neo_Pulse_App_Teams_Store' ) && class_exists( 'Neo_Pulse_App_Auth_Session' ) ) {
+			$default_user  = Neo_Pulse_App_Teams_Store::get_user_by_email( Neo_Pulse_App_Auth_Session::DEFAULT_LOGIN_EMAIL );
+			$owner_user_id = is_array( $default_user ) ? (int) ( $default_user['id'] ?? 0 ) : 0;
+		}
+		$payload['ownerUserId'] = $owner_user_id;
+		$payload['visibility']  = $visibility;
 
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
@@ -128,16 +147,21 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 				'project_id'     => $project_id,
 				'section_id'     => $section_id,
 				'parent_task_id' => $parent_task_id,
+				'owner_user_id'  => $owner_user_id,
+				'visibility'     => $visibility,
 				'payload_json'   => self::encode_payload( $payload ),
 				'status'         => $status,
 				'sort_order'     => $sort_order,
 				'completed_at'   => $completed,
 			),
-			array( '%d', '%d', '%d', '%d', '%s', '%s', '%d', '%s' )
+			array( '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%s' )
 		);
 		$id = (int) $wpdb->insert_id;
 		if ( $id <= 0 ) {
 			return null;
+		}
+		if ( $owner_user_id > 0 && class_exists( 'Neo_Pulse_App_Task_Tokens_Store' ) ) {
+			Neo_Pulse_App_Task_Tokens_Store::ensure_for_task( $team_id, $id, $owner_user_id );
 		}
 		$task = self::get_task( $team_id, $id );
 		if ( is_array( $task ) && class_exists( 'Neo_Pulse_App_Tasks_Assignments' ) ) {
@@ -265,6 +289,13 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 		$project = self::get_project( $team_id, (int) ( $row['project_id'] ?? 0 ) );
 		$payload = self::merge_automation_pulse_assignee_into_payload( $team_id, $payload, $project );
 
+		$owner_user_id = (int) ( $row['owner_user_id'] ?? ( $payload['ownerUserId'] ?? ( $payload['createdBy'] ?? 0 ) ) );
+		$visibility    = self::normalize_visibility( $row['visibility'] ?? ( $payload['visibility'] ?? 'private' ) );
+		if ( isset( $body['visibility'] ) && $actor_user_id > 0 && $actor_user_id === $owner_user_id ) {
+			$visibility            = self::normalize_visibility( $body['visibility'] );
+			$payload['visibility'] = $visibility;
+		}
+
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$wpdb->update(
@@ -272,13 +303,14 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			array(
 				'payload_json' => self::encode_payload( $payload ),
 				'status'       => $status,
+				'visibility'   => $visibility,
 				'section_id'   => $section_id,
 				'sort_order'   => $sort_order,
 				'completed_at' => $completed,
 				'updated_at'   => gmdate( 'Y-m-d H:i:s' ),
 			),
 			array( 'id' => $task_id, 'team_id' => $team_id ),
-			array( '%s', '%s', '%d', '%d', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%d', '%d', '%s', '%s' ),
 			array( '%d', '%d' )
 		);
 		$task = self::get_task( $team_id, $task_id );
@@ -443,12 +475,20 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 	private static function format_task( array $row ): ?array {
 		$payload = self::decode_payload( $row['payload_json'] ?? '' );
 		$project = self::get_project( (int) $row['team_id'], (int) $row['project_id'] );
+		$owner_user_id = (int) ( $row['owner_user_id'] ?? ( $payload['ownerUserId'] ?? ( $payload['createdBy'] ?? 0 ) ) );
+		$visibility    = self::normalize_visibility( $row['visibility'] ?? ( $payload['visibility'] ?? 'private' ) );
+		$task_token    = class_exists( 'Neo_Pulse_App_Task_Tokens_Store' )
+			? Neo_Pulse_App_Task_Tokens_Store::get_active_meta( (int) $row['id'] )
+			: null;
 		$task    = array(
 			'id'           => (int) $row['id'],
 			'teamId'       => (int) $row['team_id'],
 			'projectId'    => (int) $row['project_id'],
 			'sectionId'    => (int) ( $row['section_id'] ?? 0 ),
 			'parentTaskId' => (int) ( $row['parent_task_id'] ?? 0 ),
+			'ownerUserId'  => $owner_user_id,
+			'visibility'   => $visibility,
+			'taskToken'    => $task_token,
 			'status'       => (string) $row['status'],
 			'sortOrder'    => (int) $row['sort_order'],
 			'completedAt'  => $row['completed_at'],

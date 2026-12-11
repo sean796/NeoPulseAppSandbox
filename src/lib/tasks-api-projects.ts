@@ -304,3 +304,56 @@ export async function createSubtask(
   const data = (await res.json()) as { ok?: boolean; task?: TeamTask; error?: string };
   return { ok: Boolean(data.ok), task: data.task, error: data.error };
 }
+
+export async function fetchTaskToken(
+  teamId: number,
+  taskId: number,
+): Promise<{ ok: boolean; taskToken?: import("./tasks-types").TaskTokenMeta | null; error?: string }> {
+  const res = await api(`/teams/${teamId}/tasks/tasks/${taskId}/token`);
+  const data = (await res.json()) as {
+    ok?: boolean;
+    taskToken?: import("./tasks-types").TaskTokenMeta | null;
+    error?: string;
+  };
+  return { ok: Boolean(data.ok), taskToken: data.taskToken ?? null, error: data.error };
+}
+
+export async function rotateTaskToken(
+  teamId: number,
+  taskId: number,
+  label = "Task owner token",
+): Promise<{
+  ok: boolean;
+  token?: string;
+  taskToken?: import("./tasks-types").TaskTokenMeta | null;
+  error?: string;
+}> {
+  const res = await api(`/teams/${teamId}/tasks/tasks/${taskId}/token/rotate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label }),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    token?: string;
+    taskToken?: import("./tasks-types").TaskTokenMeta | null;
+    error?: string;
+  };
+  return {
+    ok: Boolean(data.ok),
+    token: data.token,
+    taskToken: data.taskToken ?? null,
+    error: data.error,
+  };
+}
+
+export async function revokeTaskToken(
+  teamId: number,
+  taskId: number,
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await api(`/teams/${teamId}/tasks/tasks/${taskId}/token`, {
+    method: "DELETE",
+  });
+  const data = (await res.json()) as { ok?: boolean; error?: string };
+  return { ok: Boolean(data.ok), error: data.error };
+}

@@ -276,7 +276,7 @@ class Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks {
 				$query = isset( $args['query'] ) ? sanitize_text_field( (string) $args['query'] ) : '';
 				return array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::search_tasks( $team_id, $query ),
+					'tasks' => Neo_Pulse_App_Tasks_Store::search_tasks( $team_id, $query, $user_id ),
 				);
 			case 'tasks_list_my':
 				return array(
@@ -286,7 +286,7 @@ class Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks {
 			case 'tasks_list_pulse_assigned':
 				return array(
 					'ok'    => true,
-					'tasks' => Neo_Pulse_App_Tasks_Store::list_pulse_assigned_tasks( $team_id ),
+					'tasks' => Neo_Pulse_App_Tasks_Store::list_pulse_assigned_tasks( $team_id, $user_id ),
 				);
 			case 'team_list_members':
 				return array(

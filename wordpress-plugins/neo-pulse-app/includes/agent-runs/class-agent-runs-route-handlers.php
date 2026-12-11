@@ -146,10 +146,21 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 			$filters['task_id'] = (int) $body['taskId'];
 		}
 
+		$scoped_task_id = Neo_Pulse_App_Auth_Session::scoped_task_id();
+		$runs           = Neo_Pulse_App_Agent_Runs_Store::list_runs( $resolved['team_id'], $filters );
+		$visible_runs   = array_values(
+			array_filter(
+				$runs,
+				static function ( $run ) use ( $user_id, $scoped_task_id ): bool {
+					return is_array( $run ) && Neo_Pulse_App_Agent_Runs_Store::run_visible_to_user( $run, $user_id, $scoped_task_id );
+				}
+			)
+		);
+
 		Neo_Pulse_App_Api_Dispatcher::send_json(
 			array(
 				'ok'   => true,
-				'runs' => Neo_Pulse_App_Agent_Runs_Store::list_runs( $resolved['team_id'], $filters ),
+				'runs' => $visible_runs,
 			)
 		);
 	}
@@ -216,8 +227,9 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 			return;
 		}
 
-		$run = Neo_Pulse_App_Agent_Runs_Store::get_run( $resolved['team_id'], $run_id );
-		if ( ! $run ) {
+		$scoped_task_id = Neo_Pulse_App_Auth_Session::scoped_task_id();
+		$run            = Neo_Pulse_App_Agent_Runs_Store::get_run( $resolved['team_id'], $run_id );
+		if ( ! $run || ! Neo_Pulse_App_Agent_Runs_Store::run_visible_to_user( $run, $user_id, $scoped_task_id ) ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 			return;
 		}
@@ -237,6 +249,13 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 		$resolved = self::resolve_team( $body, $user_id );
 		if ( ! $resolved ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Forbidden' ), 403 );
+			return;
+		}
+
+		$scoped_task_id = Neo_Pulse_App_Auth_Session::scoped_task_id();
+		$existing       = Neo_Pulse_App_Agent_Runs_Store::get_run( $resolved['team_id'], $run_id );
+		if ( ! $existing || ! Neo_Pulse_App_Agent_Runs_Store::run_visible_to_user( $existing, $user_id, $scoped_task_id ) ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
 			return;
 		}
 

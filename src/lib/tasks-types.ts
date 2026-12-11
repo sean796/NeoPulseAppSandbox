@@ -402,12 +402,27 @@ export type TaskLink = {
   label?: string;
 };
 
+export type TaskVisibility = "private" | "shared";
+
+export type TaskTokenMeta = {
+  id: number;
+  taskId: number;
+  ownerUserId: number;
+  tokenPrefix: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+
 export type TeamTask = {
   id: number;
   teamId: number;
   projectId: number;
   sectionId: number;
   parentTaskId: number;
+  ownerUserId?: number;
+  visibility?: TaskVisibility;
+  taskToken?: TaskTokenMeta | null;
   status: TaskStatus;
   sortOrder: number;
   completedAt: string | null;
@@ -488,6 +503,7 @@ export type TaskFormPayload = {
   scheduleMode?: TaskScheduleMode;
   triggerConfig?: TaskTriggerConfig;
   assigneeIds?: number[];
+  visibility?: TaskVisibility;
   wordpressSiteId?: string | null;
   wordpressSiteIds?: string[];
   executionKind?: TaskExecutionKind;

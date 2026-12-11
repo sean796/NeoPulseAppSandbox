@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { TaskTokenPanel } from "./TaskTokenPanel";
 import {
   TaskFormDatePicker,
   TaskFormInfieldSelect,
@@ -590,6 +591,16 @@ export function TaskDetailMainPane({
               </>
             )}
           </div>
+
+          {teamId ? (
+            <TaskTokenPanel
+              teamId={teamId}
+              task={task}
+              onChangeVisibility={async (visibility) => {
+                await onUpdateTask(task.id, { visibility });
+              }}
+            />
+          ) : null}
 
           {teamId && files.length > 0 ? (
             <ul className="flex flex-wrap gap-1.5" aria-label="Attached files">

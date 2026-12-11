@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
+import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import {
   fetchSiteStrategyRewards,
@@ -160,7 +161,7 @@ export function readCachedFixPlan(
   fixKey: string,
 ): CachedFixPlan | null {
   try {
-    const raw = localStorage.getItem(fixPlanCacheKey(fingerprint, siteId, fixKey));
+    const raw = readScopedStorage(fixPlanCacheKey(fingerprint, siteId, fixKey));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedFixPlan>;
     if (parsed.version !== 1 || parsed.fingerprint !== fingerprint) return null;
@@ -184,7 +185,7 @@ export function writeCachedFixPlan(
   entry: CachedFixPlan,
 ): void {
   try {
-    localStorage.setItem(fixPlanCacheKey(fingerprint, siteId, fixKey), JSON.stringify(entry));
+    writeScopedStorage(fixPlanCacheKey(fingerprint, siteId, fixKey), JSON.stringify(entry));
   } catch {
     // Ignore storage quota or private-mode failures.
   }

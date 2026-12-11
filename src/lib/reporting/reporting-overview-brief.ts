@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
+import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
 import { fetchWinRatesText } from "@/lib/reporting/reporting-outcomes-api";
 import {
   fetchPortfolioStrategyRewards,
@@ -265,7 +266,7 @@ export function readCachedReportingOverviewBrief(
   fingerprint: string,
 ): CachedReportingOverviewBrief | null {
   try {
-    const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
+    const raw = readScopedStorage(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
     if (parsed.version !== 8 || parsed.fingerprint !== fingerprint) return null;
@@ -284,7 +285,7 @@ export function readCachedReportingOverviewBrief(
 
 export function readLatestCachedReportingOverviewBrief(): CachedReportingOverviewBrief | null {
   try {
-    const raw = localStorage.getItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
+    const raw = readScopedStorage(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
     if (parsed.version !== 8 || typeof parsed.fingerprint !== "string") return null;
@@ -308,7 +309,7 @@ export type DonePriorityFixesBySite = Record<string, PriorityFix[]>;
 /** Completed Priority Fixes per site, kept so a regenerated brief never drops checked work. */
 export function readDonePriorityFixesBySite(): DonePriorityFixesBySite {
   try {
-    const raw = localStorage.getItem(DONE_PRIORITY_FIXES_CACHE_KEY);
+    const raw = readScopedStorage(DONE_PRIORITY_FIXES_CACHE_KEY);
     if (!raw) return {};
     const valid = z.record(z.string(), z.array(PriorityFixSchema)).safeParse(JSON.parse(raw));
     return valid.success ? valid.data : {};
@@ -319,7 +320,7 @@ export function readDonePriorityFixesBySite(): DonePriorityFixesBySite {
 
 export function writeDonePriorityFixesBySite(next: DonePriorityFixesBySite): void {
   try {
-    localStorage.setItem(DONE_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+    writeScopedStorage(DONE_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -329,7 +330,7 @@ const DISMISSED_PRIORITY_FIXES_CACHE_KEY = "neo-pulse-reporting-dismissed-priori
 
 export function readDismissedPriorityFixTitles(): Record<string, string[]> {
   try {
-    const raw = localStorage.getItem(DISMISSED_PRIORITY_FIXES_CACHE_KEY);
+    const raw = readScopedStorage(DISMISSED_PRIORITY_FIXES_CACHE_KEY);
     if (!raw) return {};
     const valid = z.record(z.string(), z.array(z.string())).safeParse(JSON.parse(raw));
     return valid.success ? valid.data : {};
@@ -340,7 +341,7 @@ export function readDismissedPriorityFixTitles(): Record<string, string[]> {
 
 export function writeDismissedPriorityFixTitles(next: Record<string, string[]>): void {
   try {
-    localStorage.setItem(DISMISSED_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+    writeScopedStorage(DISMISSED_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -356,7 +357,7 @@ export type CachedReportingOverviewSnapshot = {
 
 export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSnapshot | null {
   try {
-    const raw = localStorage.getItem(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY);
+    const raw = readScopedStorage(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewSnapshot>;
     if (parsed.version !== 1 || !parsed.metrics || !Array.isArray(parsed.metrics.clients)) {
@@ -379,7 +380,7 @@ export function writeCachedReportingOverviewSnapshot(metrics: WeeklySummaryMetri
       savedAt: new Date().toISOString(),
       metrics,
     };
-    localStorage.setItem(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY, JSON.stringify(entry));
+    writeScopedStorage(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY, JSON.stringify(entry));
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -387,7 +388,7 @@ export function writeCachedReportingOverviewSnapshot(metrics: WeeklySummaryMetri
 
 export function writeCachedReportingOverviewBrief(entry: CachedReportingOverviewBrief): void {
   try {
-    localStorage.setItem(REPORTING_OVERVIEW_BRIEF_CACHE_KEY, JSON.stringify(entry));
+    writeScopedStorage(REPORTING_OVERVIEW_BRIEF_CACHE_KEY, JSON.stringify(entry));
   } catch {
     // Ignore storage quota or private-mode failures.
   }

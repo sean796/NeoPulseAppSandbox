@@ -19,6 +19,10 @@ class Neo_Pulse_App_Tasks_Store {
 
 	const STATUSES = array( 'todo', 'in_progress', 'done' );
 
+	const VISIBILITIES = array( 'private', 'shared' );
+
+	const TOKEN_MIGRATION_OPTION = 'neo_pulse_tasks_token_migration_v1';
+
 	const RECURRENCE_RULES = array( 'none', 'daily', 'weekly', 'monthly', 'yearly' );
 
 	const EXECUTION_KINDS = array( 'content_optimizer', 'content_optimizer_meta', 'content_gap_check', 'gsc_reporting', 'ads_reporting', 'post_creator', 'entity_page_creator', 'entity_generator', 'sap_generator', 'local_dominator_export', 'chatgpt_website_audit', 'dfs_llm_article_audit', 'browser_automation', 'neo_mcp_edit' );
@@ -88,6 +92,8 @@ class Neo_Pulse_App_Tasks_Store {
 				project_id bigint(20) unsigned NOT NULL,
 				section_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				parent_task_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				owner_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				visibility varchar(16) NOT NULL DEFAULT 'private',
 				payload_json longtext NOT NULL,
 				status varchar(32) NOT NULL DEFAULT 'todo',
 				sort_order int(11) NOT NULL DEFAULT 0,
@@ -96,6 +102,8 @@ class Neo_Pulse_App_Tasks_Store {
 				updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
 				PRIMARY KEY (id),
 				KEY team_project (team_id, project_id),
+				KEY team_owner (team_id, owner_user_id),
+				KEY team_visibility (team_id, visibility),
 				KEY section_id (section_id),
 				KEY parent_task_id (parent_task_id),
 				KEY status (status)
@@ -126,6 +134,70 @@ class Neo_Pulse_App_Tasks_Store {
 				KEY team_task (team_id, task_id)
 			) {$charset};"
 		);
+
+		if ( class_exists( 'Neo_Pulse_App_Task_Tokens_Store' ) ) {
+			Neo_Pulse_App_Task_Tokens_Store::install_tables();
+			if ( get_option( self::TOKEN_MIGRATION_OPTION ) !== '1' ) {
+				Neo_Pulse_App_Task_Tokens_Store::backfill_all_tasks();
+				update_option( self::TOKEN_MIGRATION_OPTION, '1', false );
+			}
+		}
+	}
+
+	public static function normalize_visibility( $value ): string {
+		$key = sanitize_key( (string) $value );
+		return $key === 'shared' ? 'shared' : 'private';
+	}
+
+	/**
+	 * Single source of truth for whether $viewer_user_id can view/edit/run $task.
+	 * Private tasks are visible only to their owner and explicitly assigned human teammates
+	 * (FLO bot assignment never exposes a task to other users).
+	 *
+	 * @param array<string,mixed> $task
+	 */
+	public static function task_visible_to_user( array $task, int $viewer_user_id, ?int $scoped_task_id = null ): bool {
+		if ( $viewer_user_id <= 0 ) {
+			return false;
+		}
+		$task_id = (int) ( $task['id'] ?? 0 );
+		if ( $scoped_task_id !== null && $scoped_task_id > 0 && $task_id !== $scoped_task_id ) {
+			return false;
+		}
+		$visibility = self::normalize_visibility( $task['visibility'] ?? 'private' );
+		if ( $visibility === 'shared' ) {
+			return true;
+		}
+		$owner_id = (int) ( $task['ownerUserId'] ?? 0 );
+		if ( $owner_id > 0 && $owner_id === $viewer_user_id ) {
+			return true;
+		}
+		$bot_id    = self::pulse_bot_user_id();
+		$assignees = isset( $task['assigneeIds'] ) && is_array( $task['assigneeIds'] )
+			? array_map( 'intval', $task['assigneeIds'] )
+			: array();
+		foreach ( $assignees as $assignee_id ) {
+			if ( $assignee_id <= 0 ) {
+				continue;
+			}
+			if ( $bot_id > 0 && $assignee_id === $bot_id ) {
+				continue;
+			}
+			if ( $assignee_id === $viewer_user_id ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Only the task owner may rotate/revoke its token or change its visibility.
+	 *
+	 * @param array<string,mixed> $task
+	 */
+	public static function can_manage_task_token( array $task, int $viewer_user_id ): bool {
+		$owner_id = (int) ( $task['ownerUserId'] ?? 0 );
+		return $viewer_user_id > 0 && $owner_id === $viewer_user_id;
 	}
 
 	/**
