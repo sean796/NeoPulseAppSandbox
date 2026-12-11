@@ -368,17 +368,7 @@ export function PriorityFixPlanModal({
         <h3 className="text-lg font-bold leading-snug text-white">
           {target.fix.title}
         </h3>
-        <p className={`truncate text-base ${taskError ? "text-red-400" : "text-muted-foreground"}`}>
-          {taskError
-            ? taskError
-            : loading
-              ? "Building detailed execution plan..."
-              : result
-                ? result.fromCache
-                  ? "Cached plan (0 tokens) · Runs live with before/after Google Doc proof"
-                  : "Fresh plan · Runs live with before/after Google Doc proof"
-                : "Runs live with before/after Google Doc proof"}
-        </p>
+        {taskError ? <p className="truncate text-base text-red-400">{taskError}</p> : null}
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
