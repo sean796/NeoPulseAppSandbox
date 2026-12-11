@@ -508,57 +508,33 @@ class Neo_Pulse_App_Design_Surface_Store {
 	}
 
 	/**
-	 * True when the user is owner or admin of at least one active team.
+	 * Every signed-in user can manage design (brands, assignments, layouts).
 	 */
 	public static function is_owner_or_admin( int $user_id ): bool {
-		global $wpdb;
-		$id = $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT id FROM ' . $wpdb->prefix . "neo_pulse_team_members
-				WHERE user_id = %d AND status = 'active' AND access_role IN ('owner','admin') LIMIT 1",
-				$user_id
-			)
-		);
-		return null !== $id;
+		return $user_id > 0;
 	}
 
 	/**
-	 * Owner or admin of a team that the target user belongs to (or the user themself).
+	 * Every signed-in user can view any user's design.
 	 */
 	public static function viewer_can_see_user( int $viewer_id, int $target_id ): bool {
-		if ( $viewer_id === $target_id ) {
-			return true;
-		}
-		global $wpdb;
-		$id = $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT a.id FROM ' . $wpdb->prefix . 'neo_pulse_team_members a
-				INNER JOIN ' . $wpdb->prefix . "neo_pulse_team_members b ON b.team_id = a.team_id
-				WHERE a.user_id = %d AND a.status = 'active' AND a.access_role IN ('owner','admin')
-				AND b.user_id = %d AND b.status = 'active' LIMIT 1",
-				$viewer_id,
-				$target_id
-			)
-		);
-		return null !== $id;
+		return $viewer_id > 0 && $target_id > 0;
 	}
 
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function list_users_visible_to( int $viewer_id ): array {
+		if ( $viewer_id <= 0 ) {
+			return array();
+		}
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT DISTINCT u.id, u.email, u.display_name FROM ' . Neo_Pulse_App_Teams_Store::users_table_sql() . ' u
 				INNER JOIN ' . $wpdb->prefix . 'neo_pulse_team_members m ON m.user_id = u.id AND m.status = %s
-				WHERE m.team_id IN (
-					SELECT team_id FROM ' . $wpdb->prefix . "neo_pulse_team_members
-					WHERE user_id = %d AND status = 'active' AND access_role IN ('owner','admin')
-				)
-				ORDER BY u.email ASC",
-				'active',
-				$viewer_id
+				ORDER BY u.email ASC',
+				'active'
 			),
 			ARRAY_A
 		);

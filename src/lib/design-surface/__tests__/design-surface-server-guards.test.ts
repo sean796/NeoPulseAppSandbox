@@ -27,11 +27,15 @@ describe("design surface server guards (source-level)", () => {
     expect(body).not.toContain("brand");
   });
 
-  it("brand writes and the user list return 403 unless the viewer is owner or admin", () => {
+  it("every signed-in user can manage brands and see the user list", () => {
+    const store = read("class-design-surface-store.php");
+    expect(functionBody(store, "is_owner_or_admin")).toContain("return $user_id > 0");
+    expect(functionBody(store, "viewer_can_see_user")).toContain("return $viewer_id > 0 && $target_id > 0");
+    const listed = functionBody(store, "list_users_visible_to");
+    expect(listed).toContain("m.status = %s");
+    expect(listed).not.toContain("access_role");
     for (const name of ["list_users", "create_brand", "patch_brand", "reset_brand", "assign_brand"]) {
-      const body = functionBody(service, name);
-      expect(body, name).toContain("is_owner_or_admin");
-      expect(body, name).toContain("self::error( 403");
+      expect(functionBody(service, name), name).toContain("is_owner_or_admin");
     }
   });
 
@@ -99,6 +103,8 @@ describe("design surface server guards (source-level)", () => {
   it("REST routes accept persistent dsn_ bearer tokens and widget ops enforce user isolation and confirm checks", () => {
     expect(handlers).toContain("resolve_viewer_id");
     expect(handlers).toContain("user_id_for_token");
+    expect(handlers).toContain("dsn_\\S+");
+    expect(handlers).not.toContain("Bearer\\s+(\\S+)");
     const ops = read("class-design-surface-widget-ops.php");
     expect(ops).toContain("is_owner_or_admin");
     expect(ops).toContain("Other users designs are read-only.");

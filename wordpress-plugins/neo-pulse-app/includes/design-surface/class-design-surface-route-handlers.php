@@ -206,7 +206,7 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		$header = isset( $_SERVER['HTTP_AUTHORIZATION'] )
 			? (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] )
 			: ( isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? (string) wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) : '' );
-		if ( preg_match( '/^Bearer\s+(\S+)$/i', $header, $m ) ) {
+		if ( preg_match( '/^Bearer\s+(dsn_\S+)$/i', $header, $m ) ) {
 			return Neo_Pulse_App_Design_Surface_Store::user_id_for_token( $m[1] );
 		}
 		$user = Neo_Pulse_App_Auth_Session::require_user();

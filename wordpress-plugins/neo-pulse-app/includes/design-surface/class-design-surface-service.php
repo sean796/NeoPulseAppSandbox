@@ -3,8 +3,9 @@
  * Design surface business rules shared by session routes and the design MCP.
  * Every method returns array{status:int, body:array<string,mixed>}.
  *
- * Roles: any signed-in user edits their own design. Owners and admins also read any
- * user's design (debug view), manage brand designs, and assign client brands.
+ * Roles: any signed-in user edits their own design, reads any user's design,
+ * manages brand designs, and assigns client brands. Another user's personal
+ * design stays read-only.
  *
  * @package Neo_Pulse_App
  */
