@@ -11,6 +11,7 @@ const HighlightInputSchema = z.object({
   text: z.string(),
   metricsJson: z.string(),
   publishedPagesText: z.string(),
+  excludeTaskTitles: z.array(z.string()).optional(),
 });
 
 const HighlightPointSchema = z.object({
@@ -19,16 +20,20 @@ const HighlightPointSchema = z.object({
   detail: z.string().min(1),
 });
 
+export const HighlightNextTaskSchema = z.object({
+  title: z.string().min(1),
+  detail: z.string().min(1),
+});
+
+export type HighlightNextTask = z.infer<typeof HighlightNextTaskSchema>;
+
 export const HighlightExplanationSchema = z.object({
   whatItMeans: z.string().min(1),
   whyItMatters: z.string().min(1),
   keyStats: z.array(z.string().min(1)).min(1),
   keyDrivers: z.array(HighlightPointSchema).min(1),
   whatToWatch: z.array(HighlightPointSchema).min(1),
-  nextTask: z.object({
-    title: z.string().min(1),
-    detail: z.string().min(1),
-  }),
+  nextTask: HighlightNextTaskSchema,
 });
 
 export type HighlightExplanation = z.infer<typeof HighlightExplanationSchema>;
@@ -92,9 +97,70 @@ const highlightDetailAgent = createPulseAgent({
       input.metricsJson,
       "Live site evidence, including pages already published:",
       input.publishedPagesText,
+      ...(input.excludeTaskTitles && input.excludeTaskTitles.length > 0
+        ? [
+            "Do NOT repeat or closely rephrase any of these already-suggested or existing task titles:",
+            ...input.excludeTaskTitles.map((t) => `- ${t}`),
+          ]
+        : []),
       "Return the JSON explanation now.",
     ].join("\n"),
 });
+
+const highlightNextTaskAgent = createPulseAgent({
+  id: "reporting.overview.highlight-next-task",
+  label: "Reporting Highlight Next Task Reshuffle",
+  category: "report",
+  domain: "reporting",
+  reason: "Generates a fresh, non-duplicate next task for a client highlight or focus point.",
+  inputSchema: HighlightInputSchema,
+  outputSchema: HighlightNextTaskSchema,
+  temperature: 0.5,
+  buildSystemPrompt: () =>
+    [
+      "You are a senior SEO and digital marketing strategist proposing ONE fresh content or on-page task from a client report highlight.",
+      "Return ONLY valid JSON matching { title, detail }. No markdown, no em dashes.",
+      "- title: 4 to 10 word headline starting with Write, Rewrite, Expand, or Add that names at least one specific target page and the concrete goal.",
+      "- detail: 1 to 2 sentences naming the page/asset, the angle, and the expected outcome.",
+      "- LIVE SITE: If a city, neighbourhood, service-area, or product page is already listed in the live site evidence, rewrite or expand that existing page instead of creating a duplicate.",
+      "- NEVER repeat or lightly rephrase any title in the excluded list. Pick a distinct page, angle, or opportunity grounded in the metrics and live site evidence.",
+    ].join(" "),
+  buildUserPrompt: (input) =>
+    [
+      `Client: ${input.siteName}`,
+      `Item type: ${input.kind === "focus" ? "Next month focus" : "Client highlight"}`,
+      `Statement: ${input.text}`,
+      "Client metrics JSON:",
+      input.metricsJson,
+      "Live site evidence, including pages already published:",
+      input.publishedPagesText,
+      ...(input.excludeTaskTitles && input.excludeTaskTitles.length > 0
+        ? [
+            "Excluded task titles (do NOT repeat these):",
+            ...input.excludeTaskTitles.map((t) => `- ${t}`),
+          ]
+        : []),
+      "Return the JSON next task now.",
+    ].join("\n"),
+});
+
+function writeCachedHighlightExplanation(
+  siteId: string,
+  kind: "highlight" | "focus",
+  text: string,
+  explanation: HighlightExplanation,
+): CachedHighlightExplanation {
+  const entry: CachedHighlightExplanation = {
+    explanation,
+    generatedAt: new Date().toISOString(),
+  };
+  try {
+    localStorage.setItem(cacheKey(siteId, kind, text), JSON.stringify(entry));
+  } catch {
+    // ignore storage quota errors
+  }
+  return entry;
+}
 
 export async function getOrGenerateHighlightExplanation(args: {
   card: TaskSummaryClientCard;
@@ -104,7 +170,6 @@ export async function getOrGenerateHighlightExplanation(args: {
 }): Promise<CachedHighlightExplanation> {
   const cached = readCachedHighlightExplanation(args.card.siteId, args.kind, args.text);
   if (cached) return cached;
-
 
   const publishedPagesText = await fetchGscPageAndQueryEvidence(args.card.siteId, args.signal);
   const explanation = await highlightDetailAgent.run(
@@ -118,16 +183,80 @@ export async function getOrGenerateHighlightExplanation(args: {
     { signal: args.signal },
   );
 
-  const entry: CachedHighlightExplanation = {
-    explanation,
-    generatedAt: new Date().toISOString(),
-  };
+  return writeCachedHighlightExplanation(args.card.siteId, args.kind, args.text, explanation);
+}
 
-  try {
-    localStorage.setItem(cacheKey(args.card.siteId, args.kind, args.text), JSON.stringify(entry));
-  } catch {
-    // ignore storage quota errors
+export async function reshuffleHighlightNextTask(args: {
+  card: TaskSummaryClientCard;
+  text: string;
+  kind: "highlight" | "focus";
+  excludeTaskTitles: string[];
+  publishedPagesText?: string;
+  signal?: AbortSignal;
+}): Promise<CachedHighlightExplanation> {
+  const publishedPagesText =
+    args.publishedPagesText ?? (await fetchGscPageAndQueryEvidence(args.card.siteId, args.signal));
+  const cached = readCachedHighlightExplanation(args.card.siteId, args.kind, args.text);
+  const excludeSet = new Set(
+    [
+      ...args.excludeTaskTitles,
+      ...(cached?.explanation.nextTask.title ? [cached.explanation.nextTask.title] : []),
+    ]
+      .map((t) => t.trim())
+      .filter(Boolean),
+  );
+  const excludeTaskTitles = [...excludeSet];
+
+  if (cached) {
+    const nextTask = await highlightNextTaskAgent.run(
+      {
+        siteName: args.card.name,
+        kind: args.kind,
+        text: args.text,
+        metricsJson: JSON.stringify(args.card.metrics ?? {}),
+        publishedPagesText,
+        excludeTaskTitles,
+      },
+      { signal: args.signal },
+    );
+    return writeCachedHighlightExplanation(args.card.siteId, args.kind, args.text, {
+      ...cached.explanation,
+      nextTask,
+    });
   }
 
-  return entry;
+  const explanation = await highlightDetailAgent.run(
+    {
+      siteName: args.card.name,
+      kind: args.kind,
+      text: args.text,
+      metricsJson: JSON.stringify(args.card.metrics ?? {}),
+      publishedPagesText,
+      excludeTaskTitles,
+    },
+    { signal: args.signal },
+  );
+  return writeCachedHighlightExplanation(args.card.siteId, args.kind, args.text, explanation);
+}
+
+export async function reshuffleAllHighlightTasks(args: {
+  card: TaskSummaryClientCard;
+  items: Array<{ text: string; kind: "highlight" | "focus" }>;
+  excludeTaskTitles: string[];
+  signal?: AbortSignal;
+}): Promise<CachedHighlightExplanation[]> {
+  if (args.items.length === 0) return [];
+  const publishedPagesText = await fetchGscPageAndQueryEvidence(args.card.siteId, args.signal);
+  return Promise.all(
+    args.items.map((item) =>
+      reshuffleHighlightNextTask({
+        card: args.card,
+        text: item.text,
+        kind: item.kind,
+        excludeTaskTitles: args.excludeTaskTitles,
+        publishedPagesText,
+        signal: args.signal,
+      }),
+    ),
+  );
 }

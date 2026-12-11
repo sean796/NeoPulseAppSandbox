@@ -5,6 +5,7 @@ import { ClientHighlightSplashOverlay } from "./ClientHighlightSplashOverlay";
 import {
   getOrGenerateHighlightExplanation,
   readCachedHighlightExplanation,
+  reshuffleHighlightNextTask,
   type HighlightExplanation,
 } from "@/lib/reporting/reporting-highlight-detail";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
@@ -65,16 +66,19 @@ function tagPillClass(tag: string): string {
 export function ClientHighlightDetailDrawer({
   target,
   existingTaskTitles,
+  reshuffleVersion = 0,
   onApproveTask,
   onClose,
 }: {
   target: SelectedHighlightTarget | null;
   existingTaskTitles: string[];
+  reshuffleVersion?: number;
   onApproveTask: (task: { title: string; detail: string }) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [explanation, setExplanation] = useState<HighlightExplanation | null>(null);
   const [loading, setLoading] = useState(false);
+  const [reshuffling, setReshuffling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [approveState, setApproveState] = useState<"idle" | "saving" | "saved">("idle");
 
@@ -82,11 +86,13 @@ export function ClientHighlightDetailDrawer({
     if (!target) {
       setExplanation(null);
       setLoading(false);
+      setReshuffling(false);
       setError(null);
       setApproveState("idle");
       return;
     }
     setApproveState("idle");
+    setReshuffling(false);
 
     const cached = readCachedHighlightExplanation(target.card.siteId, target.kind, target.text);
     if (cached) {
@@ -119,7 +125,7 @@ export function ClientHighlightDetailDrawer({
       });
 
     return () => controller.abort();
-  }, [target]);
+  }, [target, reshuffleVersion]);
 
   return (
     <PropertySideDrawer
@@ -253,32 +259,68 @@ export function ClientHighlightDetailDrawer({
                     <span className="min-w-0 text-base font-bold leading-snug text-white">
                       {explanation.nextTask.title}
                     </span>
-                    <button
-                      type="button"
-                      disabled={
-                        approveState === "saving" ||
-                        approveState === "saved" ||
-                        existingTaskTitles.includes(
-                          `${target.card.name}: ${explanation.nextTask.title}`,
-                        )
-                      }
-                      onClick={() => {
-                        setApproveState("saving");
-                        void onApproveTask(explanation.nextTask).then((ok) => {
-                          setApproveState(ok ? "saved" : "idle");
-                        });
-                      }}
-                      className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-[#84bd00] text-base font-semibold text-black hover:bg-[#95d000] disabled:opacity-70"
-                    >
-                      {approveState === "saving"
-                        ? "Adding"
-                        : approveState === "saved" ||
-                            existingTaskTitles.includes(
-                              `${target.card.name}: ${explanation.nextTask.title}`,
-                            )
-                          ? "Added"
-                          : "Approve"}
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={reshuffling || approveState === "saving"}
+                        onClick={() => {
+                          setReshuffling(true);
+                          setError(null);
+                          void reshuffleHighlightNextTask({
+                            card: target.card,
+                            text: target.text,
+                            kind: target.kind,
+                            excludeTaskTitles: [
+                              ...existingTaskTitles,
+                              explanation.nextTask.title,
+                            ],
+                          })
+                            .then((res) => {
+                              setExplanation(res.explanation);
+                              setApproveState("idle");
+                              setReshuffling(false);
+                            })
+                            .catch((err) => {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Failed to generate a new task.",
+                              );
+                              setReshuffling(false);
+                            });
+                        }}
+                        className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-zinc-900 text-base font-semibold text-zinc-200 hover:bg-zinc-800 disabled:opacity-60"
+                      >
+                        {reshuffling ? "Shuffling" : "New task"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          reshuffling ||
+                          approveState === "saving" ||
+                          approveState === "saved" ||
+                          existingTaskTitles.includes(
+                            `${target.card.name}: ${explanation.nextTask.title}`,
+                          )
+                        }
+                        onClick={() => {
+                          setApproveState("saving");
+                          void onApproveTask(explanation.nextTask).then((ok) => {
+                            setApproveState(ok ? "saved" : "idle");
+                          });
+                        }}
+                        className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-[#84bd00] text-base font-semibold text-black hover:bg-[#95d000] disabled:opacity-70"
+                      >
+                        {approveState === "saving"
+                          ? "Adding"
+                          : approveState === "saved" ||
+                              existingTaskTitles.includes(
+                                `${target.card.name}: ${explanation.nextTask.title}`,
+                              )
+                            ? "Added"
+                            : "Approve"}
+                      </button>
+                    </div>
                   </div>
                   <p className="mt-1 text-base leading-snug text-zinc-200">
                     {withBoldStats(explanation.nextTask.detail)}

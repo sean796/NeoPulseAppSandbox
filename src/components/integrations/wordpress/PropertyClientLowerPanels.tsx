@@ -235,11 +235,15 @@ export function PropertyClientHighlights({
   meetingNotes,
   recentChange,
   onOpenHighlight,
+  onReshuffleAll,
+  reshufflingAll = false,
 }: {
   meetingNotes: ClientMeetingNotes | null;
   /** Deterministic last-7-days line. Model lines that repeat it are left out. */
   recentChange?: string | null;
   onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
+  onReshuffleAll?: (items: Array<{ text: string; kind: "highlight" | "focus" }>) => void;
+  reshufflingAll?: boolean;
 }) {
   const monthlyHighlights = (meetingNotes?.siteHighlights ?? []).filter((text) => !isRecentWeekLine(text));
   const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
@@ -258,7 +262,19 @@ export function PropertyClientHighlights({
         <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
           Client Highlights &amp; Focus
         </span>
-        <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          {onReshuffleAll && highlightItems.length > 0 ? (
+            <button
+              type="button"
+              disabled={reshufflingAll}
+              onClick={() => onReshuffleAll(highlightItems)}
+              className="inline-flex h-7 w-[7.25rem] shrink-0 items-center justify-center rounded-md bg-zinc-900 text-base font-semibold text-[#84bd00] transition-colors hover:bg-zinc-800 disabled:opacity-60"
+            >
+              {reshufflingAll ? "Shuffling" : "New tasks"}
+            </button>
+          ) : null}
+          <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
+        </div>
       </div>
       {highlightItems.length > 0 ? (
         <ol className="flex flex-col divide-y divide-zinc-800/70">

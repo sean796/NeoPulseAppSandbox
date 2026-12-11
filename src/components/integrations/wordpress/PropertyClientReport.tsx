@@ -28,6 +28,7 @@ import {
   ClientHighlightDetailDrawer,
   type SelectedHighlightTarget,
 } from "./ClientHighlightDetailDrawer";
+import { reshuffleAllHighlightTasks } from "@/lib/reporting/reporting-highlight-detail";
 import { openOrganicReporting } from "@/lib/reporting-nav";
 import {
   createProjectTask,
@@ -487,6 +488,9 @@ export function PropertyClientReport({
     [siteId, siteName, teamId],
   );
 
+  const [reshufflingHighlights, setReshufflingHighlights] = useState(false);
+  const [highlightReshuffleVersion, setHighlightReshuffleVersion] = useState(0);
+
   const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), [siteId]);
   const callout = useMemo(
     () => cachedBrief?.brief.siteCallouts.find((c) => c.siteId === siteId) ?? null,
@@ -710,6 +714,25 @@ export function PropertyClientReport({
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
           recentChange={recentChange}
+          reshufflingAll={reshufflingHighlights}
+          onReshuffleAll={
+            clientCard
+              ? (items) => {
+                  setReshufflingHighlights(true);
+                  void reshuffleAllHighlightTasks({
+                    card: clientCard,
+                    items,
+                    excludeTaskTitles: clientTasks.map((task) => task.title),
+                  })
+                    .then(() => {
+                      setHighlightReshuffleVersion((v) => v + 1);
+                    })
+                    .finally(() => {
+                      setReshufflingHighlights(false);
+                    });
+                }
+              : undefined
+          }
           onOpenHighlight={
             clientCard
               ? (text, kind) => {
@@ -899,6 +922,7 @@ export function PropertyClientReport({
       <ClientHighlightDetailDrawer
         target={selectedHighlightTarget}
         existingTaskTitles={clientTasks.map((task) => task.title)}
+        reshuffleVersion={highlightReshuffleVersion}
         onApproveTask={approveHighlightTask}
         onClose={() => setSelectedHighlightTarget(null)}
       />
