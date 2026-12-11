@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BulkBlogGenerationTab } from "@/components/keyword-research/BulkBlogGenerationTab";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import type { GeneratorFreeFlowBindings } from "@/components/generator/generator-free-flow-bindings";
 import { ContentOptimizerTabContent } from "@/components/content-optimizer/ContentOptimizerTabContent";
 import { setRuntimeDataForSeoApiKey } from "@/lib/integration-api-keys-runtime";
@@ -91,7 +92,13 @@ export const BlogGeneratorShell: React.FC<BlogGeneratorShellProps> = ({
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
-      <BulkBlogGenerationTab variant="prompt" {...sharedTabProps} />
+      <AgentWidgetCanvas
+        surfaceId="studio.blog"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        widgets={{
+          "studio.blog.workspace": () => <BulkBlogGenerationTab variant="prompt" {...sharedTabProps} />,
+        }}
+      />
     </div>
   );
 };

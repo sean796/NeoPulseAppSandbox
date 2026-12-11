@@ -38,6 +38,7 @@ import {
 import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-generator-sections";
 import { useBlogGeneratorSection } from "@/hooks/use-blog-generator-section";
 import { dashboardClusterToArea, managerTabToArea, useTeamPermission } from "@/hooks/use-team-permission";
+import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 
 export interface ManagerMegaMenuNavProps {
   managerTab: string;
@@ -304,10 +305,33 @@ export function ManagerMegaMenuNav({
     [navItemAllowed],
   );
 
-  const navSections = useMemo(
-    () => getManagerNavSections().map(filterSection).filter(Boolean) as ManagerNavSection[],
-    [filterSection],
-  );
+  const appShellLayout = useSurfaceLayout("app.shell");
+  const navOrder = appShellLayout.shell?.navOrder;
+  const hiddenTabs = appShellLayout.shell?.hiddenTabs;
+
+  const navSections = useMemo(() => {
+    const hiddenSet = new Set(hiddenTabs ?? []);
+    const base = getManagerNavSections()
+      .map(filterSection)
+      .filter((sec): sec is ManagerNavSection => Boolean(sec))
+      .filter((sec) => {
+        if (hiddenSet.size === 0) return true;
+        if (hiddenSet.has(sec.id)) return false;
+        const primaryTabs = sec.items.map((item) => item.tab).filter(Boolean) as string[];
+        return primaryTabs.length === 0 || primaryTabs.some((t) => !hiddenSet.has(t));
+      });
+    if (!navOrder || navOrder.length === 0) return base;
+    const rank = new Map<string, number>();
+    navOrder.forEach((tabId, idx) => rank.set(tabId, idx));
+    const sectionRank = (sec: ManagerNavSection): number => {
+      if (rank.has(sec.id)) return rank.get(sec.id)!;
+      for (const item of sec.items) {
+        if (item.tab && rank.has(item.tab)) return rank.get(item.tab)!;
+      }
+      return Number.MAX_SAFE_INTEGER;
+    };
+    return [...base].sort((a, b) => sectionRank(a) - sectionRank(b));
+  }, [filterSection, hiddenTabs, navOrder]);
 
   return (
     <nav

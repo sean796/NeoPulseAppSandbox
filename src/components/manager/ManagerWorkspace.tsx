@@ -244,7 +244,15 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           )}
         >
           {managerTab === "integrations" ? (
-            <IntegrationsTab onNavigateToSapGenerator={onNavigateToSapGenerator} />
+            <AgentWidgetCanvas
+              surfaceId="sites.property"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+              widgets={{
+                "sites.property.workspace": () => (
+                  <IntegrationsTab onNavigateToSapGenerator={onNavigateToSapGenerator} />
+                ),
+              }}
+            />
           ) : null}
         </TabsContent>
 

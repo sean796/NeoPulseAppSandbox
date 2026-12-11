@@ -213,13 +213,47 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		if ( isset( $shell['rightRailWidth'] ) && ( ! is_int( $shell['rightRailWidth'] ) || $shell['rightRailWidth'] < 0 || $shell['rightRailWidth'] > 120 ) ) {
 			return self::fail( 'shell.rightRailWidth must be an integer between 0 and 120.' );
 		}
-		if ( isset( $shell['navOrder'] ) && ! is_array( $shell['navOrder'] ) ) {
-			return self::fail( 'shell.navOrder must be an array of tab ids.' );
+		$valid_tabs = self::app_shell_tab_ids();
+		if ( isset( $shell['homeTab'] ) ) {
+			if ( ! is_string( $shell['homeTab'] ) || ! in_array( $shell['homeTab'], $valid_tabs, true ) ) {
+				return self::fail( 'shell.homeTab must be a valid top-nav tab id.', array( 'validTabs' => $valid_tabs ) );
+			}
 		}
-		if ( isset( $shell['hiddenTabs'] ) && ! is_array( $shell['hiddenTabs'] ) ) {
-			return self::fail( 'shell.hiddenTabs must be an array of tab ids.' );
+		if ( isset( $shell['navOrder'] ) ) {
+			if ( ! is_array( $shell['navOrder'] ) ) {
+				return self::fail( 'shell.navOrder must be an array of tab ids.' );
+			}
+			foreach ( $shell['navOrder'] as $tab_id ) {
+				if ( ! is_string( $tab_id ) || ! in_array( $tab_id, $valid_tabs, true ) ) {
+					return self::fail( 'Unknown tab id in shell.navOrder: ' . (string) $tab_id, array( 'validTabs' => $valid_tabs ) );
+				}
+			}
+		}
+		if ( isset( $shell['hiddenTabs'] ) ) {
+			if ( ! is_array( $shell['hiddenTabs'] ) ) {
+				return self::fail( 'shell.hiddenTabs must be an array of tab ids.' );
+			}
+			$hidden_set = array();
+			foreach ( $shell['hiddenTabs'] as $tab_id ) {
+				if ( ! is_string( $tab_id ) || ! in_array( $tab_id, $valid_tabs, true ) ) {
+					return self::fail( 'Unknown tab id in shell.hiddenTabs: ' . (string) $tab_id, array( 'validTabs' => $valid_tabs ) );
+				}
+				$hidden_set[ $tab_id ] = true;
+			}
+			if ( count( $hidden_set ) >= count( $valid_tabs ) ) {
+				return self::fail( 'Cannot hide every top-nav tab; at least one tab must remain visible.' );
+			}
 		}
 		return array( 'ok' => true );
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private static function app_shell_tab_ids(): array {
+		$factory = self::factory_surface( 'app.shell' );
+		$order   = $factory['shell']['navOrder'] ?? array();
+		return is_array( $order ) ? array_values( array_filter( $order, 'is_string' ) ) : array();
 	}
 
 	/**

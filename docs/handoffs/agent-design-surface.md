@@ -59,7 +59,12 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 - Endpoint: `POST /api/design-surface/mcp`, JSON-RPC 2.0, protocol `2024-11-05`, server name `neo-pulse-design-surface`.
 - Auth: `Authorization: Bearer dsn_...` (48 hex after the prefix). Stored as SHA-256 only. Shown once when issued.
 - Each token acts as the user who issued it. Brand tools are allowed only for owner or admin.
-- Tools: `list_design_controls`, `list_google_fonts`, `get_my_design`, `patch_my_design`, `reset_my_design`, `list_design_users`, `get_user_design`, `list_brand_designs`, `get_brand_design`, `create_brand_design`, `patch_brand_design`, `reset_brand_design`, `list_brand_assignments`, `assign_brand_design`.
+- Tools (40 total):
+  - **Discovery & Agent Widget Layer (14):** `get_agent_design_guide`, `get_layout_map`, `list_widget_surfaces`, `list_widget_catalog`, `get_surface_layout`, `set_surface_layout`, `batch_widget_ops` (supports `dryRun: true`), `move_widget`, `update_widget`, `add_widget`, `remove_widget`, `manage_surface_section`, `reset_surface_layout` (`confirm: true`), `clone_surface_layout`.
+  - **Tokens, Brands & History (26):** `list_design_controls`, `list_google_fonts`, `validate_design_patch`, `get_design_diff`, `list_design_presets`, `apply_design_preset`, `clone_design`, `list_design_history`, `restore_design_revision`, `get_my_design`, `patch_my_design`, `reset_my_design`, `list_my_tokens`, `list_design_users`, `get_user_design`, `list_brand_designs`, `get_brand_design`, `create_brand_design`, `patch_brand_design`, `rename_brand_design`, `delete_brand_design`, `reset_brand_design`, `list_brand_assignments`, `assign_brand_design`, `unassign_brand_design`, `bulk_assign_brand_design`.
+- **REST parity:** All `/api/design-surface/*` REST endpoints accept `Authorization: Bearer dsn_...` alongside browser session cookies, including `GET guide`, `GET {target}/map`, `GET widgets/surfaces`, `GET widgets/catalog`, `GET/PUT {target}/surfaces/{surfaceId}`, `POST {target}/surfaces/{surfaceId}/ops`, and `POST {target}/surfaces/{surfaceId}/reset`.
+- **No visual builder UI:** Widget layouts are strictly MCP/REST controlled per user (`neo_pulse_design_user`) and per brand (`neo_pulse_design_brands`) across all 18 surfaces via `AgentWidgetCanvas` and `AgentSplitFrame`.
+- **API docs:** Full documentation lives in `docs/api/design-surface/` (`agent-map.md`, `overview.md`, `authentication.md`, `widget-tree-schema.md`, `surfaces-and-widgets.md`, `mcp-tools.md`, `rest-endpoints.md`, `agent-recipes.md`) and is registered in `docs/api/_manifest.json`.
 - Tool errors come back with `isError: true` and the same message the route would return.
 
 ## Rules that must hold

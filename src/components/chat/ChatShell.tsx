@@ -12,6 +12,7 @@ import { ChatFloHuddleJoinPopup } from "@/components/chat/calls/ChatFloHuddleJoi
 import { useChatShellState } from "@/components/chat/layout/useChatShellState";
 import { ChatDefaultLayout } from "@/components/chat/layout/ChatDefaultLayout";
 import { ChatMinimalLayout } from "@/components/chat/layout/ChatMinimalLayout";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import { channelTitle } from "@/components/chat/layout/chat-shell-utils";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui";
 
@@ -34,7 +35,14 @@ export function ChatShell(): React.ReactElement {
       className={chatThemedRootClass(SEO_WORKSPACE_TYPO_CLASS)}
       {...chatRootDataAttrs(appearance)}
     >
-      {layoutMode === "minimal" ? <ChatMinimalLayout vm={vm} /> : <ChatDefaultLayout vm={vm} />}
+      <AgentWidgetCanvas
+        surfaceId="chat.workspace"
+        className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+        widgets={{
+          "chat.workspace": () =>
+            layoutMode === "minimal" ? <ChatMinimalLayout vm={vm} /> : <ChatDefaultLayout vm={vm} />,
+        }}
+      />
 
       {personalizationOpen ? (
         <ChatPersonalizationModal open={personalizationOpen} onOpenChange={setPersonalizationOpen} />

@@ -11,6 +11,7 @@ import {
   factoryUserDesign,
   isDesignColor,
 } from "@/lib/design-surface/design-surface-catalog";
+import { DESIGN_SURFACE_IDS, DESIGN_WIDGET_IDS } from "@/lib/design-surface/design-surface-widgets";
 import {
   DEFAULT_WHITE_LABEL_THEME,
   EMBEDDED_PULSE_THEME,
@@ -193,6 +194,32 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(out.valid).toBe(true);
     expect(out.badOk).toBe(false);
     expect(out.hasHint).toBe(true);
+  });
+
+  it("TS and PHP widget catalogs share the exact same surfaces and widget IDs and reject invalid app.shell nav settings", () => {
+    const widgetsPhp = join(PLUGIN_DESIGN_DIR, "class-design-surface-widgets.php");
+    const script = [
+      "define('ABSPATH', '/');",
+      "require getenv('FONTS_FILE');",
+      "require getenv('CATALOG_FILE');",
+      "require getenv('WIDGETS_FILE');",
+      "$surfaces = Neo_Pulse_App_Design_Surface_Widgets::surface_ids();",
+      "$widgets = array_keys( Neo_Pulse_App_Design_Surface_Widgets::catalog()['widgets'] );",
+      "$badTab = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'app.shell', array( 'sections' => array(), 'shell' => array( 'navOrder' => array( 'not-a-real-tab' ) ) ) );",
+      "$allTabs = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'app.shell' )['shell']['navOrder'];",
+      "$hideAll = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'app.shell', array( 'sections' => array(), 'shell' => array( 'hiddenTabs' => $allTabs ) ) );",
+      "echo json_encode( array( 'surfaces' => $surfaces, 'widgets' => $widgets, 'badTabOk' => $badTab['ok'], 'hideAllOk' => $hideAll['ok'] ) );",
+    ].join("\n");
+    const out = JSON.parse(
+      execFileSync("php", ["-r", script], {
+        env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP, WIDGETS_FILE: widgetsPhp },
+        encoding: "utf8",
+      }),
+    ) as { surfaces: string[]; widgets: string[]; badTabOk: boolean; hideAllOk: boolean };
+    expect(out.surfaces).toEqual([...DESIGN_SURFACE_IDS]);
+    expect(out.widgets).toEqual([...DESIGN_WIDGET_IDS]);
+    expect(out.badTabOk).toBe(false);
+    expect(out.hideAllOk).toBe(false);
   });
 });
 

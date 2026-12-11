@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SEO_WORKSPACE_BODY_SCROLL_CLASS } from "@/components/seo/seo-workspace-layout";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import { useTeam } from "@/contexts/TeamContext";
 import {
   clearHostedSiteCache,
@@ -133,64 +134,71 @@ export function PulseHostTabContent() {
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-hidden font-sans text-base">
-      {route.view === "site" ? (
-        <SiteProfilePage
-          route={route}
-          groups={groups}
-          groupsLoading={loading}
-          canAdmin={canAdmin}
-          teamMembers={teamMembers}
-          onEnvironmentAction={onEnvironmentAction}
-          onAddEnvironment={(g) => setDialog({ kind: "add", group: g })}
-          onManageTags={(g) => setDialog({ kind: "tags", group: g })}
-          onReloadGroups={load}
-        />
-      ) : (
-        <>
-          <MySitesHeader canAdmin={canAdmin} onAddSite={() => setDialog({ kind: "add", group: null })} />
-          <MySitesTabs active={tab} counts={counts} onChange={setTab} />
-          <MySitesToolbar
-            filters={filters}
-            onFiltersChange={setFilters}
-            tags={tags}
-            phpVersions={phpVersions}
-            canAdmin={canAdmin}
-            onManageTags={() => setDialog({ kind: "tags", group: null })}
-            onAddUserToAllSites={() => {
-              setUsersEnv(null);
-              setDialog({ kind: "users" });
-            }}
-            onDownloadCsv={downloadCsv}
-          />
-          <p className={cn(MY_SITES_STATUS_LINE, error ? "text-ui-danger-hover" : "")} title={error || notice || undefined}>
-            <span className="break-words">{error || notice}</span>
-          </p>
-          <div className={cn(SEO_WORKSPACE_BODY_SCROLL_CLASS, "flex flex-col gap-4 pb-4")}>
-            {inventoryTab ? (
-              <InventoryTable kind={tab === "plugins" ? "plugins" : "themes"} rows={inventoryRows(visible, tab === "plugins" ? "plugins" : "themes")} loading={loading} />
-            ) : null}
-            {!inventoryTab && loading && groups.length === 0 ? <div className={cn(MY_SITES_CARD, "h-32")} aria-busy /> : null}
-            {!inventoryTab && !loading && visible.length === 0 ? (
-              <div className={cn(MY_SITES_CARD, "flex h-32 items-center justify-center text-muted-foreground")}>
-                {groups.length === 0 ? "No hosted sites yet. Use Add site to provision your first WordPress environment." : "No sites match the current tab and filters."}
-              </div>
-            ) : null}
-            {!inventoryTab
-              ? visible.map((group) => (
-                  <SiteGroupCard
-                    key={group.id}
-                    group={group}
-                    canAdmin={canAdmin}
-                    onAddEnvironment={(g) => setDialog({ kind: "add", group: g })}
-                    onManageTags={(g) => setDialog({ kind: "tags", group: g })}
-                    onEnvironmentAction={(action, env) => void onEnvironmentAction(action, env)}
-                    onOpenSite={(g, env) => setPulseHostRoute({ view: "site", groupId: g.id, envId: env?.id ?? null, section: "overview" })}
-                  />
-                ))
-              : null}
-          </div>
-        </>
-      )}
+      <AgentWidgetCanvas
+        surfaceId="hosting.pulse-host"
+        className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+        widgets={{
+          "hosting.details_pane": () =>
+            route.view === "site" ? (
+              <SiteProfilePage
+                route={route}
+                groups={groups}
+                groupsLoading={loading}
+                canAdmin={canAdmin}
+                teamMembers={teamMembers}
+                onEnvironmentAction={onEnvironmentAction}
+                onAddEnvironment={(g) => setDialog({ kind: "add", group: g })}
+                onManageTags={(g) => setDialog({ kind: "tags", group: g })}
+                onReloadGroups={load}
+              />
+            ) : (
+              <>
+                <MySitesHeader canAdmin={canAdmin} onAddSite={() => setDialog({ kind: "add", group: null })} />
+                <MySitesTabs active={tab} counts={counts} onChange={setTab} />
+                <MySitesToolbar
+                  filters={filters}
+                  onFiltersChange={setFilters}
+                  tags={tags}
+                  phpVersions={phpVersions}
+                  canAdmin={canAdmin}
+                  onManageTags={() => setDialog({ kind: "tags", group: null })}
+                  onAddUserToAllSites={() => {
+                    setUsersEnv(null);
+                    setDialog({ kind: "users" });
+                  }}
+                  onDownloadCsv={downloadCsv}
+                />
+                <p className={cn(MY_SITES_STATUS_LINE, error ? "text-ui-danger-hover" : "")} title={error || notice || undefined}>
+                  <span className="break-words">{error || notice}</span>
+                </p>
+                <div className={cn(SEO_WORKSPACE_BODY_SCROLL_CLASS, "flex flex-col gap-4 pb-4")}>
+                  {inventoryTab ? (
+                    <InventoryTable kind={tab === "plugins" ? "plugins" : "themes"} rows={inventoryRows(visible, tab === "plugins" ? "plugins" : "themes")} loading={loading} />
+                  ) : null}
+                  {!inventoryTab && loading && groups.length === 0 ? <div className={cn(MY_SITES_CARD, "h-32")} aria-busy /> : null}
+                  {!inventoryTab && !loading && visible.length === 0 ? (
+                    <div className={cn(MY_SITES_CARD, "flex h-32 items-center justify-center text-muted-foreground")}>
+                      {groups.length === 0 ? "No hosted sites yet. Use Add site to provision your first WordPress environment." : "No sites match the current tab and filters."}
+                    </div>
+                  ) : null}
+                  {!inventoryTab
+                    ? visible.map((group) => (
+                        <SiteGroupCard
+                          key={group.id}
+                          group={group}
+                          canAdmin={canAdmin}
+                          onAddEnvironment={(g) => setDialog({ kind: "add", group: g })}
+                          onManageTags={(g) => setDialog({ kind: "tags", group: g })}
+                          onEnvironmentAction={(action, env) => void onEnvironmentAction(action, env)}
+                          onOpenSite={(g, env) => setPulseHostRoute({ view: "site", groupId: g.id, envId: env?.id ?? null, section: "overview" })}
+                        />
+                      ))
+                    : null}
+                </div>
+              </>
+            ),
+        }}
+      />
       <AddSiteDialog
         open={dialog.kind === "add"}
         group={dialog.kind === "add" ? dialog.group : null}
