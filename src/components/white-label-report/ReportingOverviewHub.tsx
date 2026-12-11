@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
-import { SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
+import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
@@ -40,7 +40,6 @@ import {
 import {
   aiDeltaPill,
   formatAddedMonth,
-  gaugeWidthPct,
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
@@ -61,6 +60,7 @@ import {
   type DonePriorityFixesBySite,
   readCachedReportingOverviewBrief,
   readCachedReportingOverviewSnapshot,
+  REPORTING_OVERVIEW_SNAPSHOT_VERSION,
   readLatestCachedReportingOverviewBrief,
   refreshSitePriorityFixes,
   writeCachedReportingOverviewBrief,
@@ -579,13 +579,10 @@ function OverviewSiteCard({
     seasonLabel,
     aiVisibilityPct,
     aiVisibilityDelta,
+    aiSentimentScore,
   } = card.metrics;
   const nowLabel = monthLabel || "Last mo";
   const prevLabel = priorMonthLabel || "Prior";
-  const sessionsHeading =
-    monthLabel && priorMonthLabel
-      ? `${monthLabel} vs ${priorMonthLabel} sessions`
-      : "GA4 sessions";
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
 
   const nameAndTone = (
@@ -620,9 +617,10 @@ function OverviewSiteCard({
   );
 
   const metricsBlock = (
-      <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className={CLIENT_METRIC_TILE_GRID}>
           <SessionCompareTile
-            heading={sessionsHeading}
+            heading="MOM - Clicks"
+            ariaLabel="Month over month clicks"
             headerExtra={
               <>
                 {addedLabel ? (
@@ -640,7 +638,8 @@ function OverviewSiteCard({
             emptyLabel="No GA4 data"
           />
           <SessionCompareTile
-            heading="7d search clicks"
+            heading="WOW - Clicks"
+            ariaLabel="Week over week clicks"
             headerExtra={<MetricPill pill={weekGrowthPill(clicks7dPct ?? null)} />}
             delta={<MetricPill pill={weekDeltaPill(clicks7dPct ?? null)} />}
             nowLabel={weekLabel || "This wk"}
@@ -651,29 +650,11 @@ function OverviewSiteCard({
             emptyLabel="No weekly clicks"
           />
 
-          <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 tabular-nums">
-                <span className="text-base font-medium text-zinc-400">AI visibility</span>
-                {aiVisibilityPct !== null ? (
-                  <span className="text-lg font-bold text-white">
-                    {aiVisibilityPct.toFixed(1)}%
-                  </span>
-                ) : (
-                  <span className="text-base text-muted-foreground">Not tracked yet</span>
-                )}
-              </div>
-              <MetricPill pill={aiDeltaPill(aiVisibilityDelta)} />
-            </div>
-            {aiVisibilityPct !== null ? (
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-app-data"
-                  style={{ width: `${gaugeWidthPct(aiVisibilityPct)}%` }}
-                />
-              </div>
-            ) : null}
-          </div>
+          <AiVisibilitySentimentTile
+            visibilityPct={aiVisibilityPct}
+            sentimentScore={aiSentimentScore ?? null}
+            delta={<MetricPill pill={aiDeltaPill(aiVisibilityDelta)} />}
+          />
       </div>
   );
 
@@ -905,6 +886,8 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [rollbacks, setRollbacks] = useState<SeoRollbackCandidate[]>([]);
 
   const briefAbortRef = useRef<AbortController | null>(null);
+  const metricsRef = useRef(metrics);
+  metricsRef.current = metrics;
   const siteRefreshAbortRef = useRef<Map<string, AbortController>>(new Map());
   const defaultProjectIdRef = useRef<number | null>(null);
 
@@ -1327,8 +1310,23 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       };
     }
 
+    const held = metricsRef.current;
+    const metricsLackSentiment = Boolean(
+      held?.clients.some((client) => {
+        const blocks = [client.monthly?.ai, client.weekly?.ai];
+        return blocks.some((ai) => ai != null && !Object.prototype.hasOwnProperty.call(ai, "sentimentScore"));
+      }),
+    );
     if (!hasInitialCache) {
       void loadCachedOverview();
+    } else if (metricsLackSentiment) {
+      void fetchWeeklySummaryMetrics(ctrl.signal)
+        .then((data) => {
+          if (ctrl.signal.aborted) return;
+          writeCachedReportingOverviewSnapshot(data);
+          setMetrics(data);
+        })
+        .catch(() => {});
     }
     void fetchRollbackCandidates(ctrl.signal).then((items) => {
       if (!ctrl.signal.aborted) setRollbacks(items);
@@ -1341,7 +1339,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       }
       siteRefreshAbortRef.current.clear();
     };
-  }, [hasInitialCache, loadCachedOverview, shareToken]);
+  }, [hasInitialCache, loadCachedOverview, shareToken, REPORTING_OVERVIEW_SNAPSHOT_VERSION]);
 
   const cards = useMemo(
     () => (metrics ? baselineClientCards(metrics) : []),

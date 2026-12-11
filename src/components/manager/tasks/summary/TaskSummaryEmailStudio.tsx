@@ -18,9 +18,16 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-seo-updates";
 import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 import {
+  auditRunsToSummaryTasks,
+  enrichManagerTasksWithRunDocs,
+  fetchCompletedAuditRunsForSummary,
+  nextMonthEditorialToSummaryTasks,
+} from "@/lib/task-summary-email/task-summary-email-audit-runs";
+import {
   buildTaskSummaryPacketFromSelection,
   defaultSummaryRange,
   managerTasksToSummaryTasks,
+  primaryTaskDocumentUrl,
 } from "@/lib/task-summary-email/task-summary-email-sources";
 import {
   buildTaskClientOptions,
@@ -111,15 +118,20 @@ export type TaskSummaryEmailStudioProps = {
   tasks: TeamTask[];
   /** Same checkbox selection as the permanent left dock. */
   checkedTaskIds: Set<number>;
+  /** Controls the far-left Email Settings slide-over drawer. */
+  settingsOpen?: boolean;
+  onCloseSettings?: () => void;
 };
 
 /**
- * Summary canvas + email panel only.
+ * Summary canvas + far-left slide-over email settings drawer.
  * Left dock stays permanently in TasksShell (shared StudioLeftDock).
  */
 export function TaskSummaryEmailStudio({
   tasks,
   checkedTaskIds,
+  settingsOpen = false,
+  onCloseSettings,
 }: TaskSummaryEmailStudioProps): React.ReactElement {
   const { user } = useAuth();
   const { activeTeam, members } = useTeam();
@@ -273,13 +285,23 @@ export function TaskSummaryEmailStudio({
         try {
           const detail = await fetchTaskDetail(teamId, numericId);
           if (signal.aborted) return sourceTask;
+          const detailLinks = Array.isArray(detail.task?.links) && detail.task.links.length > 0
+            ? detail.task.links
+            : sourceTask.links;
+          const docUrl = primaryTaskDocumentUrl(detailLinks) ?? sourceTask.docUrl;
           const subTitles = (detail.subtasks ?? [])
             .map((sub) => sub.title.trim())
             .filter(Boolean);
-          if (subTitles.length === 0) return sourceTask;
+          if (subTitles.length === 0) {
+            return docUrl !== sourceTask.docUrl || detailLinks !== sourceTask.links
+              ? { ...sourceTask, links: detailLinks, ...(docUrl ? { docUrl } : {}) }
+              : sourceTask;
+          }
           const summaryLine = subTitles.join("; ");
           return {
             ...sourceTask,
+            links: detailLinks,
+            ...(docUrl ? { docUrl } : {}),
             description: sourceTask.description
               ? `${sourceTask.description}\n${summaryLine}`
               : summaryLine,
@@ -289,9 +311,15 @@ export function TaskSummaryEmailStudio({
           return sourceTask;
         }
       });
-      const [enrichedSelectedTasks, metrics, seoNewsletterJson, changelogEntries] =
+      const [enrichedSelectedTasks, auditRuns, metrics, seoNewsletterJson, changelogEntries] =
         await Promise.all([
           enrichTasks,
+          fetchCompletedAuditRunsForSummary({
+            teamId,
+            rangeStartIso: draft.rangeStartIso,
+            rangeEndIso: draft.rangeEndIso,
+            signal,
+          }),
           fetchWeeklySummaryMetrics(signal),
           loadSeoNewsletterForDraft().catch(() => null),
           loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
@@ -301,8 +329,18 @@ export function TaskSummaryEmailStudio({
       if (signal.aborted) {
         throw new DOMException("Summary timed out", "AbortError");
       }
+      const managerTasksWithDocs = enrichManagerTasksWithRunDocs(enrichedSelectedTasks, auditRuns);
+      const auditTasks = auditRunsToSummaryTasks({
+        runs: auditRuns,
+        existingTasks: managerTasksWithDocs,
+        siteNameById,
+      });
+      const editorialTasks = nextMonthEditorialToSummaryTasks({
+        clients: metrics.clients,
+        completedAt: draft.rangeEndIso,
+      });
       const packet = buildTaskSummaryPacketFromSelection({
-        selectedTasks: enrichedSelectedTasks,
+        selectedTasks: [...managerTasksWithDocs, ...auditTasks, ...editorialTasks],
         rangeStartIso: draft.rangeStartIso,
         rangeEndIso: draft.rangeEndIso,
       });
@@ -463,21 +501,18 @@ export function TaskSummaryEmailStudio({
         />
       </main>
 
-      <aside
-        aria-label="Summary email settings"
-        className="flex w-[24rem] min-w-[24rem] max-w-[24rem] shrink-0 flex-col overflow-hidden border-l border-white/10 bg-black"
-      >
-        <TaskSummaryEmailDock
-          draft={draft}
-          members={members}
-          onChange={setDraft}
-          onSaveDeliveryDefaults={handleSaveDeliveryDefaults}
-          onSend={() => void handleSend()}
-          sendDisabled={!teamId || busy !== "idle"}
-          sendBusy={busy === "send"}
-          statusLine={statusLine}
-        />
-      </aside>
+      <TaskSummaryEmailDock
+        open={settingsOpen}
+        onClose={() => onCloseSettings?.()}
+        draft={draft}
+        members={members}
+        onChange={setDraft}
+        onSaveDeliveryDefaults={handleSaveDeliveryDefaults}
+        onSend={() => void handleSend()}
+        sendDisabled={!teamId || busy !== "idle"}
+        sendBusy={busy === "send"}
+        statusLine={statusLine}
+      />
     </div>
   );
 }

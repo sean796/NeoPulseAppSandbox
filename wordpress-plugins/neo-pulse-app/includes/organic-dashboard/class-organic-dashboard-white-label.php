@@ -209,7 +209,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	 * @param array<string,mixed> $site
 	 * @return array<string,mixed>|null
 	 */
-	private static function monthly_editorial_for_site( array $site, string $month_ym ): ?array {
+	public static function monthly_editorial_for_site( array $site, string $month_ym ): ?array {
 		$site_id      = trim( (string) ( $site['id'] ?? '' ) );
 		$site_url     = trim( (string) ( $site['siteUrl'] ?? '' ) );
 		$username     = trim( (string) ( $site['username'] ?? '' ) );

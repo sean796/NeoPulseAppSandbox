@@ -2,13 +2,15 @@
  * Convert Manager Tasks into summary source packets and baseline drafts.
  */
 
-import type { TeamTask } from "@/lib/tasks-types";
+import type { TaskLink, TeamTask } from "@/lib/tasks-types";
 import { taskSiteIds } from "@/lib/tasks-filter";
 import {
   emptyTaskSummaryDraft,
   makeListItem,
+  normalizeTaskSummaryUrl,
   type TaskSummaryDeliveryDefaults,
   type TaskSummaryEmailDraft,
+  type TaskSummaryListItem,
   type TaskSummarySourcePacket,
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
@@ -73,6 +75,36 @@ function siteNameFor(
   return siteNameById?.get(id) ?? id;
 }
 
+/** Pick the primary document/deliverable URL from task links (Google Docs first, then Drive, then first link). */
+export function primaryTaskDocumentUrl(
+  links?: Array<{ url?: string; label?: string }> | null,
+): string | undefined {
+  if (!Array.isArray(links) || links.length === 0) return undefined;
+  const valid: string[] = [];
+  for (const entry of links) {
+    const url = normalizeTaskSummaryUrl(entry?.url);
+    if (url) valid.push(url);
+  }
+  if (valid.length === 0) return undefined;
+  const doc = valid.find((url) => url.toLowerCase().includes("docs.google.com"));
+  if (doc) return doc;
+  const drive = valid.find((url) => url.toLowerCase().includes("drive.google.com"));
+  if (drive) return drive;
+  return valid[0];
+}
+
+function sanitizeTaskLinks(links?: TaskLink[] | null): TaskLink[] {
+  if (!Array.isArray(links)) return [];
+  const out: TaskLink[] = [];
+  for (const entry of links) {
+    const url = normalizeTaskSummaryUrl(entry?.url);
+    if (!url) continue;
+    const label = typeof entry?.label === "string" ? entry.label.trim() : "";
+    out.push(label ? { url, label } : { url });
+  }
+  return out;
+}
+
 function fromManagerTask(
   task: TeamTask,
   siteNameById?: Map<string, string>,
@@ -80,6 +112,8 @@ function fromManagerTask(
   const ids = taskSiteIds(task);
   const names = ids.map((id) => siteNameFor(id, siteNameById));
   const primaryId = ids[0] ?? "";
+  const links = sanitizeTaskLinks(task.links);
+  const docUrl = primaryTaskDocumentUrl(links);
   return {
     id: `manager-${task.id}`,
     source: "manager",
@@ -92,6 +126,8 @@ function fromManagerTask(
     siteNames: names,
     completedAt: parseDay(task.completedAt),
     dueDate: parseDay(task.dueDate),
+    ...(links.length > 0 ? { links } : {}),
+    ...(docUrl ? { docUrl } : {}),
   };
 }
 
@@ -261,19 +297,21 @@ export function buildBaselineTaskSummaryDraft(args: {
     .map((task) => {
       const due = formatDueDateLabel(task.dueDate);
       const label = due ? `${task.title.trim()} (Due ${due})` : task.title;
-      return makeListItem(label, `next-${task.id}`);
+      const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
+      return makeListItem(label, `next-${task.id}`, url);
     });
   draft.waitingOnYou = [];
   draft.clientCards = args.metrics
     ? attachDoneTasksToCards(baselineClientCards(args.metrics), packet)
     : [];
+  draft.executiveDocs = collectUnmappedCompletedDocs(draft.clientCards, packet);
 
   return draft;
 }
 
-const MAX_DONE_PER_CARD = 3;
+const MAX_DONE_PER_CARD = 20;
 
-/** Put each site's completed Manager tasks (max 3 titles) on the matching client card. */
+/** Put each site's completed tasks and deduped audit runs on the matching client card. */
 function attachDoneTasksToCards(
   cards: ReturnType<typeof baselineClientCards>,
   packet: TaskSummarySourcePacket,
@@ -283,9 +321,38 @@ function attachDoneTasksToCards(
     const completed = bySite.get(card.siteId) ?? [];
     return {
       ...card,
-      doneTasks: completed.slice(0, MAX_DONE_PER_CARD).map((task) =>
-        makeListItem(task.title.trim() || "Untitled task", `done-${card.siteId}-${task.id}`),
-      ),
+      doneTasks: completed.slice(0, MAX_DONE_PER_CARD).map((task) => {
+        const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
+        return makeListItem(task.title.trim() || "Untitled task", `done-${card.siteId}-${task.id}`, url);
+      }),
     };
   });
+}
+
+/**
+ * Completed tasks that carry a document link but are not attached to any client card
+ * (for example NEO Pulse internal tasks or cross-account hand-off docs).
+ */
+function collectUnmappedCompletedDocs(
+  cards: ReturnType<typeof baselineClientCards>,
+  packet: TaskSummarySourcePacket,
+): TaskSummaryListItem[] {
+  const cardSiteIds = new Set(cards.map((card) => card.siteId));
+  const seenUrls = new Set<string>();
+  const out: TaskSummaryListItem[] = [];
+  for (const task of packet.completedInPeriod) {
+    const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
+    if (!url || seenUrls.has(url)) continue;
+    const taskSites = task.siteIds?.length ? task.siteIds : task.siteId ? [task.siteId] : [];
+    const onClientCard = taskSites.some((siteId) => cardSiteIds.has(siteId));
+    if (onClientCard) continue;
+    seenUrls.add(url);
+    const title = task.title.trim() || "Untitled document";
+    const label =
+      task.siteName && task.siteName !== "Across accounts" && !title.toLowerCase().startsWith(task.siteName.toLowerCase())
+        ? `${task.siteName}: ${title}`
+        : title;
+    out.push(makeListItem(label, `exec-doc-${task.id}`, url));
+  }
+  return out.slice(0, MAX_DONE_PER_CARD);
 }

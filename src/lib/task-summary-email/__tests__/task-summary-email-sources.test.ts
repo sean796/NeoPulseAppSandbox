@@ -109,4 +109,74 @@ describe("task-summary-email-sources multi-client", () => {
       "FAQ refresh (Due Dec 10, 2026)",
     ]);
   });
+
+  it("attaches more than 3 completed tasks and audit runs onto matching client cards", () => {
+    const packet = buildTaskSummaryPacketFromSelection({
+      selectedTasks: [
+        task({ id: "manager-1", title: "Task 1", siteId: "site-bm", siteName: "Blind Magic" }),
+        task({ id: "manager-2", title: "Task 2", siteId: "site-bm", siteName: "Blind Magic" }),
+        task({ id: "manager-3", title: "Task 3", siteId: "site-bm", siteName: "Blind Magic" }),
+        task({
+          id: "agent-run-4",
+          source: "agent_run",
+          title: "AISEO Blog Audit (10 pages)",
+          siteId: "site-bm",
+          siteName: "Blind Magic",
+        }),
+        task({
+          id: "agent-run-5",
+          source: "agent_run",
+          title: "Cannibalization Audit (4 redirects)",
+          siteId: "site-bm",
+          siteName: "Blind Magic",
+        }),
+      ],
+      rangeStartIso: "2026-11-25",
+      rangeEndIso: "2026-12-01",
+    });
+    const draft = buildBaselineTaskSummaryDraft({ packet, metrics: METRICS_FIXTURE });
+    const magic = draft.clientCards.find((card) => card.siteId === "site-bm");
+    expect(magic?.doneTasks.map((row) => row.text)).toEqual([
+      "Task 1",
+      "Task 2",
+      "Task 3",
+      "AISEO Blog Audit (10 pages)",
+      "Cannibalization Audit (4 redirects)",
+    ]);
+  });
+
+  it("propagates Google Doc links onto client Done tasks and unmapped tasks into executiveDocs", () => {
+    const bmDoc = "https://docs.google.com/document/d/doc-bm-218/edit";
+    const pulseDoc = "https://docs.google.com/document/d/doc-pulse-155/edit";
+    const packet = buildTaskSummaryPacketFromSelection({
+      selectedTasks: [
+        task({
+          id: "manager-218",
+          title: "Cellular Shade Buyer Questions",
+          siteId: "site-bm",
+          siteName: "Blind Magic",
+          links: [
+            { url: "https://blindmagic.com/blog/honeycomb-shades-vs-solera-soft/", label: "Live post" },
+            { url: bmDoc, label: "Executive Hand-Off Report" },
+          ],
+        }),
+        task({
+          id: "manager-155",
+          title: "Weekly Summary Email GA4 and Seasonality",
+          siteId: "neo-pulse-internal",
+          siteName: "NEO Pulse",
+          links: [{ url: pulseDoc, label: "Hand-Off Doc" }],
+        }),
+      ],
+      rangeStartIso: "2026-12-05",
+      rangeEndIso: "2026-12-11",
+    });
+
+    const draft = buildBaselineTaskSummaryDraft({ packet, metrics: METRICS_FIXTURE });
+    const magic = draft.clientCards.find((card) => card.siteId === "site-bm");
+    expect(magic?.doneTasks[0]?.url).toBe(bmDoc);
+    expect(draft.executiveDocs).toHaveLength(1);
+    expect(draft.executiveDocs?.[0]?.text).toBe("NEO Pulse: Weekly Summary Email GA4 and Seasonality");
+    expect(draft.executiveDocs?.[0]?.url).toBe(pulseDoc);
+  });
 });

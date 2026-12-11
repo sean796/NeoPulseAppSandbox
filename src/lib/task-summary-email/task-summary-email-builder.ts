@@ -90,6 +90,19 @@ function formatLeadInHtml(raw: string): string {
 
 const DIVIDER = `border-bottom:1px solid #27272a;`;
 
+function isGoogleDocUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return lower.includes("docs.google.com") || lower.includes("drive.google.com");
+}
+
+function itemLinkSuffixHtml(url?: string): string {
+  const trimmed = url?.trim() ?? "";
+  if (!trimmed) return "";
+  const safeUrl = escapeHtml(trimmed);
+  const badge = isGoogleDocUrl(trimmed) ? "Open Doc &rarr;" : "View &rarr;";
+  return ` <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-left:6px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:${TASK_SUMMARY_ACCENT};text-decoration:none;white-space:nowrap;">${badge}</a>`;
+}
+
 /** Stacked bullets with hairline dividers (Gmail-safe tables). */
 function dividerListHtml(
   items: TaskSummaryListItem[],
@@ -102,9 +115,13 @@ function dividerListHtml(
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0;border-collapse:collapse;">${rows
     .map((item, index) => {
       const isLast = index === rows.length - 1;
-      const body = boldLeadIn
+      const url = item.url?.trim() ?? "";
+      const bodyText = boldLeadIn
         ? formatLeadInHtml(item.text)
         : escapeHtml(item.text.trim());
+      const body = url
+        ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:${TASK_SUMMARY_TEXT};text-decoration:underline;">${bodyText}</a>${itemLinkSuffixHtml(url)}`
+        : bodyText;
       const marker = numbered
         ? `<td bgcolor="${TASK_SUMMARY_CARD_BG}" style="width:28px;vertical-align:top;padding:12px 8px 12px 0;background-color:${TASK_SUMMARY_CARD_BG};font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">${index + 1}.</td>`
         : `<td bgcolor="${TASK_SUMMARY_CARD_BG}" style="width:16px;vertical-align:top;padding:12px 8px 12px 0;background-color:${TASK_SUMMARY_CARD_BG};font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${TASK_SUMMARY_ACCENT};line-height:1.55;">•</td>`;
@@ -126,7 +143,10 @@ function numberedListHtml(items: TaskSummaryListItem[]): string {
 
 function bulletListText(items: TaskSummaryListItem[], indent = "  "): string {
   return enabledItems(items)
-    .map((item) => `${indent}- ${item.text.trim()}`)
+    .map((item) => {
+      const url = item.url?.trim();
+      return url ? `${indent}- ${item.text.trim()} (${url})` : `${indent}- ${item.text.trim()}`;
+    })
     .join("\n");
 }
 
@@ -146,8 +166,21 @@ function sectionHeading(label: string, color = TASK_SUMMARY_MUTED): string {
 function renderExecutive(draft: TaskSummaryEmailDraft): string {
   const headline = draft.executiveHeadline.trim();
   const bullets = bulletListHtml(draft.executiveSummary);
+  const docItems = enabledItems(draft.executiveDocs ?? []).filter((item) => Boolean(item.url?.trim()));
   const googleNews = (draft.executiveGoogleNews ?? "").trim();
-  if (!headline && !bullets && !googleNews) return "";
+  if (!headline && !bullets && docItems.length === 0 && !googleNews) return "";
+  const docsBlock =
+    docItems.length > 0
+      ? `<div style="margin:14px 0 0 0;padding:14px 0 0 0;border-top:1px solid #27272a;">
+  ${sectionHeading("Documents", TASK_SUMMARY_ACCENT)}
+  ${docItems
+    .map((item) => {
+      const safeUrl = escapeHtml(item.url!.trim());
+      return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${TASK_SUMMARY_TEXT};line-height:1.55;margin:0 0 4px 0;"><span style="color:${TASK_SUMMARY_ACCENT};font-weight:700;">&#10003;</span> <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:${TASK_SUMMARY_TEXT};text-decoration:underline;">${escapeHtml(item.text.trim())}</a>${itemLinkSuffixHtml(item.url)}</div>`;
+    })
+    .join("")}
+</div>`
+      : "";
   const googleNewsBlock = googleNews
     ? `<div style="margin:14px 0 0 0;padding:14px 0 0 0;border-top:1px solid #27272a;">
   ${sectionHeading("Google News", "#22d3ee")}
@@ -163,6 +196,7 @@ function renderExecutive(draft: TaskSummaryEmailDraft): string {
     `${sectionHeading("Executive summary")}
 ${headline ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:${TASK_SUMMARY_TEXT};margin:0 0 10px 0;line-height:1.3;">${escapeHtml(headline)}</div>` : ""}
 ${bullets ? `<div style="margin:0;">${bullets}</div>` : ""}
+${docsBlock}
 ${googleNewsBlock}`,
   );
 }
@@ -374,11 +408,19 @@ export function buildTaskSummaryEmailText(draft: TaskSummaryEmailDraft): string 
   for (const section of orderedEnabledSections(draft)) {
     if (section === "executive") {
       const execBullets = bulletListText(draft.executiveSummary);
+      const execDocs = bulletListText(
+        enabledItems(draft.executiveDocs ?? []).filter((item) => Boolean(item.url?.trim())),
+      );
       const googleNews = (draft.executiveGoogleNews ?? "").trim();
-      if (draft.executiveHeadline.trim() || execBullets || googleNews) {
+      if (draft.executiveHeadline.trim() || execBullets || execDocs || googleNews) {
         lines.push("EXECUTIVE SUMMARY");
         if (draft.executiveHeadline.trim()) lines.push(draft.executiveHeadline.trim());
         if (execBullets) lines.push(execBullets);
+        if (execDocs) {
+          lines.push("");
+          lines.push("DOCUMENTS");
+          lines.push(execDocs);
+        }
         if (googleNews) {
           lines.push("");
           lines.push("GOOGLE NEWS");

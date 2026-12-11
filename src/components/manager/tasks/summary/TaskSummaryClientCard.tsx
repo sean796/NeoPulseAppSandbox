@@ -1,4 +1,5 @@
 import React from "react";
+import { ExternalLink } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import {
   TASK_SUMMARY_HIGHLIGHT_TONES,
@@ -272,12 +273,41 @@ export function TaskSummaryClientCard({
       {doneTasks.length > 0 ? (
         <div className="mt-3">
           <p className="mb-1 text-base font-bold uppercase tracking-wider text-zinc-400">Done</p>
-          <ul className="space-y-0.5">
-            {doneTasks.map((task) => (
-              <li key={task.id} className="text-base leading-6 text-white">
-                <span className="font-bold text-app-accent">✓</span> {task.text}
-              </li>
-            ))}
+          <ul className="space-y-1">
+            {doneTasks.map((task) => {
+              const url = task.url?.trim() ?? "";
+              const isDoc =
+                url.toLowerCase().includes("docs.google.com") ||
+                url.toLowerCase().includes("drive.google.com");
+              return (
+                <li key={task.id} className="flex flex-wrap items-center gap-x-2 text-base leading-6 text-white">
+                  <span className="font-bold text-app-accent">✓</span>
+                  {url ? (
+                    <>
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-app-accent hover:decoration-app-accent"
+                      >
+                        {task.text}
+                      </a>
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 text-base font-semibold text-app-accent transition-opacity hover:opacity-80"
+                      >
+                        {isDoc ? "Open Doc" : "View"}
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      </a>
+                    </>
+                  ) : (
+                    <span>{task.text}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

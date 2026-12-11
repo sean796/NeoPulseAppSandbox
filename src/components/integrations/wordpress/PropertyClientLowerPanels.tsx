@@ -60,6 +60,10 @@ function KpiComparisonBars({
   );
 }
 
+/** Shared scroll list so both panels grow together and the plan icon stays in one column. */
+export const CLIENT_SCROLL_LIST_CLASS =
+  "min-h-0 flex-1 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
+
 export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
   return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
 }
@@ -255,7 +259,7 @@ export function PropertyClientHighlights({
   return (
     <div
       aria-label="Client highlights and focus"
-      className="mt-3 flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      className="mt-3 flex min-h-0 w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
       <div className="mb-1 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
@@ -276,22 +280,22 @@ export function PropertyClientHighlights({
           <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
         </div>
       </div>
-      {highlightItems.length > 0 ? (
-        <ol className="flex flex-col divide-y divide-zinc-800/70">
-          {highlightItems.map((item, idx) => (
+      <ol className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
+        {highlightItems.length > 0 ? (
+          highlightItems.map((item, idx) => (
             <LeadRow
               key={idx}
               index={idx}
               text={item.text}
               onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
             />
-          ))}
-        </ol>
-      ) : (
-        <p className="py-2 text-base text-muted-foreground">
-          Open Reporting once to populate client highlights.
-        </p>
-      )}
+          ))
+        ) : (
+          <li className="flex h-11 items-center px-1 text-base text-muted-foreground">
+            Open Reporting once to populate client highlights.
+          </li>
+        )}
+      </ol>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { ExternalLink, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { buildTaskSummaryEmailHtml } from "@/lib/task-summary-email/task-summary-email-builder";
 import {
   TASK_SUMMARY_SECTION_ORDER,
@@ -237,8 +239,8 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
   const clientCards = (draft.clientCards ?? []).filter((card) => card.enabled);
 
   return (
-    <div className="neo-pulse-manager-tab-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] px-3 py-4">
-      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4">
+    <div className="neo-pulse-manager-tab-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] px-6 py-5">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
         <h2 className="text-xl font-bold text-white">
           {draft.reportHeading || "Neo Digital Weekly"}
         </h2>
@@ -247,6 +249,9 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
           if (section === "executive") {
             const cardEditing = editingCardId === "executive";
             const execRows = draft.executiveSummary.filter((item) => item.enabled);
+            const execDocRows = (draft.executiveDocs ?? []).filter(
+              (item) => item.enabled && item.text.trim() && item.url?.trim(),
+            );
             return (
               <section
                 key="executive"
@@ -299,6 +304,65 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
                     }
                   />
                 ))}
+                {execDocRows.length > 0 ? (
+                  <div className="mt-3 border-t border-zinc-800 pt-3">
+                    <h4 className="mb-1 text-base font-bold uppercase tracking-wider text-primary">
+                      Documents
+                    </h4>
+                    <ul className="space-y-1">
+                      {execDocRows.map((item) => {
+                        const url = item.url!.trim();
+                        const isDoc =
+                          url.toLowerCase().includes("docs.google.com") ||
+                          url.toLowerCase().includes("drive.google.com");
+                        return (
+                          <li key={item.id} className="flex items-center justify-between gap-2 text-base leading-6 text-white">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                              <span className="font-bold text-primary">✓</span>
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-primary hover:decoration-primary"
+                              >
+                                {item.text}
+                              </a>
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex shrink-0 items-center gap-1 text-base font-semibold text-primary transition-opacity hover:opacity-80"
+                              >
+                                {isDoc ? "Open Doc" : "View"}
+                                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                              </a>
+                            </div>
+                            <button
+                              type="button"
+                              tabIndex={cardEditing ? 0 : -1}
+                              aria-hidden={!cardEditing}
+                              aria-label="Remove document link"
+                              title="Remove"
+                              className={cn(
+                                "inline-flex h-6 w-6 shrink-0 items-center justify-center text-zinc-400 hover:text-red-400",
+                                !cardEditing && "invisible pointer-events-none",
+                              )}
+                              onClick={() =>
+                                patch({
+                                  executiveDocs: (draft.executiveDocs ?? []).filter(
+                                    (row) => row.id !== item.id,
+                                  ),
+                                })
+                              }
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
                 {draft.executiveGoogleNews?.trim() ? (
                   <div className="mt-3 border-t border-zinc-800 pt-3">
                     <h4

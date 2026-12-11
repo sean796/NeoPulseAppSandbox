@@ -33,7 +33,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			}
 		}
 		sort( $site_ids );
-		$cache_key = 'npsd_wl_wsum_ga_' . md5( 'gsc-partial-month:' . $end . ':' . implode( ',', $site_ids ) );
+		$cache_key = 'npsd_wl_wsum_ga_' . md5( 'ai-sentiment:' . $end . ':' . implode( ',', $site_ids ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) && ! empty( $cached['ok'] ) && isset( $cached['clients'] ) && is_array( $cached['clients'] ) ) {
 			return array(
@@ -45,6 +45,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 		$week           = self::rolling_bounds( $end, self::WEEKLY_DAYS );
 		$month          = self::full_month_bounds( $end );
 		$warming_cutoff = self::warming_cutoff_ymd( $end );
+		$next_month_ym  = gmdate( 'Y-m', strtotime( 'first day of next month' ) );
 
 		self::prefetch_summary_files( $sites, $week, $month );
 
@@ -67,12 +68,15 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			$meta       = Neo_Pulse_App_Organic_Dashboard_White_Label::public_site_meta( $site );
 			$meta['addedDate'] = $added_date;
 
+			$next_editorial = Neo_Pulse_App_Organic_Dashboard_White_Label::monthly_editorial_for_site( $site, $next_month_ym );
+
 			$clients[] = array(
-				'site'         => $meta,
-				'addedDate'    => $added_date,
-				'warmingPhase' => $warming,
-				'weekly'       => self::weekly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $week ),
-				'monthly'      => self::monthly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $month ),
+				'site'               => $meta,
+				'addedDate'          => $added_date,
+				'warmingPhase'       => $warming,
+				'weekly'             => self::weekly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $week ),
+				'monthly'            => self::monthly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $month ),
+				'nextMonthEditorial' => $next_editorial,
 			);
 
 			Neo_Pulse_App_Github_Seo_Data::release_mem( $release );
@@ -610,7 +614,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	 *
 	 * @param array<string,mixed>|null $client
 	 * @param list<string>             $release
-	 * @return array<string,array{visibilityPct:?float,shareOfVoicePct:?float}>
+	 * @return array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}>
 	 */
 	private static function promptwatch_days( ?array $client, array &$release ): array {
 		$days = array();
@@ -643,6 +647,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 				$days[ $date ] = array(
 					'visibilityPct'   => isset( $r['visibilityPct'] ) && is_numeric( $r['visibilityPct'] ) ? (float) $r['visibilityPct'] : null,
 					'shareOfVoicePct' => $sov,
+					'sentimentScore'  => isset( $r['sentimentScore'] ) && is_numeric( $r['sentimentScore'] ) ? (float) $r['sentimentScore'] : null,
 				);
 			}
 		} catch ( Throwable $e ) {
@@ -652,22 +657,39 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}> $pw_days
+	 */
+	private static function sentiment_avg( array $pw_days, string $start, string $end ): ?float {
+		$vals = array();
+		foreach ( $pw_days as $date => $row ) {
+			if ( $date < $start || $date > $end || $row['sentimentScore'] === null ) {
+				continue;
+			}
+			$vals[] = $row['sentimentScore'];
+		}
+		return empty( $vals ) ? null : round( array_sum( $vals ) / count( $vals ), 1 );
+	}
+
+	/**
 	 * Lightweight AI metrics: prefer period-matched snapshot, else average daily rows.
 	 *
 	 * @param array<string,mixed>|null $client
-	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
-	 * @return array{visibilityPct:float,visibilityDelta:?float,shareOfVoicePct:?float}|null
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}> $pw_days
+	 * @return array{visibilityPct:float,visibilityDelta:?float,shareOfVoicePct:?float,sentimentScore:?float}|null
 	 */
 	private static function ai_from_days( ?array $client, array $pw_days, string $start, string $end ): ?array {
+		$sentiment = self::sentiment_avg( $pw_days, $start, $end );
 		if ( is_array( $client ) ) {
 			try {
 				$snap = Neo_Pulse_App_Github_Seo_Data::snapshot_for_period( $client, $start, $end );
 				$pw   = is_array( $snap['promptwatch'] ?? null ) ? $snap['promptwatch'] : null;
 				if ( is_array( $pw ) && isset( $pw['visibilityPct'] ) && is_numeric( $pw['visibilityPct'] ) ) {
+					$snap_sentiment = is_numeric( $pw['sentimentScore'] ?? null ) ? round( (float) $pw['sentimentScore'], 1 ) : null;
 					return array(
 						'visibilityPct'   => round( (float) $pw['visibilityPct'], 1 ),
 						'visibilityDelta' => is_numeric( $pw['visibilityDelta'] ?? null ) ? round( (float) $pw['visibilityDelta'], 1 ) : null,
 						'shareOfVoicePct' => is_numeric( $pw['shareOfVoicePct'] ?? null ) ? round( (float) $pw['shareOfVoicePct'], 1 ) : null,
+						'sentimentScore'  => $snap_sentiment ?? $sentiment,
 					);
 				}
 			} catch ( Throwable $e ) {
@@ -713,6 +735,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			'visibilityPct'   => round( $vis_pct, 1 ),
 			'visibilityDelta' => $prior_vis !== null ? round( $vis_pct - $prior_vis, 1 ) : null,
 			'shareOfVoicePct' => ! empty( $sov_vals ) ? round( array_sum( $sov_vals ) / count( $sov_vals ), 1 ) : null,
+			'sentimentScore'  => $sentiment,
 		);
 	}
 
@@ -720,7 +743,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	 * @param array<string,array{sessions:int,keyEvents:int}>                   $ga4_days
 	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $gsc_days
 	 * @param array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}> $gbp_days
-	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}> $pw_days
 	 * @param array<string,mixed>|null                                         $client
 	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $week
 	 * @return array<string,mixed>
@@ -747,7 +770,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	 * @param array<string,array{sessions:int,keyEvents:int}>                   $ga4_days
 	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $gsc_days
 	 * @param array<string,array{impressions:int,calls:int,websiteClicks:int,directions:int}> $gbp_days
-	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float}> $pw_days
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}> $pw_days
 	 * @param array<string,mixed>|null                                         $client
 	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $month
 	 * @return array<string,mixed>

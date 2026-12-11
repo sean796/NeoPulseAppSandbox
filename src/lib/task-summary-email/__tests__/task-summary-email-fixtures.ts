@@ -14,7 +14,7 @@ const weekly: SummaryWindow = {
   },
   ga4: { current: { sessions: 480, keyEvents: 12 }, prior: { sessions: 500, keyEvents: 10 } },
   gbp: null,
-  ai: { visibilityPct: 34, visibilityDelta: -3, shareOfVoicePct: 12 },
+  ai: { visibilityPct: 34, visibilityDelta: -3, shareOfVoicePct: 12, sentimentScore: 71 },
   leads: { current: { total: 9, organic: 6, gbp: 3 }, prior: null },
 };
 

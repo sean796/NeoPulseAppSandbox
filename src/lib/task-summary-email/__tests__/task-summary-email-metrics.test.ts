@@ -69,6 +69,7 @@ describe("task-summary-email-metrics", () => {
       seasonLabel: null,
       aiVisibilityPct: 34,
       aiVisibilityDelta: -3,
+      aiSentimentScore: 71,
     });
     const yoyMonthly: SummaryWindow = {
       ...blindMagic!.monthly,
@@ -107,6 +108,7 @@ describe("task-summary-email-metrics", () => {
       seasonLabel: null,
       aiVisibilityPct: null,
       aiVisibilityDelta: null,
+      aiSentimentScore: null,
     });
   });
 

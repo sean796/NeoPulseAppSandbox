@@ -222,6 +222,7 @@ function buildSiteMetricsEntry(
       visibilityPct: c.metrics.aiVisibilityPct,
       visibilityDelta: c.metrics.aiVisibilityDelta,
       shareOfVoicePct: m?.ai?.shareOfVoicePct ?? null,
+      sentimentScore: c.metrics.aiSentimentScore ?? null,
     },
   };
   if (gsc) siteEntry.gsc = gsc;
@@ -347,24 +348,42 @@ export function writeDismissedPriorityFixTitles(next: Record<string, string[]>):
   }
 }
 
-const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = "neo-pulse-reporting-overview-snapshot:v1";
+/** Bump when the weekly-summary payload gains a field the tiles require. */
+export const REPORTING_OVERVIEW_SNAPSHOT_VERSION = 2;
+
+const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = `neo-pulse-reporting-overview-snapshot:v${REPORTING_OVERVIEW_SNAPSHOT_VERSION}`;
 
 export type CachedReportingOverviewSnapshot = {
-  version: 1;
+  version: typeof REPORTING_OVERVIEW_SNAPSHOT_VERSION;
   savedAt: string;
   metrics: WeeklySummaryMetrics;
 };
+
+function snapshotCarriesAiSentiment(metrics: WeeklySummaryMetrics): boolean {
+  for (const client of metrics.clients) {
+    for (const ai of [client.monthly?.ai, client.weekly?.ai]) {
+      if (!ai) continue;
+      if (!Object.prototype.hasOwnProperty.call(ai, "sentimentScore")) return false;
+    }
+  }
+  return true;
+}
 
 export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSnapshot | null {
   try {
     const raw = readScopedStorage(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewSnapshot>;
-    if (parsed.version !== 1 || !parsed.metrics || !Array.isArray(parsed.metrics.clients)) {
+    if (
+      parsed.version !== REPORTING_OVERVIEW_SNAPSHOT_VERSION ||
+      !parsed.metrics ||
+      !Array.isArray(parsed.metrics.clients) ||
+      !snapshotCarriesAiSentiment(parsed.metrics)
+    ) {
       return null;
     }
     return {
-      version: 1,
+      version: REPORTING_OVERVIEW_SNAPSHOT_VERSION,
       savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
       metrics: parsed.metrics,
     };
@@ -376,7 +395,7 @@ export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSn
 export function writeCachedReportingOverviewSnapshot(metrics: WeeklySummaryMetrics): void {
   try {
     const entry: CachedReportingOverviewSnapshot = {
-      version: 1,
+      version: REPORTING_OVERVIEW_SNAPSHOT_VERSION,
       savedAt: new Date().toISOString(),
       metrics,
     };

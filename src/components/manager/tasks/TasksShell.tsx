@@ -1,6 +1,6 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, Settings } from "lucide-react";
 import { TaskDockAdapter } from "@/components/manager/tasks/task-dock-adapter";
 import { TaskBatchComposer } from "@/components/manager/tasks/TaskBatchComposer";
 import { TasksBoardView } from "@/components/manager/tasks/TasksBoardView";
@@ -21,7 +21,6 @@ import { useTasksShellTaskHandlers } from "@/components/manager/tasks/use-tasks-
 import { useTasksShellProjectHandlers } from "@/components/manager/tasks/use-tasks-shell-project-handlers";
 import { useTasksShellDetailHandlers } from "@/components/manager/tasks/use-tasks-shell-detail-handlers";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
-import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { cn } from "@/lib/utils";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 
@@ -35,6 +34,7 @@ const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   const [studioToolPane, setStudioToolPane] = React.useState<"none" | "gallery" | "import">("none");
+  const [summarySettingsOpen, setSummarySettingsOpen] = React.useState(false);
   const didRefreshOnMountRef = React.useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -317,7 +317,12 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   const mainView = (() => {
     if (viewMode === "summary") {
       return (
-        <TaskSummaryEmailStudio tasks={displayTasks} checkedTaskIds={checkedTaskIds} />
+        <TaskSummaryEmailStudio
+          tasks={displayTasks}
+          checkedTaskIds={checkedTaskIds}
+          settingsOpen={summarySettingsOpen}
+          onCloseSettings={() => setSummarySettingsOpen(false)}
+        />
       );
     }
     if (studioToolPane === "gallery") {
@@ -520,20 +525,35 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         dockNode={tasksListDock}
         main={
           <>
-            <UniversalStudioHeader
-              hideDetailsPortal
-              band1Left={
-                <div
-                  className="inline-flex h-8 w-[36rem] min-w-[36rem] max-w-[36rem] shrink-0 items-center justify-between rounded-none border border-white/10 bg-ui-field px-2.5 text-xs text-foreground"
-                  title={scopePathLabel}
-                >
-                  <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base text-foreground mr-2 text-left">
-                    {scopePathLabel}
-                  </span>
-                </div>
-              }
-              titleActions={
-                showAddSection ? (
+            <header className="flex h-10 min-h-10 w-full min-w-0 shrink-0 items-center justify-between border-b border-white/10 bg-ui-field/95 px-3">
+              <nav className="flex min-w-0 items-center gap-1" aria-label="Tasks views">
+                {VIEW_MODES.map((v) => {
+                  const active = viewMode === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTaskId(null);
+                        setStudioToolPane("none");
+                        if (v.id !== "summary") setSummarySettingsOpen(false);
+                        setViewMode(v.id);
+                      }}
+                      aria-pressed={active}
+                      className={cn(
+                        "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
+                        active
+                          ? "bg-primary text-black"
+                          : "bg-transparent text-zinc-300 hover:text-white",
+                      )}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {showAddSection ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -550,38 +570,26 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
                     </TooltipTrigger>
                     <TooltipContent>Add section</TooltipContent>
                   </Tooltip>
-                ) : (
-                  <div className="h-9 w-9 shrink-0" aria-hidden />
-                )
-              }
-              filters={
-                <nav className="flex min-w-0 items-center gap-1" aria-label="Tasks views">
-                  {VIEW_MODES.map((v) => {
-                    const active = viewMode === v.id;
-                    return (
-                      <button
-                        key={v.id}
+                ) : viewMode === "summary" ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="tool"
+                        icon={Settings}
                         type="button"
-                        onClick={() => {
-                          setSelectedTaskId(null);
-                          setStudioToolPane("none");
-                          setViewMode(v.id);
-                        }}
-                        aria-pressed={active}
-                        className={cn(
-                          "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
-                          active
-                            ? "bg-primary text-black"
-                            : "bg-transparent text-zinc-300 hover:text-white",
-                        )}
-                      >
-                        {v.label}
-                      </button>
-                    );
-                  })}
-                </nav>
-              }
-            />
+                        aria-label="Email settings"
+                        aria-pressed={summarySettingsOpen}
+                        onClick={() => setSummarySettingsOpen((prev) => !prev)}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>Email settings</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <div className="h-8 w-8 shrink-0" aria-hidden />
+                )}
+              </div>
+            </header>
             {mainView}
           </>
         }

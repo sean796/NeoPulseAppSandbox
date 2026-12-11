@@ -22,8 +22,8 @@ import {
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
-import { SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
-import { OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
+import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
+import { CLIENT_SCROLL_LIST_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientHighlightDetailDrawer,
   type SelectedHighlightTarget,
@@ -42,6 +42,7 @@ import type { TaskStatus, TeamTask } from "@/lib/tasks-types";
 import {
   computeReportingMetricsFingerprint,
   readCachedReportingOverviewSnapshot,
+  REPORTING_OVERVIEW_SNAPSHOT_VERSION,
   readDismissedPriorityFixTitles,
   readDonePriorityFixesBySite,
   readLatestCachedReportingOverviewBrief,
@@ -60,7 +61,6 @@ import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary
 import {
   aiDeltaPill,
   formatAddedMonth,
-  gaugeWidthPct,
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
@@ -240,7 +240,7 @@ export function PropertyClientReport({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [siteId]);
+  }, [siteId, REPORTING_OVERVIEW_SNAPSHOT_VERSION]);
 
   const clientCard = useMemo(() => {
     if (!metrics) return null;
@@ -505,10 +505,6 @@ export function PropertyClientReport({
   const m = clientCard?.metrics;
   const nowLabel = m?.monthLabel || "Last mo";
   const prevLabel = m?.priorMonthLabel || "Prior";
-  const sessionsHeading =
-    m?.monthLabel && m?.priorMonthLabel
-      ? `${m.monthLabel} vs ${m.priorMonthLabel} sessions`
-      : "GA4 sessions";
   const addedLabel = clientCard?.tone === "warming" ? formatAddedMonth(m?.addedDate ?? null) : null;
   const recentChange = recentWeekClicksHighlight(m?.clicks7d, m?.clicks7dPrior);
 
@@ -520,7 +516,7 @@ export function PropertyClientReport({
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       <section
         aria-label={`Client report for ${siteName}`}
-        className="flex shrink-0 w-full flex-col rounded-md bg-[#141416] px-5 py-4"
+        className="flex min-h-0 w-full flex-[1_1_auto] flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-4"
         style={{ borderLeft: `4px solid ${tone.border}` }}
       >
         <div className="flex h-[4.25rem] w-full flex-nowrap items-center justify-between gap-3">
@@ -645,9 +641,10 @@ export function PropertyClientReport({
 
         {editing && editPanel ? <div className="mt-3">{editPanel}</div> : null}
 
-        <div className="mt-2.5 grid w-full grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className={`mt-2.5 ${CLIENT_METRIC_TILE_GRID}`}>
           <SessionCompareTile
-            heading={sessionsHeading}
+            heading="MOM - Clicks"
+            ariaLabel="Month over month clicks"
             headerExtra={
               <>
                 {addedLabel ? (
@@ -673,7 +670,8 @@ export function PropertyClientReport({
             emptyLabel={clientCard ? "No GA4 data" : "Open Reporting Hub once to cache client metrics."}
           />
           <SessionCompareTile
-            heading="7d search clicks"
+            heading="WOW - Clicks"
+            ariaLabel="Week over week clicks"
             headerExtra={<MetricPill pill={weekGrowthPill(m?.clicks7dPct ?? null)} />}
             delta={<MetricPill pill={weekDeltaPill(m?.clicks7dPct ?? null)} />}
             nowLabel={m?.weekLabel || "This wk"}
@@ -684,29 +682,11 @@ export function PropertyClientReport({
             emptyLabel="No weekly clicks"
           />
 
-          <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 tabular-nums">
-                <span className="text-base font-medium text-zinc-400">AI visibility</span>
-                {m && m.aiVisibilityPct !== null ? (
-                  <span className="text-lg font-bold text-white">
-                    {m.aiVisibilityPct.toFixed(1)}%
-                  </span>
-                ) : (
-                  <span className="text-base text-muted-foreground">Not tracked yet</span>
-                )}
-              </div>
-              <MetricPill pill={aiDeltaPill(m?.aiVisibilityDelta ?? null)} />
-            </div>
-            {m && m.aiVisibilityPct !== null ? (
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-[#22d3ee]"
-                  style={{ width: `${gaugeWidthPct(m.aiVisibilityPct)}%` }}
-                />
-              </div>
-            ) : null}
-          </div>
+          <AiVisibilitySentimentTile
+            visibilityPct={m?.aiVisibilityPct ?? null}
+            sentimentScore={m?.aiSentimentScore ?? null}
+            delta={<MetricPill pill={aiDeltaPill(m?.aiVisibilityDelta ?? null)} />}
+          />
         </div>
 
         <PropertyClientKpiRow summaryClient={summaryClient} />
@@ -756,7 +736,7 @@ export function PropertyClientReport({
 
       <section
         aria-label="Priority fixes and tasks"
-        className="flex min-h-0 flex-1 flex-col rounded-md bg-[#141416] px-5 py-3.5"
+        className="flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-3.5"
       >
         <div
           className="flex min-h-0 w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
@@ -770,7 +750,7 @@ export function PropertyClientReport({
               {fixes.length + clientTasks.length}
             </span>
           </div>
-          <ol className="min-h-0 flex-1 divide-y divide-zinc-800/70 overflow-y-auto pr-1 [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-width:thin]">
+          <ol className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
             {fixes.length > 0 || clientTasks.length > 0 ? (
               <>
                 {fixes.map((fix, idx) => {

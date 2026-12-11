@@ -244,14 +244,25 @@ ${barHtml(fillPct, ACCENT, 10)}
 </table>`;
 }
 
+function isGoogleDocUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return lower.includes("docs.google.com") || lower.includes("drive.google.com");
+}
+
 function renderDoneTasks(card: TaskSummaryClientCard): string {
   const tasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
   if (tasks.length === 0) return "";
   const bullets = tasks
-    .map(
-      (task) =>
-        `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.5;margin:0 0 2px 0;"><span style="color:${ACCENT};font-weight:700;">&#10003;</span> ${escapeHtml(task.text.trim())}</div>`,
-    )
+    .map((task) => {
+      const label = escapeHtml(task.text.trim());
+      const url = task.url?.trim() ?? "";
+      if (!url) {
+        return `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.5;margin:0 0 2px 0;"><span style="color:${ACCENT};font-weight:700;">&#10003;</span> ${label}</div>`;
+      }
+      const safeUrl = escapeHtml(url);
+      const badgeLabel = isGoogleDocUrl(url) ? "Open Doc &rarr;" : "View &rarr;";
+      return `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.55;margin:0 0 4px 0;"><span style="color:${ACCENT};font-weight:700;">&#10003;</span> <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:${TEXT};text-decoration:underline;">${label}</a> <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="${FONT}display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:${ACCENT};text-decoration:none;white-space:nowrap;">${badgeLabel}</a></div>`;
+    })
     .join("");
   return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:12px 0 4px 0;">Done</div>
 ${bullets}`;
@@ -332,7 +343,10 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
       const done = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
       if (done.length > 0) {
         lines.push("Done");
-        for (const task of done) lines.push(`- ${task.text.trim()}`);
+        for (const task of done) {
+          const url = task.url?.trim();
+          lines.push(url ? `- ${task.text.trim()} (${url})` : `- ${task.text.trim()}`);
+        }
       }
       if (card.callout.trim()) lines.push(card.callout.trim());
       return lines

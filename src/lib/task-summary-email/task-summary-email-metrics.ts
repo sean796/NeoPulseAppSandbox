@@ -28,6 +28,7 @@ export type SummaryAi = {
   visibilityPct: number;
   visibilityDelta: number | null;
   shareOfVoicePct: number | null;
+  sentimentScore?: number | null;
 };
 export type SummaryLeads = { total: number; organic: number; gbp: number };
 
@@ -47,12 +48,27 @@ export type SummaryWindow = {
   leads: SummaryPair<SummaryLeads>;
 };
 
+export type SummaryEditorialItem = {
+  id: number;
+  title: string;
+  url: string;
+  date: string;
+  status: string;
+};
+
+export type SummaryMonthlyEditorial = {
+  month: string;
+  posts: SummaryEditorialItem[];
+  sap: SummaryEditorialItem[];
+};
+
 export type SummaryClient = {
   site: { id: string; name: string; siteUrl?: string; slug?: string; addedDate?: string | null };
   addedDate?: string | null;
   warmingPhase?: boolean;
   weekly: SummaryWindow;
   monthly: SummaryWindow;
+  nextMonthEditorial?: SummaryMonthlyEditorial | null;
 };
 
 export type WeeklySummaryMetrics = {
@@ -197,6 +213,10 @@ export function buildClientMetrics(
     seasonLabel: onboarding?.seasonLabel ?? null,
     aiVisibilityPct: ai ? ai.visibilityPct : null,
     aiVisibilityDelta: ai ? ai.visibilityDelta : null,
+    aiSentimentScore:
+      ai && typeof ai.sentimentScore === "number" && Number.isFinite(ai.sentimentScore)
+        ? ai.sentimentScore
+        : null,
   };
 }
 

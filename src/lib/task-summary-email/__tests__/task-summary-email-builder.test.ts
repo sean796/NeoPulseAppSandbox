@@ -278,6 +278,35 @@ describe("task summary email builder", () => {
     expect(html).toContain("Nov &#39;26 vs Nov &#39;25 GA4 sessions");
     expect(html).toContain("Added Nov 2026");
   });
+
+  it("renders clickable Google Doc links on client Done tasks and Executive Documents in HTML and plain text", () => {
+    const docUrl = "https://docs.google.com/document/d/1IzHpVas4j3EQ3ejpvgcjIkGRIyhdXaPaXfsEKgmr0rs/edit";
+    const pulseDocUrl = "https://docs.google.com/document/d/1ki83Pa5itnx-5Lhv_vQjPC1iB6JEDXTP8EEWnLwD3sQ/edit";
+    const draft = sampleDraft();
+    draft.clientCards[0] = {
+      ...draft.clientCards[0]!,
+      doneTasks: [makeListItem("Cellular Shade Buyer Questions", "done-218", docUrl)],
+    };
+    draft.executiveDocs = [
+      makeListItem("NEO Pulse: Weekly Summary Email GA4 and Seasonality", "exec-doc-155", pulseDocUrl),
+    ];
+
+    const normalized = normalizeTaskSummaryDraft(draft);
+    expect(normalized.clientCards[0]?.doneTasks[0]?.url).toBe(docUrl);
+    expect(normalized.executiveDocs?.[0]?.url).toBe(pulseDocUrl);
+
+    const html = buildTaskSummaryEmailHtml(normalized);
+    expect(html).toContain(`href="${docUrl}"`);
+    expect(html).toContain("Cellular Shade Buyer Questions");
+    expect(html).toContain("Open Doc &rarr;");
+    expect(html).toContain("Documents");
+    expect(html).toContain(`href="${pulseDocUrl}"`);
+
+    const text = buildTaskSummaryEmailText(normalized);
+    expect(text).toContain(`- Cellular Shade Buyer Questions (${docUrl})`);
+    expect(text).toContain("DOCUMENTS");
+    expect(text).toContain(`- NEO Pulse: Weekly Summary Email GA4 and Seasonality (${pulseDocUrl})`);
+  });
 });
 
 describe("task summary email sources", () => {

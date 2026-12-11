@@ -145,6 +145,12 @@ class Neo_Pulse_App_Agent_Runs_Route_Handlers {
 		} elseif ( isset( $body['taskId'] ) ) {
 			$filters['task_id'] = (int) $body['taskId'];
 		}
+		if ( isset( $_GET['since'] ) ) {
+			$filters['since'] = trim( (string) wp_unslash( $_GET['since'] ) );
+		}
+		if ( isset( $_GET['until'] ) ) {
+			$filters['until'] = trim( (string) wp_unslash( $_GET['until'] ) );
+		}
 
 		$scoped_task_id = Neo_Pulse_App_Auth_Session::scoped_task_id();
 		$runs           = Neo_Pulse_App_Agent_Runs_Store::list_runs( $resolved['team_id'], $filters );

@@ -61,7 +61,18 @@ export type TaskSummaryListItem = {
   id: string;
   text: string;
   enabled: boolean;
+  /** Optional clickable document or deliverable URL (e.g. Google Doc handoff report). */
+  url?: string;
 };
+
+export function normalizeTaskSummaryUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (!lower.startsWith("https://") && !lower.startsWith("http://")) return undefined;
+  return trimmed;
+}
 
 /** Structured numbers for graphical client card tiles (last full month GA4 sessions YoY/MoM + AI gauge). */
 export type TaskSummaryClientMetrics = {
@@ -84,6 +95,7 @@ export type TaskSummaryClientMetrics = {
   seasonLabel?: TaskSummarySeasonLabel | null;
   aiVisibilityPct: number | null;
   aiVisibilityDelta: number | null;
+  aiSentimentScore?: number | null;
 };
 
 /** Compact top card per client: metrics and Done tasks from server/packet; prose from the agent. */
@@ -125,6 +137,8 @@ export type TaskSummaryEmailDraft = {
   executiveHeadline: string;
   /** One bullet per completed site / SEO outcome. */
   executiveSummary: TaskSummaryListItem[];
+  /** Linked hand-off documents for completed tasks not attached to a specific client card (e.g. NEO Pulse). */
+  executiveDocs?: TaskSummaryListItem[];
   /** Separate one-line Google Search news highlight shown below our work in Executive Summary. */
   executiveGoogleNews: string;
   rollupLine: string;
@@ -148,7 +162,7 @@ export type TaskSummaryEmailDraft = {
 
 export type TaskSummarySourceTask = {
   id: string;
-  source: "manager";
+  source: "manager" | "agent_run";
   title: string;
   description: string;
   status: string;
@@ -160,6 +174,10 @@ export type TaskSummarySourceTask = {
   completedAt: string | null;
   dueDate: string | null;
   stepSummary?: string;
+  /** Structured links attached to the task (Google Docs, sheets, live URLs). */
+  links?: Array<{ url: string; label?: string }>;
+  /** Primary document or deliverable URL for direct linking in the summary email. */
+  docUrl?: string;
 };
 
 export type TaskSummarySourcePacket = {
@@ -198,6 +216,7 @@ export function emptyTaskSummaryDraft(
     heroImageUrl: DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
     executiveHeadline: "",
     executiveSummary: [],
+    executiveDocs: [],
     executiveGoogleNews: "",
     rollupLine: "",
     weeklyHighlights: [],
@@ -275,10 +294,12 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
         if (typeof row === "string") return makeListItem(row, `${prefix}-${index}`);
         if (row && typeof row === "object" && "text" in row) {
           const item = row as Partial<TaskSummaryListItem>;
+          const url = normalizeTaskSummaryUrl(item.url);
           return {
             id: String(item.id ?? `${prefix}-${index}`),
             text: String(item.text ?? "").trim(),
             enabled: item.enabled !== false,
+            ...(url ? { url } : {}),
           };
         }
         return null;
@@ -308,6 +329,7 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
         ? draft.heroImageUrl.trim()
         : DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
     executiveSummary,
+    executiveDocs: normalizeList(draft.executiveDocs, "exec-doc"),
     executiveGoogleNews:
       typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",
     weeklyHighlights: normalizeList(draft.weeklyHighlights, "week"),
@@ -336,6 +358,7 @@ const EMPTY_CARD_METRICS: TaskSummaryClientMetrics = {
   clicks7dPct: null,
   aiVisibilityPct: null,
   aiVisibilityDelta: null,
+  aiSentimentScore: null,
 };
 
 function finiteOrNull(value: unknown): number | null {
@@ -391,6 +414,7 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
                 : null,
             aiVisibilityPct: finiteOrNull(m.aiVisibilityPct),
             aiVisibilityDelta: finiteOrNull(m.aiVisibilityDelta),
+            aiSentimentScore: finiteOrNull(m.aiSentimentScore),
           }
         : { ...EMPTY_CARD_METRICS };
       const doneTasks = Array.isArray(card.doneTasks)
@@ -401,10 +425,12 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
                 const item = task as Partial<TaskSummaryListItem>;
                 const text = String(item.text ?? "").trim();
                 if (!text) return null;
+                const url = normalizeTaskSummaryUrl(item.url);
                 return {
                   id: String(item.id ?? `done-${taskIndex}`),
                   text,
                   enabled: item.enabled !== false,
+                  ...(url ? { url } : {}),
                 };
               }
               return null;
@@ -426,11 +452,13 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
     .filter((card): card is TaskSummaryClientCard => Boolean(card));
 }
 
-export function makeListItem(text: string, id?: string): TaskSummaryListItem {
+export function makeListItem(text: string, id?: string, url?: string): TaskSummaryListItem {
+  const safeUrl = normalizeTaskSummaryUrl(url);
   return {
     id: id ?? `item-${Math.random().toString(36).slice(2, 10)}`,
     text,
     enabled: true,
+    ...(safeUrl ? { url: safeUrl } : {}),
   };
 }
 

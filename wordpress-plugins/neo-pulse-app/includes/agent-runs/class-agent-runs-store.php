@@ -262,7 +262,27 @@ class Neo_Pulse_App_Agent_Runs_Store {
 			$values[] = (int) $filters['task_id'];
 		}
 
-		$limit = isset( $filters['limit'] ) ? min( 100, max( 1, (int) $filters['limit'] ) ) : 50;
+		$has_date_bound = false;
+		if ( ! empty( $filters['since'] ) ) {
+			$since = trim( (string) $filters['since'] );
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $since ) ) {
+				$where[]        = 'COALESCE(finished_at, updated_at, created_at) >= %s';
+				$values[]       = $since . ' 00:00:00';
+				$has_date_bound = true;
+			}
+		}
+
+		if ( ! empty( $filters['until'] ) ) {
+			$until = trim( (string) $filters['until'] );
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $until ) ) {
+				$where[]        = 'COALESCE(finished_at, updated_at, created_at) <= %s';
+				$values[]       = $until . ' 23:59:59';
+				$has_date_bound = true;
+			}
+		}
+
+		$max_limit = $has_date_bound ? 500 : 100;
+		$limit     = isset( $filters['limit'] ) ? min( $max_limit, max( 1, (int) $filters['limit'] ) ) : 50;
 
 		$sql = "SELECT * FROM {$table} WHERE " . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT %d';
 		$values[] = $limit;
