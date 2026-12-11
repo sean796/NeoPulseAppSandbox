@@ -24,6 +24,19 @@ export function formatCount(value: number): string {
   return countFmt.format(Math.round(value));
 }
 
+export const CLIENT_CARD_TONE_ORDER: Record<TaskSummaryHighlightTone, number> = {
+  declining: 0,
+  warming: 1,
+  improving: 2,
+  neutral: 3,
+};
+
+export function sortClientCardsByTone(cards: TaskSummaryClientCard[]): TaskSummaryClientCard[] {
+  return [...cards].sort(
+    (a, b) => CLIENT_CARD_TONE_ORDER[a.tone] - CLIENT_CARD_TONE_ORDER[b.tone] || a.name.localeCompare(b.name),
+  );
+}
+
 export type PortfolioToneCounts = {
   improving: number;
   warming: number;
@@ -220,22 +233,35 @@ ${metaParts.length > 0 ? `<div style="${FONT}font-size:12px;color:${MUTED};margi
 }
 
 function renderAiTile(card: TaskSummaryClientCard): string {
-  const { aiVisibilityPct, aiVisibilityDelta } = card.metrics;
+  const { aiVisibilityPct, aiVisibilityDelta, aiSentimentScore } = card.metrics;
+  const sentimentScore =
+    typeof aiSentimentScore === "number" && Number.isFinite(aiSentimentScore)
+      ? Math.round(aiSentimentScore)
+      : null;
   const pill = aiDeltaPill(aiVisibilityDelta);
-  if (aiVisibilityPct === null) {
-    return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:0 0 6px 0;">AI visibility</div>
+  if (aiVisibilityPct === null && sentimentScore === null) {
+    return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:0 0 6px 0;">AI visibility &amp; sentiment</div>
 <div style="${FONT}font-size:15px;color:${MUTED};padding:8px 0;">Not tracked yet</div>`;
   }
-  const fillPct = gaugeWidthPct(aiVisibilityPct);
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 6px 0;">
+  const visFill = aiVisibilityPct !== null ? gaugeWidthPct(aiVisibilityPct) : 0;
+  const sentFill = sentimentScore !== null ? gaugeWidthPct(sentimentScore) : 0;
+  const metricRow = (label: string, valueText: string, widthPct: number, fill: string, marginBottom: number) =>
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 4px 0;">
 <tr>
-<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};">AI visibility</td>
+<td style="${FONT}font-size:12px;color:${MUTED};">${label}</td>
+<td align="right" style="${FONT}font-size:14px;font-weight:700;color:${TEXT};font-variant-numeric:tabular-nums;">${valueText}</td>
+</tr>
+</table>
+<div style="margin:0 0 ${marginBottom}px 0;">${barHtml(widthPct, fill, 8)}</div>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 8px 0;">
+<tr>
+<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};">AI visibility &amp; sentiment</td>
 <td align="right">${pillHtml(pill)}</td>
 </tr>
 </table>
-<div style="${FONT}font-size:24px;font-weight:700;color:${TEXT};line-height:1.15;margin:0 0 12px 0;font-variant-numeric:tabular-nums;">${aiVisibilityPct}%</div>
-${barHtml(fillPct, ACCENT, 10)}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:5px;">
+${metricRow("Visibility", aiVisibilityPct !== null ? `${aiVisibilityPct}%` : "-", visFill, ACCENT, 10)}
+${metricRow("Sentiment", sentimentScore !== null ? `${sentimentScore}/100` : "-", sentFill, "#22d3ee", 5)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
 <tr>
 <td style="${FONT}font-size:11px;color:${MUTED};">0%</td>
 <td align="center" style="${FONT}font-size:11px;color:${MUTED};">50%</td>
@@ -291,7 +317,7 @@ ${callout ? `<table role="presentation" width="100%" cellpadding="0" cellspacing
 }
 
 export function renderClientCardsSection(draft: TaskSummaryEmailDraft): string {
-  const cards = (draft.clientCards ?? []).filter((card) => card.enabled);
+  const cards = sortClientCardsByTone((draft.clientCards ?? []).filter((card) => card.enabled));
   if (cards.length === 0) return "";
   return `<div style="${FONT}font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};margin:4px 0 10px 0;">Client highlights</div>
 ${cards.length > 1 ? renderPortfolioPulse(cards) : ""}
@@ -299,7 +325,7 @@ ${cards.map(renderClientCard).join("\n")}`;
 }
 
 export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
-  const cards = (draft.clientCards ?? []).filter((card) => card.enabled);
+  const cards = sortClientCardsByTone((draft.clientCards ?? []).filter((card) => card.enabled));
   if (cards.length === 0) return "";
   const counts = portfolioToneCounts(cards);
   const pulse =
@@ -333,12 +359,23 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
       } else {
         lines.push(`${nowLabel} GA4 organic sessions: baseline syncing`);
       }
+      const sentimentScore =
+        typeof m.aiSentimentScore === "number" && Number.isFinite(m.aiSentimentScore)
+          ? Math.round(m.aiSentimentScore)
+          : null;
+      const aiParts: string[] = [];
       if (m.aiVisibilityPct !== null) {
         const delta =
           m.aiVisibilityDelta !== null && m.aiVisibilityDelta !== 0
             ? ` (${m.aiVisibilityDelta > 0 ? "+" : ""}${m.aiVisibilityDelta} pts)`
             : "";
-        lines.push(`AI visibility: ${m.aiVisibilityPct}%${delta}`);
+        aiParts.push(`AI visibility: ${m.aiVisibilityPct}%${delta}`);
+      }
+      if (sentimentScore !== null) {
+        aiParts.push(`AI sentiment: ${sentimentScore}/100`);
+      }
+      if (aiParts.length > 0) {
+        lines.push(aiParts.join(" | "));
       }
       const done = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
       if (done.length > 0) {

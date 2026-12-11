@@ -12,6 +12,7 @@ import {
   type TaskSummarySectionId,
 } from "@/lib/task-summary-email/task-summary-email-types";
 import { CardHeaderActions, EditableRow } from "./TaskSummaryEditableRow";
+import { sortClientCardsByTone } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { TaskSummaryClientCard, TaskSummaryPortfolioBar } from "./TaskSummaryClientCard";
 
 type Props = {
@@ -236,7 +237,7 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
   const order: TaskSummarySectionId[] =
     draft.sectionOrder?.length > 0 ? draft.sectionOrder : TASK_SUMMARY_SECTION_ORDER;
   const sections = order.filter((id) => draft.sectionEnabled?.[id] !== false);
-  const clientCards = (draft.clientCards ?? []).filter((card) => card.enabled);
+  const clientCards = sortClientCardsByTone((draft.clientCards ?? []).filter((card) => card.enabled));
 
   return (
     <div className="neo-pulse-manager-tab-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] px-6 py-5">

@@ -164,12 +164,7 @@ function mapStrings(items: string[], prefix: string) {
     .map((text, index) => makeListItem(text, `${prefix}-${index}`));
 }
 
-const TONE_ORDER: Record<TaskSummaryHighlightTone, number> = {
-  improving: 0,
-  warming: 1,
-  neutral: 2,
-  declining: 3,
-};
+import { sortClientCardsByTone } from "@/lib/task-summary-email/task-summary-email-card-html";
 
 /** Tone, metrics, and Done stay from the baseline; the model supplies subtitle and callout per siteId. */
 function mergeClientCards(
@@ -181,8 +176,8 @@ function mergeClientCards(
   if (missing.length > 0) {
     throw new Error(`Summary JSON is missing client cards for: ${missing.join(", ")}.`);
   }
-  return baseline
-    .map((card) => {
+  return sortClientCardsByTone(
+    baseline.map((card) => {
       const ai = bySite.get(card.siteId)!;
       return {
         ...card,
@@ -193,8 +188,8 @@ function mergeClientCards(
         metrics: card.metrics,
         doneTasks: card.doneTasks,
       };
-    })
-    .sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || a.name.localeCompare(b.name));
+    }),
+  );
 }
 
 export function applyAgentDraftToBaseline(

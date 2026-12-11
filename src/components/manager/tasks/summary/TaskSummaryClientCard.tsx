@@ -105,7 +105,12 @@ export function TaskSummaryClientCard({
     seasonLabel,
     aiVisibilityPct,
     aiVisibilityDelta,
+    aiSentimentScore,
   } = card.metrics;
+  const sentimentScore =
+    typeof aiSentimentScore === "number" && Number.isFinite(aiSentimentScore)
+      ? Math.round(aiSentimentScore)
+      : null;
   const nowLabel = monthLabel || "Last mo";
   const prevLabel = priorMonthLabel || "Prior";
   const sessionsHeading =
@@ -243,29 +248,50 @@ export function TaskSummaryClientCard({
         </div>
 
         <div className="rounded-md bg-app-surface p-3.5">
-          <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-base font-bold uppercase tracking-wider text-zinc-400">
-              AI visibility
+              AI visibility &amp; sentiment
             </span>
             <MetricPill pill={aiDeltaPill(aiVisibilityDelta)} />
           </div>
-          {aiVisibilityPct === null ? (
+          {aiVisibilityPct === null && sentimentScore === null ? (
             <p className="py-2 text-base text-zinc-400">Not tracked yet</p>
           ) : (
-            <>
-              <p className="mb-3 text-2xl font-bold tabular-nums text-white">{aiVisibilityPct}%</p>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-app-accent"
-                  style={{ width: `${gaugeWidthPct(aiVisibilityPct)}%` }}
-                />
+            <div className="space-y-3">
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2 text-base">
+                  <span className="text-zinc-400">Visibility</span>
+                  <span className="font-bold tabular-nums text-white">
+                    {aiVisibilityPct !== null ? `${aiVisibilityPct}%` : "-"}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-app-accent"
+                    style={{ width: `${aiVisibilityPct !== null ? gaugeWidthPct(aiVisibilityPct) : 0}%` }}
+                  />
+                </div>
               </div>
-              <div className="mt-1.5 flex justify-between text-base tabular-nums text-zinc-400">
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2 text-base">
+                  <span className="text-zinc-400">Sentiment</span>
+                  <span className="font-bold tabular-nums text-white">
+                    {sentimentScore !== null ? `${sentimentScore}/100` : "-"}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-[#22d3ee]"
+                    style={{ width: `${sentimentScore !== null ? gaugeWidthPct(sentimentScore) : 0}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between text-base tabular-nums text-zinc-400">
                 <span>0%</span>
                 <span>50%</span>
                 <span>100%</span>
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>
