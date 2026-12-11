@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, ArrowLeft, Check, RefreshCw, Wand2 } from "lucide-react";
 import { Button } from "@/ui";
+import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { ExecutionPlanSplashOverlay } from "@/components/white-label-report/ExecutionPlanSplashOverlay";
 import type { NeoMcpPageEditRow } from "@/lib/agent-runs-types";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
@@ -309,9 +310,11 @@ export function PriorityFixPlanModal({
                 href={docUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 bg-zinc-900 px-3 text-base font-medium text-[#84bd00] transition-colors hover:bg-zinc-800"
+                aria-label="Open Google Doc"
+                title="Open Google Doc"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-zinc-900 shadow-[0_0_12px_rgba(59,130,246,0.55)] transition-shadow hover:shadow-[0_0_18px_rgba(59,130,246,0.85)]"
               >
-                Google Doc
+                <GoogleDocBrandIcon className="h-4 w-4" />
               </a>
             ) : null}
             {!readOnly ? (
