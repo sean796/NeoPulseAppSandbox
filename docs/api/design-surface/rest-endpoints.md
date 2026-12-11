@@ -14,6 +14,8 @@ All `/api/design-surface/*` endpoints accept either a signed-in browser session 
 - `GET /api/design-surface/controls` — Visual token control catalog
 - `GET /api/design-surface/widgets/surfaces` — All 18 surfaces
 - `GET /api/design-surface/widgets/catalog` — All widgets and bounds
+- `GET /api/design-surface/layout-presets` — All 10 curated Template Gallery layout presets
+- `POST /api/design-surface/{target}/layout-presets/{presetId}` — Apply a layout preset (`{ dryRun?: boolean }`)
 
 ## Layouts (`{target}` = `me`, `brand:{slug}`, or `user:{id}` read-only)
 

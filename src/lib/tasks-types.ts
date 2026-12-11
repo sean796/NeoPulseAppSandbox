@@ -79,6 +79,7 @@ export type TaskExecutionPayload = {
   siteUrl?: string;
   productionSiteUrl?: string;
   businessName?: string;
+  jobTitle?: string;
   keyword?: string;
   /** Pre-set ChatGPT audit questions (optional blanks allowed). */
   auditQuestions?: string[];
@@ -262,6 +263,7 @@ export type TaskExecutionClientRunContract = {
   googleDriveTargetFolderId?: string;
   postCount?: number;
   keywordSource?: PostCreatorKeywordSource;
+  jobTitle?: string;
   optionalPrompt?: string;
   agentMailMessageId?: string;
   prefilledImportRows?: import("@/lib/bulk/bulk-csv-parser").CSVRow[];

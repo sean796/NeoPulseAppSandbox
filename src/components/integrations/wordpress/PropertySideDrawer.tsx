@@ -14,6 +14,7 @@ export function PropertySideDrawer({
   badgeClassName,
   headerAction,
   contentKey,
+  bleed = false,
   children,
 }: {
   open: boolean;
@@ -23,6 +24,8 @@ export function PropertySideDrawer({
   badgeClassName?: string;
   headerAction?: ReactNode;
   contentKey?: string;
+  /** Full-bleed body: no padding, pure black, for splash overlays. */
+  bleed?: boolean;
   children: ReactNode;
 }) {
   const [drawerWidth, setDrawerWidth] = useState(DEFAULT_WIDTH);
@@ -81,9 +84,9 @@ export function PropertySideDrawer({
       aria-modal="false"
       aria-label={title}
       style={{ width: `${Math.max(drawerWidth, MIN_WIDTH)}px` }}
-      className={`fixed bottom-12 left-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-[80] flex max-w-[92vw] flex-col overflow-visible border-r border-white/10 bg-[hsl(0_0%_6%)] text-white shadow-[8px_0_32px_rgba(0,0,0,0.55)] animate-profile-fade ${
-        dragging ? "select-none" : ""
-      }`}
+      className={`fixed bottom-12 left-0 top-[var(--neo-pulse-manager-sticky-nav-height,4.25rem)] z-[80] flex max-w-[92vw] flex-col overflow-visible border-r border-white/10 text-white shadow-[8px_0_32px_rgba(0,0,0,0.55)] animate-profile-fade ${
+        bleed ? "bg-black" : "bg-[hsl(0_0%_6%)]"
+      } ${dragging ? "select-none" : ""}`}
     >
       <div
         role="separator"
@@ -123,11 +126,19 @@ export function PropertySideDrawer({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5">
-        <div key={contentKey} className="animate-profile-fade">
-          {children}
+      {bleed ? (
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+          <div key={contentKey} className="h-full animate-profile-fade">
+            {children}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5">
+          <div key={contentKey} className="animate-profile-fade">
+            {children}
+          </div>
+        </div>
+      )}
 
       <button
         type="button"

@@ -188,6 +188,10 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 				return Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['confirm'] ?? null );
 			case 'clone_surface_layout':
 				return Neo_Pulse_App_Design_Surface_Widget_Ops::clone_surface( $user_id, (string) ( $a['source'] ?? '' ), (string) ( $a['target'] ?? '' ), (string) ( $a['surfaceId'] ?? '' ) );
+			case 'list_layout_presets':
+				return Neo_Pulse_App_Design_Surface_Layout_Presets::list_presets();
+			case 'apply_layout_preset':
+				return Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['presetId'] ?? '' ), ! empty( $a['dryRun'] ) );
 		}
 		return array( 'status' => 400, 'body' => array( 'ok' => false, 'error' => 'Unknown tool.' ) );
 	}
@@ -242,6 +246,8 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			self::tool( 'manage_surface_section', 'Add, update, delete a section, or add_row inside a section.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'action' => array( 'type' => 'string' ), 'sectionId' => array( 'type' => 'string' ), 'section' => array( 'type' => 'object' ), 'rowId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'action' ) ),
 			self::tool( 'reset_surface_layout', 'Reset one surface back to factory layout without touching other screens. Requires confirm: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'confirm' => $confirm ), array( 'surfaceId', 'confirm' ) ),
 			self::tool( 'clone_surface_layout', 'Copy one surface layout (or all surfaces when surfaceId is omitted) from source to target.', array( 'source' => $target, 'target' => $target, 'surfaceId' => array( 'type' => 'string' ) ), array( 'source', 'target' ) ),
+			self::tool( 'list_layout_presets', 'List all 10 curated multi-screen layout presets in the Template Gallery.', array(), array() ),
+			self::tool( 'apply_layout_preset', 'Apply a curated layout preset to me or brand:<slug> (supports dryRun: true).', array( 'target' => $target, 'presetId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'presetId' ) ),
 		);
 	}
 

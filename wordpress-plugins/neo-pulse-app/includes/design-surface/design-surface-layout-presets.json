@@ -1,0 +1,446 @@
+{
+  "presets": [
+    {
+      "id": "executive-brief",
+      "name": "Executive Navy",
+      "role": "Leadership",
+      "description": "Deep slate-navy chrome and panels with crisp sky-blue accents, Inter typography, and 2x2 executive brief cards.",
+      "swatches": ["#0B1220", "#1E293B", "#38BDF8"],
+      "previewRows": [[6, 6], [6, 6]],
+      "color": {
+        "appChromeBg": "#0B1220",
+        "appSurfaceBg": "#0F172A",
+        "appPanelBg": "#1E293B",
+        "appPanelHoverBg": "#283548",
+        "appAccent": "#38BDF8",
+        "appDataAccent": "#38BDF8",
+        "topBarBg": "#0B1220",
+        "topBarText": "#F8FAFC",
+        "pageBg": "#0F172A",
+        "cardBg": "#1E293B",
+        "border": "#334155",
+        "textPrimary": "#F8FAFC",
+        "textMuted": "#94A3B8",
+        "accentPrimary": "#38BDF8"
+      },
+      "type": { "fontFamily": "Inter" },
+      "shape": { "radius": 12 },
+      "surfaces": {
+        "reporting.overview": {
+          "surfaceId": "reporting.overview",
+          "sections": [
+            {
+              "id": "sec_exec_brief",
+              "title": "Executive Brief",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_exec_top",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "overview_brief_highlights", "widgetId": "overview.brief_highlights", "colSpan": 6, "style": { "radius": 12, "accentBar": "top" } },
+                    { "id": "overview_brief_wins", "widgetId": "overview.brief_wins", "colSpan": 6, "style": { "radius": 12, "accentBar": "top" } }
+                  ]
+                },
+                {
+                  "id": "row_exec_bottom",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "overview_brief_focus", "widgetId": "overview.brief_focus", "colSpan": 6, "style": { "radius": 12 } },
+                    { "id": "overview_brief_risks", "widgetId": "overview.brief_risks", "colSpan": 6, "style": { "radius": 12 } }
+                  ]
+                },
+                {
+                  "id": "row_exec_sites",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "overview_site_cards", "widgetId": "overview.site_cards_grid", "colSpan": 12, "style": { "radius": 12 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "seo-deep-dive",
+      "name": "Carbon Emerald",
+      "role": "SEO Strategist",
+      "description": "Forest-carbon dark interface with emerald data accents, Plus Jakarta Sans type, and SEO-first reporting.",
+      "swatches": ["#080E0B", "#132019", "#10B981"],
+      "previewRows": [[6, 6], [12]],
+      "color": {
+        "appChromeBg": "#080E0B",
+        "appSurfaceBg": "#0C1510",
+        "appPanelBg": "#132019",
+        "appPanelHoverBg": "#1B2E24",
+        "appAccent": "#10B981",
+        "appDataAccent": "#34D399",
+        "topBarBg": "#080E0B",
+        "topBarText": "#ECFDF5",
+        "pageBg": "#0C1510",
+        "cardBg": "#132019",
+        "border": "#1F352A",
+        "textPrimary": "#ECFDF5",
+        "textMuted": "#A7F3D0",
+        "accentPrimary": "#10B981"
+      },
+      "type": { "fontFamily": "Plus Jakarta Sans" },
+      "shape": { "radius": 8 },
+      "surfaces": {
+        "reporting.seo": {
+          "surfaceId": "reporting.seo",
+          "sections": [
+            {
+              "id": "sec_seo_split",
+              "title": "",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_seo_main",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "seo_leads_section", "widgetId": "seo.leads_section", "colSpan": 12, "style": { "radius": 10 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ppc-war-room",
+      "name": "Obsidian Amber",
+      "role": "Paid Media",
+      "description": "High-contrast warm obsidian interface with amber ROI highlights, Space Grotesk headings, and PPC + Leads split.",
+      "swatches": ["#0C0A09", "#1F1B18", "#F59E0B"],
+      "previewRows": [[12], [6, 6]],
+      "color": {
+        "appChromeBg": "#0C0A09",
+        "appSurfaceBg": "#141210",
+        "appPanelBg": "#1F1B18",
+        "appPanelHoverBg": "#2B2521",
+        "appAccent": "#F59E0B",
+        "appDataAccent": "#FBBF24",
+        "topBarBg": "#0C0A09",
+        "topBarText": "#FEF3C7",
+        "pageBg": "#141210",
+        "cardBg": "#1F1B18",
+        "border": "#362F2A",
+        "textPrimary": "#FAFAF9",
+        "textMuted": "#A8A29E",
+        "accentPrimary": "#F59E0B"
+      },
+      "type": { "fontFamily": "Space Grotesk" },
+      "shape": { "radius": 6 },
+      "surfaces": {
+        "reporting.ppc": {
+          "surfaceId": "reporting.ppc",
+          "sections": [
+            {
+              "id": "sec_ppc_war_room",
+              "title": "",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_ppc_note",
+                  "gap": 16,
+                  "columns": [
+                    {
+                      "id": "ppc_roas_note",
+                      "widgetId": "core.note",
+                      "colSpan": 12,
+                      "props": { "title": "Paid Media Focus", "body": "Review CPA, conversion volume, and top spend campaigns first." },
+                      "style": { "radius": 10, "padding": 16, "accentBar": "left" }
+                    }
+                  ]
+                },
+                {
+                  "id": "row_ppc_split",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "ppc_panel", "widgetId": "ppc.panel", "colSpan": 6, "style": { "radius": 10 } },
+                    { "id": "ppc_leads", "widgetId": "seo.leads_section", "colSpan": 6, "style": { "radius": 10 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "local-seo-maps",
+      "name": "Deep Ocean Teal",
+      "role": "Local SEO",
+      "description": "Coastal teal-slate interface built for Local Grid maps, GBP tracking, and DM Sans readability.",
+      "swatches": ["#071318", "#122B35", "#14B8A6"],
+      "previewRows": [[8, 4], [12]],
+      "color": {
+        "appChromeBg": "#071318",
+        "appSurfaceBg": "#0B1D24",
+        "appPanelBg": "#122B35",
+        "appPanelHoverBg": "#193A47",
+        "appAccent": "#14B8A6",
+        "appDataAccent": "#2DD4BF",
+        "topBarBg": "#071318",
+        "topBarText": "#F0FDFA",
+        "pageBg": "#0B1D24",
+        "cardBg": "#122B35",
+        "border": "#1E4352",
+        "textPrimary": "#F0FDFA",
+        "textMuted": "#99F6E4",
+        "accentPrimary": "#14B8A6"
+      },
+      "type": { "fontFamily": "DM Sans" },
+      "shape": { "radius": 10 },
+      "surfaces": {
+        "reporting.local-grid": {
+          "surfaceId": "reporting.local-grid",
+          "sections": [
+            {
+              "id": "sec_local_maps",
+              "title": "",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_local_main",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "local_grid_panel", "widgetId": "local_grid.panel", "colSpan": 12, "style": { "radius": 12 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ai-visibility-first",
+      "name": "Midnight Violet",
+      "role": "AISEO / GEO",
+      "description": "Deep indigo-violet studio theme with luminous purple accents, Outfit font, and AI visibility side-by-side.",
+      "swatches": ["#0D0A1A", "#1E1838", "#A78BFA"],
+      "previewRows": [[6, 6], [12]],
+      "color": {
+        "appChromeBg": "#0D0A1A",
+        "appSurfaceBg": "#130F26",
+        "appPanelBg": "#1E1838",
+        "appPanelHoverBg": "#2A224D",
+        "appAccent": "#A78BFA",
+        "appDataAccent": "#C4B5FD",
+        "topBarBg": "#0D0A1A",
+        "topBarText": "#F5F3FF",
+        "pageBg": "#130F26",
+        "cardBg": "#1E1838",
+        "border": "#312859",
+        "textPrimary": "#F5F3FF",
+        "textMuted": "#C4B5FD",
+        "accentPrimary": "#A78BFA"
+      },
+      "type": { "fontFamily": "Outfit" },
+      "shape": { "radius": 14 },
+      "surfaces": {
+        "reporting.ai": {
+          "surfaceId": "reporting.ai",
+          "sections": [
+            {
+              "id": "sec_ai_geo",
+              "title": "",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_ai_pair",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "ai_visibility_panel", "widgetId": "ai.visibility_panel", "colSpan": 6, "style": { "radius": 12, "accentBar": "top" } },
+                    { "id": "ai_cited_urls", "widgetId": "ai.cited_urls_table", "colSpan": 6, "style": { "radius": 12, "accentBar": "top" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sales-demo-mode",
+      "name": "Clean Daylight Studio",
+      "role": "Sales & Demos",
+      "description": "Bright white & cool-slate presentation theme with NEO green accents and stripped-down prospect nav.",
+      "swatches": ["#FFFFFF", "#F1F5F9", "#84BD00"],
+      "previewRows": [[12], [6, 6]],
+      "color": {
+        "appChromeBg": "#FFFFFF",
+        "appSurfaceBg": "#F8FAFC",
+        "appPanelBg": "#FFFFFF",
+        "appPanelHoverBg": "#F1F5F9",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#65A30D",
+        "topBarBg": "#FFFFFF",
+        "topBarText": "#0F172A",
+        "pageBg": "#F8FAFC",
+        "cardBg": "#FFFFFF",
+        "border": "#E2E8F0",
+        "textPrimary": "#0F172A",
+        "textMuted": "#64748B",
+        "accentPrimary": "#84BD00"
+      },
+      "type": { "fontFamily": "Poppins" },
+      "shape": { "radius": 12 },
+      "surfaces": {
+        "app.shell": {
+          "surfaceId": "app.shell",
+          "sections": [],
+          "shell": {
+            "homeTab": "organic-reporting",
+            "hiddenTabs": ["tasks", "chat", "knowledge"]
+          }
+        }
+      }
+    },
+    {
+      "id": "content-studio-focus",
+      "name": "Warm Espresso Rose",
+      "role": "Content Team",
+      "description": "Warm charcoal-espresso studio theme with coral-rose accents and wider 360px compose docks.",
+      "swatches": ["#14110F", "#26211D", "#FB7185"],
+      "previewRows": [[4, 8]],
+      "color": {
+        "appChromeBg": "#14110F",
+        "appSurfaceBg": "#1C1815",
+        "appPanelBg": "#26211D",
+        "appPanelHoverBg": "#332C27",
+        "appAccent": "#FB7185",
+        "appDataAccent": "#FDA4AF",
+        "topBarBg": "#14110F",
+        "topBarText": "#FFF1F2",
+        "pageBg": "#1C1815",
+        "cardBg": "#26211D",
+        "border": "#3D352F",
+        "textPrimary": "#FFF1F2",
+        "textMuted": "#D6C7BE",
+        "accentPrimary": "#FB7185"
+      },
+      "type": { "fontFamily": "Lato" },
+      "shape": { "radius": 10 },
+      "surfaces": {
+        "studio.optimizer": {
+          "surfaceId": "studio.optimizer",
+          "sections": [],
+          "shell": { "dockWidth": 360, "dockSide": "left", "paneOrder": "dock-first" }
+        },
+        "tasks.workspace": {
+          "surfaceId": "tasks.workspace",
+          "sections": [],
+          "shell": { "dockWidth": 320, "dockSide": "left", "paneOrder": "dock-first" }
+        }
+      }
+    },
+    {
+      "id": "agency-ops-standup",
+      "name": "Stealth Graphite Pro",
+      "role": "Operations",
+      "description": "Sharp 4px-radius pure-black graphite theme with NEO green signal accents and compact ops docks.",
+      "swatches": ["#000000", "#18181B", "#84BD00"],
+      "previewRows": [[8, 4], [12]],
+      "color": {
+        "appChromeBg": "#000000",
+        "appSurfaceBg": "#09090B",
+        "appPanelBg": "#18181B",
+        "appPanelHoverBg": "#27272A",
+        "appAccent": "#84BD00",
+        "appDataAccent": "#A3E635",
+        "topBarBg": "#000000",
+        "topBarText": "#FFFFFF",
+        "pageBg": "#09090B",
+        "cardBg": "#18181B",
+        "border": "#27272A",
+        "textPrimary": "#FFFFFF",
+        "textMuted": "#A1A1AA",
+        "accentPrimary": "#84BD00"
+      },
+      "type": { "fontFamily": "IBM Plex Sans" },
+      "shape": { "radius": 4 },
+      "surfaces": {
+        "settings.dashboard": {
+          "surfaceId": "settings.dashboard",
+          "sections": [],
+          "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" }
+        },
+        "tasks.workspace": {
+          "surfaceId": "tasks.workspace",
+          "sections": [],
+          "shell": { "dockWidth": 280, "dockSide": "right", "paneOrder": "dock-first" }
+        }
+      }
+    },
+    {
+      "id": "client-white-label-clean",
+      "name": "Royal Daylight",
+      "role": "Client Share Links",
+      "description": "Crisp white paper & royal-blue corporate interface built for client-facing share reports.",
+      "swatches": ["#F4F4F5", "#FFFFFF", "#2563EB"],
+      "previewRows": [[12], [6, 6]],
+      "color": {
+        "appChromeBg": "#F4F4F5",
+        "appSurfaceBg": "#FFFFFF",
+        "appPanelBg": "#FAFAFA",
+        "appPanelHoverBg": "#F4F4F5",
+        "appAccent": "#2563EB",
+        "appDataAccent": "#3B82F6",
+        "topBarBg": "#FFFFFF",
+        "topBarText": "#18181B",
+        "pageBg": "#FFFFFF",
+        "cardBg": "#FAFAFA",
+        "border": "#E4E4E7",
+        "textPrimary": "#18181B",
+        "textMuted": "#71717A",
+        "accentPrimary": "#2563EB"
+      },
+      "type": { "fontFamily": "Poppins" },
+      "shape": { "radius": 10 },
+      "surfaces": {
+        "reporting.tasks": {
+          "surfaceId": "reporting.tasks",
+          "sections": [
+            {
+              "id": "sec_client_tasks",
+              "title": "",
+              "gap": 16,
+              "padding": 0,
+              "rows": [
+                {
+                  "id": "row_client_tasks_pair",
+                  "gap": 16,
+                  "columns": [
+                    { "id": "tasks_report_goals", "widgetId": "tasks_report.goals", "colSpan": 6, "style": { "radius": 12 } },
+                    { "id": "tasks_report_completed", "widgetId": "tasks_report.completed_list", "colSpan": 6, "style": { "radius": 12 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "factory-default",
+      "name": "Factory Default (NEO Pulse)",
+      "role": "Reset",
+      "description": "Restores all colors, typography, shape, and all 18 screens to the canonical NEO Pulse default.",
+      "swatches": ["#000000", "#18181B", "#84BD00"],
+      "previewRows": [[12], [12]],
+      "resetAllSurfaces": true,
+      "surfaces": {}
+    }
+  ]
+}

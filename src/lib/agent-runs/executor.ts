@@ -73,7 +73,7 @@ class AgentRunCancelledError extends Error {
 async function isRunCancelled(teamId: number, runId: number): Promise<boolean> {
   if (isAgentRunCancelledLocally(runId, teamId)) return true;
   const run = await fetchAgentRun(teamId, runId);
-  if (run?.status === "cancelled") {
+  if (!run || run.status === "cancelled") {
     markAgentRunCancelledLocally(runId, teamId);
     return true;
   }
@@ -81,6 +81,8 @@ async function isRunCancelled(teamId: number, runId: number): Promise<boolean> {
 }
 
 async function markRunCancelled(teamId: number, run: AgentRun): Promise<void> {
+  const existing = await fetchAgentRun(teamId, run.id);
+  if (!existing) return;
   await patchAgentRun(teamId, run.id, {
     status: "cancelled",
     step: { label: "Run was cancelled.", status: "error" },
@@ -334,7 +336,12 @@ async function executeAgentRunOnce(
         resumePayload?: Record<string, unknown>,
         stepKey?: string,
       ) => {
-        const current = (await fetchAgentRun(teamId, activeRun.id)) ?? activeRun;
+        if (isAgentRunCancelledLocally(activeRun.id, teamId)) return;
+        const current = await fetchAgentRun(teamId, activeRun.id);
+        if (!current) {
+          markAgentRunCancelledLocally(activeRun.id, teamId);
+          return;
+        }
         await appendAgentRunStep(teamId, activeRun.id, { label, status, resumePayload, stepKey }, current);
       },
       isCancelled: async () => {

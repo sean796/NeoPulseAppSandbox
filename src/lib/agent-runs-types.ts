@@ -148,12 +148,23 @@ export type AgentRunBlockedRow = {
   conflictingUrl?: string;
 };
 
-/** One page edited through Neo MCP, with before/after snapshots from the live site. */
+export type NeoMcpChangeItem = {
+  field: string;
+  before: string;
+  after: string;
+  status: string;
+};
+
+/** One page or site target executed through Neo MCP, with dynamic proof and before/after changes. */
 export type NeoMcpPageEditRow = {
   url: string;
   ok: boolean;
   error?: string | null;
+  actionLabel?: string;
   summary?: string;
+  verifiedProof?: string;
+  changes?: NeoMcpChangeItem[];
+  steps?: string[];
   postId?: number;
   updated?: string[];
   verifyErrors?: string[];

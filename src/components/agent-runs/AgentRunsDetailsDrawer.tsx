@@ -78,7 +78,7 @@ export function AgentRunsDetailsDrawer({
   const isRunning = !isAgentRunTerminal(run.status);
   const showResumableError = resumable && Boolean(run.errorMessage?.trim());
   const progressSteps = useAgentRunEnrichedProgressSteps(run, live?.progressLabel ?? null);
-  const timelineRows = formatAgentRunLogTimeline(run, progressSteps, live?.progressLabel ?? null);
+  const timelineRows = formatAgentRunLogTimeline(run, progressSteps, live?.progressLabel ?? null).slice(-3);
   const recipeKey = resolveAgentRunRecipeKey(run);
   const showsUrlProgress = agentRunShowsUrlProgress(recipeKey);
   const showsBrowserPreview = agentRunShowsBrowserPreview(recipeKey);

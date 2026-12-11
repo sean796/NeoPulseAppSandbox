@@ -1,7 +1,7 @@
 /* Pulse Flow Assist — dark theme (NEO Pulse manager) */
 
 :root {
-  --neo-pulse-shortcut-rail-width: 5rem;
+  --neo-pulse-shortcut-rail-width: 80px;
   /* Sticky manager nav band (h-9 row centered in this height) — rail starts below this */
   --neo-pulse-manager-sticky-nav-height: 4.25rem;
   /* Embedded manager footer row (py + h-9 controls) */

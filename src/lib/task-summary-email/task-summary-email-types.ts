@@ -71,6 +71,9 @@ export type TaskSummaryClientMetrics = {
   sessions7d: number | null;
   sessions7dPrior?: number | null;
   sessions7dPct?: number | null;
+  clicks7d?: number | null;
+  clicks7dPrior?: number | null;
+  clicks7dPct?: number | null;
   weekLabel?: string;
   priorWeekLabel?: string;
   monthLabel?: string;
@@ -328,6 +331,9 @@ const EMPTY_CARD_METRICS: TaskSummaryClientMetrics = {
   sessions7d: null,
   sessions7dPrior: null,
   sessions7dPct: null,
+  clicks7d: null,
+  clicks7dPrior: null,
+  clicks7dPct: null,
   aiVisibilityPct: null,
   aiVisibilityDelta: null,
 };
@@ -364,9 +370,12 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
             sessionsMonthly: finiteOrNull(m.sessionsMonthly ?? m.clicks30d),
             sessionsMonthlyPrior: finiteOrNull(m.sessionsMonthlyPrior ?? m.clicks30dPrior),
             sessionsMonthlyPct: finiteOrNull(m.sessionsMonthlyPct ?? m.clicks30dPct),
-            sessions7d: finiteOrNull(m.sessions7d ?? m.clicks7d),
+            sessions7d: finiteOrNull(m.sessions7d),
             sessions7dPrior: finiteOrNull(m.sessions7dPrior),
             sessions7dPct: finiteOrNull(m.sessions7dPct),
+            clicks7d: finiteOrNull(m.clicks7d),
+            clicks7dPrior: finiteOrNull(m.clicks7dPrior),
+            clicks7dPct: finiteOrNull(m.clicks7dPct),
             weekLabel: typeof m.weekLabel === "string" ? m.weekLabel.trim() : undefined,
             priorWeekLabel:
               typeof m.priorWeekLabel === "string" ? m.priorWeekLabel.trim() : undefined,

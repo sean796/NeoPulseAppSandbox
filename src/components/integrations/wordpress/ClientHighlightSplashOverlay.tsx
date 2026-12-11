@@ -6,6 +6,10 @@ const SPLASH_CSS = `
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+@keyframes highlight-splash-breathe {
+  0%, 100% { transform: scale(0.985); opacity: 0.92; }
+  50% { transform: scale(1.015); opacity: 1; }
+}
 @keyframes highlight-splash-sweep {
   0% { transform: translateX(-140px); }
   100% { transform: translateX(360px); }
@@ -16,13 +20,17 @@ const SPLASH_CSS = `
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: highlight-splash-shimmer 2.4s linear infinite;
+  animation: highlight-splash-shimmer 2.4s linear infinite, highlight-splash-breathe 2.4s ease-in-out infinite;
+}
+.highlight-splash-visual {
+  animation: highlight-splash-breathe 2.4s ease-in-out infinite;
 }
 .highlight-splash-sheen-bar {
   animation: highlight-splash-sweep 2.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .highlight-splash-shimmer-text,
+  .highlight-splash-visual,
   .highlight-splash-sheen-bar {
     animation: none !important;
   }
@@ -44,14 +52,14 @@ export function ClientHighlightSplashOverlay({
       role="status"
       aria-live="polite"
       aria-label={statusText}
-      className="flex min-h-[26rem] w-full flex-col items-center justify-center gap-7 rounded-lg bg-black px-6 py-8 select-none"
+      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-7 bg-black px-6 py-8 select-none"
     >
       <style>{SPLASH_CSS}</style>
 
       <NeoPulseSplashMark size="splash" />
 
       <div className="relative flex w-[22rem] max-w-[calc(100%-1rem)] flex-col items-center justify-center rounded-lg bg-zinc-900/70 px-4 py-4">
-        <div className="relative flex h-36 w-full items-center justify-center overflow-hidden">
+        <div className="highlight-splash-visual relative flex h-36 w-full items-center justify-center overflow-hidden">
           <svg
             viewBox="0 0 320 148"
             className="h-full w-full"

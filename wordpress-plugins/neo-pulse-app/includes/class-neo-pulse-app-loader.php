@@ -333,6 +333,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-service.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-widget-ops.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-guide.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-layout-presets.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-mcp.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-openrouter.php';
@@ -521,6 +522,8 @@ class Neo_Pulse_App_Loader {
 		require_once $wp . 'class-wp-post-fields-by-url.php';
 		require_once $wp . 'class-wp-post-field-keys-discovery.php';
 		require_once $wp . 'class-neo-mcp-client.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/neo-mcp-page-edit/class-neo-mcp-editorial-rules.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/neo-mcp-page-edit/class-neo-mcp-agent-loop.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/neo-mcp-page-edit/class-neo-mcp-page-edit.php';
 		require_once $wp . 'class-wp-ai-import-client.php';
 		require_once $wp . 'class-wp-editorial-counts.php';

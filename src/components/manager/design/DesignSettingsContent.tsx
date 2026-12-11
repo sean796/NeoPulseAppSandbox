@@ -4,11 +4,13 @@ import { fetchMyDesign, type MyDesignData } from "@/lib/design-surface/design-su
 import { DesignMyPanel } from "@/components/manager/design/DesignMyPanel";
 import { DesignBrandsPanel } from "@/components/manager/design/DesignBrandsPanel";
 import { DesignUsersPanel } from "@/components/manager/design/DesignUsersPanel";
+import { DesignTemplatesPanel } from "@/components/manager/design/DesignTemplatesPanel";
 
-type DesignSection = "mine" | "brands" | "users";
+type DesignSection = "mine" | "templates" | "brands" | "users";
 
 const SECTION_LABELS: Record<DesignSection, string> = {
   mine: "My design",
+  templates: "Templates",
   brands: "Brand designs",
   users: "Users",
 };
@@ -45,7 +47,9 @@ export function DesignSettingsContent() {
     );
   }
 
-  const sections: DesignSection[] = me.canManageBrands ? ["mine", "brands", "users"] : ["mine", "brands"];
+  const sections: DesignSection[] = me.canManageBrands
+    ? ["mine", "templates", "brands", "users"]
+    : ["mine", "templates", "brands"];
 
   const tabs = (
     <nav className="inline-flex items-center gap-1" aria-label="Design sections">
@@ -68,6 +72,9 @@ export function DesignSettingsContent() {
 
   if (section === "mine") {
     return <DesignMyPanel tabs={tabs} me={me} onMeChange={setMe} />;
+  }
+  if (section === "templates") {
+    return <DesignTemplatesPanel tabs={tabs} me={me} onMeChange={setMe} />;
   }
   if (section === "brands") {
     return <DesignBrandsPanel tabs={tabs} canEdit={me.canManageBrands} />;

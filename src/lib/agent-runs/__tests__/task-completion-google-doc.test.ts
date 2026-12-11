@@ -16,6 +16,7 @@ import { createPlanReceiptGoogleDoc } from "@/lib/reporting/reporting-outcomes-a
 import { addTaskNote, fetchTaskDetail, updateTask } from "@/lib/tasks-api";
 import {
   attachCompletionGoogleDocToTask,
+  buildTaskCompletionGoogleDocHtml,
   buildTaskCompletionGoogleDocMarkdown,
 } from "@/lib/agent-runs/task-completion-google-doc";
 
@@ -60,7 +61,7 @@ function makeTask(overrides?: Partial<TeamTask>): TeamTask {
     sortOrder: 0,
     completedAt: null,
     createdAt: "2026-12-09T18:00:00Z",
-    updatedAt: "2026-12-09T18:00:00Z",
+    updatedAt: "2026-12-09T18:10:00Z",
     payload: {},
     keyword: "",
     title: "Blind Spot: Build Hunter Douglas vs ALTA comparison guides",
@@ -81,7 +82,7 @@ describe("task-completion-google-doc", () => {
     vi.clearAllMocks();
   });
 
-  it("builds markdown with what was done, URLs, timeline, and AISEO reasoning", () => {
+  it("places AISEO Strategic Reasoning FIRST before delivery summary and omits raw agent timeline logs", () => {
     const run = makeRun();
     const task = makeTask();
     const result: AgentRunResult = {
@@ -111,19 +112,65 @@ describe("task-completion-google-doc", () => {
       completedAtIso: "2026-12-09T18:10:00.000Z",
     });
 
-    expect(md).toContain("# Blind Spot: Build Hunter Douglas vs ALTA comparison guides");
-    expect(md).toContain("## What Was Done");
-    expect(md).toContain("Published 2 posts");
-    expect(md).toContain("Hunter Douglas vs ALTA Roller Shades");
-    expect(md).toContain("https://shutterspot.com/blog/hunter-douglas-vs-alta-sheer-shades/");
-    expect(md).toContain("## Execution Timeline");
-    expect(md).toContain("Post 1/2: Published roller shades guide");
-    expect(md).not.toContain("Starting…");
-    expect(md).toContain("## AISEO Reasoning, Plan & Verification");
+    const reasoningIdx = md.indexOf("## 1. AISEO Strategic Reasoning & Evidence");
+    const summaryIdx = md.indexOf("## 2. Executive Delivery Summary");
+    expect(reasoningIdx).toBeGreaterThan(-1);
+    expect(summaryIdx).toBeGreaterThan(reasoningIdx);
     expect(md).toContain("Category comparison guides lift mid-funnel CTR.");
+    expect(md).toContain("Hunter Douglas vs ALTA Roller Shades");
+    expect(md).not.toContain("## Execution Timeline");
+    expect(md).not.toContain("Starting…");
   });
 
-  it("attaches Google Doc link and note to task whether marked done or still open", async () => {
+  it("builds senior-lead styled HTML report with Reasoning first and humanized field labels", () => {
+    const html = buildTaskCompletionGoogleDocHtml({
+      run: makeRun(),
+      result: {
+        updated: 1,
+        message: "Add FAQ blocks: completed 1 of 1",
+        pageEdits: [
+          {
+            url: "https://shutterspot.com/hunter-douglas/shutters/",
+            ok: true,
+            actionLabel: "Added 5 buyer FAQs",
+            summary: "Added 5 buyer FAQs via Neo Pulse.",
+            verifiedProof: "HTTP 200 live check confirmed 5 dropdown FAQ items and FAQPage JSON-LD.",
+            changes: [
+              {
+                field: "customFields.seo_extra_text",
+                before: "(empty)",
+                after: "5-question dropdown FAQ accordion (history_id: 1852)",
+                status: "saved",
+              },
+              {
+                field: "neoPulseSeoAndSchema.saved_schemas.rank_math_schema_FAQPage",
+                before: "none",
+                after: "5 matching FAQPage entities",
+                status: "saved",
+              },
+            ],
+          },
+        ],
+      },
+      task: makeTask(),
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      completedAtIso: "2026-12-09T18:10:00.000Z",
+    });
+
+    const reasoningIdx = html.indexOf("1. AISEO Strategic Reasoning");
+    const changesIdx = html.indexOf("2. Live Changes Delivered");
+    expect(reasoningIdx).toBeGreaterThan(-1);
+    expect(changesIdx).toBeGreaterThan(reasoningIdx);
+    expect(html).toContain("NEO DIGITAL");
+    expect(html).toContain("Visible On-Page FAQ / Copy");
+    expect(html).toContain("FAQPage JSON-LD Schema");
+    expect(html).not.toContain("customFields.seo_extra_text");
+    expect(html).not.toContain("history_id");
+    expect(html).toContain("Live &amp; Verified");
+  });
+
+  it("attaches Google Doc link with htmlContent and note to task", async () => {
     const docUrl = "https://docs.google.com/document/d/completion-123/edit";
     vi.mocked(fetchTaskDetail).mockResolvedValue({
       task: makeTask({ status: "todo" }),
@@ -152,10 +199,15 @@ describe("task-completion-google-doc", () => {
     });
 
     expect(res).toEqual({ ok: true, webViewLink: docUrl });
+    expect(createPlanReceiptGoogleDoc).toHaveBeenCalledWith(
+      expect.objectContaining({
+        htmlContent: expect.stringContaining("1. AISEO Strategic Reasoning"),
+      }),
+    );
     expect(updateTask).toHaveBeenCalledWith(7, 189, {
       links: [
         { url: "https://shutterspot.com/blog/hunter-douglas-alta-comparison/", label: "Target" },
-        { url: docUrl, label: "Completion Report (Google Doc)" },
+        { url: docUrl, label: "AISEO Completion Report (Google Doc)" },
       ],
     });
     expect(addTaskNote).toHaveBeenCalledWith(

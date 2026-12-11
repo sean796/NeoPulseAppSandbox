@@ -133,7 +133,7 @@ All colors MUST be HSL.
     --shadow-glow: 0 0 20px hsl(78 100% 37% / 0.35);
     --shadow-glow-intense: 0 0 30px hsl(78 100% 45% / 0.45);
 
-    --neo-pulse-shortcut-rail-width: 5rem;
+    --neo-pulse-shortcut-rail-width: 80px;
     --neo-pulse-assist-panel-width: 0px;
     --neo-pulse-manager-sticky-nav-height: 4.25rem;
   }

@@ -22,7 +22,7 @@ import type { AgentRun, AgentRunStep } from "@/lib/agent-runs-types";
 import { publishBulkRowToWordPressSites } from "@/lib/bulk/bulk-wordpress-publish-row";
 import { BulkFileManager } from "@/lib/bulk-file-manager";
 import { slugifyFocusKeywordToRelativePath } from "@/lib/pulse-redirect-redirect-csv";
-import { updateWordPressPost } from "@/lib/wordpress-api";
+import { updateWordPressPost, uploadWordPressMedia } from "@/lib/wordpress-api";
 import { getProductionModel } from "@/lib/optimization-settings-storage";
 import { postCreatorRowStepKey } from "@/lib/agent-runs/agent-run-step-keys";
 import {
@@ -353,6 +353,25 @@ export async function maybeUploadServerPostCreatorRows(
           }
         } catch {
           // no image reuse without mediaId
+        }
+      }
+      if (featuredImageId == null) {
+        const rawImage = readArtifactText(deliverablesByName, existingImageArtifact).trim();
+        const imageBase64 = rawImage.includes(",") ? (rawImage.split(",")[1] ?? "") : rawImage;
+        if (imageBase64) {
+          const title = row.title?.trim() || row.keyword?.trim() || "post";
+          const uploadResult = await uploadWordPressMedia(
+            site.siteUrl,
+            site.username,
+            site.appPassword,
+            imageBase64,
+            existingImageArtifact.name,
+            title,
+          );
+          if (!uploadResult.success || !uploadResult.mediaId) {
+            throw new Error(uploadResult.error || "Featured image upload failed.");
+          }
+          featuredImageId = uploadResult.mediaId;
         }
       }
     }

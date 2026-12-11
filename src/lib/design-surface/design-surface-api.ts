@@ -129,6 +129,42 @@ export function fetchDesignUser(userId: number): Promise<DesignApiResult<DesignU
   return request(`/design-surface/users/${userId}`);
 }
 
+export type LayoutPresetSummary = {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  previewRows: number[][];
+  swatches?: string[];
+  surfaces: string[];
+  resetAllSurfaces: boolean;
+};
+
+export function fetchLayoutPresets(): Promise<DesignApiResult<{ presets: LayoutPresetSummary[] }>> {
+  return request("/design-surface/layout-presets");
+}
+
+export function applyLayoutPreset(
+  target: string,
+  presetId: string,
+  dryRun = false,
+): Promise<DesignApiResult<{ presetId: string; target: string; appliedSurfaces: string[]; design: DesignDocument }>> {
+  return request(`/design-surface/${encodeURIComponent(target)}/layout-presets/${encodeURIComponent(presetId)}`, {
+    method: "POST",
+    json: { dryRun },
+  });
+}
+
+export function cloneDesignFromTarget(
+  source: string,
+  target: string,
+): Promise<DesignApiResult<{ design: DesignDocument }>> {
+  return request("/design-surface/clone", {
+    method: "POST",
+    json: { source, target },
+  });
+}
+
 /** Public share-link lookup. Carries no user data and no session. */
 export async function fetchShareBrandDesign(
   clientSlug: string,

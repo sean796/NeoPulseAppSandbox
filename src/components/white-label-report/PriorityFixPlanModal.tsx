@@ -328,7 +328,7 @@ export function PriorityFixPlanModal({
                 </button>
                 <button
                   type="button"
-                  disabled={taskState === "saving" || taskState === "saved"}
+                  disabled={loading || !result?.plan || taskState === "saving"}
                   aria-busy={taskState === "saving"}
                   onClick={() =>
                     onSendToTasks(
@@ -339,12 +339,14 @@ export function PriorityFixPlanModal({
                       result?.plan ?? null,
                     )
                   }
-                  className="inline-flex h-8 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-opacity hover:bg-zinc-200 disabled:opacity-70"
+                  className={`inline-flex h-8 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-[background-color,box-shadow,opacity] hover:bg-zinc-200 active:shadow-[0_0_12px_rgba(255,255,255,0.55)] disabled:opacity-70 ${
+                    taskState === "saving"
+                      ? "animate-pulse shadow-[0_0_16px_rgba(255,255,255,0.75)] disabled:opacity-100"
+                      : ""
+                  }`}
                 >
                   <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
-                  <span>
-                    {taskState === "saving" ? "Sending" : taskState === "saved" ? "Sent" : "Start"}
-                  </span>
+                  <span>{taskState === "saved" ? "Sent" : "Start"}</span>
                 </button>
               </>
             ) : null}
@@ -404,7 +406,15 @@ export function PriorityFixPlanModal({
                     <div className="space-y-3">
                       {pageEdits.map((edit) => {
                         const rows: Array<{ field: string; before: string; after: string }> = [];
-                        if (edit.before && edit.after) {
+                        if (Array.isArray(edit.changes) && edit.changes.length > 0) {
+                          for (const c of edit.changes) {
+                            rows.push({
+                              field: c.field,
+                              before: c.before || "(empty)",
+                              after: c.after || "(empty)",
+                            });
+                          }
+                        } else if (edit.before && edit.after) {
                           if (edit.before.title !== edit.after.title) {
                             rows.push({
                               field: "Post Title",
@@ -466,6 +476,12 @@ export function PriorityFixPlanModal({
                             </div>
                             {edit.summary ? (
                               <p className="text-base text-zinc-300">{edit.summary}</p>
+                            ) : null}
+                            {edit.verifiedProof ? (
+                              <p className="text-base text-zinc-400">
+                                <span className="font-semibold text-[#84bd00]">Proof: </span>
+                                {edit.verifiedProof}
+                              </p>
                             ) : null}
                             {!edit.ok && edit.error ? (
                               <p className="text-base text-[#ef4444]">{edit.error}</p>

@@ -126,24 +126,24 @@ function shortDayLabel(ymd: string): string | undefined {
   return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-function formatSessionCount(value: number): string {
+function formatWholeCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
-/** One highlight sentence for last 7 days versus the prior 7 days. Null when this week has no sessions. */
-export function recentWeekSessionHighlight(
+/** One highlight sentence for last 7 days of search clicks vs the prior 7 days. */
+export function recentWeekClicksHighlight(
   current: number | null | undefined,
   prior: number | null | undefined,
 ): string | null {
   if (current == null) return null;
   if (prior == null || prior <= 0) {
-    return `Last 7 days: ${formatSessionCount(current)} organic sessions, with no prior week to compare.`;
+    return `Last 7 days: ${formatWholeCount(current)} search clicks, with no prior week to compare.`;
   }
   const pct = Math.round(((current - prior) / prior) * 100);
-  if (pct === 0) return `Last 7 days, sessions held at ${formatSessionCount(current)}.`;
+  if (pct === 0) return `Last 7 days, search clicks held at ${formatWholeCount(current)}.`;
   const verb = pct > 0 ? "rose" : "fell";
   const signed = `${pct > 0 ? "+" : ""}${pct}%`;
-  return `Last 7 days, sessions ${verb} from ${formatSessionCount(prior)} to ${formatSessionCount(current)} (${signed}).`;
+  return `Last 7 days, search clicks ${verb} from ${formatWholeCount(prior)} to ${formatWholeCount(current)} (${signed}).`;
 }
 
 /** Numeric snapshot for each client's graphical tiles (last full month GA4 organic sessions YoY/MoM + AI). */
@@ -168,6 +168,12 @@ export function buildClientMetrics(
     sessions7d !== null && sessions7dPrior !== null && sessions7dPrior > 0
       ? Math.round(((sessions7d - sessions7dPrior) / sessions7dPrior) * 100)
       : null;
+  const clicks7d = weekly.gsc ? weekly.gsc.current.clicks : null;
+  const clicks7dPrior = weekly.gsc?.prior ? weekly.gsc.prior.clicks : null;
+  const clicks7dPct =
+    clicks7d !== null && clicks7dPrior !== null && clicks7dPrior > 0
+      ? Math.round(((clicks7d - clicks7dPrior) / clicks7dPrior) * 100)
+      : null;
   const ai = monthly.ai ?? weekly.ai;
   const spansDifferentYears =
     monthly.startDate.slice(0, 4) !== monthly.priorStartDate.slice(0, 4);
@@ -178,6 +184,9 @@ export function buildClientMetrics(
     sessions7d,
     sessions7dPrior,
     sessions7dPct,
+    clicks7d,
+    clicks7dPrior,
+    clicks7dPct,
     weekLabel: shortDayLabel(weekly.startDate),
     priorWeekLabel: shortDayLabel(weekly.priorStartDate),
     monthLabel: shortMonthLabel(monthly.startDate, spansDifferentYears),

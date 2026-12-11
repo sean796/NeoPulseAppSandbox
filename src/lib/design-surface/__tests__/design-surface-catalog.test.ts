@@ -168,6 +168,8 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "manage_surface_section",
       "reset_surface_layout",
       "clone_surface_layout",
+      "list_layout_presets",
+      "apply_layout_preset",
     ]);
   });
 
@@ -220,6 +222,35 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(out.widgets).toEqual([...DESIGN_WIDGET_IDS]);
     expect(out.badTabOk).toBe(false);
     expect(out.hideAllOk).toBe(false);
+  });
+
+  it("all 10 layout presets in design-surface-layout-presets.json pass PHP widget tree validation", () => {
+    const widgetsPhp = join(PLUGIN_DESIGN_DIR, "class-design-surface-widgets.php");
+    const presetsPhp = join(PLUGIN_DESIGN_DIR, "class-design-surface-layout-presets.php");
+    const script = [
+      "define('ABSPATH', '/');",
+      "require getenv('FONTS_FILE');",
+      "require getenv('CATALOG_FILE');",
+      "require getenv('WIDGETS_FILE');",
+      "require getenv('PRESETS_FILE');",
+      "$all = Neo_Pulse_App_Design_Surface_Layout_Presets::all();",
+      "$errors = array();",
+      "foreach ( $all as $p ) {",
+      "  foreach ( $p['surfaces'] ?? array() as $sid => $layout ) {",
+      "    $res = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( (string) $sid, $layout );",
+      "    if ( ! $res['ok'] ) { $errors[] = $p['id'] . ':' . $sid . ':' . $res['error']; }",
+      "  }",
+      "}",
+      "echo json_encode( array( 'count' => count( $all ), 'errors' => $errors ) );",
+    ].join("\n");
+    const out = JSON.parse(
+      execFileSync("php", ["-r", script], {
+        env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP, WIDGETS_FILE: widgetsPhp, PRESETS_FILE: presetsPhp },
+        encoding: "utf8",
+      }),
+    ) as { count: number; errors: string[] };
+    expect(out.count).toBe(10);
+    expect(out.errors).toEqual([]);
   });
 });
 

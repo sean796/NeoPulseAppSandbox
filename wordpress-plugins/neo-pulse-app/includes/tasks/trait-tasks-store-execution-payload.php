@@ -185,6 +185,9 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Execution_Payload {
 			$src = sanitize_key( (string) $raw['keywordSource'] );
 			$out['keywordSource'] = in_array( $src, array( 'prompt', 'gsc', 'manual' ), true ) ? $src : 'prompt';
 		}
+		if ( ! empty( $raw['jobTitle'] ) ) {
+			$out['jobTitle'] = sanitize_text_field( (string) $raw['jobTitle'] );
+		}
 		if ( ! empty( $raw['optionalPrompt'] ) ) {
 			$out['optionalPrompt'] = sanitize_textarea_field( (string) $raw['optionalPrompt'] );
 		}

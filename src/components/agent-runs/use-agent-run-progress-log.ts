@@ -30,7 +30,7 @@ export function useAgentRunProgressSteps(run: AgentRun, _progressLabel: string |
     setSteps((prev) => mergeRunSteps(prev, run));
   }, [run, run.steps]);
 
-  return useMemo(() => steps, [steps]);
+  return useMemo(() => steps.slice(-3), [steps]);
 }
 
 /** @deprecated Use useAgentRunProgressSteps for timeline UI. */

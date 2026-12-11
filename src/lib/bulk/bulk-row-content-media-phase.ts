@@ -273,6 +273,14 @@ export async function runBulkRowContentAndMediaPhase(input: {
   const runFeaturedImageLane = async (): Promise<void> => {
     if (options.prestartedFeaturedImagePromise) {
       await options.prestartedFeaturedImagePromise;
+      if (options.prestartedGeneratedFiles?.length) {
+        const existingIds = new Set(generatedFiles.map((f) => f.id));
+        for (const file of options.prestartedGeneratedFiles) {
+          if (!existingIds.has(file.id)) {
+            generatedFiles.push(file);
+          }
+        }
+      }
       return;
     }
     await runBulkRowFeaturedImageTask({

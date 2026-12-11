@@ -53,7 +53,7 @@ import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporti
 import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
 import {
   fetchWeeklySummaryMetrics,
-  recentWeekSessionHighlight,
+  recentWeekClicksHighlight,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-types";
 import {
@@ -63,6 +63,7 @@ import {
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
+  weekGrowthPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -502,10 +503,10 @@ export function PropertyClientReport({
   const prevLabel = m?.priorMonthLabel || "Prior";
   const sessionsHeading =
     m?.monthLabel && m?.priorMonthLabel
-      ? `${m.monthLabel} vs ${m.priorMonthLabel} GA4 sessions`
-      : "GA4 organic sessions";
+      ? `${m.monthLabel} vs ${m.priorMonthLabel} sessions`
+      : "GA4 sessions";
   const addedLabel = clientCard?.tone === "warming" ? formatAddedMonth(m?.addedDate ?? null) : null;
-  const recentChange = recentWeekSessionHighlight(m?.sessions7d, m?.sessions7dPrior);
+  const recentChange = recentWeekClicksHighlight(m?.clicks7d, m?.clicks7dPrior);
 
   const shareLabel =
     shareState === "copied" ? "Link copied" : shareState === "error" ? "Copy failed" : "Share report";
@@ -668,14 +669,15 @@ export function PropertyClientReport({
             emptyLabel={clientCard ? "No GA4 data" : "Open Reporting Hub once to cache client metrics."}
           />
           <SessionCompareTile
-            heading="Last 7 days vs prior week"
-            delta={<MetricPill pill={weekDeltaPill(m?.sessions7dPct ?? null)} />}
+            heading="7d search clicks"
+            headerExtra={<MetricPill pill={weekGrowthPill(m?.clicks7dPct ?? null)} />}
+            delta={<MetricPill pill={weekDeltaPill(m?.clicks7dPct ?? null)} />}
             nowLabel={m?.weekLabel || "This wk"}
             priorLabel={m?.priorWeekLabel || "Last wk"}
-            current={m?.sessions7d ?? null}
-            prior={m?.sessions7dPrior ?? null}
-            barColor="#22d3ee"
-            emptyLabel="No weekly GA4"
+            current={m?.clicks7d ?? null}
+            prior={m?.clicks7dPrior ?? null}
+            barColor="#84bd00"
+            emptyLabel="No weekly clicks"
           />
 
           <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">

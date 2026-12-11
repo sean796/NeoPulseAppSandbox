@@ -33,7 +33,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			}
 		}
 		sort( $site_ids );
-		$cache_key = 'npsd_wl_wsum_' . md5( $end . ':' . implode( ',', $site_ids ) );
+		$cache_key = 'npsd_wl_wsum_ga_' . md5( 'gsc-partial-month:' . $end . ':' . implode( ',', $site_ids ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) && ! empty( $cached['ok'] ) && isset( $cached['clients'] ) && is_array( $cached['clients'] ) ) {
 			return array(
@@ -52,7 +52,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 		foreach ( $sites as $site ) {
 			$site_id    = trim( (string) ( $site['id'] ?? '' ) );
 			$release    = array();
-			$ga4_days   = self::ga4_organic_days( $site_id, $release );
+			$ga4_days   = self::ga4_organic_days( $site, $site_id, $release );
 			$gsc_days   = self::merged_gsc_days( $site, $site_id, $release );
 			$gbp_days   = self::gbp_days( $site, $release );
 			$client     = null;
@@ -115,6 +115,9 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 				$resolved = Neo_Pulse_App_Github_Google_Data::resolve_folders_for_site( $site );
 				if ( ! empty( $resolved['gscFolder'] ) ) {
 					$paths[] = $resolved['gscFolder'] . '/gsc-daily.csv';
+				}
+				if ( ! empty( $resolved['gaFolder'] ) ) {
+					$paths[] = $resolved['gaFolder'] . '/ga-daily.csv';
 				}
 				$gbp_folder = $resolved['gbpFolder'] ?? $resolved['gaFolder'];
 				if ( ! empty( $gbp_folder ) ) {
@@ -378,32 +381,103 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
-	 * @param list<string> $release
+	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $days
+	 */
+	private static function gsc_day_count( array $days, string $start, string $end ): int {
+		$count = 0;
+		foreach ( $days as $date => $_row ) {
+			if ( $date < $start || $date > $end ) {
+				continue;
+			}
+			$count++;
+		}
+		return $count;
+	}
+
+	/**
+	 * Organic GA4 days from the catalog JSONL. When that series is missing, use domain ga-daily.csv.
+	 *
+	 * @param array<string,mixed> $site
+	 * @param list<string>        $release
 	 * @return array<string,array{sessions:int,keyEvents:int}>
 	 */
-	private static function ga4_organic_days( string $site_id, array &$release ): array {
+	private static function ga4_organic_days( array $site, string $site_id, array &$release ): array {
 		$days = array();
+
 		try {
 			$client = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
 			$jpath  = is_array( $client ) ? (string) ( $client['paths']['timeseries']['ga4'] ?? '' ) : '';
-			if ( $jpath === '' ) {
-				return $days;
-			}
-			$release[] = $jpath;
-			foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $jpath ) as $r ) {
-				$date = trim( (string) ( $r['date'] ?? '' ) );
-				if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
-					continue;
+			if ( $jpath !== '' ) {
+				$release[] = $jpath;
+				foreach ( Neo_Pulse_App_Github_Seo_Data::get_jsonl( $jpath ) as $r ) {
+					$date = trim( (string) ( $r['date'] ?? '' ) );
+					if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+						continue;
+					}
+					$days[ $date ] = array(
+						'sessions'  => (int) ( $r['sessions'] ?? 0 ),
+						'keyEvents' => (int) ( $r['keyEvents'] ?? 0 ),
+					);
 				}
-				$days[ $date ] = array(
-					'sessions'  => (int) ( $r['sessions'] ?? 0 ),
-					'keyEvents' => (int) ( $r['keyEvents'] ?? 0 ),
-				);
+			}
+		} catch ( Throwable $e ) {
+			// Continue with domain CSV if present.
+		}
+
+		if ( $days !== array() ) {
+			return $days;
+		}
+
+		try {
+			$resolved = Neo_Pulse_App_Github_Google_Data::resolve_folders_for_site( $site );
+			$folder   = $resolved['gaFolder'] ?? null;
+			if ( is_string( $folder ) && $folder !== '' ) {
+				$csv_path  = $folder . '/ga-daily.csv';
+				$release[] = $csv_path;
+				$raw       = Neo_Pulse_App_Github_Seo_Data::get_text( $csv_path );
+				if ( is_string( $raw ) && trim( $raw ) !== '' ) {
+					$days = self::parse_ga_csv( $raw );
+				}
 			}
 		} catch ( Throwable $e ) {
 			return array();
 		}
+
 		return $days;
+	}
+
+	/**
+	 * @return array<string,array{sessions:int,keyEvents:int}>
+	 */
+	private static function parse_ga_csv( string $raw ): array {
+		$lines = preg_split( "/\r\n|\n|\r/", $raw );
+		if ( ! is_array( $lines ) || count( $lines ) < 2 ) {
+			return array();
+		}
+		$headers = array_map( 'trim', str_getcsv( (string) array_shift( $lines ) ) );
+		$di      = array_search( 'date', $headers, true );
+		$si      = array_search( 'sessions', $headers, true );
+		$ki      = array_search( 'keyEvents', $headers, true );
+		if ( $di === false || $si === false ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $lines as $line ) {
+			$line = trim( (string) $line );
+			if ( $line === '' ) {
+				continue;
+			}
+			$cells = str_getcsv( $line );
+			$date  = isset( $cells[ $di ] ) ? trim( (string) $cells[ $di ] ) : '';
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				continue;
+			}
+			$out[ $date ] = array(
+				'sessions'  => (int) ( $cells[ $si ] ?? 0 ),
+				'keyEvents' => $ki !== false ? (int) ( $cells[ $ki ] ?? 0 ) : 0,
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -681,8 +755,11 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	private static function monthly_window( string $site_id, array $ga4_days, array $gsc_days, array $gbp_days, array $pw_days, ?array $client, array $month ): array {
 		$ga4_cur   = self::ga4_from_days( $ga4_days, $month['start'], $month['end'], true );
 		$ga4_prior = self::ga4_from_days( $ga4_days, $month['priorStart'], $month['priorEnd'], true );
-		$gsc_cur   = self::gsc_from_days( $gsc_days, $month['start'], $month['end'], self::MIN_MONTHLY_DAYS );
-		$gsc_prior = self::gsc_from_days( $gsc_days, $month['priorStart'], $month['priorEnd'], self::MIN_MONTHLY_DAYS );
+		// A short first month still has Search Console totals. Only compare it to a prior month when this month itself has 20 days, so a partial month is not shown as a collapse against a full one.
+		$gsc_cur   = self::gsc_from_days( $gsc_days, $month['start'], $month['end'], 1 );
+		$gsc_prior = self::gsc_day_count( $gsc_days, $month['start'], $month['end'] ) >= self::MIN_MONTHLY_DAYS
+			? self::gsc_from_days( $gsc_days, $month['priorStart'], $month['priorEnd'], self::MIN_MONTHLY_DAYS )
+			: null;
 
 		return array(
 			'startDate'      => $month['start'],

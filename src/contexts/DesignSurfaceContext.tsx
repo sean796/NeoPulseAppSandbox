@@ -23,6 +23,7 @@ export type DesignSurfaceContextValue = {
   loaded: boolean;
   loadError: string | null;
   refresh: () => void;
+  setDesignLocal: (next: DesignDocument) => void;
 };
 
 const DesignSurfaceContext = createContext<DesignSurfaceContextValue | null>(null);
@@ -41,6 +42,13 @@ export function DesignSurfaceProvider({ children }: { children: ReactNode }) {
   const [nonce, setNonce] = useState(0);
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
+  const setDesignLocal = useCallback(
+    (next: DesignDocument) => {
+      applyAppDesignTokens(next);
+      setState({ key: userKey, design: next, error: null });
+    },
+    [userKey],
+  );
 
   useEffect(() => {
     if (!signedIn) return;
@@ -67,8 +75,9 @@ export function DesignSurfaceProvider({ children }: { children: ReactNode }) {
       loaded: Boolean(current?.design),
       loadError: current?.error ?? null,
       refresh,
+      setDesignLocal,
     }),
-    [current, factory, refresh],
+    [current, factory, refresh, setDesignLocal],
   );
 
   return <DesignSurfaceContext.Provider value={value}>{children}</DesignSurfaceContext.Provider>;
@@ -77,7 +86,7 @@ export function DesignSurfaceProvider({ children }: { children: ReactNode }) {
 export function useDesignSurface(): DesignSurfaceContextValue {
   const ctx = useContext(DesignSurfaceContext);
   const fallback = useMemo<DesignSurfaceContextValue>(
-    () => ({ design: factoryUserDesign(), loaded: false, loadError: null, refresh: () => {} }),
+    () => ({ design: factoryUserDesign(), loaded: false, loadError: null, refresh: () => {}, setDesignLocal: () => {} }),
     [],
   );
   return ctx ?? fallback;

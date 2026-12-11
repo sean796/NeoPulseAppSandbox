@@ -50,6 +50,14 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'widgets' => Neo_Pulse_App_Design_Surface_Widgets::widgets_summary( $sid, $cat ) ), 200 );
 			return;
 		}
+		if ( $sub === 'layout-presets' && $method === 'GET' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Layout_Presets::list_presets() );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+)/layout-presets/([a-z0-9-]+)$#', $sub, $m ) && $method === 'POST' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $viewer_id, $m[1], $m[2], ! empty( $body['dryRun'] ) ) );
+			return;
+		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/map$#', $sub, $m ) && $method === 'GET' ) {
 			self::send( Neo_Pulse_App_Design_Surface_Guide::layout_map( $viewer_id, $m[1] ) );
 			return;

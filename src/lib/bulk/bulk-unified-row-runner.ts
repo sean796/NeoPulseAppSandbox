@@ -210,6 +210,7 @@ export async function runUnifiedBulkRowCreation(
     connectedSite,
   });
   options.prestartedFeaturedImagePromise = featuredImagePromise;
+  options.prestartedGeneratedFiles = earlyGeneratedFiles;
 
   const analyzeKeyword = args.analyzeKeyword ?? stubAnalyzeKeyword;
   const useStub =

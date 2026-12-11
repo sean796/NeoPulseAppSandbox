@@ -146,8 +146,8 @@ describe("reporting-fix-plan", () => {
     });
     expect(cfg.executionKind).toBe("post_creator");
     expect(cfg.executionPayload.postCount).toBe(2);
-    expect(cfg.executionPayload.postDestination).toBe("draft");
-    expect(cfg.executionPayload.scheduleDraftOnly).toBe(true);
+    expect(cfg.executionPayload.postDestination).toBe("publish");
+    expect(cfg.executionPayload.scheduleDraftOnly).toBe(false);
   });
 
   it("routes meta-tag fixes on location pages to neo_mcp, never content_optimizer_meta", () => {
@@ -213,5 +213,37 @@ describe("reporting-fix-plan", () => {
     });
     expect(cfg.executionKind).toBe("post_creator");
     expect(cfg.executionPayload.postCount).toBe(2);
+  });
+
+  it("forwards jobTitle and complete job description (overview, todos, verification, goal) for neo_mcp_edit", () => {
+    const cfg = buildPriorityFixExecution({
+      siteId: "site-e",
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      fix: { title: "Add FAQ blocks to shutter and shade pages", route: "neo_mcp" },
+      plan: {
+        ...SAMPLE_PLAN,
+        route: "neo_mcp",
+        overview: "Add concise buyer FAQs to each product page.",
+        targetPages: ["/hunter-douglas/shutters/"],
+        todos: [
+          { title: "Inspect page", detail: "Check existing FAQ fields before writing." },
+          { title: "Add FAQs", detail: "Insert 4 buyer FAQs via the site owner tool." },
+        ],
+        verification: ["Fetch live URL and confirm FAQ text renders."],
+        execution: {
+          kind: "content_optimizer",
+          postCount: 0,
+          optionalPrompt: "Focus on Sacramento and Reno homeowners.",
+        },
+      },
+    });
+    expect(cfg.executionKind).toBe("neo_mcp_edit");
+    expect(cfg.executionPayload.jobTitle).toBe("Add FAQ blocks to shutter and shade pages");
+    expect(cfg.executionPayload.optionalPrompt).toContain("Job: Add FAQ blocks to shutter and shade pages");
+    expect(cfg.executionPayload.optionalPrompt).toContain("Add concise buyer FAQs to each product page.");
+    expect(cfg.executionPayload.optionalPrompt).toContain("1. Inspect page - Check existing FAQ fields before writing.");
+    expect(cfg.executionPayload.optionalPrompt).toContain("Fetch live URL and confirm FAQ text renders.");
+    expect(cfg.executionPayload.optionalPrompt).toContain("Focus on Sacramento and Reno homeowners.");
   });
 });

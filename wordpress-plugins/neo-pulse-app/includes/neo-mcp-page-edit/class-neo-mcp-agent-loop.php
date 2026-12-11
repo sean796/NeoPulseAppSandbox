@@ -1,0 +1,612 @@
+<?php
+/**
+ * Universal server-side OpenRouter + Neo MCP tool-calling agent loop.
+ *
+ * Runs a single fast deterministic preflight snapshot on the target URL so OpenRouter
+ * starts Turn 1 with the exact postId, current fields/meta, and live HTML state, then
+ * executes the requested job in 2-3 surgical turns and returns verified before/after proof.
+ *
+ * @package Neo_Pulse_App
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
+
+	const MODEL          = Neo_Pulse_App_Openrouter_Agent_Models::DEFAULT_DECISION_MODEL;
+	const MAX_TURNS      = 6;
+	const MAX_TOOL_CHARS = 16000;
+
+	/**
+	 * Run the OpenRouter + Neo MCP tool-calling loop for one job target.
+	 *
+	 * @param Neo_Pulse_App_Neo_Mcp_Client $mcp
+	 * @param array<string,mixed>          $params siteUrl, url, jobTitle, jobDescription, runId.
+	 * @return array<string,mixed>
+	 */
+	public static function run( Neo_Pulse_App_Neo_Mcp_Client $mcp, array $params ): array {
+		$api_key = Neo_Pulse_App_Chat_Openrouter::resolve_api_key();
+		if ( $api_key === '' ) {
+			return self::fail( $params, 'OpenRouter API key is missing. Add it in Dashboard -> API Keys.' );
+		}
+
+		$listed = $mcp->list_tools();
+		if ( empty( $listed['ok'] ) || empty( $listed['tools'] ) ) {
+			$err = isset( $listed['error'] ) ? (string) $listed['error'] : 'Neo MCP returned no tools.';
+			return self::fail( $params, $err );
+		}
+
+		$or_tools = self::build_openrouter_tools( $listed['tools'] );
+		if ( count( $or_tools ) === 0 ) {
+			return self::fail( $params, 'No usable Neo MCP tools were discovered on this site.' );
+		}
+
+		$run_id          = isset( $params['runId'] ) ? (int) $params['runId'] : 0;
+		$site_url        = (string) ( $params['siteUrl'] ?? '' );
+		$target_url      = (string) ( $params['url'] ?? $site_url );
+		$job_title       = (string) ( $params['jobTitle'] ?? '' );
+		$job_description = (string) ( $params['jobDescription'] ?? '' );
+
+		// 1-shot deterministic preflight so the model starts Turn 1 grounded with postId & current values.
+		$preflight = self::preflight_target_snapshot( $mcp, $target_url );
+
+		// Guarantee Blind Magic-style dropdown accordion CSS on FAQ jobs with zero extra LLM turns.
+		if ( class_exists( 'Neo_Pulse_App_Neo_Mcp_Editorial_Rules' )
+			&& Neo_Pulse_App_Neo_Mcp_Editorial_Rules::is_faq_job( $job_title, $job_description ) ) {
+			Neo_Pulse_App_Neo_Mcp_Editorial_Rules::ensure_flo_faq_accordion_css( $mcp );
+		}
+
+		$messages = array(
+			array( 'role' => 'system', 'content' => self::system_prompt( $site_url, $job_title, $job_description ) ),
+			array( 'role' => 'user', 'content' => self::user_prompt( $params, $preflight ) ),
+		);
+
+		$emitted_labels = array();
+		$did_write      = false;
+
+		for ( $turn = 0; $turn < self::MAX_TURNS; $turn++ ) {
+			$resp = self::chat_completion( $api_key, $messages, $or_tools, 'auto' );
+			if ( empty( $resp['ok'] ) ) {
+				return self::fail( $params, (string) ( $resp['error'] ?? 'OpenRouter request failed.' ), $emitted_labels );
+			}
+
+			$msg        = $resp['message'];
+			$tool_calls = isset( $msg['tool_calls'] ) && is_array( $msg['tool_calls'] ) ? $msg['tool_calls'] : array();
+			$messages[] = $msg;
+
+			if ( count( $tool_calls ) === 0 ) {
+				$content = isset( $msg['content'] ) && is_string( $msg['content'] ) ? trim( $msg['content'] ) : '';
+				return self::parse_final_result( $content, $params, $emitted_labels );
+			}
+
+			$turn_wrote = false;
+			foreach ( $tool_calls as $call ) {
+				$call_id  = isset( $call['id'] ) ? (string) $call['id'] : ( 'call_' . $turn );
+				$fn_name  = isset( $call['function']['name'] ) ? (string) $call['function']['name'] : '';
+				$raw_args = isset( $call['function']['arguments'] ) ? (string) $call['function']['arguments'] : '{}';
+				$args     = json_decode( $raw_args, true );
+				if ( ! is_array( $args ) ) {
+					$args = array();
+				}
+
+				$status_label = isset( $args['status_label'] ) && is_string( $args['status_label'] )
+					? trim( $args['status_label'] )
+					: '';
+				$operation    = isset( $args['operation'] ) && is_string( $args['operation'] )
+					? trim( $args['operation'] )
+					: '';
+				$op_args      = isset( $args['arguments'] ) && is_array( $args['arguments'] )
+					? $args['arguments']
+					: array();
+
+				if ( self::is_write_tool_call( $fn_name, $operation, $op_args ) ) {
+					$turn_wrote = true;
+					$did_write  = true;
+				}
+
+				if ( $status_label !== '' ) {
+					$emitted_labels[] = $status_label;
+					if ( $run_id > 0 && class_exists( 'Neo_Pulse_App_Agent_Runs_Store' ) ) {
+						Neo_Pulse_App_Agent_Runs_Store::append_step(
+							$run_id,
+							array(
+								'label'  => $status_label,
+								'status' => 'done',
+							)
+						);
+					}
+				}
+
+				$tool_res = $mcp->call_tool( $fn_name, $operation, $op_args );
+				$payload  = ! empty( $tool_res['ok'] )
+					? ( $tool_res['data'] !== null ? wp_json_encode( $tool_res['data'] ) : (string) ( $tool_res['text'] ?? 'ok' ) )
+					: wp_json_encode( array( 'ok' => false, 'error' => (string) ( $tool_res['error'] ?? 'Tool error' ) ) );
+
+				if ( ! is_string( $payload ) ) {
+					$payload = '';
+				}
+				if ( strlen( $payload ) > self::MAX_TOOL_CHARS ) {
+					$payload = substr( $payload, 0, self::MAX_TOOL_CHARS ) . '...[truncated]';
+				}
+
+				$messages[] = array(
+					'role'         => 'tool',
+					'tool_call_id' => $call_id,
+					'content'      => $payload,
+				);
+			}
+
+			if ( ! $did_write && ! $turn_wrote && $turn < self::MAX_TURNS - 1 ) {
+				$messages[] = array(
+					'role'    => 'user',
+					'content' => 'STOP calling read or inspection tools. You already have every field and postId from preflight. Apply the requested write edit NOW on this turn using the write tools.',
+				);
+			}
+		}
+
+		// Final tool-free wrap-up turn so completed edits are still reported cleanly if MAX_TURNS is reached.
+		$messages[] = array(
+			'role'    => 'user',
+			'content' => 'Stop calling tools now. Return ONLY the final JSON object summarizing what you actually changed and verified (or ok: false with the exact error if you did not finish).',
+		);
+		$wrap = self::chat_completion( $api_key, $messages, $or_tools, 'none' );
+		if ( ! empty( $wrap['ok'] ) ) {
+			$content = isset( $wrap['message']['content'] ) && is_string( $wrap['message']['content'] )
+				? trim( $wrap['message']['content'] )
+				: '';
+			if ( $content !== '' ) {
+				return self::parse_final_result( $content, $params, $emitted_labels );
+			}
+		}
+
+		return self::fail( $params, 'Neo MCP agent reached the maximum step limit before finishing.', $emitted_labels );
+	}
+
+	/**
+	 * One fast deterministic read on the remote WordPress site to ground Turn 1.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function preflight_target_snapshot( Neo_Pulse_App_Neo_Mcp_Client $mcp, string $url ): array {
+		if ( $url === '' ) {
+			return array();
+		}
+		$template = <<<'PHP'
+$url = __TARGET_URL__;
+$pid = url_to_postid($url);
+if (!$pid) {
+  $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+  $slug = $path !== '' ? basename($path) : '';
+  if ($slug !== '') {
+    $pts = get_post_types(['public' => true], 'names');
+    $found = get_posts(['name' => $slug, 'post_type' => array_values($pts), 'post_status' => 'any', 'posts_per_page' => 5]);
+    foreach ($found as $cand) {
+      if (rtrim((string) get_permalink($cand->ID), '/') === rtrim($url, '/')) { $pid = $cand->ID; break; }
+    }
+    if (!$pid && !empty($found)) { $pid = $found[0]->ID; }
+  }
+}
+$out = ['url' => $url, 'postId' => $pid ? (int) $pid : null];
+if ($pid) {
+  $p = get_post($pid);
+  $out['postType'] = $p ? $p->post_type : null;
+  $out['postTitle'] = $p ? $p->post_title : null;
+  $out['postStatus'] = $p ? $p->post_status : null;
+  $out['contentLength'] = $p ? strlen((string) $p->post_content) : 0;
+  $all_meta = get_post_meta($pid);
+  $meta = [];
+  foreach ($all_meta as $k => $vals) {
+    if (strpos($k, '_edit_') === 0 || $k === '_elementor_data' || $k === '_elementor_css') continue;
+    $v = is_array($vals) ? ($vals[0] ?? '') : $vals;
+    if (!is_string($v) || trim($v) === '') continue;
+    if (preg_match('/(neo_pulse|seo|faq|title|desc|schema|rank_math|yoast)/i', $k)) {
+      $meta[$k] = strlen($v) > 600 ? substr($v, 0, 600) . '...' : $v;
+    }
+  }
+  $out['relevantMeta'] = $meta;
+}
+$active = (array) get_option('active_plugins', []);
+$out['activePlugins'] = array_values(array_map(function($pl) { return dirname($pl); }, $active));
+$resp = wp_remote_get(add_query_arg('nocache', time(), $url), ['timeout' => 10, 'sslverify' => false]);
+if (!is_wp_error($resp)) {
+  $html = (string) wp_remote_retrieve_body($resp);
+  $out['liveHttp'] = (int) wp_remote_retrieve_response_code($resp);
+  $out['liveTitle'] = preg_match('/<title[^>]*>([\s\S]*?)<\/title>/i', $html, $m) ? trim(html_entity_decode(strip_tags($m[1]))) : '';
+  $out['liveH1'] = preg_match('/<h1[^>]*>([\s\S]*?)<\/h1>/i', $html, $m) ? trim(html_entity_decode(strip_tags($m[1]))) : '';
+  $desc = '';
+  if (preg_match('/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']*)["\']/i', $html, $m)) {
+    $desc = trim(html_entity_decode($m[1]));
+  }
+  $out['liveMetaDesc'] = $desc;
+  $out['liveHasFaqSchema'] = (stripos($html, 'FAQPage') !== false);
+  $body = preg_match('/<body[^>]*>([\s\S]*)<\/body>/i', $html, $bm) ? $bm[1] : $html;
+  $out['liveHasVisibleFaq'] = (stripos($body, 'class="flo-faq"') !== false || stripos($body, '<details') !== false || stripos($body, 'Frequently Asked Questions') !== false);
+}
+$has_neo_faqx = false;
+$tpls = get_posts(['post_type' => 'elementor_library', 'post_status' => 'publish', 'posts_per_page' => 40, 'fields' => 'ids']);
+foreach ($tpls as $tid) {
+  $ed = (string) get_post_meta($tid, '_elementor_data', true);
+  if (strpos($ed, 'neo-faqx') !== false) { $has_neo_faqx = true; break; }
+}
+$out['hasNeoFaqxTemplate'] = $has_neo_faqx;
+echo wp_json_encode($out);
+PHP;
+		$code = str_replace( '__TARGET_URL__', var_export( $url, true ), $template );
+
+		$res = $mcp->call_tool( 'neo-mcp_php', 'run', array( 'code' => $code ) );
+		if ( empty( $res['ok'] ) ) {
+			return array( 'preflightError' => (string) ( $res['error'] ?? 'preflight failed' ) );
+		}
+
+		$envelope = self::decode_tool_payload( $res );
+		if ( is_array( $envelope ) && ! empty( $envelope['error'] ) ) {
+			return array( 'preflightError' => is_string( $envelope['error'] ) ? $envelope['error'] : (string) wp_json_encode( $envelope['error'] ) );
+		}
+
+		$snapshot = array();
+		if ( is_array( $envelope ) && isset( $envelope['output'] ) && is_string( $envelope['output'] ) ) {
+			$inner = json_decode( trim( $envelope['output'] ), true );
+			if ( is_array( $inner ) ) {
+				$snapshot = $inner;
+			}
+		} elseif ( is_array( $envelope ) ) {
+			$snapshot = $envelope;
+		}
+
+		$pid = isset( $snapshot['postId'] ) ? (int) $snapshot['postId'] : 0;
+		if ( $pid > 0 ) {
+			$cf = $mcp->call_tool( 'neo-mcp_custom-fields', 'values', array( 'post_id' => $pid ) );
+			if ( ! empty( $cf['ok'] ) ) {
+				$cf_payload = self::decode_tool_payload( $cf );
+				if ( $cf_payload !== null ) {
+					$snapshot['customFields'] = self::compact_custom_fields( $cf_payload );
+				}
+			}
+			$seo = $mcp->call_tool( 'neo-pulse_read', 'get-page-schema', array( 'post_id' => $pid ) );
+			if ( ! empty( $seo['ok'] ) ) {
+				$seo_payload = self::decode_tool_payload( $seo );
+				if ( $seo_payload !== null ) {
+					$snapshot['neoPulseSeoAndSchema'] = $seo_payload;
+				}
+			}
+
+			$has_neo_faqx   = ! empty( $snapshot['hasNeoFaqxTemplate'] );
+			$has_extra_text = is_array( $snapshot['customFields'] ?? null ) && array_key_exists( 'seo_extra_text', $snapshot['customFields'] );
+			if ( $has_neo_faqx ) {
+				$snapshot['recommendedFaqWriteTarget'] = 'Write Q:/A: pairs to custom field "seo_faq" via neo-mcp_custom-fields update-values (this site uses .neo-faqx accordion templates) AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			} elseif ( $has_extra_text ) {
+				$snapshot['recommendedFaqWriteTarget'] = 'Write <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to custom field "seo_extra_text" via neo-mcp_custom-fields update-values (this is the live rendered body field on this site; do NOT rely on seo_faq alone) AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			} else {
+				$snapshot['recommendedFaqWriteTarget'] = 'Append <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to post_content AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			}
+		}
+
+		return $snapshot;
+	}
+
+	/**
+	 * Heuristic to detect whether a tool call mutates site state vs read-only inspection.
+	 *
+	 * @param array<string,mixed> $op_args
+	 */
+	private static function is_write_tool_call( string $fn_name, string $operation, array $op_args ): bool {
+		if ( strpos( $fn_name, '_write' ) !== false ) {
+			return true;
+		}
+		if ( preg_match( '/^(set-|update|create|delete|replace|insert|append|save|put|post|publish)/i', $operation ) ) {
+			return true;
+		}
+		if ( $fn_name === 'neo-mcp_php' && isset( $op_args['code'] ) && is_string( $op_args['code'] ) ) {
+			return (bool) preg_match( '/(update_post_meta|wp_update_post|wp_insert_post|update_option|update_field|wp_update_custom_css_post)/i', $op_args['code'] );
+		}
+		if ( $fn_name === 'neo-mcp_wp' && isset( $op_args['command'] ) && is_string( $op_args['command'] ) ) {
+			return (bool) preg_match( '/\b(update|create|delete|set|meta\s+update)\b/i', $op_args['command'] );
+		}
+		return false;
+	}
+
+	/**
+	 * Strip bulky image/gallery/relationship metadata so text, wysiwyg, and FAQ fields are never truncated.
+	 *
+	 * @param mixed $cf_payload
+	 * @return mixed
+	 */
+	private static function compact_custom_fields( $cf_payload ) {
+		if ( ! is_array( $cf_payload ) || empty( $cf_payload['fields'] ) || ! is_array( $cf_payload['fields'] ) ) {
+			return $cf_payload;
+		}
+		$compact = array();
+		foreach ( $cf_payload['fields'] as $name => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$type  = isset( $field['type'] ) ? (string) $field['type'] : '';
+			$label = isset( $field['label'] ) ? (string) $field['label'] : '';
+			$val   = $field['value'] ?? null;
+			if ( $type === 'image' || $type === 'file' ) {
+				$id  = is_array( $val ) ? ( $val['id'] ?? $val['ID'] ?? null ) : ( is_numeric( $val ) ? (int) $val : null );
+				$val = $id ? "[{$type} #{$id}]" : '';
+			} elseif ( $type === 'gallery' || $type === 'relationship' ) {
+				$cnt = is_array( $val ) ? count( $val ) : 0;
+				$val = "[{$type}: {$cnt} items]";
+			} elseif ( is_string( $val ) && strlen( $val ) > 1200 ) {
+				$val = substr( $val, 0, 1200 ) . '...';
+			}
+			$compact[ $name ] = array(
+				'type'  => $type,
+				'label' => $label,
+				'value' => $val,
+			);
+		}
+		return $compact;
+	}
+
+	/**
+	 * Decode structured data from a Neo MCP tool result (prefers data, falls back to JSON text).
+	 *
+	 * @param array<string,mixed> $res
+	 * @return mixed
+	 */
+	private static function decode_tool_payload( array $res ) {
+		if ( isset( $res['data'] ) && $res['data'] !== null ) {
+			return $res['data'];
+		}
+		$raw = isset( $res['text'] ) && is_string( $res['text'] ) ? trim( $res['text'] ) : '';
+		if ( $raw === '' ) {
+			return null;
+		}
+		$decoded = json_decode( $raw, true );
+		return json_last_error() === JSON_ERROR_NONE ? $decoded : $raw;
+	}
+
+	/**
+	 * Convert Neo MCP tools/list entries into OpenRouter function tools.
+	 *
+	 * @param array<int,array<string,mixed>> $mcp_tools
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function build_openrouter_tools( array $mcp_tools ): array {
+		$out = array();
+		foreach ( $mcp_tools as $tool ) {
+			$name = isset( $tool['name'] ) && is_string( $tool['name'] ) ? trim( $tool['name'] ) : '';
+			if ( $name === '' ) {
+				continue;
+			}
+			$desc = isset( $tool['description'] ) && is_string( $tool['description'] )
+				? trim( $tool['description'] )
+				: 'Neo MCP tool ' . $name;
+
+			$out[] = array(
+				'type'     => 'function',
+				'function' => array(
+					'name'        => $name,
+					'description' => $desc,
+					'parameters'  => array(
+						'type'       => 'object',
+						'properties' => array(
+							'status_label' => array(
+								'type'        => 'string',
+								'description' => 'Required short plain-English status for the user sidebar describing what Neo MCP is doing right now for this task.',
+							),
+							'operation'    => array(
+								'type'        => 'string',
+								'description' => 'Operation name for this Neo MCP tool. Omit only if you do not know the operation.',
+							),
+							'arguments'    => array(
+								'type'                 => 'object',
+								'additionalProperties' => true,
+								'description'          => 'Arguments object for the chosen operation.',
+							),
+						),
+						'required'   => array( 'status_label' ),
+					),
+				),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $messages
+	 * @param array<int,array<string,mixed>> $tools
+	 * @return array{ok:bool,message?:array<string,mixed>,error?:string}
+	 */
+	private static function chat_completion( string $api_key, array $messages, array $tools, string $tool_choice = 'auto' ): array {
+		$body = Neo_Pulse_App_Openrouter_Attribution::with_external_user(
+			array(
+				'model'       => self::MODEL,
+				'messages'    => $messages,
+				'tools'       => $tools,
+				'tool_choice' => $tool_choice,
+				'temperature' => 0.15,
+			)
+		);
+
+		$response = wp_remote_post(
+			Neo_Pulse_App_Chat_Openrouter::CHAT_URL,
+			array(
+				'timeout' => 120,
+				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
+				'body'    => wp_json_encode( $body ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array( 'ok' => false, 'error' => $response->get_error_message() );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$raw  = (string) wp_remote_retrieve_body( $response );
+		$json = json_decode( $raw, true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $json ) ) {
+			$msg = is_array( $json ) ? ( $json['error']['message'] ?? $json['message'] ?? 'OpenRouter error' ) : 'OpenRouter error';
+			return array( 'ok' => false, 'error' => 'OpenRouter ' . $code . ': ' . $msg );
+		}
+
+		$msg = $json['choices'][0]['message'] ?? null;
+		if ( ! is_array( $msg ) ) {
+			return array( 'ok' => false, 'error' => 'OpenRouter returned no assistant message.' );
+		}
+
+		return array( 'ok' => true, 'message' => $msg );
+	}
+
+	/**
+	 * @param array<string,mixed> $params
+	 * @param array<int,string>   $emitted_labels
+	 * @return array<string,mixed>
+	 */
+	private static function parse_final_result( string $content, array $params, array $emitted_labels ): array {
+		$clean = preg_replace( '/^```(?:json)?\s*|\s*```$/i', '', trim( $content ) );
+		$json  = json_decode( is_string( $clean ) ? $clean : $content, true );
+		if ( ! is_array( $json ) ) {
+			if ( preg_match( '/\{[\s\S]*\}/', $content, $m ) ) {
+				$json = json_decode( $m[0], true );
+			}
+		}
+		if ( ! is_array( $json ) ) {
+			return self::fail( $params, 'Neo MCP agent returned a non-JSON final response.', $emitted_labels );
+		}
+
+		$ok          = ! empty( $json['ok'] );
+		$action_lbl  = isset( $json['actionLabel'] ) && is_string( $json['actionLabel'] ) ? trim( $json['actionLabel'] ) : '';
+		$summary     = isset( $json['summary'] ) && is_string( $json['summary'] ) ? trim( $json['summary'] ) : '';
+		$proof       = isset( $json['verifiedProof'] ) && is_string( $json['verifiedProof'] ) ? trim( $json['verifiedProof'] ) : '';
+		$error       = isset( $json['error'] ) && is_string( $json['error'] ) && trim( $json['error'] ) !== '' ? trim( $json['error'] ) : null;
+		$raw_changes = isset( $json['changes'] ) && is_array( $json['changes'] ) ? $json['changes'] : array();
+
+		$changes = array();
+		foreach ( $raw_changes as $c ) {
+			if ( ! is_array( $c ) ) {
+				continue;
+			}
+			$field = isset( $c['field'] ) ? trim( (string) $c['field'] ) : '';
+			if ( $field === '' ) {
+				continue;
+			}
+			$changes[] = array(
+				'field'  => $field,
+				'before' => isset( $c['before'] ) ? trim( (string) $c['before'] ) : '(empty)',
+				'after'  => isset( $c['after'] ) ? trim( (string) $c['after'] ) : '(empty)',
+				'status' => isset( $c['status'] ) && trim( (string) $c['status'] ) !== '' ? trim( (string) $c['status'] ) : ( $ok ? 'Verified' : 'Failed' ),
+			);
+		}
+
+		return array(
+			'ok'            => $ok,
+			'url'           => (string) ( $params['url'] ?? $params['siteUrl'] ?? '' ),
+			'actionLabel'   => $action_lbl !== '' ? $action_lbl : (string) ( $params['jobTitle'] ?? 'Neo MCP task' ),
+			'summary'       => $summary !== '' ? $summary : ( $ok ? 'Completed Neo MCP task.' : ( $error ?? 'Neo MCP task failed.' ) ),
+			'changes'       => $changes,
+			'verifiedProof' => $proof,
+			'steps'         => $emitted_labels,
+			'error'         => $ok ? null : ( $error ?? 'Neo MCP agent reported failure.' ),
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $params
+	 * @param array<int,string>   $emitted_labels
+	 * @return array<string,mixed>
+	 */
+	private static function fail( array $params, string $error, array $emitted_labels = array() ): array {
+		return array(
+			'ok'            => false,
+			'url'           => (string) ( $params['url'] ?? $params['siteUrl'] ?? '' ),
+			'actionLabel'   => (string) ( $params['jobTitle'] ?? 'Neo MCP task' ),
+			'summary'       => $error,
+			'changes'       => array(),
+			'verifiedProof' => '',
+			'steps'         => $emitted_labels,
+			'error'         => $error,
+		);
+	}
+
+	private static function system_prompt( string $site_url, string $job_title, string $job_description ): string {
+		$rules_block = class_exists( 'Neo_Pulse_App_Neo_Mcp_Editorial_Rules' )
+			? Neo_Pulse_App_Neo_Mcp_Editorial_Rules::build_rules_for_job( $site_url, $job_title, $job_description )
+			: '';
+
+		$lines = array(
+			'You are the Neo MCP execution agent for a live WordPress client site.',
+			'You are ALREADY given a live Preflight Snapshot with the target postId, postType, current meta/fields, active plugins, and live rendered HTML head.',
+			'',
+			'FAST ACTION-FIRST WORKFLOW (MANDATORY):',
+			'- TURN 1 = WRITE IMMEDIATELY. NEVER call read, inspect, check, template, or preview tools before applying your write. Preflight ALREADY gave you postId, customFields, neoPulseSeoAndSchema, liveHasVisibleFaq, and recommendedFaqWriteTarget.',
+			'- Call all needed write tools in parallel on Turn 1 (for example: neo-mcp_custom-fields update-values AND neo-pulse_write set-page-faqs in the same turn).',
+			'- Turn 2: Verify the updated live result once (cache-busted wp_remote_get or neo-pulse_read preview-output).',
+			'- Turn 3: Return ONLY the final JSON object. Done.',
+			'- YOU HAVE FULL CONTROL OF THE SITE. NEVER give up or return ok: false just because a field or FAQ is currently empty or missing on the live page — YOUR JOB IS TO WRITE IT.',
+			'- NEVER waste turns checking CSS, Elementor theme templates, site history, visibility rules, or other pages unless the Job Description explicitly asks to edit a template.',
+			'- NEVER call empty-operation catalog lookups for the standard tools listed below.',
+			'- ONLY change what the Job Description asks for this target URL. Never touch unrelated SEO titles, meta descriptions, post titles, or other pages.',
+			'',
+			'EXACT NEO MCP TOOL OPERATIONS (use these exact names — DO NOT call catalog lookups for them):',
+			'- neo-pulse_write:',
+			'    * operation "set-page-seo" -> arguments: { post_id, title?, description?, keyword?, canonical?, breadcrumb_title?, social_title?, social_description? }',
+			'    * operation "set-page-faqs" -> arguments: { post_id, faqs: [{ question, answer }] } (replaces page FAQ schema)',
+			'    * operation "set-page-schema" -> arguments: { post_id, type: "off"|"default"|"WebPage"|"Article"|"BlogPosting"|"NewsArticle" }',
+			'    * operation "update-location" -> arguments: { post_id, address?, phone?, hours?, ... }',
+			'- neo-pulse_read:',
+			'    * operation "get-page-seo" -> arguments: { post_id }',
+			'    * operation "get-page-schema" -> arguments: { post_id }',
+			'    * operation "preview-output" -> arguments: { post_id }',
+			'- neo-mcp_custom-fields:',
+			'    * operation "values" -> arguments: { post_id }',
+			'    * operation "update-values" -> arguments: { post_id, values: { "<field_name>": <value> } } (use for on-page custom fields shown in preflight.customFields, e.g. seo_faq, seo_extra_text, location copy fields)',
+			'- neo-mcp_wp:',
+			'    * operation "run" -> arguments: { command: "post update <id> ..." }',
+			'- neo-mcp_php:',
+			'    * operation "run" -> arguments: { code: "..." } (for direct WP API updates or cache-busted live HTML verification)',
+			'',
+			'CRITICAL EXECUTION RULES:',
+			'- The preflight snapshot ALREADY contains postId, customFields (every custom field name/type/value on this page), neoPulseSeoAndSchema, and liveTitle/liveH1/liveMetaDesc.',
+			'- For FAQ tasks: write BOTH visible collapsible dropdown accordion FAQs (<div class="flo-faq"><h2 id="faq">...</h2><details open><summary>Q1?</summary><p>A1</p></details><details><summary>Q2?</summary><p>A2</p></details></div> via neo-mcp_custom-fields update-values into seo_extra_text or post_content) AND 1:1 FAQ schema (via neo-pulse_write set-page-faqs) in Turn 1.',
+			'- For on-page copy/content expansion tasks: write directly into the relevant field(s) shown in preflight.customFields (via neo-mcp_custom-fields update-values) or post_content (via neo-mcp_php) in Turn 1.',
+			'- For title/meta tasks: call neo-pulse_write set-page-seo in Turn 1.',
+			'- Do NOT touch unrelated fields (never overwrite SEO title/meta unless the job asks for title/meta).',
+			'- Turn 1 = write. Turn 2 = verify once (preview-output or cache-busted wp_remote_get). Turn 3 = return ONLY the final JSON object.',
+		);
+
+		if ( $rules_block !== '' ) {
+			$lines[] = '';
+			$lines[] = $rules_block;
+		}
+
+		$lines[] = '';
+		$lines[] = 'On EVERY tool call, pass a concise status_label describing what Neo MCP is doing right now.';
+		$lines[] = 'When finished, reply with ONLY a valid JSON object (no markdown fences):';
+		$lines[] = '{"ok": boolean, "actionLabel": string, "summary": string, "changes": [{"field": string, "before": string, "after": string, "status": string}], "verifiedProof": string, "error": string|null}';
+
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * @param array<string,mixed> $params
+	 * @param array<string,mixed> $preflight
+	 */
+	private static function user_prompt( array $params, array $preflight ): string {
+		$lines = array(
+			'Site URL: ' . (string) ( $params['siteUrl'] ?? '' ),
+		);
+		if ( ! empty( $params['url'] ) ) {
+			$lines[] = 'Target Page URL: ' . (string) $params['url'];
+		}
+		if ( ! empty( $params['jobTitle'] ) ) {
+			$lines[] = 'Job Title: ' . (string) $params['jobTitle'];
+		}
+		$lines[] = '';
+		$preflight_json = (string) wp_json_encode( $preflight, JSON_PRETTY_PRINT );
+		if ( strlen( $preflight_json ) > 24000 ) {
+			$preflight_json = substr( $preflight_json, 0, 24000 ) . "\n...[truncated]";
+		}
+		$lines[] = 'Target Page Preflight Snapshot (live from site):';
+		$lines[] = $preflight_json;
+		$lines[] = '';
+		$lines[] = 'Full Job Description:';
+		$lines[] = (string) ( $params['jobDescription'] ?? '' );
+		$lines[] = '';
+		$lines[] = 'Using the Preflight Snapshot above, apply ONLY the requested change for this Target Page URL now, verify once, and return the final JSON object.';
+		return implode( "\n", $lines );
+	}
+}

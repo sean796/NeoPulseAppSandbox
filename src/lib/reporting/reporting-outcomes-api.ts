@@ -78,6 +78,7 @@ export async function createPlanReceiptGoogleDoc(args: {
   siteName: string;
   title: string;
   markdownContent: string;
+  htmlContent?: string;
 }): Promise<{ ok: boolean; webViewLink?: string; error?: string }> {
   try {
     const loaded = await loadGoogleDriveTeamSettings();
@@ -90,7 +91,7 @@ export async function createPlanReceiptGoogleDoc(args: {
     const month = now.toLocaleString("en-US", { month: "long" });
     const folder = await resolveDriveFolderPath({
       rootFolderId: rootId,
-      segments: [args.siteName.trim() || "Client", "SEO Plans", year, month],
+      segments: ["Task Master Briefs", args.siteName.trim() || "Client", year, month],
       createMissing: true,
     });
     if (!folder?.folderId) {
@@ -98,11 +99,12 @@ export async function createPlanReceiptGoogleDoc(args: {
     }
     const dateSlug = now.toISOString().slice(0, 10);
     const safeTitle = args.title.replace(/[\\/:*?"<>|]/g, "").slice(0, 80).trim() || "SEO Plan";
+    const useHtml = Boolean(args.htmlContent && args.htmlContent.trim().length > 0);
     const uploaded = await uploadDeliverableToDrive({
-      fileName: `${dateSlug} - ${args.siteName} - ${safeTitle}.md`,
-      content: args.markdownContent,
+      fileName: `${dateSlug} - ${args.siteName} - ${safeTitle}.${useHtml ? "html" : "md"}`,
+      content: useHtml ? args.htmlContent! : args.markdownContent,
       folderId: folder.folderId,
-      mime: "text/markdown",
+      mime: useHtml ? "text/html" : "text/markdown",
       convertToGoogleDoc: true,
     });
     if (!uploaded.success || !uploaded.webViewLink) {

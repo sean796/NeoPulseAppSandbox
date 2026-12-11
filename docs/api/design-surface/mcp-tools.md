@@ -28,6 +28,8 @@ Endpoint: `POST /api/design-surface/mcp` (JSON-RPC 2.0, `Authorization: Bearer d
 - `manage_surface_section`: Create, update, reorder, or delete a section.
 - `reset_surface_layout`: Reset one surface to factory defaults (`confirm: true` required).
 - `clone_surface_layout`: Copy one surface layout between `me`, `brand:<slug>`, and `user:<id>`.
+- `list_layout_presets`: List all 10 curated multi-screen layout presets in the Template Gallery.
+- `apply_layout_preset`: Apply a curated layout preset to `me` or `brand:<slug>` (supports `dryRun: true`).
 
 ## Global Token & History Tools
 

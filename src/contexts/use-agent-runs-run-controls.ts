@@ -16,7 +16,6 @@ import {
   clearClientRunAttempted,
   markAgentRunCancelledLocally,
   markAgentRunsCancelledLocally,
-  clearLocalAgentRunCancellations,
 } from "@/lib/agent-runs/executor";
 import { isAgentRunTerminal } from "@/lib/agent-runs-types";
 import type { AgentRun } from "@/lib/agent-runs-types";
@@ -147,13 +146,9 @@ export function useAgentRunsRunControls({
     markAgentRunsCancelledLocally(list.map((run) => run.id), teamId);
     setSelectedRunId(null);
     setRuns([]);
-    try {
-      await cancelAllRegisteredLocalDominatorExportJobs();
-      await Promise.all(active.map((run) => cancelAgentRun(teamId, run.id)));
-      await clearAgentRuns(teamId);
-    } finally {
-      clearLocalAgentRunCancellations(teamId);
-    }
+    await cancelAllRegisteredLocalDominatorExportJobs();
+    await Promise.all(active.map((run) => cancelAgentRun(teamId, run.id)));
+    await clearAgentRuns(teamId);
   }, [runs, setRuns, setSelectedRunId, teamId]);
 
   const cancelActiveRuns = useCallback(async () => {
@@ -174,7 +169,6 @@ export function useAgentRunsRunControls({
       await cancelAllRegisteredLocalDominatorExportJobs();
       await Promise.all(active.map((run) => cancelAgentRun(teamId, run.id)));
     } finally {
-      clearLocalAgentRunCancellations(teamId);
       void refreshRuns();
     }
   }, [patchRunInList, refreshRuns, runs, teamId]);

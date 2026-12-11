@@ -40,8 +40,16 @@ describe("weekly-summary prefetch and response cache", () => {
     expect(summary).toContain("snapshot_path_for_period");
     expect(summary).toContain("timeseries']['promptwatch']");
     expect(summary).toContain("gbp-daily.csv");
+    expect(summary).toContain("ga-daily.csv");
+    expect(summary).toContain("function parse_ga_csv");
     expect(summary).not.toContain("$p['promptwatchSnapshot']");
     expect(summary).not.toContain("$p['monthly']['summary']");
+  });
+
+  it("shows a short Search Console month instead of hiding it", () => {
+    expect(summary).toContain("gsc_day_count");
+    expect(summary).toContain("gsc_from_days( $gsc_days, $month['start'], $month['end'], 1 )");
+    expect(summary).toContain("self::MIN_MONTHLY_DAYS");
   });
 
   it("parses GBP and PromptWatch once per client with in-memory window sums", () => {

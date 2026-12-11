@@ -94,7 +94,7 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
     });
   }
 
-  return rows;
+  return rows.slice(-3);
 }
 
 /** Agents-style drawer: current post + Studio action, then progress log. */

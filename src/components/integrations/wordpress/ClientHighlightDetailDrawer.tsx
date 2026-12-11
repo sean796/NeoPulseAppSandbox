@@ -129,16 +129,18 @@ export function ClientHighlightDetailDrawer({
       badge={target?.card.name}
       badgeClassName="shrink-0 truncate rounded-full bg-[#84bd00]/15 px-2.5 py-0.5 text-base font-semibold text-[#84bd00]"
       contentKey={target ? `${target.card.siteId}:${target.text}` : undefined}
+      bleed={loading}
     >
       {target ? (
+        loading ? (
+          <ClientHighlightSplashOverlay statusText="Explaining highlight in depth" />
+        ) : (
         <div className="space-y-3">
           <div className="rounded-lg bg-black/75 px-3.5 py-2.5">
             <p className="text-base font-bold leading-snug text-white">{target.text}</p>
           </div>
 
-          {loading ? (
-            <ClientHighlightSplashOverlay statusText="Explaining highlight in depth" />
-          ) : error ? (
+          {error ? (
             <div className="flex items-start gap-2 rounded-lg bg-red-500/15 px-3.5 py-2.5 text-base text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>{error}</span>
@@ -286,6 +288,7 @@ export function ClientHighlightDetailDrawer({
             </>
           ) : null}
         </div>
+        )
       ) : null}
     </PropertySideDrawer>
   );

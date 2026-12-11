@@ -119,6 +119,7 @@ export interface BulkProcessingOptions {
    * Content/media and WordPress publish await this so image work never blocks research or section writing.
    */
   prestartedFeaturedImagePromise?: Promise<void>;
+  prestartedGeneratedFiles?: import("@/lib/bulk-file-manager").BulkGeneratedFile[];
   /** SEO warehouse + Hunter Douglas repo block started at t=0 in parallel with research. */
   prestartedWarehousePromise?: Promise<string>;
   wordPressPostsByKeyword?: Map<

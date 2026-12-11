@@ -4,7 +4,7 @@ import {
   buildClientMetrics,
   metricsPacketForPrompt,
   percentChange,
-  recentWeekSessionHighlight,
+  recentWeekClicksHighlight,
   toneFromMonthlyGa4,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { SummaryWindow } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -12,6 +12,7 @@ import {
   comparisonBarWidths,
   gaugeWidthPct,
   portfolioToneCounts,
+  weekGrowthPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { METRICS_FIXTURE } from "./task-summary-email-fixtures";
 
@@ -55,6 +56,9 @@ describe("task-summary-email-metrics", () => {
       sessions7d: 480,
       sessions7dPrior: 500,
       sessions7dPct: -4,
+      clicks7d: 118,
+      clicks7dPrior: 100,
+      clicks7dPct: 18,
       weekLabel: "Nov 30",
       priorWeekLabel: "Nov 23",
       monthLabel: "Nov",
@@ -90,6 +94,9 @@ describe("task-summary-email-metrics", () => {
       sessions7d: null,
       sessions7dPrior: null,
       sessions7dPct: null,
+      clicks7d: null,
+      clicks7dPrior: null,
+      clicks7dPct: null,
       weekLabel: "Nov 30",
       priorWeekLabel: "Nov 23",
       monthLabel: "Nov",
@@ -131,18 +138,26 @@ describe("task-summary-email-metrics", () => {
     });
   });
 
-  it("writes a last-7-days highlight from current and prior sessions", () => {
-    expect(recentWeekSessionHighlight(38, 42)).toBe(
-      "Last 7 days, sessions fell from 42 to 38 (-10%).",
+  it("writes a last-7-days search clicks highlight from current and prior clicks", () => {
+    expect(recentWeekClicksHighlight(38, 42)).toBe(
+      "Last 7 days, search clicks fell from 42 to 38 (-10%).",
     );
-    expect(recentWeekSessionHighlight(52, 38)).toBe(
-      "Last 7 days, sessions rose from 38 to 52 (+37%).",
+    expect(recentWeekClicksHighlight(52, 38)).toBe(
+      "Last 7 days, search clicks rose from 38 to 52 (+37%).",
     );
-    expect(recentWeekSessionHighlight(42, 42)).toBe("Last 7 days, sessions held at 42.");
-    expect(recentWeekSessionHighlight(38, null)).toBe(
-      "Last 7 days: 38 organic sessions, with no prior week to compare.",
+    expect(recentWeekClicksHighlight(42, 42)).toBe("Last 7 days, search clicks held at 42.");
+    expect(recentWeekClicksHighlight(38, null)).toBe(
+      "Last 7 days: 38 search clicks, with no prior week to compare.",
     );
-    expect(recentWeekSessionHighlight(null, 42)).toBeNull();
+    expect(recentWeekClicksHighlight(null, 42)).toBeNull();
+  });
+
+  it("labels a week Good, Bad, or Flat on the same 15% band as monthly tone", () => {
+    expect(weekGrowthPill(60)?.label).toBe("Good");
+    expect(weekGrowthPill(-56)?.label).toBe("Bad");
+    expect(weekGrowthPill(15)?.label).toBe("Flat");
+    expect(weekGrowthPill(-15)?.label).toBe("Flat");
+    expect(weekGrowthPill(null)).toBeNull();
   });
 
   it("scales comparison bars and AI gauges safely", () => {

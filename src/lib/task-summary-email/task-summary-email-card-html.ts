@@ -81,6 +81,17 @@ export function sessionsDeltaPill(pct: number | null, tone: TaskSummaryHighlight
   return { label: `${signed} steady`, bg: "#1e293b", fg: "#cbd5e1" };
 }
 
+/** Same +/-15% band as monthly tone. Above it the week is Good, below it Bad, inside it Flat. */
+const WEEK_GROWTH_MARGIN = 15;
+
+/** Short good / bad / flat label for the weekly sessions tile. */
+export function weekGrowthPill(pct: number | null): DeltaPill | null {
+  if (pct === null) return null;
+  if (pct > WEEK_GROWTH_MARGIN) return { label: "Good", bg: "#14532d", fg: "#4ade80" };
+  if (pct < -WEEK_GROWTH_MARGIN) return { label: "Bad", bg: "#7f1d1d", fg: "#fca5a5" };
+  return { label: "Flat", bg: "#27272a", fg: "#d4d4d8" };
+}
+
 /** Week-over-week pill colored by the sign of the change, independent of monthly tone. */
 export function weekDeltaPill(pct: number | null): DeltaPill | null {
   if (pct === null) return null;

@@ -44,6 +44,7 @@ import {
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
+  weekGrowthPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import {
@@ -566,9 +567,9 @@ function OverviewSiteCard({
     sessionsMonthly,
     sessionsMonthlyPrior,
     sessionsMonthlyPct,
-    sessions7d,
-    sessions7dPrior,
-    sessions7dPct,
+    clicks7d,
+    clicks7dPrior,
+    clicks7dPct,
     weekLabel,
     priorWeekLabel,
     monthLabel,
@@ -582,8 +583,8 @@ function OverviewSiteCard({
   const prevLabel = priorMonthLabel || "Prior";
   const sessionsHeading =
     monthLabel && priorMonthLabel
-      ? `${monthLabel} vs ${priorMonthLabel} GA4 sessions`
-      : "GA4 organic sessions";
+      ? `${monthLabel} vs ${priorMonthLabel} sessions`
+      : "GA4 sessions";
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
 
   const nameAndTone = (
@@ -638,14 +639,15 @@ function OverviewSiteCard({
             emptyLabel="No GA4 data"
           />
           <SessionCompareTile
-            heading="Last 7 days vs prior week"
-            delta={<MetricPill pill={weekDeltaPill(sessions7dPct ?? null)} />}
+            heading="7d search clicks"
+            headerExtra={<MetricPill pill={weekGrowthPill(clicks7dPct ?? null)} />}
+            delta={<MetricPill pill={weekDeltaPill(clicks7dPct ?? null)} />}
             nowLabel={weekLabel || "This wk"}
             priorLabel={priorWeekLabel || "Last wk"}
-            current={sessions7d}
-            prior={sessions7dPrior ?? null}
-            barColor="#22d3ee"
-            emptyLabel="No weekly GA4"
+            current={clicks7d ?? null}
+            prior={clicks7dPrior ?? null}
+            barColor="#84bd00"
+            emptyLabel="No weekly clicks"
           />
 
           <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">

@@ -37,6 +37,28 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 	}
 
 	/**
+	 * Discover all MCP tools exposed by the remote site's Neo MCP server.
+	 *
+	 * @return array{ok:bool,tools?:array<int,array<string,mixed>>,error?:string}
+	 */
+	public function list_tools() {
+		$init = $this->ensure_initialized();
+		if ( empty( $init['ok'] ) ) {
+			return $init;
+		}
+		$rpc = $this->rpc( 'tools/list', new stdClass() );
+		if ( empty( $rpc['ok'] ) ) {
+			return $rpc;
+		}
+		$result = isset( $rpc['result'] ) && is_array( $rpc['result'] ) ? $rpc['result'] : array();
+		$tools  = isset( $result['tools'] ) && is_array( $result['tools'] ) ? $result['tools'] : array();
+		return array(
+			'ok'    => true,
+			'tools' => array_values( array_filter( $tools, 'is_array' ) ),
+		);
+	}
+
+	/**
 	 * @param string               $tool_name Tool name (e.g. neo-mcp_wp).
 	 * @param string               $operation Operation name.
 	 * @param array<string,mixed>  $arguments Operation arguments.
@@ -48,10 +70,11 @@ class Neo_Pulse_App_Neo_Mcp_Client {
 			return $init;
 		}
 
-		$payload = array(
-			'operation' => (string) $operation,
-			'arguments' => is_array( $arguments ) ? $arguments : array(),
-		);
+		$payload = array();
+		if ( (string) $operation !== '' ) {
+			$payload['operation'] = (string) $operation;
+			$payload['arguments'] = is_array( $arguments ) ? $arguments : array();
+		}
 		$rpc     = $this->rpc(
 			'tools/call',
 			array(

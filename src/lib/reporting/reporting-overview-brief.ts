@@ -167,16 +167,20 @@ function buildSiteMetricsEntry(
   raw: WeeklySummaryMetrics["clients"][number] | undefined,
 ): Record<string, unknown> {
   const m = raw?.monthly;
-  const gsc = m?.gsc
-    ? {
-        clicks: m.gsc.current.clicks,
-        priorClicks: m.gsc.prior?.clicks ?? null,
-        impressions: m.gsc.current.impressions,
-        priorImpressions: m.gsc.prior?.impressions ?? null,
-        avgPos: Number(m.gsc.current.avgPosition.toFixed(1)),
-        priorAvgPos: m.gsc.prior ? Number(m.gsc.prior.avgPosition.toFixed(1)) : null,
-      }
-    : null;
+  const gsc =
+    m?.gsc || c.metrics.clicks7d != null
+      ? {
+          clicks: m?.gsc?.current.clicks ?? null,
+          priorClicks: m?.gsc?.prior?.clicks ?? null,
+          impressions: m?.gsc?.current.impressions ?? null,
+          priorImpressions: m?.gsc?.prior?.impressions ?? null,
+          avgPos: m?.gsc ? Number(m.gsc.current.avgPosition.toFixed(1)) : null,
+          priorAvgPos: m?.gsc?.prior ? Number(m.gsc.prior.avgPosition.toFixed(1)) : null,
+          clicks7d: c.metrics.clicks7d ?? null,
+          clicks7dPrior: c.metrics.clicks7dPrior ?? null,
+          clicks7dPct: c.metrics.clicks7dPct ?? null,
+        }
+      : null;
   const gbp = m?.gbp
     ? {
         impressions: m.gbp.current.impressions,
@@ -432,8 +436,8 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
       "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
       "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
-      "RECENT WEEK (mandatory): siteHighlights[0] must start with 'Last 7 days' and compare ga4.sessions7d with ga4.sessions7dPrior using ga4.sessions7dPct. Cite both counts. If sessions7dPrior is null, state the 7-day count and that there is no prior week. Never invent a weekly change. The other siteHighlights stay on the monthly picture.",
-      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline like 'Build Hunter Douglas vs ALTA comparison guides', never a long sentence); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account).",
+      "RECENT WEEK (mandatory): siteHighlights[0] must start with 'Last 7 days' and compare gsc.clicks7d with gsc.clicks7dPrior using gsc.clicks7dPct (search clicks, not sessions). Cite both click counts. If clicks7dPrior is null, state the 7-day click count and that there is no prior week. Never invent a weekly change. The other siteHighlights stay on the monthly picture.",
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER a generic title without a specific page and goal); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account).",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -565,7 +569,7 @@ const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriori
       "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes.",
       "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, GBP, or AI visibility fixes grounded in this site's numbers.",
       "Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not propose adding those schema types as a fix.",
-      "Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy). City, neighbourhood, and service-area pages already exist. Never title a fix as publishing or creating those pages.",
+      "Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER write a generic title without a specific page and goal); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy). City, neighbourhood, and service-area pages already exist. Never title a fix as publishing or creating those pages.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
