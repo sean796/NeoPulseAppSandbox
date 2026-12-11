@@ -22,6 +22,7 @@ export function OverviewStudioTabShell({
 }: OverviewStudioTabShellProps) {
   return (
     <StudioSplitShell
+      surfaceId="studio.optimizer"
       dockNode={<OverviewSitemapLeftDock {...dock} />}
       main={main}
       splashVisible={splashVisible}

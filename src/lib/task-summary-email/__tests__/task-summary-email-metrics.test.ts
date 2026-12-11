@@ -4,6 +4,7 @@ import {
   buildClientMetrics,
   metricsPacketForPrompt,
   percentChange,
+  recentWeekSessionHighlight,
   toneFromMonthlyGa4,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { SummaryWindow } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -52,6 +53,10 @@ describe("task-summary-email-metrics", () => {
       sessionsMonthlyPrior: 1000,
       sessionsMonthlyPct: 5,
       sessions7d: 480,
+      sessions7dPrior: 500,
+      sessions7dPct: -4,
+      weekLabel: "Nov 30",
+      priorWeekLabel: "Nov 23",
       monthLabel: "Nov",
       priorMonthLabel: "Oct",
       comparison: undefined,
@@ -83,6 +88,10 @@ describe("task-summary-email-metrics", () => {
       sessionsMonthlyPrior: null,
       sessionsMonthlyPct: null,
       sessions7d: null,
+      sessions7dPrior: null,
+      sessions7dPct: null,
+      weekLabel: "Nov 30",
+      priorWeekLabel: "Nov 23",
       monthLabel: "Nov",
       priorMonthLabel: "Oct",
       comparison: undefined,
@@ -120,6 +129,20 @@ describe("task-summary-email-metrics", () => {
       declining: 0,
       total: 2,
     });
+  });
+
+  it("writes a last-7-days highlight from current and prior sessions", () => {
+    expect(recentWeekSessionHighlight(38, 42)).toBe(
+      "Last 7 days, sessions fell from 42 to 38 (-10%).",
+    );
+    expect(recentWeekSessionHighlight(52, 38)).toBe(
+      "Last 7 days, sessions rose from 38 to 52 (+37%).",
+    );
+    expect(recentWeekSessionHighlight(42, 42)).toBe("Last 7 days, sessions held at 42.");
+    expect(recentWeekSessionHighlight(38, null)).toBe(
+      "Last 7 days: 38 organic sessions, with no prior week to compare.",
+    );
+    expect(recentWeekSessionHighlight(null, 42)).toBeNull();
   });
 
   it("scales comparison bars and AI gauges safely", () => {

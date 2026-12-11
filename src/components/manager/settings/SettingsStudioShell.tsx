@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ManagerSettingsItemId } from "@/components/manager/manager-settings-cluster";
+import { AgentSplitFrame } from "@/components/design-surface/AgentSplitFrame";
 import { SettingsStudioDock } from "./SettingsStudioDock";
 import {
   SETTINGS_STUDIO_SHELL_OUTER_CLASS,
@@ -30,18 +31,21 @@ export function SettingsStudioShell({
 }: SettingsStudioShellProps) {
   return (
     <div className={cn(SETTINGS_STUDIO_SHELL_OUTER_CLASS, "flex h-full min-h-0 flex-1 flex-col overflow-hidden")}>
-      <div className="flex h-full min-h-0 flex-1 flex-row overflow-hidden">
-        <SettingsStudioDock items={items} activeItem={activeItem} onSelect={onSelect} />
-        <div className={SETTINGS_STUDIO_MAIN_CLASS}>
-          <div className={SETTINGS_STUDIO_PANE_INSET_CLASS}>
-            {fillPane ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-black">{children}</div>
-            ) : (
-              <div className={cn(SETTINGS_STUDIO_STACK_CLASS, "min-h-0 flex-1")}>{children}</div>
-            )}
+      <AgentSplitFrame
+        surfaceId="settings.dashboard"
+        dock={<SettingsStudioDock items={items} activeItem={activeItem} onSelect={onSelect} />}
+        main={
+          <div className={SETTINGS_STUDIO_MAIN_CLASS}>
+            <div className={SETTINGS_STUDIO_PANE_INSET_CLASS}>
+              {fillPane ? (
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-black">{children}</div>
+              ) : (
+                <div className={cn(SETTINGS_STUDIO_STACK_CLASS, "min-h-0 flex-1")}>{children}</div>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
     </div>
   );
 }

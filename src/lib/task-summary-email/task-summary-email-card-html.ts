@@ -81,6 +81,15 @@ export function sessionsDeltaPill(pct: number | null, tone: TaskSummaryHighlight
   return { label: `${signed} steady`, bg: "#1e293b", fg: "#cbd5e1" };
 }
 
+/** Week-over-week pill colored by the sign of the change, independent of monthly tone. */
+export function weekDeltaPill(pct: number | null): DeltaPill | null {
+  if (pct === null) return null;
+  const signed = `${pct > 0 ? "+" : ""}${pct}%`;
+  if (pct > 0) return { label: signed, bg: "#14532d", fg: "#4ade80" };
+  if (pct < 0) return { label: signed, bg: "#7f1d1d", fg: "#fca5a5" };
+  return { label: "0%", bg: "#1e293b", fg: "#cbd5e1" };
+}
+
 export function aiDeltaPill(delta: number | null): DeltaPill | null {
   if (delta === null || delta === 0) return null;
   const signed = `${delta > 0 ? "+" : ""}${delta} pts`;
@@ -148,6 +157,8 @@ function renderSessionsTile(card: TaskSummaryClientCard): string {
     sessionsMonthlyPrior,
     sessionsMonthlyPct,
     sessions7d,
+    sessions7dPrior,
+    sessions7dPct,
     monthLabel,
     priorMonthLabel,
     addedDate,
@@ -161,10 +172,13 @@ function renderSessionsTile(card: TaskSummaryClientCard): string {
   const tone = toneMeta(card.tone);
   const pill = sessionsDeltaPill(sessionsMonthlyPct, card.tone);
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
-  const metaParts = [
-    sessions7d !== null ? `Last 7d: ${formatCount(sessions7d)}` : null,
-    addedLabel ? `Added ${addedLabel}` : null,
-  ].filter(Boolean);
+  const weekMeta =
+    sessions7d === null
+      ? null
+      : sessions7dPrior != null && sessions7dPrior > 0 && sessions7dPct != null
+        ? `7d: ${formatCount(sessions7d)} vs ${formatCount(sessions7dPrior)} (${sessions7dPct > 0 ? "+" : ""}${sessions7dPct}%)`
+        : `Last 7d: ${formatCount(sessions7d)}`;
+  const metaParts = [weekMeta, addedLabel ? `Added ${addedLabel}` : null].filter(Boolean);
   if (sessionsMonthly === null) {
     return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:0 0 6px 0;">${escapeHtml(tileTitle)}</div>
 <div style="${FONT}font-size:15px;color:${MUTED};padding:8px 0;">Baseline syncing</div>
@@ -287,7 +301,12 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
             : "";
         const prior =
           m.sessionsMonthlyPrior !== null ? ` vs ${formatCount(m.sessionsMonthlyPrior)} ${prevLabel}` : "";
-        const week = m.sessions7d !== null ? ` | 7d: ${formatCount(m.sessions7d)}` : "";
+        const week =
+          m.sessions7d === null
+            ? ""
+            : m.sessions7dPrior !== null && m.sessions7dPrior > 0 && m.sessions7dPct !== null
+              ? ` | 7d: ${formatCount(m.sessions7d)} vs ${formatCount(m.sessions7dPrior)} (${m.sessions7dPct > 0 ? "+" : ""}${m.sessions7dPct}%)`
+              : ` | 7d: ${formatCount(m.sessions7d)}`;
         lines.push(`${nowLabel} GA4 organic sessions: ${formatCount(m.sessionsMonthly)}${delta}${prior}${week}`);
       } else {
         lines.push(`${nowLabel} GA4 organic sessions: baseline syncing`);

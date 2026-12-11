@@ -227,15 +227,24 @@ export function PropertyClientKpiRow({
 }
 
 /** Client-only Highlights & Focus panel (0 CLS). */
+function isRecentWeekLine(text: string): boolean {
+  return text.trim().toLowerCase().startsWith("last 7 days");
+}
+
 export function PropertyClientHighlights({
   meetingNotes,
+  recentChange,
   onOpenHighlight,
 }: {
   meetingNotes: ClientMeetingNotes | null;
+  /** Deterministic last-7-days line. Model lines that repeat it are left out. */
+  recentChange?: string | null;
   onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
 }) {
+  const monthlyHighlights = (meetingNotes?.siteHighlights ?? []).filter((text) => !isRecentWeekLine(text));
   const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
-    ...(meetingNotes?.siteHighlights ?? []).slice(0, 3).map((text) => ({ text, kind: "highlight" as const })),
+    ...(recentChange ? [{ text: recentChange, kind: "highlight" as const }] : []),
+    ...monthlyHighlights.slice(0, 3).map((text) => ({ text, kind: "highlight" as const })),
     ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2).map((text) => ({ text, kind: "focus" as const })),
   ];
 

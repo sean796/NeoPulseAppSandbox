@@ -95,4 +95,13 @@ describe("design surface server guards (source-level)", () => {
     expect(revokeById).toContain("'user_id' => $user_id");
     expect(handlers).toContain("tokens/(\\d+)");
   });
+
+  it("REST routes accept persistent dsn_ bearer tokens and widget ops enforce user isolation and confirm checks", () => {
+    expect(handlers).toContain("resolve_viewer_id");
+    expect(handlers).toContain("user_id_for_token");
+    const ops = read("class-design-surface-widget-ops.php");
+    expect(ops).toContain("is_owner_or_admin");
+    expect(ops).toContain("Other users designs are read-only.");
+    expect(functionBody(ops, "reset_surface")).toContain("true !== $confirm");
+  });
 });

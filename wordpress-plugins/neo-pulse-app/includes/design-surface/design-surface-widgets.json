@@ -1,0 +1,870 @@
+{
+  "version": 1,
+  "limits": {
+    "maxSections": 20,
+    "maxRowsPerSection": 20,
+    "maxColumnsPerRow": 12,
+    "gridColumns": 12,
+    "minHeightMax": 1200,
+    "maxHeightMax": 1600,
+    "radiusMax": 24,
+    "paddingMax": 48,
+    "gapMax": 48,
+    "borderWidthMax": 3,
+    "dockWidthMin": 200,
+    "dockWidthMax": 360,
+    "titleOverrideMax": 80,
+    "noteTextMax": 600
+  },
+  "surfaces": {
+    "app.shell": {
+      "label": "App Shell",
+      "route": "/",
+      "mode": "shell",
+      "description": "Global workspace chrome: top navigation order/visibility, default landing tab, and right rail.",
+      "factory": {
+        "surfaceId": "app.shell",
+        "shell": {
+          "homeTab": "organic-reporting",
+          "navOrder": [
+            "organic-reporting",
+            "integrations",
+            "tasks",
+            "chat",
+            "generator",
+            "image-generator",
+            "video-generator",
+            "knowledge",
+            "api",
+            "dashboard"
+          ],
+          "hiddenTabs": [],
+          "rightRailWidth": 48
+        },
+        "sections": []
+      }
+    },
+    "reporting.overview": {
+      "label": "Reporting Portfolio Overview",
+      "route": "/organic-reporting",
+      "mode": "canvas",
+      "description": "Portfolio-wide executive brief, site cards, Google SEO news, and changelog.",
+      "factory": {
+        "surfaceId": "reporting.overview",
+        "sections": [
+          {
+            "id": "sec_overview_summary",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_portfolio_bar",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_portfolio_bar", "widgetId": "overview.portfolio_bar", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_filters_bar",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_filters_bar", "widgetId": "overview.filters_bar", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sec_overview_sites",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_site_cards",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_site_cards_grid", "widgetId": "overview.site_cards_grid", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sec_overview_brief",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_google_news",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_google_news", "widgetId": "overview.google_news", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_brief_top",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_brief_highlights", "widgetId": "overview.brief_highlights", "colSpan": 6, "hidden": false, "style": {} },
+                  { "id": "overview_brief_focus", "widgetId": "overview.brief_focus", "colSpan": 6, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_brief_bottom",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_brief_wins", "widgetId": "overview.brief_wins", "colSpan": 6, "hidden": false, "style": {} },
+                  { "id": "overview_brief_risks", "widgetId": "overview.brief_risks", "colSpan": 6, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_changelog",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "overview_pulse_changelog", "widgetId": "overview.pulse_changelog", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.ai": {
+      "label": "Client Report: AI Tab",
+      "route": "/organic-reporting?tab=ai",
+      "mode": "canvas",
+      "description": "AI visibility KPIs, trend chart, brand leaderboard, sentiment, cited URLs, and tracked prompts.",
+      "factory": {
+        "surfaceId": "reporting.ai",
+        "sections": [
+          {
+            "id": "sec_ai_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_ai_visibility",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "ai_visibility_panel", "widgetId": "ai.visibility_panel", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_ai_sentiment",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "ai_sentiment_panel", "widgetId": "ai.sentiment_panel", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_ai_citations",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "ai_cited_urls", "widgetId": "ai.cited_urls_table", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_ai_prompts",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "ai_tracked_prompts", "widgetId": "ai.tracked_prompts_table", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.seo": {
+      "label": "Client Report: SEO Tab",
+      "route": "/organic-reporting?tab=seo",
+      "mode": "canvas",
+      "description": "Organic & GBP leads, GA4 organic traffic, Google Search Console, and Google Business Profile.",
+      "factory": {
+        "surfaceId": "reporting.seo",
+        "sections": [
+          {
+            "id": "sec_seo_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_seo_leads",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "seo_leads_section", "widgetId": "seo.leads_section", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_seo_ga4",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "seo_ga4_section", "widgetId": "seo.ga4_section", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_seo_gsc",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "seo_gsc_section", "widgetId": "seo.gsc_section", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_seo_gbp",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "seo_gbp_section", "widgetId": "seo.gbp_section", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.local-grid": {
+      "label": "Client Report: Local Grid Tab",
+      "route": "/organic-reporting?tab=local-grid",
+      "mode": "canvas",
+      "description": "Local map pack heatmap, competitors table, and tracked local keywords.",
+      "factory": {
+        "surfaceId": "reporting.local-grid",
+        "sections": [
+          {
+            "id": "sec_local_grid_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_local_grid_panel",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "local_grid_panel", "widgetId": "local_grid.panel", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.ppc": {
+      "label": "Client Report: PPC Tab",
+      "route": "/organic-reporting?tab=ppc",
+      "mode": "canvas",
+      "description": "Google Ads KPIs and campaign breakdown table.",
+      "factory": {
+        "surfaceId": "reporting.ppc",
+        "sections": [
+          {
+            "id": "sec_ppc_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_ppc_panel",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "ppc_panel", "widgetId": "ppc.panel", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.tasks": {
+      "label": "Client Report: Tasks Tab",
+      "route": "/organic-reporting?tab=tasks",
+      "mode": "canvas",
+      "description": "SEO outcome goals and completed client tasks.",
+      "factory": {
+        "surfaceId": "reporting.tasks",
+        "sections": [
+          {
+            "id": "sec_tasks_report_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_tasks_goals",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "tasks_report_goals", "widgetId": "tasks_report.goals", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              },
+              {
+                "id": "row_tasks_completed",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "tasks_report_completed", "widgetId": "tasks_report.completed_list", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reporting.spend": {
+      "label": "Client Report: Spend Tab",
+      "route": "/organic-reporting?tab=spend",
+      "mode": "canvas",
+      "description": "OpenRouter AI spend summary and breakdown.",
+      "factory": {
+        "surfaceId": "reporting.spend",
+        "sections": [
+          {
+            "id": "sec_spend_main",
+            "title": "",
+            "hidden": false,
+            "gap": 20,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_spend_panel",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "spend_panel", "widgetId": "spend.panel", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "sites.property": {
+      "label": "Sites & Integrations Property View",
+      "route": "/integrations",
+      "mode": "split",
+      "description": "Site selector dock plus property profile, service area, local keywords, skills, instructions, and client report.",
+      "factory": {
+        "surfaceId": "sites.property",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": [
+          {
+            "id": "sec_sites_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_sites_profile",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "sites_profile_card", "widgetId": "sites.profile_card", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tasks.workspace": {
+      "label": "Tasks Workspace",
+      "route": "/tasks",
+      "mode": "split",
+      "description": "Projects dock and task board/list workspace.",
+      "factory": {
+        "surfaceId": "tasks.workspace",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    },
+    "chat.workspace": {
+      "label": "Team Chat Workspace",
+      "route": "/chat",
+      "mode": "split",
+      "description": "Channels dock, message stream, and composer.",
+      "factory": {
+        "surfaceId": "chat.workspace",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    },
+    "studio.blog": {
+      "label": "Blog Ideas Studio",
+      "route": "/generator/creator-studio",
+      "mode": "split",
+      "description": "Blog generator dock, compose pane, and output pane.",
+      "factory": {
+        "surfaceId": "studio.blog",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    },
+    "studio.optimizer": {
+      "label": "Content Optimizer Studio",
+      "route": "/generator/opt",
+      "mode": "split",
+      "description": "Optimizer dock and main optimization workspace.",
+      "factory": {
+        "surfaceId": "studio.optimizer",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    },
+    "studio.image": {
+      "label": "Image Studio",
+      "route": "/image-generator",
+      "mode": "canvas",
+      "description": "Image generation controls and gallery canvas.",
+      "factory": {
+        "surfaceId": "studio.image",
+        "sections": [
+          {
+            "id": "sec_image_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_image_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "studio_image_workspace", "widgetId": "studio.image.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "studio.video": {
+      "label": "Video Studio",
+      "route": "/video-generator",
+      "mode": "canvas",
+      "description": "Video generation controls and preview canvas.",
+      "factory": {
+        "surfaceId": "studio.video",
+        "sections": [
+          {
+            "id": "sec_video_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_video_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "studio_video_workspace", "widgetId": "studio.video.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "knowledge.workspace": {
+      "label": "Knowledge Base",
+      "route": "/knowledge",
+      "mode": "canvas",
+      "description": "Knowledge base upload and document library.",
+      "factory": {
+        "surfaceId": "knowledge.workspace",
+        "sections": [
+          {
+            "id": "sec_kb_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_kb_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  { "id": "kb_workspace", "widgetId": "kb.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "hosting.pulse-host": {
+      "label": "Pulse Host",
+      "route": "/pulse-host",
+      "mode": "split",
+      "description": "Hosted sites dock and server details pane.",
+      "factory": {
+        "surfaceId": "hosting.pulse-host",
+        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    },
+    "settings.dashboard": {
+      "label": "Settings & Admin Dashboard",
+      "route": "/dashboard",
+      "mode": "split",
+      "description": "Settings dock and active configuration pane.",
+      "factory": {
+        "surfaceId": "settings.dashboard",
+        "shell": { "dockWidth": 240, "dockSide": "left", "paneOrder": "dock-first" },
+        "sections": []
+      }
+    }
+  },
+  "widgets": {
+    "overview.portfolio_bar": {
+      "label": "Portfolio Summary Bar",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "overview.filters_bar": {
+      "label": "Portfolio Filters & Sort",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "overview.site_cards_grid": {
+      "label": "Client Site Cards Grid",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "overview.google_news": {
+      "label": "Google SEO News",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 12,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "overview.brief_highlights": {
+      "label": "Brief: Portfolio Highlights",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "overview.brief_focus": {
+      "label": "Brief: Focus Areas",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "overview.brief_wins": {
+      "label": "Brief: Top Wins",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "overview.brief_risks": {
+      "label": "Brief: Watchlist & Risks",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "overview.pulse_changelog": {
+      "label": "NEO Pulse Changelog",
+      "category": "overview",
+      "allowedSurfaces": ["reporting.overview"],
+      "defaultColSpan": 12,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "ai.visibility_panel": {
+      "label": "AI Visibility & Brand Performance",
+      "category": "reporting",
+      "dataDomain": "ai",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "ai.sentiment_panel": {
+      "label": "Brand Sentiment & Sentiment Over Time",
+      "category": "reporting",
+      "dataDomain": "ai",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "ai.cited_urls_table": {
+      "label": "Cited URLs Table",
+      "category": "reporting",
+      "dataDomain": "ai",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "ai.tracked_prompts_table": {
+      "label": "Tracked Prompts Table",
+      "category": "reporting",
+      "dataDomain": "ai",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "seo.leads_section": {
+      "label": "Organic & GBP Leads",
+      "category": "reporting",
+      "dataDomain": "seo",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "seo.ga4_section": {
+      "label": "Google Analytics (GA4 Organic)",
+      "category": "reporting",
+      "dataDomain": "seo",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "seo.gsc_section": {
+      "label": "Google Search Console",
+      "category": "reporting",
+      "dataDomain": "seo",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "seo.gbp_section": {
+      "label": "Google Business Profile",
+      "category": "reporting",
+      "dataDomain": "seo",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "local_grid.panel": {
+      "label": "Local Grid Map & Competitors",
+      "category": "reporting",
+      "dataDomain": "local-grid",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "ppc.panel": {
+      "label": "Google Ads KPIs & Campaigns",
+      "category": "reporting",
+      "dataDomain": "ppc",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "tasks_report.goals": {
+      "label": "SEO Outcome Goals",
+      "category": "reporting",
+      "dataDomain": "tasks",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "tasks_report.completed_list": {
+      "label": "Completed Client Tasks",
+      "category": "reporting",
+      "dataDomain": "tasks",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "spend.panel": {
+      "label": "OpenRouter Spend",
+      "category": "reporting",
+      "dataDomain": "spend",
+      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.profile_card": {
+      "label": "Site Property Workspace",
+      "category": "sites",
+      "allowedSurfaces": ["sites.property"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "studio.image.workspace": {
+      "label": "Image Studio Workspace",
+      "category": "studio",
+      "allowedSurfaces": ["studio.image"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "studio.video.workspace": {
+      "label": "Video Studio Workspace",
+      "category": "studio",
+      "allowedSurfaces": ["studio.video"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "kb.workspace": {
+      "label": "Knowledge Base Workspace",
+      "category": "knowledge",
+      "allowedSurfaces": ["knowledge.workspace"],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "core.heading": {
+      "label": "Section Heading",
+      "category": "core",
+      "allowedSurfaces": ["*"],
+      "defaultColSpan": 12,
+      "minColSpan": 2,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "text": { "type": "string", "maxLength": 120 },
+        "level": { "enum": ["h2", "h3"] },
+        "align": { "enum": ["left", "center", "right"] }
+      }
+    },
+    "core.note": {
+      "label": "Agent Callout Note",
+      "category": "core",
+      "allowedSurfaces": ["*"],
+      "defaultColSpan": 12,
+      "minColSpan": 3,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "title": { "type": "string", "maxLength": 80 },
+        "text": { "type": "string", "maxLength": 600 },
+        "tone": { "enum": ["neutral", "accent", "warning"] }
+      }
+    },
+    "core.divider": {
+      "label": "Horizontal Divider",
+      "category": "core",
+      "allowedSurfaces": ["*"],
+      "defaultColSpan": 12,
+      "minColSpan": 1,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "spacing": { "type": "integer", "min": 4, "max": 48 }
+      }
+    },
+    "core.spacer": {
+      "label": "Fixed Height Spacer",
+      "category": "core",
+      "allowedSurfaces": ["*"],
+      "defaultColSpan": 12,
+      "minColSpan": 1,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "height": { "type": "integer", "min": 8, "max": 200 }
+      }
+    }
+  }
+}

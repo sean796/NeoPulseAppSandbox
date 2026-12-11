@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Design_Surface_Catalog {
 
-	public const GROUPS = array( 'color', 'brand', 'shape', 'type', 'layout', 'charts', 'visibility' );
+	public const GROUPS = array( 'color', 'brand', 'shape', 'type', 'layout', 'charts', 'visibility', 'widgets' );
 
 	public const COLOR_KEYS = array(
 		'topBarBg',
@@ -211,6 +211,12 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		}
 		if ( null === $err ) {
 			$err = self::validate_visibility_patch( $patch['visibility'] ?? null );
+		}
+		if ( null === $err && array_key_exists( 'widgets', $patch ) && class_exists( 'Neo_Pulse_App_Design_Surface_Widgets' ) ) {
+			$w_res = Neo_Pulse_App_Design_Surface_Widgets::validate_widgets_group( $patch['widgets'] );
+			if ( ! $w_res['ok'] ) {
+				$err = (string) $w_res['error'];
+			}
 		}
 		if ( null !== $err ) {
 			return array( 'ok' => false, 'error' => $err );

@@ -47,6 +47,8 @@ export type { WordPressSitesMirrorResult } from "./storage-server-sync";
 let serverHarnessSitesOverride: WordPressSite[] | null = null;
 /** In-memory runtime store for connected WordPress sites (backed by server mirror). */
 let memorySitesStore: WordPressSite[] | null = null;
+/** Bumps on each local save so an in-flight mirror load cannot put older skill toggles back. */
+let memorySitesRevision = 0;
 /** True after the first server roster load attempt finishes (success or empty). */
 let sitesServerHydrationDone = false;
 /** Shared in-flight/completed hydration so boot does not flash an empty roster. */
@@ -96,10 +98,19 @@ export function ensureSitesLoadedFromServer(): Promise<WordPressSite[]> {
  * A successful load replaces memory with the mirror only (no bundled seed).
  * A failed load leaves the painted roster in place.
  */
+export function getMemorySitesRevision(): number {
+  return memorySitesRevision;
+}
+
 export async function loadSitesFromServerAlways(): Promise<WordPressSite[]> {
   purgeLegacyLocalStorageCaches();
+  const revisionAtStart = memorySitesRevision;
   const tombstones = getDeletedSitesTombstones();
   const mirrorResult = await fetchWordPressSitesMirror();
+  if (memorySitesRevision !== revisionAtStart) {
+    sitesServerHydrationDone = true;
+    return getStoredSites();
+  }
   if (!mirrorResult.ok) {
     sitesServerHydrationDone = true;
     return getStoredSites();
@@ -124,6 +135,10 @@ export async function loadSitesFromServerAlways(): Promise<WordPressSite[]> {
     }
   }
 
+  if (memorySitesRevision !== revisionAtStart) {
+    sitesServerHydrationDone = true;
+    return getStoredSites();
+  }
   memorySitesStore = [...byHost.values()];
   sitesServerHydrationDone = true;
   return getStoredSites();
@@ -210,6 +225,7 @@ export function getStoredSites(): WordPressSite[] {
 
 /** Persist the roster with one awaited server write. Returns false when the write fails. */
 export async function saveSites(sites: WordPressSite[]): Promise<boolean> {
+  memorySitesRevision += 1;
   const tombstones = getDeletedSitesTombstones();
   const filtered = sites.filter((s) => !isSiteTombstoned(s, tombstones));
   const persisted = filtered.map((s) => normalizeSiteEntry(stripInlineClientLogoFromSite(s)));

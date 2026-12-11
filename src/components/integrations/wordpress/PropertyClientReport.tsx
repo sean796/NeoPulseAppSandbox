@@ -22,6 +22,7 @@ import {
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
+import { SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientHighlightDetailDrawer,
@@ -50,16 +51,18 @@ import {
 } from "@/lib/reporting/reporting-overview-brief";
 import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
-import { fetchWeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
+import {
+  fetchWeeklySummaryMetrics,
+  recentWeekSessionHighlight,
+} from "@/lib/task-summary-email/task-summary-email-metrics";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-types";
 import {
   aiDeltaPill,
-  comparisonBarWidths,
   formatAddedMonth,
-  formatCount,
   gaugeWidthPct,
   seasonLabelPill,
   sessionsDeltaPill,
+  weekDeltaPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-metrics";
@@ -502,20 +505,7 @@ export function PropertyClientReport({
       ? `${m.monthLabel} vs ${m.priorMonthLabel} GA4 sessions`
       : "GA4 organic sessions";
   const addedLabel = clientCard?.tone === "warming" ? formatAddedMonth(m?.addedDate ?? null) : null;
-  const sessionsMeta = [
-    addedLabel ? `Added ${addedLabel}` : null,
-  ].filter(Boolean) as string[];
-  const hasPrior =
-    m !== undefined &&
-    m.sessionsMonthly !== null &&
-    m.sessionsMonthlyPrior !== null &&
-    m.sessionsMonthlyPrior > 0;
-  const bars =
-    m !== undefined && m.sessionsMonthly !== null
-      ? hasPrior
-        ? comparisonBarWidths(m.sessionsMonthly, m.sessionsMonthlyPrior!)
-        : { nowPct: 100, priorPct: 0 }
-      : null;
+  const recentChange = recentWeekSessionHighlight(m?.sessions7d, m?.sessions7dPrior);
 
   const shareLabel =
     shareState === "copied" ? "Link copied" : shareState === "error" ? "Copy failed" : "Share report";
@@ -650,65 +640,43 @@ export function PropertyClientReport({
 
         {editing && editPanel ? <div className="mt-3">{editPanel}</div> : null}
 
-        <div className="mt-2.5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2">
-              <span className="truncate text-base font-medium text-zinc-400">
-                {sessionsHeading}
-              </span>
-              <span className="flex items-center gap-2 whitespace-nowrap">
-                {sessionsMeta.map((item) => (
-                  <span key={item} className="text-base tabular-nums text-zinc-500">
-                    {item}
-                  </span>
-                ))}
-                <MetricPill pill={seasonLabelPill(m?.seasonLabel ?? null)} />
-              </span>
-              <span className="justify-self-end">
-                <MetricPill
-                  pill={
-                    clientCard
-                      ? sessionsDeltaPill(clientCard.metrics.sessionsMonthlyPct, clientCard.tone)
-                      : null
-                  }
-                />
-              </span>
-            </div>
-            {bars && m && m.sessionsMonthly !== null ? (
-              <div className="mt-2 space-y-1.5 tabular-nums">
-                <div className="flex items-center gap-2.5 text-base">
-                  <span className="w-10 shrink-0 text-zinc-300">{nowLabel}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${bars.nowPct}%`, background: tone.dot }}
-                    />
-                  </div>
-                  <span className="w-14 shrink-0 text-right font-bold text-white">
-                    {formatCount(m.sessionsMonthly)}
-                  </span>
-                </div>
-                {hasPrior && m.sessionsMonthlyPrior !== null ? (
-                  <div className="flex items-center gap-2.5 text-base text-zinc-400">
-                    <span className="w-10 shrink-0">{prevLabel}</span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                      <div
-                        className="h-full rounded-full bg-zinc-600"
-                        style={{ width: `${bars.priorPct}%` }}
-                      />
-                    </div>
-                    <span className="w-14 shrink-0 text-right">
-                      {formatCount(m.sessionsMonthlyPrior)}
-                    </span>
-                  </div>
+        <div className="mt-2.5 grid w-full grid-cols-1 gap-3 lg:grid-cols-3">
+          <SessionCompareTile
+            heading={sessionsHeading}
+            headerExtra={
+              <>
+                {addedLabel ? (
+                  <span className="text-base tabular-nums text-zinc-500">Added {addedLabel}</span>
                 ) : null}
-              </div>
-            ) : (
-              <p className="mt-1.5 text-base text-muted-foreground">
-                {clientCard ? "No GA4 data" : "Open Reporting Hub once to cache client metrics."}
-              </p>
-            )}
-          </div>
+                <MetricPill pill={seasonLabelPill(m?.seasonLabel ?? null)} />
+              </>
+            }
+            delta={
+              <MetricPill
+                pill={
+                  clientCard
+                    ? sessionsDeltaPill(clientCard.metrics.sessionsMonthlyPct, clientCard.tone)
+                    : null
+                }
+              />
+            }
+            nowLabel={nowLabel}
+            priorLabel={prevLabel}
+            current={m?.sessionsMonthly ?? null}
+            prior={m?.sessionsMonthlyPrior ?? null}
+            barColor={tone.dot}
+            emptyLabel={clientCard ? "No GA4 data" : "Open Reporting Hub once to cache client metrics."}
+          />
+          <SessionCompareTile
+            heading="Last 7 days vs prior week"
+            delta={<MetricPill pill={weekDeltaPill(m?.sessions7dPct ?? null)} />}
+            nowLabel={m?.weekLabel || "This wk"}
+            priorLabel={m?.priorWeekLabel || "Last wk"}
+            current={m?.sessions7d ?? null}
+            prior={m?.sessions7dPrior ?? null}
+            barColor="#22d3ee"
+            emptyLabel="No weekly GA4"
+          />
 
           <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -739,6 +707,7 @@ export function PropertyClientReport({
 
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
+          recentChange={recentChange}
           onOpenHighlight={
             clientCard
               ? (text, kind) => {

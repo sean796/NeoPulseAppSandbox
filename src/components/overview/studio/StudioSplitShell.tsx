@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
+import { AgentSplitFrame } from "@/components/design-surface/AgentSplitFrame";
+import type { SurfaceId } from "@/lib/design-surface/design-surface-widgets";
 import {
   CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS,
   OVERVIEW_TAB_TYPO_CLASS,
@@ -15,6 +17,8 @@ export type StudioSplitShellProps = {
   splashVisible?: boolean;
   splashStatusText?: string;
   splashStatusVisual?: BulkSplashVisualKind;
+  /** Optional design-surface id so agents can control dock width, dock side, and pane order. */
+  surfaceId?: SurfaceId;
   className?: string;
 };
 
@@ -28,8 +32,27 @@ export function StudioSplitShell({
   splashVisible = false,
   splashStatusText,
   splashStatusVisual,
+  surfaceId,
   className,
 }: StudioSplitShellProps) {
+  const mainPane = (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+      <ContentOptimizerSplashOverlay
+        visible={splashVisible}
+        statusText={splashStatusText}
+        statusVisual={splashStatusVisual}
+      />
+      <div
+        className={cn(
+          "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+          splashVisible && "invisible pointer-events-none",
+        )}
+      >
+        {main}
+      </div>
+    </div>
+  );
+
   return (
     <div
       className={cn(
@@ -39,24 +62,14 @@ export function StudioSplitShell({
         className,
       )}
     >
-      <div className="flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-black">
-        {dockNode}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
-          <ContentOptimizerSplashOverlay
-            visible={splashVisible}
-            statusText={splashStatusText}
-            statusVisual={splashStatusVisual}
-          />
-          <div
-            className={cn(
-              "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-              splashVisible && "invisible pointer-events-none",
-            )}
-          >
-            {main}
-          </div>
+      {surfaceId ? (
+        <AgentSplitFrame surfaceId={surfaceId} dock={dockNode} main={mainPane} className="bg-black" />
+      ) : (
+        <div className="flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-black">
+          {dockNode}
+          {mainPane}
         </div>
-      </div>
+      )}
     </div>
   );
 }

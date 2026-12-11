@@ -119,6 +119,33 @@ function shortMonthLabel(ymd: string, includeYear = false): string | undefined {
   return includeYear ? `${month} '${ymd.slice(2, 4)}` : month;
 }
 
+function shortDayLabel(ymd: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return undefined;
+  const parsed = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function formatSessionCount(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
+/** One highlight sentence for last 7 days versus the prior 7 days. Null when this week has no sessions. */
+export function recentWeekSessionHighlight(
+  current: number | null | undefined,
+  prior: number | null | undefined,
+): string | null {
+  if (current == null) return null;
+  if (prior == null || prior <= 0) {
+    return `Last 7 days: ${formatSessionCount(current)} organic sessions, with no prior week to compare.`;
+  }
+  const pct = Math.round(((current - prior) / prior) * 100);
+  if (pct === 0) return `Last 7 days, sessions held at ${formatSessionCount(current)}.`;
+  const verb = pct > 0 ? "rose" : "fell";
+  const signed = `${pct > 0 ? "+" : ""}${pct}%`;
+  return `Last 7 days, sessions ${verb} from ${formatSessionCount(prior)} to ${formatSessionCount(current)} (${signed}).`;
+}
+
 /** Numeric snapshot for each client's graphical tiles (last full month GA4 organic sessions YoY/MoM + AI). */
 export function buildClientMetrics(
   weekly: SummaryWindow,
@@ -135,6 +162,12 @@ export function buildClientMetrics(
     sessionsMonthly !== null && sessionsMonthlyPrior !== null && sessionsMonthlyPrior > 0
       ? Math.round(((sessionsMonthly - sessionsMonthlyPrior) / sessionsMonthlyPrior) * 100)
       : null;
+  const sessions7d = weekly.ga4 ? weekly.ga4.current.sessions : null;
+  const sessions7dPrior = weekly.ga4?.prior ? weekly.ga4.prior.sessions : null;
+  const sessions7dPct =
+    sessions7d !== null && sessions7dPrior !== null && sessions7dPrior > 0
+      ? Math.round(((sessions7d - sessions7dPrior) / sessions7dPrior) * 100)
+      : null;
   const ai = monthly.ai ?? weekly.ai;
   const spansDifferentYears =
     monthly.startDate.slice(0, 4) !== monthly.priorStartDate.slice(0, 4);
@@ -142,7 +175,11 @@ export function buildClientMetrics(
     sessionsMonthly,
     sessionsMonthlyPrior,
     sessionsMonthlyPct,
-    sessions7d: weekly.ga4 ? weekly.ga4.current.sessions : null,
+    sessions7d,
+    sessions7dPrior,
+    sessions7dPct,
+    weekLabel: shortDayLabel(weekly.startDate),
+    priorWeekLabel: shortDayLabel(weekly.priorStartDate),
     monthLabel: shortMonthLabel(monthly.startDate, spansDifferentYears),
     priorMonthLabel: shortMonthLabel(monthly.priorStartDate, spansDifferentYears),
     comparison: monthly.comparison,

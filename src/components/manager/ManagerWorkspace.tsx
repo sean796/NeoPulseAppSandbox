@@ -17,6 +17,8 @@ import { ManagerErrorLogProvider } from "@/contexts/ManagerErrorLogProvider";
 import { PulseAssistContextProvider } from "@/contexts/PulseAssistContextProvider";
 import { PulseAssistRoot } from "@/components/pulse-assist/PulseAssistRoot";
 import { AgentRunsShell } from "@/components/agent-runs/AgentRunsShell";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import { Button, Tabs, TabsContent } from "@/ui";
 import type { ManagerWorkspaceProps } from "@/components/manager/manager-workspace-props";
 import { useManagerWorkspaceApiKeys } from "@/components/manager/use-manager-workspace-api-keys";
@@ -69,6 +71,8 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
 }) => {
   const { dataForSEOApiKey, setDataForSEOApiKey, semrushApiKey, setSemrushApiKey } =
     useManagerWorkspaceApiKeys(setApiKey);
+  const appShellLayout = useSurfaceLayout("app.shell");
+  const rightRailWidth = appShellLayout.shell?.rightRailWidth;
   const embedded = variant === "embedded";
   /** Tabs that own the full-bleed studio layout (no 10% side inset). */
   const fullBleedTab =
@@ -199,10 +203,18 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           )}
         >
           {managerTab === "knowledge" ? (
-            <KnowledgeBaseTab
-              onFilesUpdate={onFilesUpdate}
-              onManualContentUpdate={onManualContentUpdate}
-              currentFiles={currentKBFiles}
+            <AgentWidgetCanvas
+              surfaceId="knowledge.workspace"
+              className="h-full min-h-0 flex-1 overflow-auto p-3"
+              widgets={{
+                "kb.workspace": () => (
+                  <KnowledgeBaseTab
+                    onFilesUpdate={onFilesUpdate}
+                    onManualContentUpdate={onManualContentUpdate}
+                    currentFiles={currentKBFiles}
+                  />
+                ),
+              }}
             />
           ) : null}
         </TabsContent>
@@ -265,14 +277,32 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           value="image-generator"
           className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}
         >
-          {managerTab === "image-generator" ? <ImageStudioTabContent apiKey={apiKey} bindings={freeFlowBindings} /> : null}
+          {managerTab === "image-generator" ? (
+            <AgentWidgetCanvas
+              surfaceId="studio.image"
+              className="h-full min-h-0 flex-1 overflow-auto"
+              widgets={{
+                "studio.image.workspace": () => (
+                  <ImageStudioTabContent apiKey={apiKey} bindings={freeFlowBindings} />
+                ),
+              }}
+            />
+          ) : null}
         </TabsContent>
 
         <TabsContent
           value="video-generator"
           className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}
         >
-          {managerTab === "video-generator" ? <VideoGeneratorTabContent apiKey={apiKey} /> : null}
+          {managerTab === "video-generator" ? (
+            <AgentWidgetCanvas
+              surfaceId="studio.video"
+              className="h-full min-h-0 flex-1 overflow-auto"
+              widgets={{
+                "studio.video.workspace": () => <VideoGeneratorTabContent apiKey={apiKey} />,
+              }}
+            />
+          ) : null}
         </TabsContent>
 
         <TabsContent value="api" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
@@ -312,7 +342,14 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
         managerDashboardCluster={managerDashboardCluster}
         onAssistNavigate={onAssistNavigate}
       >
-        <div className="relative flex h-full min-h-0 min-w-0 w-full max-w-none flex-1 flex-col overflow-hidden bg-background">
+        <div
+          className="relative flex h-full min-h-0 min-w-0 w-full max-w-none flex-1 flex-col overflow-hidden bg-background"
+          style={
+            typeof rightRailWidth === "number"
+              ? ({ ["--neo-pulse-shortcut-rail-width" as string]: `${rightRailWidth}px` } as React.CSSProperties)
+              : undefined
+          }
+        >
           {embeddedManagerStickyHeader}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
             <div

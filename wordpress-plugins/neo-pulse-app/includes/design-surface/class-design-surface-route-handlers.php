@@ -29,13 +29,49 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			return;
 		}
 
-		$user = Neo_Pulse_App_Auth_Session::require_user();
-		if ( null === $user ) {
+		$viewer_id = self::resolve_viewer_id();
+		if ( null === $viewer_id ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unauthorized' ), 401 );
 			return;
 		}
-		$viewer_id = (int) $user['id'];
-		$svc       = Neo_Pulse_App_Design_Surface_Service::class;
+		$svc = Neo_Pulse_App_Design_Surface_Service::class;
+
+		if ( $sub === 'guide' && $method === 'GET' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Guide::agent_guide( $viewer_id ) );
+			return;
+		}
+		if ( $sub === 'widgets/surfaces' && $method === 'GET' ) {
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'surfaces' => Neo_Pulse_App_Design_Surface_Widgets::surfaces_summary() ), 200 );
+			return;
+		}
+		if ( $sub === 'widgets/catalog' && $method === 'GET' ) {
+			$sid = isset( $_GET['surfaceId'] ) ? (string) wp_unslash( $_GET['surfaceId'] ) : '';
+			$cat = isset( $_GET['category'] ) ? (string) wp_unslash( $_GET['category'] ) : '';
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'widgets' => Neo_Pulse_App_Design_Surface_Widgets::widgets_summary( $sid, $cat ) ), 200 );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/map$#', $sub, $m ) && $method === 'GET' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Guide::layout_map( $viewer_id, $m[1] ) );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)$#', $sub, $m ) ) {
+			if ( $method === 'GET' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::get_surface( $viewer_id, $m[1], $m[2] ) );
+				return;
+			}
+			if ( $method === 'PUT' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::set_surface( $viewer_id, $m[1], $m[2], $body['layout'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				return;
+			}
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/ops$#', $sub, $m ) && $method === 'POST' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $viewer_id, $m[1], $m[2], $body['ops'] ?? null, ! empty( $body['dryRun'] ) ) );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/reset$#', $sub, $m ) && $method === 'POST' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null ) );
+			return;
+		}
 
 		if ( $sub === 'controls' && $method === 'GET' ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json( Neo_Pulse_App_Design_Surface_Catalog::controls_schema(), 200 );
@@ -164,6 +200,17 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		}
 
 		Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Not found' ), 404 );
+	}
+
+	private static function resolve_viewer_id(): ?int {
+		$header = isset( $_SERVER['HTTP_AUTHORIZATION'] )
+			? (string) wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] )
+			: ( isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? (string) wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) : '' );
+		if ( preg_match( '/^Bearer\s+(\S+)$/i', $header, $m ) ) {
+			return Neo_Pulse_App_Design_Surface_Store::user_id_for_token( $m[1] );
+		}
+		$user = Neo_Pulse_App_Auth_Session::require_user();
+		return is_array( $user ) && ! empty( $user['id'] ) ? (int) $user['id'] : null;
 	}
 
 	/**

@@ -1,0 +1,50 @@
+import type { ReactNode } from "react";
+import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import type { SurfaceId } from "@/lib/design-surface/design-surface-widgets";
+import { cn } from "@/lib/utils";
+
+export type AgentSplitFrameProps = {
+  surfaceId: SurfaceId;
+  dock: ReactNode;
+  main: ReactNode;
+  className?: string;
+};
+
+/**
+ * Agent-controlled split-pane shell wrapper (dock width, dock side, hidden dock, pane order).
+ * Zero builder chrome and zero layout shift.
+ */
+export function AgentSplitFrame({ surfaceId, dock, main, className }: AgentSplitFrameProps) {
+  const layout = useSurfaceLayout(surfaceId);
+  const shell = layout.shell;
+  const dockSide = shell?.dockSide ?? "left";
+  const dockWidth = typeof shell?.dockWidth === "number" ? shell.dockWidth : undefined;
+  const reverse = dockSide === "right" || shell?.paneOrder === "main-first";
+
+  const dockNode =
+    dockSide === "hidden" ? null : dockWidth ? (
+      <div
+        data-agent-dock={surfaceId}
+        className="flex h-full min-h-0 shrink-0 flex-col overflow-hidden"
+        style={{ width: `${dockWidth}px` }}
+      >
+        {dock}
+      </div>
+    ) : (
+      dock
+    );
+
+  return (
+    <div
+      data-agent-surface={surfaceId}
+      className={cn(
+        "flex h-full min-h-0 w-full flex-1 overflow-hidden",
+        reverse ? "flex-row-reverse" : "flex-row",
+        className,
+      )}
+    >
+      {dockNode}
+      {main}
+    </div>
+  );
+}

@@ -45,6 +45,11 @@ import {
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { useReportDesign } from "@/lib/design-surface/use-report-design";
 import { designGoogleFontHref, visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import {
+  buildReportWidgetSlots,
+  reportingSurfaceIdForTab,
+} from "@/components/white-label-report/report-widget-registry";
 import { cn } from "@/lib/utils";
 
 function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
@@ -623,47 +628,17 @@ export default function WhiteLabelReportPage({
         ) : null}
 
         {!error && !isAccounts && reportCoversActiveTab && clientReport ? (
-          <div className={cn("space-y-5", loading ? "opacity-60 transition-opacity" : undefined)}>
-            {activeTab === "ai" && clientReport.promptwatch ? (
-              <>
-                <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} />
-                <WhiteLabelCitationsAndPromptsSection
-                  citedUrls={clientReport.promptwatch.citedUrls ?? []}
-                  trackedPrompts={clientReport.promptwatch.trackedPrompts ?? []}
-                  promptwatchSkipped={Boolean(clientReport.promptwatch.skipped)}
-                  promptwatchError={clientReport.promptwatch.error}
-                />
-              </>
-            ) : activeTab === "local-grid" ? (
-              <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />
-            ) : activeTab === "ppc" ? (
-              <WhiteLabelPpcSection
-                ppc={clientReport.ppc}
-                period={clientReport.period}
-                comparePeriod={clientReport.calendar?.comparePeriod}
-              />
-            ) : activeTab === "spend" ? (
-              <WhiteLabelSpendSection spend={clientReport.spend} />
-            ) : activeTab === "tasks" ? (
-              <>
-                {embedded ? (
-                  <WhiteLabelTaskGoalsSection
-                    entries={taskGoals}
-                    topPages={clientReport.gsc?.topPages ?? []}
-                    error={taskGoalsError}
-                  />
-                ) : null}
-                <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />
-              </>
-            ) : activeTab === "seo" ? (
-              <WhiteLabelLeadsAndGscSection
-                ndusLeads={clientReport.ndusLeads!}
-                ga4={clientReport.ga4!}
-                gsc={clientReport.gsc!}
-                gbp={clientReport.gbp}
-                period={clientReport.period}
-              />
-            ) : null}
+          <div className={cn(loading ? "opacity-60 transition-opacity" : undefined)}>
+            <AgentWidgetCanvas
+              surfaceId={reportingSurfaceIdForTab(activeTab)}
+              design={design}
+              widgets={buildReportWidgetSlots({
+                clientReport,
+                embedded,
+                taskGoals,
+                taskGoalsError,
+              })}
+            />
           </div>
         ) : null}
 

@@ -1,0 +1,31 @@
+---
+slug: design-surface/rest-endpoints
+title: REST Endpoints Reference
+description: HTTP REST endpoints for Design Surface tokens and Agent Widget Layer layouts.
+---
+
+# REST Endpoints Reference
+
+All `/api/design-surface/*` endpoints accept either a signed-in browser session cookie OR `Authorization: Bearer dsn_...`.
+
+## Discovery
+
+- `GET /api/design-surface/guide` — Agent orientation guide
+- `GET /api/design-surface/controls` — Visual token control catalog
+- `GET /api/design-surface/widgets/surfaces` — All 18 surfaces
+- `GET /api/design-surface/widgets/catalog` — All widgets and bounds
+
+## Layouts (`{target}` = `me`, `brand:{slug}`, or `user:{id}` read-only)
+
+- `GET /api/design-surface/{target}/map` — Compact all-surfaces layout map
+- `GET /api/design-surface/{target}/surfaces/{surfaceId}` — Resolved surface tree
+- `PUT /api/design-surface/{target}/surfaces/{surfaceId}` — Replace surface tree
+- `POST /api/design-surface/{target}/surfaces/{surfaceId}/ops` — Atomic `ops[]` batch (`{ ops, dryRun }`)
+- `POST /api/design-surface/{target}/surfaces/{surfaceId}/reset` — Reset one surface (`{ confirm: true }`)
+
+## Tokens, Brands & History
+
+- `GET /api/design-surface/me`, `PATCH /api/design-surface/me`, `POST /api/design-surface/me/reset`
+- `GET /api/design-surface/brands`, `POST /api/design-surface/brands`, `GET/PATCH/DELETE /api/design-surface/brands/{slug}`
+- `GET /api/design-surface/{target}/history`, `POST /api/design-surface/{target}/restore`
+- `GET/POST/DELETE /api/design-surface/token` — Manage persistent `dsn_...` tokens

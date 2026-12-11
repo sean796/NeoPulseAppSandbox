@@ -2989,6 +2989,21 @@
           "order": 860
         }
       ]
+    },
+    {
+      "id": "design-surface",
+      "title": "Design Surface & Agent Widget Layer",
+      "order": 990,
+      "items": [
+        { "slug": "design-surface/agent-map", "title": "Agent Quickstart & Discovery Map", "order": 10 },
+        { "slug": "design-surface/overview", "title": "Design Surface Overview", "order": 20 },
+        { "slug": "design-surface/authentication", "title": "Authentication & Persistent Tokens", "order": 30 },
+        { "slug": "design-surface/widget-tree-schema", "title": "Widget Tree Schema", "order": 40 },
+        { "slug": "design-surface/surfaces-and-widgets", "title": "Surfaces & Widgets Catalog", "order": 50 },
+        { "slug": "design-surface/mcp-tools", "title": "MCP Tools Reference", "order": 60 },
+        { "slug": "design-surface/rest-endpoints", "title": "REST Endpoints Reference", "order": 70 },
+        { "slug": "design-surface/agent-recipes", "title": "Agent Recipes", "order": 80 }
+      ]
     }
   ]
 }

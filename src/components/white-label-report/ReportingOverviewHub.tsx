@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
+import { SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
@@ -38,12 +39,11 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import {
   aiDeltaPill,
-  comparisonBarWidths,
   formatAddedMonth,
-  formatCount,
   gaugeWidthPct,
   seasonLabelPill,
   sessionsDeltaPill,
+  weekDeltaPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import {
@@ -81,6 +81,7 @@ import {
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { ReportingStudioSplashOverlay } from "@/components/white-label-report/ReportingStudioSplashOverlay";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import {
   GoogleNewsReportSection,
   PulseChangelogSection,
@@ -566,6 +567,10 @@ function OverviewSiteCard({
     sessionsMonthlyPrior,
     sessionsMonthlyPct,
     sessions7d,
+    sessions7dPrior,
+    sessions7dPct,
+    weekLabel,
+    priorWeekLabel,
     monthLabel,
     priorMonthLabel,
     addedDate,
@@ -580,18 +585,6 @@ function OverviewSiteCard({
       ? `${monthLabel} vs ${priorMonthLabel} GA4 sessions`
       : "GA4 organic sessions";
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
-  const sessionsMeta = [
-    sessions7d !== null ? `7d: ${formatCount(sessions7d)}` : null,
-    addedLabel ? `Added ${addedLabel}` : null,
-  ].filter(Boolean);
-  const hasPrior =
-    sessionsMonthly !== null && sessionsMonthlyPrior !== null && sessionsMonthlyPrior > 0;
-  const bars =
-    sessionsMonthly !== null
-      ? hasPrior
-        ? comparisonBarWidths(sessionsMonthly, sessionsMonthlyPrior!)
-        : { nowPct: 100, priorPct: 0 }
-      : null;
 
   const nameAndTone = (
     <div className="flex w-full min-w-0 items-center justify-between gap-2">
@@ -625,59 +618,37 @@ function OverviewSiteCard({
   );
 
   const metricsBlock = (
-      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded bg-zinc-900/90 px-3.5 py-2.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2">
-              <span className="truncate text-base font-medium text-zinc-400">
-                {sessionsHeading}
-              </span>
-              <span className="flex items-center gap-2 whitespace-nowrap">
-                {sessionsMeta.map((m) => (
-                  <span key={m} className="text-base tabular-nums text-zinc-500">
-                    {m}
-                  </span>
-                ))}
-                <MetricPill pill={seasonLabelPill(seasonLabel)} />
-              </span>
-              <span className="justify-self-end">
-                <MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />
-              </span>
-            </div>
-            {bars && sessionsMonthly !== null ? (
-              <div className="mt-2 space-y-1.5 tabular-nums">
-                <div className="flex items-center gap-2.5 text-base">
-                  <span className="w-10 shrink-0 text-zinc-300">{nowLabel}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${bars.nowPct}%`, background: tone.dot }}
-                    />
-                  </div>
-                  <span className="w-14 shrink-0 text-right font-bold text-white">
-                    {formatCount(sessionsMonthly)}
-                  </span>
-                </div>
-                {hasPrior && sessionsMonthlyPrior !== null ? (
-                  <div className="flex items-center gap-2.5 text-base text-zinc-400">
-                    <span className="w-10 shrink-0">{prevLabel}</span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                      <div
-                        className="h-full rounded-full bg-zinc-600"
-                        style={{ width: `${bars.priorPct}%` }}
-                      />
-                    </div>
-                    <span className="w-14 shrink-0 text-right">
-                      {formatCount(sessionsMonthlyPrior)}
-                    </span>
-                  </div>
+      <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-3">
+          <SessionCompareTile
+            heading={sessionsHeading}
+            headerExtra={
+              <>
+                {addedLabel ? (
+                  <span className="text-base tabular-nums text-zinc-500">Added {addedLabel}</span>
                 ) : null}
-              </div>
-            ) : (
-              <p className="mt-1.5 text-base text-muted-foreground">No GA4 data</p>
-            )}
-          </div>
+                <MetricPill pill={seasonLabelPill(seasonLabel)} />
+              </>
+            }
+            delta={<MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />}
+            nowLabel={nowLabel}
+            priorLabel={prevLabel}
+            current={sessionsMonthly}
+            prior={sessionsMonthlyPrior}
+            barColor={tone.dot}
+            emptyLabel="No GA4 data"
+          />
+          <SessionCompareTile
+            heading="Last 7 days vs prior week"
+            delta={<MetricPill pill={weekDeltaPill(sessions7dPct ?? null)} />}
+            nowLabel={weekLabel || "This wk"}
+            priorLabel={priorWeekLabel || "Last wk"}
+            current={sessions7d}
+            prior={sessions7dPrior ?? null}
+            barColor="#22d3ee"
+            emptyLabel="No weekly GA4"
+          />
 
-          <div className="flex flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
+          <div className="flex h-[6.5rem] flex-col justify-center rounded bg-zinc-900/90 px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 tabular-nums">
                 <span className="text-base font-medium text-zinc-400">AI visibility</span>
@@ -1687,147 +1658,157 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 </ul>
               </section>
             ) : null}
-            <TaskSummaryPortfolioBar cards={cards} />
-
-            {briefResult?.brief.headline ? (
-              <section
-                className="bg-zinc-900/60 px-5 py-3.5"
-                style={{ borderLeft: "2px solid var(--app-accent)" }}
-              >
-                <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
-              </section>
-            ) : null}
-
-            <GoogleNewsReportSection entry={googleNewsEntry} />
-
-            {briefError ? (
-              <div
-                className="flex items-center justify-between gap-4 rounded-md bg-app-panel px-5 py-4"
-                style={{ borderLeft: "4px solid var(--app-danger)" }}
-              >
-                <span className="text-base text-zinc-200">{briefError}</span>
-                <Button
-                  type="button"
-                  variant="tool"
-                  onClick={() => void generateOverview()}
-                >
-                  Retry brief
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <BriefBulletCard
-                  title="Highlights"
-                  accent="var(--app-accent)"
-                  items={briefResult?.brief.highlights ?? []}
-                  emptyLabel="No portfolio highlights yet."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Anomalies & Warnings"
-                  accent="var(--app-danger)"
-                  items={briefResult?.brief.warnings ?? []}
-                  emptyLabel="No anomalies or warnings flagged."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Immediate Actions"
-                  accent="var(--app-warning)"
-                  items={briefResult?.brief.immediateActions ?? []}
-                  emptyLabel="No immediate actions required."
-                  loading={briefLoading && !briefResult}
-                />
-                <BriefBulletCard
-                  title="Recommendations"
-                  accent="var(--app-data-accent)"
-                  items={briefResult?.brief.recommendations ?? []}
-                  emptyLabel="No recommendations yet."
-                  loading={briefLoading && !briefResult}
-                />
-              </div>
-            )}
-
-            <PulseChangelogSection entry={changelogEntry} />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter sites by priority">
-                {FILTER_ORDER.map((filterKey) => {
-                  const isActive = toneFilter === filterKey;
-                  const meta = filterKey === "all" ? null : toneMeta(filterKey);
-                  const label = filterKey === "all" ? "All" : meta!.label;
-                  const count = toneCounts[filterKey];
-                  return (
-                    <button
-                      key={filterKey}
-                      type="button"
-                      onClick={() => setToneFilter(filterKey)}
-                      className={`inline-flex h-8 items-center gap-2 px-3 text-base font-medium tabular-nums transition-colors ${
-                        isActive
-                          ? "bg-zinc-800 text-white"
-                          : "bg-zinc-900 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                      }`}
+            <AgentWidgetCanvas
+              surfaceId="reporting.overview"
+              widgets={{
+                "overview.portfolio_bar": () => (
+                  <>
+                    <TaskSummaryPortfolioBar cards={cards} />
+                    {briefResult?.brief.headline ? (
+                      <section
+                        className="mt-4 bg-zinc-900/60 px-5 py-3.5"
+                        style={{ borderLeft: "2px solid var(--app-accent)" }}
+                      >
+                        <p className="text-lg font-semibold text-white">{briefResult.brief.headline}</p>
+                      </section>
+                    ) : null}
+                  </>
+                ),
+                "overview.google_news": () => <GoogleNewsReportSection entry={googleNewsEntry} />,
+                "overview.brief_highlights": () =>
+                  briefError ? (
+                    <div
+                      className="flex items-center justify-between gap-4 rounded-md bg-app-panel px-5 py-4"
+                      style={{ borderLeft: "4px solid var(--app-danger)" }}
                     >
-                      {meta ? (
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: meta.dot }}
-                          aria-hidden
+                      <span className="text-base text-zinc-200">{briefError}</span>
+                      <Button type="button" variant="tool" onClick={() => void generateOverview()}>
+                        Retry brief
+                      </Button>
+                    </div>
+                  ) : (
+                    <BriefBulletCard
+                      title="Highlights"
+                      accent="var(--app-accent)"
+                      items={briefResult?.brief.highlights ?? []}
+                      emptyLabel="No portfolio highlights yet."
+                      loading={briefLoading && !briefResult}
+                    />
+                  ),
+                "overview.brief_focus": () =>
+                  briefError ? null : (
+                    <BriefBulletCard
+                      title="Anomalies & Warnings"
+                      accent="var(--app-danger)"
+                      items={briefResult?.brief.warnings ?? []}
+                      emptyLabel="No anomalies or warnings flagged."
+                      loading={briefLoading && !briefResult}
+                    />
+                  ),
+                "overview.brief_wins": () =>
+                  briefError ? null : (
+                    <BriefBulletCard
+                      title="Immediate Actions"
+                      accent="var(--app-warning)"
+                      items={briefResult?.brief.immediateActions ?? []}
+                      emptyLabel="No immediate actions required."
+                      loading={briefLoading && !briefResult}
+                    />
+                  ),
+                "overview.brief_risks": () =>
+                  briefError ? null : (
+                    <BriefBulletCard
+                      title="Recommendations"
+                      accent="var(--app-data-accent)"
+                      items={briefResult?.brief.recommendations ?? []}
+                      emptyLabel="No recommendations yet."
+                      loading={briefLoading && !briefResult}
+                    />
+                  ),
+                "overview.pulse_changelog": () => <PulseChangelogSection entry={changelogEntry} />,
+                "overview.filters_bar": () => (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter sites by priority">
+                      {FILTER_ORDER.map((filterKey) => {
+                        const isActive = toneFilter === filterKey;
+                        const meta = filterKey === "all" ? null : toneMeta(filterKey);
+                        const label = filterKey === "all" ? "All" : meta!.label;
+                        const count = toneCounts[filterKey];
+                        return (
+                          <button
+                            key={filterKey}
+                            type="button"
+                            onClick={() => setToneFilter(filterKey)}
+                            className={`inline-flex h-8 items-center gap-2 px-3 text-base font-medium tabular-nums transition-colors ${
+                              isActive
+                                ? "bg-zinc-800 text-white"
+                                : "bg-zinc-900 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                            }`}
+                          >
+                            {meta ? (
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ background: meta.dot }}
+                                aria-hidden
+                              />
+                            ) : null}
+                            <span>{label}</span>
+                            <span className={isActive ? "text-zinc-300" : "text-zinc-500"}>{count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <Select value={sortBy} onValueChange={(v) => setSortBy(v as OverviewSortKey)}>
+                      <SelectTrigger
+                        aria-label="Sort sites"
+                        className="h-8 w-[220px] rounded-none border-0 bg-zinc-900 text-base text-zinc-200 focus:ring-2 focus:ring-primary [&>span]:line-clamp-none"
+                      >
+                        <SelectValue placeholder="Sort by" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="priority">Priority (Declining first)</SelectItem>
+                        <SelectItem value="drop">Traffic drop (Worst first)</SelectItem>
+                        <SelectItem value="growth">Traffic growth (Best first)</SelectItem>
+                        <SelectItem value="ai">AI visibility (Highest first)</SelectItem>
+                        <SelectItem value="name">Name (A-Z)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ),
+                "overview.site_cards_grid": () =>
+                  visibleCards.length === 0 ? (
+                    <div className="rounded-md bg-app-panel px-5 py-6 text-base text-muted-foreground">
+                      No sites match this filter.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4">
+                      {visibleCards.map((card) => (
+                        <OverviewSiteCard
+                          key={card.siteId}
+                          card={card}
+                          fixes={fixesBySiteId.get(card.siteId) ?? []}
+                          taskStateByKey={taskStateByKey}
+                          taskByTitle={effectiveTaskByTitle}
+                          refreshingFixes={Boolean(refreshingSiteIds[card.siteId])}
+                          refreshError={siteRefreshError[card.siteId] ?? null}
+                          readOnly={readOnly}
+                          reportUrl={siteShareUrls[card.siteId] ?? null}
+                          monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
+                          onSelect={
+                            readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
+                          }
+                          onOpenPlan={setSelectedFixTarget}
+                          onSendToTasks={handleSendToTasks}
+                          onToggleDone={handleToggleFixDone}
+                          onRefreshFixes={() => void handleRefreshSiteFixes(card)}
+                          onOpenMeetingNotes={() => setSelectedMeetingNotesCard(card)}
                         />
-                      ) : null}
-                      <span>{label}</span>
-                      <span className={isActive ? "text-zinc-300" : "text-zinc-500"}>{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <Select value={sortBy} onValueChange={(v) => setSortBy(v as OverviewSortKey)}>
-                <SelectTrigger
-                  aria-label="Sort sites"
-                  className="h-8 w-[220px] rounded-none border-0 bg-zinc-900 text-base text-zinc-200 focus:ring-2 focus:ring-primary [&>span]:line-clamp-none"
-                >
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="priority">Priority (Declining first)</SelectItem>
-                  <SelectItem value="drop">Traffic drop (Worst first)</SelectItem>
-                  <SelectItem value="growth">Traffic growth (Best first)</SelectItem>
-                  <SelectItem value="ai">AI visibility (Highest first)</SelectItem>
-                  <SelectItem value="name">Name (A-Z)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {visibleCards.length === 0 ? (
-              <div className="rounded-md bg-app-panel px-5 py-6 text-base text-muted-foreground">
-                No sites match this filter.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4">
-                {visibleCards.map((card) => (
-                  <OverviewSiteCard
-                    key={card.siteId}
-                    card={card}
-                    fixes={fixesBySiteId.get(card.siteId) ?? []}
-                    taskStateByKey={taskStateByKey}
-                    taskByTitle={effectiveTaskByTitle}
-                    refreshingFixes={Boolean(refreshingSiteIds[card.siteId])}
-                    refreshError={siteRefreshError[card.siteId] ?? null}
-                    readOnly={readOnly}
-                    reportUrl={siteShareUrls[card.siteId] ?? null}
-                    monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
-                    onSelect={
-                      readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
-                    }
-                    onOpenPlan={setSelectedFixTarget}
-                    onSendToTasks={handleSendToTasks}
-                    onToggleDone={handleToggleFixDone}
-                    onRefreshFixes={() => void handleRefreshSiteFixes(card)}
-                    onOpenMeetingNotes={() => setSelectedMeetingNotesCard(card)}
-                  />
-                ))}
-              </div>
-            )}
+                      ))}
+                    </div>
+                  ),
+              }}
+            />
           </div>
         ) : !metricsLoading && !briefLoading ? (
           <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center gap-4 text-center">

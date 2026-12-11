@@ -153,7 +153,46 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "assign_brand_design",
       "unassign_brand_design",
       "bulk_assign_brand_design",
+      "get_agent_design_guide",
+      "get_layout_map",
+      "list_widget_surfaces",
+      "list_widget_catalog",
+      "get_surface_layout",
+      "set_surface_layout",
+      "batch_widget_ops",
+      "move_widget",
+      "update_widget",
+      "add_widget",
+      "remove_widget",
+      "manage_surface_section",
+      "reset_surface_layout",
+      "clone_surface_layout",
     ]);
+  });
+
+  it("PHP widget validator validates factory layouts and rejects >12-column row overflows with hints", () => {
+    const widgetsPhp = join(PLUGIN_DESIGN_DIR, "class-design-surface-widgets.php");
+    const script = [
+      "define('ABSPATH', '/');",
+      "require getenv('FONTS_FILE');",
+      "require getenv('CATALOG_FILE');",
+      "require getenv('WIDGETS_FILE');",
+      "$factory = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'reporting.seo' );",
+      "$valid = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'reporting.seo', $factory );",
+      "$overflow = $factory;",
+      "$overflow['sections'][0]['rows'][0]['columns'][] = array( 'id' => 'extra_1', 'widgetId' => 'core.note', 'colSpan' => 12 );",
+      "$bad = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'reporting.seo', $overflow );",
+      "echo json_encode( array( 'valid' => $valid['ok'], 'badOk' => $bad['ok'], 'hasHint' => isset( $bad['hint']['maxSpanRemaining'] ) ) );",
+    ].join("\n");
+    const out = JSON.parse(
+      execFileSync("php", ["-r", script], {
+        env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP, WIDGETS_FILE: widgetsPhp },
+        encoding: "utf8",
+      }),
+    ) as { valid: boolean; badOk: boolean; hasHint: boolean };
+    expect(out.valid).toBe(true);
+    expect(out.badOk).toBe(false);
+    expect(out.hasHint).toBe(true);
   });
 });
 

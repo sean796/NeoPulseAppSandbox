@@ -1,0 +1,115 @@
+import rawCatalog from "../../../wordpress-plugins/neo-pulse-app/includes/design-surface/design-surface-widgets.json";
+import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog";
+
+export type SurfaceId = keyof typeof rawCatalog.surfaces;
+export type WidgetId = keyof typeof rawCatalog.widgets;
+
+export type WidgetStyleOverrides = {
+  minHeight?: number;
+  maxHeight?: number;
+  aspectRatio?: "auto" | "16/9" | "4/3" | "1/1";
+  radius?: number;
+  padding?: number;
+  borderWidth?: number;
+  shadow?: "inherit" | "none" | "subtle" | "soft" | "elevated";
+  density?: "inherit" | "compact" | "comfortable" | "spacious";
+  bg?: string;
+  borderColor?: string;
+  accentColor?: string;
+  accentBar?: "inherit" | "top" | "left" | "none";
+  titleOverride?: string;
+  hideHeader?: boolean;
+};
+
+export type WidgetColumnNode = {
+  id: string;
+  widgetId: string;
+  colSpan: number;
+  mdColSpan?: number;
+  hidden?: boolean;
+  style?: WidgetStyleOverrides;
+  props?: Record<string, unknown>;
+};
+
+export type WidgetRowNode = {
+  id: string;
+  gap?: number;
+  align?: "stretch" | "start" | "center";
+  columns: WidgetColumnNode[];
+};
+
+export type WidgetSectionNode = {
+  id: string;
+  title?: string;
+  hidden?: boolean;
+  gap?: number;
+  padding?: number;
+  background?: string;
+  radius?: number;
+  borderWidth?: number;
+  maxWidth?: "inherit" | "5xl" | "6xl" | "7xl" | "full";
+  rows: WidgetRowNode[];
+};
+
+export type SurfaceShellConfig = {
+  dockWidth?: number;
+  dockSide?: "left" | "right" | "hidden";
+  paneOrder?: "dock-first" | "main-first";
+  homeTab?: string;
+  navOrder?: string[];
+  hiddenTabs?: string[];
+  rightRailWidth?: number;
+};
+
+export type WidgetSurfaceLayout = {
+  surfaceId: SurfaceId;
+  shell?: SurfaceShellConfig;
+  sections: WidgetSectionNode[];
+};
+
+export const DESIGN_WIDGET_CATALOG = rawCatalog;
+export const DESIGN_SURFACE_IDS = Object.keys(rawCatalog.surfaces) as SurfaceId[];
+export const DESIGN_WIDGET_IDS = Object.keys(rawCatalog.widgets) as WidgetId[];
+
+/** Returns the factory layout for one registered surface. */
+export function factorySurfaceLayout(surfaceId: SurfaceId): WidgetSurfaceLayout {
+  const entry = rawCatalog.surfaces[surfaceId];
+  return entry.factory as unknown as WidgetSurfaceLayout;
+}
+
+/** Resolves a surface layout from a DesignDocument (user/brand override merged with factory). */
+export function resolveSurfaceLayout(
+  design: DesignDocument | null | undefined,
+  surfaceId: SurfaceId,
+): WidgetSurfaceLayout {
+  const factory = factorySurfaceLayout(surfaceId);
+  const override = design?.widgets?.[surfaceId];
+  if (!override) return factory;
+  return {
+    ...factory,
+    ...override,
+    surfaceId,
+    shell: override.shell ? { ...factory.shell, ...override.shell } : factory.shell,
+    sections: Array.isArray(override.sections) ? override.sections : factory.sections,
+  };
+}
+
+/**
+ * Returns the set of reporting data domains (ai, seo, local-grid, ppc, tasks, spend)
+ * referenced by visible widgets on a reporting surface so cross-tab moved widgets load data.
+ */
+export function requiredReportDomainsForSurface(layout: WidgetSurfaceLayout): string[] {
+  const domains = new Set<string>();
+  const widgetMap = rawCatalog.widgets as Record<string, { dataDomain?: string }>;
+  for (const sec of layout.sections ?? []) {
+    if (sec.hidden) continue;
+    for (const row of sec.rows ?? []) {
+      for (const col of row.columns ?? []) {
+        if (col.hidden) continue;
+        const domain = widgetMap[col.widgetId]?.dataDomain;
+        if (domain) domains.add(domain);
+      }
+    }
+  }
+  return [...domains];
+}

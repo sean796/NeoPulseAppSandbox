@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import { WhiteLabelAiVisibilitySection } from "@/components/white-label-report/WhiteLabelAiVisibilitySection";
+import { WhiteLabelCitationsAndPromptsSection } from "@/components/white-label-report/WhiteLabelCitationsAndPromptsSection";
+import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/WhiteLabelLeadsAndGscSection";
+import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
+import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabelPpcSection";
+import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
+import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/WhiteLabelTaskGoalsSection";
+import { WhiteLabelTasksSection } from "@/components/white-label-report/WhiteLabelTasksSection";
+import type { WhiteLabelClientReport } from "@/lib/white-label-report/white-label-report-types";
+import type { SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
+import type { SurfaceId } from "@/lib/design-surface/design-surface-widgets";
+import type { WhiteLabelReportTab } from "@/components/white-label-report/WhiteLabelReportHeader";
+
+export function reportingSurfaceIdForTab(tab: WhiteLabelReportTab): SurfaceId {
+  switch (tab) {
+    case "seo":
+      return "reporting.seo";
+    case "local-grid":
+      return "reporting.local-grid";
+    case "ppc":
+      return "reporting.ppc";
+    case "tasks":
+      return "reporting.tasks";
+    case "spend":
+      return "reporting.spend";
+    default:
+      return "reporting.ai";
+  }
+}
+
+export function buildReportWidgetSlots(args: {
+  clientReport: WhiteLabelClientReport;
+  embedded: boolean;
+  taskGoals: SeoOutcomeEntry[];
+  taskGoalsError: string | null;
+}): Record<string, () => ReactNode> {
+  const { clientReport, embedded, taskGoals, taskGoalsError } = args;
+  return {
+    "ai.visibility_panel": () =>
+      clientReport.promptwatch ? (
+        <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} />
+      ) : null,
+    "ai.sentiment_panel": () => null,
+    "ai.cited_urls_table": () =>
+      clientReport.promptwatch ? (
+        <WhiteLabelCitationsAndPromptsSection
+          citedUrls={clientReport.promptwatch.citedUrls ?? []}
+          trackedPrompts={clientReport.promptwatch.trackedPrompts ?? []}
+          promptwatchSkipped={Boolean(clientReport.promptwatch.skipped)}
+          promptwatchError={clientReport.promptwatch.error}
+        />
+      ) : null,
+    "ai.tracked_prompts_table": () => null,
+    "seo.leads_section": () =>
+      clientReport.ndusLeads && clientReport.ga4 && clientReport.gsc ? (
+        <WhiteLabelLeadsAndGscSection
+          ndusLeads={clientReport.ndusLeads}
+          ga4={clientReport.ga4}
+          gsc={clientReport.gsc}
+          gbp={clientReport.gbp}
+          period={clientReport.period}
+        />
+      ) : null,
+    "seo.ga4_section": () => null,
+    "seo.gsc_section": () => null,
+    "seo.gbp_section": () => null,
+    "local_grid.panel": () => <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />,
+    "ppc.panel": () => (
+      <WhiteLabelPpcSection
+        ppc={clientReport.ppc}
+        period={clientReport.period}
+        comparePeriod={clientReport.calendar?.comparePeriod}
+      />
+    ),
+    "tasks_report.goals": () =>
+      embedded ? (
+        <WhiteLabelTaskGoalsSection
+          entries={taskGoals}
+          topPages={clientReport.gsc?.topPages ?? []}
+          error={taskGoalsError}
+        />
+      ) : null,
+    "tasks_report.completed_list": () => <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />,
+    "spend.panel": () => <WhiteLabelSpendSection spend={clientReport.spend} />,
+  };
+}

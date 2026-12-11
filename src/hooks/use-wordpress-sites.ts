@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   ensureSitesLoadedFromServer,
+  getMemorySitesRevision,
   getStoredSites,
   hasSitesServerHydrated,
   saveSites,
@@ -64,8 +65,14 @@ function useWordPressSitesState() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      const revisionAtStart = getMemorySitesRevision();
       const loaded = await ensureSitesLoadedFromServer();
       if (cancelled) return;
+      if (getMemorySitesRevision() !== revisionAtStart) {
+        setSites(getStoredSites());
+        setSitesReady(true);
+        return;
+      }
       const { sites: filled, changed } = backfillMissingLocationCountries(loaded);
       // Successful load replaces the painted list, including a shorter roster.
       // Failed load leaves ensureSitesLoadedFromServer returning the painted rows.

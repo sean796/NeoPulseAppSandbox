@@ -516,6 +516,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   return (
     <>
       <StudioSplitShell
+        surfaceId="tasks.workspace"
         dockNode={tasksListDock}
         main={
           <>

@@ -96,6 +96,8 @@ export function TaskSummaryClientCard({
     sessionsMonthlyPrior,
     sessionsMonthlyPct,
     sessions7d,
+    sessions7dPrior,
+    sessions7dPct,
     monthLabel,
     priorMonthLabel,
     addedDate,
@@ -110,10 +112,13 @@ export function TaskSummaryClientCard({
       ? `${monthLabel} vs ${priorMonthLabel} GA4 sessions`
       : "GA4 organic sessions";
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
-  const sessionsMeta = [
-    sessions7d !== null ? `Last 7d: ${formatCount(sessions7d)}` : null,
-    addedLabel ? `Added ${addedLabel}` : null,
-  ].filter(Boolean);
+  const weekMeta =
+    sessions7d === null
+      ? null
+      : sessions7dPrior != null && sessions7dPrior > 0 && sessions7dPct != null
+        ? `7d: ${formatCount(sessions7d)} vs ${formatCount(sessions7dPrior)} (${sessions7dPct > 0 ? "+" : ""}${sessions7dPct}%)`
+        : `Last 7d: ${formatCount(sessions7d)}`;
+  const sessionsMeta = [weekMeta, addedLabel ? `Added ${addedLabel}` : null].filter(Boolean);
   const hasPrior =
     sessionsMonthly !== null && sessionsMonthlyPrior !== null && sessionsMonthlyPrior > 0;
   const bars =

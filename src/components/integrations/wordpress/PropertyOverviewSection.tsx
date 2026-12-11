@@ -2305,14 +2305,9 @@ export function PropertyOverviewSection({
                     skillLabel={agent.label}
                     schedule={skillSchedulesDraft[agent.id]}
                     onScheduleChange={(next: SkillRunSchedule) => {
-                      const nextIds = assignedAgentIdsDraft.includes(agent.id)
-                        ? assignedAgentIdsDraft
-                        : [...assignedAgentIdsDraft, agent.id];
                       const nextSchedules = { ...skillSchedulesDraft, [agent.id]: next };
-                      setAssignedAgentIdsDraft(nextIds);
                       setSkillSchedulesDraft(nextSchedules);
                       onPatchSite?.(site.id, {
-                        assignedAgentIds: nextIds,
                         skillSchedules: nextSchedules,
                       });
                     }}
