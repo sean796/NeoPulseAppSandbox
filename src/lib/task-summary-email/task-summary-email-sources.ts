@@ -8,9 +8,9 @@ import {
   emptyTaskSummaryDraft,
   makeListItem,
   normalizeTaskSummaryUrl,
+  stripClientNamePrefix,
   type TaskSummaryDeliveryDefaults,
   type TaskSummaryEmailDraft,
-  type TaskSummaryListItem,
   type TaskSummarySourcePacket,
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
@@ -271,26 +271,11 @@ export function buildBaselineTaskSummaryDraft(args: {
     args.delivery,
   );
 
-  const uniqueCompleted = packet.completedInPeriod.length;
-  const uniqueInHand = packet.activeInHand.length;
   draft.subject = "Neo Digital Weekly";
   draft.reportHeading = "Neo Digital Weekly";
   draft.rollupLine = "";
-  draft.executiveHeadline =
-    uniqueCompleted + uniqueInHand > 0
-      ? "Weekly progress across tracked work"
-      : "No tasks in this date range yet";
-  draft.executiveSummary =
-    uniqueCompleted + uniqueInHand > 0
-      ? packet.bySite
-          .filter((site) => site.completedInPeriod.length > 0)
-          .map((site) =>
-            makeListItem(
-              `${site.siteName}: ${site.completedInPeriod.length} completed.`,
-              `exec-base-${site.siteId}`,
-            ),
-          )
-      : [makeListItem("Add completed or in-progress work, then auto-generate.", "exec-empty")];
+  draft.executiveHeadline = "";
+  draft.executiveSummary = [];
 
   draft.lookingAtNext = packet.activeInHand
     .slice(0, 8)
@@ -304,7 +289,7 @@ export function buildBaselineTaskSummaryDraft(args: {
   draft.clientCards = args.metrics
     ? attachDoneTasksToCards(baselineClientCards(args.metrics), packet)
     : [];
-  draft.executiveDocs = collectUnmappedCompletedDocs(draft.clientCards, packet);
+  draft.executiveDocs = [];
 
   return draft;
 }
@@ -323,36 +308,9 @@ function attachDoneTasksToCards(
       ...card,
       doneTasks: completed.slice(0, MAX_DONE_PER_CARD).map((task) => {
         const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
-        return makeListItem(task.title.trim() || "Untitled task", `done-${card.siteId}-${task.id}`, url);
+        const label = stripClientNamePrefix(task.title.trim() || "Untitled task", card.name);
+        return makeListItem(label, `done-${card.siteId}-${task.id}`, url);
       }),
     };
   });
-}
-
-/**
- * Completed tasks that carry a document link but are not attached to any client card
- * (for example NEO Pulse internal tasks or cross-account hand-off docs).
- */
-function collectUnmappedCompletedDocs(
-  cards: ReturnType<typeof baselineClientCards>,
-  packet: TaskSummarySourcePacket,
-): TaskSummaryListItem[] {
-  const cardSiteIds = new Set(cards.map((card) => card.siteId));
-  const seenUrls = new Set<string>();
-  const out: TaskSummaryListItem[] = [];
-  for (const task of packet.completedInPeriod) {
-    const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
-    if (!url || seenUrls.has(url)) continue;
-    const taskSites = task.siteIds?.length ? task.siteIds : task.siteId ? [task.siteId] : [];
-    const onClientCard = taskSites.some((siteId) => cardSiteIds.has(siteId));
-    if (onClientCard) continue;
-    seenUrls.add(url);
-    const title = task.title.trim() || "Untitled document";
-    const label =
-      task.siteName && task.siteName !== "Across accounts" && !title.toLowerCase().startsWith(task.siteName.toLowerCase())
-        ? `${task.siteName}: ${title}`
-        : title;
-    out.push(makeListItem(label, `exec-doc-${task.id}`, url));
-  }
-  return out.slice(0, MAX_DONE_PER_CARD);
 }

@@ -18,7 +18,7 @@ export type TaskSummarySectionId =
   | "footer";
 
 export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
-  "executive",
+  "seoUpdates",
   "weeklyHighlights",
   "monthlyHighlights",
   "anomalies",
@@ -26,7 +26,6 @@ export const TASK_SUMMARY_SECTION_ORDER: TaskSummarySectionId[] = [
   "lookingAtNext",
   "waitingOnYou",
   "changelog",
-  "seoUpdates",
   "footer",
 ];
 
@@ -125,6 +124,27 @@ export type TaskSummaryDeliveryDefaults = {
 export const DEFAULT_PULSE_HUB_CTA_URL = "https://pulse.neodigital.ca";
 export const DEFAULT_FINGER_ON_THE_PULSE_HERO_URL =
   "https://neo-pulse-static.onrender.com/email/finger-on-the-pulse-hero.png";
+export const DEFAULT_GOOGLE_DOCS_ICON_URL =
+  "https://neo-pulse-static.onrender.com/email/google-docs-icon.png";
+
+export function isGoogleDocUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return lower.includes("docs.google.com") || lower.includes("drive.google.com");
+}
+
+/** Strip redundant leading "<Client Name>:" / "<Client Name> -" prefix when shown inside that client's card. */
+export function stripClientNamePrefix(text: string, clientName: string): string {
+  const trimmed = text.trim();
+  const name = clientName.trim();
+  if (!trimmed || !name) return trimmed;
+  if (!trimmed.toLowerCase().startsWith(name.toLowerCase())) return trimmed;
+  const trimmedRest = trimmed.slice(name.length).trimStart();
+  if (trimmedRest.startsWith(":") || trimmedRest.startsWith("-") || trimmedRest.startsWith("|")) {
+    const cleaned = trimmedRest.slice(1).trim();
+    if (cleaned) return cleaned;
+  }
+  return trimmed;
+}
 
 export type TaskSummaryEmailDraft = {
   subject: string;
@@ -267,8 +287,9 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
   };
   let sectionOrder =
     Array.isArray(draft.sectionOrder) && draft.sectionOrder.length > 0
-      ? draft.sectionOrder.filter((id): id is TaskSummarySectionId =>
-          TASK_SUMMARY_SECTION_ORDER.includes(id),
+      ? draft.sectionOrder.filter(
+          (id): id is TaskSummarySectionId =>
+            id !== "executive" && TASK_SUMMARY_SECTION_ORDER.includes(id),
         )
       : [...TASK_SUMMARY_SECTION_ORDER];
   const insertBefore = (list: TaskSummarySectionId[], item: TaskSummarySectionId, anchor: TaskSummarySectionId) => {
@@ -277,12 +298,13 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
     if (idx >= 0) return [...list.slice(0, idx), item, ...list.slice(idx)];
     return [...list, item];
   };
+  // Always keep Google News (seoUpdates) at the very top of the newsletter.
+  sectionOrder = ["seoUpdates", ...sectionOrder.filter((id) => id !== "seoUpdates")];
   sectionOrder = insertBefore(sectionOrder, "weeklyHighlights", "lookingAtNext");
   sectionOrder = insertBefore(sectionOrder, "monthlyHighlights", "lookingAtNext");
   sectionOrder = insertBefore(sectionOrder, "anomalies", "lookingAtNext");
   sectionOrder = insertBefore(sectionOrder, "clientCards", "lookingAtNext");
   sectionOrder = insertBefore(sectionOrder, "changelog", "footer");
-  sectionOrder = insertBefore(sectionOrder, "seoUpdates", "footer");
   const subjectRaw = (draft.subject ?? "").trim();
   const subjectHead = subjectRaw.split(/[:·|]/)[0]?.trim() || "Finger On The Pulse";
   const subject =
@@ -306,12 +328,6 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
       })
       .filter((row): row is TaskSummaryListItem => Boolean(row && row.text));
   };
-  const rawSummary = (draft as { executiveSummary?: unknown }).executiveSummary;
-  const executiveSummary = Array.isArray(rawSummary)
-    ? normalizeList(rawSummary, "exec-mig")
-    : typeof rawSummary === "string" && rawSummary.trim()
-      ? [makeListItem(rawSummary.trim(), "exec-mig-0")]
-      : [];
   const { doneThisWeek: _done, inProgress: _inProgress, ...current } = draft as TaskSummaryEmailDraft & {
     doneThisWeek?: unknown;
     inProgress?: unknown;
@@ -328,10 +344,10 @@ export function normalizeTaskSummaryDraft(draft: TaskSummaryEmailDraft): TaskSum
       typeof draft.heroImageUrl === "string" && draft.heroImageUrl.trim()
         ? draft.heroImageUrl.trim()
         : DEFAULT_FINGER_ON_THE_PULSE_HERO_URL,
-    executiveSummary,
-    executiveDocs: normalizeList(draft.executiveDocs, "exec-doc"),
-    executiveGoogleNews:
-      typeof draft.executiveGoogleNews === "string" ? draft.executiveGoogleNews.trim() : "",
+    executiveHeadline: "",
+    executiveSummary: [],
+    executiveDocs: [],
+    executiveGoogleNews: "",
     weeklyHighlights: normalizeList(draft.weeklyHighlights, "week"),
     monthlyHighlights: normalizeList(draft.monthlyHighlights, "month"),
     anomalies: normalizeList(draft.anomalies, "anomaly"),

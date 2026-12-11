@@ -230,6 +230,7 @@ export function syncActiveAgentRunsToTasks(runs: AgentRun[]): void {
     }
     const existing = getWorkspaceTask(taskIdForAgentRun(run.id));
     if (!existing) continue;
+    printRunConsoleLog(run);
     patchWorkspaceTask(existing.id, patchFromAgentRun(run));
   }
 }

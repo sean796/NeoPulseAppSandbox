@@ -33,6 +33,7 @@ import {
 import { runUnifiedBulkRowCreation } from "@/lib/bulk/bulk-unified-row-runner";
 import { runBulkRowsInParallel } from "@/lib/bulk/bulk-row-concurrency";
 import type { IntelligentKeywordResearchMergeResult } from "@/lib/bulk/intelligent-keyword-research-merge";
+import { logger } from "@/lib/logger";
 
 export type PostCreatorBulkProgress = {
   rowIndex: number;
@@ -391,6 +392,11 @@ export async function runPostCreatorBulkRows(args: {
     return { created, failed: 0, urls, scheduledDates, uploadedPosts };
   }
 
+  logger.start(
+    `[Post Creator] Processing ${rowCount} row(s) for ${site.name} (start index ${startRowIndex})`,
+    rows.slice(startRowIndex).map((r) => r.entity || r.title || r.keyword),
+  );
+
   await runBulkRowsInParallel({
     rowCount,
     signal: controller.signal,
@@ -400,6 +406,8 @@ export async function runPostCreatorBulkRows(args: {
         throw new Error("Cancelled");
       }
       const i = startRowIndex + offset;
+      const rowLabel = rows[i]?.entity?.trim() || rows[i]?.title?.trim() || rows[i]?.keyword?.trim() || `Row ${i + 1}`;
+      logger.start(`[Post Creator] [${i + 1}/${rows.length}] Starting "${rowLabel}"`);
       const rowResumePhase =
         i === startRowIndex && resumeIntraRowPhase
           ? (resumeIntraRowPhase as IntraRowPhase)
@@ -446,16 +454,23 @@ export async function runPostCreatorBulkRows(args: {
               urls.push(parsed.url);
               if (parsed.scheduledFor) scheduledDates.push(parsed.scheduledFor);
             }
+            logger.success(`[Post Creator] [${i + 1}/${rows.length}] Published "${rowLabel}"`, parsed.url);
+          } else {
+            logger.success(`[Post Creator] [${i + 1}/${rows.length}] Completed "${rowLabel}"`);
           }
+        } else {
+          logger.success(`[Post Creator] [${i + 1}/${rows.length}] Completed "${rowLabel}"`);
         }
       } catch (err) {
         if (await isCancelled?.()) throw new Error("Cancelled");
         const message = err instanceof Error ? err.message : "Post failed";
+        logger.error(`[Post Creator] [${i + 1}/${rows.length}] Failed "${rowLabel}": ${message}`, err);
         throw err instanceof Error ? err : new Error(`Post ${i + 1}/${rows.length}: ${message}`);
       }
       onFilesChanged?.(fileManager.getAllFiles());
     },
   });
 
+  logger.done(`[Post Creator] Finished ${created}/${rows.length} row(s) for ${site.name}`, urls);
   return { created, failed: 0, urls, scheduledDates, uploadedPosts };
 }

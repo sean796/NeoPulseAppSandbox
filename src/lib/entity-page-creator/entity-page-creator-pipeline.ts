@@ -29,6 +29,7 @@ import {
 import type { AgentRun } from "@/lib/agent-runs-types";
 import { commitAgentRunDeliverable } from "@/lib/agent-runs/commit-agent-run-deliverable";
 import { fetchAppApiText, fetchUrlTextViaApi, isAppApiUrl } from "@/lib/proxy-fetch-text";
+import { logger } from "@/lib/logger";
 export type EntityGridRunArchiveContext = {
   run: AgentRun;
   saveLocalArchive?: boolean;
@@ -131,6 +132,10 @@ export async function generateEntityLocationsGrid(args: {
   }
 
   const total = configuredEntityPageTotal(payload.entityAdGroupCount!, payload.entityAdsPerGroup!);
+  logger.info(
+    `[Entities] Grid CSV parsed: ${parsed.rows.length} rows, ${processed.placeHints.length} place hints, target ${total} entity row(s)`,
+    { site: args.site.name, keyword: gridKeyword },
+  );
   const clusterContext = resolveEntityPageCreatorClusterContext({
     site: args.site,
     payload,
@@ -140,6 +145,9 @@ export async function generateEntityLocationsGrid(args: {
 
   args.onProgress?.({ phase: "Reading entity sitemap for dedupe", total });
   const entitiesAlreadyUsedFromSitemap = await loadExistingEntityLabelsForDedupe(args.site);
+  logger.info(
+    `[Entities] Loaded ${entitiesAlreadyUsedFromSitemap.length} existing entities from sitemap for dedupe`,
+  );
 
   args.onProgress?.({ phase: "Clustering grid locations", total });
   const clusterResult = await runEntityGridLocationClusterAgent({
@@ -161,9 +169,12 @@ export async function generateEntityLocationsGrid(args: {
     ...(clusterContext.clientAudienceContextMarkdown
       ? { clientAudienceContextMarkdown: clusterContext.clientAudienceContextMarkdown }
       : {}),
+    onClusterPhase: (phase) => {
+      args.onProgress?.({ phase, total });
+    },
     onClusterProgress: (_done, _clusterTotal, placeLabel, cumulativeSapRows) => {
       args.onProgress?.({
-        phase: `Clustering ${placeLabel}`,
+        phase: placeLabel ? `Clustering ${placeLabel}` : "Clustering grid locations",
         completed: cumulativeSapRows,
         total,
       });
@@ -215,6 +226,10 @@ export async function generateEntityLocationsGrid(args: {
     throw new Error("Grid clustering produced no entity rows.");
   }
 
+  logger.success(
+    `[Entities] Clustered ${rows.length} location row(s)`,
+    rows.map((r) => r.entity),
+  );
   return { rows, clusterWikipedia: clusterResult.clusterWikipedia, gridLocations: processed.placeHints };
 }
 
@@ -250,6 +265,9 @@ export async function hydrateEntityPageRows(args: {
   if (gscQueries.length === 0) {
     throw new Error("Google Search Console returned no keywords for this site.");
   }
+  logger.info(
+    `[Entities] Warm cache ready for ${args.site.name}: ${warm.inventory.totalRows} inventory rows, ${gscQueries.length} GSC queries`,
+  );
 
   const configuredTotal = configuredEntityPageTotal(payload.entityAdGroupCount!, payload.entityAdsPerGroup!);
   const grouped = finalizeEntitySapRowsForAdGroups(args.rows.map((row) => ({ ...row })));
@@ -294,6 +312,10 @@ export async function hydrateEntityPageRows(args: {
     })),
   );
   assertConfiguredEntityRowCount(hydrated.length, configuredTotal, "Keyword hydrate");
+  logger.success(
+    `[Entities] Hydrated ${hydrated.length} entity row(s)`,
+    hydrated.map((r) => ({ entity: r.entity, keyword: r.keyword, title: r.title })),
+  );
   return hydrated;
 }
 

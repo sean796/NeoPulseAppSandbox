@@ -60,9 +60,9 @@ function KpiComparisonBars({
   );
 }
 
-/** Shared scroll list so both panels grow together and the plan icon stays in one column. */
+/** Fixed 5-row scroll list (5 * h-11 = 13.75rem) so both panels keep identical height across all profiles. */
 export const CLIENT_SCROLL_LIST_CLASS =
-  "min-h-0 flex-1 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
+  "h-[13.75rem] min-h-[13.75rem] max-h-[13.75rem] shrink-0 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
 
 export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
   return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
@@ -259,10 +259,10 @@ export function PropertyClientHighlights({
   return (
     <div
       aria-label="Client highlights and focus"
-      className="mt-3 flex min-h-0 w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      className="mt-3 flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
-      <div className="mb-1 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
         <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
           Client Highlights &amp; Focus
         </span>

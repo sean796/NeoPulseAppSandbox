@@ -25,6 +25,11 @@ import {
   fillDistinctNeighbourhoodSlotsForBucket,
   type GridClusterWikipedia,
 } from "@/lib/local-analysis/entity-cluster-wiki-slots";
+import {
+  isLocalGridWikiConsoleTraceActive,
+  runWithLocalGridWikiConsoleTrace,
+} from "@/lib/local-grid-studio/local-grid-wiki-console-trace";
+import { logger } from "@/lib/logger";
 
 type ResolvedGridCluster = {
   bucket: GridLocationBucket;
@@ -146,6 +151,9 @@ function explicitLayoutRowBudget(adGroupCount: number, adsPerGroup: number): num
 export async function runEntityLocationClusterFromBuckets(
   options: EntityLocationClusterFromBucketsOptions,
 ): Promise<EntityGridLocationClusterResult> {
+  if (!isLocalGridWikiConsoleTraceActive()) {
+    return runWithLocalGridWikiConsoleTrace(() => runEntityLocationClusterFromBuckets(options));
+  }
   const {
     apiKey,
     siteId,
@@ -194,6 +202,13 @@ export async function runEntityLocationClusterFromBuckets(
     ? cycleItemsForRowCount(candidateBuckets, sapCounts.length)
     : candidateBuckets.slice(0, sapCounts.length);
   const maxClusters = bucketsToRun.length;
+  logger.start(
+    `[Entities · Cluster] Running ${maxClusters} bucket(s) for ${totalSapBudget} row(s) (${wantsNeighbourhoods ? "neighbourhoods" : "cities"})`,
+    {
+      buckets: bucketsToRun.map((b) => b.placeLabel),
+      excludedSitemapEntities: entitiesAlreadyUsedFromSitemap?.length ?? 0,
+    },
+  );
   const entitiesUsed: string[] = [];
   const usedKeys = new Set<string>();
   for (const label of entitiesAlreadyUsedFromSitemap ?? []) {
@@ -218,6 +233,9 @@ export async function runEntityLocationClusterFromBuckets(
     const bucket = bucketsToRun[i]!;
     const sapPageCount = sapCounts[i] ?? LOCAL_ANALYSIS_SUGGEST_SAP_MIN_PER_TARGET;
     const cityLabel = cityFromBucket(bucket) ?? bucket.placeLabel.trim();
+    logger.info(
+      `[Entities · Cluster] Bucket ${i + 1}/${bucketsToRun.length}: ${cityLabel} (${sapPageCount} page${sapPageCount === 1 ? "" : "s"})`,
+    );
 
     if (wantsNeighbourhoods) {
       if (hasExplicitLayout) {

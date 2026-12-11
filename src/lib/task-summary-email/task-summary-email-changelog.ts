@@ -10,18 +10,27 @@ function toIsoDay(value: string): string {
 }
 
 export function mapChangelogEntryForSummary(entry: ChangelogEntry): TaskSummaryChangelogEntry {
+  const fromHighlights = (entry.highlights ?? []).map((item) => item.trim()).filter(Boolean);
+  const fromSections = (entry.sections ?? [])
+    .flatMap((section) => section.items ?? [])
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const item of [...fromHighlights, ...fromSections]) {
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+    if (merged.length >= 10) break;
+  }
   return {
     id: entry.id,
     date: toIsoDay(entry.date),
     title: entry.title.trim(),
-    summary: (entry.summary ?? "").trim(),
-    highlights: (entry.highlights ?? []).map((item) => item.trim()).filter(Boolean),
-    sections: (entry.sections ?? [])
-      .map((section) => ({
-        heading: section.heading.trim(),
-        items: (section.items ?? []).map((item) => item.trim()).filter(Boolean),
-      }))
-      .filter((section) => section.heading.length > 0 && section.items.length > 0),
+    summary: "",
+    highlights: merged,
+    sections: [],
   };
 }
 

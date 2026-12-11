@@ -63,7 +63,8 @@ describe("app changelog writer agent", () => {
     expect(call.system).toContain("ONLY source of facts");
     expect(call.system).toContain("Non-repetition");
     expect(call.system).toContain("PRIOR changelog");
-    expect(call.system).toContain("DISTINCT sentence");
+    expect(call.system).toContain("DISTINCT line");
+    expect(call.system).toContain("ZERO punctuation");
     expect(call.system).not.toContain("Recency bias is forbidden");
     expect(call.system).not.toContain("Keys screen: paste your AI key");
     expect(call.system).toContain("Banned from title");

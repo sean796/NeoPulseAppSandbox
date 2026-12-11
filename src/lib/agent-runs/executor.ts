@@ -27,6 +27,7 @@ import {
   mergeAgentRunSiteFromSeed,
 } from "@/lib/agent-runs/resolve-agent-run-site";
 import { completeTaskExecution, fetchTaskExecution, reopenTaskExecutionForResume } from "@/lib/tasks-api";
+import { logger } from "@/lib/logger";
 import {
   clearLocalAgentRunCancellations,
   hydrateCancelledRunsForTeam,
@@ -288,6 +289,11 @@ async function executeAgentRunOnce(
     patchAgentRunInList(activeRun.id, { status: "running" });
 
     const recipeKey = resolveAgentRunRecipeKey(activeRun);
+    const runLabel = activeRun.recipeTitle?.trim() || activeRun.title?.trim() || recipeKey;
+    logger.start(
+      `[Agent Run #${activeRun.id}] ${isResume ? "Resuming" : "Starting"} ${runLabel} (${recipeKey})`,
+      { teamId, siteId: activeRun.context?.siteId },
+    );
     const skipStartingStep = recipeKey === "content_gap_check";
 
     if (!isResume) {
@@ -337,6 +343,9 @@ async function executeAgentRunOnce(
         stepKey?: string,
       ) => {
         if (isAgentRunCancelledLocally(activeRun.id, teamId)) return;
+        const stepLine = `[${runLabel} #${activeRun.id}] (${status}): ${label}`;
+        if (status === "error") logger.error(stepLine);
+        else logger.info(stepLine);
         const current = await fetchAgentRun(teamId, activeRun.id);
         if (!current) {
           markAgentRunCancelledLocally(activeRun.id, teamId);
@@ -418,6 +427,10 @@ async function executeAgentRunOnce(
     }
 
     const terminalStatus = "done";
+    logger.done(
+      `[Agent Run #${activeRun.id}] Done: ${finalResult.message || runLabel}`,
+      finalResult,
+    );
 
     patchAgentRunInList(activeRun.id, {
       status: terminalStatus,
@@ -434,11 +447,13 @@ async function executeAgentRunOnce(
 
   } catch (err) {
     if (err instanceof AgentRunCancelledError || (err instanceof Error && err.message === "Cancelled")) {
+      logger.warn(`[Agent Run #${activeRun.id}] Cancelled`);
       await markRunCancelled(teamId, activeRun);
       return;
     }
 
     if (await isRunCancelled(teamId, run.id)) {
+      logger.warn(`[Agent Run #${activeRun.id}] Cancelled`);
       await markRunCancelled(teamId, activeRun);
       return;
     }
@@ -449,6 +464,7 @@ async function executeAgentRunOnce(
     }
 
     const message = err instanceof Error ? err.message : "Agent run failed";
+    logger.error(`[Agent Run #${activeRun.id}] Failed: ${message}`, err);
     patchAgentRunInList(activeRun.id, {
       status: "failed",
       errorMessage: message,

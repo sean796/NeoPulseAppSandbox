@@ -21,12 +21,6 @@ function baselineWithCards() {
 const validModel = {
   subject: "Neo Digital Weekly",
   reportHeading: "Weekly Update: Nov 25, 2026 – Dec 1, 2026",
-  executiveHeadline: "Content and on-page SEO shipped across three accounts.",
-  executiveSummary: [
-    "Blind Magic reworked blog posts for stronger answer coverage and clearer reader intent.",
-    "Blind Spot published new blog posts to widen topical depth.",
-    "DM Interiors refreshed titles and meta descriptions so key pages read cleaner in search snippets.",
-  ],
   executiveGoogleNews:
     "The November 2026 core update finished rolling out alongside Gemini 4 Hydrogen in Search.",
   rollupLine: "3 completed",
@@ -75,27 +69,15 @@ describe("task-summary-email-agent contract", () => {
   it("rejects string values where arrays are required", () => {
     const bad = {
       ...validModel,
-      executiveSummary:
-        "Blind Magic reworked blogs. Blind Spot published posts. DM Interiors refreshed titles.",
       lookingAtNext: "Check Blind Magic blogs after they index.",
+      seoUpdates: "Core update finished.",
     };
     const result = TaskSummaryEmailModelSchema.safeParse(bad);
     expect(result.success).toBe(false);
     if (result.success) return;
     const paths = result.error.issues.map((issue) => issue.path.join("."));
-    expect(paths.some((path) => path.startsWith("executiveSummary"))).toBe(true);
     expect(paths.some((path) => path.startsWith("lookingAtNext"))).toBe(true);
-  });
-
-  it("rejects executive headlines longer than 90 characters", () => {
-    const longHeadline =
-      "Blind Magic's blogs went through the new Pulse optimization flow, Blind Spot published fresh posts, and DM Interiors refreshed its page titles and meta descriptions.";
-    expect(longHeadline.length).toBeGreaterThan(90);
-    const result = TaskSummaryEmailModelSchema.safeParse({
-      ...validModel,
-      executiveHeadline: longHeadline,
-    });
-    expect(result.success).toBe(false);
+    expect(paths.some((path) => path.startsWith("seoUpdates"))).toBe(true);
   });
 
   it("rejects lookingAtNext bullets longer than 140 characters", () => {
@@ -143,8 +125,8 @@ describe("task-summary-email-agent contract", () => {
     );
     const parsed = TaskSummaryEmailModelSchema.parse(validModel);
     const draft = applyAgentDraftToBaseline(baseline, parsed);
-    expect(draft.executiveHeadline.length).toBeLessThanOrEqual(90);
-    expect(draft.executiveSummary).toHaveLength(3);
+    expect(draft.executiveHeadline).toBe("");
+    expect(draft.executiveSummary).toEqual([]);
     expect(draft.lookingAtNext).toHaveLength(1);
     expect(draft.seoUpdates[0]?.text).toContain("November 2026 core update");
     expect(draft.weeklyHighlights).toHaveLength(1);

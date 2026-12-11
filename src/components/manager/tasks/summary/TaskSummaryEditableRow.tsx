@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
+import { isGoogleDocUrl } from "@/lib/task-summary-email/task-summary-email-types";
 import { cn } from "@/lib/utils";
 
 function renderTextWithLeadIn(text: string, boldLeadIn: boolean): React.ReactNode {
@@ -76,6 +78,7 @@ export function CardHeaderActions({
 
 export function EditableRow({
   text,
+  url,
   marker,
   markerColor,
   textClassName,
@@ -86,6 +89,7 @@ export function EditableRow({
   onDelete,
 }: {
   text: string;
+  url?: string;
   marker?: string;
   markerColor?: string;
   textClassName?: string;
@@ -96,6 +100,8 @@ export function EditableRow({
   onDelete?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const cleanUrl = url?.trim() ?? "";
+  const isDoc = cleanUrl ? isGoogleDocUrl(cleanUrl) : false;
 
   return (
     <div
@@ -111,6 +117,22 @@ export function EditableRow({
         >
           {marker}
         </span>
+      ) : null}
+      {cleanUrl && !(cardEditing && editing) ? (
+        <a
+          href={cleanUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={isDoc ? "Open Google Doc" : "Open link"}
+          aria-label={isDoc ? `Open Google Doc: ${text}` : `Open link: ${text}`}
+          className="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center transition-opacity hover:opacity-80"
+        >
+          {isDoc ? (
+            <GoogleDocBrandIcon className="h-4 w-4" />
+          ) : (
+            <ExternalLink className="h-4 w-4 text-primary" aria-hidden />
+          )}
+        </a>
       ) : null}
       {cardEditing && editing ? (
         <div
@@ -136,6 +158,18 @@ export function EditableRow({
             }
           }}
         />
+      ) : cleanUrl ? (
+        <a
+          href={cleanUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "min-w-0 flex-1 text-base leading-6 text-white transition-colors hover:text-primary hover:underline underline-offset-2",
+            textClassName,
+          )}
+        >
+          {renderTextWithLeadIn(text, boldLeadIn)}
+        </a>
       ) : (
         <p className={cn("min-w-0 flex-1 text-base leading-6 text-white", textClassName)}>
           {renderTextWithLeadIn(text, boldLeadIn)}

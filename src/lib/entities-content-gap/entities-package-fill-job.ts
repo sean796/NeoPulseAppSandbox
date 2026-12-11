@@ -93,6 +93,9 @@ export async function runEntitiesPackageFillJob(args: {
   if (!gridCsvContent.trim()) {
     throw new Error("Last saved Local Grid scan CSV is empty.");
   }
+  logger.info(
+    `[Entities package fill] Loaded grid scan ${latestEntry.scanId} (${latestEntry.scanDateIso || "unknown date"}) for "${keyword.trim()}"`,
+  );
   report("Using last saved grid scan", 25);
 
   if (args.signal?.aborted) {

@@ -513,10 +513,10 @@ export function PropertyClientReport({
   const shareCopied = shareState === "copied";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex w-full shrink-0 flex-col gap-3">
       <section
         aria-label={`Client report for ${siteName}`}
-        className="flex min-h-0 w-full flex-[1_1_auto] flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-4"
+        className="flex w-full shrink-0 flex-col rounded-md bg-[#141416] px-5 py-4"
         style={{ borderLeft: `4px solid ${tone.border}` }}
       >
         <div className="flex h-[4.25rem] w-full flex-nowrap items-center justify-between gap-3">
@@ -736,13 +736,13 @@ export function PropertyClientReport({
 
       <section
         aria-label="Priority fixes and tasks"
-        className="flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-3.5"
+        className="flex w-full shrink-0 flex-col rounded-md bg-[#141416] px-5 py-3.5"
       >
         <div
-          className="flex min-h-0 w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
+          className="flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
           style={{ borderLeft: "2px solid #22d3ee" }}
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+          <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
             <span className="text-base font-semibold uppercase tracking-wider text-[#22d3ee]">
               Priority Fixes &amp; Tasks
             </span>

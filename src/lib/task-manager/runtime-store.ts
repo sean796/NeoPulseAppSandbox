@@ -7,6 +7,7 @@ import {
 } from "@/lib/task-manager/types";
 import { resolveTaskHref } from "@/lib/task-manager/task-url";
 import { clearAutoSeoBatchCheckpoint } from "@/lib/overview/auto-seo-batch-checkpoint";
+import { logger } from "@/lib/logger";
 
 type Listener = () => void;
 
@@ -162,6 +163,63 @@ export function subscribeWorkspaceTasks(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+function logWorkspaceTaskPatch(current: WorkspaceTask, next: WorkspaceTask, patch: WorkspaceTaskPatch): void {
+  const tag = `[${next.title}]`;
+  if (next.status !== current.status) {
+    if (next.status === "done") {
+      const detail = next.step?.trim() ? ` · ${next.step.trim()}` : "";
+      logger.done(`${tag} Done${detail}`, {
+        taskId: next.id,
+        kind: next.kind,
+        ...(next.currentUrl ? { url: next.currentUrl } : {}),
+      });
+    } else if (next.status === "error") {
+      logger.error(`${tag} Failed: ${next.errorMessage?.trim() || "Task failed"}`, {
+        taskId: next.id,
+        kind: next.kind,
+        ...(next.step ? { step: next.step } : {}),
+      });
+    } else if (next.status === "cancelled") {
+      const reason =
+        next.errorMessage?.trim() && next.errorMessage.trim() !== "Cancelled"
+          ? `: ${next.errorMessage.trim()}`
+          : "";
+      logger.warn(`${tag} Cancelled${reason}`, { taskId: next.id, kind: next.kind });
+    }
+    return;
+  }
+
+  const stepChanged = patch.step !== undefined && next.step?.trim() && next.step !== current.step;
+  const urlChanged =
+    patch.currentUrl !== undefined && next.currentUrl?.trim() && next.currentUrl !== current.currentUrl;
+  const pct =
+    typeof next.progress === "number" && Number.isFinite(next.progress)
+      ? ` (${Math.round(next.progress)}%)`
+      : "";
+
+  if (stepChanged) {
+    const urlPart = next.currentUrl?.trim() ? ` · ${next.currentUrl.trim()}` : "";
+    logger.info(`${tag} ${next.step!.trim()}${pct}${urlPart}`);
+  } else if (urlChanged) {
+    const label = next.currentTitle?.trim() || next.currentUrl!.trim();
+    logger.info(`${tag} ${label}${pct}`, next.currentUrl!.trim());
+  }
+
+  if (Array.isArray(patch.logLines) && patch.logLines.length > 0) {
+    const prevSet = new Set(current.logLines ?? []);
+    const activeStep = next.step?.trim() ?? "";
+    for (const line of patch.logLines) {
+      const trimmed = line.trim();
+      if (!trimmed || prevSet.has(line) || trimmed === activeStep) continue;
+      if (trimmed.toLowerCase().includes("fail") || trimmed.toLowerCase().includes("error")) {
+        logger.error(`${tag} ${trimmed}`);
+      } else {
+        logger.info(`${tag} ${trimmed}`);
+      }
+    }
+  }
+}
+
 export function patchWorkspaceTask(taskId: string, patch: WorkspaceTaskPatch): WorkspaceTask | undefined {
   const current = tasks.get(taskId);
   if (!current) return undefined;
@@ -172,6 +230,7 @@ export function patchWorkspaceTask(taskId: string, patch: WorkspaceTaskPatch): W
     updatedAt: now(),
   };
   tasks.set(taskId, next);
+  logWorkspaceTaskPatch(current, next, patch);
   emit();
   return next;
 }
@@ -194,6 +253,11 @@ export function registerWorkspaceTask(input: StartWorkspaceTaskInput & { id?: st
     updatedAt: createdAt,
   };
   tasks.set(id, task);
+  logger.start(`[${task.title}] Started (${task.kind})`, {
+    taskId: task.id,
+    ...(task.siteId ? { siteId: task.siteId } : {}),
+    ...(task.agentRunId ? { agentRunId: task.agentRunId } : {}),
+  });
   emit();
   return task;
 }
@@ -263,6 +327,7 @@ export function resumeWorkspaceTaskRun(
   const task = tasks.get(taskId);
   if (!task || isWorkspaceTaskTerminal(task.status)) return false;
   if (controllers().has(taskId)) return false;
+  logger.start(`[${task.title}] Resuming (${task.kind})`, { taskId });
   patchWorkspaceTask(taskId, { status: "running", errorMessage: undefined });
   bindWorkspaceTaskRun(taskId, run);
   return true;

@@ -225,4 +225,79 @@ describe("adapt-agent-run", () => {
     resetWorkspaceTaskRuntimeForTests();
     expect(localStorage.getItem("neo-pulse-workspace-tasks-v1")).toBeNull();
   });
+
+  it("emits console logs for task start, step changes, completion, cancellation, and failure", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const doneTask = await startWorkspaceTask({
+        title: "Entities package fill",
+        kind: "entities_content_gap_check",
+        siteId: "site-1",
+        run: async (ctx) => {
+          ctx.patch({ step: "Clustering grid locations", progress: 35 });
+          ctx.patch({ step: "Hydrating entity rows", progress: 60 });
+        },
+      });
+      await vi.waitFor(() => {
+        expect(getWorkspaceTask(doneTask.id)?.status).toBe("done");
+      });
+
+      const infoLines = infoSpy.mock.calls.map((args) => String(args[0] ?? ""));
+      expect(infoLines.some((l) => l.includes("[Entities package fill] Started"))).toBe(true);
+      expect(infoLines.some((l) => l.includes("[Entities package fill] Clustering grid locations (35%)"))).toBe(true);
+      expect(infoLines.some((l) => l.includes("[Entities package fill] Hydrating entity rows (60%)"))).toBe(true);
+      expect(infoLines.some((l) => l.includes("[Entities package fill] Done"))).toBe(true);
+
+      const failTask = await startWorkspaceTask({
+        title: "Entities package fill",
+        kind: "entities_content_gap_check",
+        run: async () => {
+          throw new Error("Grid CSV missing");
+        },
+      });
+      await vi.waitFor(() => {
+        expect(getWorkspaceTask(failTask.id)?.status).toBe("error");
+      });
+      const errorLines = errorSpy.mock.calls.map((args) => String(args[0] ?? ""));
+      expect(errorLines.some((l) => l.includes("[Entities package fill] Failed: Grid CSV missing"))).toBe(true);
+
+      const cancelTask = await startWorkspaceTask({
+        title: "Money page internal links",
+        kind: "money_page_internal_links",
+      });
+      cancelWorkspaceTask(cancelTask.id);
+      const warnLines = warnSpy.mock.calls.map((args) => String(args[0] ?? ""));
+      expect(warnLines.some((l) => l.includes("[Money page internal links] Cancelled"))).toBe(true);
+    } finally {
+      infoSpy.mockRestore();
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("prints terminal agent run consoleLog events during syncActiveAgentRunsToTasks", () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      syncActiveAgentRunsToTasks([sampleRun]);
+      syncActiveAgentRunsToTasks([
+        {
+          ...sampleRun,
+          status: "done",
+          result: {
+            consoleLog: [
+              { kind: "llm_call", model: "openai/gpt-5", promptChars: 1200, maxTokens: 800 },
+              { kind: "llm_done", model: "openai/gpt-5", replyChars: 420, finish: "stop", seconds: 1.4 },
+            ],
+          },
+        },
+      ]);
+      const infoLines = infoSpy.mock.calls.map((args) => String(args[0] ?? ""));
+      expect(infoLines.some((l) => l.includes("[LLM] call -> openai/gpt-5"))).toBe(true);
+      expect(infoLines.some((l) => l.includes("[LLM] done <- openai/gpt-5"))).toBe(true);
+    } finally {
+      infoSpy.mockRestore();
+    }
+  });
 });

@@ -29,12 +29,14 @@ export type ChangelogPriorEntry = z.infer<typeof changelogPriorEntrySchema>;
 export const changelogDraftSchema = z.object({
   title: z.string().min(1),
   highlights: z.array(z.string().min(1)).default([]),
-  sections: z.array(
-    z.object({
-      heading: z.string().min(1),
-      items: z.array(z.string().min(1)),
-    }),
-  ),
+  sections: z
+    .array(
+      z.object({
+        heading: z.string().min(1),
+        items: z.array(z.string().min(1)),
+      }),
+    )
+    .default([]),
 });
 
 export type ChangelogDraft = z.infer<typeof changelogDraftSchema>;
@@ -49,35 +51,38 @@ export type ChangelogAgentInput = z.infer<typeof changelogInputSchema>;
 
 export const CHANGELOG_WRITER_MODEL = "deepseek/deepseek-v4.1-flash";
 
-export const CHANGELOG_WRITER_SYSTEM = `You write one weekly changelog entry for Neo Pulse for everyday people who USE the program (agency owners and staff). Not engineers.
+export const CHANGELOG_WRITER_SYSTEM = `You write one weekly changelog entry for Neo Pulse for agency executives and everyday staff. Never for engineers.
 
 Grounding rules (non-negotiable):
 - The commit pack in the user message is THIS WEEK's uncovered work only. It is the ONLY source of facts.
-- Write about what is NEW in this pack. Prefer the newest dates and the biggest user-facing ships (Skills, Properties / profile, Assist, Studios, schedule controls, etc.).
+- Write about what is NEW in this pack. Prefer the newest dates and the biggest user-facing ships (client reports, themes, tasks, summaries, skills, studios).
 - Never invent dates, counts, or version numbers.
 - Do NOT write an intro paragraph or summary.
 
 Non-repetition (non-negotiable):
 - The user message lists PRIOR changelog entries already published. Do NOT reuse their titles, themes, or bullets. If Pulse Host, My Sites, hosted WordPress users, client report share links, or OpenRouter keys already appear in prior entries, they are BANNED for this entry even if old commits remain in the pack.
-- Each user-facing win appears ONCE in the whole JSON. Never copy the same bullet into Highlights and New and Improved and Fixed.
-- highlights = the 3 to 5 top wins (unique full sentences).
-- sections = partition those wins into "New", "Improved", and/or "Fixed" (omit empty headings). Max 2 to 4 items per section. Every section item must be a DISTINCT sentence from every highlight and from every other section item. Never paste the Highlights list again under New/Improved/Fixed.
+- Each user-facing win appears ONCE in the whole JSON.
+- highlights = 5 to 10 concise executive-friendly wins (each a clean, DISTINCT line).
+- sections = [] (always empty; keep one simple scannable highlights list with no sub-sections).
+
+Style contract (mandatory):
+- Plain non-technical executive language focused on what clients and team members get.
+- ZERO punctuation and ZERO awkward symbols inside title and highlights. No periods, commas, colons, semicolons, hyphens, em dashes, arrows, pipes, slashes, quotes, or parentheses. Only words, spaces, and plain numbers.
+- No raw file paths, API terms, or engineer jargon.
 
 Banned from title and bullets (never lead with these):
-- This newsletter itself, AgentMail, AISEO News / Google Updates email sections, weekly-highlights format tweaks, email palette / wire-seed / setup-key fixes
-- Changelog-about-changelog / Friday auto-send meta
-- Hub, deploy, Wave / audit / grade / CI / Storybook / evals / "ownable" / module splits / flatten/push / doc-only / test-only
+- This newsletter itself, AgentMail, AISEO News or Google Updates email sections, weekly-highlights format tweaks, email palette or setup fixes
+- Changelog-about-changelog or Friday auto-send meta
+- Hub, deploy, Wave, audit, grade, CI, Storybook, evals, module splits, flatten, doc-only, test-only
 - Tiny renames and engineer-only cleanup
 
-- Title: short weekly title naming THIS pack's main new theme (max 12 words). Not a prior-entry title.
-- No fluff, no raw file paths, no engineer jargon.
-- Never use the em dash character. Use commas, periods, or parentheses instead.
+- Title: short plain-English weekly title naming THIS pack's main new theme (max 10 words, no punctuation). Not a prior-entry title.
 
 Output (JSON only, no markdown fences, no commentary before or after):
 {
-  "title": "Short weekly title naming the main NEW user-facing theme (max 12 words)",
-  "highlights": ["One full sentence naming a screen or feature and the user outcome"],
-  "sections": [{ "heading": "New", "items": ["Distinct sentence for a New win only"] }]
+  "title": "Short plain weekly title with no punctuation",
+  "highlights": ["One plain executive highlight with no punctuation or symbols"],
+  "sections": []
 }`;
 
 function formatPriorBlock(priorEntries: ChangelogPriorEntry[]): string {

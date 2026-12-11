@@ -3,6 +3,9 @@
  */
 
 import {
+  DEFAULT_GOOGLE_DOCS_ICON_URL,
+  isGoogleDocUrl,
+  stripClientNamePrefix,
   toneMeta,
   type TaskSummaryClientCard,
   type TaskSummaryEmailDraft,
@@ -270,28 +273,43 @@ ${metricRow("Sentiment", sentimentScore !== null ? `${sentimentScore}/100` : "-"
 </table>`;
 }
 
-function isGoogleDocUrl(url: string): boolean {
-  const lower = url.toLowerCase();
-  return lower.includes("docs.google.com") || lower.includes("drive.google.com");
+export function renderEmailTaskLinkIconHtml(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  const safeUrl = escapeHtml(trimmed);
+  if (isGoogleDocUrl(trimmed)) {
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="Open Google Doc" style="display:inline-block;text-decoration:none;vertical-align:middle;"><img src="${DEFAULT_GOOGLE_DOCS_ICON_URL}" alt="Google Doc" width="16" height="16" style="display:block;width:16px;height:16px;border:0;" /></a>`;
+  }
+  return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="Open link" style="${FONT}display:inline-block;font-size:13px;font-weight:700;line-height:16px;color:${ACCENT};text-decoration:none;vertical-align:middle;">&#8599;</a>`;
 }
 
 function renderDoneTasks(card: TaskSummaryClientCard): string {
   const tasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
   if (tasks.length === 0) return "";
-  const bullets = tasks
-    .map((task) => {
-      const label = escapeHtml(task.text.trim());
+  const anyHasUrl = tasks.some((task) => Boolean(task.url?.trim()));
+  const rowBorder = "border-bottom:1px solid #27272a;";
+  const rows = tasks
+    .map((task, index) => {
+      const isLast = index === tasks.length - 1;
+      const borderStyle = isLast ? "" : rowBorder;
+      const label = escapeHtml(stripClientNamePrefix(task.text, card.name));
       const url = task.url?.trim() ?? "";
-      if (!url) {
-        return `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.5;margin:0 0 2px 0;"><span style="color:${ACCENT};font-weight:700;">&#10003;</span> ${label}</div>`;
-      }
-      const safeUrl = escapeHtml(url);
-      const badgeLabel = isGoogleDocUrl(url) ? "Open Doc &rarr;" : "View &rarr;";
-      return `<div style="${FONT}font-size:14px;color:${TEXT};line-height:1.55;margin:0 0 4px 0;"><span style="color:${ACCENT};font-weight:700;">&#10003;</span> <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:${TEXT};text-decoration:underline;">${label}</a> <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="${FONT}display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:${ACCENT};text-decoration:none;white-space:nowrap;">${badgeLabel}</a></div>`;
+      const safeUrl = url ? escapeHtml(url) : "";
+      const iconCell = anyHasUrl
+        ? `<td bgcolor="#000000" width="24" valign="top" style="width:24px;vertical-align:top;padding:11px 8px 10px 0;${borderStyle}background-color:#000000;">${url ? renderEmailTaskLinkIconHtml(url) : "&nbsp;"}</td>`
+        : "";
+      const textHtml = url
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:${TEXT};text-decoration:none;">${label}</a>`
+        : label;
+      return `<tr>
+<td bgcolor="#000000" width="20" valign="top" style="${FONT}width:20px;vertical-align:top;padding:10px 6px 10px 14px;${borderStyle}background-color:#000000;font-size:14px;font-weight:700;color:${ACCENT};line-height:1.5;">&#10003;</td>
+${iconCell}
+<td bgcolor="#000000" valign="top" style="${FONT}vertical-align:top;padding:10px 14px 10px 0;${borderStyle}background-color:#000000;font-size:14px;color:${TEXT};line-height:1.5;">${textHtml}</td>
+</tr>`;
     })
     .join("");
-  return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:12px 0 4px 0;">Done</div>
-${bullets}`;
+  return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:12px 0 6px 0;">Done</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#000000" style="margin:0;border-collapse:collapse;background-color:#000000;border-radius:6px;overflow:hidden;">${rows}</table>`;
 }
 
 function renderClientCard(card: TaskSummaryClientCard): string {
@@ -382,7 +400,8 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
         lines.push("Done");
         for (const task of done) {
           const url = task.url?.trim();
-          lines.push(url ? `- ${task.text.trim()} (${url})` : `- ${task.text.trim()}`);
+          const label = stripClientNamePrefix(task.text, card.name);
+          lines.push(url ? `- ${label} (${url})` : `- ${label}`);
         }
       }
       if (card.callout.trim()) lines.push(card.callout.trim());

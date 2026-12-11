@@ -40,10 +40,8 @@ describe("task-summary-email-sources multi-client", () => {
     expect(packet.bySite.every((s) => s.completedInPeriod.length === 1)).toBe(true);
     const draft = buildBaselineTaskSummaryDraft({ packet });
     expect(draft.rollupLine).toBe("");
-    expect(draft.executiveSummary.map((row) => row.text)).toEqual([
-      "Client A: 1 completed.",
-      "Client B: 1 completed.",
-    ]);
+    expect(draft.executiveHeadline).toBe("");
+    expect(draft.executiveSummary).toEqual([]);
   });
 
   it("attaches completed task titles onto matching client cards", () => {
@@ -145,14 +143,14 @@ describe("task-summary-email-sources multi-client", () => {
     ]);
   });
 
-  it("propagates Google Doc links onto client Done tasks and unmapped tasks into executiveDocs", () => {
+  it("propagates Google Doc links onto client Done tasks and omits internal Neo Pulse docs from executiveDocs", () => {
     const bmDoc = "https://docs.google.com/document/d/doc-bm-218/edit";
     const pulseDoc = "https://docs.google.com/document/d/doc-pulse-155/edit";
     const packet = buildTaskSummaryPacketFromSelection({
       selectedTasks: [
         task({
           id: "manager-218",
-          title: "Cellular Shade Buyer Questions",
+          title: "Blind Magic: Cellular Shade Buyer Questions",
           siteId: "site-bm",
           siteName: "Blind Magic",
           links: [
@@ -174,9 +172,8 @@ describe("task-summary-email-sources multi-client", () => {
 
     const draft = buildBaselineTaskSummaryDraft({ packet, metrics: METRICS_FIXTURE });
     const magic = draft.clientCards.find((card) => card.siteId === "site-bm");
+    expect(magic?.doneTasks[0]?.text).toBe("Cellular Shade Buyer Questions");
     expect(magic?.doneTasks[0]?.url).toBe(bmDoc);
-    expect(draft.executiveDocs).toHaveLength(1);
-    expect(draft.executiveDocs?.[0]?.text).toBe("NEO Pulse: Weekly Summary Email GA4 and Seasonality");
-    expect(draft.executiveDocs?.[0]?.url).toBe(pulseDoc);
+    expect(draft.executiveDocs).toEqual([]);
   });
 });

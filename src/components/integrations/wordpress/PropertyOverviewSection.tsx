@@ -502,6 +502,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Semrush Safe Fix] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runSemrushSafeFix({
       siteId: client.id,
       siteName: client.name,
@@ -510,9 +515,42 @@ export function PropertyOverviewSection({
       teamId: activeTeam?.id,
     })
       .then(async (result) => {
-        if (result.runId) await pollStartedRun(result.runId);
+        if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Semrush Safe Fix failed to start.";
+          logger.error(`[Semrush Safe Fix] Failed to start: ${message}`, result);
+          const task = registerWorkspaceTask({
+            title: "Semrush Safe Fix",
+            kind: "semrush_safe_fix",
+            siteId: client.id,
+            href: location.pathname,
+          });
+          patchWorkspaceTask(task.id, {
+            status: "error",
+            errorMessage: message,
+            step: "Failed",
+          });
+          return;
+        }
+        await pollStartedRun(result.runId, "Semrush Safe Fix", "semrush_safe_fix");
       })
-      .catch(() => ({ ok: false as const, error: "request failed" }));
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : "Semrush Safe Fix request failed.";
+        logger.error(`[Semrush Safe Fix] Error: ${message}`, err);
+        const task = registerWorkspaceTask({
+          title: "Semrush Safe Fix",
+          kind: "semrush_safe_fix",
+          siteId: client.id,
+          href: location.pathname,
+        });
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: message,
+          step: "Failed",
+        });
+      });
   };
 
   const auditCreatedPages = async (
@@ -757,6 +795,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Money page internal links] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runMoneyPageInternalLinks({
       siteId: client.id,
       siteName: client.name,
@@ -765,6 +808,8 @@ export function PropertyOverviewSection({
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Money page internal links failed to start.";
+          logger.error(`[Money page internal links] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Money page internal links",
             kind: "money_page_internal_links",
@@ -773,13 +818,18 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Money page internal links failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
-        const run = await pollStartedRun(result.runId);
+        const run = await pollStartedRun(
+          result.runId,
+          "Money page internal links",
+          "money_page_internal_links",
+        );
         if (!run) {
+          logger.error(`[Money page internal links] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Money page internal links",
             kind: "money_page_internal_links",
@@ -799,6 +849,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Money page internal links request failed.";
+        logger.error(`[Money page internal links] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Money page internal links",
           kind: "money_page_internal_links",
@@ -818,6 +869,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Editorial content audit] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runEditorialContentAudit({
       siteId: client.id,
       siteName: client.name,
@@ -827,6 +883,8 @@ export function PropertyOverviewSection({
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Editorial content audit failed to start.";
+          logger.error(`[Editorial content audit] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Editorial content audit",
             kind: "editorial_content_audit",
@@ -835,13 +893,18 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Editorial content audit failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
-        const run = await pollStartedRun(result.runId);
+        const run = await pollStartedRun(
+          result.runId,
+          "Editorial content audit",
+          "editorial_content_audit",
+        );
         if (!run) {
+          logger.error(`[Editorial content audit] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Editorial content audit",
             kind: "editorial_content_audit",
@@ -861,6 +924,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Editorial content audit request failed.";
+        logger.error(`[Editorial content audit] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Editorial content audit",
           kind: "editorial_content_audit",
@@ -880,6 +944,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Fact Checker] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runFactChecker({
       siteId: client.id,
       siteName: client.name,
@@ -889,6 +958,8 @@ export function PropertyOverviewSection({
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Fact Checker failed to start.";
+          logger.error(`[Fact Checker] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Fact Checker",
             kind: "fact_checker",
@@ -897,13 +968,14 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Fact Checker failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
         const run = await pollStartedRun(result.runId, "Fact Checker", "fact_checker");
         if (!run) {
+          logger.error(`[Fact Checker] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Fact Checker",
             kind: "fact_checker",
@@ -923,6 +995,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Fact Checker request failed.";
+        logger.error(`[Fact Checker] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Fact Checker",
           kind: "fact_checker",
@@ -942,6 +1015,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[HTML Proof] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     const pending = registerWorkspaceTask({
       title: "HTML Proof",
       kind: "html_proof",
@@ -959,6 +1037,8 @@ export function PropertyOverviewSection({
       .then(async (result) => {
         dismissWorkspaceTask(pending.id);
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "HTML Proof failed to start.";
+          logger.error(`[HTML Proof] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "HTML Proof",
             kind: "html_proof",
@@ -967,13 +1047,14 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "HTML Proof failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
         const run = await pollStartedRun(result.runId, "HTML Proof", "html_proof");
         if (!run) {
+          logger.error(`[HTML Proof] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "HTML Proof",
             kind: "html_proof",
@@ -994,6 +1075,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "HTML Proof request failed.";
+        logger.error(`[HTML Proof] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "HTML Proof",
           kind: "html_proof",
@@ -1013,6 +1095,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[AISEO Blog Audit] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     const pending = registerWorkspaceTask({
       title: "AISEO Blog Audit",
       kind: "aiseo_blog_audit",
@@ -1030,6 +1117,8 @@ export function PropertyOverviewSection({
       .then(async (result) => {
         dismissWorkspaceTask(pending.id);
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "AISEO Blog Audit failed to start.";
+          logger.error(`[AISEO Blog Audit] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "AISEO Blog Audit",
             kind: "aiseo_blog_audit",
@@ -1038,13 +1127,14 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "AISEO Blog Audit failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
         const run = await pollStartedRun(result.runId, "AISEO Blog Audit", "aiseo_blog_audit");
         if (!run) {
+          logger.error(`[AISEO Blog Audit] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "AISEO Blog Audit",
             kind: "aiseo_blog_audit",
@@ -1065,6 +1155,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "AISEO Blog Audit request failed.";
+        logger.error(`[AISEO Blog Audit] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "AISEO Blog Audit",
           kind: "aiseo_blog_audit",
@@ -1084,6 +1175,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Originality and Authority] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runOriginalityAuthority({
       siteId: client.id,
       siteName: client.name,
@@ -1093,6 +1189,8 @@ export function PropertyOverviewSection({
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Originality and Authority failed to start.";
+          logger.error(`[Originality and Authority] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Originality and Authority",
             kind: "originality_authority",
@@ -1101,7 +1199,7 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Originality and Authority failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
@@ -1112,6 +1210,7 @@ export function PropertyOverviewSection({
           "originality_authority",
         );
         if (!run) {
+          logger.error(`[Originality and Authority] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Originality and Authority",
             kind: "originality_authority",
@@ -1131,6 +1230,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Originality and Authority request failed.";
+        logger.error(`[Originality and Authority] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Originality and Authority",
           kind: "originality_authority",
@@ -1150,6 +1250,11 @@ export function PropertyOverviewSection({
     if (!client) {
       throw new Error("Unknown client URL. Open a client profile to run this skill.");
     }
+    logger.start(`[Cannibalization Audit] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     void runCannibalizationAudit({
       siteId: client.id,
       siteName: client.name,
@@ -1159,6 +1264,8 @@ export function PropertyOverviewSection({
     })
       .then(async (result) => {
         if (!result.ok || !result.runId) {
+          const message = result.error?.trim() || "Cannibalization Audit failed to start.";
+          logger.error(`[Cannibalization Audit] Failed to start: ${message}`, result);
           const task = registerWorkspaceTask({
             title: "Cannibalization Audit",
             kind: "cannibalization_audit",
@@ -1167,13 +1274,18 @@ export function PropertyOverviewSection({
           });
           patchWorkspaceTask(task.id, {
             status: "error",
-            errorMessage: result.error?.trim() || "Cannibalization Audit failed to start.",
+            errorMessage: message,
             step: "Failed",
           });
           return;
         }
-        const run = await pollStartedRun(result.runId);
+        const run = await pollStartedRun(
+          result.runId,
+          "Cannibalization Audit",
+          "cannibalization_audit",
+        );
         if (!run) {
+          logger.error(`[Cannibalization Audit] Run #${result.runId} was not found`);
           const task = registerWorkspaceTask({
             title: "Cannibalization Audit",
             kind: "cannibalization_audit",
@@ -1193,6 +1305,7 @@ export function PropertyOverviewSection({
           err instanceof Error && err.message.trim()
             ? err.message.trim()
             : "Cannibalization Audit request failed.";
+        logger.error(`[Cannibalization Audit] Error: ${message}`, err);
         const task = registerWorkspaceTask({
           title: "Cannibalization Audit",
           kind: "cannibalization_audit",
@@ -1214,7 +1327,13 @@ export function PropertyOverviewSection({
     }
     const title = "Hunter Douglas";
     const kind = "hunter_douglas_sitemap_optimizer";
+    logger.start(`[${title}] Starting for ${client.name}`, {
+      siteId: client.id,
+      siteUrl: client.siteUrl,
+      teamId: activeTeam?.id,
+    });
     const fail = (message: string, agentRunId?: number) => {
+      logger.error(`[${title}] ${message}`);
       const task = registerWorkspaceTask({ title, kind, siteId: client.id, href: location.pathname, agentRunId });
       patchWorkspaceTask(task.id, { status: "error", errorMessage: message, step: "Failed" });
     };
@@ -1902,7 +2021,7 @@ export function PropertyOverviewSection({
   );
 
   return (
-    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "flex-1 overflow-hidden")}>
+    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "flex-1")}>
       <PropertyClientReport
         siteId={site.id}
         siteName={site.name}

@@ -11,6 +11,7 @@ import {
   managerTasksToSummaryTasks,
 } from "@/lib/task-summary-email/task-summary-email-sources";
 import {
+  DEFAULT_GOOGLE_DOCS_ICON_URL,
   emptyTaskSummaryDraft,
   makeListItem,
   normalizeTaskSummaryDraft,
@@ -188,60 +189,62 @@ describe("task summary email builder", () => {
     draft.sectionEnabled.waitingOnYou = false;
     draft.sectionOrder = [
       "clientCards",
-      "executive",
+      "seoUpdates",
       "weeklyHighlights",
       "monthlyHighlights",
       "anomalies",
       "lookingAtNext",
       "waitingOnYou",
       "changelog",
-      "seoUpdates",
       "footer",
     ];
     const html = buildTaskSummaryEmailHtml(draft);
     expect(html).not.toContain("Waiting on you");
-    expect(html.indexOf("Client highlights")).toBeLessThan(html.indexOf("Executive summary"));
-    expect(html.indexOf("Neo Digital Changelog")).toBeLessThan(html.indexOf("April 2026 core update:"));
+    expect(html.indexOf("Client highlights")).toBeLessThan(html.indexOf("Google News"));
+    expect(html.indexOf("April 2026 core update:")).toBeLessThan(html.indexOf("Neo Digital Changelog"));
   });
 
   it("builds matching plain text and subject parts", () => {
     const parts = buildTaskSummaryEmailParts(sampleDraft());
     expect(parts.subject).toBe("Neo Digital Weekly · test");
-    expect(parts.text).toContain("EXECUTIVE SUMMARY");
-    expect(parts.text).toContain("- Blind Spot completed content work");
+    expect(parts.text).not.toContain("EXECUTIVE SUMMARY");
     expect(parts.text).toContain("NEO DIGITAL CHANGELOG");
     expect(parts.text).toContain("GOOGLE NEWS");
   });
 
-  it("renders executive summary as divider bullets not a paragraph", () => {
+  it("places full Google News (seoUpdates) at the very top with no smaller duplicate and renders simple flat changelog highlights", () => {
     const draft = sampleDraft();
-    draft.executiveSummary = [
-      makeListItem("Blind Spot completed content work and kept reporting in hand.", "e1"),
-      makeListItem("Neo Pulse shipped the white-label report hub for partner AISEO reporting.", "e2"),
-    ];
     const html = buildTaskSummaryEmailHtml(draft);
-    expect(html).toContain("border-bottom:1px solid #27272a");
-    expect(html).not.toMatch(/Executive summary[\s\S]*<p[\s>]/i);
+    expect(html).not.toContain("Executive summary");
+    expect(html).not.toContain("Steady week across Blind Spot");
+    expect(html).not.toContain("Google finished its April 2026 core update;");
+    expect(html).toContain("Google News");
+    expect(html).toContain("April 2026 core update:");
+    expect(html.indexOf("Google News")).toBeLessThan(html.indexOf("Weekly highlights"));
+    expect(html.split("Google News").length - 1).toBe(1);
+    expect(html).toContain("Neo Digital Changelog");
+    expect(html).toContain("Tasks Gallery modal");
+    expect(html).not.toContain("2026-04-28");
   });
 
-  it("drops legacy task dump sections from saved drafts", () => {
+  it("drops legacy task dump sections and moves Google News (seoUpdates) to the top on normalize", () => {
     const legacy = {
       ...sampleDraft(),
-      sectionOrder: ["executive", "lookingAtNext", "doneThisWeek", "inProgress", "changelog", "footer"],
+      sectionOrder: ["executive", "lookingAtNext", "doneThisWeek", "inProgress", "changelog", "seoUpdates", "footer"],
       doneThisWeek: [makeListItem("Old task", "d1")],
     } as unknown as TaskSummaryEmailDraft;
     const draft = normalizeTaskSummaryDraft(legacy);
     expect(draft.sectionOrder).toEqual([
-      "executive",
+      "seoUpdates",
       "weeklyHighlights",
       "monthlyHighlights",
       "anomalies",
       "clientCards",
       "lookingAtNext",
       "changelog",
-      "seoUpdates",
       "footer",
     ]);
+    expect(draft.executiveGoogleNews).toBe("");
     expect("doneThisWeek" in draft).toBe(false);
   });
 
@@ -279,33 +282,51 @@ describe("task summary email builder", () => {
     expect(html).toContain("Added Nov 2026");
   });
 
-  it("renders clickable Google Doc links on client Done tasks and Executive Documents in HTML and plain text", () => {
+  it("renders blue Google Doc icon to the left of tasks without Open Doc text, strips redundant client prefix, omits Pulse documents from Executive Summary, and uses black row-separated list", () => {
     const docUrl = "https://docs.google.com/document/d/1IzHpVas4j3EQ3ejpvgcjIkGRIyhdXaPaXfsEKgmr0rs/edit";
+    const docUrl2 = "https://docs.google.com/document/d/1SecondDocIdForLineSepTest/edit";
     const pulseDocUrl = "https://docs.google.com/document/d/1ki83Pa5itnx-5Lhv_vQjPC1iB6JEDXTP8EEWnLwD3sQ/edit";
+    const nextDocUrl = "https://docs.google.com/document/d/1NextTaskDocUrl/edit";
     const draft = sampleDraft();
     draft.clientCards[0] = {
       ...draft.clientCards[0]!,
-      doneTasks: [makeListItem("Cellular Shade Buyer Questions", "done-218", docUrl)],
+      doneTasks: [
+        makeListItem("Blind Magic: Cellular Shade Buyer Questions", "done-218", docUrl),
+        makeListItem("Blind Magic: Refresh title tags on core product pages", "done-219", docUrl2),
+      ],
     };
     draft.executiveDocs = [
       makeListItem("NEO Pulse: Weekly Summary Email GA4 and Seasonality", "exec-doc-155", pulseDocUrl),
     ];
+    draft.lookingAtNext = [
+      makeListItem("Finish Blind Spot FAQ rewrite", "n1", nextDocUrl),
+    ];
 
     const normalized = normalizeTaskSummaryDraft(draft);
     expect(normalized.clientCards[0]?.doneTasks[0]?.url).toBe(docUrl);
-    expect(normalized.executiveDocs?.[0]?.url).toBe(pulseDocUrl);
+    expect(normalized.executiveDocs).toEqual([]);
 
     const html = buildTaskSummaryEmailHtml(normalized);
     expect(html).toContain(`href="${docUrl}"`);
+    expect(html).toContain(DEFAULT_GOOGLE_DOCS_ICON_URL);
     expect(html).toContain("Cellular Shade Buyer Questions");
-    expect(html).toContain("Open Doc &rarr;");
-    expect(html).toContain("Documents");
-    expect(html).toContain(`href="${pulseDocUrl}"`);
+    expect(html).not.toContain("Blind Magic: Cellular Shade Buyer Questions");
+    expect(html).not.toContain("Open Doc");
+    expect(html).not.toContain("View &rarr;");
+    expect(html).toContain('bgcolor="#000000"');
+    expect(html).toContain("border-bottom:1px solid #27272a");
+    expect(html.indexOf(DEFAULT_GOOGLE_DOCS_ICON_URL)).toBeLessThan(
+      html.indexOf("Cellular Shade Buyer Questions"),
+    );
+    expect(html).not.toContain("Documents");
+    expect(html).not.toContain(`href="${pulseDocUrl}"`);
+    expect(html).toContain(`href="${nextDocUrl}"`);
 
     const text = buildTaskSummaryEmailText(normalized);
     expect(text).toContain(`- Cellular Shade Buyer Questions (${docUrl})`);
-    expect(text).toContain("DOCUMENTS");
-    expect(text).toContain(`- NEO Pulse: Weekly Summary Email GA4 and Seasonality (${pulseDocUrl})`);
+    expect(text).not.toContain("Blind Magic: Cellular Shade Buyer Questions");
+    expect(text).not.toContain("DOCUMENTS");
+    expect(text).not.toContain(pulseDocUrl);
   });
 });
 
