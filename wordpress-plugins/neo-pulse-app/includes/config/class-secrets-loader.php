@@ -526,22 +526,36 @@ class Neo_Pulse_App_Secrets {
 	}
 
 	public static function agentmail_inbox(): string {
-		$keys_path = Neo_Pulse_App_Data_Paths::root() . '/email-worker-keys.json';
-		$keys      = Neo_Pulse_App_Json_File_Store::read( $keys_path );
-		if ( is_array( $keys ) && ! empty( $keys['agentmailGeneralEmail'] ) ) {
-			$inbox = sanitize_email( strtolower( trim( (string) $keys['agentmailGeneralEmail'] ) ) );
+		if ( defined( 'NEO_PULSE_APP_AGENTMAIL_INBOX' ) && NEO_PULSE_APP_AGENTMAIL_INBOX !== '' ) {
+			$inbox = sanitize_email( strtolower( trim( (string) NEO_PULSE_APP_AGENTMAIL_INBOX ) ) );
 			if ( $inbox !== '' ) {
 				return $inbox;
 			}
 		}
-		if ( defined( 'NEO_PULSE_APP_AGENTMAIL_INBOX' ) && NEO_PULSE_APP_AGENTMAIL_INBOX !== '' ) {
-			return sanitize_email( strtolower( trim( (string) NEO_PULSE_APP_AGENTMAIL_INBOX ) ) );
+		$env = self::env_string( 'NEO_PULSE_APP_AGENTMAIL_INBOX', 'AGENTMAIL_INBOX' );
+		if ( $env !== '' ) {
+			$inbox = sanitize_email( strtolower( trim( $env ) ) );
+			if ( $inbox !== '' ) {
+				return $inbox;
+			}
 		}
 		$mgr = Neo_Pulse_App_Json_File_Store::read( Neo_Pulse_App_Data_Paths::manager_settings_path() );
 		if ( is_array( $mgr ) && isset( $mgr['snapshot']['keys']['agentmail-general-email'] ) ) {
 			$inbox = sanitize_email( strtolower( trim( (string) $mgr['snapshot']['keys']['agentmail-general-email'] ) ) );
 			if ( $inbox !== '' ) {
 				return $inbox;
+			}
+		}
+		$has_server_key = ( defined( 'NEO_PULSE_APP_AGENTMAIL_API_KEY' ) && NEO_PULSE_APP_AGENTMAIL_API_KEY !== '' )
+			|| self::env_string( 'NEO_PULSE_APP_AGENTMAIL_API_KEY', 'AGENTMAIL_API_KEY' ) !== '';
+		if ( ! $has_server_key ) {
+			$keys_path = Neo_Pulse_App_Data_Paths::root() . '/email-worker-keys.json';
+			$keys      = Neo_Pulse_App_Json_File_Store::read( $keys_path );
+			if ( is_array( $keys ) && ! empty( $keys['agentmailGeneralEmail'] ) ) {
+				$inbox = sanitize_email( strtolower( trim( (string) $keys['agentmailGeneralEmail'] ) ) );
+				if ( $inbox !== '' ) {
+					return $inbox;
+				}
 			}
 		}
 		return 'neo-pulse@agentmail.to';
