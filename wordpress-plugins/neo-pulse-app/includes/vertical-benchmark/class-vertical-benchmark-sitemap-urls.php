@@ -161,6 +161,77 @@ class Neo_Pulse_App_Vertical_Benchmark_Sitemap_Urls {
 		return $urls;
 	}
 
+	/**
+	 * Paths already published on the live site (location, service-area, page, and post sitemaps).
+	 *
+	 * @param array<string,mixed> $site
+	 * @return string[]
+	 */
+	public static function published_paths( array $site ): array {
+		$username = (string) ( $site['username'] ?? '' );
+		$password = (string) ( $site['appPassword'] ?? '' );
+		$sitemap_urls = array();
+
+		$entity = trim( (string) ( $site['entitySitemapUrl'] ?? '' ) );
+		if ( strpos( $entity, 'http' ) === 0 ) {
+			$sitemap_urls[] = $entity;
+		}
+
+		$sitemaps = isset( $site['sitemaps'] ) && is_array( $site['sitemaps'] ) ? $site['sitemaps'] : array();
+		$children = isset( $sitemaps['childSitemaps'] ) && is_array( $sitemaps['childSitemaps'] ) ? $sitemaps['childSitemaps'] : array();
+		foreach ( $children as $child ) {
+			$sm = (string) $child;
+			if ( self::sitemap_is_content( $sm ) ) {
+				$sitemap_urls[] = $sm;
+			}
+		}
+
+		if ( count( $sitemap_urls ) === 0 ) {
+			$site_url = rtrim( (string) ( $site['siteUrl'] ?? '' ), '/' );
+			if ( $site_url !== '' ) {
+				foreach ( self::discover_child_sitemap_urls( $site_url, $username, $password ) as $sm ) {
+					if ( self::sitemap_is_content( $sm ) ) {
+						$sitemap_urls[] = $sm;
+					}
+				}
+			}
+		}
+
+		$paths = array();
+		foreach ( array_slice( array_values( array_unique( $sitemap_urls ) ), 0, 4 ) as $sm ) {
+			foreach ( self::parse_sitemap_page_urls( $sm, $username, $password ) as $url ) {
+				if ( substr( strtolower( $url ), -4 ) === '.xml' ) {
+					continue;
+				}
+				$path = self::normalize_page_path( $url );
+				if ( $path === '' || $path === '/' ) {
+					continue;
+				}
+				$paths[ $path ] = true;
+				if ( count( $paths ) >= 220 ) {
+					break 2;
+				}
+			}
+		}
+
+		$out = array_keys( $paths );
+		sort( $out );
+		return $out;
+	}
+
+	private static function sitemap_is_content( string $url ): bool {
+		$h = strtolower( $url );
+		if ( strpos( $h, 'http' ) !== 0 ) {
+			return false;
+		}
+		foreach ( array( 'location', 'service-area', 'service_area', 'page-sitemap', 'post-sitemap' ) as $needle ) {
+			if ( strpos( $h, $needle ) !== false ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return array{ok:bool,body?:string} */
 	private static function wp_get( string $url, string $username, string $password ): array {
 		$response = wp_remote_get(

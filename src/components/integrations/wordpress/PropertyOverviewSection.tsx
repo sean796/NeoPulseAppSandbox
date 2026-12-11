@@ -580,7 +580,6 @@ export function PropertyOverviewSection({
         }
         const gapResult = run.result as { goalMet?: boolean; gap?: number; postCount?: number } | undefined;
         const postCount = Number(gapResult?.postCount ?? gapResult?.gap ?? 0);
-        window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
         if (gapResult?.goalMet === true || postCount < 1) {
           logger.info(`[Posts content gap check] Target met for ${client.name} (gap: ${postCount})`);
           return;
@@ -604,9 +603,6 @@ export function PropertyOverviewSection({
               throw new Error(
                 `Blog Ideas Studio created ${result.created}/${postCount} posts.`,
               );
-            }
-            if (result.created > 0) {
-              window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
             }
             await auditCreatedPages(
               ctx,
@@ -703,7 +699,6 @@ export function PropertyOverviewSection({
           count?: { publishTimeHint?: string };
         } | undefined;
         const entityPageCount = Number(gapResult?.entityPageCount ?? gapResult?.gap ?? 0);
-        window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
         if (gapResult?.goalMet === true || entityPageCount < 1) {
           logger.info(`[Entities content gap check] Target met for ${client.name} (gap: ${entityPageCount})`);
           return;
@@ -727,9 +722,6 @@ export function PropertyOverviewSection({
                 ctx.patch({ step, progress });
               },
             });
-            if (fill.created > 0) {
-              window.dispatchEvent(new CustomEvent("neo-pulse:refresh-editorial-counts"));
-            }
             await auditCreatedPages(
               ctx,
               client,
@@ -1249,6 +1241,17 @@ export function PropertyOverviewSection({
   ) => {
     setExtraLocationRows(rows);
   };
+
+  const assignedAgentIdsKey = (site.assignedAgentIds ?? []).join("\0");
+  const skillSchedulesKey = JSON.stringify(site.skillSchedules ?? {});
+
+  useEffect(() => {
+    setAssignedAgentIdsDraft([...(site.assignedAgentIds ?? [])]);
+  }, [site.id, assignedAgentIdsKey, site.assignedAgentIds]);
+
+  useEffect(() => {
+    setSkillSchedulesDraft({ ...(site.skillSchedules ?? {}) });
+  }, [site.id, skillSchedulesKey, site.skillSchedules]);
 
   useEffect(() => {
     seedDraftsFromSite();
@@ -2138,7 +2141,7 @@ export function PropertyOverviewSection({
                 display: ga4,
                 draft: ga4Draft,
                 setDraft: setGa4Draft,
-                save: (val: string) => onPatchSite?.({ ga4PropertyId: val.trim() || undefined }),
+                save: (val: string) => onPatchSite?.(site.id, { ga4PropertyId: val.trim() || undefined }),
               },
               {
                 key: "ads" as const,
@@ -2146,7 +2149,7 @@ export function PropertyOverviewSection({
                 display: ads,
                 draft: adsDraft,
                 setDraft: setAdsDraft,
-                save: (val: string) => onPatchSite?.({ googleAdsCustomerId: val.trim() || undefined }),
+                save: (val: string) => onPatchSite?.(site.id, { googleAdsCustomerId: val.trim() || undefined }),
               },
               {
                 key: "gbp" as const,
@@ -2156,7 +2159,7 @@ export function PropertyOverviewSection({
                 draft: gbpDraft,
                 setDraft: setGbpDraft,
                 save: (val: string) =>
-                  onPatchSite?.({ gbpLocationId: persistGbpLocationIdInput(val) || undefined }),
+                  onPatchSite?.(site.id, { gbpLocationId: persistGbpLocationIdInput(val) || undefined }),
               },
               {
                 key: "semrush" as const,
@@ -2171,7 +2174,7 @@ export function PropertyOverviewSection({
                       : site.semrush_project_id !== undefined
                         ? "semrush_project_id"
                         : "semrushProjectId";
-                  onPatchSite?.({ [semrushKey]: val.trim() || undefined });
+                  onPatchSite?.(site.id, { [semrushKey]: val.trim() || undefined });
                 },
               },
             ] as const
@@ -2233,7 +2236,7 @@ export function PropertyOverviewSection({
                   : [...assignedAgentIdsDraft, agent.id]
                 : assignedAgentIdsDraft.filter((id) => id !== agent.id);
               setAssignedAgentIdsDraft(next);
-              onPatchSite?.({ assignedAgentIds: next });
+              onPatchSite?.(site.id, { assignedAgentIds: next });
             };
             const runNow = () => {
               if (agent.id === "content.posts.gap-check") {
@@ -2302,13 +2305,16 @@ export function PropertyOverviewSection({
                     skillLabel={agent.label}
                     schedule={skillSchedulesDraft[agent.id]}
                     onScheduleChange={(next: SkillRunSchedule) => {
-                      setAssignedAgentIdsDraft((current) =>
-                        current.includes(agent.id) ? current : [...current, agent.id],
-                      );
-                      setSkillSchedulesDraft((current) => ({
-                        ...current,
-                        [agent.id]: next,
-                      }));
+                      const nextIds = assignedAgentIdsDraft.includes(agent.id)
+                        ? assignedAgentIdsDraft
+                        : [...assignedAgentIdsDraft, agent.id];
+                      const nextSchedules = { ...skillSchedulesDraft, [agent.id]: next };
+                      setAssignedAgentIdsDraft(nextIds);
+                      setSkillSchedulesDraft(nextSchedules);
+                      onPatchSite?.(site.id, {
+                        assignedAgentIds: nextIds,
+                        skillSchedules: nextSchedules,
+                      });
                     }}
                   />
                   <button

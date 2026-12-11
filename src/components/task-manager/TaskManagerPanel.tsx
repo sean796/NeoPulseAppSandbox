@@ -11,6 +11,7 @@ import {
   type WorkspaceTaskStatus,
 } from "@/lib/task-manager/types";
 import { Button, SelectField } from "@/ui";
+import { splitAgentRunLogLabelUrl } from "@/lib/agent-runs/agent-run-log-format";
 import { cn } from "@/lib/utils";
 import {
   taskKindSelectSlotProps,
@@ -236,11 +237,44 @@ export function TaskManagerPanel() {
                           <div className="agent-runs-card__title">{task.title}</div>
                           <span className="agent-runs-card__hint flex flex-col gap-0.5" aria-live="polite">
                             {statusLines.length > 0 ? (
-                              statusLines.map((line) => (
-                                <span key={line} className="block truncate">
-                                  {line}
-                                </span>
-                              ))
+                              statusLines.map((line) => {
+                                const parts = splitAgentRunLogLabelUrl(line);
+                                const docHref =
+                                  !parts && task.currentUrl && line === (task.currentTitle || task.currentUrl)
+                                    ? task.currentUrl
+                                    : "";
+                                return (
+                                  <span key={line} className="block truncate">
+                                    {parts ? (
+                                      <>
+                                        {parts.before}
+                                        <a
+                                          href={parts.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-semantic-analysis-foreground underline"
+                                          onClick={(event) => event.stopPropagation()}
+                                        >
+                                          {parts.url}
+                                        </a>
+                                        {parts.after}
+                                      </>
+                                    ) : docHref ? (
+                                      <a
+                                        href={docHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-semantic-analysis-foreground underline"
+                                        onClick={(event) => event.stopPropagation()}
+                                      >
+                                        {line}
+                                      </a>
+                                    ) : (
+                                      line
+                                    )}
+                                  </span>
+                                );
+                              })
                             ) : (
                               <span className="block">{"\u00a0"}</span>
                             )}

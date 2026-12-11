@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   Circle,
   Link2,
+  Trash2,
   MessageSquare,
   NotebookPen,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useTeam } from "@/contexts/TeamContext";
+import { pulseAssigneeIds } from "@/lib/chat-neo-pulse";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
 import {
@@ -19,6 +21,7 @@ import {
   PriorityFixPlanModal,
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
+import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientHighlightDetailDrawer,
@@ -28,6 +31,7 @@ import { openOrganicReporting } from "@/lib/reporting-nav";
 import {
   createProjectTask,
   createTaskProject,
+  deleteTask,
   fetchAllTeamTasks,
   fetchTaskProjects,
   updateTask,
@@ -36,9 +40,11 @@ import type { TaskStatus, TeamTask } from "@/lib/tasks-types";
 import {
   computeReportingMetricsFingerprint,
   readCachedReportingOverviewSnapshot,
+  readDismissedPriorityFixTitles,
   readDonePriorityFixesBySite,
   readLatestCachedReportingOverviewBrief,
   writeCachedReportingOverviewSnapshot,
+  writeDismissedPriorityFixTitles,
   writeDonePriorityFixesBySite,
   type PriorityFix,
 } from "@/lib/reporting/reporting-overview-brief";
@@ -115,9 +121,9 @@ export function PropertyClientReport({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { activeTeam } = useTeam();
+  const { activeTeam, members } = useTeam();
   const teamId = activeTeam?.id;
-  const { startRunFromTask } = useAgentRunsContext();
+  const { startRunFromTask, runs } = useAgentRunsContext();
   const [teamTasks, setTeamTasks] = useState<TeamTask[]>([]);
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
   const [notesOpen, setNotesOpen] = useState(false);
@@ -137,6 +143,8 @@ export function PropertyClientReport({
   }, []);
   const [taskStateByKey, setTaskStateByKey] = useState<Record<string, "idle" | "saving" | "saved" | "error">>({});
   const [taskErrorByKey, setTaskErrorByKey] = useState<Record<string, string | null>>({});
+  const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
+  const [deleteErrorById, setDeleteErrorById] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!teamId) return;
@@ -157,6 +165,38 @@ export function PropertyClientReport({
         .filter((t) => t.wordpressSiteId === siteId || (t.wordpressSiteIds ?? []).includes(siteId))
         .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")),
     [teamTasks, siteId],
+  );
+
+  const docUrlByTaskId = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const task of clientTasks) {
+      const fromLinks = task.links?.find((entry) => entry.url.includes("docs.google.com"))?.url;
+      if (fromLinks) map.set(task.id, fromLinks);
+    }
+    for (const run of runs) {
+      if (!(run.taskId > 0) || map.has(run.taskId)) continue;
+      const dedicated = run.result?.completionDocWebViewLink?.trim() ?? "";
+      const web = run.result?.googleDriveWebViewLink?.trim() ?? "";
+      const url = dedicated.includes("docs.google.com")
+        ? dedicated
+        : web.includes("docs.google.com/document")
+          ? web
+          : "";
+      if (url) map.set(run.taskId, url);
+    }
+    return map;
+  }, [clientTasks, runs]);
+
+  const docUrlForTitle = useCallback(
+    (title: string): string | null => {
+      const full = `${siteName}: ${title}`.slice(0, 180);
+      const task = clientTasks.find(
+        (entry) => entry.title === full || entry.title === title || entry.title.endsWith(`: ${title}`),
+      );
+      if (!task) return null;
+      return docUrlByTaskId.get(task.id) ?? null;
+    },
+    [clientTasks, docUrlByTaskId, siteName],
   );
 
   useEffect(() => {
@@ -243,38 +283,75 @@ export function PropertyClientReport({
           setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: "Could not resolve project." }));
           return;
         }
+        const pulseIds = pulseAssigneeIds(members);
+        if (!pulseIds?.length) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: "NEO Pulse is not on this team, so the task cannot run.",
+          }));
+          return;
+        }
         const { executionKind, executionPayload } = buildPriorityFixExecution({
           siteId: targetSiteId,
           siteName: targetSiteName,
-          siteUrl: clientCard?.siteUrl,
+          siteUrl: clientCard?.siteUrl || siteUrl,
           fix,
           plan,
         });
-        const res = await createProjectTask(teamId, projectId, {
-          title: `${targetSiteName}: ${fix.title}`,
+        const title = `${targetSiteName}: ${fix.title}`;
+        const fields = {
+          title,
           description: formatDetailedPlanForTask(fix, plan, null),
-          status: "todo",
+          assigneeIds: pulseIds,
           wordpressSiteId: targetSiteId,
           wordpressSiteIds: [targetSiteId],
           executionKind,
           executionPayload,
-        });
+        };
+        const existing = teamTasks.find(
+          (task) =>
+            task.title === title &&
+            (task.wordpressSiteId === targetSiteId ||
+              (task.wordpressSiteIds ?? []).includes(targetSiteId)),
+        );
+        const res = existing
+          ? await updateTask(teamId, existing.id, fields)
+          : await createProjectTask(teamId, projectId, { ...fields, status: "todo" });
         if (!res.ok || !res.task) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
-          setTaskErrorByKey((prev) => ({ ...prev, [taskKey]: res.error ?? "Failed to create task." }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: res.error ?? (existing ? "Failed to update task." : "Failed to create task."),
+          }));
           return;
         }
-        setTeamTasks((prev) => [res.task!, ...prev]);
-        const runRes = await startRunFromTask(res.task);
+        if (!pulseIds.some((id) => (res.task?.assigneeIds ?? []).includes(id))) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: "Task must be assigned to NEO Pulse before it can run.",
+          }));
+          return;
+        }
+        const started = { ...res.task, status: "in_progress" as const };
+        setTeamTasks((prev) => {
+          const idx = prev.findIndex((task) => task.id === started.id);
+          if (idx < 0) return [started, ...prev];
+          const next = [...prev];
+          next[idx] = started;
+          return next;
+        });
+        const runRes = await startRunFromTask(started, { openSidebar: true });
         if (!runRes.ok) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
           setTaskErrorByKey((prev) => ({
             ...prev,
-            [taskKey]: runRes.error ?? "Task created, but the run did not start.",
+            [taskKey]: runRes.error ?? "Task saved, but the run did not start.",
           }));
           return;
         }
-        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "idle" }));
+        setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "saved" }));
       } catch (err) {
         setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
         setTaskErrorByKey((prev) => ({
@@ -283,24 +360,20 @@ export function PropertyClientReport({
         }));
       }
     },
-    [clientCard?.siteUrl, startRunFromTask, teamId],
+    [clientCard?.siteUrl, members, siteUrl, startRunFromTask, teamId, teamTasks],
   );
+
+  const [dismissedFixRevision, setDismissedFixRevision] = useState(0);
+  const dismissedFixTitles = useMemo(() => {
+    const stored = readDismissedPriorityFixTitles()[siteId] ?? [];
+    return new Set(stored.map((title) => title.trim().toLowerCase()));
+  }, [dismissedFixRevision, siteId]);
 
   const [doneFixRevision, setDoneFixRevision] = useState(0);
   const doneFixTitles = useMemo(() => {
     const stored = readDonePriorityFixesBySite()[siteId] ?? [];
     return new Set(stored.map((fix) => fix.title.trim().toLowerCase()));
   }, [doneFixRevision, siteId]);
-
-  const taskForFix = useCallback(
-    (fix: PriorityFix) => {
-      const titled = `${siteName}: ${fix.title}`;
-      return (
-        clientTasks.find((task) => task.title === titled || task.title === fix.title) ?? null
-      );
-    },
-    [clientTasks, siteName],
-  );
 
   const setTaskStatus = useCallback(
     async (task: TeamTask, status: TaskStatus) => {
@@ -330,13 +403,23 @@ export function PropertyClientReport({
   );
 
   const toggleFixDone = useCallback(
-    async (fix: PriorityFix) => {
-      const existing = taskForFix(fix);
-      const nextDone = existing ? existing.status !== "done" : !doneFixTitles.has(fix.title.trim().toLowerCase());
+    (fix: PriorityFix) => {
+      const nextDone = !doneFixTitles.has(fix.title.trim().toLowerCase());
       rememberFixDone(fix, nextDone);
-      if (existing) await setTaskStatus(existing, nextDone ? "done" : "todo");
     },
-    [doneFixTitles, rememberFixDone, setTaskStatus, taskForFix],
+    [doneFixTitles, rememberFixDone],
+  );
+
+  const dismissFix = useCallback(
+    (fix: PriorityFix) => {
+      const current = readDismissedPriorityFixTitles();
+      const siteTitles = current[siteId] ?? [];
+      if (!siteTitles.some((title) => title.trim().toLowerCase() === fix.title.trim().toLowerCase())) {
+        writeDismissedPriorityFixTitles({ ...current, [siteId]: [...siteTitles, fix.title] });
+      }
+      setDismissedFixRevision((n) => n + 1);
+    },
+    [siteId],
   );
 
   const openFixPlan = useCallback(
@@ -351,6 +434,26 @@ export function PropertyClientReport({
       });
     },
     [clientCard, siteId],
+  );
+
+  const removeClientTask = useCallback(
+    async (task: TeamTask) => {
+      if (!teamId || deletingTaskId != null) return;
+      setDeletingTaskId(task.id);
+      setDeleteErrorById((prev) => {
+        const next = { ...prev };
+        delete next[task.id];
+        return next;
+      });
+      const res = await deleteTask(teamId, task.id);
+      setDeletingTaskId(null);
+      if (!res.ok) {
+        setDeleteErrorById((prev) => ({ ...prev, [task.id]: res.error ?? "Could not delete task." }));
+        return;
+      }
+      setTeamTasks((prev) => prev.filter((row) => row.id !== task.id));
+    },
+    [deletingTaskId, teamId],
   );
 
   const approveHighlightTask = useCallback(
@@ -386,7 +489,9 @@ export function PropertyClientReport({
     [cachedBrief, siteId],
   );
   const meetingNotes = callout?.meetingNotes ?? null;
-  const fixes = callout?.fixes ?? [];
+  const fixes = (callout?.fixes ?? []).filter(
+    (fix) => !dismissedFixTitles.has(fix.title.trim().toLowerCase()),
+  );
 
   const tone = toneMeta(clientCard?.tone ?? "neutral");
   const m = clientCard?.metrics;
@@ -675,14 +780,12 @@ export function PropertyClientReport({
             {fixes.length > 0 || clientTasks.length > 0 ? (
               <>
                 {fixes.map((fix, idx) => {
-                    const matched = taskForFix(fix);
-                    const done = matched
-                      ? matched.status === "done"
-                      : doneFixTitles.has(fix.title.trim().toLowerCase());
+                    const docUrl = docUrlForTitle(fix.title) ?? "";
+                    const done = doneFixTitles.has(fix.title.trim().toLowerCase());
                     return (
                     <li
                       key={`fix-${fix.title}-${idx}`}
-                      className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1"
+                      className="grid h-11 w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_2.25rem_2.25rem] items-center gap-x-2 px-1"
                     >
                       <button
                         type="button"
@@ -690,13 +793,40 @@ export function PropertyClientReport({
                         aria-pressed={done}
                         aria-label={done ? `Mark ${fix.title} open` : `Mark ${fix.title} done`}
                         onClick={() => void toggleFixDone(fix)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-base font-bold tabular-nums text-[#22d3ee] hover:bg-zinc-800"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
-                        {done ? <Check className="fix-row-done h-4 w-4" aria-hidden /> : idx + 1}
+                        {done ? (
+                          <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
+                        ) : (
+                          <Circle className="h-4 w-4" aria-hidden />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete task"
+                        aria-label={`Delete ${fix.title}`}
+                        onClick={() => dismissFix(fix)}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
                       </button>
                       <span className={`min-w-0 truncate text-base font-normal ${done ? "text-zinc-400 line-through" : "text-white"}`}>
                         {fix.title}
                       </span>
+                      {docUrl ? (
+                        <a
+                          href={docUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Google Doc"
+                          aria-label="Google Doc"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                        >
+                          <GoogleDocBrandIcon className="h-5 w-5" />
+                        </a>
+                      ) : (
+                        <span className="h-9 w-9" aria-hidden />
+                      )}
                       <button
                         type="button"
                         title="Open plan"
@@ -711,10 +841,11 @@ export function PropertyClientReport({
                 })}
                 {clientTasks.map((task) => {
                   const done = task.status === "done";
+                  const docUrl = docUrlByTaskId.get(task.id) ?? "";
                   return (
                     <li
                       key={`task-${task.id}`}
-                      className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1"
+                      className="grid h-11 w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_2.25rem_2.25rem] items-center gap-x-2 px-1"
                     >
                       <button
                         type="button"
@@ -722,13 +853,25 @@ export function PropertyClientReport({
                         aria-pressed={done}
                         aria-label={done ? `Mark ${task.title} open` : `Mark ${task.title} done`}
                         onClick={() => void setTaskStatus(task, done ? "todo" : "done")}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
                         {done ? (
                           <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
                         ) : (
                           <Circle className="h-4 w-4" aria-hidden />
                         )}
+                      </button>
+                      <button
+                        type="button"
+                        title={deleteErrorById[task.id] ?? "Delete task"}
+                        aria-label={`Delete ${task.title}`}
+                        disabled={deletingTaskId === task.id}
+                        onClick={() => void removeClientTask(task)}
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 ${
+                          deleteErrorById[task.id] ? "text-red-400" : "text-zinc-400 hover:text-red-400"
+                        }`}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
                       </button>
                       <span
                         className={`min-w-0 truncate text-base font-normal ${
@@ -737,6 +880,20 @@ export function PropertyClientReport({
                       >
                         {task.title}
                       </span>
+                      {docUrl ? (
+                        <a
+                          href={docUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Google Doc"
+                          aria-label="Google Doc"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                        >
+                          <GoogleDocBrandIcon className="h-5 w-5" />
+                        </a>
+                      ) : (
+                        <span className="h-9 w-9" aria-hidden />
+                      )}
                       <button
                         type="button"
                         title="Open plan"
@@ -747,7 +904,7 @@ export function PropertyClientReport({
                             ? task.title.slice(prefix.length)
                             : task.title;
                           const matched = fixes.find((fix) => fix.title === title);
-                          openFixPlan(matched ?? { title, route: "creator_studio" });
+                          openFixPlan(matched ?? { title, route: "neo_mcp" });
                         }}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
                       >
@@ -794,6 +951,7 @@ export function PropertyClientReport({
         taskError={
           selectedFixTarget ? (taskErrorByKey[selectedFixTarget.taskKey] ?? null) : null
         }
+        docUrl={selectedFixTarget ? docUrlForTitle(selectedFixTarget.fix.title) : null}
         savedPlan={
           selectedFixTarget
             ? (readCachedFixPlan(

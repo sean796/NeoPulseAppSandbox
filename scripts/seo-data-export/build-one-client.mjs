@@ -10,6 +10,7 @@ import {
   mergeLocalGridIndex,
   mergeMonthlySummaryRows,
   preferPromptwatchSnapshot,
+  omitUnusableSnapshotSections,
   preferWiderSnapshot,
 } from "./daily-sync-merge.mjs";
 import {
@@ -77,25 +78,21 @@ export async function buildOneClient(hub, site, opts) {
     }),
   ]);
 
-  const snap7 = preferWiderSnapshot(
-    loadExistingJson(opts.existingRoot, paths.snapshots.last_7),
-    snap7Raw,
-    7,
+  const snap7 = omitUnusableSnapshotSections(
+    preferWiderSnapshot(loadExistingJson(opts.existingRoot, paths.snapshots.last_7), snap7Raw, 7),
   );
-  const snap30 = preferWiderSnapshot(
-    loadExistingJson(opts.existingRoot, paths.snapshots.last_30),
-    snap30Raw,
-    30,
+  const snap30 = omitUnusableSnapshotSections(
+    preferWiderSnapshot(loadExistingJson(opts.existingRoot, paths.snapshots.last_30), snap30Raw, 30),
   );
-  const snap90 = preferWiderSnapshot(
-    loadExistingJson(opts.existingRoot, paths.snapshots.last_90),
-    snap90Raw,
-    90,
+  const snap90 = omitUnusableSnapshotSections(
+    preferWiderSnapshot(loadExistingJson(opts.existingRoot, paths.snapshots.last_90), snap90Raw, 90),
   );
-  const snap12 = preferWiderSnapshot(
-    loadExistingJson(opts.existingRoot, paths.snapshots.last_12_months),
-    snap12Raw,
-    365,
+  const snap12 = omitUnusableSnapshotSections(
+    preferWiderSnapshot(
+      loadExistingJson(opts.existingRoot, paths.snapshots.last_12_months),
+      snap12Raw,
+      365,
+    ),
   );
 
   let historySnap = snap12Raw;

@@ -120,10 +120,32 @@ function stepFromAgentRun(run: AgentRun): string | undefined {
   return label || undefined;
 }
 
+function isGoogleDocUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === "docs.google.com" && parsed.pathname.includes("/document/");
+  } catch {
+    return false;
+  }
+}
+
+function completionDocUrlFromRun(run: AgentRun): string {
+  const dedicated = run.result?.completionDocWebViewLink?.trim() || "";
+  if (isGoogleDocUrl(dedicated)) return dedicated;
+  const web = run.result?.googleDriveWebViewLink?.trim() || "";
+  if (isGoogleDocUrl(web)) return web;
+  return "";
+}
+
 function logLinesFromAgentRun(run: AgentRun): string[] {
-  return (run.steps ?? [])
+  const lines = (run.steps ?? [])
     .map((step) => (step.label ?? "").trim())
     .filter((label) => label.length > 0 && !isAgentRunNodeDiagnosticLabel(label));
+  const docUrl = completionDocUrlFromRun(run);
+  if (docUrl && !lines.some((line) => line.includes(docUrl))) {
+    lines.push(`Completion Google Doc: ${docUrl}`);
+  }
+  return lines;
 }
 
 function patchFromAgentRun(run: AgentRun) {
@@ -135,13 +157,19 @@ function patchFromAgentRun(run: AgentRun) {
 }
 
 function patchFields(run: AgentRun) {
-  const sheet =
-    run.result?.googleDriveSheetWebViewLink?.trim() ||
-    run.result?.googleDriveWebViewLink?.trim() ||
-    "";
+  const docUrl = completionDocUrlFromRun(run);
+  const sheetLink = run.result?.googleDriveSheetWebViewLink?.trim() || "";
+  const webLink = run.result?.googleDriveWebViewLink?.trim() || "";
+  const sheet = sheetLink || (webLink && !isGoogleDocUrl(webLink) ? webLink : "");
   const folder = run.result?.googleDriveFolderWebViewLink?.trim() || "";
-  const link = sheet && sheet !== folder ? sheet : sheet || folder;
-  const linkTitle = sheet && sheet !== folder ? "Open sheet" : folder ? "Open Drive folder" : undefined;
+  const link = docUrl || (sheet && sheet !== folder ? sheet : "") || folder;
+  const linkTitle = docUrl
+    ? "Open doc"
+    : sheet && sheet !== folder
+      ? "Open sheet"
+      : folder
+        ? "Open Drive folder"
+        : undefined;
   return {
     title: titleFromAgentRun(run),
     status: statusFromAgentRun(run),

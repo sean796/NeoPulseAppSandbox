@@ -136,6 +136,8 @@ export function minimalSiteForLocalStorage(site: WordPressSite): WordPressSite {
     slackConnectionStatus: slim.slackConnectionStatus,
     slackLastTestAt: slim.slackLastTestAt,
     postBankEnabled: slim.postBankEnabled,
+    assignedAgentIds: slim.assignedAgentIds,
+    skillSchedules: slim.skillSchedules,
     sitemaps: slim.sitemaps
       ? {
           mainSitemapUrl: slim.sitemaps.mainSitemapUrl,

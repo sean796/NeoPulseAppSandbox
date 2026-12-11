@@ -324,11 +324,11 @@ export function PriorityFixPlanModal({
                   aria-label="Refresh plan"
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+                  <RefreshCw className="h-4 w-4" aria-hidden />
                 </button>
                 <button
                   type="button"
-                  disabled={taskState === "saving"}
+                  disabled={taskState === "saving" || taskState === "saved"}
                   aria-busy={taskState === "saving"}
                   onClick={() =>
                     onSendToTasks(
@@ -339,10 +339,12 @@ export function PriorityFixPlanModal({
                       result?.plan ?? null,
                     )
                   }
-                  className="inline-flex h-8 w-[104px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-opacity hover:bg-zinc-200 disabled:opacity-70"
+                  className="inline-flex h-8 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-opacity hover:bg-zinc-200 disabled:opacity-70"
                 >
                   <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
-                  <span>Start</span>
+                  <span>
+                    {taskState === "saving" ? "Sending" : taskState === "saved" ? "Sent" : "Start"}
+                  </span>
                 </button>
               </>
             ) : null}
@@ -361,14 +363,16 @@ export function PriorityFixPlanModal({
         <h3 className="text-lg font-bold leading-snug text-white">
           {target.fix.title}
         </h3>
-        <p className="truncate text-base text-muted-foreground">
-          {loading
-            ? "Building detailed execution plan..."
-            : result
-              ? result.fromCache
-                ? "Cached plan (0 tokens) · Runs live with before/after Google Doc proof"
-                : "Fresh plan · Runs live with before/after Google Doc proof"
-              : "Runs live with before/after Google Doc proof"}
+        <p className={`truncate text-base ${taskError ? "text-red-400" : "text-muted-foreground"}`}>
+          {taskError
+            ? taskError
+            : loading
+              ? "Building detailed execution plan..."
+              : result
+                ? result.fromCache
+                  ? "Cached plan (0 tokens) · Runs live with before/after Google Doc proof"
+                  : "Fresh plan · Runs live with before/after Google Doc proof"
+                : "Runs live with before/after Google Doc proof"}
         </p>
       </header>
 

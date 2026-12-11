@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { createPulseAgent } from "@/lib/agent-pipeline";
+import { fetchGscPageAndQueryEvidence } from "@/lib/reporting/reporting-fix-plan";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-const CACHE_PREFIX = "neo-pulse-highlight-detail:v4:";
+const CACHE_PREFIX = "neo-pulse-highlight-detail:v5:";
 
 const HighlightInputSchema = z.object({
   siteName: z.string(),
   kind: z.enum(["highlight", "focus"]),
   text: z.string(),
   metricsJson: z.string(),
+  publishedPagesText: z.string(),
 });
 
 const HighlightPointSchema = z.object({
@@ -78,7 +80,8 @@ const highlightDetailAgent = createPulseAgent({
       "- keyStats: 3 to 5 ultra-scannable stat pills pulled directly from the client's metrics (e.g. '106,770 Impressions (+53%)', '1,116 Clicks', '1,357 Sessions (+36%)', '71.6% AI Visibility').",
       "- keyDrivers: 2 to 4 structured cards { title, tag, detail }. 'title' is a bold scannable 4 to 8 word headline, 'tag' is a 1 to 2 word source label (e.g. 'Search', 'GA4', 'GBP', 'AI Visibility', 'Seasonality'), 'detail' is 1 to 2 crisp sentences citing exact numbers.",
       "- whatToWatch: 2 to 3 structured cards { title, tag, detail } describing concrete signals to monitor next month.",
-      "- nextTask: exactly one content task the account manager can approve. It must be something to publish, rewrite, or capitalize on, grounded in this highlight's numbers. title is a 4 to 8 word headline that starts with Write, Publish, Rewrite, Expand, Add, or Build (examples: 'Publish off-season shade buying guides', 'Rewrite titles on high-impression pages', 'Expand the page that drove the call lift'). detail is 1 to 2 sentences naming the asset and the angle: what to fix, or what winning topic to capitalize on. Do not recommend a review, audit, report pull, or 'check whether'.",
+      "- nextTask: exactly one content task the account manager can approve. It must be something to publish, rewrite, or capitalize on, grounded in this highlight's numbers. title is a 4 to 8 word headline that starts with Write, Rewrite, Expand, or Add (examples: 'Rewrite titles on high-impression pages', 'Expand the page that drove the call lift'). detail is 1 to 2 sentences naming the asset and the angle: what to fix, or what winning topic to capitalize on. Do not recommend a review, audit, report pull, or 'check whether'.",
+      "- LIVE SITE: Read the published page list before nextTask. If a city, neighbourhood, service-area, or product page is already listed, nextTask rewrites or expands that existing page. Never tell them to create, draft, or publish a page that is already on the site. Do not start the title with Publish or Build for a location or service-area page.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -87,6 +90,8 @@ const highlightDetailAgent = createPulseAgent({
       `Statement: ${input.text}`,
       "Client metrics JSON:",
       input.metricsJson,
+      "Live site evidence, including pages already published:",
+      input.publishedPagesText,
       "Return the JSON explanation now.",
     ].join("\n"),
 });
@@ -101,12 +106,14 @@ export async function getOrGenerateHighlightExplanation(args: {
   if (cached) return cached;
 
 
+  const publishedPagesText = await fetchGscPageAndQueryEvidence(args.card.siteId, args.signal);
   const explanation = await highlightDetailAgent.run(
     {
       siteName: args.card.name,
       kind: args.kind,
       text: args.text,
       metricsJson: JSON.stringify(args.card.metrics ?? {}),
+      publishedPagesText,
     },
     { signal: args.signal },
   );

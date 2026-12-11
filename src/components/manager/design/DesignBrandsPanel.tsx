@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/ui";
 import { cn } from "@/lib/utils";
 import { DEFAULT_WHITE_LABEL_THEME } from "@/components/white-label-report/white-label-report-theme";
@@ -22,6 +22,7 @@ import {
 import { fetchWhiteLabelAccountsOverview } from "@/lib/white-label-report/white-label-report-api";
 import { DesignEditor } from "@/components/manager/design/DesignEditor";
 import { DesignPreviewCard } from "@/components/manager/design/DesignPreviewCard";
+import { DesignWorkspace } from "@/components/manager/design/DesignWorkspace";
 
 const INPUT_CLASS =
   "h-8 min-w-0 rounded-none border-0 bg-zinc-900 px-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -29,7 +30,7 @@ const INPUT_CLASS =
 type ClientOption = { slug: string; name: string };
 
 /** Brand designs (share links) plus the client-to-brand assignments. Editing needs owner or admin. */
-export function DesignBrandsPanel({ canEdit }: { canEdit: boolean }) {
+export function DesignBrandsPanel({ tabs, canEdit }: { tabs: ReactNode; canEdit: boolean }) {
   const [brands, setBrands] = useState<BrandRow[] | null>(null);
   const [assignments, setAssignments] = useState<DesignAssignment[]>([]);
   const [clients, setClients] = useState<ClientOption[] | null>(null);
@@ -47,27 +48,27 @@ export function DesignBrandsPanel({ canEdit }: { canEdit: boolean }) {
   };
 
   const load = useCallback(async () => {
-    const [brandRes, assignRes, overview] = await Promise.all([
-      fetchBrands(),
-      fetchAssignments(),
-      fetchWhiteLabelAccountsOverview({}),
-    ]);
+    const brandPromise = fetchBrands();
+    const assignPromise = fetchAssignments();
+    const overviewPromise = fetchWhiteLabelAccountsOverview({});
+    const brandRes = await brandPromise;
     if (brandRes.ok === false) {
       setError(brandRes.error);
       return;
     }
     setBrands(brandRes.brands);
+    const first = brandRes.brands.find((b) => b.isDefault) ?? brandRes.brands[0];
+    if (first) {
+      setSelectedSlug(first.slug);
+      setDraft(first.design);
+    }
+    const [assignRes, overview] = await Promise.all([assignPromise, overviewPromise]);
     if (assignRes.ok === true) setAssignments(assignRes.assignments);
     else setError(assignRes.error);
     if (overview.ok === true) {
       setClients(overview.accounts.map((a) => ({ slug: a.site.slug, name: a.site.name })));
     } else {
       setError(overview.error);
-    }
-    const first = brandRes.brands.find((b) => b.isDefault) ?? brandRes.brands[0];
-    if (first) {
-      setSelectedSlug(first.slug);
-      setDraft(first.design);
     }
   }, []);
 
@@ -145,21 +146,44 @@ export function DesignBrandsPanel({ canEdit }: { canEdit: boolean }) {
   };
 
   if (brands === null) {
-    return error ? (
-      <p className="text-base text-red-400" role="alert">
-        {error}
-      </p>
-    ) : (
-      <p className="text-base text-muted-foreground" role="status">
-        Loading brand designs…
-      </p>
+    return (
+      <DesignWorkspace
+        tabs={tabs}
+        dock={<p className="text-base text-zinc-400">Brands</p>}
+        editor={
+          error ? (
+            <p className="text-base text-red-400" role="alert">
+              {error}
+            </p>
+          ) : (
+            <p className="text-base text-zinc-400" role="status">
+              Loading brand designs…
+            </p>
+          )
+        }
+      />
     );
   }
 
-  return (
-    <div className="grid min-h-0 gap-6 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,22rem)]">
-      <div className="flex min-w-0 flex-col gap-2">
-        <h3 className="text-base font-semibold text-foreground">Brands</h3>
+  const actions =
+    canEdit && selected && draft ? (
+      <>
+        <span className="inline-flex w-24 shrink-0 [&>button]:w-full">
+          <Button variant="quiet" onClick={() => setDraft(selected.design)} disabled={!dirty || busy}>
+            Discard
+          </Button>
+        </span>
+        <span className="inline-flex w-28 shrink-0 [&>button]:w-full">
+          <Button variant="tool" onClick={saveBrand} disabled={!dirty || !draftValid || busy}>
+            Save brand
+          </Button>
+        </span>
+      </>
+    ) : null;
+
+  const dock = (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {brands.map((b) => (
           <button
             key={b.slug}
@@ -167,123 +191,120 @@ export function DesignBrandsPanel({ canEdit }: { canEdit: boolean }) {
             onClick={() => selectBrand(b)}
             aria-pressed={b.slug === selectedSlug}
             className={cn(
-              "flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-left text-base transition-colors",
-              b.slug === selectedSlug
-                ? "bg-zinc-800 text-zinc-100 ring-1 ring-white/15"
-                : "bg-zinc-900/70 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200",
+              "flex h-9 w-full shrink-0 items-center justify-between gap-2 px-2.5 text-left text-base transition-colors",
+              b.slug === selectedSlug ? "bg-zinc-800 text-zinc-100" : "bg-black text-zinc-400 hover:text-zinc-100",
             )}
           >
             <span className="min-w-0 truncate">{b.name}</span>
-            {b.isDefault ? <span className="shrink-0 text-base">Default</span> : null}
+            {b.isDefault ? <span className="shrink-0 text-base text-zinc-500">Default</span> : null}
           </button>
         ))}
-        {canEdit ? (
-          <div className="mt-2 flex items-center gap-2">
-            <input
-              type="text"
-              aria-label="New brand name"
-              placeholder="New brand name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className={cn(INPUT_CLASS, "min-w-0 flex-1")}
-            />
-            <Button variant="tool" onClick={addBrand} disabled={busy || !newName.trim()}>
-              Add
-            </Button>
-          </div>
-        ) : null}
       </div>
+      {canEdit ? (
+        <div className="flex shrink-0 flex-col gap-2 pt-2">
+          <input
+            type="text"
+            aria-label="New brand name"
+            placeholder="New brand name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            className={cn(INPUT_CLASS, "w-full")}
+          />
+          <span className="inline-flex w-full [&>button]:w-full">
+            <Button variant="tool" onClick={addBrand} disabled={busy || !newName.trim()}>
+              Add brand
+            </Button>
+          </span>
+        </div>
+      ) : null}
+    </>
+  );
 
-      <div className="flex min-w-0 flex-col gap-6">
-        {selected && draft ? (
-          <>
-            <div className="flex h-11 items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-base text-muted-foreground" role="status">
-                {canEdit ? (dirty ? "Unsaved changes" : "Saved") : "Read only"}
+  const editor = (
+    <div className="flex min-w-0 flex-col gap-4">
+      {selected && draft ? (
+        <>
+          {error ? (
+            <p className="text-base text-red-400" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <DesignEditor value={draft} onChange={setDraft} disabled={!canEdit || busy} />
+          {canEdit ? (
+            <div className="flex h-11 items-center gap-3 bg-zinc-900 px-3">
+              <span className="min-w-0 flex-1 truncate text-base text-zinc-400">
+                Reset replaces this brand with the factory Agency look.
               </span>
-              {canEdit ? (
-                <>
-                  <Button variant="quiet" onClick={() => setDraft(selected.design)} disabled={!dirty || busy}>
-                    Discard
-                  </Button>
-                  <Button variant="tool" onClick={saveBrand} disabled={!dirty || !draftValid || busy}>
-                    Save brand
-                  </Button>
-                </>
-              ) : null}
-            </div>
-            {error ? (
-              <p className="text-base text-red-400" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <DesignEditor value={draft} onChange={setDraft} disabled={!canEdit || busy} />
-            {canEdit ? (
-              <section className="flex flex-col gap-2">
-                <h3 className="text-base font-semibold text-foreground">Reset brand</h3>
-                <p className="text-base text-muted-foreground">
-                  Replaces this brand with the factory Agency look. Other brands and user designs are not changed.
-                </p>
-                <div className="flex items-center gap-2">
-                  {confirmReset ? (
-                    <>
+              <div className="flex w-[17.5rem] shrink-0 items-center justify-end gap-2">
+                {confirmReset ? (
+                  <>
+                    <span className="inline-flex w-44 [&>button]:w-full">
                       <Button variant="danger" onClick={resetSelected} disabled={busy}>
-                        Confirm reset brand
+                        Confirm reset
                       </Button>
+                    </span>
+                    <span className="inline-flex w-20 [&>button]:w-full">
                       <Button variant="quiet" onClick={() => setConfirmReset(false)} disabled={busy}>
                         Cancel
                       </Button>
-                    </>
-                  ) : (
+                    </span>
+                  </>
+                ) : (
+                  <span className="inline-flex w-44 [&>button]:w-full">
                     <Button variant="danger" onClick={() => setConfirmReset(true)} disabled={busy}>
-                      Reset brand to factory
+                      Reset brand
                     </Button>
-                  )}
-                </div>
-              </section>
-            ) : null}
-          </>
-        ) : null}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-base font-semibold text-foreground">Client share links</h3>
-          {clients === null ? (
-            <p className="text-base text-muted-foreground" role="status">
-              Loading clients…
-            </p>
-          ) : clients.length === 0 ? (
-            <p className="text-base text-muted-foreground">No clients found.</p>
-          ) : (
-            clients.map((client) => {
-              const assigned = assignments.find((a) => a.client_slug === client.slug);
-              const value = assigned?.brand_slug ?? defaultBrand?.slug ?? "";
-              return (
-                <div key={client.slug} className="grid grid-cols-[minmax(0,1fr)_minmax(0,14rem)] items-center gap-2">
-                  <span className="min-w-0 truncate text-base text-foreground">{client.name}</span>
-                  <select
-                    aria-label={`Brand for ${client.name}`}
-                    value={value}
-                    disabled={!canEdit || busy || brands.length === 0}
-                    onChange={(e) => changeAssignment(client.slug, e.target.value)}
-                    className={cn(INPUT_CLASS, "h-8 disabled:opacity-60")}
-                  >
-                    {brands.map((b) => (
-                      <option key={b.slug} value={b.slug}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            })
-          )}
-        </section>
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-2">
-        <h3 className="text-base font-semibold text-foreground">Preview</h3>
-        {draft ? <DesignPreviewCard design={draft} base={DEFAULT_WHITE_LABEL_THEME} /> : null}
-      </aside>
+      <section className="flex flex-col gap-1 bg-zinc-900 p-3">
+        <h3 className="text-base font-semibold text-zinc-100">Client share links</h3>
+        {clients === null ? (
+          <p className="flex h-11 items-center text-base text-zinc-400" role="status">
+            Loading clients…
+          </p>
+        ) : clients.length === 0 ? (
+          <p className="flex h-11 items-center text-base text-zinc-400">No clients found.</p>
+        ) : (
+          clients.map((client) => {
+            const assigned = assignments.find((a) => a.client_slug === client.slug);
+            const value = assigned?.brand_slug ?? defaultBrand?.slug ?? "";
+            return (
+              <div key={client.slug} className="grid h-11 grid-cols-[minmax(0,1fr)_14rem] items-center gap-3 bg-black px-3">
+                <span className="min-w-0 truncate text-base text-zinc-100">{client.name}</span>
+                <select
+                  aria-label={`Brand for ${client.name}`}
+                  value={value}
+                  disabled={!canEdit || busy || brands.length === 0}
+                  onChange={(e) => changeAssignment(client.slug, e.target.value)}
+                  className={cn(INPUT_CLASS, "disabled:opacity-60")}
+                >
+                  {brands.map((b) => (
+                    <option key={b.slug} value={b.slug}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })
+        )}
+      </section>
     </div>
+  );
+
+  return (
+    <DesignWorkspace
+      tabs={tabs}
+      actions={actions}
+      dock={dock}
+      editor={editor}
+      preview={draft ? <DesignPreviewCard design={draft} base={DEFAULT_WHITE_LABEL_THEME} /> : null}
+    />
   );
 }

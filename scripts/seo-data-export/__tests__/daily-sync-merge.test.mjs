@@ -5,6 +5,7 @@ import {
   mergeDailyRows,
   mergeLocalGridIndex,
   mergeMonthlySummaryRows,
+  omitUnusableSnapshotSections,
   preferPromptwatchSnapshot,
   preferWiderSnapshot,
   runDailyHubSync,
@@ -65,6 +66,26 @@ describe("preferPromptwatchSnapshot", () => {
     const existing = { success: true, skipped: false, citedUrls: [{ url: "https://old.test" }] };
     const fresh = { success: true, skipped: false, citedUrls: [{ url: "https://new.test" }] };
     expect(preferPromptwatchSnapshot(existing, fresh)).toEqual(fresh);
+  });
+});
+
+describe("omitUnusableSnapshotSections", () => {
+  it("drops skipped warehouse sections and keeps successful ones", () => {
+    const snap = {
+      period: { startDate: "2026-12-03", endDate: "2026-12-09" },
+      sources: { promptwatch: "skipped", gsc: "ok", ga4: "skipped" },
+      promptwatch: { skipped: true, success: false, error: "No PromptWatch rows in the warehouse for this period." },
+      ga4: { skipped: true, error: "No GA4 rows in the warehouse for this period." },
+      gsc: { success: true, stats: { clicks: 4 } },
+    };
+    const out = omitUnusableSnapshotSections(snap);
+    expect(out.promptwatch).toBeUndefined();
+    expect(out.ga4).toBeUndefined();
+    expect(out.sources.promptwatch).toBeUndefined();
+    expect(out.sources.ga4).toBeUndefined();
+    expect(out.gsc).toEqual({ success: true, stats: { clicks: 4 } });
+    expect(out.sources.gsc).toBe("ok");
+    expect(out.period).toEqual(snap.period);
   });
 });
 

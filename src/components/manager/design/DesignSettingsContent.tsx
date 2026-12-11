@@ -28,47 +28,49 @@ export function DesignSettingsContent() {
 
   if (loadError) {
     return (
-      <p className="text-base text-red-400" role="alert">
-        {loadError}
-      </p>
+      <div className="p-4">
+        <p className="text-base text-red-400" role="alert">
+          {loadError}
+        </p>
+      </div>
     );
   }
   if (!me) {
     return (
-      <p className="text-base text-muted-foreground" role="status">
-        Loading design…
-      </p>
+      <div className="p-4">
+        <p className="text-base text-zinc-400" role="status">
+          Loading design…
+        </p>
+      </div>
     );
   }
 
   const sections: DesignSection[] = me.canManageBrands ? ["mine", "brands", "users"] : ["mine", "brands"];
 
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <nav className="inline-flex w-fit gap-1 rounded-lg bg-zinc-950 p-1" aria-label="Design sections">
-        {sections.map((id) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={section === id}
-            onClick={() => setSection(id)}
-            className={cn(
-              "inline-flex h-8 items-center rounded-md px-3.5 text-base font-medium transition-colors",
-              section === id ? "bg-zinc-800 text-zinc-100" : "bg-black text-zinc-400 hover:text-zinc-100",
-            )}
-          >
-            {SECTION_LABELS[id]}
-          </button>
-        ))}
-      </nav>
-
-      {section === "mine" ? (
-        <DesignMyPanel me={me} onMeChange={setMe} />
-      ) : section === "brands" ? (
-        <DesignBrandsPanel canEdit={me.canManageBrands} />
-      ) : (
-        <DesignUsersPanel />
-      )}
-    </div>
+  const tabs = (
+    <nav className="inline-flex items-center gap-1" aria-label="Design sections">
+      {sections.map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={section === id}
+          onClick={() => setSection(id)}
+          className={cn(
+            "inline-flex h-8 items-center px-3 text-base font-medium transition-colors",
+            section === id ? "bg-zinc-800 text-zinc-100" : "bg-black text-zinc-400 hover:text-zinc-100",
+          )}
+        >
+          {SECTION_LABELS[id]}
+        </button>
+      ))}
+    </nav>
   );
+
+  if (section === "mine") {
+    return <DesignMyPanel tabs={tabs} me={me} onMeChange={setMe} />;
+  }
+  if (section === "brands") {
+    return <DesignBrandsPanel tabs={tabs} canEdit={me.canManageBrands} />;
+  }
+  return <DesignUsersPanel tabs={tabs} />;
 }

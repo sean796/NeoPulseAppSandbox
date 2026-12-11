@@ -184,6 +184,8 @@ export type AgentRunResult = {
   urls?: string[];
   pageEdits?: NeoMcpPageEditRow[];
   googleDriveWebViewLink?: string;
+  /** Completion report Google Doc. Kept separate from sheet and folder links. */
+  completionDocWebViewLink?: string;
   googleDriveFileId?: string;
   googleDriveFileName?: string;
   googleDriveFolderLabel?: string;

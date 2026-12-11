@@ -123,8 +123,14 @@ async function closeRunFromTaskExecution(run: AgentRun): Promise<AgentRunResult 
         run,
         result: mergedResult,
       });
-      if (attached.ok && attached.webViewLink && !mergedResult.googleDriveWebViewLink) {
-        finalResult = { ...mergedResult, googleDriveWebViewLink: attached.webViewLink };
+      if (attached.ok && attached.webViewLink) {
+        finalResult = {
+          ...mergedResult,
+          completionDocWebViewLink: attached.webViewLink,
+          ...(mergedResult.googleDriveWebViewLink
+            ? {}
+            : { googleDriveWebViewLink: attached.webViewLink }),
+        };
       }
     }
     await patchAgentRun(run.teamId, run.id, {
@@ -381,13 +387,17 @@ async function executeAgentRunOnce(
         sites: pool,
       });
       if (attached.ok && attached.webViewLink) {
-        if (!result.googleDriveWebViewLink) {
-          finalResult = { ...result, googleDriveWebViewLink: attached.webViewLink };
-        }
+        finalResult = {
+          ...result,
+          completionDocWebViewLink: attached.webViewLink,
+          ...(result.googleDriveWebViewLink
+            ? {}
+            : { googleDriveWebViewLink: attached.webViewLink }),
+        };
         await appendAgentRunStep(
           teamId,
           activeRun.id,
-          { label: "Attached completion Google Doc to task", status: "done" },
+          { label: `Completion Google Doc: ${attached.webViewLink}`, status: "done" },
           latestForDoc,
         );
       } else if (attached.error) {

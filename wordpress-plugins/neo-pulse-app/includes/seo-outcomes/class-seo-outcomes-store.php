@@ -125,8 +125,15 @@ class Neo_Pulse_App_Seo_Outcomes_Store {
 		if ( $site_id === '' ) {
 			return array( 'ok' => false, 'error' => 'siteId is required', 'pages' => array(), 'queries' => array() );
 		}
+		$published_paths = self::published_paths_for_site( $site_id );
 		if ( ! class_exists( 'Neo_Pulse_App_White_Label_Store' ) ) {
-			return array( 'ok' => false, 'error' => 'White Label Store unavailable', 'pages' => array(), 'queries' => array() );
+			return array(
+				'ok'              => false,
+				'error'           => 'White Label Store unavailable',
+				'pages'           => array(),
+				'queries'         => array(),
+				'publishedPaths'  => $published_paths,
+			);
 		}
 
 		$end   = gmdate( 'Y-m-d', strtotime( '-2 days' ) );
@@ -134,12 +141,13 @@ class Neo_Pulse_App_Seo_Outcomes_Store {
 		$res   = Neo_Pulse_App_White_Label_Store::gsc_payload( $site_id, $start, $end );
 		if ( ( $res['status'] ?? '' ) !== 'ok' || ! is_array( $res['payload'] ?? null ) ) {
 			return array(
-				'ok'      => true,
-				'siteId'  => $site_id,
-				'source'  => 'neo-pulse-seo-data',
-				'pages'   => array(),
-				'queries' => array(),
-				'note'    => 'No GSC snapshot in neo-pulse-seo-data for this site.',
+				'ok'             => true,
+				'siteId'         => $site_id,
+				'source'         => 'neo-pulse-seo-data',
+				'pages'          => array(),
+				'queries'        => array(),
+				'publishedPaths' => $published_paths,
+				'note'           => 'No GSC snapshot in neo-pulse-seo-data for this site.',
 			);
 		}
 
@@ -195,13 +203,28 @@ class Neo_Pulse_App_Seo_Outcomes_Store {
 		}
 
 		return array(
-			'ok'      => true,
-			'siteId'  => $site_id,
-			'source'  => 'neo-pulse-seo-data',
-			'pages'   => $pages,
-			'allUrls' => array_values( array_unique( $all_urls ) ),
-			'queries' => $queries,
+			'ok'             => true,
+			'siteId'         => $site_id,
+			'source'         => 'neo-pulse-seo-data',
+			'pages'          => $pages,
+			'allUrls'        => array_values( array_unique( $all_urls ) ),
+			'queries'        => $queries,
+			'publishedPaths' => $published_paths,
 		);
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private static function published_paths_for_site( string $site_id ): array {
+		if ( $site_id === '' || ! class_exists( 'Neo_Pulse_App_OpenRouter_Attribution' ) || ! class_exists( 'Neo_Pulse_App_Vertical_Benchmark_Sitemap_Urls' ) ) {
+			return array();
+		}
+		$site = Neo_Pulse_App_OpenRouter_Attribution::find_site_by_id( $site_id );
+		if ( ! is_array( $site ) ) {
+			return array();
+		}
+		return Neo_Pulse_App_Vertical_Benchmark_Sitemap_Urls::published_paths( $site );
 	}
 
 	/**

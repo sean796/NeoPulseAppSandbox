@@ -249,7 +249,8 @@ export function ManagerSettingsContent({
     activeItem === "pulse-host" ||
     activeItem === "agent-library" ||
     activeItem === "skills-library" ||
-    activeItem === "changelog";
+    activeItem === "changelog" ||
+    activeItem === "design";
 
   let pane: ReactNode = null;
   switch (activeItem) {

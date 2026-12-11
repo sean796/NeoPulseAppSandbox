@@ -18,7 +18,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v11:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v12:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -202,7 +202,7 @@ const FixPlanInputSchema = z.object({
 
 type FixPlanInput = z.infer<typeof FixPlanInputSchema>;
 
-async function fetchGscPageAndQueryEvidence(
+export async function fetchGscPageAndQueryEvidence(
   siteId?: string,
   signal?: AbortSignal,
 ): Promise<string> {
@@ -217,11 +217,8 @@ async function fetchGscPageAndQueryEvidence(
     signal,
   }).catch(() => null);
 
-  if (!res || !res.ok) {
-    return "No page-level or query-level GSC rows returned from neo-pulse-seo-data for this property.";
-  }
-
-  const data = (await res.json().catch(() => null)) as {
+  const data = res
+    ? ((await res.json().catch(() => null)) as {
     pages?: Array<{
       url?: string;
       clicks?: number;
@@ -237,7 +234,9 @@ async function fetchGscPageAndQueryEvidence(
       ctr?: number;
       position?: number;
     }>;
-  } | null;
+    publishedPaths?: string[];
+  } | null)
+    : null;
 
   const lines: string[] = [];
   const pages = Array.isArray(data?.pages) ? data.pages : [];
@@ -272,6 +271,22 @@ async function fetchGscPageAndQueryEvidence(
       const path = (rawUrl || "").replace(/^https?:\/\/[^/]+/i, "") || "/";
       lines.push(`- ${path}`);
     }
+  }
+
+  const publishedPaths = Array.isArray(data?.publishedPaths) ? data.publishedPaths : [];
+  if (publishedPaths.length > 0) {
+    lines.push(
+      "Already published on the live site. These pages exist. Do not recommend creating, drafting, or publishing them again:",
+    );
+    for (const rawPath of publishedPaths.slice(0, 220)) {
+      const path = rawPath.trim();
+      if (!path) continue;
+      lines.push(`- ${path.startsWith("/") ? path : `/${path}`}`);
+    }
+  } else {
+    lines.push(
+      "Live site page list was unavailable. Do not recommend creating city, neighbourhood, or service-area pages.",
+    );
   }
 
   return lines.length > 0
@@ -351,7 +366,8 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not add steps that inject those schema types.",
       "STRUCTURED TOOL ROUTING ('tool' field only):",
       "- 'neo_mcp': every change to an existing WordPress page, including service-area/location pages, product/service pages, and home pages (titles, meta, H1s, internal links, FAQ blocks, copy rewrites or expansions, live before/after snapshots).",
-      "- 'creator_studio': ONLY brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy.",
+      "- LIVE SITE: Read 'Already published on the live site' before writing any todo. If a city, neighbourhood, service-area, or product page is in that list, the work improves that existing page. Use tool 'neo_mcp'. Never use 'creator_studio' to draft, publish, or create a page that is already published. If the selected fix says publish or build a page that is already in the list, rewrite the plan as an update to those existing pages.",
+      "- 'creator_studio': ONLY a brand-new blog post whose topic is absent from the published list. Never use 'creator_studio' for existing pages, location pages, or service-area pages.",
       "- 'google_doc': saving the before/after proof Google Doc.",
       "- todos: 4 to 6 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes; middle steps explain the exact strategic SEO/AISEO updates in plain language; final step verifies the live pages and saves the before/after proof.",
       "- verification: 2 to 3 clear post-launch checks a human can verify.",

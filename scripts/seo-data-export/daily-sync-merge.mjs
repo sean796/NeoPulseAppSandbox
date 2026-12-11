@@ -180,6 +180,28 @@ export function boundsFromDailyRows(...seriesList) {
   return { minDate, maxDate };
 }
 
+const SERIES_SECTION_KEYS = ["ga4", "gsc", "ndusLeads", "promptwatch"];
+
+/**
+ * Drop warehouse-empty series sections so report reads fall through to JSONL history.
+ * A skipped section with success !== true is not a real payload.
+ * @param {object|null|undefined} snap
+ * @returns {object|null|undefined}
+ */
+export function omitUnusableSnapshotSections(snap) {
+  if (!snap || typeof snap !== "object") return snap;
+  const next = { ...snap, sources: { ...(snap.sources || {}) } };
+  for (const key of SERIES_SECTION_KEYS) {
+    const section = next[key];
+    if (!section || typeof section !== "object") continue;
+    if (section.skipped || section.success !== true) {
+      delete next[key];
+      delete next.sources[key];
+    }
+  }
+  return next;
+}
+
 /**
  * Prefer existing snapshot JSON when the fresh warehouse window is shorter
  * than the snapshot's own period (scratch only holds a few days after daily sync).

@@ -317,6 +317,27 @@ export function writeDonePriorityFixesBySite(next: DonePriorityFixesBySite): voi
   }
 }
 
+const DISMISSED_PRIORITY_FIXES_CACHE_KEY = "neo-pulse-reporting-dismissed-priority-fixes:v1";
+
+export function readDismissedPriorityFixTitles(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_PRIORITY_FIXES_CACHE_KEY);
+    if (!raw) return {};
+    const valid = z.record(z.string(), z.array(z.string())).safeParse(JSON.parse(raw));
+    return valid.success ? valid.data : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeDismissedPriorityFixTitles(next: Record<string, string[]>): void {
+  try {
+    localStorage.setItem(DISMISSED_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
 const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = "neo-pulse-reporting-overview-snapshot:v1";
 
 export type CachedReportingOverviewSnapshot = {
@@ -398,6 +419,7 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "Preserve exact site display names (for example Blind Spot, Custom Shades of London, Blind Magic).",
       "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER mention form tracking, conversion tracking, key events, GA4 setup, Search Console setup, analytics configuration, or enabling tracking. All tracking and repos are already connected. Prescribe ONLY the highest-impact organic ranking, CTR, content, entity/service-area page, internal linking, GBP, and AI visibility tasks.",
       "Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not recommend adding those schema types as a fix.",
+      "LOCATION PAGES ALREADY EXIST: Do not recommend creating, publishing, or drafting a city, neighbourhood, or service-area page. Client sites already have those pages. Recommend rewriting or expanding an existing page, or a new blog post that is not a location page.",
       "WARMING PHASE RULE: Never flag clients with warmingPhase true as warnings or anomalies. Note them constructively as warming/ramping.",
       "FIELD RULES:",
       "- headline: 1 crisp sentence (max 140 chars) summarizing overall portfolio momentum with concrete counts or leaders.",
@@ -538,7 +560,7 @@ const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriori
       "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes.",
       "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, GBP, or AI visibility fixes grounded in this site's numbers.",
       "Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not propose adding those schema types as a fix.",
-      "Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy).",
+      "Each fix has ONLY: title (max 72 chars, 5 to 9 words, short punchy action-first headline); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy). City, neighbourhood, and service-area pages already exist. Never title a fix as publishing or creating those pages.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [

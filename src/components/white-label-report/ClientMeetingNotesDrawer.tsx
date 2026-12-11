@@ -254,7 +254,7 @@ export function ClientMeetingNotesDrawer({
               aria-label="Regenerate meeting brief"
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+              <RefreshCw className="h-4 w-4" aria-hidden />
             </button>
             <button
               type="button"
