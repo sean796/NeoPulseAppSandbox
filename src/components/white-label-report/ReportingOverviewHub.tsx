@@ -72,6 +72,7 @@ import {
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
 import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import {
+  createPlanReceiptGoogleDoc,
   fetchRollbackCandidates,
   recordSeoOutcomeBaseline,
   type SeoRollbackCandidate,
@@ -1043,14 +1044,28 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           plan,
         });
         const title = priorityFixTaskTitle(siteName, fix);
+        const briefDoc = await createPlanReceiptGoogleDoc({
+          siteName,
+          title: `${title} - Task Brief`,
+          markdownContent: formatDetailedPlanForTask(fix, plan, null),
+        });
+        if (!briefDoc.ok || !briefDoc.webViewLink) {
+          setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
+          setTaskErrorByKey((prev) => ({
+            ...prev,
+            [taskKey]: briefDoc.error ?? "Failed to create task brief Google Doc.",
+          }));
+          return;
+        }
         const res = await createProjectTask(teamId, projectId, {
           title,
-          description: formatDetailedPlanForTask(fix, plan, null),
+          description: formatDetailedPlanForTask(fix, plan, briefDoc.webViewLink),
           assigneeIds: pulseAssigneeIds(members),
           wordpressSiteId: siteId,
           wordpressSiteIds: [siteId],
           executionKind,
           executionPayload,
+          links: [{ url: briefDoc.webViewLink, label: "Task Brief (Google Doc)" }],
         });
         if (!res.ok || !res.task) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
