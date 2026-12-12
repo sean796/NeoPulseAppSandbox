@@ -15,7 +15,7 @@ import {
 
 /** Hosts the Details tab of the right sidebar. Wrap inside `AgentRunsContextProvider`. */
 export function DetailsDockProvider({ children }: { children: ReactNode }) {
-  const { sidebarOpen, sidebarPanel } = useAgentRunsContext();
+  useAgentRunsContext();
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [count, setCount] = useState(0);
   const [studioOpen, setStudioOpen] = useState(false);
@@ -25,7 +25,7 @@ export function DetailsDockProvider({ children }: { children: ReactNode }) {
     return () => setCount((c) => c - 1);
   }, []);
 
-  const open = studioOpen || (sidebarOpen && sidebarPanel === "details");
+  const open = studioOpen;
   const value = useMemo(
     () => ({ target, setTarget, count, register, open, setStudioOpen }),
     [target, count, register, open, setStudioOpen],

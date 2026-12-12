@@ -16,10 +16,23 @@ Task manager tools for Pulse Assist Build mode. Ask and Plan preview actions; Bu
 - `tasks_list_sections`
 - `tasks_search`
 - `tasks_list_my`
+- `tasks_list_pulse_assigned`
+- `tasks_list_notes`
+- `executions_get`
+- `executions_list_for_task`
 - `team_list_members`
 - `tasks_list_templates`
 - `recipes_list` (filters: category, bucket, execution, signal, vertical, q)
 - `recipes_describe` (keyword)
+- `design_list_controls`
+- `design_get_my`
+- `design_get_layout_map`
+- `design_get_surface_layout`
+- `design_list_brands`
+- `design_get_brand`
+- `highlights_portfolio_brief`
+- `highlights_site_callouts`
+- `highlights_changelog`
 
 ## Write tools (Build only)
 
@@ -35,6 +48,20 @@ Task manager tools for Pulse Assist Build mode. Ask and Plan preview actions; Bu
 - `gsc_reporting_execute` (comparePreset: `mom` | `yoy`; saveToDisk; wordpressSiteId)
 - `ads_reporting_execute` (comparePreset: `mom` | `yoy`; saveToDisk; wordpressSiteId)
 - `post_creator_execute` (postCount; keywordSource; optionalPrompt; scheduleTimesPerMonth; scheduleStartDay; scheduleStartTime; featuredImage; postDestination; wordpressSiteId)
+- `tasks_add_note` (taskId, body)
+- `tasks_create_subtask` (parentTaskId)
+- `tasks_archive` (taskId)
+- `tasks_delete` (taskId, confirm true)
+- `tasks_correlate_stat` (taskId)
+- `design_patch_my` (patch)
+- `design_reset_my` (confirm true)
+- `design_set_surface_layout` (surfaceId, layout)
+- `design_batch_widget_ops` (surfaceId, ops)
+- `design_reset_surface` (confirm true)
+- `design_patch_brand` / `design_reset_brand` / `design_create_brand` (owner or admin)
+- `skills_semrush_safe_fix_run` (siteId or wordpressSiteId)
+
+Hub Assist routes and session auth: [`hub-routes.md`](hub-routes.md).
 
 ## GSC reporting automations
 

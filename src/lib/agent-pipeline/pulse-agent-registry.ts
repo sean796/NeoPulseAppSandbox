@@ -388,6 +388,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     sourceModule: "src/lib/reporting/reporting-overview-brief.ts",
   },
   {
+    id: "reporting.overview.site-highlights",
+    label: "Reporting Site Highlights Refresh",
+    category: "decision",
+    domain: "reporting",
+    reason:
+      "Regenerates one client's meeting-note highlights and next-month focus so the Highlights panel can show a new set.",
+    sourceModule: "src/lib/reporting/reporting-site-highlights.ts",
+  },
+  {
     id: "reporting.overview.fix-plan",
     label: "Reporting Priority Fix Plan",
     category: "decision",

@@ -10,7 +10,7 @@ import {
 import { DetailsDockPortal, DetailsDockProvider } from "@/components/pulse-assist/details-dock";
 
 vi.mock("@/contexts/use-agent-runs-context", () => ({
-  useAgentRunsContext: () => ({ sidebarOpen: true, sidebarPanel: "details" }),
+  useAgentRunsContext: () => ({ sidebarOpen: true, sidebarPanel: "assist" }),
 }));
 
 function dockValue(overrides: Partial<DetailsDockValue> = {}): DetailsDockValue {
@@ -105,9 +105,9 @@ describe("DetailsDockProvider", () => {
     }
 
     render(<Harness />);
-    expect(seen.at(-1)).toEqual({ count: 1, open: true });
+    expect(seen.at(-1)).toEqual({ count: 1, open: false });
 
     await userEvent.click(screen.getByRole("button", { name: "Unmount" }));
-    expect(seen.at(-1)).toEqual({ count: 0, open: true });
+    expect(seen.at(-1)).toEqual({ count: 0, open: false });
   });
 });

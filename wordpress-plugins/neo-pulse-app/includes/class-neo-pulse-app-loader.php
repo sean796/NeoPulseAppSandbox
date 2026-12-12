@@ -438,6 +438,10 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-executions.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-templates.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-recipes.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-task-extra.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-design.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-highlights.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-tools-skills.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-executor.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-action-intent.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/pulse-assist/action/class-pulse-assist-automation-intent.php';

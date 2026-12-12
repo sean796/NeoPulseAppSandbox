@@ -53,6 +53,7 @@ Lookup catalog of Neo Pulse agents and product skills. Pick at most 3 matching i
 | `wikipedia.entity.resolver` | Validates MediaWiki pages and extracts structured geographic/community facts for local SEO grounding. | `src/lib/wikipedia/validate-wikipedia-place-page-openrouter.ts` |
 | `reporting.automation.email-intro` | Generates executive email intro copy, metric highlights, talking points, and client Q&A from completed automation deliverables. | `src/lib/automation-email-intro.ts` |
 | `reporting.overview.portfolio-brief` | Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics. | `src/lib/reporting/reporting-overview-brief.ts` |
+| `reporting.overview.site-highlights` | Regenerates one client's meeting-note highlights and next-month focus so the Highlights panel can show a new set. | `src/lib/reporting/reporting-site-highlights.ts` |
 | `reporting.overview.fix-plan` | Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps. | `src/lib/reporting/reporting-fix-plan.ts` |
 | `reporting.tasks.weekly-summary-email` | Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft. | `src/lib/task-summary-email/task-summary-email-agent.ts` |
 | `tasks.studio.combined-title` | Synthesizes a concise parent card title from multiple subtasks combined in Task Studio. | `src/lib/tasks-title-agent.ts` |

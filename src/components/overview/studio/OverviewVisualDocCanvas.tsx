@@ -318,8 +318,8 @@ export function OverviewVisualDocCanvas({
   }, []);
 
   const openMastraSidebar = () => {
-    setSidebarPanel("seo");
-    writeSidebarPanel("seo");
+    setSidebarPanel("assist");
+    writeSidebarPanel("assist");
     setSidebarOpen(true);
     writeSidebarOpen(true);
   };

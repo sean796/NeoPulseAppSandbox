@@ -35,14 +35,13 @@ import type { Turn } from "./pulse-assist-chat-panel-types";
 type UsePulseAssistChatPanelControllerArgs = {
   userId: number;
   canAssist: boolean;
-  hasOpenRouterKey: boolean;
   context: ReturnType<typeof usePulseAssistContext>;
   activeTeam: ReturnType<typeof useTeam>["activeTeam"];
   members: ReturnType<typeof useTeam>["members"];
 };
 
 export function usePulseAssistChatPanelController(args: UsePulseAssistChatPanelControllerArgs) {
-  const { userId, canAssist, hasOpenRouterKey, context, activeTeam, members } = args;
+  const { userId, canAssist, context, activeTeam, members } = args;
   const {
     activeSite,
     activeSiteId,
@@ -136,7 +135,7 @@ export function usePulseAssistChatPanelController(args: UsePulseAssistChatPanelC
       options?: { skipUserBubble?: boolean; submodeOverride?: AssistSubmode },
     ) => {
       const trimmed = text.trim();
-      if (!trimmed || !canAssist || !hasOpenRouterKey || loading) return;
+      if (!trimmed || !canAssist || loading) return;
       const effectiveSubmode = options?.submodeOverride ?? submode;
 
       const switchTopic = normalizeSubmodeSwitchTopic(trimmed);
@@ -349,7 +348,6 @@ export function usePulseAssistChatPanelController(args: UsePulseAssistChatPanelC
       canAssist,
       contentOptimizerSection,
       dashboardCluster,
-      hasOpenRouterKey,
       generatorSection,
       history,
       loading,

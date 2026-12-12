@@ -1,5 +1,5 @@
 ---
-title: Pulse Agent Registry (63 Agents)
+title: Pulse Agent Registry (66 Agents)
 slug: pulse-engine/agent-registry
 section: Pulse Engine
 order: 30
@@ -65,6 +65,9 @@ Complete catalog of every registered agent in `PULSE_AGENT_REGISTRY` (`src/lib/a
 | `wikipedia.entity.resolver` | `wikipedia` | `research` | Wikipedia Place & Entity Validation Agent | Validates MediaWiki pages and extracts structured geographic/community facts for local SEO grounding. | `src/lib/wikipedia/validate-wikipedia-place-page-openrouter.ts` |
 | `workflow.agentmail.intake-classifier` | `blog-generator` | `research` | AgentMail Inbound Blog Request Classifier | Classifies inbound AgentMail messages and attachments into blog creation requests, draft sources, and context briefs. | `src/lib/agentmail/agentmail-email-intake.ts` |
 | `workflow.drive.folder-disambiguator` | `reporting` | `research` | Google Drive Folder Disambiguation Agent | Selects the matching client and purpose Google Drive destination folder from multiple candidate folders. | `src/lib/google-drive/disambiguate-drive-folder.ts` |
+| `reporting.overview.portfolio-brief` | `reporting` | `decision` | Reporting Portfolio Overview Brief | Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics. | `src/lib/reporting/reporting-overview-brief.ts` |
+| `reporting.overview.site-highlights` | `reporting` | `decision` | Reporting Site Highlights Refresh | Regenerates one client's meeting-note highlights and next-month focus so the Highlights panel can show a new set. | `src/lib/reporting/reporting-site-highlights.ts` |
+| `reporting.overview.fix-plan` | `reporting` | `decision` | Reporting Priority Fix Plan | Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps. | `src/lib/reporting/reporting-fix-plan.ts` |
 | `reporting.automation.email-intro` | `reporting` | `report` | Automation Email Intro & Meeting Notes Agent | Generates executive email intro copy, metric highlights, talking points, and client Q&A from completed automation deliverables. | `src/lib/automation-email-intro.ts` |
 | `content.posts.gap-check` | `blog-generator` | `blog` | Posts Content Gap Check | Counts next-month published and scheduled blog posts for one site, and when short of the site blog quota starts Blog Ideas (GSC) until WordPress upload finishes. | `skills/posts-content-gap-check/SKILL.md` |
 | `content.entities.gap-check` | `entity-sap` | `research` | Entities Content Gap Check | Counts next-month published and scheduled service-area pages for one site, and when short of the site SAP quota runs the locations grid, builds the entity CSV, and creates the missing pages. | `skills/entities-content-gap-check/SKILL.md` |

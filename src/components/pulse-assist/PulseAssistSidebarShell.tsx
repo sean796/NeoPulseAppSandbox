@@ -12,11 +12,15 @@ import { PulseAssistSidebarResizeHandle } from "./PulseAssistSidebarResizeHandle
 import { PulseAssistClock } from "./PulseAssistClock";
 import { PulseAssistHeaderActionsProvider } from "./pulse-assist-header-actions";
 import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions-context";
-import { WorkspacePill } from "@/components/shared/WorkspacePill";
 import type { PulseAssistLayout } from "./PulseAssistRoot";
 import { type SidebarPanel } from "@/lib/pulse-assist/storage";
 import "./pulse-assist-theme.css";
-import { Button } from "@/ui";
+
+const HEADER_ICON_CHIP =
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white";
+
+const CANDY_PANEL_PILL =
+  "inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-base font-medium transition-colors";
 
 type PulseAssistSidebarShellProps = {
   layout?: PulseAssistLayout;
@@ -128,7 +132,7 @@ export function PulseAssistSidebarShell({
   const panelRef = useRef<HTMLDivElement>(null);
   const { width, isResizing, isMobile, handleProps } = usePulseAssistSidebarResize(open);
   const panelLabel =
-    panel === "tasks" ? "Task Manager" : NEO_PULSE_ASSIST_LABEL;
+    panel === "tasks" ? "Jobs" : NEO_PULSE_ASSIST_LABEL;
   const { clearHistory } = useAgentRunsContext();
   const taskManager = useTaskManagerOptional();
   const tasksHasRunning = Boolean(taskManager?.hasRunning);
@@ -199,14 +203,6 @@ export function PulseAssistSidebarShell({
         />
       ) : null}
 
-      <Button
-        pressed={Boolean(open)}
-        variant="quiet"
-        onClick={() => onOpenChange(false)}
-        aria-label="Close sidebar"
-        tabIndex={open ? 0 : -1}
-      />
-
       <div
         id="neo-pulse-sidebar-panel"
         ref={panelRef}
@@ -217,35 +213,39 @@ export function PulseAssistSidebarShell({
       >
         {open && !isMobile ? <PulseAssistSidebarResizeHandle {...handleProps} /> : null}
         {open ? (
-          <div
-            className="pulse-assist-panel-tablist flex h-8 w-full min-w-0 shrink-0 flex-nowrap items-center gap-1 overflow-hidden bg-black px-1"
-            role="tablist"
-            aria-label="Sidebar panel"
-          >
-            {!isMobile ? (
-              <Button
-                size="icon"
-                icon={ChevronRight}
-                variant="tool"
-                onClick={() => onOpenChange(false)}
-                aria-label="Close sidebar and minimize to dock"
-                title="Minimize to dock"
-              />
-            ) : null}
-            <WorkspacePill
-              label="Assist"
-              active={panel === "assist"}
-              square
-              className="h-8 w-auto min-w-0 flex-1 px-2"
-              onClick={() => onPanelChange("assist")}
-            />
-            <WorkspacePill
-              label="Tasks"
-              active={panel === "tasks"}
-              square
-              className="h-8 w-auto min-w-0 flex-1 px-2"
-              onClick={() => onPanelChange("tasks")}
-            />
+          <header className="pulse-assist-drawer-header flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-900 bg-black px-4">
+            <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+              <div className="flex min-w-0 items-center gap-1.5" role="tablist" aria-label="Sidebar panel">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panel === "assist"}
+                  className={cn(
+                    CANDY_PANEL_PILL,
+                    panel === "assist"
+                      ? "bg-zinc-600 text-white"
+                      : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
+                  )}
+                  onClick={() => onPanelChange("assist")}
+                >
+                  Assist
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panel === "tasks"}
+                  className={cn(
+                    CANDY_PANEL_PILL,
+                    panel === "tasks"
+                      ? "bg-zinc-600 text-white"
+                      : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
+                  )}
+                  onClick={() => onPanelChange("tasks")}
+                >
+                  Jobs
+                </button>
+              </div>
+            </div>
             <SidebarIconCluster
               panel={panel}
               isMobile={isMobile}
@@ -259,11 +259,22 @@ export function PulseAssistSidebarShell({
                 });
               }}
             />
-          </div>
+          </header>
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {open ? children : null}
         </div>
+        {open && !isMobile ? (
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+            className="pulse-assist-panel-close-tab absolute right-full top-1/2 z-40 flex h-11 w-4 -translate-y-1/2 items-center justify-center rounded-l-md border border-r-0 border-white/10 bg-zinc-900/95 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        ) : null}
       </div>
     </div>
     </PulseAssistHeaderActionsProvider>
@@ -285,20 +296,20 @@ function SidebarIconCluster({
   const actions = usePulseAssistHeaderActions();
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-1">
+    <div className="pulse-assist-drawer-header__actions flex h-8 shrink-0 items-center gap-1.5">
       <PulseAssistClock className="shrink-0" />
-      <Button
-        size="icon"
-        icon={Download}
-        variant="tool"
+      <button
+        type="button"
+        className={HEADER_ICON_CHIP}
         aria-label="Download debug log"
         title="Download debug log"
         onClick={() => actions?.get().downloadDebug()}
-      />
-      <Button
-        size="icon"
-        icon={Trash2}
-        variant="tool"
+      >
+        <Download className="h-4 w-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={HEADER_ICON_CHIP}
         aria-label={panel === "tasks" ? "Delete all tasks" : "Clear chat history"}
         title={panel === "tasks" ? "Delete all tasks" : "Clear chat history"}
         onClick={() => {
@@ -308,15 +319,19 @@ function SidebarIconCluster({
           }
           actions?.get().clearChat();
         }}
-      />
+      >
+        <Trash2 className="h-4 w-4" aria-hidden />
+      </button>
       {isMobile ? (
-        <Button
-          size="icon"
-          icon={X}
-          variant="tool"
+        <button
+          type="button"
+          className={HEADER_ICON_CHIP}
           onClick={onClose}
           aria-label="Close sidebar"
-        />
+          title="Close sidebar"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
       ) : null}
     </div>
   );

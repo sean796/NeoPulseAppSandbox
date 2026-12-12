@@ -113,7 +113,7 @@ export function MobileAppShell() {
             onPushNavHandled={() => setChatPushNav(null)}
           />
         ) : null}
-        {activeTab === "assist" ? <MobileAssistScreen /> : null}
+        {activeTab === "assist" ? <MobileAssistScreen headerActions /> : null}
         {activeTab === "agents" ? (
           <MobileAgentsScreen pushRunId={pushRunId} onPushRunHandled={() => setPushRunId(null)} />
         ) : null}

@@ -18,6 +18,7 @@ import {
   baselineClientCards,
   type WeeklySummaryMetrics,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
+import { persistReportingOverviewBrief } from "@/lib/reporting/reporting-overview-share-api";
 
 export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v8";
 
@@ -141,7 +142,7 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
                 type: "array",
                 minItems: 3,
                 maxItems: 5,
-                items: { type: "string", minLength: 1, maxLength: 340 },
+                items: { type: "string", minLength: 1, maxLength: 96 },
               },
               workAndTasks: {
                 type: "array",
@@ -153,7 +154,7 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
                 type: "array",
                 minItems: 2,
                 maxItems: 4,
-                items: { type: "string", minLength: 1, maxLength: 340 },
+                items: { type: "string", minLength: 1, maxLength: 96 },
               },
             },
           },
@@ -163,7 +164,7 @@ export const REPORTING_OVERVIEW_BRIEF_JSON_SCHEMA = {
   },
 } as const;
 
-function buildSiteMetricsEntry(
+export function buildSiteMetricsEntry(
   c: ReturnType<typeof baselineClientCards>[number],
   raw: WeeklySummaryMetrics["clients"][number] | undefined,
 ): Record<string, unknown> {
@@ -457,7 +458,7 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
       "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
       "RECENT WEEK (mandatory): siteHighlights[0] must start with 'Last 7 days' and compare gsc.clicks7d with gsc.clicks7dPrior using gsc.clicks7dPct (search clicks, not sessions). Cite both click counts. If clicks7dPrior is null, state the 7-day click count and that there is no prior week. Never invent a weekly change. The other siteHighlights stay on the monthly picture.",
-      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER a generic title without a specific page and goal); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account).",
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER a generic title without a specific page and goal); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account). Each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters so the client highlights row can show the full line.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -516,6 +517,14 @@ export async function getOrGenerateReportingOverviewBrief(args: {
     generatedAt,
     brief: data,
   });
+  const persisted = await persistReportingOverviewBrief({
+    brief: data,
+    generatedAt,
+    fingerprint,
+  });
+  if (!persisted.ok) {
+    throw new Error(persisted.error || "Could not save the Reporting Overview brief on the Hub.");
+  }
 
   return {
     brief: data,
@@ -610,6 +619,30 @@ const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriori
       .join("\n\n"),
 });
 
+export function updateCachedSiteMeetingNotes(
+  siteId: string,
+  meetingNotes: ClientMeetingNotes,
+  generatedAt = new Date().toISOString(),
+): void {
+  const cached = readLatestCachedReportingOverviewBrief();
+  if (!cached) {
+    throw new Error("Client highlights are not loaded yet.");
+  }
+  const hasCallout = cached.brief.siteCallouts.some((c) => c.siteId === siteId);
+  if (!hasCallout) {
+    throw new Error(`Site ${siteId} has no cached highlights to refresh.`);
+  }
+  const nextCallouts = cached.brief.siteCallouts.map((c) =>
+    c.siteId === siteId ? { ...c, meetingNotes } : c,
+  );
+  writeCachedReportingOverviewBrief({
+    version: 8,
+    fingerprint: cached.fingerprint,
+    generatedAt,
+    brief: { ...cached.brief, siteCallouts: nextCallouts },
+  });
+}
+
 export function updateCachedSitePriorityFixes(
   metrics: WeeklySummaryMetrics,
   siteId: string,
@@ -623,11 +656,12 @@ export function updateCachedSitePriorityFixes(
   const nextCallouts = hasCallout
     ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, fixes } : c))
     : [...cached.brief.siteCallouts, { siteId, fixes }];
+  const nextBrief = { ...cached.brief, siteCallouts: nextCallouts };
   writeCachedReportingOverviewBrief({
     version: 8,
     fingerprint,
     generatedAt,
-    brief: { ...cached.brief, siteCallouts: nextCallouts },
+    brief: nextBrief,
   });
 }
 
@@ -674,5 +708,17 @@ export async function refreshSitePriorityFixes(args: {
   const mergedFixes = [...keptDone, ...freshFixes];
   const generatedAt = new Date().toISOString();
   updateCachedSitePriorityFixes(args.metrics, args.siteId, mergedFixes, generatedAt);
+  const fingerprint = computeReportingMetricsFingerprint(args.metrics);
+  const cached = readCachedReportingOverviewBrief(fingerprint);
+  if (cached) {
+    const persisted = await persistReportingOverviewBrief({
+      brief: cached.brief,
+      generatedAt,
+      fingerprint,
+    });
+    if (!persisted.ok) {
+      throw new Error(persisted.error || "Could not save the Reporting Overview brief on the Hub.");
+    }
+  }
   return { fixes: mergedFixes, generatedAt };
 }

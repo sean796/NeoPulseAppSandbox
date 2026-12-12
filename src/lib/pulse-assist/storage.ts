@@ -9,7 +9,7 @@ export const DEFAULT_SIDEBAR_WIDTH = 480;
 export const DEFAULT_SEO_SIDEBAR_WIDTH = 720;
 export const MIN_SIDEBAR_WIDTH = 360;
 export const MAX_SIDEBAR_WIDTH = 1280;
-export type SidebarPanel = "assist" | "tasks" | "seo" | "details";
+export type SidebarPanel = "assist" | "tasks";
 const ASSIST_HISTORY_MAX = 40;
 const ASSIST_HISTORY_BODY_MAX = 12000;
 
@@ -58,8 +58,10 @@ export function writeSidebarOpen(open: boolean): void {
 export function readSidebarPanel(): SidebarPanel {
   try {
     const v = sessionStorage.getItem(PANEL_KEY);
-    if (v === "tasks" || v === "seo") return v;
-    if (v === "agents" || v === "mastra") return v === "mastra" ? "seo" : "tasks";
+    if (v === "tasks") return v;
+    if (v === "agents" || v === "mastra" || v === "seo" || v === "details") {
+      return v === "agents" ? "tasks" : "assist";
+    }
   } catch {
     /* ignore */
   }
@@ -67,7 +69,6 @@ export function readSidebarPanel(): SidebarPanel {
 }
 
 export function writeSidebarPanel(panel: SidebarPanel): void {
-  if (panel === "details") return;
   try {
     sessionStorage.setItem(PANEL_KEY, panel);
   } catch {

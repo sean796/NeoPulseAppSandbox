@@ -161,9 +161,13 @@ trait Neo_Pulse_App_Pulse_Assist_Ask_Trait_Context_Prompts {
 					self::markdown_format_rules(),
 					self::navigation_link_rules(),
 					self::followup_topic_rules(),
+					self::user_context_block( $body ),
 					self::context_block( $body ),
 					self::properties_context_block( $body ),
+					self::team_roster_block( $body ),
 					self::pulse_assigned_tasks_block( $body ),
+					self::highlights_rules(),
+					self::design_rules(),
 					'Respond with JSON only: {"title":"short topic headline or empty","body":"markdown answer with linked destinations","relatedTopics":["topic-specific follow-up 1","topic-specific follow-up 2","topic-specific follow-up 3"],"links":[{"label":"Teams → Chat","url":"pulse:nav/chat","action":"navigate"}]}. relatedTopics and links are top-level JSON fields only. Never put relatedTopics:, links:, or JSON objects inside body.',
 				)
 			)
@@ -197,13 +201,92 @@ trait Neo_Pulse_App_Pulse_Assist_Ask_Trait_Context_Prompts {
 					self::markdown_format_rules(),
 					self::navigation_link_rules(),
 					self::followup_topic_rules(),
+					self::user_context_block( $body ),
 					self::context_block( $body ),
 					self::properties_context_block( $body ),
+					self::team_roster_block( $body ),
 					self::pulse_assigned_tasks_block( $body ),
+					self::highlights_rules(),
+					self::design_rules(),
 					'Respond with JSON only: {"title":"Plan preview","body":"markdown plan with numbered steps and linked destinations","relatedTopics":["topic-specific follow-up 1","topic-specific follow-up 2"],"links":[{"label":"Teams → Chat","url":"pulse:nav/chat","action":"navigate"}]}',
 				)
 			)
 		);
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 */
+	private static function user_context_block( array $body ): string {
+		$user = isset( $body['user_context'] ) && is_array( $body['user_context'] ) ? $body['user_context'] : array();
+		if ( empty( $user['userId'] ) ) {
+			return '';
+		}
+		$lines   = array( 'Signed-in user:' );
+		$lines[] = '- User id: ' . (int) $user['userId'];
+		if ( ! empty( $user['displayName'] ) ) {
+			$lines[] = '- Display name: ' . sanitize_text_field( (string) $user['displayName'] );
+		}
+		if ( ! empty( $user['email'] ) ) {
+			$lines[] = '- Email: ' . sanitize_email( (string) $user['email'] );
+		}
+		if ( ! empty( $user['role'] ) ) {
+			$lines[] = '- Team role: ' . sanitize_key( (string) $user['role'] );
+		}
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 */
+	private static function team_roster_block( array $body ): string {
+		$ctx = isset( $body['team_context'] ) && is_array( $body['team_context'] ) ? $body['team_context'] : null;
+		if ( ! is_array( $ctx ) || empty( $ctx['teamId'] ) ) {
+			return '';
+		}
+		$lines = array( 'Team roster:' );
+		$lines[] = '- Team: ' . sanitize_text_field( (string) ( $ctx['teamName'] ?? '' ) ) . ' (id ' . (int) $ctx['teamId'] . ')';
+		if ( ! empty( $ctx['activeProjectTitle'] ) ) {
+			$lines[] = '- Active project: ' . sanitize_text_field( (string) $ctx['activeProjectTitle'] );
+		}
+		$members = isset( $ctx['members'] ) && is_array( $ctx['members'] ) ? $ctx['members'] : array();
+		foreach ( $members as $member ) {
+			if ( ! is_array( $member ) ) {
+				continue;
+			}
+			$name = sanitize_text_field( (string) ( $member['displayName'] ?? '' ) );
+			if ( $name === '' ) {
+				continue;
+			}
+			$line = '- Member: ' . $name;
+			if ( ! empty( $member['userId'] ) ) {
+				$line .= ' (userId ' . (int) $member['userId'] . ')';
+			}
+			if ( ! empty( $member['role'] ) ) {
+				$line .= ' [' . sanitize_key( (string) $member['role'] ) . ']';
+			}
+			$lines[] = $line;
+		}
+		$projects = isset( $ctx['projects'] ) && is_array( $ctx['projects'] ) ? $ctx['projects'] : array();
+		foreach ( $projects as $project ) {
+			if ( ! is_array( $project ) ) {
+				continue;
+			}
+			$title = sanitize_text_field( (string) ( $project['title'] ?? '' ) );
+			if ( $title === '' ) {
+				continue;
+			}
+			$lines[] = '- Project: ' . $title . ' (id ' . (int) ( $project['id'] ?? 0 ) . ')';
+		}
+		return implode( "\n", $lines );
+	}
+
+	private static function highlights_rules(): string {
+		return 'Highlights: portfolio brief highlights, client meeting highlights, and changelog weekly highlights live on the Hub. If the researched data block has no highlight snapshot, say the Reporting Overview brief has not been saved yet. Do not invent highlight bullets.';
+	}
+
+	private static function design_rules(): string {
+		return 'Design layer: colors, fonts, report tabs, and widget layouts are Design Surface data. Ask and Plan may describe current design from researched tools. Writes require Build. Brand writes require owner or admin. Reset and delete need confirm true.';
 	}
 
 	/**

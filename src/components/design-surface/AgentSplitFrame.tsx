@@ -25,8 +25,12 @@ export function AgentSplitFrame({ surfaceId, dock, main, className }: AgentSplit
     dockSide === "hidden" ? null : dockWidth ? (
       <div
         data-agent-dock={surfaceId}
-        className="flex h-full min-h-0 shrink-0 flex-col"
-        style={{ width: `${dockWidth}px` }}
+        className="agent-split-dock flex h-full min-h-0 shrink-0 flex-col"
+        style={{
+          ["--agent-dock-width" as string]: `${dockWidth}px`,
+          minWidth: `${dockWidth}px`,
+          width: "max-content",
+        }}
       >
         {dock}
       </div>

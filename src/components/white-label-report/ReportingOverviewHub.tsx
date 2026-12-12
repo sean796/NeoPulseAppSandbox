@@ -581,8 +581,6 @@ function OverviewSiteCard({
     aiVisibilityDelta,
     aiSentimentScore,
   } = card.metrics;
-  const nowLabel = monthLabel || "Last mo";
-  const prevLabel = priorMonthLabel || "Prior";
   const addedLabel = card.tone === "warming" ? formatAddedMonth(addedDate) : null;
 
   const nameAndTone = (
@@ -620,7 +618,12 @@ function OverviewSiteCard({
       <div className={CLIENT_METRIC_TILE_GRID}>
           <SessionCompareTile
             heading="MOM - Clicks"
-            ariaLabel="Month over month clicks"
+            period="month"
+            ariaLabel={
+              monthLabel && priorMonthLabel
+                ? `Month over month clicks, ${monthLabel} vs ${priorMonthLabel}`
+                : "Month over month clicks"
+            }
             headerExtra={
               <>
                 {addedLabel ? (
@@ -630,8 +633,8 @@ function OverviewSiteCard({
               </>
             }
             delta={<MetricPill pill={sessionsDeltaPill(sessionsMonthlyPct, card.tone)} />}
-            nowLabel={nowLabel}
-            priorLabel={prevLabel}
+            nowLabel="Now"
+            priorLabel="Prev"
             current={sessionsMonthly}
             prior={sessionsMonthlyPrior}
             barColor={tone.dot}
@@ -639,11 +642,16 @@ function OverviewSiteCard({
           />
           <SessionCompareTile
             heading="WOW - Clicks"
-            ariaLabel="Week over week clicks"
+            period="week"
+            ariaLabel={
+              weekLabel && priorWeekLabel
+                ? `Week over week clicks, ${weekLabel} vs ${priorWeekLabel}`
+                : "Week over week clicks"
+            }
             headerExtra={<MetricPill pill={weekGrowthPill(clicks7dPct ?? null)} />}
             delta={<MetricPill pill={weekDeltaPill(clicks7dPct ?? null)} />}
-            nowLabel={weekLabel || "This wk"}
-            priorLabel={priorWeekLabel || "Last wk"}
+            nowLabel="Now"
+            priorLabel="Prev"
             current={clicks7d ?? null}
             prior={clicks7dPrior ?? null}
             barColor="#84bd00"

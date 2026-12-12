@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-07T01:47:20.071Z",
+  "generatedAt": "2026-12-12T17:03:43.507Z",
   "modules": [
     {
       "id": "dashboard/properties",
@@ -236,6 +236,27 @@
       ],
       "relatedModules": [
         "dashboard/agent-library"
+      ]
+    },
+    {
+      "id": "dashboard/design",
+      "label": "Design",
+      "menuPath": "Dashboard → Settings → Design",
+      "section": "dashboard",
+      "hash": "#settings",
+      "pulseNav": "pulse:nav/dashboard/design",
+      "managerTab": "dashboard",
+      "dashboardCluster": "design",
+      "description": "Design Surface: colors, fonts, report tabs, and widget layouts.",
+      "aliases": [
+        "design",
+        "design surface",
+        "brand design",
+        "report design"
+      ],
+      "relatedModules": [
+        "dashboard/properties",
+        "dashboard/changelog"
       ]
     },
     {

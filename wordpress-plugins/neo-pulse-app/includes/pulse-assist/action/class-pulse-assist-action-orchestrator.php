@@ -64,7 +64,7 @@ class Neo_Pulse_App_Pulse_Assist_Action_Orchestrator {
 		}
 
 		$read_tools = isset( $plan['readTools'] ) && is_array( $plan['readTools'] ) ? $plan['readTools'] : array();
-		$read_payload = Neo_Pulse_App_Pulse_Assist_Action_Executor::fetch_read_tools( $read_tools, $body, $user_id );
+		$read_payload = Neo_Pulse_App_Pulse_Assist_Action_Executor::fetch_read_tools( $read_tools, $body, $user_id, $message );
 
 		$emit_event(
 			array(

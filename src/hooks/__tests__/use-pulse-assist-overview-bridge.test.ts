@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildOverviewBridgeSyncPatch } from "../use-pulse-assist-overview-bridge";
 
 describe("usePulseAssistOverviewBridge", () => {
-  it("buildOverviewBridgeSyncPatch keeps postId 0 and passes expand context", () => {
+  it("buildOverviewBridgeSyncPatch keeps postId 0 when missing and passes expand context", () => {
     expect(
       buildOverviewBridgeSyncPatch({
         sitemapSource: "pages",
@@ -16,6 +16,22 @@ describe("usePulseAssistOverviewBridge", () => {
       expandedPageUrl: "https://example.com/solar/",
       expandedPageTitle: "Solar Page",
       postId: 0,
+    });
+  });
+
+  it("buildOverviewBridgeSyncPatch keeps a real expanded postId", () => {
+    expect(
+      buildOverviewBridgeSyncPatch({
+        sitemapSource: "pages",
+        expandedPageUrl: "https://example.com/solar/",
+        expandedPageTitle: "Solar Page",
+        postId: 42,
+      }),
+    ).toEqual({
+      sitemapSource: "pages",
+      expandedPageUrl: "https://example.com/solar/",
+      expandedPageTitle: "Solar Page",
+      postId: 42,
     });
   });
 

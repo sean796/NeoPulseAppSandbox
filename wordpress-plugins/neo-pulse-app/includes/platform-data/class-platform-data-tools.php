@@ -97,7 +97,7 @@ class Neo_Pulse_App_Platform_Data_Tools {
 		$tools = array();
 
 		if ( Neo_Pulse_App_Platform_Inventory::inventory_configured( $body ) ) {
-			foreach ( array( 'inventory_meta', 'inventory_grep', 'inventory_recent', 'inventory_scheduled', 'post_creator_status' ) as $id ) {
+			foreach ( array( 'inventory_meta', 'inventory_grep', 'inventory_recent', 'inventory_scheduled', 'inventory_audit', 'inventory_grade', 'post_creator_status' ) as $id ) {
 				if ( isset( self::$descriptions[ $id ] ) ) {
 					$tools[] = array(
 						'id'          => $id,

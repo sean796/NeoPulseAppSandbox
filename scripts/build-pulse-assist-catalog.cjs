@@ -148,6 +148,19 @@ const ASSIST_APP_MODULES = [
     aliases: ["changelog", "release notes", "app updates"],
     relatedModules: ["dashboard/agent-library"],
   },
+  {
+    id: "dashboard/design",
+    label: "Design",
+    menuPath: "Dashboard → Settings → Design",
+    section: "dashboard",
+    hash: "#settings",
+    pulseNav: "pulse:nav/dashboard/design",
+    managerTab: "dashboard",
+    dashboardCluster: "design",
+    description: "Design Surface: colors, fonts, report tabs, and widget layouts.",
+    aliases: ["design", "design surface", "brand design", "report design"],
+    relatedModules: ["dashboard/properties", "dashboard/changelog"],
+  },
   // Teams
   {
     id: "users",

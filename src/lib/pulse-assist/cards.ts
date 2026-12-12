@@ -56,6 +56,34 @@ export function snapshotCardForHistory(card: AssistCard | null | undefined): Ass
   if (card.details_drawer) {
     snap.details_drawer = card.details_drawer;
   }
+  if (card.table) {
+    snap.table = card.table;
+  }
+  if (Array.isArray(card.steps) && card.steps.length) {
+    snap.steps = card.steps;
+  }
+  if (card.recipe_key) {
+    snap.recipe_key = String(card.recipe_key).slice(0, 80);
+  }
+  if (card.recipe_keyword) {
+    snap.recipe_keyword = String(card.recipe_keyword).slice(0, 80);
+  }
+  if (card.project_id) {
+    snap.project_id = card.project_id;
+  }
+  if (card.action_result) {
+    snap.action_result = {
+      ...(snap.action_result ?? {}),
+      createdTaskIds: card.action_result.createdTaskIds,
+      createdProjectId: card.action_result.createdProjectId,
+      projectId: card.action_result.projectId,
+      updatedTaskIds: card.action_result.updatedTaskIds,
+      post_id: card.action_result.post_id ?? snap.action_result?.post_id,
+      title: card.action_result.title
+        ? String(card.action_result.title).slice(0, 120)
+        : snap.action_result?.title,
+    };
+  }
   return snap;
 }
 

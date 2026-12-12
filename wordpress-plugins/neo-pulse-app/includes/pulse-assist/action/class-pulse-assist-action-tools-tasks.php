@@ -309,6 +309,13 @@ class Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks {
 			case 'tasks_save_template':
 			case 'tasks_delete_template':
 				return Neo_Pulse_App_Pulse_Assist_Action_Tools_Templates::run( $tool_id, $args, $body, $user_id );
+			case 'tasks_list_notes':
+			case 'tasks_add_note':
+			case 'tasks_create_subtask':
+			case 'tasks_archive':
+			case 'tasks_delete':
+			case 'tasks_correlate_stat':
+				return Neo_Pulse_App_Pulse_Assist_Action_Tools_Task_Extra::run( $tool_id, $args, $body, $user_id );
 			default:
 				return array( 'ok' => false, 'error' => 'Unknown task tool.' );
 		}
@@ -368,6 +375,7 @@ class Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks {
 		if ( ! $task ) {
 			return array( 'ok' => false, 'error' => 'Could not create task.' );
 		}
+		Neo_Pulse_App_Pulse_Assist_Action_Tools_Task_Extra::correlate_created( $team_id, (int) ( $task['id'] ?? 0 ) );
 		return array(
 			'ok'        => true,
 			'task'      => $task,
@@ -420,11 +428,19 @@ class Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks {
 				'status'      => isset( $row['status'] ) ? sanitize_text_field( (string) $row['status'] ) : 'todo',
 				'description' => isset( $row['description'] ) ? sanitize_textarea_field( (string) $row['description'] ) : '',
 				'dueDate'     => isset( $row['dueDate'] ) ? sanitize_text_field( (string) $row['dueDate'] ) : '',
+				'tagIds'      => isset( $row['tagIds'] ) && is_array( $row['tagIds'] ) ? $row['tagIds'] : ( isset( $args['tagIds'] ) && is_array( $args['tagIds'] ) ? $args['tagIds'] : array() ),
 			);
+			if ( ! empty( $row['wordpressSiteId'] ) || ! empty( $args['wordpressSiteId'] ) ) {
+				$payload['wordpressSiteId'] = sanitize_text_field( (string) ( $row['wordpressSiteId'] ?? $args['wordpressSiteId'] ) );
+			}
+			if ( isset( $row['recurrenceRule'] ) || isset( $args['recurrenceRule'] ) ) {
+				$payload['recurrenceRule'] = sanitize_text_field( (string) ( $row['recurrenceRule'] ?? $args['recurrenceRule'] ) );
+			}
 			$task = Neo_Pulse_App_Tasks_Store::create_task( $team_id, $project_id, $user_id, $payload );
 			if ( $task ) {
 				$created[] = $task;
 				$ids[]     = (int) ( $task['id'] ?? 0 );
+				Neo_Pulse_App_Pulse_Assist_Action_Tools_Task_Extra::correlate_created( $team_id, (int) ( $task['id'] ?? 0 ) );
 			}
 		}
 

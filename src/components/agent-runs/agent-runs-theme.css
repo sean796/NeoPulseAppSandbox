@@ -463,6 +463,17 @@
   white-space: nowrap;
 }
 
+.task-manager-site-picker-row {
+  gap: 0.375rem;
+  padding: 0;
+  background: transparent;
+}
+
+.task-manager-site-picker-row .task-manager-candy-filter,
+.task-manager-site-picker-row .agent-runs-bucket-select-slot button[role="combobox"] {
+  border-radius: 9999px !important;
+}
+
 .agent-runs-site-filter-panel {
   background: var(--agent-runs-surface, var(--pulse-assist-surface, hsl(0 0% 6%)));
   padding: 0.375rem 0;

@@ -41,7 +41,7 @@ export async function consumeAssistNdjsonStream(
       if (!trimmed) continue;
       try {
         const evt = JSON.parse(trimmed) as AssistStreamEvent;
-        await handleStreamEvent(evt, handlers, ackShownAtRef, (c) => {
+        await handleStreamEvent(evt, handlers, ackShownAtRef, pendingChips, (c) => {
           pendingChips = c;
         });
         if (evt.status === "done") {
@@ -58,7 +58,7 @@ export async function consumeAssistNdjsonStream(
   if (buffer.trim()) {
     try {
       const evt = JSON.parse(buffer.trim()) as AssistStreamEvent;
-      await handleStreamEvent(evt, handlers, ackShownAtRef, (c) => {
+      await handleStreamEvent(evt, handlers, ackShownAtRef, pendingChips, (c) => {
         pendingChips = c;
       });
       if (evt.status === "done") {
@@ -78,6 +78,7 @@ async function handleStreamEvent(
   evt: AssistStreamEvent,
   handlers: StreamHandlers,
   ackShownAtRef: { value: number },
+  pendingChips: Extract<AssistStreamEvent, { status: "chips" }> | null,
   setPendingChips: (evt: Extract<AssistStreamEvent, { status: "chips" }>) => void,
 ): Promise<void> {
   if (evt.status === "ack" && evt.text) {
@@ -112,8 +113,26 @@ async function handleStreamEvent(
     const minWait = ackShownAtRef.value > 0 ? ACK_TO_CARD_MIN_MS - elapsed : 0;
     if (minWait > 0) await sleep(minWait);
 
-    handlers.onDone?.(evt as AssistStreamEvent & { status: "done" });
+    handlers.onDone?.(mergeStreamChipsIntoDone(evt as AssistStreamEvent & { status: "done" }, pendingChips));
   }
+}
+
+export function mergeStreamChipsIntoDone(
+  evt: AssistStreamEvent & { status: "done" },
+  pendingChips: Extract<AssistStreamEvent, { status: "chips" }> | null,
+): AssistStreamEvent & { status: "done" } {
+  if (!pendingChips?.relatedTopics?.length) return evt;
+  const cardTopics = evt.card?.relatedTopics;
+  if (Array.isArray(cardTopics) && cardTopics.length > 0) {
+    return { ...evt, relatedTopics: pendingChips.relatedTopics };
+  }
+  return {
+    ...evt,
+    relatedTopics: pendingChips.relatedTopics,
+    card: evt.card
+      ? { ...evt.card, relatedTopics: pendingChips.relatedTopics }
+      : evt.card,
+  };
 }
 
 export async function processNdjsonEvents(

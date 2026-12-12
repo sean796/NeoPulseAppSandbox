@@ -133,7 +133,7 @@ describe("pulse assist action tools", () => {
 
     const lead = readPhp("includes/pulse-assist/action/class-pulse-assist-action-lead-agent.php");
     expect(lead).toContain("compoundProjectTask");
-    expect(lead).toContain("Task', 'Project', 'Due");
+    expect(lead).toContain('["Task","Project","Due"]');
 
     const orchestrator = readPhp("includes/pulse-assist/action/class-pulse-assist-action-orchestrator.php");
     expect(orchestrator).toContain("Created project and ");
@@ -171,5 +171,32 @@ describe("pulse assist action tools", () => {
     const newProject = readFileSync(join(root, "../../src/components/manager/tasks/NewProjectDialog.tsx"), "utf8");
     expect(newProject).toContain("Save as template");
     expect(newProject).toContain('placeholder="Client"');
+  });
+
+  it("offers inventory grade and audit plus new Assist tools", () => {
+    const platform = readPhp("includes/platform-data/class-platform-data-tools.php");
+    expect(platform).toContain("inventory_audit");
+    expect(platform).toContain("inventory_grade");
+    expect(platform).toContain("'inventory_audit', 'inventory_grade'");
+
+    const registry = readPhp("includes/pulse-assist/action/class-pulse-assist-action-registry.php");
+    expect(registry).toContain("design_get_my");
+    expect(registry).toContain("highlights_portfolio_brief");
+    expect(registry).toContain("skills_semrush_safe_fix_run");
+    expect(registry).toContain("tasks_add_note");
+    expect(registry).toContain("tasks_correlate_stat");
+
+    const handlers = readPhp("includes/pulse-assist/class-pulse-assist-route-handlers.php");
+    expect(handlers).toContain("apply_cors_headers");
+    expect(handlers).toContain("attach_user_context");
+
+    const intent = readPhp("includes/pulse-assist/action/class-pulse-assist-action-intent.php");
+    expect(intent).toContain("json_completion");
+    expect(intent).toContain("design|highlights|stats|skills|product_help");
+
+    const executor = readPhp("includes/pulse-assist/action/class-pulse-assist-action-executor.php");
+    expect(executor).toContain("prefetch_args");
+    expect(executor).toContain("Action_Tools_Design");
+    expect(executor).toContain("Action_Tools_Skills");
   });
 });

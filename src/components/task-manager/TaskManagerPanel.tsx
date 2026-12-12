@@ -145,11 +145,11 @@ export function TaskManagerPanel() {
   }, [tasks, siteFilter, kindFilter]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col px-4 py-3.5">
       <div className="agent-runs-body">
         <div className="agent-runs-list">
           <div className="agent-runs-site-picker">
-            <div className="agent-runs-site-picker-row" style={PICKER_ROW_STYLE}>
+            <div className="agent-runs-site-picker-row task-manager-site-picker-row" style={PICKER_ROW_STYLE}>
               <AgentRunsHeaderSiteFilter
                 value={siteFilter}
                 options={siteFilterOptions}
@@ -157,6 +157,7 @@ export function TaskManagerPanel() {
                   setSiteFilter(next);
                   setExpandedTaskId(null);
                 }}
+                className="task-manager-candy-filter rounded-full"
               />
               <span className="agent-runs-site-picker-row__divider" aria-hidden />
               <div

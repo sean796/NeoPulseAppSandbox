@@ -24,6 +24,7 @@ class Neo_Pulse_App_Pulse_Assist_Route_Handlers {
 			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => false, 'error' => 'Unauthorized' ), 401 );
 			return;
 		}
+		$body = self::attach_user_context( $body, $user );
 
 		if ( $subpath === 'ack' && $method === 'POST' ) {
 			$history = isset( $body['history'] ) && is_array( $body['history'] ) ? $body['history'] : array();
@@ -54,6 +55,7 @@ class Neo_Pulse_App_Pulse_Assist_Route_Handlers {
 			ob_end_clean();
 		}
 
+		Neo_Pulse_App_Api_Dispatcher::apply_cors_headers();
 		status_header( 200 );
 		header( 'Content-Type: application/x-ndjson' );
 
@@ -80,6 +82,33 @@ class Neo_Pulse_App_Pulse_Assist_Route_Handlers {
 				)
 			);
 		}
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 * @param array<string,mixed> $user
+	 * @return array<string,mixed>
+	 */
+	private static function attach_user_context( array $body, array $user ): array {
+		$user_id = (int) ( $user['id'] ?? 0 );
+		$role    = '';
+		$team_id = 0;
+		if ( isset( $body['team_context'] ) && is_array( $body['team_context'] ) ) {
+			$team_id = (int) ( $body['team_context']['teamId'] ?? 0 );
+		}
+		if ( $team_id > 0 && $user_id > 0 ) {
+			$membership = Neo_Pulse_App_Teams_Store::get_membership( $team_id, $user_id );
+			if ( is_array( $membership ) ) {
+				$role = sanitize_key( (string) ( $membership['access_role'] ?? '' ) );
+			}
+		}
+		$body['user_context'] = array(
+			'userId'      => $user_id,
+			'displayName' => sanitize_text_field( (string) ( $user['display_name'] ?? '' ) ),
+			'email'       => sanitize_email( (string) ( $user['email'] ?? '' ) ),
+			'role'        => $role,
+		);
+		return $body;
 	}
 
 	private static function send_no_cache_headers(): void {

@@ -75,6 +75,8 @@ class Neo_Pulse_App_Pulse_Assist_Ask {
 				return;
 			}
 
+			$data_research = Neo_Pulse_App_Pulse_Assist_Data_Tools::research_for_message( $message, $history, $body, null, $emit );
+			$body['build_data_research'] = $data_research;
 			$action = Neo_Pulse_App_Pulse_Assist_Action_Orchestrator::run( $message, $history, $body, 'build', $user_id, $emit );
 			$card   = ( $action['handled'] && is_array( $action['card'] ) ) ? $action['card'] : self::build_no_action_card();
 			Neo_Pulse_App_Chat_Openrouter::clear_request_api_key();
@@ -251,10 +253,11 @@ class Neo_Pulse_App_Pulse_Assist_Ask {
 		$history = self::normalize_history( isset( $body['history'] ) && is_array( $body['history'] ) ? $body['history'] : array() );
 		$user_id = self::current_user_id();
 		if ( $submode === 'build' ) {
-			$action        = Neo_Pulse_App_Pulse_Assist_Action_Orchestrator::run( $message, $history, $body, 'build', $user_id, null );
-			$card          = ( ! empty( $action['handled'] ) && is_array( $action['card'] ) ) ? $action['card'] : self::build_no_action_card();
-			$research      = null;
-			$data_research = null;
+			$data_research = Neo_Pulse_App_Pulse_Assist_Data_Tools::research_for_message( $message, $history, $body, null, null );
+			$body['build_data_research'] = $data_research;
+			$action   = Neo_Pulse_App_Pulse_Assist_Action_Orchestrator::run( $message, $history, $body, 'build', $user_id, null );
+			$card     = ( ! empty( $action['handled'] ) && is_array( $action['card'] ) ) ? $action['card'] : self::build_no_action_card();
+			$research = null;
 		} else {
 			$research      = self::research_modules_for_message( $message, $history, $body );
 			$data_research = Neo_Pulse_App_Pulse_Assist_Data_Tools::research_for_message( $message, $history, $body, $research );
@@ -326,6 +329,8 @@ class Neo_Pulse_App_Pulse_Assist_Ask {
 			return array( 200, Neo_Pulse_App_Pulse_Assist_Automation_Intent::dispatch_card( $automation ) );
 		}
 
+		$data_research = Neo_Pulse_App_Pulse_Assist_Data_Tools::research_for_message( $message, $history, $body, null, null );
+		$body['build_data_research'] = $data_research;
 		$action  = Neo_Pulse_App_Pulse_Assist_Action_Orchestrator::run( $message, $history, $body, 'build', $user_id, null );
 		Neo_Pulse_App_Chat_Openrouter::clear_request_api_key();
 		if ( ! empty( $action['handled'] ) && is_array( $action['card'] ) ) {

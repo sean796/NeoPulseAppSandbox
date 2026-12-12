@@ -27,8 +27,18 @@ class Neo_Pulse_App_Pulse_Assist_Action_Registry {
 			'executions_list_for_task'    => 'List execution jobs for a task (requires taskId).',
 			'team_list_members'    => 'List active team members for assignee resolution.',
 			'tasks_list_templates' => 'List task project templates.',
+			'tasks_list_notes'     => 'List notes on a task (requires taskId).',
 			'recipes_list'         => 'List automation recipe catalog entries with optional filters.',
 			'recipes_describe'     => 'Describe one automation recipe by keyword (actions, triggers, prerequisites).',
+			'design_list_controls' => 'List Design Surface controls (colors, type, tabs).',
+			'design_get_my'        => 'Read the signed-in user design document.',
+			'design_get_layout_map'=> 'Read the layout map for a design target.',
+			'design_get_surface_layout' => 'Read widget layout for a surface (requires surfaceId).',
+			'design_list_brands'   => 'List brand design documents.',
+			'design_get_brand'     => 'Read one brand design (requires brand).',
+			'highlights_portfolio_brief' => 'Read the saved Reporting Overview portfolio brief.',
+			'highlights_site_callouts'   => 'Read site callouts from the saved overview brief. Optional siteId.',
+			'highlights_changelog'       => 'Read recent changelog highlights.',
 		);
 
 		foreach ( $read as $id => $desc ) {
@@ -55,6 +65,20 @@ class Neo_Pulse_App_Pulse_Assist_Action_Registry {
 			'post_creator_execute' => 'Queue a post creator agent run. Params: postCount, keywordSource, optionalPrompt, scheduleTimesPerMonth, scheduleStartDay, scheduleStartTime, featuredImage, postDestination, wordpressSiteId.',
 			'recipes_install'      => 'Install an automation recipe as a site-bound automation project.',
 			'recipes_run'          => 'Evaluate or run an automation recipe (mode: evaluate, now, install_only).',
+			'tasks_add_note'       => 'Add a note to a task (requires taskId and body).',
+			'tasks_create_subtask' => 'Create a subtask under parentTaskId.',
+			'tasks_archive'        => 'Archive a done task (requires taskId).',
+			'tasks_delete'         => 'Delete a task (requires taskId and confirm true).',
+			'tasks_correlate_stat' => 'Bind a task to site stats with the existing correlator (requires taskId).',
+			'design_patch_my'      => 'Patch the signed-in user design. Params: patch.',
+			'design_reset_my'      => 'Reset the signed-in user design. Requires confirm true.',
+			'design_set_surface_layout' => 'Replace widget layout on an own surface. Params: surfaceId, layout.',
+			'design_batch_widget_ops'   => 'Run widget ops on an own surface. Params: surfaceId, ops.',
+			'design_reset_surface'      => 'Reset a surface layout. Requires confirm true.',
+			'design_patch_brand'        => 'Patch a brand design. Owner or admin only.',
+			'design_reset_brand'        => 'Reset a brand design. Owner or admin only. Requires confirm true.',
+			'design_create_brand'       => 'Create a brand design. Owner or admin only.',
+			'skills_semrush_safe_fix_run' => 'Queue Semrush Safe Fix for a site. Params: siteId or wordpressSiteId.',
 		);
 
 		foreach ( $write as $id => $desc ) {

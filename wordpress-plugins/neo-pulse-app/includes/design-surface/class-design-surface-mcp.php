@@ -97,6 +97,19 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 	 * @param array<string,mixed> $a
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
+	/**
+	 * Run a design tool for a signed-in Pulse user. Used by Assist. Does not accept MCP tokens.
+	 *
+	 * @param array<string,mixed> $a
+	 * @return array{status:int,body:array<string,mixed>}
+	 */
+	public static function invoke_assist_tool( string $name, int $user_id, array $a ): array {
+		if ( $user_id <= 0 ) {
+			return array( 'status' => 401, 'body' => array( 'ok' => false, 'error' => 'Sign in to use design tools.' ) );
+		}
+		return self::run_tool( $name, $user_id, $a );
+	}
+
 	private static function run_tool( string $name, int $user_id, array $a ): array {
 		$svc = Neo_Pulse_App_Design_Surface_Service::class;
 		switch ( $name ) {

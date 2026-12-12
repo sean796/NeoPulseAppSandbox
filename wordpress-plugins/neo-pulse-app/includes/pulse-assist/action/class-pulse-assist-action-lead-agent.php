@@ -28,14 +28,15 @@ class Neo_Pulse_App_Pulse_Assist_Action_Lead_Agent {
   "previewTable": {"columns":["Task","Assignee","Project"],"rows":[["",""]]},
   "toolCalls": [{"tool":"tasks_create_batch","args":{"projectId":0,"tasks":[{"title":"","assigneeIds":[]}]}}],
   "submode_switch": "",
-  "suggested_actions": []
+  "suggested_actions": [],
+  "compoundProjectTask": false
 }
 For new project creation use:
 {"tool":"tasks_create_project","args":{"title":"Project name","keyword":"","description":""}}
 Rules:
 - For Ask/Plan preview: toolCalls may list planned writes but they will NOT run unless submode is build.
 - Use tasks_create_project when the user wants to create/add a new team project (not tasks inside an existing project).
-- When the user asks for a new project AND task(s), emit tasks_create_project first, then tasks_create or tasks_create_batch with projectId 0 (executor chains to the new project).
+- When the user asks for a new project AND task(s), emit tasks_create_project first, then tasks_create or tasks_create_batch with projectId 0 (executor chains to the new project). Set compoundProjectTask true for that compound request.
 - Use tasks_create or tasks_create_batch when assigning work inside an existing project.
 - Use short professional titles in title case. Include active site/client name in optimization task titles when relevant.
 - Assignee userIds must come from slice reports or team members.
@@ -56,14 +57,26 @@ Rules:
 - When user asks what automations exist, use recipes_list first, then summarize in previewBody.
 - Post creator: use post_creator_execute for immediate runs (postCount, optionalPrompt, scheduleTimesPerMonth, scheduleStartDay, wordpressSiteId). Install monthly-post-creator or monthly-3-posts-editorial via recipes_install for recurring calendar automations.
 - GSC reporting: use gsc_reporting_execute for an immediate MoM or YoY Search Console report (comparePreset mom|yoy, saveToDisk, wordpressSiteId). Install gsc-monthly-mom-report or gsc-monthly-yoy-report via recipes_install for a monthly calendar automation.
-- PPC / Google Ads reporting: use ads_reporting_execute for an immediate MoM or YoY Ads spend report (comparePreset mom|yoy, saveToDisk, wordpressSiteId). Requires a 10-digit Google Ads customer ID on the property. Install ads-monthly-mom-report or ads-monthly-yoy-report via recipes_install for a monthly calendar automation. Do not use gsc_reporting_execute for Ads or PPC spend. Do not send PPC report requests to the PPC Google campaign builder.';
+- PPC / Google Ads reporting: use ads_reporting_execute for an immediate MoM or YoY Ads spend report (comparePreset mom|yoy, saveToDisk, wordpressSiteId). Requires a 10-digit Google Ads customer ID on the property. Install ads-monthly-mom-report or ads-monthly-yoy-report via recipes_install for a monthly calendar automation. Do not use gsc_reporting_execute for Ads or PPC spend. Do not send PPC report requests to the PPC Google campaign builder.
+- Tasks update/list Pulse-assigned/execution: tasks_update, tasks_list_pulse_assigned, executions_start, executions_get, executions_list_for_task.
+- Notes/subtasks/archive/delete: tasks_list_notes, tasks_add_note, tasks_create_subtask, tasks_archive, tasks_delete (confirm true). After create, tasks_correlate_stat may bind stats.
+- Design reads: design_list_controls, design_get_my, design_get_layout_map, design_get_surface_layout, design_list_brands, design_get_brand. Writes in Build: design_patch_my, design_reset_my (confirm true), design_set_surface_layout, design_batch_widget_ops, design_reset_surface. Brand writes only for owner/admin: design_patch_brand, design_reset_brand, design_create_brand.
+- Highlights: highlights_portfolio_brief, highlights_site_callouts, highlights_changelog. If the brief is missing, say so. Do not invent highlights.
+- Skills: skills_semrush_safe_fix_run queues Semrush Safe Fix. Use it only in Build.
+- Pass site, recurrenceRule, and tagIds on tasks_create_batch rows.
+Registered tools:
+' . implode( "\n", Neo_Pulse_App_Pulse_Assist_Action_Registry::catalog_lines() );
 
 		$user = "Submode: {$submode}\nExecute writes: " . ( $execute_writes ? 'yes' : 'no' ) . "\n";
 		$user .= "User message:\n{$message}\n\n";
 		$user .= 'Intent plan: ' . wp_json_encode( $plan, JSON_UNESCAPED_SLASHES ) . "\n";
 		$user .= 'Read tools: ' . wp_json_encode( $read_payload, JSON_UNESCAPED_SLASHES ) . "\n";
 		$user .= 'Slice reports: ' . wp_json_encode( $slice_reports, JSON_UNESCAPED_SLASHES ) . "\n";
-		$user .= 'Team context: ' . wp_json_encode( $body['team_context'] ?? array(), JSON_UNESCAPED_SLASHES );
+		$user .= 'Team context: ' . wp_json_encode( $body['team_context'] ?? array(), JSON_UNESCAPED_SLASHES ) . "\n";
+		$user .= 'User: ' . wp_json_encode( $body['user_context'] ?? array(), JSON_UNESCAPED_SLASHES ) . "\n";
+		if ( ! empty( $body['build_data_research']['block'] ) ) {
+			$user .= 'Build stats research:' . "\n" . (string) $body['build_data_research']['block'] . "\n";
+		}
 
 		$parsed = Neo_Pulse_App_Chat_Openrouter::json_completion(
 			array(
@@ -78,7 +91,15 @@ Rules:
 		);
 
 		if ( ! is_array( $parsed ) ) {
-			return self::fallback_plan( $message, $body, $submode );
+			return array(
+				'intentSummary'     => '',
+				'previewBody'       => 'Lead agent returned invalid JSON.',
+				'previewTable'      => null,
+				'toolCalls'         => array(),
+				'submode_switch'    => '',
+				'suggested_actions' => array(),
+				'compoundProjectTask' => false,
+			);
 		}
 
 		$tool_calls = isset( $parsed['toolCalls'] ) && is_array( $parsed['toolCalls'] ) ? $parsed['toolCalls'] : array();
@@ -91,6 +112,7 @@ Rules:
 			'toolCalls'         => self::normalize_tool_calls( $tool_calls ),
 			'submode_switch'    => (string) ( $parsed['submode_switch'] ?? ( $submode === 'ask' && count( $tool_calls ) > 0 ? 'build' : '' ) ),
 			'suggested_actions' => isset( $parsed['suggested_actions'] ) && is_array( $parsed['suggested_actions'] ) ? $parsed['suggested_actions'] : array(),
+			'compoundProjectTask' => ! empty( $parsed['compoundProjectTask'] ),
 		);
 	}
 
@@ -120,165 +142,4 @@ Rules:
 		return array_slice( $out, 0, 5 );
 	}
 
-	/**
-	 * @param array<string,mixed> $body
-	 * @return array<string,mixed>
-	 */
-	private static function fallback_plan( string $message, array $body, string $submode ): array {
-		$lower = strtolower( trim( $message ) );
-		if ( Neo_Pulse_App_Pulse_Assist_Action_Intent::is_project_create_message( $lower, $body ) ) {
-			$project_title = Neo_Pulse_App_Pulse_Assist_Action_Intent::extract_project_title( $message );
-			if ( $project_title === '' ) {
-				$project_title = Neo_Pulse_App_Pulse_Assist_Action_Intent::normalize_display_title( sanitize_text_field( trim( $message ) ) );
-			}
-			$is_compound    = Neo_Pulse_App_Pulse_Assist_Action_Intent::is_compound_project_task_message( $lower );
-			$task_hint      = Neo_Pulse_App_Pulse_Assist_Action_Intent::extract_task_title_hint( $message );
-			$task_title     = Neo_Pulse_App_Pulse_Assist_Action_Intent::build_task_title_from_hint( $task_hint, $body );
-			$first_of_month = Neo_Pulse_App_Pulse_Assist_Action_Intent::message_mentions_first_of_month( $message );
-			$due_date       = $first_of_month ? Neo_Pulse_App_Pulse_Assist_Action_Intent::next_first_of_month_iso() : '';
-			$due_label      = $first_of_month ? gmdate( 'M j, Y', strtotime( $due_date ) ) : '';
-
-			$tool_calls = array();
-			if ( $project_title !== '' ) {
-				$tool_calls[] = array(
-					'tool' => 'tasks_create_project',
-					'args' => array(
-						'title'       => $project_title,
-						'keyword'     => sanitize_title( $project_title ),
-						'description' => '',
-					),
-				);
-			}
-			if ( $is_compound && $task_title !== '' ) {
-				$task_args = array(
-					'title'     => $task_title,
-					'projectId' => 0,
-				);
-				if ( $due_date !== '' ) {
-					$task_args['dueDate'] = $due_date;
-				}
-				$tool_calls[] = array(
-					'tool' => 'tasks_create',
-					'args' => $task_args,
-				);
-			}
-
-			$preview_table = null;
-			if ( $is_compound && $project_title !== '' && $task_title !== '' ) {
-				$preview_table = array(
-					'columns' => array( 'Task', 'Project', 'Due' ),
-					'rows'    => array( array( $task_title, $project_title, $due_label ) ),
-				);
-			} elseif ( $project_title !== '' ) {
-				$preview_table = array(
-					'columns' => array( 'Project', 'Keyword' ),
-					'rows'    => array( array( $project_title, sanitize_title( $project_title ) ) ),
-				);
-			}
-
-			$preview_body = '';
-			if ( $is_compound && $project_title !== '' && $task_title !== '' ) {
-				$preview_body = 'Create project "' . $project_title . '" and add task "' . $task_title . '"';
-				if ( $due_label !== '' ) {
-					$preview_body .= ' due ' . $due_label;
-				}
-				$preview_body .= '.';
-			} elseif ( $project_title !== '' ) {
-				$preview_body = 'Create project "' . $project_title . '".';
-			} else {
-				$preview_body = 'Could not extract a project name. Try "create a project called Your Project Name".';
-			}
-
-			return array(
-				'intentSummary'        => $is_compound ? 'Create project and task' : 'Create task project',
-				'previewBody'          => $preview_body,
-				'previewTable'         => $preview_table,
-				'toolCalls'            => $tool_calls,
-				'submode_switch'       => $submode === 'ask' ? 'build' : '',
-				'suggested_actions'    => array( 'Switch to Build mode', 'Open Tasks tab' ),
-				'compoundProjectTask'  => $is_compound,
-			);
-		}
-
-		if ( Neo_Pulse_App_Pulse_Assist_Action_Intent::is_template_message( $lower ) ) {
-			$template_keyword = '';
-			if ( preg_match( '/template\s+(?:called\s+)?["\']?([a-z0-9-]+)["\']?/i', $message, $m ) ) {
-				$template_keyword = sanitize_title( (string) $m[1] );
-			} elseif ( preg_match( '/from\s+([a-z0-9-]+)\s+template/i', $message, $m ) ) {
-				$template_keyword = sanitize_title( (string) $m[1] );
-			}
-			$client_name = Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks::client_display_name( $body );
-			$tool_calls  = array();
-			$preview_body = '';
-			$preview_table = null;
-
-			if ( str_contains( $lower, 'delete template' ) || str_contains( $lower, 'remove template' ) ) {
-				if ( $template_keyword !== '' ) {
-					$tool_calls[] = array(
-						'tool' => 'tasks_delete_template',
-						'args' => array( 'keyword' => $template_keyword ),
-					);
-					$preview_body = 'Delete template "' . $template_keyword . '".';
-				}
-			} elseif ( str_contains( $lower, 'save' ) && str_contains( $lower, 'template' ) ) {
-				$name = $template_keyword !== '' ? Neo_Pulse_App_Pulse_Assist_Action_Intent::normalize_display_title( $template_keyword ) : 'Saved Template';
-				if ( $template_keyword === '' ) {
-					$template_keyword = sanitize_title( $name );
-				}
-				$tool_calls[] = array(
-					'tool' => 'tasks_save_template',
-					'args' => array(
-						'keyword'      => $template_keyword,
-						'name'         => $name,
-						'defaultTasks' => array(),
-					),
-				);
-				$preview_body = 'Save template "' . $name . '".';
-			} elseif ( str_contains( $lower, 'from template' ) || str_contains( $lower, 'load template' ) ) {
-				if ( $template_keyword !== '' ) {
-					$project_title = Neo_Pulse_App_Pulse_Assist_Action_Intent::normalize_display_title( str_replace( '-', ' ', $template_keyword ) );
-					$task_clients  = array();
-					if ( $client_name !== '' ) {
-						$task_clients[] = array( 'taskKeyword' => '', 'clientSiteId' => '' );
-					}
-					$tool_calls[] = array(
-						'tool' => 'tasks_create_project',
-						'args' => array(
-							'title'           => $project_title,
-							'keyword'         => $template_keyword,
-							'templateKeyword' => $template_keyword,
-							'taskClients'     => $task_clients,
-						),
-					);
-					$preview_body  = 'Create project from template "' . $template_keyword . '"';
-					$preview_table = array(
-						'columns' => array( 'Task', 'Project', 'Client' ),
-						'rows'    => array( array( '…', $project_title, $client_name ) ),
-					);
-					if ( $client_name !== '' ) {
-						$preview_body .= ' for ' . $client_name;
-					}
-					$preview_body .= '.';
-				}
-			}
-
-			return array(
-				'intentSummary'     => 'Task template',
-				'previewBody'       => $preview_body !== '' ? $preview_body : 'Review template actions and switch to Build.',
-				'previewTable'      => $preview_table,
-				'toolCalls'         => $tool_calls,
-				'submode_switch'    => $submode === 'ask' ? 'build' : '',
-				'suggested_actions' => array( 'Switch to Build mode', 'Open Tasks tab' ),
-			);
-		}
-
-		return array(
-			'intentSummary'     => 'Task manager request',
-			'previewBody'       => 'Could not fully plan task actions. Confirm project and assignee, then switch to Build.',
-			'previewTable'      => null,
-			'toolCalls'         => array(),
-			'submode_switch'    => $submode === 'ask' ? 'build' : '',
-			'suggested_actions' => array( 'Switch to Build mode', 'Open Tasks tab' ),
-		);
-	}
 }

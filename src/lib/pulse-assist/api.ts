@@ -1,5 +1,4 @@
 import { BACKEND_API_BASE } from "@/lib/wordpress-api/connection";
-import { loadApiKey } from "@/lib/api";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import type { WordPressSite } from "@/components/integrations/types";
 import type { AssistCard, AssistRequestPayload } from "./types";
@@ -22,11 +21,15 @@ function siteAuthBody(site: WordPressSite | null | undefined): AssistSiteContext
   };
 }
 
+function assistHeaders(): Headers {
+  const headers = neoPulseApiHeaders({ "Content-Type": "application/json" });
+  headers.delete("X-OpenRouter-Api-Key");
+  return headers;
+}
+
 function assistBaseBody(site: WordPressSite | null | undefined, body: Record<string, unknown>) {
-  const apiKey = loadApiKey();
   return {
     ...siteAuthBody(site),
-    ...(apiKey ? { openRouterApiKey: apiKey } : {}),
     ...body,
   };
 }
@@ -39,7 +42,7 @@ async function postJson<T>(
   const url = `${BACKEND_API_BASE}/api/pulse-assist${path}`;
   const response = await fetch(url, {
     method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    headers: assistHeaders(),
     credentials: "include",
     body: JSON.stringify(assistBaseBody(site, body)),
   });
@@ -82,7 +85,7 @@ export async function pulseAssistStreamLive(
   const url = `${BACKEND_API_BASE}/api/pulse-assist/stream`;
   const response = await fetch(url, {
     method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    headers: assistHeaders(),
     credentials: "include",
     body: JSON.stringify(assistBaseBody(site, payload as unknown as Record<string, unknown>)),
   });
@@ -132,7 +135,7 @@ export async function pulseAssistUndo(site: WordPressSite, postId: number): Prom
   const url = `${BACKEND_API_BASE}/api/wordpress/pulse-assist-undo`;
   const response = await fetch(url, {
     method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    headers: assistHeaders(),
     credentials: "include",
     body: JSON.stringify({ ...siteAuthBody(site), post_id: postId }),
   });
@@ -150,7 +153,7 @@ export async function warmSiteInventory(site: WordPressSite): Promise<{ count?: 
   const url = `${BACKEND_API_BASE}/api/wordpress/pulse-assist-site-inventory`;
   const response = await fetch(url, {
     method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    headers: assistHeaders(),
     credentials: "include",
     body: JSON.stringify(siteAuthBody(site)),
   });
@@ -168,7 +171,7 @@ export async function downloadSiteInventoryCsv(site: WordPressSite): Promise<voi
   const url = `${BACKEND_API_BASE}/api/wordpress/pulse-assist-site-inventory`;
   const response = await fetch(url, {
     method: "POST",
-    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    headers: assistHeaders(),
     credentials: "include",
     body: JSON.stringify({
       ...siteAuthBody(site),

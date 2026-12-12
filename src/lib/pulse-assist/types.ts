@@ -225,9 +225,9 @@ export type AssistRequestPayload = {
 };
 
 export const BACKEND_STARTERS = [
-  "What can I do on this tab?",
   "How do I run Opt AISEO bulk meta?",
-  "How do I use Blog Studio?",
+  "How do I bulk generate from prompts?",
+  "How do I add a task?",
   "What does the Semrush Safe Fix skill do?",
 ] as const;
 

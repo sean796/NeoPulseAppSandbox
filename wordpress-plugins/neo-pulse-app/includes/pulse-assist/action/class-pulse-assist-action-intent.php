@@ -27,53 +27,72 @@ class Neo_Pulse_App_Pulse_Assist_Action_Intent {
 	 * @param array<string,mixed>            $body
 	 */
 	public static function route( string $message, array $history, array $body ): string {
-		if ( ! self::has_team_context( $body ) ) {
+		$classified = self::classify( $message, $history, $body );
+		$route      = (string) ( $classified['route'] ?? 'none' );
+		$domain     = (string) ( $classified['domain'] ?? '' );
+		if ( $domain === 'tasks' && ! self::has_team_context( $body ) ) {
 			return 'none';
 		}
-		$lower = strtolower( trim( $message ) );
-		if ( $lower === '' ) {
+		if ( $domain === 'product_help' || $domain === 'stats' ) {
 			return 'none';
 		}
-
-		$needles = array(
-			'create task',
-			'add task',
-			'assign task',
-			'task for',
-			'tasks for',
-			'optimize client',
-			'project task',
-			'my tasks',
-			'task list',
-			'team task',
-		);
-		foreach ( $needles as $needle ) {
-			if ( str_contains( $lower, $needle ) ) {
-				return 'action_plan';
-			}
+		if ( in_array( $route, array( 'read_only', 'action_plan' ), true ) ) {
+			return $route;
 		}
-
-		if ( str_contains( $lower, 'task' ) && ( str_contains( $lower, 'create' ) || str_contains( $lower, 'assign' ) || str_contains( $lower, 'pio' ) ) ) {
-			return 'action_plan';
-		}
-
-		if ( str_contains( $lower, 'list' ) && str_contains( $lower, 'task' ) ) {
-			return 'read_only';
-		}
-
-		if ( self::is_project_create_message( $lower, $body ) ) {
-			return 'action_plan';
-		}
-
-		if ( self::is_template_message( $lower ) ) {
-			return 'action_plan';
-		}
-
-		if ( self::is_recipe_message( $lower ) ) {
-			return 'action_plan';
-		}
-
 		return 'none';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $history
+	 * @param array<string,mixed>            $body
+	 * @return array<string,mixed>
+	 */
+	public static function classify( string $message, array $history, array $body ): array {
+		$empty = array(
+			'ok'        => false,
+			'route'     => 'none',
+			'domain'    => 'product_help',
+			'readTools' => array(),
+			'needsWrite'=> false,
+			'reason'    => 'Intent classify failed.',
+		);
+		$parsed = Neo_Pulse_App_Chat_Openrouter::json_completion(
+			array(
+				array(
+					'role'    => 'system',
+					'content' => 'Classify Pulse Assist action intent. Return JSON only: {"route":"none|read_only|action_plan","readTools":[],"needsWrite":false,"domain":"tasks|design|highlights|stats|skills|product_help","reason":""}. route none when the user only wants product help or stats answers. route read_only when they want lists or current design/highlights. route action_plan when they want writes, installs, skill runs, or design patches. readTools must be ids from the registered catalog. needsWrite true only for writes.',
+				),
+				array(
+					'role'    => 'user',
+					'content' => "Message:\n{$message}\n\nRegistered tools:\n" . implode( "\n", Neo_Pulse_App_Pulse_Assist_Action_Registry::catalog_lines() ),
+				),
+			),
+			array(
+				'model'       => self::SLICE_MODEL,
+				'temperature' => 0,
+				'maxTokens'   => 400,
+			)
+		);
+		if ( ! is_array( $parsed ) ) {
+			return $empty;
+		}
+		$route  = (string) ( $parsed['route'] ?? 'none' );
+		$domain = sanitize_key( (string) ( $parsed['domain'] ?? 'product_help' ) );
+		$allowed_domains = array( 'tasks', 'design', 'highlights', 'stats', 'skills', 'product_help' );
+		if ( ! in_array( $domain, $allowed_domains, true ) ) {
+			return $empty;
+		}
+		if ( ! in_array( $route, array( 'none', 'read_only', 'action_plan' ), true ) ) {
+			return $empty;
+		}
+		return array(
+			'ok'         => true,
+			'route'      => $route,
+			'domain'     => $domain,
+			'readTools'  => self::normalize_read_tools( $parsed['readTools'] ?? array() ),
+			'needsWrite' => ! empty( $parsed['needsWrite'] ),
+			'reason'     => (string) ( $parsed['reason'] ?? '' ),
+		);
 	}
 
 	/**
@@ -322,7 +341,7 @@ Rules:
 - task_decomposer when creating multiple tasks or optimization work is requested.
 - task_validator when duplicates might exist.
 - When the user asks to create a new project AND add task(s), include both project_creator and task_decomposer.
-- readTools: subset of tasks_list_projects, tasks_list_sections, tasks_search, tasks_list_my, team_list_members, tasks_list_templates, recipes_list, recipes_describe.
+- readTools: subset of registered read tools, including tasks_list_pulse_assigned, executions_get, executions_list_for_task, tasks_list_notes, design_list_controls, design_get_my, design_get_layout_map, design_get_surface_layout, design_list_brands, design_get_brand, highlights_portfolio_brief, highlights_site_callouts, highlights_changelog.
 - needsWrite true when user wants tasks, projects, or recipe installs created or updated.';
 
 		$user = "User message:\n{$message}\n\n{$ctx_block}\n{$props}";
@@ -340,18 +359,14 @@ Rules:
 		);
 
 		if ( ! is_array( $parsed ) || empty( $parsed['sliceTeam'] ) || ! is_array( $parsed['sliceTeam'] ) ) {
-			$lower = strtolower( $message );
-			$recipe = self::is_recipe_message( $lower );
 			return array_merge(
 				$empty,
 				array(
-					'intentSummary' => $recipe ? 'Automation recipe request' : 'Task manager request',
-					'sliceTeam'     => self::default_slice_team( $message ),
-					'readTools'     => $recipe
-						? array( 'recipes_list', 'recipes_describe' )
-						: array( 'team_list_members', 'tasks_list_projects', 'tasks_search' ),
+					'intentSummary' => '',
+					'sliceTeam'     => array(),
+					'readTools'     => array(),
 					'needsWrite'    => $route === 'action_plan',
-					'reason'        => 'Fallback slice team',
+					'reason'        => 'Action planner returned invalid JSON.',
 				)
 			);
 		}
@@ -394,103 +409,6 @@ Rules:
 		return $out;
 	}
 
-	/**
-	 * @return array<int,array<string,mixed>>
-	 */
-	private static function default_slice_team( string $message ): array {
-		$lower = strtolower( $message );
-		if ( self::is_recipe_message( $lower ) ) {
-			return array(
-				array(
-					'id'           => 'project_resolver',
-					'role'         => 'Recipe resolver',
-					'slice'        => 'project_resolver',
-					'focus'        => 'Automation recipes',
-					'systemPrompt' => self::default_system_for_slice( 'project_resolver' ),
-				),
-			);
-		}
-		if ( self::is_template_message( $lower ) ) {
-			return array(
-				array(
-					'id'           => 'template_resolver',
-					'role'         => 'Template resolver',
-					'slice'        => 'template_resolver',
-					'focus'        => '',
-					'systemPrompt' => self::default_system_for_slice( 'template_resolver' ),
-				),
-				array(
-					'id'           => 'task_validator',
-					'role'         => 'Task validator',
-					'slice'        => 'task_validator',
-					'focus'        => '',
-					'systemPrompt' => self::default_system_for_slice( 'task_validator' ),
-				),
-			);
-		}
-		if ( self::is_compound_project_task_message( $lower ) ) {
-			return array(
-				array(
-					'id'           => 'project_creator',
-					'role'         => 'Project creator',
-					'slice'        => 'project_creator',
-					'focus'        => self::extract_project_title( $message ),
-					'systemPrompt' => self::default_system_for_slice( 'project_creator' ),
-				),
-				array(
-					'id'           => 'task_decomposer',
-					'role'         => 'Task decomposer',
-					'slice'        => 'task_decomposer',
-					'focus'        => self::extract_task_title_hint( $message ),
-					'systemPrompt' => self::default_system_for_slice( 'task_decomposer' ),
-				),
-				array(
-					'id'           => 'task_validator',
-					'role'         => 'Task validator',
-					'slice'        => 'task_validator',
-					'focus'        => '',
-					'systemPrompt' => self::default_system_for_slice( 'task_validator' ),
-				),
-			);
-		}
-		if ( self::is_project_create_message( $lower ) ) {
-			return array(
-				array(
-					'id'           => 'project_creator',
-					'role'         => 'Project creator',
-					'slice'        => 'project_creator',
-					'focus'        => Neo_Pulse_App_Pulse_Assist_Action_Intent::extract_project_title( $message ),
-					'systemPrompt' => self::default_system_for_slice( 'project_creator' ),
-				),
-				array(
-					'id'           => 'task_validator',
-					'role'         => 'Task validator',
-					'slice'        => 'task_validator',
-					'focus'        => '',
-					'systemPrompt' => self::default_system_for_slice( 'task_validator' ),
-				),
-			);
-		}
-		$slices = array( 'project_resolver', 'task_decomposer' );
-		if ( preg_match( '/\b[a-z]{2,}\b/i', $message ) ) {
-			array_unshift( $slices, 'member_resolver' );
-		}
-		if ( str_contains( $lower, 'task' ) ) {
-			$slices[] = 'task_validator';
-		}
-		$out = array();
-		foreach ( array_unique( $slices ) as $slice ) {
-			$out[] = array(
-				'id'           => $slice,
-				'role'         => ucwords( str_replace( '_', ' ', $slice ) ),
-				'slice'        => $slice,
-				'focus'        => '',
-				'systemPrompt' => self::default_system_for_slice( $slice ),
-			);
-		}
-		return array_slice( $out, 0, self::MAX_SLICE_AGENTS );
-	}
-
 	private static function default_system_for_slice( string $slice ): string {
 		switch ( $slice ) {
 			case 'member_resolver':
@@ -526,7 +444,7 @@ Rules:
 				$out[] = $id;
 			}
 		}
-		return count( $out ) > 0 ? $out : array( 'team_list_members', 'tasks_list_projects' );
+		return $out;
 	}
 
 	/**

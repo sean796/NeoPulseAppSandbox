@@ -46,6 +46,26 @@ export type ReportingOverviewSharePayload = {
   taskDocUrlByTitle?: Record<string, string>;
 };
 
+export async function persistReportingOverviewBrief(args: {
+  brief: ReportingOverviewBrief;
+  generatedAt?: string;
+  fingerprint?: string;
+  plansByKey?: Record<string, DetailedFixPlan>;
+  taskStatusByTitle?: Record<string, string>;
+}): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch(backendApiUrl("/organic-dashboard/white-label/persist-overview-brief"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(args),
+  });
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!res.ok || !data.ok) {
+    return { ok: false, error: data.error || `HTTP ${res.status}` };
+  }
+  return { ok: true };
+}
+
 export async function issueReportingOverviewShareLink(args?: {
   brief?: ReportingOverviewBrief;
   generatedAt?: string;

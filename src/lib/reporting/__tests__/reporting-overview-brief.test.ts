@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/reporting/reporting-overview-share-api", () => ({
+  persistReportingOverviewBrief: async () => ({ ok: true }),
+}));
 import {
   computeReportingMetricsFingerprint,
   readCachedReportingOverviewBrief,

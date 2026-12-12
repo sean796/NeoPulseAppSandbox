@@ -750,6 +750,12 @@ All colors MUST be HSL.
   }
 }
 
+/* Docks that fill the split frame keep the design-surface width. Intrinsic docks size the frame. */
+.agent-split-dock > .properties-dock {
+  width: var(--agent-dock-width);
+  min-width: var(--agent-dock-width);
+}
+
 /**
  * Properties left sidebar: ALL text pure white forever (toolbar, headers, rows, idle, active).
  * Unlayered so Tailwind zinc/muted utilities cannot win. Lime active = background only.
@@ -873,6 +879,99 @@ All colors MUST be HSL.
     transparent 100%
   );
   animation: dock-count-sheen 2.4s linear infinite;
+  animation-delay: var(--sheen-delay, 0s);
+}
+
+/** Highlight refresh bars. Light enters from the left, fades, and dissolves. */
+@keyframes highlight-load-sheen {
+  0% {
+    transform: translateX(-140%);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.9;
+  }
+  58% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(320%);
+    opacity: 0;
+  }
+}
+
+@keyframes highlight-load-bar {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+.highlight-load-sheen {
+  position: relative;
+  overflow: hidden;
+  animation: highlight-load-bar 2.4s ease-in-out infinite;
+  animation-delay: var(--sheen-delay, 0s);
+  animation-fill-mode: both;
+}
+
+.highlight-load-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  pointer-events: none;
+  transform: translateX(-140%);
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(198, 208, 218, 0.04) 18%,
+    rgba(244, 247, 250, 0.28) 50%,
+    rgba(198, 208, 218, 0.04) 82%,
+    transparent 100%
+  );
+  animation: highlight-load-sheen 2.4s ease-in-out infinite;
+  animation-delay: var(--sheen-delay, 0s);
+  animation-fill-mode: both;
+}
+
+@keyframes highlight-row-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.highlight-row-fade {
+  animation: highlight-row-fade 420ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight-row-fade {
+    animation: none;
+  }
+
+  .highlight-load-sheen,
+  .highlight-load-sheen::after {
+    animation: none;
+  }
+
+  .highlight-load-sheen {
+    opacity: 0.62;
+  }
+
+  .highlight-load-sheen::after {
+    opacity: 0.28;
+    transform: translateX(70%);
+  }
 }
 
 /**

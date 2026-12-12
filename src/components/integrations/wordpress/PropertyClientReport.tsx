@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ChartColumn,
@@ -29,7 +29,11 @@ import {
   ClientHighlightDetailDrawer,
   type SelectedHighlightTarget,
 } from "./ClientHighlightDetailDrawer";
-import { reshuffleAllHighlightTasks } from "@/lib/reporting/reporting-highlight-detail";
+import {
+  readPinnedHighlightLines,
+  refreshSiteHighlights,
+  writePinnedHighlightLines,
+} from "@/lib/reporting/reporting-site-highlights";
 import { openOrganicReporting } from "@/lib/reporting-nav";
 import {
   createProjectTask,
@@ -81,6 +85,17 @@ const CARD_ACTION_PILL =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-zinc-900 pl-1 pr-2.5 text-base font-medium text-zinc-100 transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50";
 
 const CARD_ACTION_DISC = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full";
+
+const PRIORITY_ROW_FADE_MS = 180;
+
+function sortOpenThenDone<T extends { done: boolean }>(rows: T[]): T[] {
+  const open: T[] = [];
+  const done: T[] = [];
+  for (const row of rows) {
+    (row.done ? done : open).push(row);
+  }
+  return [...open, ...done];
+}
 
 function MetricPill({ pill }: { pill: DeltaPill | null }) {
   if (!pill) return null;
@@ -416,6 +431,32 @@ export function PropertyClientReport({
     [doneFixTitles, rememberFixDone],
   );
 
+  const [fadingRowKey, setFadingRowKey] = useState<string | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current != null) window.clearTimeout(fadeTimerRef.current);
+    };
+  }, []);
+
+  const runPriorityDoneFade = useCallback((rowKey: string, apply: () => void) => {
+    if (fadingRowKey) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      apply();
+      return;
+    }
+    setFadingRowKey(rowKey);
+    fadeTimerRef.current = window.setTimeout(() => {
+      apply();
+      setFadingRowKey(null);
+      fadeTimerRef.current = null;
+    }, PRIORITY_ROW_FADE_MS);
+  }, [fadingRowKey]);
+
   const dismissFix = useCallback(
     (fix: PriorityFix) => {
       const current = readDismissedPriorityFixTitles();
@@ -489,10 +530,17 @@ export function PropertyClientReport({
     [siteId, siteName, teamId],
   );
 
-  const [reshufflingHighlights, setReshufflingHighlights] = useState(false);
+  const [refreshingHighlights, setRefreshingHighlights] = useState(false);
+  const [highlightRefreshError, setHighlightRefreshError] = useState<string | null>(null);
   const [highlightReshuffleVersion, setHighlightReshuffleVersion] = useState(0);
+  const [briefEpoch, setBriefEpoch] = useState(0);
+  const [pinnedHighlightRevision, setPinnedHighlightRevision] = useState(0);
+  const pinnedHighlightLines = useMemo(
+    () => readPinnedHighlightLines(siteId),
+    [pinnedHighlightRevision, siteId],
+  );
 
-  const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), [siteId]);
+  const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), [siteId, briefEpoch]);
   const callout = useMemo(
     () => cachedBrief?.brief.siteCallouts.find((c) => c.siteId === siteId) ?? null,
     [cachedBrief, siteId],
@@ -501,11 +549,26 @@ export function PropertyClientReport({
   const fixes = (callout?.fixes ?? []).filter(
     (fix) => !dismissedFixTitles.has(fix.title.trim().toLowerCase()),
   );
+  const priorityRows = useMemo(() => {
+    const rows = [
+      ...fixes.map((fix, idx) => ({
+        kind: "fix" as const,
+        key: `fix-${fix.title}-${idx}`,
+        done: doneFixTitles.has(fix.title.trim().toLowerCase()),
+        fix,
+      })),
+      ...clientTasks.map((task) => ({
+        kind: "task" as const,
+        key: `task-${task.id}`,
+        done: task.status === "done",
+        task,
+      })),
+    ];
+    return sortOpenThenDone(rows);
+  }, [clientTasks, doneFixTitles, fixes]);
 
   const tone = toneMeta(clientCard?.tone ?? "neutral");
   const m = clientCard?.metrics;
-  const nowLabel = m?.monthLabel || "Last mo";
-  const prevLabel = m?.priorMonthLabel || "Prior";
   const addedLabel = clientCard?.tone === "warming" ? formatAddedMonth(m?.addedDate ?? null) : null;
   const recentChange = recentWeekClicksHighlight(m?.clicks7d, m?.clicks7dPrior);
 
@@ -647,7 +710,12 @@ export function PropertyClientReport({
         <div className={`shrink-0 rounded-md bg-[#141416] px-5 py-3 ${CLIENT_METRIC_TILE_GRID}`} style={{ borderLeft: `4px solid ${tone.border}` }}>
           <SessionCompareTile
             heading="MOM - Clicks"
-            ariaLabel="Month over month clicks"
+            period="month"
+            ariaLabel={
+              m?.monthLabel && m?.priorMonthLabel
+                ? `Month over month clicks, ${m.monthLabel} vs ${m.priorMonthLabel}`
+                : "Month over month clicks"
+            }
             headerExtra={
               <>
                 {addedLabel ? (
@@ -665,8 +733,8 @@ export function PropertyClientReport({
                 }
               />
             }
-            nowLabel={nowLabel}
-            priorLabel={prevLabel}
+            nowLabel="Now"
+            priorLabel="Prev"
             current={m?.sessionsMonthly ?? null}
             prior={m?.sessionsMonthlyPrior ?? null}
             barColor={tone.dot}
@@ -675,11 +743,16 @@ export function PropertyClientReport({
           />
           <SessionCompareTile
             heading="WOW - Clicks"
-            ariaLabel="Week over week clicks"
+            period="week"
+            ariaLabel={
+              m?.weekLabel && m?.priorWeekLabel
+                ? `Week over week clicks, ${m.weekLabel} vs ${m.priorWeekLabel}`
+                : "Week over week clicks"
+            }
             headerExtra={<MetricPill pill={weekGrowthPill(m?.clicks7dPct ?? null)} />}
             delta={<MetricPill pill={weekDeltaPill(m?.clicks7dPct ?? null)} />}
-            nowLabel={m?.weekLabel || "This wk"}
-            priorLabel={m?.priorWeekLabel || "Last wk"}
+            nowLabel="Now"
+            priorLabel="Prev"
             current={m?.clicks7d ?? null}
             prior={m?.clicks7dPrior ?? null}
             barColor="#84bd00"
@@ -707,21 +780,51 @@ export function PropertyClientReport({
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
           recentChange={recentChange}
-          reshufflingAll={reshufflingHighlights}
-          onReshuffleAll={
-            clientCard
-              ? (items) => {
-                  setReshufflingHighlights(true);
-                  void reshuffleAllHighlightTasks({
-                    card: clientCard,
-                    items,
-                    excludeTaskTitles: clientTasks.map((task) => task.title),
+          refreshingHighlights={refreshingHighlights}
+          refreshError={highlightRefreshError}
+          pinnedLines={pinnedHighlightLines}
+          onTogglePin={(text) => {
+            const key = text.trim().toLowerCase();
+            const pinned = pinnedHighlightLines.some((line) => line.trim().toLowerCase() === key);
+            writePinnedHighlightLines(
+              siteId,
+              pinned
+                ? pinnedHighlightLines.filter((line) => line.trim().toLowerCase() !== key)
+                : [...pinnedHighlightLines, text],
+            );
+            setPinnedHighlightRevision((n) => n + 1);
+          }}
+          onRefreshHighlights={
+            metrics
+              ? () => {
+                  setRefreshingHighlights(true);
+                  setHighlightRefreshError(null);
+                  const previousLines = [
+                    ...(meetingNotes?.siteHighlights ?? []),
+                    ...(meetingNotes?.nextMonthFocus ?? []),
+                  ];
+                  const completedTasks = clientTasks
+                    .filter((task) => task.status === "done")
+                    .map((task) => task.title);
+                  void refreshSiteHighlights({
+                    metrics,
+                    siteId,
+                    previousLines,
+                    completedTasks,
                   })
                     .then(() => {
+                      setBriefEpoch((v) => v + 1);
                       setHighlightReshuffleVersion((v) => v + 1);
+                      setSelectedHighlightTarget(null);
+                    })
+                    .catch((err: unknown) => {
+                      setBriefEpoch((v) => v + 1);
+                      setHighlightRefreshError(
+                        err instanceof Error ? err.message : "Could not refresh highlights.",
+                      );
                     })
                     .finally(() => {
-                      setReshufflingHighlights(false);
+                      setRefreshingHighlights(false);
                     });
                 }
               : undefined
@@ -766,22 +869,29 @@ export function PropertyClientReport({
             </span>
           </div>
           <ol className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
-            {fixes.length > 0 || clientTasks.length > 0 ? (
+            {priorityRows.length > 0 ? (
               <>
-                {fixes.map((fix, idx) => {
+                {priorityRows.map((row) => {
+                  const fading = fadingRowKey === row.key;
+                  const done = fading ? !row.done : row.done;
+                  const rowFadeClass = `transition-opacity duration-[180ms] motion-reduce:transition-none ${
+                    fading ? "opacity-0" : "opacity-100"
+                  }`;
+                  if (row.kind === "fix") {
+                    const fix = row.fix;
                     const docUrl = docUrlForTitle(fix.title) ?? "";
-                    const done = doneFixTitles.has(fix.title.trim().toLowerCase());
                     return (
                     <li
-                      key={`fix-${fix.title}-${idx}`}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      key={row.key}
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} ${rowFadeClass} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
                         title={done ? "Mark open" : "Mark done"}
                         aria-pressed={done}
                         aria-label={done ? `Mark ${fix.title} open` : `Mark ${fix.title} done`}
-                        onClick={() => void toggleFixDone(fix)}
+                        disabled={fading}
+                        onClick={() => runPriorityDoneFade(row.key, () => toggleFixDone(fix))}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
                         {done ? (
@@ -827,21 +937,25 @@ export function PropertyClientReport({
                       </button>
                     </li>
                     );
-                })}
-                {clientTasks.map((task) => {
-                  const done = task.status === "done";
+                  }
+                  const task = row.task;
                   const docUrl = docUrlByTaskId.get(task.id) ?? "";
                   return (
                     <li
-                      key={`task-${task.id}`}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      key={row.key}
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} ${rowFadeClass} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
                         title={done ? "Mark open" : "Mark done"}
                         aria-pressed={done}
                         aria-label={done ? `Mark ${task.title} open` : `Mark ${task.title} done`}
-                        onClick={() => void setTaskStatus(task, done ? "todo" : "done")}
+                        disabled={fading}
+                        onClick={() =>
+                          runPriorityDoneFade(row.key, () => {
+                            void setTaskStatus(task, task.status === "done" ? "todo" : "done");
+                          })
+                        }
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
                         {done ? (

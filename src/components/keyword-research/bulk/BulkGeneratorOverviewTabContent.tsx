@@ -233,6 +233,7 @@ export function BulkGeneratorOverviewTabContent({
     sitemapSource: ctrl.sitemapSource,
     expandedPageUrl: activeRow?.url ?? ctrl.expandedPageUrl,
     expandedPageTitle,
+    postId: activeRow?.postId ?? 0,
   });
 
   useEffect(() => {

@@ -665,7 +665,7 @@ class Neo_Pulse_App_Api_Dispatcher {
 		echo $body;
 	}
 
-	private static function apply_cors_headers(): void {
+	public static function apply_cors_headers(): void {
 		$origin = isset( $_SERVER['HTTP_ORIGIN'] ) ? trim( (string) wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
 		if ( $origin === '' ) {
 			return;

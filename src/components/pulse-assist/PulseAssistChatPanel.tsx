@@ -3,7 +3,6 @@ import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions-conte
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { usePulseAssistContext } from "@/contexts/pulse-assist-context";
-import { loadApiKey } from "@/lib/api";
 import { appendResearchMetaToTurn } from "@/lib/platform-data/debug-export";
 import { hasAgentsPanel } from "@/lib/platform-data/agent-panel";
 import { readSubmode } from "@/lib/pulse-assist/storage";
@@ -34,8 +33,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
     context;
 
   const userId = user?.id ?? 0;
-  const openRouterApiKey = loadApiKey();
-  const hasOpenRouterKey = Boolean(openRouterApiKey.trim());
   const messagesScrollRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -54,7 +51,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
   } = usePulseAssistChatPanelController({
     userId,
     canAssist: context.canAssist,
-    hasOpenRouterKey,
     context,
     activeTeam,
     members,
@@ -155,16 +151,6 @@ export function PulseAssistChatPanel({ sidebarOpen = false }: { sidebarOpen?: bo
     return (
       <div className="pulse-assist-empty">
         <p className="text-base text-muted-foreground">Sign in to use {NEO_PULSE_ASSIST_LABEL}.</p>
-      </div>
-    );
-  }
-
-  if (!hasOpenRouterKey) {
-    return (
-      <div className="pulse-assist-empty">
-        <p className="text-base text-muted-foreground">
-          Add your OpenRouter API key in Dashboard → API Keys.
-        </p>
       </div>
     );
   }

@@ -31,20 +31,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			);
 		}
 
-		if ( isset( $body['brief'] ) && is_array( $body['brief'] ) ) {
-			$snapshot = array(
-				'brief'       => $body['brief'],
-				'generatedAt' => isset( $body['generatedAt'] ) ? sanitize_text_field( (string) $body['generatedAt'] ) : gmdate( 'c' ),
-				'fingerprint' => isset( $body['fingerprint'] ) ? sanitize_text_field( (string) $body['fingerprint'] ) : '',
-			);
-			if ( isset( $body['plansByKey'] ) && is_array( $body['plansByKey'] ) ) {
-				$snapshot['plansByKey'] = $body['plansByKey'];
-			}
-			if ( isset( $body['taskStatusByTitle'] ) && is_array( $body['taskStatusByTitle'] ) ) {
-				$snapshot['taskStatusByTitle'] = $body['taskStatusByTitle'];
-			}
-			update_option( self::OVERVIEW_BRIEF_OPTION, $snapshot, false );
-		}
+		self::save_overview_brief_snapshot( $body );
 
 		$token     = self::sign_token( self::OVERVIEW_SHARE_SUBJECT );
 		$origin    = self::share_public_origin();
@@ -58,6 +45,71 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 				'token'    => $token,
 			),
 		);
+	}
+
+	/**
+	 * Persist the Reporting Overview brief snapshot without issuing a share link.
+	 *
+	 * @param array<string,mixed> $body
+	 * @return array{statusCode:int,body:array<string,mixed>}
+	 */
+	public static function persist_overview_brief( array $body ): array {
+		$user = class_exists( 'Neo_Pulse_App_Auth_Session' ) ? Neo_Pulse_App_Auth_Session::require_user() : null;
+		if ( ! is_array( $user ) || empty( $user['id'] ) ) {
+			return array(
+				'statusCode' => 401,
+				'body'       => array(
+					'ok'    => false,
+					'error' => 'Sign in to save the Reporting Overview brief.',
+				),
+			);
+		}
+		if ( empty( $body['brief'] ) || ! is_array( $body['brief'] ) ) {
+			return array(
+				'statusCode' => 400,
+				'body'       => array(
+					'ok'    => false,
+					'error' => 'brief is required.',
+				),
+			);
+		}
+		self::save_overview_brief_snapshot( $body );
+		return array(
+			'statusCode' => 200,
+			'body'       => array( 'ok' => true ),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>|null
+	 */
+	public static function read_overview_brief_snapshot(): ?array {
+		$snapshot = get_option( self::OVERVIEW_BRIEF_OPTION, null );
+		if ( ! is_array( $snapshot ) || ! isset( $snapshot['brief'] ) || ! is_array( $snapshot['brief'] ) ) {
+			return null;
+		}
+		return $snapshot;
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 */
+	private static function save_overview_brief_snapshot( array $body ): void {
+		if ( empty( $body['brief'] ) || ! is_array( $body['brief'] ) ) {
+			return;
+		}
+		$snapshot = array(
+			'brief'       => $body['brief'],
+			'generatedAt' => isset( $body['generatedAt'] ) ? sanitize_text_field( (string) $body['generatedAt'] ) : gmdate( 'c' ),
+			'fingerprint' => isset( $body['fingerprint'] ) ? sanitize_text_field( (string) $body['fingerprint'] ) : '',
+		);
+		if ( isset( $body['plansByKey'] ) && is_array( $body['plansByKey'] ) ) {
+			$snapshot['plansByKey'] = $body['plansByKey'];
+		}
+		if ( isset( $body['taskStatusByTitle'] ) && is_array( $body['taskStatusByTitle'] ) ) {
+			$snapshot['taskStatusByTitle'] = $body['taskStatusByTitle'];
+		}
+		update_option( self::OVERVIEW_BRIEF_OPTION, $snapshot, false );
 	}
 
 	/**

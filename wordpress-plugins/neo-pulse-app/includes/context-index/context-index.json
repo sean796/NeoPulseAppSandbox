@@ -211,6 +211,11 @@
       "path": "src/lib/reporting/reporting-overview-brief.ts"
     },
     {
+      "id": "reporting.overview.site-highlights",
+      "description": "Regenerates one client's meeting-note highlights and next-month focus so the Highlights panel can show a new set.",
+      "path": "src/lib/reporting/reporting-site-highlights.ts"
+    },
+    {
       "id": "reporting.overview.fix-plan",
       "description": "Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps.",
       "path": "src/lib/reporting/reporting-fix-plan.ts"

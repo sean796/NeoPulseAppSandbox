@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { PulseAssistChatPanel } from "./PulseAssistChatPanel";
 import { PulseAssistSidebarShell } from "./PulseAssistSidebarShell";
 import { writeSidebarOpen, writeSidebarPanel } from "@/lib/pulse-assist/storage";
+import { MobileAssistInventoryWarm } from "@/components/mobile-app/MobileAssistInventoryWarm";
 
 export type PulseAssistLayout = "overlay" | "docked";
 
@@ -26,26 +27,29 @@ export function PulseAssistRoot({ layout = "overlay" }: PulseAssistRootProps) {
   };
 
   useEffect(() => {
-    if (sidebarPanel === "seo" || sidebarPanel === "details") {
+    if (sidebarPanel !== "assist" && sidebarPanel !== "tasks") {
       setSidebarPanel("assist");
       writeSidebarPanel("assist");
     }
   }, [sidebarPanel, setSidebarPanel]);
 
   return (
-    <PulseAssistSidebarShell
-      layout={layout}
-      open={sidebarOpen}
-      onOpenChange={setOpen}
-      panel={sidebarPanel}
-      onPanelChange={setPanel}
-    >
-      <div className={cn("min-h-0 flex-1 overflow-hidden", sidebarPanel === "tasks" ? "flex flex-col" : "hidden")}>
-        <TaskManagerPanel />
-      </div>
-      <div className={cn("min-h-0 flex-1 overflow-hidden", sidebarPanel === "tasks" ? "hidden" : "flex flex-col")}>
-        <PulseAssistChatPanel sidebarOpen={sidebarOpen} />
-      </div>
-    </PulseAssistSidebarShell>
+    <>
+      <MobileAssistInventoryWarm />
+      <PulseAssistSidebarShell
+        layout={layout}
+        open={sidebarOpen}
+        onOpenChange={setOpen}
+        panel={sidebarPanel}
+        onPanelChange={setPanel}
+      >
+        <div className={cn("min-h-0 flex-1 overflow-hidden", sidebarPanel === "tasks" ? "flex flex-col" : "hidden")}>
+          <TaskManagerPanel />
+        </div>
+        <div className={cn("min-h-0 flex-1 overflow-hidden", sidebarPanel === "tasks" ? "hidden" : "flex flex-col")}>
+          <PulseAssistChatPanel sidebarOpen={sidebarOpen} />
+        </div>
+      </PulseAssistSidebarShell>
+    </>
   );
 }

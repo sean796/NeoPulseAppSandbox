@@ -2991,6 +2991,15 @@
       ]
     },
     {
+      "id": "pulse-assist",
+      "title": "Pulse Assist",
+      "order": 980,
+      "items": [
+        { "slug": "pulse-assist/hub-routes", "title": "Hub routes", "order": 10 },
+        { "slug": "pulse-assist/action-tools", "title": "Action tools", "order": 20 }
+      ]
+    },
+    {
       "id": "design-surface",
       "title": "Design Surface & Agent Widget Layer",
       "order": 990,

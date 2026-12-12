@@ -1,7 +1,30 @@
-import { ExternalLink, Eye, MapPin, MousePointerClick, PhoneCall, Target } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, Eye, MapPin, MousePointerClick, PhoneCall, RefreshCw, Target } from "lucide-react";
+import { MetricBoxTooltip } from "@/components/white-label-report/SessionCompareTile";
 import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
 import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
 import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
+
+const SEARCH_CLICKS_POINTS = [
+  "Search Console clicks",
+  "Last full month vs the month before",
+];
+const SEARCH_VIEWS_POINTS = [
+  "Search Console impressions",
+  "How often the site showed in Google",
+  "Last full month vs the month before",
+];
+const PHONE_CALLS_POINTS = [
+  "Business Profile phone calls",
+  "Last full month vs the month before",
+];
+const MAPS_VIEWS_POINTS = [
+  "Business Profile views on Search and Maps",
+  "Last full month vs the month before",
+];
+const TOTAL_LEADS_POINTS = [
+  "Tracked leads",
+  "Last full month vs the month before",
+];
 
 function pctDelta(current: number | null | undefined, prior: number | null | undefined): number | null {
   if (current == null || prior == null || prior <= 0) return null;
@@ -71,19 +94,50 @@ export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string 
 }
 
 function LeadRow({
-  index,
   text,
+  index,
+  pinned,
+  loading,
+  onTogglePin,
   onOpen,
 }: {
-  index: number;
   text: string;
+  index: number;
+  pinned: boolean;
+  loading: boolean;
+  onTogglePin?: () => void;
   onOpen?: () => void;
 }) {
+  const showPlaceholder = loading && !pinned;
+  if (showPlaceholder) {
+    return (
+      <li className={`flex w-full items-center px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
+        <span className="flex w-full min-w-0 items-center overflow-hidden" aria-label="Loading highlight">
+          <span
+            className="highlight-load-sheen block h-2.5 w-full rounded-sm bg-zinc-700"
+            style={{ ["--sheen-delay" as string]: `${(index % 6) * 0.28}s` }}
+          />
+        </span>
+      </li>
+    );
+  }
   return (
-    <li className={`grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
-      <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-base font-bold tabular-nums text-[#84bd00]">
-        {index + 1}
-      </span>
+    <li className={`highlight-row-fade grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
+      <button
+        type="button"
+        title={pinned ? "Unpin highlight" : "Pin highlight"}
+        aria-pressed={pinned}
+        aria-label={pinned ? `Unpin ${text}` : `Pin ${text}`}
+        disabled={!onTogglePin}
+        onClick={onTogglePin}
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+      >
+        {pinned ? (
+          <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
+        ) : (
+          <Circle className="h-4 w-4" aria-hidden />
+        )}
+      </button>
       <span className="min-w-0 truncate text-base font-normal text-white">{text}</span>
       <button
         type="button"
@@ -117,6 +171,7 @@ export function PropertyClientKpiRow({
 
   return (
     <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricBoxTooltip points={SEARCH_CLICKS_POINTS}>
         <section
           aria-label="Search clicks"
           className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
@@ -138,7 +193,9 @@ export function PropertyClientKpiRow({
             emptyLabel="No Search Console data"
           />
         </section>
+        </MetricBoxTooltip>
 
+        <MetricBoxTooltip points={SEARCH_VIEWS_POINTS}>
         <section
           aria-label="Search views"
           className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
@@ -160,7 +217,9 @@ export function PropertyClientKpiRow({
             emptyLabel="No Search Console data"
           />
         </section>
+        </MetricBoxTooltip>
 
+        <MetricBoxTooltip points={PHONE_CALLS_POINTS}>
         <section
           aria-label="Phone calls"
           className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
@@ -182,8 +241,10 @@ export function PropertyClientKpiRow({
             emptyLabel="No Google Business data"
           />
         </section>
+        </MetricBoxTooltip>
 
         {leads ? (
+          <MetricBoxTooltip points={TOTAL_LEADS_POINTS}>
           <section
             aria-label="Total leads"
             className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
@@ -205,7 +266,9 @@ export function PropertyClientKpiRow({
               emptyLabel="No leads data"
             />
           </section>
+          </MetricBoxTooltip>
         ) : (
+          <MetricBoxTooltip points={MAPS_VIEWS_POINTS}>
           <section
             aria-label="Google Maps views"
             className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
@@ -227,6 +290,7 @@ export function PropertyClientKpiRow({
               emptyLabel="No Google Business data"
             />
           </section>
+          </MetricBoxTooltip>
         )}
       </div>
   );
@@ -241,19 +305,28 @@ export function PropertyClientHighlights({
   meetingNotes,
   recentChange,
   onOpenHighlight,
-  onReshuffleAll,
-  reshufflingAll = false,
+  onRefreshHighlights,
+  refreshingHighlights = false,
+  refreshError = null,
+  pinnedLines = [],
+  onTogglePin,
 }: {
   meetingNotes: ClientMeetingNotes | null;
   /** Deterministic last-7-days line. Model lines that repeat it are left out. */
   recentChange?: string | null;
   onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
-  onReshuffleAll?: (items: Array<{ text: string; kind: "highlight" | "focus" }>) => void;
-  reshufflingAll?: boolean;
+  onRefreshHighlights?: () => void;
+  refreshingHighlights?: boolean;
+  refreshError?: string | null;
+  pinnedLines?: string[];
+  onTogglePin?: (text: string) => void;
 }) {
+  const pinnedKeys = new Set(pinnedLines.map((line) => line.trim().toLowerCase()));
+  const pinnedRecent = pinnedLines.find((line) => isRecentWeekLine(line)) ?? null;
+  const shownRecent = pinnedRecent ?? recentChange ?? null;
   const monthlyHighlights = (meetingNotes?.siteHighlights ?? []).filter((text) => !isRecentWeekLine(text));
   const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
-    ...(recentChange ? [{ text: recentChange, kind: "highlight" as const }] : []),
+    ...(shownRecent ? [{ text: shownRecent, kind: "highlight" as const }] : []),
     ...monthlyHighlights.slice(0, 3).map((text) => ({ text, kind: "highlight" as const })),
     ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2).map((text) => ({ text, kind: "focus" as const })),
   ];
@@ -261,7 +334,7 @@ export function PropertyClientHighlights({
   return (
     <div
       aria-label="Client highlights and focus"
-      className="flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      className="relative flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
@@ -269,26 +342,39 @@ export function PropertyClientHighlights({
           Client Highlights &amp; Focus
         </span>
         <div className="flex shrink-0 items-center gap-2">
-          {onReshuffleAll && highlightItems.length > 0 ? (
+          {onRefreshHighlights ? (
             <button
               type="button"
-              disabled={reshufflingAll}
-              onClick={() => onReshuffleAll(highlightItems)}
-              className="inline-flex h-7 w-[7.25rem] shrink-0 items-center justify-center rounded-md bg-zinc-900 text-base font-semibold text-[#84bd00] transition-colors hover:bg-zinc-800 disabled:opacity-60"
+              aria-label="Refresh highlights"
+              aria-busy={refreshingHighlights}
+              disabled={refreshingHighlights}
+              onClick={onRefreshHighlights}
+              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 disabled:opacity-60 ${refreshingHighlights ? "animate-meta-opt-breathe" : ""}`}
             >
-              {reshufflingAll ? "Shuffling" : "New tasks"}
+              <RefreshCw className="h-4 w-4" aria-hidden />
             </button>
           ) : null}
           <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
         </div>
       </div>
+      {refreshError ? (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-3.5 bottom-2 truncate text-base text-[#ef4444]"
+        >
+          {refreshError}
+        </p>
+      ) : null}
       <ol className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
         {highlightItems.length > 0 ? (
-          highlightItems.map((item, idx) => (
+          highlightItems.map((item, index) => (
             <LeadRow
-              key={idx}
-              index={idx}
+              key={item.text}
               text={item.text}
+              index={index}
+              pinned={pinnedKeys.has(item.text.trim().toLowerCase())}
+              loading={refreshingHighlights}
+              onTogglePin={onTogglePin ? () => onTogglePin(item.text) : undefined}
               onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
             />
           ))

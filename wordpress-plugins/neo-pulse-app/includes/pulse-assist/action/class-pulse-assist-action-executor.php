@@ -129,6 +129,15 @@ class Neo_Pulse_App_Pulse_Assist_Action_Executor {
 		if ( Neo_Pulse_App_Pulse_Assist_Action_Tools_Executions::is_execution_tool( $tool_id ) ) {
 			return Neo_Pulse_App_Pulse_Assist_Action_Tools_Executions::run( $tool_id, $args, $body, $user_id );
 		}
+		if ( Neo_Pulse_App_Pulse_Assist_Action_Tools_Design::is_design_tool( $tool_id ) ) {
+			return Neo_Pulse_App_Pulse_Assist_Action_Tools_Design::run( $tool_id, $args, $body, $user_id );
+		}
+		if ( Neo_Pulse_App_Pulse_Assist_Action_Tools_Highlights::is_highlights_tool( $tool_id ) ) {
+			return Neo_Pulse_App_Pulse_Assist_Action_Tools_Highlights::run( $tool_id, $args, $body, $user_id );
+		}
+		if ( Neo_Pulse_App_Pulse_Assist_Action_Tools_Skills::is_skills_tool( $tool_id ) ) {
+			return Neo_Pulse_App_Pulse_Assist_Action_Tools_Skills::run( $tool_id, $args, $body, $user_id );
+		}
 		return Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks::run( $tool_id, $args, $body, $user_id );
 	}
 
@@ -136,15 +145,44 @@ class Neo_Pulse_App_Pulse_Assist_Action_Executor {
 	 * @param array<int,string> $tool_ids
 	 * @return array<string,mixed>
 	 */
-	public static function fetch_read_tools( array $tool_ids, array $body, int $user_id ): array {
+	public static function fetch_read_tools( array $tool_ids, array $body, int $user_id, string $message = '' ): array {
 		$payload = array();
 		foreach ( $tool_ids as $tool_id ) {
 			$tool_id = sanitize_key( $tool_id );
 			if ( $tool_id === '' || Neo_Pulse_App_Pulse_Assist_Action_Registry::is_write_tool( $tool_id ) ) {
 				continue;
 			}
-			$payload[ $tool_id ] = self::run_tool( $tool_id, array(), $body, $user_id );
+			$payload[ $tool_id ] = self::run_tool( $tool_id, self::prefetch_args( $tool_id, $body, $message ), $body, $user_id );
 		}
 		return $payload;
+	}
+
+	/**
+	 * @param array<string,mixed> $body
+	 * @return array<string,mixed>
+	 */
+	private static function prefetch_args( string $tool_id, array $body, string $message ): array {
+		$args    = array();
+		$project = Neo_Pulse_App_Pulse_Assist_Action_Tools_Tasks::resolve_project_id( $body );
+		if ( $project > 0 ) {
+			$args['projectId'] = $project;
+		}
+		if ( $message !== '' ) {
+			$args['query']   = $message;
+			$args['keyword'] = $message;
+		}
+		$ctx = isset( $body['team_context'] ) && is_array( $body['team_context'] ) ? $body['team_context'] : array();
+		$assigned = isset( $ctx['pulseAssignedTasks'] ) && is_array( $ctx['pulseAssignedTasks'] ) ? $ctx['pulseAssignedTasks'] : array();
+		if ( isset( $assigned[0] ) && is_array( $assigned[0] ) && ! empty( $assigned[0]['id'] ) ) {
+			$args['taskId'] = (int) $assigned[0]['id'];
+		}
+		$pulse = isset( $body['pulse_context'] ) && is_array( $body['pulse_context'] ) ? $body['pulse_context'] : array();
+		if ( ! empty( $pulse['activePropertyId'] ) ) {
+			$args['siteId'] = sanitize_text_field( (string) $pulse['activePropertyId'] );
+		}
+		if ( str_starts_with( $tool_id, 'design_' ) ) {
+			$args['target'] = 'me';
+		}
+		return $args;
 	}
 }
