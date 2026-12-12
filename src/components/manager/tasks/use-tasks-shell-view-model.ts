@@ -61,6 +61,7 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkArchiving, setBulkArchiving] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
   const [creatingSection, setCreatingSection] = useState(false);
@@ -289,6 +290,8 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
     setUploading,
     bulkDeleting,
     setBulkDeleting,
+    bulkArchiving,
+    setBulkArchiving,
     projectDialogOpen,
     setProjectDialogOpen,
     sectionDialogOpen,

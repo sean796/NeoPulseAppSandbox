@@ -1,12 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog";
+import { profileTokenCss, resolveProfileTokens } from "@/lib/design-surface/design-surface-profile-tokens";
 import type {
+  CustomWidgetDefinition,
   SurfaceId,
   WidgetColumnNode,
   WidgetSectionNode,
   WidgetStyleOverrides,
 } from "@/lib/design-surface/design-surface-widgets";
+import { AgentCustomWidget } from "@/components/design-surface/AgentCustomWidget";
 import { cn } from "@/lib/utils";
 
 const COL_SPAN_LG: Record<number, string> = {
@@ -38,9 +41,14 @@ const MAX_WIDTH_CLASS: Record<string, string> = {
   full: "max-w-none",
 };
 
-function widgetFrameStyle(style?: WidgetStyleOverrides): CSSProperties | undefined {
-  if (!style) return undefined;
-  const out: CSSProperties = {};
+function widgetFrameStyle(
+  surfaceId: SurfaceId,
+  widgetId: string,
+  style?: WidgetStyleOverrides,
+): CSSProperties | undefined {
+  const tokens = resolveProfileTokens(surfaceId, widgetId, style, { tileHeight: 112 });
+  const out: CSSProperties = { ...profileTokenCss(tokens) };
+  if (!style) return out;
   if (typeof style.minHeight === "number" && style.minHeight > 0) out.minHeight = `${style.minHeight}px`;
   if (typeof style.maxHeight === "number" && style.maxHeight > 0) {
     out.maxHeight = `${style.maxHeight}px`;
@@ -69,7 +77,43 @@ function widgetFrameStyle(style?: WidgetStyleOverrides): CSSProperties | undefin
       out.borderLeftColor = style.accentColor;
     }
   }
-  return Object.keys(out).length > 0 ? out : undefined;
+  return out;
+}
+
+function mergedWidgetStyle(
+  colStyle: WidgetStyleOverrides | undefined,
+  customWidgets: Record<string, CustomWidgetDefinition>,
+  widgetId: string,
+): WidgetStyleOverrides | undefined {
+  const custom = customWidgets[widgetId];
+  if (!custom?.style && !colStyle) return colStyle;
+  return { ...custom?.style, ...colStyle };
+}
+
+function nodeHasFill(
+  surfaceId: SurfaceId,
+  widgetId: string,
+  style: WidgetStyleOverrides | undefined,
+  customWidgets: Record<string, CustomWidgetDefinition>,
+  seen: string[],
+): boolean {
+  if (resolveProfileTokens(surfaceId, widgetId, mergedWidgetStyle(style, customWidgets, widgetId), { tileHeight: 112 }).fill) {
+    return true;
+  }
+  const custom = customWidgets[widgetId];
+  if (!custom || custom.kind !== "composite" || seen.includes(widgetId)) return false;
+  const nextSeen = [...seen, widgetId];
+  return (custom.children ?? []).some((child) =>
+    nodeHasFill(surfaceId, child.widgetId, child.style, customWidgets, nextSeen),
+  );
+}
+
+function rowHasFill(
+  surfaceId: SurfaceId,
+  columns: WidgetColumnNode[],
+  customWidgets: Record<string, CustomWidgetDefinition>,
+): boolean {
+  return columns.some((col) => nodeHasFill(surfaceId, col.widgetId, col.style, customWidgets, []));
 }
 
 function sectionStyle(sec: WidgetSectionNode): CSSProperties {
@@ -100,11 +144,19 @@ function renderCoreWidget(col: WidgetColumnNode): ReactNode {
     case "core.heading": {
       const text = typeof props.text === "string" ? props.text : "";
       if (!text) return null;
+      const subtitle = typeof props.subtitle === "string" ? props.subtitle : "";
       const align = props.align === "center" ? "text-center" : props.align === "right" ? "text-right" : "text-left";
-      return props.level === "h3" ? (
-        <h3 className={cn("text-lg font-semibold tracking-tight", align)}>{text}</h3>
-      ) : (
-        <h2 className={cn("text-xl font-bold tracking-tight", align)}>{text}</h2>
+      const heading =
+        props.level === "h3" ? (
+          <h3 className={cn("text-lg font-semibold tracking-tight", align)}>{text}</h3>
+        ) : (
+          <h2 className={cn("text-xl font-bold tracking-tight", align)}>{text}</h2>
+        );
+      return (
+        <div className={align}>
+          {heading}
+          {subtitle ? <p className="text-base text-muted-foreground">{subtitle}</p> : null}
+        </div>
       );
     }
     case "core.note": {
@@ -151,20 +203,49 @@ export function AgentWidgetCanvas({
   className,
 }: AgentWidgetCanvasProps) {
   const layout = useSurfaceLayout(surfaceId, design);
+  const { loadError, design: signedInDesign } = useDesignSurface();
+  const customWidgets = ((design ?? signedInDesign).customWidgets ?? {}) as Record<string, CustomWidgetDefinition>;
+  const surfaceFills = layout.sections.some((sec) =>
+    sec.rows.some((row) => rowHasFill(surfaceId, row.columns.filter((c) => !c.hidden), customWidgets)),
+  );
+
+  const renderColumn = (col: WidgetColumnNode): ReactNode => {
+    if (col.widgetId.startsWith("core.")) return renderCoreWidget(col);
+    const custom = customWidgets[col.widgetId];
+    if (custom) {
+      return (
+        <AgentCustomWidget
+          surfaceId={surfaceId}
+          definition={custom}
+          node={col}
+          customWidgets={customWidgets}
+          widgets={widgets}
+          renderCore={renderCoreWidget}
+        />
+      );
+    }
+    return widgets[col.widgetId]?.() ?? null;
+  };
 
   return (
     <div
       data-agent-surface={surfaceId}
-      className={cn("flex w-full min-w-0 flex-col gap-5", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-5", surfaceFills && "min-h-0 flex-1", className)}
     >
+      {!design && loadError ? (
+        <p className="shrink-0 text-base text-red-300">Saved layout could not load: {loadError}</p>
+      ) : null}
       {layout.sections.map((sec) => {
         if (sec.hidden) return null;
         const mw = sec.maxWidth && sec.maxWidth !== "inherit" ? MAX_WIDTH_CLASS[sec.maxWidth] : undefined;
+        const sectionFills = sec.rows.some((row) =>
+          rowHasFill(surfaceId, row.columns.filter((c) => !c.hidden), customWidgets),
+        );
         return (
           <section
             key={sec.id}
             data-agent-section={sec.id}
-            className={cn("flex w-full min-w-0 flex-col", mw)}
+            className={cn("flex w-full min-w-0 flex-col", sectionFills && "min-h-0 flex-1", mw)}
             style={sectionStyle(sec)}
           >
             {sec.title ? (
@@ -179,26 +260,30 @@ export function AgentWidgetCanvas({
                   : row.align === "start"
                     ? "items-start"
                     : "items-stretch";
+              const fills = rowHasFill(surfaceId, visibleCols, customWidgets);
               return (
                 <div
                   key={row.id}
                   data-agent-row={row.id}
-                  className={cn("grid w-full min-w-0 grid-cols-1 lg:grid-cols-12", alignClass)}
+                  className={cn("grid w-full min-w-0 grid-cols-1 lg:grid-cols-12", fills && "min-h-0 flex-1", alignClass)}
                   style={{ gap: typeof row.gap === "number" ? `${row.gap}px` : "16px" }}
                 >
                   {visibleCols.map((col) => {
-                    const content = col.widgetId.startsWith("core.")
-                      ? renderCoreWidget(col)
-                      : widgets[col.widgetId]?.();
+                    const content = renderColumn(col);
                     if (content == null) return null;
                     const spanClass = COL_SPAN_LG[col.colSpan] ?? "lg:col-span-12";
-                    const frameStyle = widgetFrameStyle(col.style);
+                    const frameStyle = widgetFrameStyle(
+                      surfaceId,
+                      col.widgetId,
+                      mergedWidgetStyle(col.style, customWidgets, col.widgetId),
+                    );
+                    const fill = nodeHasFill(surfaceId, col.widgetId, col.style, customWidgets, []);
                     return (
                       <div
                         key={col.id}
                         data-agent-node={col.id}
                         data-agent-widget={col.widgetId}
-                        className={cn("min-w-0", spanClass)}
+                        className={cn("min-w-0", fill && "flex min-h-0 flex-1 flex-col", spanClass)}
                         style={frameStyle}
                       >
                         {col.style?.titleOverride && !col.style?.hideHeader ? (

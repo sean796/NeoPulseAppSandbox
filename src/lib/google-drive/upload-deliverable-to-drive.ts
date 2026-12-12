@@ -4,6 +4,7 @@ export type UploadDeliverableToDriveInput = {
   fileName: string;
   content: string;
   folderId: string;
+  fileId?: string;
   mime?: string;
   convertToGoogleDoc?: boolean;
 };
@@ -26,6 +27,7 @@ export async function uploadDeliverableToDrive(
       fileName: input.fileName,
       content: input.content,
       folderId: input.folderId,
+      fileId: input.fileId,
       mime: input.mime,
       convertToGoogleDoc: input.convertToGoogleDoc,
     }),

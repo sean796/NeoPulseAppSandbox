@@ -22,7 +22,7 @@ Act as a **senior software engineer** and **AI SEO (AISEO)** expert: align work 
 
 ## Plans and line budget
 
-- **Imperative:** Every plan includes **Must-have strategies** + **Files and line counts** per [`plans-must-have-strategies.mdc`](plans-must-have-strategies.mdc). No plan is complete without both.
+- **Imperative:** Every plan includes **Must-have strategies**, **Critical designer blacklist**, and **Files and line counts** per [`plans-must-have-strategies.mdc`](plans-must-have-strategies.mdc). No plan is complete without those sections.
 - In **plans**, state an **estimated or current line count** for each script/module you add or change (in the mandatory table).
 - Keep each script **under ~500 lines**; split or refactor when approaching that limit.
 

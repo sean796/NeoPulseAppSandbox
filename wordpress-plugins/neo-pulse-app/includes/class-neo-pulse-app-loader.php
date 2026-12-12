@@ -27,6 +27,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Proposal_Route_Handlers::register();
 		Neo_Pulse_App_Task_Trigger_Cron::init();
 		Neo_Pulse_App_Task_Schedule_Cron::init();
+		Neo_Pulse_App_Task_Archive_Cron::init();
 		Neo_Pulse_App_Agent_Run_Worker_Cron::init();
 		Neo_Pulse_App_Changelog_Newsletter_Cron::init();
 		Neo_Pulse_App_Semrush_Safe_Fix_Cron::init();
@@ -70,6 +71,7 @@ class Neo_Pulse_App_Loader {
 		Neo_Pulse_App_Api_Dispatcher::register_rewrites();
 		Neo_Pulse_App_Task_Trigger_Cron::activate();
 		Neo_Pulse_App_Task_Schedule_Cron::activate();
+		Neo_Pulse_App_Task_Archive_Cron::activate();
 		Neo_Pulse_App_Agent_Run_Worker_Cron::activate();
 		Neo_Pulse_App_Changelog_Newsletter_Cron::activate();
 		Neo_Pulse_App_Semrush_Safe_Fix_Cron::activate();
@@ -90,6 +92,7 @@ class Neo_Pulse_App_Loader {
 	public static function deactivate(): void {
 		Neo_Pulse_App_Task_Trigger_Cron::deactivate();
 		Neo_Pulse_App_Task_Schedule_Cron::deactivate();
+		Neo_Pulse_App_Task_Archive_Cron::deactivate();
 		Neo_Pulse_App_Openrouter_Spend_Archive::deactivate();
 		Neo_Pulse_App_Agent_Run_Worker_Cron::deactivate();
 		Neo_Pulse_App_Changelog_Newsletter_Cron::deactivate();
@@ -326,6 +329,8 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/chat/class-chat-preferences.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-fonts.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-widgets.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-custom-widgets.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-custom-widget-ops.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-catalog.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-presets.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-revisions.php';
@@ -352,6 +357,10 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-tokens-store.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-assignments.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-assets.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-archive-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-archive-zip.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-archive-route-handlers.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-archive-cron.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-route-handlers.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-task-stat-correlator.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/tasks/class-tasks-repo-sync.php';

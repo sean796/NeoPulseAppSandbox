@@ -155,7 +155,7 @@
                       "id": "ppc_roas_note",
                       "widgetId": "core.note",
                       "colSpan": 12,
-                      "props": { "title": "Paid Media Focus", "body": "Review CPA, conversion volume, and top spend campaigns first." },
+                      "props": { "title": "Paid Media Focus", "text": "Review CPA, conversion volume, and top spend campaigns first." },
                       "style": { "radius": 10, "padding": 16, "accentBar": "left" }
                     }
                   ]
@@ -436,7 +436,7 @@
       "id": "factory-default",
       "name": "Factory Default (NEO Pulse)",
       "role": "Reset",
-      "description": "Restores all colors, typography, shape, and all 18 screens to the canonical NEO Pulse default.",
+      "description": "Restores all colors, typography, shape, and every catalog screen to the canonical NEO Pulse default.",
       "swatches": ["#000000", "#18181B", "#84BD00"],
       "previewRows": [[12], [12]],
       "resetAllSurfaces": true,

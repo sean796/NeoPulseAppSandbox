@@ -21,7 +21,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 	): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
-		$sql   = "SELECT * FROM {$table} WHERE team_id = %d AND project_id = %d";
+		$sql   = "SELECT * FROM {$table} WHERE team_id = %d AND project_id = %d AND archived_at IS NULL";
 		if ( $top_level_only ) {
 			$sql .= ' AND parent_task_id = 0';
 		}
@@ -359,7 +359,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 	/**
 	 * Stop in-flight executions and agent runs before the task row is removed.
 	 */
-	private static function cancel_live_work_for_task( int $team_id, int $task_id ): void {
+	public static function cancel_live_work_for_task( int $team_id, int $task_id ): void {
 		if ( $team_id <= 0 || $task_id <= 0 ) {
 			return;
 		}
@@ -494,6 +494,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Crud {
 			'completedAt'  => $row['completed_at'],
 			'createdAt'    => (string) $row['created_at'],
 			'updatedAt'    => (string) $row['updated_at'],
+			'archivedAt'   => ! empty( $row['archived_at'] ) ? (string) $row['archived_at'] : null,
 			'payload'      => $payload,
 			'keyword'      => (string) ( $payload['keyword'] ?? '' ),
 			'title'        => (string) ( $payload['title'] ?? '' ),

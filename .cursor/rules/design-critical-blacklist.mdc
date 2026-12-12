@@ -1,0 +1,50 @@
+---
+description: Critical designer blacklist - zero CLS, no spinners, static busy labels, grey/candy buttons
+alwaysApply: true
+---
+
+# Critical designer blacklist
+
+**Priority: highest (mandatory).** Designers and coding agents apply this every UI turn, and every plan copies it. A plan that omits the blacklist, or that proposes a listed pattern, is invalid. See `plans-must-have-strategies.mdc`.
+
+Do **not** paste this checklist into user-facing replies.
+
+## Mandatory self-check (every UI change)
+
+**Does this design introduce a blacklisted pattern (layout shift, spinner, button label swap, bright green fill with black type)?**
+
+If yes, stop and use the required pattern instead. Locked width is not a workaround for a label swap.
+
+## Canonical busy pattern (God Mode Plan)
+
+- The control keeps its idle label. Plan stays Plan. Save stays Save.
+- While a run is in flight, the control is **disabled**.
+- Running work **breathes** with opacity or glow (`fcw-breathe-green` in Assist, `animate-meta-opt-breathe` on Studio URL chrome). No spinner.
+- Status lives in a reserved status slot (toolbar middle, Details, or thinking card), not on the button face.
+
+## Forbidden
+
+- **Any layout shift:** gaps collapsing, widgets mounting or unmounting, hover/disabled/busy changing box size, a transition or animation that moves neighbors, missing reserved slots, variable toolbar height, async content pushing siblings.
+- **Spinning loading icons:** `Loader2`, `LoaderCircle`, `animate-spin`, spinner components, or a spinner on a button.
+- **Button label state changes:** idle to busy (`Generate` to `Generating`, `Save` to `Saving`), cycling verbs on one control as the busy story, or swapping icon and label in a way that changes width.
+- **Bright green fill with black type as the default action:** `bg-primary text-black`, `variant="run"` as a lime slab, `STUDIO_ACTION_PILL_ACTIVE_CLASS` lime/black press, or new candy pills painted lime with black copy.
+- Decorative borders, stacked field labels, sub-1rem type, focus rings, Flowbie naming, toasts the user did not ask for.
+
+## Required instead
+
+- **Zero CLS:** fixed heights and widths, reserved slots, `tabular-nums`, overlays not push, same-size skeletons. Applies to spaces, widgets, and transitions.
+- **Busy = same label, disabled, breathing.** Breath opacity or glow only. No translate or scale that grows the box.
+- **Button scale: grey / candy.** Studio: `variant="tool"` grey well (`bg-ui-field`). Dashboard: candy `rounded-full` grey wells (`bg-ui-field` / muted zinc), accent as a small disc or text tint. Danger stays red text on a dark well. Lime, cyan, and amber stay **accents**, not full-button fills.
+- After a run completes, the next idle verb (`Approve`, `Publish`) may appear only in a **pre-sized** slot so nothing moves. During the run the idle verb stays put.
+
+## Related
+
+- Zero CLS: `minimal-stacking-zero-cls.mdc`
+- Theme split: `neo-pulse-theme.mdc`
+- Registry busy contract: `ui-registry-only.mdc`
+- Plan format: `plans-must-have-strategies.mdc`
+
+## Do not skip
+
+- Applies to new UI, restyles, Storybook, and plans.
+- Live tokens may still show the old lime run fill until a later restyle pass. New work follows this blacklist, not the leftover token.

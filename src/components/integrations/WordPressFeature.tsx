@@ -24,6 +24,7 @@ import {
   PropertiesWorkspaceToolbar,
 } from "@/components/manager/dashboard/PropertiesWorkspaceToolbar";
 import { PortfolioOverviewPanel } from "@/components/manager/dashboard/PortfolioOverviewPanel";
+import { AgentSplitFrame } from "@/components/design-surface/AgentSplitFrame";
 import { AddClientDockPanel } from "./wordpress/AddClientDockPanel";
 import { PROPERTIES_DOCK_CLASS, PROPERTIES_EMPTY } from "./wordpress/wordpress-properties-surfaces";
 import { useWordPressFeatureForm } from "./use-wordpress-feature-form";
@@ -339,7 +340,10 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
 
   return (
     <div className={cn(PROPERTIES_SHELL, "flex h-full min-h-0 flex-1 flex-col overflow-hidden")}>
-      <div className="flex h-full min-h-0 flex-1 flex-row overflow-hidden">
+      <AgentSplitFrame
+        surfaceId="sites.property"
+        className="h-full min-h-0 flex-1"
+        dock={
         <aside
           className={PROPERTIES_DOCK_CLASS}
           aria-label="Properties list"
@@ -428,6 +432,8 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
             onAddSite={handleAddSite}
           />
         </aside>
+        }
+        main={
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
           {propertySlug && displaySite ? (
             <div
@@ -483,7 +489,8 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
             <PortfolioOverviewPanel />
           )}
         </div>
-      </div>
+        }
+      />
 
       {/* Bulk Import Clients Dialog */}
       <BulkImportClientsDialog

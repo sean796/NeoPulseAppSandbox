@@ -12,6 +12,8 @@ related:
 
 The approved catalog lives in `src/ui/registry.ts` (`UI_REGISTRY`) and is exported from `@/ui`. This page is the human index.
 
+Theme story: Storybook `Theme/Foundations` (`src/ui/theme/Theme.stories.tsx`) shows Lato, accents, Studio toolbar wells, dashboard candy pills, and the designer blacklist. Studio `Pill` and `Button` stay square or `rounded-md`. Candy pills are a dashboard surface, documented in `.cursor/rules/neo-pulse-theme.mdc`. Busy controls keep the idle label, disable, and breathe. See `.cursor/rules/design-critical-blacklist.mdc`.
+
 <!-- ui-catalog:start -->
 
 | Name | Layer | File | Story |

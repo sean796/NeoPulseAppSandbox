@@ -7,14 +7,25 @@ import { Button } from "@/ui/primitives/Button";
 import { Field } from "@/ui/primitives/Field";
 import { FilterRow } from "@/ui/patterns/FilterRow";
 
-const meta: Meta<typeof ActionButton> = { title: "Primitives/ActionButton", component: ActionButton };
+const meta: Meta<typeof ActionButton> = {
+  title: "Primitives/ActionButton",
+  component: ActionButton,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "Locked-width slot for a later idle verb after a run. Not a busy label cycle. While busy, keep the idle verb, disable, and breathe.",
+      },
+    },
+  },
+};
 export default meta;
 
 type Story = StoryObj<typeof ActionButton>;
 
 const STATES = ["Generate", "Approve", "Publish"] as const;
 
-function CycleRow() {
+function NextVerbRow() {
   const [index, setIndex] = useState(0);
   return (
     <FilterRow>
@@ -22,6 +33,7 @@ function CycleRow() {
       <ActionButton
         states={STATES}
         state={STATES[index]}
+        variant="tool"
         icon={Play}
         onClick={() => setIndex((index + 1) % STATES.length)}
       />
@@ -35,9 +47,9 @@ const box = (el: HTMLElement) => {
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 };
 
-/** Cycles every label; the control and both neighbors must not move or resize. */
-export const StateCycle: Story = {
-  render: () => <CycleRow />,
+/** After a run, the next idle verb may appear in a pre-sized box. Neighbors must not move. */
+export const NextVerbSlot: Story = {
+  render: () => <NextVerbRow />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const action = () => canvas.getByRole("button", { name: /Generate|Approve|Publish/ });
@@ -49,4 +61,22 @@ export const StateCycle: Story = {
       expect({ action: box(action()), left: box(left), right: box(right) }).toEqual(before);
     }
   },
+};
+
+/** Busy keeps Generate, disables, and breathes. */
+export const BusyIdleLabel: Story = {
+  render: () => (
+    <FilterRow>
+      <span className="inline-flex h-8 shrink-0 animate-meta-opt-breathe">
+        <ActionButton
+          states={STATES}
+          state="Generate"
+          variant="tool"
+          icon={Play}
+          disabled
+          onClick={() => {}}
+        />
+      </span>
+    </FilterRow>
+  ),
 };

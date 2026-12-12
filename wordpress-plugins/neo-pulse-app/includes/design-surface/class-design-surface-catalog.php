@@ -8,9 +8,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-design-surface-widgets.php';
+require_once __DIR__ . '/class-design-surface-custom-widgets.php';
+require_once __DIR__ . '/class-design-surface-custom-widget-ops.php';
+
 class Neo_Pulse_App_Design_Surface_Catalog {
 
-	public const GROUPS = array( 'color', 'brand', 'shape', 'type', 'layout', 'charts', 'visibility', 'widgets' );
+	public const GROUPS = array( 'color', 'brand', 'shape', 'type', 'layout', 'charts', 'visibility', 'widgets', 'customWidgets' );
 
 	public const COLOR_KEYS = array(
 		'topBarBg',
@@ -172,6 +176,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				'Fonts: use a family name from list_google_fonts. Old keys such as poppins are converted on read.',
 				'brand.logoUrl must be an https:// URL or empty string.',
 				'reset_* and restore_* and delete_* tools require confirm: true.',
+				'customWidgets keys must match custom.<slug> and are stored on the same user or brand document.',
 			),
 		);
 	}
@@ -212,8 +217,18 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		if ( null === $err ) {
 			$err = self::validate_visibility_patch( $patch['visibility'] ?? null );
 		}
-		if ( null === $err && array_key_exists( 'widgets', $patch ) && class_exists( 'Neo_Pulse_App_Design_Surface_Widgets' ) ) {
-			$w_res = Neo_Pulse_App_Design_Surface_Widgets::validate_widgets_group( $patch['widgets'] );
+		if ( null === $err && array_key_exists( 'customWidgets', $patch ) ) {
+			$c_res = Neo_Pulse_App_Design_Surface_Custom_Widgets::validate_group( $patch['customWidgets'] );
+			if ( ! $c_res['ok'] ) {
+				$err = (string) $c_res['error'];
+			}
+		}
+		if ( null === $err && array_key_exists( 'widgets', $patch ) ) {
+			$merged_custom = is_array( $current['customWidgets'] ?? null ) ? $current['customWidgets'] : array();
+			if ( is_array( $patch['customWidgets'] ?? null ) ) {
+				$merged_custom = array_merge( $merged_custom, $patch['customWidgets'] );
+			}
+			$w_res = Neo_Pulse_App_Design_Surface_Widgets::validate_widgets_group( $patch['widgets'], $merged_custom );
 			if ( ! $w_res['ok'] ) {
 				$err = (string) $w_res['error'];
 			}

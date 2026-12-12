@@ -11,9 +11,10 @@ Two kinds of design document, both made of the same fields:
 
 A design document holds:
 
-- `color`: 15 colour keys (`DESIGN_COLOR_KEYS`), each `#rgb`, `#rrggbb`, or `rgb()`/`rgba()`.
+- `color`: 29 colour keys (`DESIGN_COLOR_KEYS`), each `#rgb`, `#rrggbb`, or `rgb()`/`rgba()`. Includes report colours and eight app chrome accents (`appChromeBg`, `appSurfaceBg`, `appPanelBg`, `appPanelHoverBg`, `appAccent`, `appDataAccent`, `appWarning`, `appDanger`).
 - `shape.radius`: whole number 0 to 24 (px).
 - `visibility`: one boolean per report tab (`DESIGN_TAB_KEYS`: ai, seo, local-grid, ranked, ppc, spend, tasks).
+- Factory report body font is **Poppins**. Documented Pulse app UI font is **Lato**. Live manager shell CSS still loads Segoe UI Variable. See `.cursor/rules/neo-pulse-theme.mdc`.
 
 Design changes never touch report data. Reports still read the same data; only theme and tab visibility change.
 
@@ -59,11 +60,14 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 - Endpoint: `POST /api/design-surface/mcp`, JSON-RPC 2.0, protocol `2024-11-05`, server name `neo-pulse-design-surface`.
 - Auth: `Authorization: Bearer dsn_...` (48 hex after the prefix). Stored as SHA-256 only. Shown once when issued.
 - Each token acts as the user who issued it. Brand tools are allowed only for owner or admin.
-- Tools (40 total):
+- Tools (48 total):
   - **Discovery & Agent Widget Layer (14):** `get_agent_design_guide`, `get_layout_map`, `list_widget_surfaces`, `list_widget_catalog`, `get_surface_layout`, `set_surface_layout`, `batch_widget_ops` (supports `dryRun: true`), `move_widget`, `update_widget`, `add_widget`, `remove_widget`, `manage_surface_section`, `reset_surface_layout` (`confirm: true`), `clone_surface_layout`.
+  - **Layout presets (2):** `list_layout_presets`, `apply_layout_preset`.
+  - **Custom widgets (6):** `list_custom_widgets`, `create_custom_widget`, `update_custom_widget`, `delete_custom_widget`, `combine_widgets`, `split_widget`.
   - **Tokens, Brands & History (26):** `list_design_controls`, `list_google_fonts`, `validate_design_patch`, `get_design_diff`, `list_design_presets`, `apply_design_preset`, `clone_design`, `list_design_history`, `restore_design_revision`, `get_my_design`, `patch_my_design`, `reset_my_design`, `list_my_tokens`, `list_design_users`, `get_user_design`, `list_brand_designs`, `get_brand_design`, `create_brand_design`, `patch_brand_design`, `rename_brand_design`, `delete_brand_design`, `reset_brand_design`, `list_brand_assignments`, `assign_brand_design`, `unassign_brand_design`, `bulk_assign_brand_design`.
-- **REST parity:** All `/api/design-surface/*` REST endpoints accept `Authorization: Bearer dsn_...` alongside browser session cookies, including `GET guide`, `GET {target}/map`, `GET widgets/surfaces`, `GET widgets/catalog`, `GET/PUT {target}/surfaces/{surfaceId}`, `POST {target}/surfaces/{surfaceId}/ops`, and `POST {target}/surfaces/{surfaceId}/reset`.
-- **No visual builder UI:** Widget layouts are strictly MCP/REST controlled per user (`neo_pulse_design_user`) and per brand (`neo_pulse_design_brands`) across all 18 surfaces via `AgentWidgetCanvas` and `AgentSplitFrame`.
+- **REST parity:** All `/api/design-surface/*` REST endpoints accept `Authorization: Bearer dsn_...` alongside browser session cookies, including `GET guide`, `GET {target}/map`, `GET widgets/surfaces`, `GET widgets/catalog`, `GET/PUT {target}/surfaces/{surfaceId}`, `POST {target}/surfaces/{surfaceId}/ops`, `POST {target}/surfaces/{surfaceId}/reset`, `{target}/custom-widgets` CRUD, and combine/split.
+- **No visual builder UI:** Widget layouts are strictly MCP/REST controlled per user (`neo_pulse_design_user`) and per brand (`neo_pulse_design_brands`) across all 20 surfaces via `AgentWidgetCanvas` and `AgentSplitFrame`. Each token acts only as the user who issued it, so Matt and Sean keep separate layouts. Custom widgets live on the same document (`customWidgets`).
+- Client profile widgets live on `sites.property`. Portfolio overview widgets live on `sites.overview`. Size tokens on widget `style` are `rowHeight`, `visibleRows`, `tileHeight`, and `fill`. `core.note` uses `props.text`. `core.heading` uses `props.text` and `props.subtitle`.
 - **API docs:** Full documentation lives in `docs/api/design-surface/` (`agent-map.md`, `overview.md`, `authentication.md`, `widget-tree-schema.md`, `surfaces-and-widgets.md`, `mcp-tools.md`, `rest-endpoints.md`, `agent-recipes.md`) and is registered in `docs/api/_manifest.json`.
 - Tool errors come back with `isError: true` and the same message the route would return.
 
@@ -87,4 +91,4 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 - Service and route behaviour against a live WordPress database (user isolation across real rows, token reuse after revoke, share route output) still needs a manual check on the running site.
 - `type.fontFamily` and `type.headingFontFamily` take any family name from `list_google_fonts` (about 1,960 Google Fonts plus `Segoe UI`). `headingFontFamily` may also be `inherit`. Old keys such as `poppins` are converted to family names when a stored document is read. The editor's font picker is searchable and uses the same catalog (`google-fonts-catalog.json`, generated by `scripts/sync-google-fonts-catalog.mjs`).
 - App-wide visual tokens (`appChromeBg`, `appSurfaceBg`, `appPanelBg`, `appPanelHoverBg`, `appAccent`, `appDataAccent`, `appWarning`, `appDanger`) live in `color`, map to `--app-*` CSS variables via `applyAppDesignTokens`, and are exposed in `list_design_controls`, `validate_design_patch`, and the "App screens" group in `DesignEditor`.
-- Controls from the first draft that have no consumer yet are not included: `shape.borderWidth`, `shape.controlRadius`, `shape.kpiAccentBar`, `type.labelCase`, shadow allowlist, compact density. Add them with a consumer and register them (see `.cursor/rules/agent-design-surface.mdc`).
+- `designToWhiteLabelTheme` already maps `controlRadius`, `borderWidth`, `kpiAccentBar`, `shadow`, and `labelCase` onto the report theme. App chrome tokens map through `applyAppDesignTokens`. New controls still need a catalog entry and a consumer (see `.cursor/rules/agent-design-surface.mdc`).

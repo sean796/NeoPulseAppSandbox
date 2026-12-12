@@ -170,6 +170,12 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "clone_surface_layout",
       "list_layout_presets",
       "apply_layout_preset",
+      "list_custom_widgets",
+      "create_custom_widget",
+      "update_custom_widget",
+      "delete_custom_widget",
+      "combine_widgets",
+      "split_widget",
     ]);
   });
 
@@ -179,7 +185,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "define('ABSPATH', '/');",
       "require getenv('FONTS_FILE');",
       "require getenv('CATALOG_FILE');",
-      "require getenv('WIDGETS_FILE');",
+      "require_once getenv('WIDGETS_FILE');",
       "$factory = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'reporting.seo' );",
       "$valid = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'reporting.seo', $factory );",
       "$overflow = $factory;",
@@ -204,7 +210,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "define('ABSPATH', '/');",
       "require getenv('FONTS_FILE');",
       "require getenv('CATALOG_FILE');",
-      "require getenv('WIDGETS_FILE');",
+      "require_once getenv('WIDGETS_FILE');",
       "$surfaces = Neo_Pulse_App_Design_Surface_Widgets::surface_ids();",
       "$widgets = array_keys( Neo_Pulse_App_Design_Surface_Widgets::catalog()['widgets'] );",
       "$badTab = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'app.shell', array( 'sections' => array(), 'shell' => array( 'navOrder' => array( 'not-a-real-tab' ) ) ) );",
@@ -222,6 +228,78 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(out.widgets).toEqual([...DESIGN_WIDGET_IDS]);
     expect(out.badTabOk).toBe(false);
     expect(out.hideAllOk).toBe(false);
+    expect(DESIGN_SURFACE_IDS).toContain("sites.overview");
+    expect(DESIGN_SURFACE_IDS).toContain("api.docs");
+    expect(DESIGN_SURFACE_IDS).toHaveLength(20);
+    expect(factoryUserDesign().customWidgets).toEqual({});
+    expect(DESIGN_WIDGET_IDS).toEqual(expect.arrayContaining([
+      "sites.client_header",
+      "sites.client_metrics",
+      "sites.client_kpis",
+      "sites.client_highlights",
+      "sites.client_priority",
+      "sites.overview_news",
+      "sites.overview_highlights",
+      "sites.overview_actions",
+      "sites.overview_changelog",
+      "chat.workspace",
+      "studio.blog.workspace",
+      "hosting.details_pane",
+      "tasks.workspace.main",
+      "studio.optimizer.main",
+      "settings.dashboard.main",
+      "api.docs.workspace",
+    ]));
+  });
+
+  it("accepts factory profile and overview layouts and rejects size tokens outside the new bounds", () => {
+    const widgetsPhp = join(PLUGIN_DESIGN_DIR, "class-design-surface-widgets.php");
+    const script = [
+      "define('ABSPATH', '/');",
+      "require getenv('FONTS_FILE');",
+      "require getenv('CATALOG_FILE');",
+      "require_once getenv('WIDGETS_FILE');",
+      "$profile = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'sites.property' );",
+      "$overview = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'sites.overview' );",
+      "$limits = Neo_Pulse_App_Design_Surface_Widgets::catalog()['limits'];",
+      "$okProfile = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'sites.property', $profile );",
+      "$okOverview = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( 'sites.overview', $overview );",
+      "$badRow = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 20 ), $limits );",
+      "$badRows = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'visibleRows' => 9 ), $limits );",
+      "$badTile = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tileHeight' => 70 ), $limits );",
+      "$badFill = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'fill' => 'yes' ), $limits );",
+      "$good = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 44, 'visibleRows' => 5, 'tileHeight' => 112, 'fill' => true ), $limits );",
+      "echo json_encode( array(",
+      "  'profile' => $okProfile['ok'],",
+      "  'overview' => $okOverview['ok'],",
+      "  'badRow' => $badRow['ok'],",
+      "  'badRows' => $badRows['ok'],",
+      "  'badTile' => $badTile['ok'],",
+      "  'badFill' => $badFill['ok'],",
+      "  'good' => $good['ok'],",
+      "  'rowHeight' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['rowHeight'],",
+      "  'visibleRows' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['visibleRows'],",
+      "  'metricTile' => $profile['sections'][0]['rows'][1]['columns'][0]['style']['tileHeight'],",
+      "  'kpiTile' => $profile['sections'][0]['rows'][2]['columns'][0]['style']['tileHeight'],",
+      ") );",
+    ].join("\n");
+    const out = JSON.parse(
+      execFileSync("php", ["-r", script], {
+        env: { ...process.env, FONTS_FILE: FONTS_PHP, CATALOG_FILE: CATALOG_PHP, WIDGETS_FILE: widgetsPhp },
+        encoding: "utf8",
+      }),
+    ) as Record<string, boolean | number>;
+    expect(out.profile).toBe(true);
+    expect(out.overview).toBe(true);
+    expect(out.badRow).toBe(false);
+    expect(out.badRows).toBe(false);
+    expect(out.badTile).toBe(false);
+    expect(out.badFill).toBe(false);
+    expect(out.good).toBe(true);
+    expect(out.rowHeight).toBe(44);
+    expect(out.visibleRows).toBe(5);
+    expect(out.metricTile).toBe(112);
+    expect(out.kpiTile).toBe(116);
   });
 
   it("all 10 layout presets in design-surface-layout-presets.json pass PHP widget tree validation", () => {
@@ -231,7 +309,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "define('ABSPATH', '/');",
       "require getenv('FONTS_FILE');",
       "require getenv('CATALOG_FILE');",
-      "require getenv('WIDGETS_FILE');",
+      "require_once getenv('WIDGETS_FILE');",
       "require getenv('PRESETS_FILE');",
       "$all = Neo_Pulse_App_Design_Surface_Layout_Presets::all();",
       "$errors = array();",

@@ -1,5 +1,5 @@
 import type { WhiteLabelReportTab } from "@/lib/white-label-report/white-label-report-types";
-import type { SurfaceId, WidgetSurfaceLayout } from "@/lib/design-surface/design-surface-widgets";
+import type { CustomWidgetDefinition, SurfaceId, WidgetSurfaceLayout } from "@/lib/design-surface/design-surface-widgets";
 
 /**
  * Design surface catalog. Every design control lives here (TypeScript side).
@@ -131,6 +131,7 @@ export type DesignDocument = {
   };
   visibility: Record<DesignTabKey | DesignSectionVisibilityKey, boolean>;
   widgets?: Partial<Record<SurfaceId, WidgetSurfaceLayout>>;
+  customWidgets?: Record<string, CustomWidgetDefinition>;
 };
 
 export const DESIGN_RADIUS_MIN = 0;
@@ -276,6 +277,7 @@ function defaultReportingDesign(): DesignDocument {
       showFooter: true,
     },
     widgets: {},
+    customWidgets: {},
   };
 }
 

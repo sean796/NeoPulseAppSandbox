@@ -11,7 +11,7 @@
  */
 
 const SPINNER_MESSAGE =
-  "No spinner components or animate-spin classes. Show busy state as a present-tense text label on the control (ActionButton states).";
+  "No spinner components or animate-spin classes. Show busy state with the same idle label, disabled, and breathing. Never a spinner or a gerund label swap.";
 const TRUNCATE_MESSAGE =
   "No truncated control labels. Size the control to its longest label (fixed width, whitespace-nowrap).";
 const FONT_MESSAGE =

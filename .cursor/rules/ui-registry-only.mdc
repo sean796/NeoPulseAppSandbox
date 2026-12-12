@@ -1,3 +1,15 @@
+---
+description: Pulse UI registry - import from @/ui, busy buttons, no focus accent
+globs: src/**/*.{tsx,ts}
+alwaysApply: true
+---
 
-- **Run buttons that change label share one width.** A green run control whose label changes with state (Ideas, Curating, Generate, Generating, Approve, Publish, Publishing) must be an `ActionButton` with every label in `states`. The box is the longest label, so no neighbor shifts. Never swap a run button label with a plain `Button`.
+# UI registry
+
+Import controls from `@/ui` (`src/ui/registry.ts`). If a control is missing, add it to the registry with a story before using it on a page.
+
+- **Busy buttons keep the idle label.** A run control that is working stays labeled with the idle verb (`Generate`, `Save`, `Plan`). It disables and breathes. It does not swap to a gerund (`Generating`, `Saving`, `Planning`) and it does not show a spinner. Status goes in a reserved status slot. See `design-critical-blacklist.mdc`.
+- **`ActionButton` is a locked slot, not a busy label cycle.** If a later idle verb must appear after a run (`Approve`, `Publish`), size the box to the longest verb so neighbors do not move. During the run the idle verb stays put. Never swap a run button label with a plain `Button` as a busy state.
+- **Grey / candy scale.** New primary actions use subtle grey Studio wells (`variant="tool"`, `bg-ui-field`) or candy grey dashboard pills. Do not introduce bright lime fill with black type. See `neo-pulse-theme.mdc`.
 - **No focus accent.** No focus ring, outline or green highlight on any control after click or keyboard focus. A global rule in `src/index.css` enforces it; do not add `focus:ring-*` classes.
+- **Candy pills on dashboard cards.** Properties, Reporting hub, and task-summary cards may use `rounded-full` candy pills. Studio workspaces keep square `h-8` wells. See `neo-pulse-theme.mdc`.

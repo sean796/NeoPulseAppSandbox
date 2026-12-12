@@ -6,12 +6,16 @@ alwaysApply: true
 
 # Typography minimum (1rem)
 
-Flowbie uses **1rem** as the minimum font size for readable UI copy (body, labels, captions, table headers, mono helpers). Hierarchy uses **weight, color, letter-spacing, and casing** - not smaller type.
+NEO Pulse uses **1rem** as the minimum font size for readable UI copy (body, labels, captions, table headers, mono helpers). Hierarchy uses **weight, color, letter-spacing, and casing**, not smaller type.
+
+`html` is `font-size: 18px`, so 1rem is 18px. Tailwind `text-base`, `text-xs`, and `text-sm` all resolve to that floor (`text-xs` / `text-sm` map to 1rem in `tailwind.config.ts`).
+
+Documented UI font is **Lato**. Live manager shell CSS still sets Segoe UI Variable until a later font pass. See `neo-pulse-theme.mdc`.
 
 ## Do
 
 - Use Tailwind `text-base` (1rem), or `text-xs` / `text-sm` (both map to **1rem** in `tailwind.config.ts`).
-- Prefer `text-muted-foreground` or opacity for de-emphasis instead of shrinking text.
+- Prefer opacity or weight for de-emphasis. `--muted-foreground` is currently white, so muted color alone does not grey copy.
 
 ## Do not
 

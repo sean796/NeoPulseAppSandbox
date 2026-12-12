@@ -20,7 +20,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 			$wpdb->prepare(
 				"SELECT t.* FROM {$table} t
 				INNER JOIN {$projects} p ON p.id = t.project_id AND p.team_id = t.team_id
-				WHERE t.team_id = %d AND t.parent_task_id = 0 AND p.archived_at IS NULL
+				WHERE t.team_id = %d AND t.parent_task_id = 0 AND t.archived_at IS NULL AND p.archived_at IS NULL
 				ORDER BY t.sort_order ASC, t.id ASC",
 				$team_id
 			),
@@ -56,7 +56,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 			$wpdb->prepare(
 				"SELECT t.* FROM {$table} t
 				INNER JOIN {$projects} p ON p.id = t.project_id AND p.team_id = t.team_id
-				WHERE t.team_id = %d AND t.parent_task_id = 0 AND p.archived_at IS NULL
+				WHERE t.team_id = %d AND t.parent_task_id = 0 AND t.archived_at IS NULL AND p.archived_at IS NULL
 				ORDER BY t.completed_at DESC, t.updated_at DESC, t.id DESC",
 				$team_id
 			),
@@ -151,7 +151,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 		$like  = '%' . $wpdb->esc_like( $query ) . '%';
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE team_id = %d AND parent_task_id = 0 AND payload_json LIKE %s ORDER BY id DESC LIMIT 100",
+				"SELECT * FROM {$table} WHERE team_id = %d AND parent_task_id = 0 AND archived_at IS NULL AND payload_json LIKE %s ORDER BY id DESC LIMIT 100",
 				$team_id,
 				$like
 			),
@@ -182,7 +182,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE team_id = %d AND parent_task_id = %d ORDER BY sort_order ASC, id ASC",
+				"SELECT * FROM {$table} WHERE team_id = %d AND parent_task_id = %d AND archived_at IS NULL ORDER BY sort_order ASC, id ASC",
 				$team_id,
 				$parent_task_id
 			),
@@ -212,7 +212,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 			$wpdb->prepare(
 				"SELECT f.* FROM {$files_table} f
 				INNER JOIN {$tasks_table} t ON t.id = f.task_id AND t.team_id = f.team_id
-				WHERE f.team_id = %d AND t.project_id = %d
+				WHERE f.team_id = %d AND t.project_id = %d AND t.archived_at IS NULL
 				ORDER BY f.id DESC",
 				$team_id,
 				$project_id
@@ -245,7 +245,7 @@ trait Neo_Pulse_App_Tasks_Store_Trait_Queries_Triggers {
 		$today = gmdate( 'Y-m-d' );
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE team_id = %d AND status = 'done' AND DATE(completed_at) = %s",
+				"SELECT COUNT(*) FROM {$table} WHERE team_id = %d AND status = 'done' AND DATE(completed_at) = %s AND archived_at IS NULL",
 				$team_id,
 				$today
 			)

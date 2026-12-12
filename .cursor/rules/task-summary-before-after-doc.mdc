@@ -1,0 +1,67 @@
+---
+description: Task summary Google Docs must show exact verbatim Before and After changes, not CMS dumps
+alwaysApply: true
+---
+
+# Task summary Google Docs: exact Before and After
+
+Every task summary, completion report, hand-off doc, or newsletter-linked Google Doc must show the client the **exact changes**. Account leads use these docs to tell clients what was done.
+
+Canonical example: [Blind Spot Task 194 Exact Before and After](https://docs.google.com/document/d/1YbdHJ6eniwClxePlX0Bi0FNEytct26hVWDZShNHXf1M/edit)
+
+App builder: `src/lib/agent-runs/task-completion-google-doc.ts`
+
+## Required layout
+
+1. Title on one line: `{Client}: {Task title}`
+2. Subtitle: `Exact Before & After Change Log · {Month D, YYYY} · {domain}`
+3. Green divider (`#84bd00`)
+4. **Original Task**: the exact Pulse task title, then the exact task description, copied as stored. Render that description as markdown: headings, lists, and bold. Do not show raw `#`, `###`, or `-` markers. Do not rewrite, shorten, or replace the wording.
+5. One heading per page: `{n}. {Page name} ({New Page|Updated Page})` plus the live URL
+6. Updated pages: one table with columns **Element | Before | After** and widths **28% / 34% / 38%**
+7. New pages: one table with columns **Element | Content**. New pages have no history, so do not invent a Before column or a change log.
+8. Dark header (`#18181b`), hairline borders (`#e4e4e7`), zebra rows (`#f9fafb` / `#ffffff`)
+9. Page break between pages so a table never splits mid-row across pages
+10. Closing **Next Step** in 1 to 2 plain-English sentences
+
+## What goes in the tables
+
+- Pull values from live WordPress: page title, Rank Math/Yoast Google title, meta description, focus keyword, H2s, opening paragraph, FAQ questions, and links.
+- Quote the **exact** old text and the **exact** new text. Do not summarize, paraphrase, or invent copy.
+- Updated pages: include a row only when that field actually changed. Omit every unchanged field. Never write `Unchanged`.
+- Every After cell quotes the live published copy. Never leave After blank.
+- If the old link, paragraph, heading, or FAQ is gone, After quotes the live copy now published in that section.
+- Name the section on every content row. Never use a bare label such as `Paragraph` or `Opening Paragraph`.
+- Answer copy above the first H2: `Answer paragraph above {first H2}`.
+- A changed heading: `Heading: {old heading}`. A new heading: `Heading added: {new heading}`. A removed heading: `Heading removed: {old heading}`.
+- A changed paragraph under a heading: `Paragraph {n} in {section heading}`.
+- FAQ rows: `FAQ question: {question}` or `FAQ answer for: {question}`.
+- Link rows: `Internal link in {section}: {anchor text}` or `Research citation in {section}: {anchor text}`.
+- New pages: list the live published fields as Content, using the same section labels. Do not write `None (page did not exist)` and do not frame new copy as a change.
+- If an updated page has no earlier revision, do not invent a Before value and do not list live copy as if it changed.
+- Blind Spot is the public brand for `shutterspot.com`. Custom Shades of London stays Custom Shades of London.
+
+## Forbidden in the doc
+
+- WordPress Post IDs, Page IDs, revision counts, revision timestamps
+- Word counts, character counts, `contentLength` diffs
+- Generic executive summaries, "Implementation Details" dumps, Live Sections run-ons
+- Cramped 2-column dumps of unchanged fields, or 4+ column tables
+- The words `Unchanged` and `None (page did not exist)`
+- A blank After cell
+- Bare row labels such as `Paragraph`, `Opening Paragraph`, or `Page Headings`
+- Em dashes
+- Internal jargon the client would have to look up (history_id, Rank Math field keys, Neo MCP)
+
+## Do
+
+- One table per URL. Human element names: Google Title, Meta Description, Page Title (H1), Focus Keyword, then the section labels above.
+- Keep Before and After cells to the actual old and new copy.
+- Let long section labels wrap on spaces. Widen the Element column so a label does not break mid-word.
+
+## Do not
+
+- Lead with strategy essays, KPI banners, or "Strategic Impact" blocks.
+- Dump a comma-separated list of every live section as proof of work.
+- List a field that did not change.
+- Skip the Before column on an updated page that has a real earlier value.

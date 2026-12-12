@@ -5,7 +5,11 @@ import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { TaskSummaryEmailDock } from "@/components/manager/tasks/summary/TaskSummaryEmailDock";
 import { fetchChangelogArchive } from "@/lib/changelog/changelog-api";
 import { fetchGoogleSeoArchive } from "@/lib/google-seo-updates/google-seo-live-prompt";
-import { fetchTaskDetail } from "@/lib/tasks-api";
+import { fetchTaskArchives, fetchTaskDetail } from "@/lib/tasks-api";
+import {
+  archivedSummariesToTasks,
+  mergeManagerTasksById,
+} from "@/lib/tasks-archive-types";
 import { generateTaskSummaryEmailDraft } from "@/lib/task-summary-email/task-summary-email-agent";
 import {
   buildTaskSummaryEmailHtml,
@@ -167,9 +171,11 @@ export function TaskSummaryEmailStudio({
   const lastSelectionKeyRef = useRef("");
   const generateAbortRef = useRef<AbortController | null>(null);
 
+  const [archivedRangeTasks, setArchivedRangeTasks] = useState<TeamTask[]>([]);
+
   const sourceTasks = useMemo(
-    () => managerTasksToSummaryTasks(tasks, siteNameById),
-    [tasks, siteNameById],
+    () => managerTasksToSummaryTasks(mergeManagerTasksById(tasks, archivedRangeTasks), siteNameById),
+    [archivedRangeTasks, tasks, siteNameById],
   );
 
   const selectedTasks = useMemo(() => {
@@ -179,6 +185,29 @@ export function TaskSummaryEmailStudio({
     }
     return sourceTasks;
   }, [checkedTaskIds, tasks, siteNameById, sourceTasks]);
+
+  useEffect(() => {
+    if (!teamId || checkedTaskIds.size > 0) {
+      setArchivedRangeTasks([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchTaskArchives(teamId, {
+      from: draft.rangeStartIso,
+      to: draft.rangeEndIso,
+    }).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setArchivedRangeTasks([]);
+        setStatusLine(result.error || "Could not load archived tasks for this range");
+        return;
+      }
+      setArchivedRangeTasks(archivedSummariesToTasks(result.archives));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkedTaskIds.size, draft.rangeEndIso, draft.rangeStartIso, teamId]);
 
   const selectionKey = useMemo(
     () => selectedTasks.map((task) => task.id).join("|"),

@@ -141,8 +141,13 @@ describe("task summary email builder", () => {
     expect(html).toContain("Nov vs Oct GA4 sessions");
     expect(html).toContain("1,357");
     expect(html).toContain("+19%");
+    expect(html).not.toContain("font-size:24px;font-weight:700");
+    expect(html).toContain("1,357</span><span");
     expect(html).toContain("AI visibility");
     expect(html).toContain("40.4%");
+    expect(html).toContain(">Visibility</td>");
+    expect(html).toContain(">Sentiment</td>");
+    expect(html).toContain(">40.4%</td>");
     expect(html).toContain(">Done</div>");
     expect(html).toContain("Blog optimization");
     expect(html).toContain("background-color:#0d0d0f");

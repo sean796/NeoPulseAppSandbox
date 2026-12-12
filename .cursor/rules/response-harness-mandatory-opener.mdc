@@ -55,7 +55,7 @@ Before shipping, ask:
 
 Anticipate empty data, API/auth failures, races, bad LLM output, and missed ops steps. Prevent or fail fast visibly; no silent assumptions. See `murphys-law-check.mdc`.
 
-**Plans:** every plan must include **Must-have strategies**, **Files and line counts**, and a **final review todo** as the last step. See `plans-must-have-strategies.mdc`.
+**Plans:** every plan must include **Must-have strategies**, **Critical designer blacklist**, **Files and line counts**, and a **final review todo** as the last step. See `plans-must-have-strategies.mdc` and `design-critical-blacklist.mdc`.
 
 ## Before every action, ask yourself
 
@@ -80,11 +80,12 @@ Use that question to steer scope, code, UI, and API calls. If a choice violates 
 
 ### UI
 
+- **Theme**: two surfaces. Studio mode uses square `h-8` wells (`bg-ui-field`). Dashboard cards use candy `rounded-full` pills and lime/cyan/amber accents. Buttons are grey/candy; busy controls keep the idle label, disable, and breathe. See `neo-pulse-theme.mdc` and `design-critical-blacklist.mdc`.
 - **Flat design**: no decorative borders; use spacing, surface color, and typography.
-- **Flat inline forms**: labels as **inline placeholders**, not stacked above fields; colored flat wells (`bg-zinc-900`); selects styled like inputs with placeholder labels on `SelectValue`. Semantic grouping and Figma rhythm for form rows. See `flat-inline-forms.mdc`.
+- **Flat inline forms**: labels as **inline placeholders**, not stacked above fields; Studio wells (`bg-ui-field`); selects styled like inputs with placeholder labels on `SelectValue`. Semantic grouping and Figma rhythm for form rows. See `flat-inline-forms.mdc`.
 - **Minimal stacking**: no redundant wrapper divs, z-index towers, or nested frames. One container per section; flex/grid with gap. See `minimal-stacking-zero-cls.mdc`.
 - **Zero CLS (forbidden)**: no layout shift after paint. Reserve space for async content, fixed toolbar/header heights, stable slots for conditional controls, `tabular-nums` for changing counts. Never mount/unmount chrome that changes band height. See `minimal-stacking-zero-cls.mdc`.
-- **Typography**: **1rem minimum** for all UI copy; use **Lato** (`font-sans` / `tailwind.config.ts` sans stack). No sub-1rem sizes (`text-[10px]`, `text-[0.75rem]`, etc.). See `typography-min-1rem` rule.
+- **Typography**: **1rem minimum** for all UI copy. Documented UI font is **Lato**. Live shell CSS still uses Segoe UI Variable until a later font pass. `html` is 18px. No sub-1rem sizes (`text-[10px]`, `text-[0.75rem]`, etc.). See `typography-min-1rem` rule.
 - **Semantic grouping**: related controls and data stay together.
 - Form sections follow **Figma-optimized** rhythm: clear columns, fixed control widths where needed, no ornamental chrome. Inline placeholder labels per `flat-inline-forms.mdc`.
 

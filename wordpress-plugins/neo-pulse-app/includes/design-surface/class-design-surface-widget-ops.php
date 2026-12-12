@@ -10,9 +10,6 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Design_Surface_Widget_Ops {
 
-	/**
-	 * @return array{status:int,body:array<string,mixed>}
-	 */
 	public static function get_surface( int $viewer_id, string $target, string $surface_id ): array {
 		$resolved = self::resolve_target( $viewer_id, $target, false );
 		if ( ! $resolved['ok'] ) {
@@ -42,7 +39,7 @@ class Neo_Pulse_App_Design_Surface_Widget_Ops {
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
-		$check = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( $surface_id, $layout );
+		$check = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( $surface_id, $layout, self::custom_of( $resolved['doc'] ) );
 		if ( ! $check['ok'] ) {
 			return self::err( 400, (string) $check['error'], $check['hint'] ?? array() );
 		}
@@ -77,9 +74,30 @@ class Neo_Pulse_App_Design_Surface_Widget_Ops {
 			return self::err( 400, 'Unknown surfaceId: ' . $surface_id, array( 'validSurfaceIds' => Neo_Pulse_App_Design_Surface_Widgets::surface_ids() ) );
 		}
 
+		$doc    = $resolved['doc'];
+		$custom = self::custom_of( $doc );
 		foreach ( $ops as $idx => $op ) {
 			if ( ! is_array( $op ) || ! is_string( $op['op'] ?? null ) ) {
 				return self::err( 400, 'Operation at index ' . $idx . ' must be an object with an "op" string.' );
+			}
+			if ( (string) $op['op'] === 'combine_widgets' ) {
+				$comb = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $viewer_id, $target, $surface_id, $op, true );
+				if ( $comb['status'] >= 400 ) {
+					return self::err( 400, 'Op #' . $idx . ' (combine_widgets): ' . (string) ( $comb['body']['error'] ?? 'combine failed' ), $comb['body']['hint'] ?? array() );
+				}
+				$layout = $comb['body']['layout'];
+				$wid    = (string) $comb['body']['widgetId'];
+				$custom[ $wid ] = $comb['body']['widget'];
+				$doc['customWidgets'] = $custom;
+				continue;
+			}
+			if ( (string) $op['op'] === 'split_widget' ) {
+				$spl = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $viewer_id, $target, $surface_id, (string) ( $op['nodeId'] ?? '' ), true );
+				if ( $spl['status'] >= 400 ) {
+					return self::err( 400, 'Op #' . $idx . ' (split_widget): ' . (string) ( $spl['body']['error'] ?? 'split failed' ), $spl['body']['hint'] ?? array() );
+				}
+				$layout = $spl['body']['layout'];
+				continue;
 			}
 			$step = self::apply_single_op( $surface_id, $layout, $op );
 			if ( ! $step['ok'] ) {
@@ -88,15 +106,15 @@ class Neo_Pulse_App_Design_Surface_Widget_Ops {
 			$layout = $step['layout'];
 		}
 
-		$check = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( $surface_id, $layout );
+		$check = Neo_Pulse_App_Design_Surface_Widgets::validate_surface_layout( $surface_id, $layout, $custom );
 		if ( ! $check['ok'] ) {
 			return self::err( 400, (string) $check['error'], $check['hint'] ?? array() );
 		}
 		if ( $dry_run ) {
 			return self::ok( array( 'dryRun' => true, 'valid' => true, 'appliedOps' => count( $ops ), 'surfaceId' => $surface_id, 'layout' => $layout ) );
 		}
-		$doc                           = $resolved['doc'];
 		$doc['widgets'][ $surface_id ] = $layout;
+		$doc['customWidgets']          = $custom;
 		self::persist_target( $resolved, $doc, $viewer_id, 'Widget ops on ' . $surface_id . ' (' . count( $ops ) . ')' );
 		return self::ok( array( 'appliedOps' => count( $ops ), 'surfaceId' => $surface_id, 'layout' => $layout ) );
 	}
@@ -306,6 +324,27 @@ class Neo_Pulse_App_Design_Surface_Widget_Ops {
 			$layout['sections'][] = $new_sec;
 			return array( 'ok' => true, 'layout' => $layout );
 		}
+		if ( $action === 'reorder' ) {
+			$order = $op['order'] ?? null;
+			if ( ! is_array( $order ) || count( $order ) !== count( $layout['sections'] ) ) {
+				return array( 'ok' => false, 'error' => 'reorder needs order[] with every section id.', 'hint' => array( 'sectionIds' => array_map( static function ( $s ) { return (string) ( $s['id'] ?? '' ); }, $layout['sections'] ) ) );
+			}
+			$by_id = array();
+			foreach ( $layout['sections'] as $sec_item ) {
+				$by_id[ (string) ( $sec_item['id'] ?? '' ) ] = $sec_item;
+			}
+			$next = array();
+			foreach ( $order as $sid ) {
+				$key = (string) $sid;
+				if ( ! isset( $by_id[ $key ] ) ) {
+					return array( 'ok' => false, 'error' => 'Unknown section id in reorder: ' . $key );
+				}
+				$next[] = $by_id[ $key ];
+				unset( $by_id[ $key ] );
+			}
+			$layout['sections'] = $next;
+			return array( 'ok' => true, 'layout' => $layout );
+		}
 		foreach ( $layout['sections'] as $si => $sec ) {
 			if ( (string) ( $sec['id'] ?? '' ) !== $section_id ) {
 				continue;
@@ -363,6 +402,14 @@ class Neo_Pulse_App_Design_Surface_Widget_Ops {
 	 * @param array<string,mixed> $layout
 	 * @return string[]
 	 */
+	/**
+	 * @param array<string,mixed> $doc
+	 * @return array<string,mixed>
+	 */
+	private static function custom_of( array $doc ): array {
+		return Neo_Pulse_App_Design_Surface_Custom_Widgets::group( $doc );
+	}
+
 	private static function collect_node_ids( array $layout ): array {
 		$ids = array();
 		foreach ( $layout['sections'] ?? array() as $sec ) {

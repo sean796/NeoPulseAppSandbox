@@ -6,6 +6,7 @@ import { TaskBatchComposer } from "@/components/manager/tasks/TaskBatchComposer"
 import { TasksBoardView } from "@/components/manager/tasks/TasksBoardView";
 import { TasksCalendarView } from "@/components/manager/tasks/TasksCalendarView";
 import { TasksFilesView } from "@/components/manager/tasks/TasksFilesView";
+import { TasksArchiveView } from "@/components/manager/tasks/TasksArchiveView";
 import { TaskSummaryEmailStudio } from "@/components/manager/tasks/summary/TaskSummaryEmailStudio";
 import { NewProjectDialog } from "@/components/manager/tasks/NewProjectDialog";
 import {
@@ -20,7 +21,9 @@ import { useTasksShellViewModel } from "@/components/manager/tasks/use-tasks-she
 import { useTasksShellTaskHandlers } from "@/components/manager/tasks/use-tasks-shell-task-handlers";
 import { useTasksShellProjectHandlers } from "@/components/manager/tasks/use-tasks-shell-project-handlers";
 import { useTasksShellDetailHandlers } from "@/components/manager/tasks/use-tasks-shell-detail-handlers";
+import { useTasksShellArchiveHandlers } from "@/components/manager/tasks/use-tasks-shell-archive-handlers";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import { cn } from "@/lib/utils";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 
@@ -30,6 +33,7 @@ const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
   { id: "calendar", label: "Calendar" },
   { id: "files", label: "Files" },
   { id: "summary", label: "Summary" },
+  { id: "archive", label: "Archive" },
 ];
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
@@ -90,6 +94,8 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     setUploading,
     bulkDeleting,
     setBulkDeleting,
+    bulkArchiving,
+    setBulkArchiving,
     projectDialogOpen,
     setProjectDialogOpen,
     sectionDialogOpen,
@@ -245,6 +251,24 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     setSaveError,
   });
 
+  const {
+    handleArchiveTask,
+    handleBulkArchive,
+    handleArchiveCompleted,
+    handleRestoreArchive,
+  } = useTasksShellArchiveHandlers({
+    teamId,
+    selectedTaskId,
+    setSelectedTaskId,
+    setBulkArchiving,
+    setSaveError,
+    clearChecked,
+    setCheckedTaskIds,
+    removeTaskFromView,
+    refreshTasksWorkspace,
+    addTaskInView,
+  });
+
   const previousViewModeRef = React.useRef(viewMode);
   React.useEffect(() => {
     const previous = previousViewModeRef.current;
@@ -307,7 +331,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   );
 
   const showDetailOutsideList =
-    viewMode !== "list" && viewMode !== "summary" && studioToolPane === "none" && selectedTask != null;
+    viewMode !== "list" && viewMode !== "summary" && viewMode !== "archive" && studioToolPane === "none" && selectedTask != null;
 
   const scopePathLabel =
     navMode === "project" && activeProject
@@ -417,6 +441,15 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         <TasksFilesView teamId={teamId} files={projectFiles} onSelectTask={setSelectedTaskId} />
       );
     }
+    if (viewMode === "archive") {
+      return (
+        <TasksArchiveView
+          teamId={teamId}
+          siteOptions={siteOptions}
+          onRestore={handleRestoreArchive}
+        />
+      );
+    }
     return taskStudioComposer;
   })();
 
@@ -441,6 +474,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
       myTasksMode={navMode === "my"}
       automationMode={navMode === "my"}
       bulkDeleting={bulkDeleting}
+      bulkArchiving={bulkArchiving}
       onSelectMyTasks={() => {
         setNavMode("my");
         setSelectedTaskId(null);
@@ -494,6 +528,8 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
       }}
       activeToolPane={studioToolPane}
       onBulkDelete={() => void handleBulkDeleteTasks([...checkedTaskIds])}
+      onBulkArchive={() => void handleBulkArchive([...checkedTaskIds])}
+      onArchiveCompleted={() => void handleArchiveCompleted()}
       onSelectTask={(taskId) => {
         setStudioToolPane("none");
         setSelectedTaskId(taskId);
@@ -514,6 +550,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
       }}
       onDuplicateTask={(taskId) => void handleDuplicateTask(taskId)}
       onDeleteTask={(taskId) => void handleDeleteAutomationOrTask(taskId)}
+      onArchiveTask={(taskId) => void handleArchiveTask(taskId)}
       onEmptyAreaClick={() => setSelectedTaskId(null)}
     />
   );
@@ -524,6 +561,11 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
         surfaceId="tasks.workspace"
         dockNode={tasksListDock}
         main={
+          <AgentWidgetCanvas
+            surfaceId="tasks.workspace"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            widgets={{
+              "tasks.workspace.main": () => (
           <>
             <header className="flex h-10 min-h-10 w-full min-w-0 shrink-0 items-center justify-between border-b border-white/10 bg-ui-field/95 px-3">
               <nav className="flex min-w-0 items-center gap-1" aria-label="Tasks views">
@@ -592,6 +634,9 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
             </header>
             {mainView}
           </>
+              ),
+            }}
+          />
         }
       />
       <NewProjectDialog

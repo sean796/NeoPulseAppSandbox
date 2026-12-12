@@ -6,7 +6,9 @@ alwaysApply: true
 
 # Flat inline forms (modern)
 
-Flowbie forms are **flat**, **inline**, and **modern**. Labels live **inside** fields as placeholders, not stacked above inputs. Related fields group semantically with consistent colored backgrounds and rhythm.
+NEO Pulse forms are **flat**, **inline**, and **modern**. Labels live **inside** fields as placeholders, not stacked above inputs. Related fields group semantically with consistent colored backgrounds and rhythm.
+
+Theme split: Studio wells stay square (`rounded-none`, `bg-ui-field`). Dashboard cards may use candy pills. See `neo-pulse-theme.mdc`.
 
 ## Mandatory self-check (form UI)
 
@@ -33,14 +35,15 @@ If not, restyle before shipping. Do not add stacked `<Label>` + `<Input>` rows u
 ## Flat forms with colored backgrounds
 
 - Fields sit on **flat colored wells**, not bordered cards. No decorative borders.
-- Default field surface: **`bg-zinc-900`** on black toolbars and form rows (see `BULK_HEADER_FIELD` in `bulk-workspace-header-styles.ts`).
+- Studio field surface: **`bg-ui-field`** (`src/ui/tokens.ts`). Do not require raw `bg-zinc-900` on new Studio chrome.
 - Use **surface color + spacing** to separate groups; not nested boxes or shadows.
-- **`rounded-none`**, **`border-0`**, focus via ring only (`focus-visible:ring-2`).
+- Studio wells: **`rounded-none`**, **`border-0`**. Dashboard candy pills are `rounded-full` and are not form wells.
 - Placeholder text: **`placeholder:text-muted-foreground`**.
+- **No focus ring.** Global CSS already clears focus chrome. Do not add `focus-visible:ring-*`.
 
 ## Dropdowns and selects (stylized)
 
-- Selects use the **same well styling** as text inputs (`BULK_HEADER_SELECT`, `BULK_HEADER_SELECT_TRIGGER`).
+- Selects use the **same well styling** as text inputs (`BULK_HEADER_SELECT`, `BULK_HEADER_SELECT_TRIGGER`, or `UI_SELECT_TRIGGER`).
 - **`SelectValue`** must set a **placeholder** that names the field (e.g. `placeholder="Reporting periods"`), not bare "Select".
 - Selected value: full label visible (`[&>span]:line-clamp-none`, `whitespace-nowrap` on trigger).
 - Chevron/icon: **`text-muted-foreground`**; trigger height matches inputs (`h-8`).
@@ -54,12 +57,13 @@ If not, restyle before shipping. Do not add stacked `<Label>` + `<Input>` rows u
 
 ## Workspace and plan alignment
 
-- Toolbar forms: `bulk-workspace-header-styles.ts`, `generator-toolbar-theme.ts`.
+- Toolbar forms: `bulk-workspace-header-styles.ts`, `generator-toolbar-theme.ts`, `src/ui/tokens.ts`.
 - Task/workflow forms: match `AutomationTaskFlatRow`, `TaskExecutionTargetFields` placeholder patterns.
 - Plans must call out form touchpoints in **Must-have strategies** per `plans-must-have-strategies.mdc`.
 
 ## Reference
 
-- `src/components/keyword-research/bulk/bulk-workspace-header-styles.ts` — `BULK_HEADER_FIELD`, `BULK_HEADER_SELECT_TRIGGER`
-- `src/components/manager/tasks/AutomationTaskFlatRow.tsx` — inline placeholder row
-- `src/components/manager/tasks/GscReportingPeriodFields.tsx` — select placeholder as label
+- `src/ui/tokens.ts` - `UI_FIELD`, `UI_SELECT_TRIGGER`
+- `src/components/keyword-research/bulk/bulk-workspace-header-styles.ts` - `BULK_HEADER_FIELD`, `BULK_HEADER_SELECT_TRIGGER`
+- `src/components/manager/tasks/AutomationTaskFlatRow.tsx` - inline placeholder row
+- `src/components/manager/tasks/GscReportingPeriodFields.tsx` - select placeholder as label

@@ -21,7 +21,7 @@ export const UI_REGISTRY = {
   },
   ActionButton: {
     layer: "primitive",
-    use: "One button that cycles labels in a fixed box",
+    use: "Locked-width slot for a later idle verb; busy keeps the idle label",
     options: ["states", "state", "variant: tool | run", "icon"],
   },
   Field: {

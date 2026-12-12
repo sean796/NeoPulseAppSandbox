@@ -23,9 +23,6 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	private const DOCK_SIDE_OPTIONS     = array( 'left', 'right', 'hidden' );
 	private const PANE_ORDER_OPTIONS    = array( 'dock-first', 'main-first' );
 
-	/**
-	 * @return array<string,mixed>
-	 */
 	public static function catalog(): array {
 		if ( is_array( self::$catalog ) ) {
 			return self::$catalog;
@@ -42,16 +39,10 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		return self::$catalog;
 	}
 
-	/**
-	 * @return string[]
-	 */
 	public static function surface_ids(): array {
 		return array_keys( self::catalog()['surfaces'] );
 	}
 
-	/**
-	 * @return array<string,mixed>
-	 */
 	public static function surfaces_summary(): array {
 		$out = array();
 		foreach ( self::catalog()['surfaces'] as $id => $meta ) {
@@ -66,10 +57,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		return $out;
 	}
 
-	/**
-	 * @return array<int,array<string,mixed>>
-	 */
-	public static function widgets_summary( string $surface_id = '', string $category = '' ): array {
+	public static function widgets_summary( string $surface_id = '', string $category = '', array $custom_widgets = array() ): array {
 		$out = array();
 		foreach ( self::catalog()['widgets'] as $id => $meta ) {
 			if ( $category !== '' && (string) ( $meta['category'] ?? '' ) !== $category ) {
@@ -81,7 +69,72 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			}
 			$out[] = array_merge( array( 'widgetId' => $id ), $meta );
 		}
+		if ( $category === '' || $category === 'custom' ) {
+			foreach ( $custom_widgets as $id => $meta ) {
+				if ( ! is_string( $id ) || ! is_array( $meta ) ) {
+					continue;
+				}
+				$allowed = is_array( $meta['allowedSurfaces'] ?? null ) ? $meta['allowedSurfaces'] : array();
+				if ( $surface_id !== '' && ! in_array( '*', $allowed, true ) && ! in_array( $surface_id, $allowed, true ) ) {
+					continue;
+				}
+				$out[] = array_merge( array( 'widgetId' => $id, 'isCustom' => true, 'category' => 'custom' ), $meta );
+			}
+		}
 		return $out;
+	}
+
+	public static function widget_meta( string $widget_id, array $custom_widgets = array() ): ?array {
+		$widgets = self::catalog()['widgets'];
+		if ( isset( $widgets[ $widget_id ] ) && is_array( $widgets[ $widget_id ] ) ) {
+			return $widgets[ $widget_id ];
+		}
+		if ( isset( $custom_widgets[ $widget_id ] ) && is_array( $custom_widgets[ $widget_id ] ) ) {
+			$meta = $custom_widgets[ $widget_id ];
+			return array(
+				'label'           => (string) ( $meta['label'] ?? $widget_id ),
+				'category'        => 'custom',
+				'allowedSurfaces' => is_array( $meta['allowedSurfaces'] ?? null ) ? $meta['allowedSurfaces'] : array( '*' ),
+				'defaultColSpan'  => (int) ( $meta['defaultColSpan'] ?? 12 ),
+				'minColSpan'      => (int) ( $meta['minColSpan'] ?? 4 ),
+				'maxColSpan'      => (int) ( $meta['maxColSpan'] ?? 12 ),
+				'isCustom'        => true,
+			);
+		}
+		return null;
+	}
+
+	public static function validate_core_props( string $widget_id, $props ): array {
+		if ( ! is_array( $props ) ) {
+			return self::fail( 'props for ' . $widget_id . ' must be an object.' );
+		}
+		$schema = self::catalog()['widgets'][ $widget_id ]['propsSchema'] ?? array();
+		if ( ! is_array( $schema ) ) {
+			return array( 'ok' => true );
+		}
+		foreach ( $props as $key => $value ) {
+			if ( ! isset( $schema[ $key ] ) || ! is_array( $schema[ $key ] ) ) {
+				return self::fail( 'Unknown prop ' . (string) $key . ' for ' . $widget_id . '.', array( 'validProps' => array_keys( $schema ) ) );
+			}
+			$rule = $schema[ $key ];
+			if ( isset( $rule['enum'] ) && ( ! is_string( $value ) || ! in_array( $value, $rule['enum'], true ) ) ) {
+				return self::fail( $widget_id . '.' . $key . ' must be one of: ' . implode( ', ', $rule['enum'] ) . '.' );
+			}
+			if ( ( $rule['type'] ?? '' ) === 'string' ) {
+				$max = isset( $rule['maxLength'] ) ? (int) $rule['maxLength'] : 600;
+				if ( ! is_string( $value ) || strlen( $value ) > $max ) {
+					return self::fail( $widget_id . '.' . $key . ' must be a string up to ' . $max . ' chars.' );
+				}
+			}
+			if ( ( $rule['type'] ?? '' ) === 'integer' ) {
+				$min = isset( $rule['min'] ) ? (int) $rule['min'] : 0;
+				$max = isset( $rule['max'] ) ? (int) $rule['max'] : 200;
+				if ( ! is_int( $value ) || $value < $min || $value > $max ) {
+					return self::fail( $widget_id . '.' . $key . ' must be an integer between ' . $min . ' and ' . $max . '.' );
+				}
+			}
+		}
+		return array( 'ok' => true );
 	}
 
 	/**
@@ -119,7 +172,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	 * @param mixed $section
 	 * @return array{ok:true}|array{ok:false,error:string,hint?:array<string,mixed>}
 	 */
-	public static function validate_widgets_group( $section ): array {
+	public static function validate_widgets_group( $section, array $custom_widgets = array() ): array {
 		if ( null === $section ) {
 			return array( 'ok' => true );
 		}
@@ -137,7 +190,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			if ( null === $layout ) {
 				continue;
 			}
-			$check = self::validate_surface_layout( $surface_id, $layout );
+			$check = self::validate_surface_layout( $surface_id, $layout, $custom_widgets );
 			if ( ! $check['ok'] ) {
 				return $check;
 			}
@@ -151,7 +204,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	 * @param mixed $layout
 	 * @return array{ok:true}|array{ok:false,error:string,hint?:array<string,mixed>}
 	 */
-	public static function validate_surface_layout( string $surface_id, $layout ): array {
+	public static function validate_surface_layout( string $surface_id, $layout, array $custom_widgets = array() ): array {
 		$catalog = self::catalog();
 		if ( ! isset( $catalog['surfaces'][ $surface_id ] ) ) {
 			return self::fail(
@@ -180,7 +233,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			}
 			$seen_node_ids = array();
 			foreach ( $layout['sections'] as $s_idx => $sec ) {
-				$sec_err = self::validate_section( $surface_id, $sec, $s_idx, $limits, $seen_node_ids );
+				$sec_err = self::validate_section( $surface_id, $sec, $s_idx, $limits, $seen_node_ids, $custom_widgets );
 				if ( ! $sec_err['ok'] ) {
 					return $sec_err;
 				}
@@ -200,8 +253,9 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		}
 		if ( isset( $shell['dockWidth'] ) ) {
 			$w = $shell['dockWidth'];
-			if ( ! is_int( $w ) || $w < (int) $limits['dockWidthMin'] || $w > (int) $limits['dockWidthMax'] ) {
-				return self::fail( 'shell.dockWidth must be an integer between ' . (int) $limits['dockWidthMin'] . ' and ' . (int) $limits['dockWidthMax'] . '.' );
+			$max = isset( $limits['dockWidthMax'] ) ? (int) $limits['dockWidthMax'] : 520;
+			if ( ! is_int( $w ) || $w < (int) $limits['dockWidthMin'] || $w > $max ) {
+				return self::fail( 'shell.dockWidth must be an integer between ' . (int) $limits['dockWidthMin'] . ' and ' . $max . '.' );
 			}
 		}
 		if ( isset( $shell['dockSide'] ) && ( ! is_string( $shell['dockSide'] ) || ! in_array( $shell['dockSide'], self::DOCK_SIDE_OPTIONS, true ) ) ) {
@@ -262,7 +316,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	 * @param array<string,bool>   $seen_node_ids
 	 * @return array{ok:true}|array{ok:false,error:string,hint?:array<string,mixed>}
 	 */
-	private static function validate_section( string $surface_id, $sec, int $s_idx, array $limits, array &$seen_node_ids ): array {
+	private static function validate_section( string $surface_id, $sec, int $s_idx, array $limits, array &$seen_node_ids, array $custom_widgets ): array {
 		if ( ! is_array( $sec ) || ! is_string( $sec['id'] ?? null ) || trim( $sec['id'] ) === '' ) {
 			return self::fail( 'Section at index ' . $s_idx . ' must be an object with a non-empty string id.' );
 		}
@@ -295,7 +349,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			return self::fail( 'Too many rows in section ' . $sec['id'] . '.' );
 		}
 		foreach ( $rows as $r_idx => $row ) {
-			$row_err = self::validate_row( $surface_id, $row, $r_idx, $limits, $seen_node_ids );
+			$row_err = self::validate_row( $surface_id, $row, $r_idx, $limits, $seen_node_ids, $custom_widgets );
 			if ( ! $row_err['ok'] ) {
 				return $row_err;
 			}
@@ -309,7 +363,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	 * @param array<string,bool>  $seen_node_ids
 	 * @return array{ok:true}|array{ok:false,error:string,hint?:array<string,mixed>}
 	 */
-	private static function validate_row( string $surface_id, $row, int $r_idx, array $limits, array &$seen_node_ids ): array {
+	private static function validate_row( string $surface_id, $row, int $r_idx, array $limits, array &$seen_node_ids, array $custom_widgets ): array {
 		if ( ! is_array( $row ) || ! is_string( $row['id'] ?? null ) || trim( $row['id'] ) === '' ) {
 			return self::fail( 'Row at index ' . $r_idx . ' must have a non-empty string id.' );
 		}
@@ -335,19 +389,25 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			$seen_node_ids[ $node_id ] = true;
 
 			$widget_id = $col['widgetId'] ?? '';
-			if ( ! is_string( $widget_id ) || ! isset( $widgets[ $widget_id ] ) ) {
+			$meta = self::widget_meta( (string) $widget_id, $custom_widgets );
+			if ( null === $meta ) {
 				return self::fail(
 					'Unknown widgetId: ' . (string) $widget_id,
-					array( 'availableWidgetIds' => array_keys( $widgets ) )
+					array( 'availableWidgetIds' => array_merge( array_keys( $widgets ), array_keys( $custom_widgets ) ) )
 				);
 			}
-			$meta    = $widgets[ $widget_id ];
 			$allowed = is_array( $meta['allowedSurfaces'] ?? null ) ? $meta['allowedSurfaces'] : array();
 			if ( ! in_array( '*', $allowed, true ) && ! in_array( $surface_id, $allowed, true ) ) {
 				return self::fail(
 					'Widget ' . $widget_id . ' is not allowed on surface ' . $surface_id . '.',
 					array( 'allowedSurfaces' => $allowed )
 				);
+			}
+			if ( str_starts_with( (string) $widget_id, 'core.' ) && isset( $col['props'] ) ) {
+				$props_err = self::validate_core_props( (string) $widget_id, $col['props'] );
+				if ( ! $props_err['ok'] ) {
+					return $props_err;
+				}
 			}
 			$span = $col['colSpan'] ?? (int) ( $meta['defaultColSpan'] ?? 12 );
 			$min  = (int) ( $meta['minColSpan'] ?? 1 );
@@ -377,11 +437,6 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		return array( 'ok' => true );
 	}
 
-	/**
-	 * @param mixed               $style
-	 * @param array<string,mixed> $limits
-	 * @return array{ok:true}|array{ok:false,error:string,hint?:array<string,mixed>}
-	 */
 	public static function validate_widget_style( $style, array $limits ): array {
 		if ( ! is_array( $style ) ) {
 			return self::fail( 'Widget style must be an object.' );
@@ -392,6 +447,9 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			'radius'      => array( 0, (int) $limits['radiusMax'] ),
 			'padding'     => array( 0, (int) $limits['paddingMax'] ),
 			'borderWidth' => array( 0, (int) $limits['borderWidthMax'] ),
+			'rowHeight'   => array( (int) $limits['rowHeightMin'], (int) $limits['rowHeightMax'] ),
+			'visibleRows' => array( (int) $limits['visibleRowsMin'], (int) $limits['visibleRowsMax'] ),
+			'tileHeight'  => array( (int) $limits['tileHeightMin'], (int) $limits['tileHeightMax'] ),
 		);
 		$enum_bounds = array(
 			'aspectRatio' => self::ASPECT_RATIO_OPTIONS,
@@ -417,9 +475,9 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 				if ( ! is_string( $val ) || strlen( $val ) > (int) $limits['titleOverrideMax'] ) {
 					return self::fail( 'style.titleOverride must be a string up to ' . (int) $limits['titleOverrideMax'] . ' chars.' );
 				}
-			} elseif ( 'hideHeader' === $key ) {
+			} elseif ( 'hideHeader' === $key || 'fill' === $key ) {
 				if ( ! is_bool( $val ) ) {
-					return self::fail( 'style.hideHeader must be true or false.' );
+					return self::fail( 'style.' . $key . ' must be true or false.' );
 				}
 			} else {
 				return self::fail( 'Unknown widget style key: ' . (string) $key );
@@ -428,10 +486,6 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		return array( 'ok' => true );
 	}
 
-	/**
-	 * @param array<string,mixed> $hint
-	 * @return array{ok:false,error:string,hint?:array<string,mixed>}
-	 */
 	private static function fail( string $message, array $hint = array() ): array {
 		$out = array( 'ok' => false, 'error' => $message );
 		if ( $hint !== array() ) {

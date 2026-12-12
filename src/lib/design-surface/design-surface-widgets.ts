@@ -19,6 +19,10 @@ export type WidgetStyleOverrides = {
   accentBar?: "inherit" | "top" | "left" | "none";
   titleOverride?: string;
   hideHeader?: boolean;
+  rowHeight?: number;
+  visibleRows?: number;
+  tileHeight?: number;
+  fill?: boolean;
 };
 
 export type WidgetColumnNode = {
@@ -67,6 +71,47 @@ export type WidgetSurfaceLayout = {
   sections: WidgetSectionNode[];
 };
 
+export type CustomWidgetHeader = {
+  title?: string;
+  subtitle?: string;
+  badge?: string;
+};
+
+export type CustomCompositeChild = {
+  id: string;
+  widgetId: string;
+  colSpan?: number;
+  tabLabel?: string;
+  style?: WidgetStyleOverrides;
+  props?: Record<string, unknown>;
+};
+
+export type CustomBlock =
+  | { type: "heading"; text: string; level?: "h2" | "h3"; align?: "left" | "center" | "right" }
+  | { type: "text"; text: string }
+  | { type: "stat"; label: string; value: string; delta?: string; tone?: "neutral" | "accent" | "warning"; barPct?: number }
+  | { type: "list"; items: string[]; ordered?: boolean }
+  | { type: "badges"; items: string[] }
+  | { type: "link"; label: string; href: string }
+  | { type: "divider" }
+  | { type: "spacer"; height?: number };
+
+export type CustomWidgetDefinition = {
+  kind: "composite" | "blocks";
+  label?: string;
+  layout?: "stack" | "columns" | "tabs" | "grid";
+  gap?: number;
+  columns?: number;
+  header?: CustomWidgetHeader;
+  style?: WidgetStyleOverrides;
+  children?: CustomCompositeChild[];
+  blocks?: CustomBlock[];
+  allowedSurfaces?: string[];
+  defaultColSpan?: number;
+  minColSpan?: number;
+  maxColSpan?: number;
+};
+
 export const DESIGN_WIDGET_CATALOG = rawCatalog;
 export const DESIGN_SURFACE_IDS = Object.keys(rawCatalog.surfaces) as SurfaceId[];
 export const DESIGN_WIDGET_IDS = Object.keys(rawCatalog.widgets) as WidgetId[];
@@ -98,16 +143,26 @@ export function resolveSurfaceLayout(
  * Returns the set of reporting data domains (ai, seo, local-grid, ppc, tasks, spend)
  * referenced by visible widgets on a reporting surface so cross-tab moved widgets load data.
  */
-export function requiredReportDomainsForSurface(layout: WidgetSurfaceLayout): string[] {
+export function requiredReportDomainsForSurface(
+  layout: WidgetSurfaceLayout,
+  customWidgets: Record<string, CustomWidgetDefinition> = {},
+): string[] {
   const domains = new Set<string>();
   const widgetMap = rawCatalog.widgets as Record<string, { dataDomain?: string }>;
+  const walk = (widgetId: string, seen: Set<string>) => {
+    const domain = widgetMap[widgetId]?.dataDomain;
+    if (domain) domains.add(domain);
+    const custom = customWidgets[widgetId];
+    if (!custom || custom.kind !== "composite" || seen.has(widgetId)) return;
+    seen.add(widgetId);
+    for (const child of custom.children ?? []) walk(child.widgetId, seen);
+  };
   for (const sec of layout.sections ?? []) {
     if (sec.hidden) continue;
     for (const row of sec.rows ?? []) {
       for (const col of row.columns ?? []) {
         if (col.hidden) continue;
-        const domain = widgetMap[col.widgetId]?.dataDomain;
-        if (domain) domains.add(domain);
+        walk(col.widgetId, new Set());
       }
     }
   }

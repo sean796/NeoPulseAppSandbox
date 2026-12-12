@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Calendar, CheckCircle2, ChevronDown, Copy, FileText, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, Calendar, CheckCircle2, ChevronDown, Copy, FileText, Plus, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDueDateTimeShort, formatTaskClientsLabel } from "@/lib/tasks-filter";
 import type {
@@ -53,6 +53,7 @@ export type TaskDockAdapterProps = {
   myTasksMode: boolean;
   automationMode?: boolean;
   bulkDeleting?: boolean;
+  bulkArchiving?: boolean;
   onSelectMyTasks: () => void;
   onSelectProject: (projectId: number) => void;
   onNewProject: () => void;
@@ -67,6 +68,8 @@ export type TaskDockAdapterProps = {
   onOpenImportClick?: () => void;
   activeToolPane?: "none" | "gallery" | "import";
   onBulkDelete?: () => void;
+  onBulkArchive?: () => void;
+  onArchiveCompleted?: () => void;
   onSelectTask: (taskId: number) => void;
   onToggleChecked: (taskId: number) => void;
   onToggleSelectAll: () => void;
@@ -76,6 +79,7 @@ export type TaskDockAdapterProps = {
   onToggleDone?: (taskId: number) => void;
   onDuplicateTask?: (taskId: number) => void;
   onDeleteTask?: (taskId: number) => void;
+  onArchiveTask?: (taskId: number) => void;
   onEmptyAreaClick?: () => void;
 };
 
@@ -190,6 +194,7 @@ function buildTaskRowItem(args: {
   onToggleChecked: () => void;
   onToggleDone?: () => void;
   onDuplicate?: () => void;
+  onArchive?: () => void;
   onDelete?: () => void;
 }): StudioLeftDockItem {
   const {
@@ -201,6 +206,7 @@ function buildTaskRowItem(args: {
     onToggleChecked,
     onToggleDone,
     onDuplicate,
+    onArchive,
     onDelete,
   } = args;
 
@@ -238,7 +244,7 @@ function buildTaskRowItem(args: {
       </div>
     ),
     trailing:
-      onToggleDone || onDuplicate || onDelete ? (
+      onToggleDone || onDuplicate || onArchive || onDelete ? (
         <div
           className="flex shrink-0 items-center gap-0.5"
           onClick={(e) => e.stopPropagation()}
@@ -274,6 +280,20 @@ function buildTaskRowItem(args: {
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
             >
               <Copy className="h-4 w-4" aria-hidden />
+            </button>
+          ) : null}
+          {onArchive ? (
+            <button
+              type="button"
+              aria-label={`Archive ${displayTitle}`}
+              title="Archive task"
+              onClick={(e) => {
+                e.stopPropagation();
+                onArchive();
+              }}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            >
+              <Archive className="h-4 w-4" aria-hidden />
             </button>
           ) : null}
           {onDelete ? (
@@ -315,6 +335,7 @@ export function TaskDockAdapter({
   myTasksMode,
   automationMode = false,
   bulkDeleting = false,
+  bulkArchiving = false,
   onSelectMyTasks,
   onSelectProject,
   onNewProject,
@@ -329,6 +350,8 @@ export function TaskDockAdapter({
   onOpenImportClick,
   activeToolPane = "none",
   onBulkDelete,
+  onBulkArchive,
+  onArchiveCompleted,
   onSelectTask,
   onToggleChecked,
   onToggleSelectAll,
@@ -338,6 +361,7 @@ export function TaskDockAdapter({
   onToggleDone,
   onDuplicateTask,
   onDeleteTask,
+  onArchiveTask,
   onEmptyAreaClick,
 }: TaskDockAdapterProps): React.ReactElement {
   const [draftBySection, setDraftBySection] = useState<Record<number, string>>({});
@@ -407,6 +431,7 @@ export function TaskDockAdapter({
           onToggleChecked: () => onToggleChecked(task.id),
           onToggleDone: onToggleDone ? () => onToggleDone(task.id) : undefined,
           onDuplicate: onDuplicateTask ? () => onDuplicateTask(task.id) : undefined,
+          onArchive: onArchiveTask ? () => onArchiveTask(task.id) : undefined,
           onDelete: onDeleteTask ? () => onDeleteTask(task.id) : undefined,
         }),
       );
@@ -500,6 +525,7 @@ export function TaskDockAdapter({
     onToggleChecked,
     onToggleDone,
     onDuplicateTask,
+    onArchiveTask,
     onDeleteTask,
     onAddTaskClick,
     onEditSection,
@@ -593,6 +619,13 @@ export function TaskDockAdapter({
                 active={filterMode === "completed"}
                 onSelect={() => {
                   onFilterChange("completed");
+                  setOpenMenu(null);
+                }}
+              />
+              <QuietMenuItem
+                label="Archive completed"
+                onSelect={() => {
+                  onArchiveCompleted?.();
                   setOpenMenu(null);
                 }}
               />
@@ -700,17 +733,33 @@ export function TaskDockAdapter({
                 )}
               </span>
             </div>
-            {selectedCount > 0 && onBulkDelete ? (
-              <button
-                type="button"
-                disabled={bulkDeleting}
-                onClick={onBulkDelete}
-                aria-label={`Delete ${selectedCount} selected tasks`}
-                className={STUDIO_DOCK_ROW4_BTN_CLASS}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-                <span>Delete</span>
-              </button>
+            {selectedCount > 0 && (onBulkArchive || onBulkDelete) ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {onBulkArchive ? (
+                  <button
+                    type="button"
+                    disabled={bulkArchiving || bulkDeleting}
+                    onClick={onBulkArchive}
+                    aria-label={`Archive ${selectedCount} selected tasks`}
+                    className={cn(STUDIO_DOCK_ROW4_BTN_CLASS, "w-[6.25rem] justify-center")}
+                  >
+                    <Archive className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+                    <span>{bulkArchiving ? "Archiving" : "Archive"}</span>
+                  </button>
+                ) : null}
+                {onBulkDelete ? (
+                  <button
+                    type="button"
+                    disabled={bulkDeleting || bulkArchiving}
+                    onClick={onBulkDelete}
+                    aria-label={`Delete ${selectedCount} selected tasks`}
+                    className={cn(STUDIO_DOCK_ROW4_BTN_CLASS, "w-[6.25rem] justify-center")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+                    <span>{bulkDeleting ? "Deleting" : "Delete"}</span>
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <button
                 type="button"

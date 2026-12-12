@@ -12,9 +12,19 @@
     "gapMax": 48,
     "borderWidthMax": 3,
     "dockWidthMin": 200,
-    "dockWidthMax": 360,
+    "dockWidthMax": 520,
     "titleOverrideMax": 80,
-    "noteTextMax": 600
+    "noteTextMax": 600,
+    "rowHeightMin": 32,
+    "rowHeightMax": 72,
+    "visibleRowsMin": 1,
+    "visibleRowsMax": 8,
+    "tileHeightMin": 80,
+    "tileHeightMax": 160,
+    "maxCustomWidgets": 40,
+    "maxCompositeChildren": 8,
+    "maxBlocks": 20,
+    "maxCompositeDepth": 3
   },
   "surfaces": {
     "app.shell": {
@@ -68,7 +78,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_portfolio_bar", "widgetId": "overview.portfolio_bar", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_portfolio_bar",
+                    "widgetId": "overview.portfolio_bar",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -76,7 +92,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_filters_bar", "widgetId": "overview.filters_bar", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_filters_bar",
+                    "widgetId": "overview.filters_bar",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -97,7 +119,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_site_cards_grid", "widgetId": "overview.site_cards_grid", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_site_cards_grid",
+                    "widgetId": "overview.site_cards_grid",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -118,7 +146,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_google_news", "widgetId": "overview.google_news", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_google_news",
+                    "widgetId": "overview.google_news",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -126,8 +160,20 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_brief_highlights", "widgetId": "overview.brief_highlights", "colSpan": 6, "hidden": false, "style": {} },
-                  { "id": "overview_brief_focus", "widgetId": "overview.brief_focus", "colSpan": 6, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_brief_highlights",
+                    "widgetId": "overview.brief_highlights",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {}
+                  },
+                  {
+                    "id": "overview_brief_focus",
+                    "widgetId": "overview.brief_focus",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -135,8 +181,20 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_brief_wins", "widgetId": "overview.brief_wins", "colSpan": 6, "hidden": false, "style": {} },
-                  { "id": "overview_brief_risks", "widgetId": "overview.brief_risks", "colSpan": 6, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_brief_wins",
+                    "widgetId": "overview.brief_wins",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {}
+                  },
+                  {
+                    "id": "overview_brief_risks",
+                    "widgetId": "overview.brief_risks",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -144,7 +202,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "overview_pulse_changelog", "widgetId": "overview.pulse_changelog", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "overview_pulse_changelog",
+                    "widgetId": "overview.pulse_changelog",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -176,7 +240,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "ai_visibility_panel", "widgetId": "ai.visibility_panel", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "ai_visibility_panel",
+                    "widgetId": "ai.visibility_panel",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -184,7 +254,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "ai_sentiment_panel", "widgetId": "ai.sentiment_panel", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "ai_sentiment_panel",
+                    "widgetId": "ai.sentiment_panel",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -192,7 +268,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "ai_cited_urls", "widgetId": "ai.cited_urls_table", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "ai_cited_urls",
+                    "widgetId": "ai.cited_urls_table",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -200,7 +282,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "ai_tracked_prompts", "widgetId": "ai.tracked_prompts_table", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "ai_tracked_prompts",
+                    "widgetId": "ai.tracked_prompts_table",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -232,7 +320,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "seo_leads_section", "widgetId": "seo.leads_section", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "seo_leads_section",
+                    "widgetId": "seo.leads_section",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -240,7 +334,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "seo_ga4_section", "widgetId": "seo.ga4_section", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "seo_ga4_section",
+                    "widgetId": "seo.ga4_section",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -248,7 +348,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "seo_gsc_section", "widgetId": "seo.gsc_section", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "seo_gsc_section",
+                    "widgetId": "seo.gsc_section",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -256,7 +362,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "seo_gbp_section", "widgetId": "seo.gbp_section", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "seo_gbp_section",
+                    "widgetId": "seo.gbp_section",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -288,7 +400,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "local_grid_panel", "widgetId": "local_grid.panel", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "local_grid_panel",
+                    "widgetId": "local_grid.panel",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -320,7 +438,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "ppc_panel", "widgetId": "ppc.panel", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "ppc_panel",
+                    "widgetId": "ppc.panel",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -352,7 +476,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "tasks_report_goals", "widgetId": "tasks_report.goals", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "tasks_report_goals",
+                    "widgetId": "tasks_report.goals",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               },
               {
@@ -360,7 +490,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "tasks_report_completed", "widgetId": "tasks_report.completed_list", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "tasks_report_completed",
+                    "widgetId": "tasks_report.completed_list",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -392,7 +528,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "spend_panel", "widgetId": "spend.panel", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "spend_panel",
+                    "widgetId": "spend.panel",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -407,13 +549,17 @@
       "description": "Site selector dock plus property profile, service area, local keywords, skills, instructions, and client report.",
       "factory": {
         "surfaceId": "sites.property",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
+        "shell": {
+          "dockWidth": 370,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
         "sections": [
           {
             "id": "sec_sites_main",
             "title": "",
             "hidden": false,
-            "gap": 16,
+            "gap": 12,
             "padding": 0,
             "background": "transparent",
             "radius": 0,
@@ -421,11 +567,166 @@
             "maxWidth": "inherit",
             "rows": [
               {
-                "id": "row_sites_profile",
-                "gap": 16,
+                "id": "row_client_header",
+                "gap": 12,
                 "align": "stretch",
                 "columns": [
-                  { "id": "sites_profile_card", "widgetId": "sites.profile_card", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "sites_client_header",
+                    "widgetId": "sites.client_header",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
+                ]
+              },
+              {
+                "id": "row_client_metrics",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_client_metrics",
+                    "widgetId": "sites.client_metrics",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "tileHeight": 112
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "row_client_kpis",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_client_kpis",
+                    "widgetId": "sites.client_kpis",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "tileHeight": 116
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "row_client_highlights",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_client_highlights",
+                    "widgetId": "sites.client_highlights",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "rowHeight": 44,
+                      "visibleRows": 5,
+                      "fill": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "row_client_priority",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_client_priority",
+                    "widgetId": "sites.client_priority",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "rowHeight": 44,
+                      "visibleRows": 5,
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "sites.overview": {
+      "label": "Sites Portfolio Overview",
+      "route": "/dashboard",
+      "mode": "canvas",
+      "description": "Portfolio overview shown in the Sites main pane when no client is open.",
+      "factory": {
+        "surfaceId": "sites.overview",
+        "sections": [
+          {
+            "id": "sec_sites_overview",
+            "title": "",
+            "hidden": false,
+            "gap": 12,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_overview_news",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_overview_news",
+                    "widgetId": "sites.overview_news",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "minHeight": 88
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "row_overview_lower",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_overview_highlights",
+                    "widgetId": "sites.overview_highlights",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {
+                      "minHeight": 210,
+                      "fill": true
+                    }
+                  },
+                  {
+                    "id": "sites_overview_actions",
+                    "widgetId": "sites.overview_actions",
+                    "colSpan": 6,
+                    "hidden": false,
+                    "style": {
+                      "minHeight": 210,
+                      "fill": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "row_overview_changelog",
+                "gap": 12,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "sites_overview_changelog",
+                    "widgetId": "sites.overview_changelog",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -440,8 +741,42 @@
       "description": "Projects dock and task board/list workspace.",
       "factory": {
         "surfaceId": "tasks.workspace",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 260,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_tasks_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_tasks_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "tasks_workspace_main",
+                    "widgetId": "tasks.workspace.main",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     "chat.workspace": {
@@ -451,8 +786,42 @@
       "description": "Channels dock, message stream, and composer.",
       "factory": {
         "surfaceId": "chat.workspace",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 260,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_chat_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_chat_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "chat_workspace",
+                    "widgetId": "chat.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     "studio.blog": {
@@ -462,8 +831,42 @@
       "description": "Blog generator dock, compose pane, and output pane.",
       "factory": {
         "surfaceId": "studio.blog",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 260,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_blog_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_blog_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "studio_blog_workspace",
+                    "widgetId": "studio.blog.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     "studio.optimizer": {
@@ -473,8 +876,42 @@
       "description": "Optimizer dock and main optimization workspace.",
       "factory": {
         "surfaceId": "studio.optimizer",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 260,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_optimizer_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_optimizer_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "studio_optimizer_main",
+                    "widgetId": "studio.optimizer.main",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     "studio.image": {
@@ -501,7 +938,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "studio_image_workspace", "widgetId": "studio.image.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "studio_image_workspace",
+                    "widgetId": "studio.image.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -533,7 +976,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "studio_video_workspace", "widgetId": "studio.video.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "studio_video_workspace",
+                    "widgetId": "studio.video.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -565,7 +1014,13 @@
                 "gap": 16,
                 "align": "stretch",
                 "columns": [
-                  { "id": "kb_workspace", "widgetId": "kb.workspace", "colSpan": 12, "hidden": false, "style": {} }
+                  {
+                    "id": "kb_workspace",
+                    "widgetId": "kb.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {}
+                  }
                 ]
               }
             ]
@@ -580,8 +1035,42 @@
       "description": "Hosted sites dock and server details pane.",
       "factory": {
         "surfaceId": "hosting.pulse-host",
-        "shell": { "dockWidth": 260, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 260,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_host_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_host_details",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "hosting_details_pane",
+                    "widgetId": "hosting.details_pane",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     "settings.dashboard": {
@@ -591,8 +1080,82 @@
       "description": "Settings dock and active configuration pane.",
       "factory": {
         "surfaceId": "settings.dashboard",
-        "shell": { "dockWidth": 240, "dockSide": "left", "paneOrder": "dock-first" },
-        "sections": []
+        "shell": {
+          "dockWidth": 240,
+          "dockSide": "left",
+          "paneOrder": "dock-first"
+        },
+        "sections": [
+          {
+            "id": "sec_settings_main",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_settings_workspace",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "settings_dashboard_main",
+                    "widgetId": "settings.dashboard.main",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "api.docs": {
+      "label": "API Docs",
+      "route": "/api",
+      "mode": "canvas",
+      "description": "API documentation workspace.",
+      "factory": {
+        "surfaceId": "api.docs",
+        "sections": [
+          {
+            "id": "sec_api_docs",
+            "title": "",
+            "hidden": false,
+            "gap": 16,
+            "padding": 0,
+            "background": "transparent",
+            "radius": 0,
+            "borderWidth": 0,
+            "maxWidth": "inherit",
+            "rows": [
+              {
+                "id": "row_api_docs",
+                "gap": 16,
+                "align": "stretch",
+                "columns": [
+                  {
+                    "id": "api_docs_workspace",
+                    "widgetId": "api.docs.workspace",
+                    "colSpan": 12,
+                    "hidden": false,
+                    "style": {
+                      "fill": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   },
@@ -600,7 +1163,9 @@
     "overview.portfolio_bar": {
       "label": "Portfolio Summary Bar",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -608,7 +1173,9 @@
     "overview.filters_bar": {
       "label": "Portfolio Filters & Sort",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -616,7 +1183,9 @@
     "overview.site_cards_grid": {
       "label": "Client Site Cards Grid",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -624,7 +1193,9 @@
     "overview.google_news": {
       "label": "Google SEO News",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -632,7 +1203,9 @@
     "overview.brief_highlights": {
       "label": "Brief: Portfolio Highlights",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 6,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -640,7 +1213,9 @@
     "overview.brief_focus": {
       "label": "Brief: Focus Areas",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 6,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -648,7 +1223,9 @@
     "overview.brief_wins": {
       "label": "Brief: Top Wins",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 6,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -656,7 +1233,9 @@
     "overview.brief_risks": {
       "label": "Brief: Watchlist & Risks",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 6,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -664,7 +1243,9 @@
     "overview.pulse_changelog": {
       "label": "NEO Pulse Changelog",
       "category": "overview",
-      "allowedSurfaces": ["reporting.overview"],
+      "allowedSurfaces": [
+        "reporting.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 4,
       "maxColSpan": 12
@@ -673,7 +1254,14 @@
       "label": "AI Visibility & Brand Performance",
       "category": "reporting",
       "dataDomain": "ai",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -682,7 +1270,14 @@
       "label": "Brand Sentiment & Sentiment Over Time",
       "category": "reporting",
       "dataDomain": "ai",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -691,7 +1286,14 @@
       "label": "Cited URLs Table",
       "category": "reporting",
       "dataDomain": "ai",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -700,7 +1302,14 @@
       "label": "Tracked Prompts Table",
       "category": "reporting",
       "dataDomain": "ai",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -709,7 +1318,14 @@
       "label": "Organic & GBP Leads",
       "category": "reporting",
       "dataDomain": "seo",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -718,7 +1334,14 @@
       "label": "Google Analytics (GA4 Organic)",
       "category": "reporting",
       "dataDomain": "seo",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -727,7 +1350,14 @@
       "label": "Google Search Console",
       "category": "reporting",
       "dataDomain": "seo",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -736,7 +1366,14 @@
       "label": "Google Business Profile",
       "category": "reporting",
       "dataDomain": "seo",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -745,7 +1382,14 @@
       "label": "Local Grid Map & Competitors",
       "category": "reporting",
       "dataDomain": "local-grid",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -754,7 +1398,14 @@
       "label": "Google Ads KPIs & Campaigns",
       "category": "reporting",
       "dataDomain": "ppc",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -763,7 +1414,14 @@
       "label": "SEO Outcome Goals",
       "category": "reporting",
       "dataDomain": "tasks",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -772,7 +1430,14 @@
       "label": "Completed Client Tasks",
       "category": "reporting",
       "dataDomain": "tasks",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -781,7 +1446,14 @@
       "label": "OpenRouter Spend",
       "category": "reporting",
       "dataDomain": "spend",
-      "allowedSurfaces": ["reporting.ai", "reporting.seo", "reporting.local-grid", "reporting.ppc", "reporting.tasks", "reporting.spend"],
+      "allowedSurfaces": [
+        "reporting.ai",
+        "reporting.seo",
+        "reporting.local-grid",
+        "reporting.ppc",
+        "reporting.tasks",
+        "reporting.spend"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -789,7 +1461,99 @@
     "sites.profile_card": {
       "label": "Site Property Workspace",
       "category": "sites",
-      "allowedSurfaces": ["sites.property"],
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.client_header": {
+      "label": "Client Header",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.client_metrics": {
+      "label": "Client Metric Tiles",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.client_kpis": {
+      "label": "Client KPI Tiles",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.client_highlights": {
+      "label": "Client Highlights",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.client_priority": {
+      "label": "Client Priority Fixes",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.overview_news": {
+      "label": "Portfolio Google News",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.overview"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.overview_highlights": {
+      "label": "Portfolio Highlights",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.overview"
+      ],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "sites.overview_actions": {
+      "label": "Portfolio Immediate Actions",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.overview"
+      ],
+      "defaultColSpan": 6,
+      "minColSpan": 4,
+      "maxColSpan": 12
+    },
+    "sites.overview_changelog": {
+      "label": "Portfolio Changelog",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.overview"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -797,7 +1561,9 @@
     "studio.image.workspace": {
       "label": "Image Studio Workspace",
       "category": "studio",
-      "allowedSurfaces": ["studio.image"],
+      "allowedSurfaces": [
+        "studio.image"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -805,7 +1571,9 @@
     "studio.video.workspace": {
       "label": "Video Studio Workspace",
       "category": "studio",
-      "allowedSurfaces": ["studio.video"],
+      "allowedSurfaces": [
+        "studio.video"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -813,7 +1581,9 @@
     "kb.workspace": {
       "label": "Knowledge Base Workspace",
       "category": "knowledge",
-      "allowedSurfaces": ["knowledge.workspace"],
+      "allowedSurfaces": [
+        "knowledge.workspace"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 6,
       "maxColSpan": 12
@@ -821,50 +1591,166 @@
     "core.heading": {
       "label": "Section Heading",
       "category": "core",
-      "allowedSurfaces": ["*"],
+      "allowedSurfaces": [
+        "*"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 2,
       "maxColSpan": 12,
       "propsSchema": {
-        "text": { "type": "string", "maxLength": 120 },
-        "level": { "enum": ["h2", "h3"] },
-        "align": { "enum": ["left", "center", "right"] }
+        "text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "level": {
+          "enum": [
+            "h2",
+            "h3"
+          ]
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 160
+        }
       }
     },
     "core.note": {
       "label": "Agent Callout Note",
       "category": "core",
-      "allowedSurfaces": ["*"],
+      "allowedSurfaces": [
+        "*"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 3,
       "maxColSpan": 12,
       "propsSchema": {
-        "title": { "type": "string", "maxLength": 80 },
-        "text": { "type": "string", "maxLength": 600 },
-        "tone": { "enum": ["neutral", "accent", "warning"] }
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "tone": {
+          "enum": [
+            "neutral",
+            "accent",
+            "warning"
+          ]
+        }
       }
     },
     "core.divider": {
       "label": "Horizontal Divider",
       "category": "core",
-      "allowedSurfaces": ["*"],
+      "allowedSurfaces": [
+        "*"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 1,
       "maxColSpan": 12,
       "propsSchema": {
-        "spacing": { "type": "integer", "min": 4, "max": 48 }
+        "spacing": {
+          "type": "integer",
+          "min": 4,
+          "max": 48
+        }
       }
     },
     "core.spacer": {
       "label": "Fixed Height Spacer",
       "category": "core",
-      "allowedSurfaces": ["*"],
+      "allowedSurfaces": [
+        "*"
+      ],
       "defaultColSpan": 12,
       "minColSpan": 1,
       "maxColSpan": 12,
       "propsSchema": {
-        "height": { "type": "integer", "min": 8, "max": 200 }
+        "height": {
+          "type": "integer",
+          "min": 8,
+          "max": 200
+        }
       }
+    },
+    "tasks.workspace.main": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "tasks.workspace"
+      ]
+    },
+    "chat.workspace": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "chat.workspace"
+      ]
+    },
+    "studio.blog.workspace": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "studio.blog"
+      ]
+    },
+    "studio.optimizer.main": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "studio.optimizer"
+      ]
+    },
+    "hosting.details_pane": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "hosting.pulse-host"
+      ]
+    },
+    "settings.dashboard.main": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "settings.dashboard"
+      ]
+    },
+    "api.docs.workspace": {
+      "label": "Workspace pane",
+      "category": "workspace",
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "allowedSurfaces": [
+        "api.docs"
+      ]
     }
   }
 }

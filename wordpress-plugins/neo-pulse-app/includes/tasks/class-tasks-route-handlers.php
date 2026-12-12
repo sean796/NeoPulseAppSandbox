@@ -30,6 +30,10 @@ class Neo_Pulse_App_Tasks_Route_Handlers {
 			return;
 		}
 
+		if ( Neo_Pulse_App_Task_Archive_Route_Handlers::dispatch( $team_id, $sub, $method, $body, $user_id, $scoped_task_id ) ) {
+			return;
+		}
+
 		if ( $sub === 'tags' && $method === 'GET' ) {
 			Neo_Pulse_App_Api_Dispatcher::send_json(
 				array(

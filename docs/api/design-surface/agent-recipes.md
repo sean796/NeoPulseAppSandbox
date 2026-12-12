@@ -65,7 +65,7 @@ description: Copy-paste JSON-RPC examples for common NEO Pulse widget layout tas
       "colSpan": 12,
       "props": {
         "title": "Q4 Focus",
-        "body": "Prioritize high-intent service area pages and GBP reviews."
+        "text": "Prioritize high-intent service area pages and GBP reviews."
       },
       "style": {
         "radius": 12,

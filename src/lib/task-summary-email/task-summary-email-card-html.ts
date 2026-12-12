@@ -178,6 +178,23 @@ function renderPortfolioPulse(cards: TaskSummaryClientCard[]): string {
 </table>`;
 }
 
+function metricBarRowHtml(
+  label: string,
+  widthPct: number,
+  fill: string,
+  valueText: string,
+  labelWidth: number,
+  valueWidth: number,
+): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 5px 0;">
+<tr>
+<td width="${labelWidth}" style="${FONT}font-size:11px;color:${MUTED};padding-right:6px;white-space:nowrap;">${escapeHtml(label)}</td>
+<td style="vertical-align:middle;">${barHtml(widthPct, fill, 7)}</td>
+<td width="${valueWidth}" align="right" style="${FONT}font-size:12px;font-weight:700;color:${TEXT};padding-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap;">${escapeHtml(valueText)}</td>
+</tr>
+</table>`;
+}
+
 function renderSessionsTile(card: TaskSummaryClientCard): string {
   const {
     sessionsMonthly,
@@ -215,23 +232,15 @@ ${metaParts.length > 0 ? `<div style="${FONT}font-size:12px;color:${MUTED};margi
   const widths = hasPrior
     ? comparisonBarWidths(sessionsMonthly, sessionsMonthlyPrior!)
     : { nowPct: 100, priorPct: 0 };
-  const barRow = (label: string, widthPct: number, fill: string, value: number) =>
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 5px 0;">
+  const headerRight = `<span style="${FONT}font-size:15px;font-weight:700;color:${TEXT};font-variant-numeric:tabular-nums;vertical-align:middle;${pill ? "margin-right:6px;" : ""}">${formatCount(sessionsMonthly)}</span>${pillHtml(pill)}`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px 0;">
 <tr>
-<td width="58" style="${FONT}font-size:11px;color:${MUTED};padding-right:6px;white-space:nowrap;">${escapeHtml(label)}</td>
-<td style="vertical-align:middle;">${barHtml(widthPct, fill, 7)}</td>
-<td width="46" align="right" style="${FONT}font-size:12px;font-weight:700;color:${TEXT};padding-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap;">${formatCount(value)}</td>
-</tr>
-</table>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 6px 0;">
-<tr>
-<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};">${escapeHtml(tileTitle)}</td>
-<td align="right">${pillHtml(pill)}</td>
+<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};vertical-align:middle;height:20px;">${escapeHtml(tileTitle)}</td>
+<td align="right" style="vertical-align:middle;white-space:nowrap;padding-left:8px;height:20px;">${headerRight}</td>
 </tr>
 </table>
-<div style="${FONT}font-size:24px;font-weight:700;color:${TEXT};line-height:1.15;margin:0 0 10px 0;font-variant-numeric:tabular-nums;">${formatCount(sessionsMonthly)}</div>
-${barRow(nowLabel, widths.nowPct, tone.dot, sessionsMonthly)}
-${hasPrior ? barRow(prevLabel, widths.priorPct, "#52525b", sessionsMonthlyPrior!) : `<div style="${FONT}font-size:12px;color:${MUTED};margin-top:2px;">Baseline building</div>`}
+${metricBarRowHtml(nowLabel, widths.nowPct, tone.dot, formatCount(sessionsMonthly), 58, 46)}
+${hasPrior ? metricBarRowHtml(prevLabel, widths.priorPct, "#52525b", formatCount(sessionsMonthlyPrior!), 58, 46) : `<div style="${FONT}font-size:12px;color:${MUTED};margin-top:2px;">Baseline building</div>`}
 ${metaParts.length > 0 ? `<div style="${FONT}font-size:12px;color:${MUTED};margin-top:6px;font-variant-numeric:tabular-nums;">${escapeHtml(metaParts.join(" · "))}</div>` : ""}`;
 }
 
@@ -248,27 +257,25 @@ function renderAiTile(card: TaskSummaryClientCard): string {
   }
   const visFill = aiVisibilityPct !== null ? gaugeWidthPct(aiVisibilityPct) : 0;
   const sentFill = sentimentScore !== null ? gaugeWidthPct(sentimentScore) : 0;
-  const metricRow = (label: string, valueText: string, widthPct: number, fill: string, marginBottom: number) =>
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 4px 0;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px 0;">
 <tr>
-<td style="${FONT}font-size:12px;color:${MUTED};">${label}</td>
-<td align="right" style="${FONT}font-size:14px;font-weight:700;color:${TEXT};font-variant-numeric:tabular-nums;">${valueText}</td>
+<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};vertical-align:middle;height:20px;">AI visibility &amp; sentiment</td>
+<td align="right" style="vertical-align:middle;white-space:nowrap;padding-left:8px;height:20px;">${pillHtml(pill)}</td>
 </tr>
 </table>
-<div style="margin:0 0 ${marginBottom}px 0;">${barHtml(widthPct, fill, 8)}</div>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 8px 0;">
+${metricBarRowHtml("Visibility", visFill, ACCENT, aiVisibilityPct !== null ? `${aiVisibilityPct}%` : "-", 64, 52)}
+${metricBarRowHtml("Sentiment", sentFill, "#22d3ee", sentimentScore !== null ? `${sentimentScore}/100` : "-", 64, 52)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:6px;">
 <tr>
-<td style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};">AI visibility &amp; sentiment</td>
-<td align="right">${pillHtml(pill)}</td>
-</tr>
-</table>
-${metricRow("Visibility", aiVisibilityPct !== null ? `${aiVisibilityPct}%` : "-", visFill, ACCENT, 10)}
-${metricRow("Sentiment", sentimentScore !== null ? `${sentimentScore}/100` : "-", sentFill, "#22d3ee", 5)}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+<td width="64" style="padding-right:6px;font-size:1px;">&nbsp;</td>
+<td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
 <tr>
 <td style="${FONT}font-size:11px;color:${MUTED};">0%</td>
 <td align="center" style="${FONT}font-size:11px;color:${MUTED};">50%</td>
 <td align="right" style="${FONT}font-size:11px;color:${MUTED};">100%</td>
+</tr>
+</table></td>
+<td width="52" style="padding-left:8px;font-size:1px;">&nbsp;</td>
 </tr>
 </table>`;
 }

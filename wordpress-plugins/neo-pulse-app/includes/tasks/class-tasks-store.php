@@ -100,13 +100,15 @@ class Neo_Pulse_App_Tasks_Store {
 				completed_at datetime DEFAULT NULL,
 				created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
 				updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				archived_at datetime DEFAULT NULL,
 				PRIMARY KEY (id),
 				KEY team_project (team_id, project_id),
 				KEY team_owner (team_id, owner_user_id),
 				KEY team_visibility (team_id, visibility),
 				KEY section_id (section_id),
 				KEY parent_task_id (parent_task_id),
-				KEY status (status)
+				KEY status (status),
+				KEY archived_at (archived_at)
 			) {$charset};"
 		);
 
@@ -141,6 +143,9 @@ class Neo_Pulse_App_Tasks_Store {
 				Neo_Pulse_App_Task_Tokens_Store::backfill_all_tasks();
 				update_option( self::TOKEN_MIGRATION_OPTION, '1', false );
 			}
+		}
+		if ( class_exists( 'Neo_Pulse_App_Task_Archive_Store' ) ) {
+			Neo_Pulse_App_Task_Archive_Store::install_tables();
 		}
 	}
 

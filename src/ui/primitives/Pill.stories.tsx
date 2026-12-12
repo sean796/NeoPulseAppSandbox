@@ -3,7 +3,18 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Pill } from "@/ui/primitives/Pill";
 import { FilterRow } from "@/ui/patterns/FilterRow";
 
-const meta: Meta<typeof Pill> = { title: "Primitives/Pill", component: Pill };
+const meta: Meta<typeof Pill> = {
+  title: "Primitives/Pill",
+  component: Pill,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "Workspace mode pill (rounded-md or square). Dashboard candy pills live in Theme/Foundations.",
+      },
+    },
+  },
+};
 export default meta;
 
 type Story = StoryObj<typeof Pill>;

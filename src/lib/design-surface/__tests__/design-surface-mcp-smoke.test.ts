@@ -5,7 +5,7 @@ import { join } from "node:path";
 const PLUGIN_DESIGN_DIR = join(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/design-surface");
 
 describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
-  it("runs guide, layout map, dryRun, commit, add/update/move/remove, reset, and two-user isolation", () => {
+  it("runs guide, layout map, dryRun, commit, custom widgets, combine/split, and two-user isolation", () => {
     const script = `
       define('ABSPATH', '/');
       if ( ! function_exists('sanitize_title') ) {
@@ -15,8 +15,10 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
         function wp_json_encode($v) { return json_encode($v); }
       }
       require getenv('DESIGN_DIR') . '/class-design-surface-fonts.php';
-      require getenv('DESIGN_DIR') . '/class-design-surface-catalog.php';
       require getenv('DESIGN_DIR') . '/class-design-surface-widgets.php';
+      require getenv('DESIGN_DIR') . '/class-design-surface-custom-widgets.php';
+      require getenv('DESIGN_DIR') . '/class-design-surface-custom-widget-ops.php';
+      require getenv('DESIGN_DIR') . '/class-design-surface-catalog.php';
 
       class Neo_Pulse_App_Design_Surface_Store {
         public static $users = array();
@@ -50,13 +52,13 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
       $seoSec = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'reporting.seo' )['sections'][0]['id'];
       $dry = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'reporting.seo', array(
         array( 'op' => 'manage_section', 'action' => 'add_row', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1' ),
-        array( 'op' => 'add_widget', 'widgetId' => 'core.note', 'nodeId' => 'smoke_note', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1', 'colSpan' => 12, 'props' => array( 'title' => 'Hi', 'body' => 'Dry' ) ),
+        array( 'op' => 'add_widget', 'widgetId' => 'core.note', 'nodeId' => 'smoke_note', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1', 'colSpan' => 12, 'props' => array( 'title' => 'Hi', 'text' => 'Dry' ) ),
       ), true );
       $afterDry = Neo_Pulse_App_Design_Surface_Widget_Ops::get_surface( 1, 'me', 'reporting.seo' );
 
       $commit = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'reporting.seo', array(
         array( 'op' => 'manage_section', 'action' => 'add_row', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1' ),
-        array( 'op' => 'add_widget', 'widgetId' => 'core.note', 'nodeId' => 'smoke_note', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1', 'colSpan' => 12, 'props' => array( 'title' => 'Hi', 'body' => 'Live' ) ),
+        array( 'op' => 'add_widget', 'widgetId' => 'core.note', 'nodeId' => 'smoke_note', 'sectionId' => $seoSec, 'rowId' => 'row_smoke_1', 'colSpan' => 12, 'props' => array( 'title' => 'Hi', 'text' => 'Live' ) ),
         array( 'op' => 'update_widget', 'nodeId' => 'smoke_note', 'colSpan' => 6, 'style' => array( 'radius' => 10 ) ),
         array( 'op' => 'remove_widget', 'nodeId' => 'smoke_note' ),
       ), false );
@@ -69,6 +71,94 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
       $resetNoConfirm = Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( 1, 'me', 'reporting.seo', false );
       $resetOk        = Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( 1, 'me', 'reporting.seo', true );
 
+      $blocks = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( 1, 'me', array(
+        'widgetId' => 'custom.profile_note',
+        'kind' => 'blocks',
+        'layout' => 'stack',
+        'allowedSurfaces' => array( 'sites.property' ),
+        'blocks' => array(
+          array( 'type' => 'heading', 'text' => 'Focus' ),
+          array( 'type' => 'text', 'text' => 'Keep five rows visible.' ),
+          array( 'type' => 'link', 'label' => 'Site', 'href' => '/integrations' ),
+        ),
+      ), false );
+
+      $badLink = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( 1, 'me', array(
+        'widgetId' => 'custom.bad_link',
+        'kind' => 'blocks',
+        'blocks' => array( array( 'type' => 'link', 'label' => 'X', 'href' => 'javascript:alert(1)' ) ),
+      ), true );
+
+      $composite = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( 1, 'me', array(
+        'widgetId' => 'custom.stack_kpis',
+        'kind' => 'composite',
+        'layout' => 'tabs',
+        'allowedSurfaces' => array( 'sites.property' ),
+        'children' => array(
+          array( 'id' => 'c1', 'widgetId' => 'sites.client_metrics', 'tabLabel' => 'Metrics' ),
+          array( 'id' => 'c2', 'widgetId' => 'sites.client_kpis', 'tabLabel' => 'KPIs' ),
+        ),
+      ), false );
+
+      Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( 1, 'me', array(
+        'widgetId' => 'custom.loop_a',
+        'kind' => 'composite',
+        'layout' => 'stack',
+        'allowedSurfaces' => array( 'sites.property' ),
+        'children' => array(
+          array( 'id' => 'a1', 'widgetId' => 'sites.client_header' ),
+          array( 'id' => 'a2', 'widgetId' => 'sites.client_metrics' ),
+        ),
+      ), false );
+      Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( 1, 'me', array(
+        'widgetId' => 'custom.loop_b',
+        'kind' => 'composite',
+        'layout' => 'stack',
+        'allowedSurfaces' => array( 'sites.property' ),
+        'children' => array(
+          array( 'id' => 'b1', 'widgetId' => 'custom.loop_a' ),
+          array( 'id' => 'b2', 'widgetId' => 'sites.client_header' ),
+        ),
+      ), false );
+      $cycleB = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( 1, 'me', 'custom.loop_a', array(
+        'children' => array(
+          array( 'id' => 'a1', 'widgetId' => 'custom.loop_b' ),
+          array( 'id' => 'a2', 'widgetId' => 'sites.client_header' ),
+        ),
+      ), true );
+
+      $combineDry = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( 1, 'me', 'sites.property', array(
+        'nodeIds' => array( 'sites_client_metrics', 'sites_client_kpis' ),
+        'widgetId' => 'custom.metrics_kpis',
+        'layout' => 'columns',
+      ), true );
+      $combine = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( 1, 'me', 'sites.property', array(
+        'nodeIds' => array( 'sites_client_metrics', 'sites_client_kpis' ),
+        'widgetId' => 'custom.metrics_kpis',
+        'layout' => 'columns',
+      ), false );
+      $afterCombine = Neo_Pulse_App_Design_Surface_Widget_Ops::get_surface( 1, 'me', 'sites.property' );
+      $split = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( 1, 'me', 'sites.property', 'sites_client_metrics', false );
+
+      $placed = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'sites.property', array(
+        array( 'op' => 'manage_section', 'action' => 'add_row', 'sectionId' => 'sec_sites_main', 'rowId' => 'row_custom_note' ),
+        array( 'op' => 'add_widget', 'widgetId' => 'custom.profile_note', 'nodeId' => 'custom_note_1', 'sectionId' => 'sec_sites_main', 'rowId' => 'row_custom_note', 'colSpan' => 12 ),
+      ), false );
+      $deleteBlocked = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( 1, 'me', 'custom.profile_note', true, false );
+      $deleteOk = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( 1, 'me', 'custom.profile_note', true, true );
+
+      $mattList = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::list_widgets( 1, 'me' );
+      $seanList = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::list_widgets( 2, 'me' );
+
+      $reorderIds = array();
+      foreach ( Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'reporting.seo' )['sections'] as $sec ) {
+        $reorderIds[] = $sec['id'];
+      }
+      $reorderIds = array_reverse( $reorderIds );
+      $reorder = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'reporting.seo', array(
+        array( 'op' => 'manage_section', 'action' => 'reorder', 'order' => $reorderIds ),
+      ), false );
+
       echo json_encode( array(
         'guideStatus'      => $guide['status'],
         'mapCount'         => count( $map['body']['surfaces'] ?? array() ),
@@ -80,6 +170,20 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
         'user2Customized'  => $user2View['body']['customized'],
         'resetNoConfirm'   => $resetNoConfirm['status'],
         'resetOk'          => $resetOk['status'],
+        'blocksStatus'     => $blocks['status'],
+        'badLinkStatus'    => $badLink['status'],
+        'compositeStatus'  => $composite['status'],
+        'cycleBStatus'     => $cycleB['status'],
+        'combineDry'       => $combineDry['status'],
+        'combineStatus'    => $combine['status'],
+        'combineWidget'    => $combine['body']['widgetId'] ?? '',
+        'splitStatus'      => $split['status'],
+        'deleteBlocked'    => $deleteBlocked['status'],
+        'deleteOk'         => $deleteOk['status'],
+        'mattHasCustom'    => isset( $mattList['body']['customWidgets']['custom.stack_kpis'] ),
+        'seanHasCustom'    => isset( $seanList['body']['customWidgets']['custom.stack_kpis'] ),
+        'reorderStatus'    => $reorder['status'],
+        'placedStatus'     => $placed['status'],
       ) );
     `;
     const out = JSON.parse(
@@ -87,21 +191,10 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
         env: { ...process.env, DESIGN_DIR: PLUGIN_DESIGN_DIR },
         encoding: "utf8",
       }),
-    ) as {
-      guideStatus: number;
-      mapCount: number;
-      dryStatus: number;
-      dryPersisted: boolean;
-      commitStatus: number;
-      revisionsCount: number;
-      crossUserStatus: number;
-      user2Customized: boolean;
-      resetNoConfirm: number;
-      resetOk: number;
-    };
+    ) as Record<string, number | boolean | string>;
 
     expect(out.guideStatus).toBe(200);
-    expect(out.mapCount).toBe(18);
+    expect(out.mapCount).toBe(20);
     expect(out.dryStatus).toBe(200);
     expect(out.dryPersisted).toBe(false);
     expect(out.commitStatus).toBe(200);
@@ -110,5 +203,18 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
     expect(out.user2Customized).toBe(false);
     expect(out.resetNoConfirm).toBe(400);
     expect(out.resetOk).toBe(200);
+    expect(out.blocksStatus).toBe(200);
+    expect(out.badLinkStatus).toBe(400);
+    expect(out.compositeStatus).toBe(200);
+    expect(out.cycleBStatus).toBe(400);
+    expect(out.combineDry).toBe(200);
+    expect(out.combineStatus).toBe(200);
+    expect(out.splitStatus).toBe(200);
+    expect(out.placedStatus).toBe(200);
+    expect(out.deleteBlocked).toBe(400);
+    expect(out.deleteOk).toBe(200);
+    expect(out.mattHasCustom).toBe(true);
+    expect(out.seanHasCustom).toBe(false);
+    expect(out.reorderStatus).toBe(200);
   });
 });

@@ -307,7 +307,7 @@ export type TaskExecution = {
 
 export type TaskPayloadKind = "project" | "task" | "note" | "file" | "template" | "section" | "tag";
 
-export type TasksViewMode = "list" | "board" | "calendar" | "files" | "summary";
+export type TasksViewMode = "list" | "board" | "calendar" | "files" | "summary" | "archive";
 
 export type TasksNavMode = "my" | "project";
 
@@ -451,7 +451,16 @@ export type TeamTask = {
   executionPayload?: TaskExecutionPayload;
   lastExecutionId?: number | null;
   lastExecutionStatus?: TaskExecutionStatus | string | null;
+  archivedAt?: string | null;
 };
+
+export type {
+  TaskArchiveSnapshot,
+  TaskArchiveSummary,
+  TaskArchiveZipBundle,
+  TaskArchiveZipManifestItem,
+  TaskArchiveTier,
+} from "@/lib/tasks-archive-types";
 
 export type TaskNote = {
   id: number;

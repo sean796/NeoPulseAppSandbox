@@ -7,16 +7,17 @@ export type ActionButtonProps<S extends string> = {
   /** Current label. Must be one of `states`. */
   state: S;
   variant?: "tool" | "run";
-  /** Same icon in every state (constant slot). Busy is shown by the label, never a spinner. */
+  /** Same icon in every state (constant slot). Busy keeps the idle label, disables, and breathes. Never a spinner or gerund swap. */
   icon?: LucideIcon;
   disabled?: boolean;
   onClick: () => void;
 };
 
 /**
- * One control that cycles labels (Generate, Approve, Publish; Start, Scraping).
+ * Locked-width slot for a later idle verb after a run (Generate, Approve, Publish).
  * All labels are stacked invisibly in one grid cell, so the box equals the longest label
- * in every state and no neighbor moves when the label changes.
+ * and no neighbor moves. This is not a busy label cycle. While busy, keep the idle verb,
+ * disable, and breathe. Never a spinner. Never a gerund (Generating, Scraping).
  */
 export function ActionButton<S extends string>({
   states,

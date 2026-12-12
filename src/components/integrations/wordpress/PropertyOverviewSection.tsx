@@ -2021,7 +2021,7 @@ export function PropertyOverviewSection({
   );
 
   return (
-    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "flex-1")}>
+    <div className={cn(PROPERTIES_OVERVIEW_STACK_CLASS, "min-h-0 flex-1")}>
       <PropertyClientReport
         siteId={site.id}
         siteName={site.name}

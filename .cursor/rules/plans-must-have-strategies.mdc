@@ -11,11 +11,12 @@ alwaysApply: true
 
 1. **Goal / problem** (brief)
 2. **Must-have strategies** (mandatory section below)
-3. **Files and line counts** (mandatory table)
-4. **Implementation tasks / todos** (complete list: code + installs + commands + verification; plain language; last item = mandatory review)
-5. **Verification** (what the agent runs and checks; not delegated to the user)
+3. **Critical designer blacklist** (mandatory section below)
+4. **Files and line counts** (mandatory table)
+5. **Implementation tasks / todos** (complete list: code + installs + commands + verification; plain language; last item = mandatory review)
+6. **Verification** (what the agent runs and checks; not delegated to the user)
 
-Skip empty sections. Do not omit **Must-have strategies**, **Files and line counts**, operational steps, or the **final review todo**.
+Skip empty sections. Do not omit **Must-have strategies**, **Critical designer blacklist**, **Files and line counts**, operational steps, or the **final review todo**.
 
 ## Must-have strategies (copy into every plan)
 
@@ -32,11 +33,12 @@ Include this section verbatim in structure; fill in **How this plan applies** fo
 | **Minimal stacking / zero CLS** ([`minimal-stacking-zero-cls.mdc`](.cursor/rules/minimal-stacking-zero-cls.mdc)) | Flat DOM, reserved slots, no layout shift after paint |
 | **No fallbacks** ([`response-harness-mandatory-opener.mdc`](.cursor/rules/response-harness-mandatory-opener.mdc)) | One explicit contract; fail fast; no silent try-X-then-Y |
 | **No workarounds / prompt-level fix** ([`no-workarounds-prompt-level-fix.mdc`](.cursor/rules/no-workarounds-prompt-level-fix.mdc)) | No downstream patches or extra conditions; when LLM/agents involved, separate **Prompt-level strategy** subsection (failure mode, root cause, prompt/harness fix, code validates only) |
-| **Flat inline forms** ([`flat-inline-forms.mdc`](.cursor/rules/flat-inline-forms.mdc)) | Labels as inline placeholders (not stacked); flat colored wells (`bg-zinc-900`); stylized selects with placeholder labels; semantic Figma grouping |
-| **Harness UI** (when touching UI) | Unified workspace chrome, 1rem min type, minimal stacking, zero CLS |
+| **Flat inline forms** ([`flat-inline-forms.mdc`](.cursor/rules/flat-inline-forms.mdc)) | Labels as inline placeholders (not stacked); Studio wells (`bg-ui-field`); stylized selects with placeholder labels; semantic Figma grouping |
+| **Harness UI** (when touching UI) | Studio template, candy pills on dashboard cards, documented Lato, 1rem min type, accents, minimal stacking, zero CLS. See `neo-pulse-theme.mdc`. |
 | **Background shell** ([`background-shell-no-visible-terminal.mdc`](.cursor/rules/background-shell-no-visible-terminal.mdc)) | Shell visible OFF; agent runs all commands in background; no user terminal, no asking to run npm/install/test |
 | **AI first (pattern matching)** ([`ai-first-pattern-matching.mdc`](.cursor/rules/ai-first-pattern-matching.mdc)) | OpenRouter + schema for classify/extract/compare; no complicated regex or keyword ladders unless exception applies |
 | **Murphy's Law check** ([`murphys-law-check.mdc`](.cursor/rules/murphys-law-check.mdc)) | Name what can go wrong (empty data, API/auth fail, races, bad LLM shape); prevent or fail fast visibly; verify in tests/todos |
+| **Critical designer blacklist** ([`design-critical-blacklist.mdc`](.cursor/rules/design-critical-blacklist.mdc)) | Zero CLS on spaces/widgets/transitions; no spinners; busy buttons keep the idle label, disable, and breathe; grey/candy buttons, no bright green fill with black type |
 ```
 
 Replace the generic third column with **2–4 concrete bullets per strategy** that name files, flows, or decisions in *this* plan. If a strategy does not apply (e.g. no UI), state **N/A** and one line why.
@@ -50,6 +52,31 @@ When the plan touches **LLM calls, agents, or prompts**, add a dedicated subsect
 - **Root cause:** …
 - **Fix (prompt/harness):** …
 - **Code role:** parse/validate/execute only; no workaround branch
+```
+
+## Critical designer blacklist (copy into every plan)
+
+Copy this section verbatim (Forbidden / Required). Fill nothing in unless a plan has no UI, in which case write **N/A** and one line why, and still keep the section.
+
+```markdown
+## Critical designer blacklist
+
+Mandatory. A plan that omits this section, or that proposes a listed pattern, is invalid. See [`design-critical-blacklist.mdc`](.cursor/rules/design-critical-blacklist.mdc).
+
+**Forbidden**
+
+- Any layout shift: gaps collapsing, widgets mounting/unmounting, hover/disabled/busy changing box size, transition or animation that moves neighbors, missing reserved slots, variable toolbar height, async content pushing siblings.
+- Spinning loading icons: `Loader2`, `LoaderCircle`, `animate-spin`, spinner components, or a spinner on a button.
+- Button label state changes: idle to busy (`Generate` to `Generating`, `Save` to `Saving`), cycling verbs on one control as the busy story, or swapping icon+label in a way that changes width.
+- Bright green fill with black type as the default action: `bg-primary text-black`, `variant="run"` as a lime slab, `STUDIO_ACTION_PILL_ACTIVE_CLASS` lime/black press, or new candy pills painted lime with black copy.
+- Decorative borders, stacked field labels, sub-1rem type, focus rings, Flowbie naming, toasts the user did not ask for.
+
+**Required instead**
+
+- Zero CLS: fixed heights/widths, reserved slots, `tabular-nums`, overlays not push, same-size skeletons.
+- Busy = **same label**, **disabled**, **breathing**. Breath opacity/glow only. No translate/scale that grows the box.
+- Button scale: **grey / candy**. Studio: `variant="tool"` grey well (`bg-ui-field`). Dashboard: candy `rounded-full` grey wells (`bg-ui-field` / muted zinc), accent as a small disc or text tint. Danger stays red text on a dark well. Lime/cyan/amber stay **accents**, not full-button fills.
+- After a run completes, the next idle verb (`Approve`, `Publish`) may appear only in a **pre-sized** slot so nothing moves. During the run the idle verb stays put.
 ```
 
 ## Files and line counts (mandatory)
@@ -179,5 +206,5 @@ Every plan **must** end the implementation todos with this item as the **last st
 
 ## Do not skip
 
-- A plan without **Must-have strategies**, **Files and line counts**, **complete operational todos**, or the **final review todo** is invalid; add them before presenting the plan.
-- Updating an existing plan file: insert or refresh all three if missing.
+- A plan without **Must-have strategies**, **Critical designer blacklist**, **Files and line counts**, **complete operational todos**, or the **final review todo** is invalid; add them before presenting the plan.
+- Updating an existing plan file: insert or refresh all required sections if missing.

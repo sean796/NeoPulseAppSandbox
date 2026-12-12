@@ -108,6 +108,7 @@ trait Neo_Pulse_App_Google_Drive_Upload_Trait_Upload {
 		$file_name = sanitize_text_field( (string) ( $body['fileName'] ?? '' ) );
 		$content   = (string) ( $body['content'] ?? '' );
 		$folder_id = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $body['folderId'] ?? '' ) );
+		$file_id   = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $body['fileId'] ?? '' ) );
 		$mime      = sanitize_text_field( (string) ( $body['mime'] ?? 'text/plain' ) );
 		$as_sheet  = ! empty( $body['convertToGoogleSheet'] );
 		$as_doc    = ! $as_sheet && ( ! array_key_exists( 'convertToGoogleDoc', $body ) || ! empty( $body['convertToGoogleDoc'] ) );
@@ -124,7 +125,7 @@ trait Neo_Pulse_App_Google_Drive_Upload_Trait_Upload {
 				'body'       => array( 'success' => false, 'error' => 'content is required.' ),
 			);
 		}
-		if ( strlen( $folder_id ) < 10 ) {
+		if ( strlen( $file_id ) < 10 && strlen( $folder_id ) < 10 ) {
 			return array(
 				'statusCode' => 400,
 				'body'       => array( 'success' => false, 'error' => 'folderId is required.' ),
@@ -138,6 +139,39 @@ trait Neo_Pulse_App_Google_Drive_Upload_Trait_Upload {
 			$target_mime = 'application/vnd.google-apps.document';
 		} else {
 			$target_mime = $upload_mime;
+		}
+
+		if ( strlen( $file_id ) >= 10 ) {
+			$update_metadata = array( 'name' => $file_name );
+			if ( $target_mime === 'application/vnd.google-apps.document' ) {
+				$update_metadata['mimeType'] = 'application/vnd.google-apps.document';
+			}
+			$updated = self::send_multipart_upload(
+				$access_token,
+				self::DRIVE_UPLOAD_URL . '/' . rawurlencode( $file_id ) . '?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink',
+				'PATCH',
+				$update_metadata,
+				$upload_mime,
+				$content
+			);
+			if ( (int) ( $updated['statusCode'] ?? 500 ) !== 200 ) {
+				return $updated;
+			}
+			$updated_body = isset( $updated['body'] ) && is_array( $updated['body'] ) ? $updated['body'] : array();
+			if ( (string) ( $updated_body['name'] ?? '' ) === '' ) {
+				$updated_body['name'] = $file_name;
+			}
+			if ( (string) ( $updated_body['fileId'] ?? '' ) === '' ) {
+				$updated_body['fileId'] = $file_id;
+			}
+			if ( (string) ( $updated_body['webViewLink'] ?? '' ) === '' ) {
+				$updated_body['webViewLink'] = 'https://docs.google.com/document/d/' . rawurlencode( $file_id ) . '/edit';
+			}
+			$updated_body['success'] = true;
+			return array(
+				'statusCode' => 200,
+				'body'       => $updated_body,
+			);
 		}
 
 		$match_names = array( $file_name );

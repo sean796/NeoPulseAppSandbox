@@ -109,5 +109,7 @@ describe("design surface server guards (source-level)", () => {
     expect(ops).toContain("is_owner_or_admin");
     expect(ops).toContain("Other users designs are read-only.");
     expect(functionBody(ops, "reset_surface")).toContain("true !== $confirm");
+    const custom = read("class-design-surface-custom-widget-ops.php");
+    expect(functionBody(custom, "delete_widget")).toContain("true !== $confirm");
   });
 });

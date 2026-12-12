@@ -23,10 +23,17 @@ class Neo_Pulse_App_Design_Surface_Guide {
 		$catalog    = Neo_Pulse_App_Design_Surface_Widgets::catalog();
 
 		$screen_map = array();
+		$custom = is_array( $doc ) ? Neo_Pulse_App_Design_Surface_Custom_Widgets::group( $doc ) : array();
 		foreach ( $catalog['surfaces'] as $sid => $meta ) {
 			$allowed_widgets = array();
 			foreach ( $catalog['widgets'] as $wid => $wmeta ) {
 				$allowed = is_array( $wmeta['allowedSurfaces'] ?? null ) ? $wmeta['allowedSurfaces'] : array();
+				if ( in_array( '*', $allowed, true ) || in_array( $sid, $allowed, true ) ) {
+					$allowed_widgets[] = $wid;
+				}
+			}
+			foreach ( $custom as $wid => $wmeta ) {
+				$allowed = is_array( $wmeta['allowedSurfaces'] ?? null ) ? $wmeta['allowedSurfaces'] : array( '*' );
 				if ( in_array( '*', $allowed, true ) || in_array( $sid, $allowed, true ) ) {
 					$allowed_widgets[] = $wid;
 				}
@@ -57,14 +64,18 @@ class Neo_Pulse_App_Design_Surface_Guide {
 				),
 				'workflow' => array(
 					'1_orient' => 'Call get_layout_map to see every screen, section, row, and nodeId in one response.',
-					'2_edit'   => 'Use batch_widget_ops (with dryRun: true first) for moves/resizes/styles, or set_surface_layout to replace a full screen.',
+					'2_edit'   => 'Use batch_widget_ops (with dryRun: true first) for moves/resizes/styles. Use create_custom_widget, combine_widgets, or split_widget for custom cards.',
 					'3_verify' => 'Check the returned layout tree. Every write records a revision; use list_design_history + restore_design_revision or reset_surface_layout to roll back.',
 				),
+				'sizeTokens' => array( 'rowHeight' => '32..72', 'visibleRows' => '1..8', 'tileHeight' => '80..160', 'fill' => 'boolean, stretches widget background only' ),
 				'playbook' => array(
 					array( 'goal' => 'Inspect every screen layout in 1 call', 'tool' => 'get_layout_map' ),
 					array( 'goal' => 'Move widgets or place side-by-side (12-col grid)', 'tool' => 'batch_widget_ops or move_widget' ),
-					array( 'goal' => 'Resize width/height or change radius/padding/colors', 'tool' => 'update_widget' ),
-					array( 'goal' => 'Insert a heading, note, divider, spacer, or data widget', 'tool' => 'add_widget' ),
+					array( 'goal' => 'Resize width/height or change radius/padding/colors, rowHeight, visibleRows, tileHeight, fill', 'tool' => 'update_widget' ),
+					array( 'goal' => 'Insert a heading, note, divider, spacer, or data widget. core.note uses props.text. core.heading uses props.text and props.subtitle.', 'tool' => 'add_widget' ),
+					array( 'goal' => 'Create a reusable custom widget (composite stack/columns/tabs or typed blocks)', 'tool' => 'create_custom_widget' ),
+					array( 'goal' => 'Combine existing nodes on one screen into a composite widget', 'tool' => 'combine_widgets' ),
+					array( 'goal' => 'Unwrap a composite widget back into its children', 'tool' => 'split_widget' ),
 					array( 'goal' => 'Change global colors, fonts, or report tab visibility', 'tool' => 'patch_my_design' ),
 					array( 'goal' => 'Copy a layout between users and brands', 'tool' => 'clone_surface_layout or clone_design' ),
 					array( 'goal' => 'Undo or reset one screen to factory', 'tool' => 'restore_design_revision or reset_surface_layout' ),

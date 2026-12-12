@@ -50,6 +50,11 @@ import {
   buildReportWidgetSlots,
   reportingSurfaceIdForTab,
 } from "@/components/white-label-report/report-widget-registry";
+import {
+  requiredReportDomainsForSurface,
+  resolveSurfaceLayout,
+  type CustomWidgetDefinition,
+} from "@/lib/design-surface/design-surface-widgets";
 import { cn } from "@/lib/utils";
 
 function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
@@ -156,8 +161,13 @@ export default function WhiteLabelReportPage({
     ? requestedTab
     : (shownTabIds[0] ?? "ai");
   const isLocalGridTab = embedded && activeTab === "local-grid";
-  /** Each tab fetches only its own sections, so live PPC / Spend calls never block AI or SEO. */
-  const apiTab = activeTab;
+  const reportSurfaceId = reportingSurfaceIdForTab(activeTab);
+  const reportDomains = requiredReportDomainsForSurface(
+    resolveSurfaceLayout(design, reportSurfaceId),
+    (design.customWidgets ?? {}) as Record<string, CustomWidgetDefinition>,
+  );
+  /** Each tab fetches its own sections unless the layout needs another report domain. */
+  const apiTab = reportDomains.some((domain) => domain !== activeTab) ? "all" : activeTab;
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -630,7 +640,7 @@ export default function WhiteLabelReportPage({
         {!error && !isAccounts && reportCoversActiveTab && clientReport ? (
           <div className={cn(loading ? "opacity-60 transition-opacity" : undefined)}>
             <AgentWidgetCanvas
-              surfaceId={reportingSurfaceIdForTab(activeTab)}
+              surfaceId={reportSurfaceId}
               design={design}
               widgets={buildReportWidgetSlots({
                 clientReport,

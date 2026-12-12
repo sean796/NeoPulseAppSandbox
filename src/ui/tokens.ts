@@ -27,6 +27,7 @@ export const UI_BTN_TOOL = cn(
   "hover:bg-ui-field-hover disabled:opacity-50",
 );
 
+/** Legacy lime run fill. New work follows the grey/candy blacklist; token rewrite is a later pass. */
 export const UI_BTN_RUN =
   "h-8 shrink-0 gap-1.5 rounded-none border-0 bg-primary px-2.5 text-base text-black shadow-none hover:bg-primary/90 disabled:opacity-50";
 

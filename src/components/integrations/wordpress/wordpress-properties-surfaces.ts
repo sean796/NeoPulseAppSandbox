@@ -63,7 +63,7 @@ export const PROPERTIES_EMPTY = cn(
 
 /** Studio left dock for the property list (+10% over Changelog 21rem). */
 export const PROPERTIES_DOCK_CLASS =
-  "properties-dock relative flex h-full min-h-0 w-[23.1rem] shrink-0 flex-col overflow-hidden bg-zinc-950 text-white";
+  "properties-dock relative flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-zinc-950 text-white";
 
 /** Slim Studio header on the right pane (one fixed-height row). */
 export const PROPERTIES_STUDIO_HEADER_CLASS =
@@ -93,7 +93,7 @@ export const PROPERTIES_OVERVIEW_WELL_CLASS = cn(
 
 /** Profile pane: black gutter (padding) around tiles; not flush to edges. */
 export const PROPERTIES_OVERVIEW_STACK_CLASS =
-  "properties-overview flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto bg-black p-3 text-white";
+  "properties-overview flex h-full min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto bg-black p-3 text-white";
 
 /** Identity strip: zinc well (not full-bleed black); logo + name/url sit inside. */
 export const PROPERTIES_OVERVIEW_IDENTITY_CLASS = cn(

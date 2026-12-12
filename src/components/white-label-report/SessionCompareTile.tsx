@@ -17,6 +17,7 @@ export function SessionCompareTile({
   barColor,
   emptyLabel,
   ariaLabel,
+  className,
 }: {
   heading?: string;
   headerExtra?: ReactNode;
@@ -28,6 +29,7 @@ export function SessionCompareTile({
   barColor: string;
   emptyLabel: string;
   ariaLabel?: string;
+  className?: string;
 }) {
   const hasPrior = current !== null && prior !== null && prior > 0;
   const bars =
@@ -39,7 +41,7 @@ export function SessionCompareTile({
 
   return (
     <div
-      className="flex h-[6.5rem] flex-col justify-center rounded-md bg-black/60 px-3.5 py-2.5"
+      className={`flex ${className ?? "h-[6.5rem]"} flex-col justify-center rounded-md bg-black/60 px-3.5 py-2.5`}
       aria-label={ariaLabel}
     >
       <div className="flex min-h-7 items-center gap-2">
@@ -86,16 +88,18 @@ export function AiVisibilitySentimentTile({
   visibilityPct,
   sentimentScore,
   delta,
+  className,
 }: {
   visibilityPct: number | null;
   sentimentScore: number | null;
   delta?: ReactNode;
+  className?: string;
 }) {
   const visibilityWidth = visibilityPct === null ? 0 : gaugeWidthPct(visibilityPct);
   const sentimentWidth = sentimentScore === null ? 0 : gaugeWidthPct(sentimentScore);
   return (
     <div
-      className="flex h-[6.5rem] flex-col justify-center rounded-md bg-black/60 px-3.5 py-2"
+      className={`flex ${className ?? "h-[6.5rem]"} flex-col justify-center rounded-md bg-black/60 px-3.5 py-2`}
       aria-label="AI visibility and sentiment"
     >
       <div className="flex h-7 items-center gap-2">

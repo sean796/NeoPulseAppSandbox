@@ -37,10 +37,14 @@ Data fetching stays on TanStack Query and `backendApiUrl`. Skip `references/next
 
 ## Visual rules that survive the upgrade
 
-- Studio page template, flat `bg-zinc-900` wells, inline placeholder labels
-- 1rem type floor
-- No layout shift after paint
+- Studio page template (`UniversalStudioHeader`), square `bg-ui-field` wells, inline placeholder labels
+- Dashboard candy pills (`rounded-full`) on Properties, Reporting hub, and task-summary cards
+- Documented UI font Lato; 1rem type floor; lime/cyan/amber/danger accents
+- No layout shift after paint, including spaces, widgets, and transitions
+- Busy controls keep the idle label, disable, and breathe. No spinners. No gerund label swaps.
+- New buttons use the grey/candy scale. No bright lime fill with black type.
 - Existing `@/ui` components. Do not add a second component set.
+- Full contract: `.cursor/rules/neo-pulse-theme.mdc` and `.cursor/rules/design-critical-blacklist.mdc`
 
 Do not add `ViewTransition` during the React bump. Motion is a separate request after React 19.3.
 

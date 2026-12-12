@@ -60,9 +60,11 @@ function KpiComparisonBars({
   );
 }
 
-/** Fixed 5-row scroll list (5 * h-11 = 13.75rem) so both panels keep identical height across all profiles. */
+/** Fixed row viewport from widget tokens. Factory is 5 rows at 44px. */
 export const CLIENT_SCROLL_LIST_CLASS =
-  "h-[13.75rem] min-h-[13.75rem] max-h-[13.75rem] shrink-0 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
+  "h-[var(--widget-list-height,13.75rem)] min-h-[var(--widget-list-height,13.75rem)] max-h-[var(--widget-list-height,13.75rem)] shrink-0 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
+
+export const CLIENT_SCROLL_ROW_CLASS = "h-[var(--widget-row-height,2.75rem)]";
 
 export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
   return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
@@ -78,7 +80,7 @@ function LeadRow({
   onOpen?: () => void;
 }) {
   return (
-    <li className="grid h-11 w-full grid-cols-[1.75rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 px-1">
+    <li className={`grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
       <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-base font-bold tabular-nums text-[#84bd00]">
         {index + 1}
       </span>
@@ -89,7 +91,7 @@ function LeadRow({
         aria-label={`Open ${text}`}
         disabled={!onOpen}
         onClick={onOpen}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
       >
         <OpenSidebarMark />
       </button>
@@ -114,10 +116,10 @@ export function PropertyClientKpiRow({
   const gbpViewsPct = pctDelta(gbp?.current.impressions, gbp?.prior?.impressions);
 
   return (
-    <div className="mt-3 grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <section
           aria-label="Search clicks"
-          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
           style={{ borderTop: "2px solid #84bd00" }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -139,7 +141,7 @@ export function PropertyClientKpiRow({
 
         <section
           aria-label="Search views"
-          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
           style={{ borderTop: "2px solid #22d3ee" }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -161,7 +163,7 @@ export function PropertyClientKpiRow({
 
         <section
           aria-label="Phone calls"
-          className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+          className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
           style={{ borderTop: "2px solid #f59e0b" }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -184,7 +186,7 @@ export function PropertyClientKpiRow({
         {leads ? (
           <section
             aria-label="Total leads"
-            className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+            className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
             style={{ borderTop: "2px solid #a1a1aa" }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -206,7 +208,7 @@ export function PropertyClientKpiRow({
         ) : (
           <section
             aria-label="Google Maps views"
-            className="flex h-[6.75rem] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
+            className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
             style={{ borderTop: "2px solid #a1a1aa" }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -259,7 +261,7 @@ export function PropertyClientHighlights({
   return (
     <div
       aria-label="Client highlights and focus"
-      className="mt-3 flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      className="flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
@@ -291,7 +293,7 @@ export function PropertyClientHighlights({
             />
           ))
         ) : (
-          <li className="flex h-11 items-center px-1 text-base text-muted-foreground">
+          <li className={`flex items-center px-1 text-base text-muted-foreground ${CLIENT_SCROLL_ROW_CLASS}`}>
             Open Reporting once to populate client highlights.
           </li>
         )}

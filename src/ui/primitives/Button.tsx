@@ -60,7 +60,7 @@ export type ButtonProps =
       "aria-label": string;
     });
 
-/** Toolbar button: tool (grey well), run (primary), danger (destructive), quiet. Text or icon-only. */
+/** Toolbar button: tool (grey well, preferred new primary), run (legacy primary slot), danger (destructive), quiet. Text or icon-only. Busy keeps the idle label, disables, and breathes. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant, size, icon: Icon, reserved = false, pressed, type = "button", children, disabled, tabIndex, ...rest },
   ref,

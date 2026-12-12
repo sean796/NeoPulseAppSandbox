@@ -45,9 +45,16 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			return;
 		}
 		if ( $sub === 'widgets/catalog' && $method === 'GET' ) {
-			$sid = isset( $_GET['surfaceId'] ) ? (string) wp_unslash( $_GET['surfaceId'] ) : '';
-			$cat = isset( $_GET['category'] ) ? (string) wp_unslash( $_GET['category'] ) : '';
-			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'widgets' => Neo_Pulse_App_Design_Surface_Widgets::widgets_summary( $sid, $cat ) ), 200 );
+			$sid    = isset( $_GET['surfaceId'] ) ? (string) wp_unslash( $_GET['surfaceId'] ) : '';
+			$cat    = isset( $_GET['category'] ) ? (string) wp_unslash( $_GET['category'] ) : '';
+			$target = isset( $_GET['target'] ) ? (string) wp_unslash( $_GET['target'] ) : 'me';
+			$listed = Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::list_widgets( $viewer_id, $target );
+			if ( $listed['status'] >= 400 ) {
+				self::send( $listed );
+				return;
+			}
+			$custom = is_array( $listed['body']['customWidgets'] ?? null ) ? $listed['body']['customWidgets'] : array();
+			Neo_Pulse_App_Api_Dispatcher::send_json( array( 'ok' => true, 'widgets' => Neo_Pulse_App_Design_Surface_Widgets::widgets_summary( $sid, $cat, $custom ) ), 200 );
 			return;
 		}
 		if ( $sub === 'layout-presets' && $method === 'GET' ) {
@@ -78,6 +85,34 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/reset$#', $sub, $m ) && $method === 'POST' ) {
 			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null ) );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/custom-widgets$#', $sub, $m ) ) {
+			if ( $method === 'GET' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::list_widgets( $viewer_id, $m[1] ) );
+				return;
+			}
+			if ( $method === 'POST' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( $viewer_id, $m[1], $body['widget'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				return;
+			}
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/custom-widgets/(custom\.[a-z][a-z0-9_-]{1,47})$#', $sub, $m ) ) {
+			if ( $method === 'PATCH' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( $viewer_id, $m[1], $m[2], $body['patch'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				return;
+			}
+			if ( $method === 'DELETE' ) {
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null, ! empty( $body['removeFromSurfaces'] ) ) );
+				return;
+			}
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/combine$#', $sub, $m ) && $method === 'POST' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $viewer_id, $m[1], $m[2], $body, ! empty( $body['dryRun'] ) ) );
+			return;
+		}
+		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/split$#', $sub, $m ) && $method === 'POST' ) {
+			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $viewer_id, $m[1], $m[2], (string) ( $body['nodeId'] ?? '' ), ! empty( $body['dryRun'] ) ) );
 			return;
 		}
 

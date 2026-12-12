@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { OverviewSitemapLeftDock } from "@/components/overview/studio/OverviewSitemapLeftDock";
 import type { OverviewSitemapLeftDockProps } from "@/components/overview/studio/overview-sitemap-left-dock-types";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import type { BulkSplashVisualKind } from "@/lib/bulk/bulk-splash-status-agent";
 
 export type OverviewStudioTabShellProps = {
@@ -24,7 +25,13 @@ export function OverviewStudioTabShell({
     <StudioSplitShell
       surfaceId="studio.optimizer"
       dockNode={<OverviewSitemapLeftDock {...dock} />}
-      main={main}
+      main={
+        <AgentWidgetCanvas
+          surfaceId="studio.optimizer"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          widgets={{ "studio.optimizer.main": () => main }}
+        />
+      }
       splashVisible={splashVisible}
       splashStatusText={splashStatusText}
       splashStatusVisual={splashStatusVisual}

@@ -8,11 +8,12 @@ alwaysApply: false
 
 Use this when **creating or editing** Markdown plans under `.cursor/plans/`. Plans are execution briefs for humans and agents, not placeholders.
 
-**Imperative:** Every plan must include **Must-have strategies** and **Files and line counts** per [`plans-must-have-strategies.mdc`](plans-must-have-strategies.mdc). In-chat plans follow the same rule.
+**Imperative:** Every plan must include **Must-have strategies**, **Critical designer blacklist**, and **Files and line counts** per [`plans-must-have-strategies.mdc`](plans-must-have-strategies.mdc). In-chat plans follow the same rule.
 
-## Must-have strategies and line counts
+## Must-have strategies, blacklist, and line counts
 
-- Include the **Must-have strategies** section with plan-specific "How this plan applies" bullets for: Logic, Occam's razor, Server-side only, Minimal stacking / zero CLS, No fallbacks, No workarounds / prompt-level fix, Flat inline forms, Background shell, AI first (pattern matching), Murphy's Law check, and Harness UI (when relevant).
+- Include the **Must-have strategies** section with plan-specific "How this plan applies" bullets for: Logic, Occam's razor, Server-side only, Minimal stacking / zero CLS, No fallbacks, No workarounds / prompt-level fix, Flat inline forms, Background shell, AI first (pattern matching), Murphy's Law check, Harness UI (when relevant), and Critical designer blacklist.
+- Copy the **Critical designer blacklist** section verbatim from [`plans-must-have-strategies.mdc`](plans-must-have-strategies.mdc). A plan that omits it, or that proposes a blacklisted UI pattern, is invalid. See [`design-critical-blacklist.mdc`](.cursor/rules/design-critical-blacklist.mdc).
 - When LLM/agents are in scope, include a separate **Prompt-level strategy** subsection (see [`no-workarounds-prompt-level-fix.mdc`](no-workarounds-prompt-level-fix.mdc)).
 - Include the **Files and line counts** table for every touched file (current approx, after approx, action).
 - End todos with the mandatory **Final review** step (last item, always).

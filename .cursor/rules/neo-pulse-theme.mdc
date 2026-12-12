@@ -1,0 +1,51 @@
+---
+description: NEO Pulse visual theme - Studio mode, candy pills, Lato, accents
+alwaysApply: true
+---
+
+# NEO Pulse theme
+
+Pulse has **two shipped looks**. Name the surface before restyling. Do not force one look onto the other.
+
+## Studio mode (workspace pages)
+
+Used by Blog Ideas, SEO studios, Changelog, and other manager workspaces.
+
+- Full-bleed shell. Live chrome is `UniversalStudioHeader` (`src/components/overview/studio/UniversalStudioHeader.tsx`). See `universal-workspace-header.mdc`.
+- Toolbar rows are fixed `h-11`. Controls are square `h-8` wells: `bg-ui-field`, `rounded-none`, no decorative borders.
+- Primary actions are subtle grey Studio wells (`Button variant="tool"`, `bg-ui-field`). Do not add new bright lime fill with black type. Busy controls keep the idle label, disable, and breathe. Details publish into the right-rail Details tab. See `design-critical-blacklist.mdc`.
+- Changelog currently uses two `h-11` toolbar rows. Keep that layout; do not rewrite Changelog to match a one-row sketch.
+- New or converted workspace pages follow the Studio template. `UnifiedWorkspaceChrome` is legacy.
+
+## Modern dashboard cards (candy pills)
+
+Used by Properties profile, Reporting hub, and task-summary cards.
+
+- Pills are **candy**: `rounded-full`, compact padding, 1rem type.
+- Action pills: `h-8`, `rounded-full`, optional round icon disc (`h-6 w-6 rounded-full`). Live cards still use `bg-zinc-900`; new kit stories use `bg-ui-field`. New action pills stay grey/candy. Lime is an accent disc or text tint, not a full lime fill with black type.
+- Metric chips: `rounded-full`, bold tabular numbers, tinted fill.
+- Status and meta chips: `rounded-full`, accent-tinted backgrounds (lime, cyan, amber, sky).
+- Accent discs sit in a round well with a translucent accent fill.
+
+Reference markup: `PropertyClientReport.tsx`, `ReportingOverviewHub.tsx`, `TaskSummaryClientCard.tsx`.
+
+Do **not** square these pills back to `rounded-none` because Studio wells are square.
+
+## Shared everywhere
+
+- Product name: **NEO Pulse**. Do not write Flowbie.
+- Type floor: **1rem**. `html` is `18px`, so `text-base` is 18px. `text-xs` and `text-sm` already map to 1rem.
+- Documented UI font: **Lato**. Live manager shell CSS still loads Segoe UI Variable until a later font pass. Assist, splash SVGs, and several feature CSS files already use Lato. Report designs may pick another Google font (factory report body is Poppins).
+- Accents: lime `#84bd00` (`--app-accent`, primary), cyan `#22d3ee` (`--app-data-accent`), amber `#f59e0b` (`--app-warning`), red `#ef4444` (`--app-danger`).
+- Placeholder labels, no stacked form labels.
+- No focus rings, outlines, or green focus glow. Global CSS already clears focus chrome.
+- Zero layout shift on spaces, widgets, and transitions. See `minimal-stacking-zero-cls.mdc` and `design-critical-blacklist.mdc`.
+- Busy buttons keep the idle label, disable, and breathe. No spinners. No gerund label swaps.
+- Wells: `bg-ui-field`. Prefer that token over raw `bg-zinc-900` in new Studio chrome.
+
+## Do not
+
+- Rewrite candy dashboard pills to square Studio wells.
+- Rewrite Studio wells to candy pills unless the user asks to restyle that page.
+- Add focus rings because an older form rule mentioned them.
+- Claim the live body font is already Lato in `tailwind.config.ts` or `src/index.css`.

@@ -40,7 +40,8 @@ NEO Pulse exposes a **Design Surface & Agent Widget Layer** over MCP (JSON-RPC 2
 - Inspect every screen layout in 1 call: `get_layout_map`
 - Move widgets or put cards side-by-side (12-column grid): `batch_widget_ops` or `move_widget`
 - Resize width/height or change radius, padding, shadow, colors, title: `update_widget`
-- Insert a heading, callout note, divider, spacer, or data widget: `add_widget`
+- Insert a heading, callout note (`props.text`), divider, spacer, or data widget: `add_widget`
+- Create, combine, or split custom widgets: `create_custom_widget`, `combine_widgets`, `split_widget`
 - Replace an entire screen tree atomically: `set_surface_layout`
 - Change global colors, fonts, or report tab visibility: `patch_my_design`
 - Copy a layout between users and brands: `clone_surface_layout` or `clone_design`
@@ -65,4 +66,5 @@ NEO Pulse exposes a **Design Surface & Agent Widget Layer** over MCP (JSON-RPC 2
 - `/video-generator` -> `studio.video` (video studio canvas)
 - `/knowledge` -> `knowledge.workspace` (knowledge base canvas)
 - `/pulse-host` -> `hosting.pulse-host` (split dock + hosting details)
-- `/dashboard` -> `settings.dashboard` (split dock + settings panes)
+- `/dashboard` -> `sites.overview` when no client is open; `settings.dashboard` for settings panes
+- `/api` -> `api.docs` (API docs workspace)

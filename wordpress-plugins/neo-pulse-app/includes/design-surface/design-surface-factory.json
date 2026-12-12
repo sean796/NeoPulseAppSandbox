@@ -92,7 +92,8 @@
       "showSectionBadges": true,
       "showFooter": true
     },
-    "widgets": {}
+    "widgets": {},
+    "customWidgets": {}
   },
   "agency": {
     "color": {
@@ -187,6 +188,7 @@
       "showSectionBadges": true,
       "showFooter": true
     },
-    "widgets": {}
+    "widgets": {},
+    "customWidgets": {}
   }
 }

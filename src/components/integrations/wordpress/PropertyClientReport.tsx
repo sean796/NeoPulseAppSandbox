@@ -23,7 +23,8 @@ import {
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
-import { CLIENT_SCROLL_LIST_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
+import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import { CLIENT_SCROLL_LIST_CLASS, CLIENT_SCROLL_ROW_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientHighlightDetailDrawer,
   type SelectedHighlightTarget,
@@ -512,14 +513,13 @@ export function PropertyClientReport({
     shareState === "copied" ? "Link copied" : shareState === "error" ? "Copy failed" : "Share report";
   const shareCopied = shareState === "copied";
 
-  return (
-    <div className="flex w-full shrink-0 flex-col gap-3">
+  const headerWidget = (
       <section
         aria-label={`Client report for ${siteName}`}
-        className="flex w-full shrink-0 flex-col rounded-md bg-[#141416] px-5 py-4"
+        className="flex w-full flex-col rounded-md bg-[#141416] px-5 py-4"
         style={{ borderLeft: `4px solid ${tone.border}` }}
       >
-        <div className="flex h-[4.25rem] w-full flex-nowrap items-center justify-between gap-3">
+        <div className="flex h-[4.25rem] w-full shrink-0 flex-nowrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {logoUrl ? (
               <div
@@ -639,9 +639,12 @@ export function PropertyClientReport({
           </div>
         </div>
 
-        {editing && editPanel ? <div className="mt-3">{editPanel}</div> : null}
+          {editing && editPanel ? <div className="mt-3 shrink-0">{editPanel}</div> : null}
+      </section>
+  );
 
-        <div className={`mt-2.5 ${CLIENT_METRIC_TILE_GRID}`}>
+  const metricsWidget = (
+        <div className={`shrink-0 rounded-md bg-[#141416] px-5 py-3 ${CLIENT_METRIC_TILE_GRID}`} style={{ borderLeft: `4px solid ${tone.border}` }}>
           <SessionCompareTile
             heading="MOM - Clicks"
             ariaLabel="Month over month clicks"
@@ -668,6 +671,7 @@ export function PropertyClientReport({
             prior={m?.sessionsMonthlyPrior ?? null}
             barColor={tone.dot}
             emptyLabel={clientCard ? "No GA4 data" : "Open Reporting Hub once to cache client metrics."}
+            className="h-[var(--widget-tile-height,7rem)]"
           />
           <SessionCompareTile
             heading="WOW - Clicks"
@@ -680,17 +684,26 @@ export function PropertyClientReport({
             prior={m?.clicks7dPrior ?? null}
             barColor="#84bd00"
             emptyLabel="No weekly clicks"
+            className="h-[var(--widget-tile-height,7rem)]"
           />
 
           <AiVisibilitySentimentTile
             visibilityPct={m?.aiVisibilityPct ?? null}
             sentimentScore={m?.aiSentimentScore ?? null}
             delta={<MetricPill pill={aiDeltaPill(m?.aiVisibilityDelta ?? null)} />}
+            className="h-[var(--widget-tile-height,7rem)]"
           />
         </div>
+  );
 
-        <PropertyClientKpiRow summaryClient={summaryClient} />
+  const kpiWidget = (
+        <div className="rounded-md bg-[#141416] px-5 py-3" style={{ borderLeft: `4px solid ${tone.border}` }}>
+          <PropertyClientKpiRow summaryClient={summaryClient} />
+        </div>
+  );
 
+  const highlightsWidget = (
+        <div className="flex min-h-0 flex-1 flex-col rounded-md bg-[#141416] px-5 py-3" style={{ borderLeft: `4px solid ${tone.border}` }}>
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
           recentChange={recentChange}
@@ -732,14 +745,16 @@ export function PropertyClientReport({
               : undefined
           }
         />
-      </section>
+        </div>
+  );
 
+  const priorityWidget = (
       <section
         aria-label="Priority fixes and tasks"
-        className="flex w-full shrink-0 flex-col rounded-md bg-[#141416] px-5 py-3.5"
+        className="flex w-full flex-1 flex-col rounded-md bg-[#141416] px-5 py-3.5"
       >
         <div
-          className="flex w-full shrink-0 flex-col rounded bg-black/50 px-3.5 py-2.5"
+          className="flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
           style={{ borderLeft: "2px solid #22d3ee" }}
         >
           <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
@@ -759,7 +774,7 @@ export function PropertyClientReport({
                     return (
                     <li
                       key={`fix-${fix.title}-${idx}`}
-                      className="grid h-11 w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_2.25rem_2.25rem] items-center gap-x-2 px-1"
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
@@ -794,19 +809,19 @@ export function PropertyClientReport({
                           rel="noopener noreferrer"
                           title="Google Doc"
                           aria-label="Google Doc"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
                         >
                           <GoogleDocBrandIcon className="h-5 w-5" />
                         </a>
                       ) : (
-                        <span className="h-9 w-9" aria-hidden />
+                        <span className="h-7 w-7" aria-hidden />
                       )}
                       <button
                         type="button"
                         title="Open plan"
                         aria-label={`Open plan for ${fix.title}`}
                         onClick={() => openFixPlan(fix)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
                       >
                         <OpenSidebarMark />
                       </button>
@@ -819,7 +834,7 @@ export function PropertyClientReport({
                   return (
                     <li
                       key={`task-${task.id}`}
-                      className="grid h-11 w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_2.25rem_2.25rem] items-center gap-x-2 px-1"
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
@@ -861,12 +876,12 @@ export function PropertyClientReport({
                           rel="noopener noreferrer"
                           title="Google Doc"
                           aria-label="Google Doc"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
                         >
                           <GoogleDocBrandIcon className="h-5 w-5" />
                         </a>
                       ) : (
-                        <span className="h-9 w-9" aria-hidden />
+                        <span className="h-7 w-7" aria-hidden />
                       )}
                       <button
                         type="button"
@@ -880,7 +895,7 @@ export function PropertyClientReport({
                           const matched = fixes.find((fix) => fix.title === title);
                           openFixPlan(matched ?? { title, route: "neo_mcp" });
                         }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800"
                       >
                         <OpenSidebarMark />
                       </button>
@@ -889,7 +904,7 @@ export function PropertyClientReport({
                 })}
               </>
             ) : (
-              <li className="flex h-11 items-center px-1 text-base text-muted-foreground">
+              <li className={`flex ${CLIENT_SCROLL_ROW_CLASS} items-center px-1 text-base text-muted-foreground`}>
                 {cachedBrief
                   ? "No priority fixes or tasks for this client."
                   : "Open Reporting once to populate priority fixes."}
@@ -898,6 +913,32 @@ export function PropertyClientReport({
           </ol>
         </div>
       </section>
+  );
+
+  const profileCardWidget = (
+    <div className="flex w-full flex-1 flex-col gap-3">
+      {headerWidget}
+      {metricsWidget}
+      {kpiWidget}
+      {highlightsWidget}
+      {priorityWidget}
+    </div>
+  );
+
+  return (
+    <>
+      <AgentWidgetCanvas
+        surfaceId="sites.property"
+        className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 bg-black"
+        widgets={{
+          "sites.client_header": () => headerWidget,
+          "sites.client_metrics": () => metricsWidget,
+          "sites.client_kpis": () => kpiWidget,
+          "sites.client_highlights": () => highlightsWidget,
+          "sites.client_priority": () => priorityWidget,
+          "sites.profile_card": () => profileCardWidget,
+        }}
+      />
 
       <ClientHighlightDetailDrawer
         target={selectedHighlightTarget}
@@ -939,6 +980,6 @@ export function PropertyClientReport({
         onClose={() => setSelectedFixTarget(null)}
         onSendToTasks={handleSendFixToTasks}
       />
-    </div>
+    </>
   );
 }

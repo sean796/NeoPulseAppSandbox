@@ -3,18 +3,36 @@ import { Play, Trash2 } from "lucide-react";
 import { Button } from "@/ui/primitives/Button";
 import { FilterRow } from "@/ui/patterns/FilterRow";
 
-const meta: Meta<typeof Button> = { title: "Primitives/Button", component: Button };
+const meta: Meta<typeof Button> = {
+  title: "Primitives/Button",
+  component: Button,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "Studio toolbar button (square h-8 grey wells). Busy keeps the idle label, disables, and breathes. Dashboard candy action pills live in Theme/Foundations.",
+      },
+    },
+  },
+};
 export default meta;
 
 type Story = StoryObj<typeof Button>;
 
-/** Every variant and size, including a reserved slot that keeps its box. */
+const BREATHE_SLOT = "inline-flex h-8 shrink-0 animate-meta-opt-breathe";
+
+/** Every variant and size, including a reserved slot and a busy control that keeps its label. */
 export const AllStates: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
       <FilterRow>
         <Button variant="tool">Update</Button>
-        <Button variant="run">Save New</Button>
+        <Button variant="tool">Save New</Button>
+        <span className={BREATHE_SLOT}>
+          <Button variant="tool" disabled>
+            Save New
+          </Button>
+        </span>
         <Button variant="danger">Clear Content</Button>
         <Button variant="danger" disabled>
           Disabled
@@ -27,7 +45,9 @@ export const AllStates: Story = {
       </FilterRow>
       <FilterRow>
         <Button variant="tool" size="icon" icon={Trash2} aria-label="Clear" />
-        <Button variant="run" size="icon" icon={Play} aria-label="Run" />
+        <span className={BREATHE_SLOT}>
+          <Button variant="tool" size="icon" icon={Play} aria-label="Run" disabled />
+        </span>
         <Button variant="danger" size="icon" icon={Trash2} aria-label="Remove" />
         <Button variant="danger" icon={Trash2}>
           Clear temp (3)

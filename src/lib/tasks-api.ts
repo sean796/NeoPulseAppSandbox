@@ -51,3 +51,15 @@ export {
   ackPendingTaskTrigger,
 } from "@/lib/tasks-api-executions";
 export type { TaskExecutionCompletePayload } from "@/lib/tasks-api-executions";
+export {
+  fetchTaskArchives,
+  fetchTaskArchiveDetail,
+  archiveTask,
+  archiveTasks,
+  archiveCompletedTasks,
+  restoreTaskArchive,
+  compactTaskArchives,
+  taskArchiveZipDownloadUrl,
+  fetchTaskArchiveZipManifest,
+  fetchTaskArchiveZipTask,
+} from "@/lib/tasks-api-archive";

@@ -82,47 +82,51 @@ describe("task-completion-google-doc", () => {
     vi.clearAllMocks();
   });
 
-  it("places AISEO Strategic Reasoning FIRST before delivery summary and omits raw agent timeline logs", () => {
-    const run = makeRun();
-    const task = makeTask();
-    const result: AgentRunResult = {
-      updated: 2,
-      message: "Published 2 posts",
-      checkpoint: {
-        completedUrls: ["https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/"],
-        uploadedUrls: [
-          "https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/",
-          "https://shutterspot.com/blog/hunter-douglas-vs-alta-sheer-shades/",
-        ],
-        completedUrlSummaries: [
-          {
-            url: "https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/",
-            postTitle: "Hunter Douglas vs ALTA Roller Shades",
-          },
-        ],
-      },
-    };
-
+  it("writes Exact Before and After markdown tables and omits executive clutter", () => {
     const md = buildTaskCompletionGoogleDocMarkdown({
-      run,
-      result,
-      task,
+      run: makeRun(),
+      result: {
+        updated: 2,
+        message: "Published 2 posts",
+        checkpoint: {
+          completedUrls: ["https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/"],
+          uploadedUrls: [
+            "https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/",
+            "https://shutterspot.com/blog/hunter-douglas-vs-alta-sheer-shades/",
+          ],
+          completedUrlSummaries: [
+            {
+              url: "https://shutterspot.com/blog/hunter-douglas-vs-alta-roller-shades/",
+              postTitle: "Hunter Douglas vs ALTA Roller Shades",
+            },
+          ],
+        },
+      },
+      task: makeTask(),
       siteName: "Blind Spot",
       siteUrl: "https://shutterspot.com",
       completedAtIso: "2026-12-09T18:10:00.000Z",
     });
 
-    const reasoningIdx = md.indexOf("## 1. AISEO Strategic Reasoning & Evidence");
-    const summaryIdx = md.indexOf("## 2. Executive Delivery Summary");
-    expect(reasoningIdx).toBeGreaterThan(-1);
-    expect(summaryIdx).toBeGreaterThan(reasoningIdx);
-    expect(md).toContain("Category comparison guides lift mid-funnel CTR.");
+    expect(md).toContain("Exact Before & After Change Log");
+    expect(md).toContain("## Original Task");
+    expect(md).toContain("Blind Spot: Build Hunter Douglas vs ALTA comparison guides");
+    expect(md).toContain("Sessions dropped 56% MoM.");
+    expect(md).toContain("| Element | Content |");
+    expect(md).not.toContain("| Element | Before | After |");
     expect(md).toContain("Hunter Douglas vs ALTA Roller Shades");
+    expect(md).not.toContain("Unchanged");
+    expect(md).not.toContain("None (page did not exist)");
+    expect(md).toContain("## Next Step");
+    expect(md).not.toContain("AISEO Strategic Reasoning");
+    expect(md).not.toContain("Executive Delivery Summary");
+    expect(md).not.toContain("chars");
+    expect(md).not.toContain("\u2014");
     expect(md).not.toContain("## Execution Timeline");
     expect(md).not.toContain("Starting…");
   });
 
-  it("builds senior-lead styled HTML report with Reasoning first and humanized field labels", () => {
+  it("builds one Element Before After table per page with humanized labels", () => {
     const html = buildTaskCompletionGoogleDocHtml({
       run: makeRun(),
       result: {
@@ -158,16 +162,108 @@ describe("task-completion-google-doc", () => {
       completedAtIso: "2026-12-09T18:10:00.000Z",
     });
 
-    const reasoningIdx = html.indexOf("1. AISEO Strategic Reasoning");
-    const changesIdx = html.indexOf("2. Live Changes Delivered");
-    expect(reasoningIdx).toBeGreaterThan(-1);
-    expect(changesIdx).toBeGreaterThan(reasoningIdx);
-    expect(html).toContain("NEO DIGITAL");
-    expect(html).toContain("Visible On-Page FAQ / Copy");
-    expect(html).toContain("FAQPage JSON-LD Schema");
+    expect(html).toContain("Exact Before &amp; After Change Log");
+    expect(html).toContain("Original Task");
+    expect(html).toContain("Blind Spot: Build Hunter Douglas vs ALTA comparison guides");
+    expect(html).toContain("Sessions dropped 56% MoM.");
+    expect(html).toContain("AISEO Reasoning");
+    expect(html).not.toContain("## AISEO Reasoning");
+    expect(html).toContain("width:28%");
+    expect(html).toContain("width:34%");
+    expect(html).toContain("width:38%");
+    expect(html).not.toContain("Unchanged");
+    expect(html).toContain("#18181b");
+    expect(html).toContain("#e4e4e7");
+    expect(html).toContain("#84bd00");
+    expect(html).toContain(">FAQ<");
+    expect(html).toContain("5-question dropdown FAQ accordion");
     expect(html).not.toContain("customFields.seo_extra_text");
     expect(html).not.toContain("history_id");
-    expect(html).toContain("Live &amp; Verified");
+    expect(html).not.toContain("AISEO Strategic Reasoning");
+    expect(html).not.toContain("NEO DIGITAL");
+    expect(html).not.toMatch(/\b\d+\s*chars\b/);
+    expect(html).not.toContain("\u2014");
+    expect(html).not.toContain("Live &amp; Verified");
+  });
+
+  it("never emits character-count diffs when only snapshots are present", () => {
+    const html = buildTaskCompletionGoogleDocHtml({
+      run: makeRun(),
+      result: {
+        pageEdits: [
+          {
+            url: "https://shutterspot.com/blog/guide/",
+            ok: true,
+            before: {
+              title: "Old heading",
+              rankMathTitle: "Old Google title",
+              rankMathDescription: "Old meta",
+              contentLength: 1200,
+              schemaTypes: [],
+            },
+            after: {
+              title: "New heading",
+              rankMathTitle: "New Google title",
+              rankMathDescription: "New meta",
+              contentLength: 1800,
+              schemaTypes: ["FAQPage"],
+            },
+          },
+        ],
+      },
+      task: makeTask(),
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      completedAtIso: "2026-12-09T18:10:00.000Z",
+    });
+
+    expect(html).toContain("Old heading");
+    expect(html).toContain("New heading");
+    expect(html).toContain("Old Google title");
+    expect(html).toContain("New Google title");
+    expect(html).not.toContain("1200");
+    expect(html).not.toContain("1800");
+    expect(html).not.toMatch(/\b\d+\s*chars\b/);
+    expect(html).not.toContain("Unchanged");
+  });
+
+  it("omits unchanged snapshot fields and never writes Unchanged", () => {
+    const html = buildTaskCompletionGoogleDocHtml({
+      run: makeRun(),
+      result: {
+        pageEdits: [
+          {
+            url: "https://shutterspot.com/blog/guide/",
+            ok: true,
+            before: {
+              title: "Same heading",
+              rankMathTitle: "Old Google title",
+              rankMathDescription: "Same meta",
+              contentLength: 1200,
+              schemaTypes: ["FAQPage"],
+            },
+            after: {
+              title: "Same heading",
+              rankMathTitle: "New Google title",
+              rankMathDescription: "Same meta",
+              contentLength: 1800,
+              schemaTypes: ["FAQPage"],
+            },
+          },
+        ],
+      },
+      task: makeTask(),
+      siteName: "Blind Spot",
+      siteUrl: "https://shutterspot.com",
+      completedAtIso: "2026-12-09T18:10:00.000Z",
+    });
+
+    expect(html).toContain("Google Title");
+    expect(html).toContain("Old Google title");
+    expect(html).toContain("New Google title");
+    expect(html).not.toContain(">Page Title (H1)<");
+    expect(html).not.toContain("Same meta");
+    expect(html).not.toContain("Unchanged");
   });
 
   it("attaches Google Doc link with htmlContent and note to task", async () => {
@@ -201,13 +297,13 @@ describe("task-completion-google-doc", () => {
     expect(res).toEqual({ ok: true, webViewLink: docUrl });
     expect(createPlanReceiptGoogleDoc).toHaveBeenCalledWith(
       expect.objectContaining({
-        htmlContent: expect.stringContaining("1. AISEO Strategic Reasoning"),
+        htmlContent: expect.stringContaining("Exact Before &amp; After Change Log"),
       }),
     );
     expect(updateTask).toHaveBeenCalledWith(7, 189, {
       links: [
         { url: "https://shutterspot.com/blog/hunter-douglas-alta-comparison/", label: "Target" },
-        { url: docUrl, label: "AISEO Completion Report (Google Doc)" },
+        { url: docUrl, label: "Exact Before and After (Google Doc)" },
       ],
     });
     expect(addTaskNote).toHaveBeenCalledWith(

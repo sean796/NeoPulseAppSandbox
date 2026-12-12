@@ -12,8 +12,8 @@ All `/api/design-surface/*` endpoints accept either a signed-in browser session 
 
 - `GET /api/design-surface/guide` — Agent orientation guide
 - `GET /api/design-surface/controls` — Visual token control catalog
-- `GET /api/design-surface/widgets/surfaces` — All 18 surfaces
-- `GET /api/design-surface/widgets/catalog` — All widgets and bounds
+- `GET /api/design-surface/widgets/surfaces` returns every catalog surface.
+- `GET /api/design-surface/widgets/catalog` — All widgets and bounds, including the target's `custom.*` widgets (`target` query, default `me`)
 - `GET /api/design-surface/layout-presets` — All 10 curated Template Gallery layout presets
 - `POST /api/design-surface/{target}/layout-presets/{presetId}` — Apply a layout preset (`{ dryRun?: boolean }`)
 
@@ -24,6 +24,15 @@ All `/api/design-surface/*` endpoints accept either a signed-in browser session 
 - `PUT /api/design-surface/{target}/surfaces/{surfaceId}` — Replace surface tree
 - `POST /api/design-surface/{target}/surfaces/{surfaceId}/ops` — Atomic `ops[]` batch (`{ ops, dryRun }`)
 - `POST /api/design-surface/{target}/surfaces/{surfaceId}/reset` — Reset one surface (`{ confirm: true }`)
+- `POST /api/design-surface/{target}/surfaces/{surfaceId}/combine` — Combine nodes into a composite custom widget (`{ nodeIds, widgetId?, label?, layout?, dryRun }`)
+- `POST /api/design-surface/{target}/surfaces/{surfaceId}/split` — Split a composite node (`{ nodeId, dryRun }`)
+
+## Custom widgets
+
+- `GET /api/design-surface/{target}/custom-widgets` — List custom widgets
+- `POST /api/design-surface/{target}/custom-widgets` — Create (`{ widget, dryRun }`)
+- `PATCH /api/design-surface/{target}/custom-widgets/{slug}` — Update (`{ patch, dryRun }`)
+- `DELETE /api/design-surface/{target}/custom-widgets/{slug}` — Delete (`{ confirm: true, removeFromSurfaces? }`)
 
 ## Tokens, Brands & History
 

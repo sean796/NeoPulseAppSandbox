@@ -244,15 +244,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           )}
         >
           {managerTab === "integrations" ? (
-            <AgentWidgetCanvas
-              surfaceId="sites.property"
-              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
-              widgets={{
-                "sites.property.workspace": () => (
-                  <IntegrationsTab onNavigateToSapGenerator={onNavigateToSapGenerator} />
-                ),
-              }}
-            />
+            <IntegrationsTab onNavigateToSapGenerator={onNavigateToSapGenerator} />
           ) : null}
         </TabsContent>
 
@@ -315,7 +307,13 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
 
         <TabsContent value="api" className={cn(embeddedTabPanelTopClass, "data-[state=inactive]:hidden", embeddedTabPanelStretch)}>
           {managerTab === "api" ? (
-            <ApiDocsTabContent />
+            <AgentWidgetCanvas
+              surfaceId="api.docs"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+              widgets={{
+                "api.docs.workspace": () => <ApiDocsTabContent />,
+              }}
+            />
           ) : null}
         </TabsContent>
         </div>

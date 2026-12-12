@@ -29,21 +29,25 @@ The Details drawer is **not** a custom one-off panel. It reuses the same surface
 - Alternating black/zinc stripes (`contentOptimizerRowStripeClass`)
 - Pipeline-only progress (not blueprint H2 micro-sections)
 
-The drawer drops from the **progress band** (band 3 of `UnifiedWorkspaceChrome`) and floats above the page list below.
+**Current (Studio):** Details content publishes into the right-rail **Details** tab through `DetailsDockPortal`. Studio pages do not drop a drawer from a progress band. See `.cursor/rules/neo-pulse-theme.mdc` and `.cursor/rules/universal-workspace-header.mdc`.
+
+**Legacy:** pages that still mount `UnifiedWorkspaceChrome` kept a drawer that dropped from the progress band (band 3) and floated above the page list. That contract stays below so remaining legacy chrome remains readable. Migrate to the right-rail Details tab when the page is next touched.
 
 ---
 
-## Architecture (three layers)
+## Architecture (three layers, legacy chrome)
 
 ```
-UnifiedWorkspaceChrome (progress band)
+UnifiedWorkspaceChrome (progress band)   ← legacy
   └── DETAILS_DRAWER_PANEL + DETAILS_DRAWER_SHELL   ← frame + scroll
         └── WorkspaceDetailsStack
               └── Page-specific detailsPanel
                     └── BulkOptimizationPanel displayMode="details-only"   ← Content Optimizer bulk
 ```
 
-**Layer 1 — Chrome shell** (`UnifiedWorkspaceChrome.tsx`)
+Studio pages skip this drop-down. `UniversalStudioHeader` (or the page shell) mounts `DetailsDockPortal`; the right rail owns the Details tab.
+
+**Layer 1 — Chrome shell** (`UnifiedWorkspaceChrome.tsx`, legacy)
 
 - Owns open/close state (`detailsOpen`)
 - Renders the **Details** toggle in the progress band (right side)
