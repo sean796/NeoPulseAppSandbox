@@ -79,6 +79,7 @@ import {
 } from "@/lib/reporting/reporting-outcomes-api";
 import {
   formatDetailedPlanForTask,
+  formatDetailedPlanReceiptHtml,
   PriorityFixPlanModal,
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
@@ -965,10 +966,13 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           const projectId = defaultProjectIdRef.current ?? (await resolvePriorityFixesProjectId(teamId, true));
           defaultProjectIdRef.current = projectId;
           if (projectId) {
+            const siteUrl = metrics
+              ? baselineClientCards(metrics).find((c) => c.siteId === siteId)?.siteUrl
+              : undefined;
             const res = await createProjectTask(teamId, projectId, {
               title,
               status: "done",
-              description: formatDetailedPlanForTask(fix, null, null),
+              description: formatDetailedPlanForTask(fix, null, null, siteUrl),
               wordpressSiteId: siteId,
               wordpressSiteIds: [siteId],
             });
@@ -993,7 +997,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         });
       }
     },
-    [activeTeam?.id, doneFixesBySite, taskByTitle],
+    [activeTeam?.id, doneFixesBySite, metrics, taskByTitle],
   );
 
   const handleSendToTasks = useCallback(
@@ -1038,7 +1042,8 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         const briefDoc = await createPlanReceiptGoogleDoc({
           siteName,
           title: `${title} - Task Brief`,
-          markdownContent: formatDetailedPlanForTask(fix, plan, null),
+          markdownContent: formatDetailedPlanForTask(fix, plan, null, matchedCard?.siteUrl),
+          htmlContent: formatDetailedPlanReceiptHtml(fix, plan, null, matchedCard?.siteUrl),
         });
         if (!briefDoc.ok || !briefDoc.webViewLink) {
           setTaskStateByKey((prev) => ({ ...prev, [taskKey]: "error" }));
@@ -1050,7 +1055,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         }
         const res = await createProjectTask(teamId, projectId, {
           title,
-          description: formatDetailedPlanForTask(fix, plan, briefDoc.webViewLink),
+          description: formatDetailedPlanForTask(fix, plan, briefDoc.webViewLink, matchedCard?.siteUrl),
           assigneeIds: pulseAssigneeIds(members),
           wordpressSiteId: siteId,
           wordpressSiteIds: [siteId],
@@ -1203,7 +1208,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           const snapFingerprint = serverShare.briefSnapshot.fingerprint;
           const snapGeneratedAt = serverShare.briefSnapshot.generatedAt || new Date().toISOString();
           writeCachedReportingOverviewBrief({
-            version: 8,
+            version: 10,
             fingerprint: snapFingerprint,
             generatedAt: snapGeneratedAt,
             brief: serverShare.briefSnapshot.brief,

@@ -47,7 +47,17 @@ export function useTasksShellViewModel(_props: TasksShellProps = {}) {
   const userId = user?.id ?? 0;
 
   const [navMode, setNavMode] = useState<TasksNavMode>("my");
-  const [viewMode, setViewMode] = useState<TasksViewMode>("list");
+  const [viewMode, setViewMode] = useState<TasksViewMode>(() => {
+    try {
+      if (sessionStorage.getItem("neo-pulse-tasks-view") === "archive") {
+        sessionStorage.removeItem("neo-pulse-tasks-view");
+        return "archive";
+      }
+    } catch {
+      // Ignore private-mode storage failures.
+    }
+    return "list";
+  });
   const [filterMode, setFilterMode] = useState<TasksFilterMode>("all");
   const [sortMode, setSortMode] = useState<TasksSortMode>("dueDate");
   const [searchQuery, setSearchQuery] = useState("");

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  GA4_GSC_CHANNEL_SOURCE_PROMPT,
+  HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT,
   readLatestCachedReportingOverviewBrief,
   updateCachedSiteMeetingNotes,
   writeCachedReportingOverviewBrief,
@@ -7,10 +9,13 @@ import {
   type ReportingOverviewBrief,
 } from "@/lib/reporting/reporting-overview-brief";
 import {
+  buildSiteHighlightsCategoryFocusPrompt,
   HighlightRowNotesSchema,
   keepPinnedHighlightLines,
   mergePinnedMeetingNotes,
+  normalizeHighlightCategoryFocus,
   refreshSiteHighlights,
+  toggleHighlightCategoryFocus,
 } from "@/lib/reporting/reporting-site-highlights";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 
@@ -132,11 +137,36 @@ describe("reporting site highlights", () => {
     (globalThis as unknown as { localStorage: Storage }).localStorage = mem;
     (globalThis as unknown as { window: unknown }).window = { localStorage: mem };
     writeCachedReportingOverviewBrief({
-      version: 8,
-      fingerprint: "v8-test",
+      version: 10,
+      fingerprint: "v10-test",
       generatedAt: "2026-12-09T12:00:00.000Z",
       brief: SAMPLE_BRIEF,
     });
+  });
+
+  it("asks the decision model to judge every highlight and focus line", () => {
+    expect(HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT).toContain("every siteHighlights line");
+    expect(HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT).toContain("every nextMonthFocus line");
+    expect(HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT).toContain("worth showing and meaningful");
+    expect(GA4_GSC_CHANNEL_SOURCE_PROMPT).toContain("GA4 sessions");
+    expect(GA4_GSC_CHANNEL_SOURCE_PROMPT).toContain("GSC clicks");
+    expect(GA4_GSC_CHANNEL_SOURCE_PROMPT).toContain("Never write a bare clicks");
+  });
+
+  it("requires category focus on every highlight and focus line when categories are selected", () => {
+    expect(normalizeHighlightCategoryFocus([])).toEqual(["all"]);
+    expect(toggleHighlightCategoryFocus(["all"], "gsc")).toEqual(["gsc"]);
+    expect(toggleHighlightCategoryFocus(["gsc"], "all")).toEqual(["all"]);
+    expect(toggleHighlightCategoryFocus(["gsc"], "ai")).toEqual(["ai", "gsc"]);
+    const allPrompt = buildSiteHighlightsCategoryFocusPrompt(["all"]);
+    expect(allPrompt).toContain("Category focus: All");
+    expect(allPrompt).toContain("mixed strongest-evidence rule");
+    const selectedPrompt = buildSiteHighlightsCategoryFocusPrompt(["gsc", "ai"]);
+    expect(selectedPrompt).toContain("Category focus: AI, GSC");
+    expect(selectedPrompt).toContain("Every siteHighlights and nextMonthFocus line must stay on these categories only");
+    expect(selectedPrompt).toContain("EVIDENCE WORTH");
+    expect(selectedPrompt).toContain("CHANNEL SOURCE");
+    expect(selectedPrompt).toContain("GA4 sessions vs GSC clicks");
   });
 
   it("fails fast when refreshSiteHighlights is called with an unknown siteId", async () => {
@@ -152,6 +182,20 @@ describe("reporting site highlights", () => {
     updateCachedSiteMeetingNotes("site-1", NEXT_NOTES, "2026-12-12T12:00:00.000Z");
     const cached = readLatestCachedReportingOverviewBrief();
     expect(cached?.generatedAt).toBe("2026-12-12T12:00:00.000Z");
+    expect(cached?.brief.siteCallouts[0]?.meetingNotes).toEqual(NEXT_NOTES);
+  });
+
+  it("caches site highlights when no portfolio brief is stored yet", () => {
+    localStorage.clear();
+    updateCachedSiteMeetingNotes("site-1", NEXT_NOTES, "2026-12-12T12:00:00.000Z", {
+      siteName: "Blind Magic",
+      fingerprint: "v10-site-only",
+    });
+    const cached = readLatestCachedReportingOverviewBrief();
+    expect(cached?.fingerprint).toBe("v10-site-only");
+    expect(cached?.brief.headline).toBe("Blind Magic highlights");
+    expect(cached?.brief.siteCallouts).toHaveLength(1);
+    expect(cached?.brief.siteCallouts[0]?.fixes).toEqual([]);
     expect(cached?.brief.siteCallouts[0]?.meetingNotes).toEqual(NEXT_NOTES);
   });
 

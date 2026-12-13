@@ -119,7 +119,19 @@ describe("AiVisibilitySentimentTile", () => {
 
     await user.hover(screen.getByLabelText("Week over week clicks"));
     await waitFor(() => {
-      expect(screen.getByRole("tooltip")).toHaveTextContent("Latest 7 days of Search Console clicks");
+      const tip = screen.getByRole("tooltip");
+      const panel = tip.parentElement;
+      expect(tip).toHaveTextContent("Latest 7 days of Search Console clicks");
+      expect(panel).toHaveClass("bg-[#141416]", "px-5", "py-3.5", "rounded-md", "border", "border-white/15");
+      expect(panel).not.toHaveClass("p-0");
+      expect(panel).not.toHaveClass("bg-black/50");
+      const list = panel?.querySelector("[style]");
+      expect(list).toHaveClass("bg-black/50", "px-3.5", "py-2.5", "rounded");
+      expect(list).toHaveStyle({ borderLeft: "2px solid #84bd00" });
+      expect(panel?.querySelector("li")).toHaveClass(
+        "h-[var(--widget-row-height,2.75rem)]",
+        "px-1",
+      );
     });
   });
 

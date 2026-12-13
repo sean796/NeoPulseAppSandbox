@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { PropertySideDrawer } from "./PropertySideDrawer";
 import { ClientHighlightSplashOverlay } from "./ClientHighlightSplashOverlay";
 import {
@@ -28,6 +28,13 @@ function withBoldStats(text: string): ReactNode[] {
       part
     ),
   );
+}
+
+function pathHref(siteUrl: string | undefined, token: string): string | null {
+  if (token.startsWith("http")) return token;
+  if (!siteUrl) return null;
+  const base = siteUrl.endsWith("/") ? siteUrl.slice(0, -1) : siteUrl;
+  return `${base}${token.startsWith("/") ? token : `/${token}`}`;
 }
 
 function scanLines(text: string): string[] {
@@ -73,7 +80,7 @@ export function ClientHighlightDetailDrawer({
   target: SelectedHighlightTarget | null;
   existingTaskTitles: string[];
   reshuffleVersion?: number;
-  onApproveTask: (task: { title: string; detail: string }) => Promise<boolean>;
+  onApproveTask: (task: { title: string; detail: string; pages: string[] }) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [explanation, setExplanation] = useState<HighlightExplanation | null>(null);
@@ -262,7 +269,9 @@ export function ClientHighlightDetailDrawer({
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        disabled={reshuffling || approveState === "saving"}
+                        aria-label="New task"
+                        aria-busy={reshuffling}
+                        disabled={reshuffling}
                         onClick={() => {
                           setReshuffling(true);
                           setError(null);
@@ -289,39 +298,54 @@ export function ClientHighlightDetailDrawer({
                               setReshuffling(false);
                             });
                         }}
-                        className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-zinc-900 text-base font-semibold text-zinc-200 hover:bg-zinc-800 disabled:opacity-60"
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 ${
+                          reshuffling ? "animate-meta-opt-breathe" : ""
+                        }`}
                       >
-                        {reshuffling ? "Shuffling" : "New task"}
+                        <RefreshCw className="h-4 w-4" aria-hidden />
                       </button>
                       <button
                         type="button"
-                        disabled={
-                          reshuffling ||
-                          approveState === "saving" ||
-                          approveState === "saved" ||
-                          existingTaskTitles.includes(
-                            `${target.card.name}: ${explanation.nextTask.title}`,
-                          )
-                        }
+                        aria-busy={approveState === "saving"}
+                        disabled={approveState === "saving"}
                         onClick={() => {
+                          if (approveState === "saving") return;
                           setApproveState("saving");
-                          void onApproveTask(explanation.nextTask).then((ok) => {
-                            setApproveState(ok ? "saved" : "idle");
-                          });
+                          void onApproveTask(explanation.nextTask)
+                            .then(() => {
+                              setApproveState("idle");
+                            })
+                            .catch(() => {
+                              setApproveState("idle");
+                            });
                         }}
-                        className="inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-[#84bd00] text-base font-semibold text-black hover:bg-[#95d000] disabled:opacity-70"
+                        className={`inline-flex h-7 w-[6.5rem] shrink-0 items-center justify-center rounded-md bg-white text-base font-semibold text-black disabled:opacity-100 ${
+                          approveState === "saving"
+                            ? "animate-approve-white-breathe"
+                            : "hover:bg-zinc-200"
+                        }`}
                       >
-                        {approveState === "saving"
-                          ? "Adding"
-                          : approveState === "saved" ||
-                              existingTaskTitles.includes(
-                                `${target.card.name}: ${explanation.nextTask.title}`,
-                              )
-                            ? "Added"
-                            : "Approve"}
+                        Approve
                       </button>
                     </div>
                   </div>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {explanation.nextTask.pages.map((page) => {
+                      const href = pathHref(target.card.siteUrl, page);
+                      const className = "font-semibold text-[#22d3ee] hover:underline";
+                      return (
+                        <li key={page} className="text-base leading-snug">
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+                              {page}
+                            </a>
+                          ) : (
+                            <span className={className}>{page}</span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
                   <p className="mt-1 text-base leading-snug text-zinc-200">
                     {withBoldStats(explanation.nextTask.detail)}
                   </p>

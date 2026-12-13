@@ -1,8 +1,34 @@
-import { CheckCircle2, Circle, ExternalLink, Eye, MapPin, MousePointerClick, PhoneCall, RefreshCw, Target } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, ChevronDown, Circle, ExternalLink, Eye, MapPin, MousePointerClick, PhoneCall, RefreshCw, Target } from "lucide-react";
+import {
+  ClientWidgetPagination,
+  clampClientWidgetPage,
+  useClientWidgetPageSize,
+} from "./ClientWidgetPagination";
 import { MetricBoxTooltip } from "@/components/white-label-report/SessionCompareTile";
 import type { ClientMeetingNotes } from "@/lib/reporting/reporting-overview-brief";
+import {
+  HIGHLIGHT_CATEGORY_IDS,
+  HIGHLIGHT_CATEGORY_LABELS,
+  highlightCategoryFocusKey,
+  highlightCategoryFocusTriggerLabel,
+  normalizeHighlightCategoryFocus,
+  toggleHighlightCategoryFocus,
+} from "@/lib/reporting/reporting-site-highlights";
 import { comparisonBarWidths, formatCount } from "@/lib/task-summary-email/task-summary-email-card-html";
 import type { SummaryClient } from "@/lib/task-summary-email/task-summary-email-metrics";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/ui";
+import { propertiesDockRowStripeClass } from "./wordpress-properties-surfaces";
+
+const HIGHLIGHT_CANDY_BTN =
+  "highlight-candy-btn rounded-full bg-[#84bd00]/15 text-[#84bd00] hover:bg-white hover:text-black data-[state=open]:bg-white data-[state=open]:text-black";
+const HIGHLIGHT_CANDY_ITEM =
+  "h-8 cursor-pointer rounded-none px-3 text-base focus:bg-white focus:text-black data-[highlighted]:bg-white data-[highlighted]:text-black";
 
 const SEARCH_CLICKS_POINTS = [
   "Search Console clicks",
@@ -85,9 +111,13 @@ function KpiComparisonBars({
 
 /** Fixed row viewport from widget tokens. Factory is 5 rows at 44px. */
 export const CLIENT_SCROLL_LIST_CLASS =
-  "h-[var(--widget-list-height,13.75rem)] min-h-[var(--widget-list-height,13.75rem)] max-h-[var(--widget-list-height,13.75rem)] shrink-0 overflow-y-scroll [scrollbar-color:rgba(161,161,170,0.35)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]";
+  "h-[var(--widget-list-height,13.75rem)] min-h-[var(--widget-list-height,13.75rem)] max-h-[var(--widget-list-height,13.75rem)] shrink-0 overflow-hidden";
 
 export const CLIENT_SCROLL_ROW_CLASS = "h-[var(--widget-row-height,2.75rem)]";
+
+/** Same-width title pill so both widgets line the header icon up in one column. */
+export const CLIENT_WIDGET_TITLE_PILL_CLASS =
+  "client-widget-title-pill inline-flex h-8 w-[calc(28ch+2.5rem)] max-w-full shrink-0 items-center truncate rounded-full px-2.5 text-base font-semibold uppercase tracking-wider";
 
 export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
   return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
@@ -173,7 +203,7 @@ export function PropertyClientKpiRow({
     <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MetricBoxTooltip points={SEARCH_CLICKS_POINTS}>
         <section
-          aria-label="Search clicks"
+          aria-label="GSC clicks"
           className="flex h-[var(--widget-tile-height,7.25rem)] flex-col justify-between rounded-md bg-black/60 px-4 py-2.5 tabular-nums"
           style={{ borderTop: "2px solid #84bd00" }}
         >
@@ -182,7 +212,7 @@ export function PropertyClientKpiRow({
               <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-[#84bd00]">
                 <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
               </span>
-              <span className="truncate text-base font-semibold text-white">Search Clicks</span>
+              <span className="truncate text-base font-semibold text-white">GSC Clicks</span>
             </div>
             <KpiDeltaBadge pct={clicksPct} />
           </div>
@@ -297,39 +327,55 @@ export function PropertyClientKpiRow({
 }
 
 /** Client-only Highlights & Focus panel (0 CLS). */
-function isRecentWeekLine(text: string): boolean {
-  return text.trim().toLowerCase().startsWith("last 7 days");
-}
-
 export function PropertyClientHighlights({
   meetingNotes,
-  recentChange,
   onOpenHighlight,
   onRefreshHighlights,
   refreshingHighlights = false,
   refreshError = null,
   pinnedLines = [],
   onTogglePin,
+  categoryFocus = ["all"],
+  onCategoryFocusChange,
 }: {
   meetingNotes: ClientMeetingNotes | null;
-  /** Deterministic last-7-days line. Model lines that repeat it are left out. */
-  recentChange?: string | null;
   onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
   onRefreshHighlights?: () => void;
   refreshingHighlights?: boolean;
   refreshError?: string | null;
   pinnedLines?: string[];
   onTogglePin?: (text: string) => void;
+  categoryFocus?: string[];
+  onCategoryFocusChange?: (next: string[]) => void;
 }) {
   const pinnedKeys = new Set(pinnedLines.map((line) => line.trim().toLowerCase()));
-  const pinnedRecent = pinnedLines.find((line) => isRecentWeekLine(line)) ?? null;
-  const shownRecent = pinnedRecent ?? recentChange ?? null;
-  const monthlyHighlights = (meetingNotes?.siteHighlights ?? []).filter((text) => !isRecentWeekLine(text));
+  const selectedFocus = normalizeHighlightCategoryFocus(categoryFocus);
+  const highlightLines = (meetingNotes?.siteHighlights ?? []).slice(0, 4);
+  const focusLines = (meetingNotes?.nextMonthFocus ?? []).slice(0, 2);
+  const shownKeys = new Set(
+    [...highlightLines, ...focusLines].map((line) => line.trim().toLowerCase()),
+  );
+  const pinnedMissing = pinnedLines
+    .map((line) => line.trim())
+    .filter((line) => line && !shownKeys.has(line.toLowerCase()));
   const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
-    ...(shownRecent ? [{ text: shownRecent, kind: "highlight" as const }] : []),
-    ...monthlyHighlights.slice(0, 3).map((text) => ({ text, kind: "highlight" as const })),
-    ...(meetingNotes?.nextMonthFocus ?? []).slice(0, 2).map((text) => ({ text, kind: "focus" as const })),
+    ...pinnedMissing.map((text) => ({ text, kind: "highlight" as const })),
+    ...highlightLines.map((text) => ({ text, kind: "highlight" as const })),
+    ...focusLines.map((text) => ({ text, kind: "focus" as const })),
   ];
+  const { listRef, pageSize } = useClientWidgetPageSize();
+  const [pageIndex, setPageIndex] = useState(0);
+  const safePage = clampClientWidgetPage(pageIndex, highlightItems.length, pageSize);
+  const pageItems = highlightItems.slice(safePage * pageSize, safePage * pageSize + pageSize);
+
+  const focusKey = highlightCategoryFocusKey(categoryFocus);
+  useEffect(() => {
+    setPageIndex(0);
+  }, [focusKey]);
+
+  useEffect(() => {
+    setPageIndex((current) => clampClientWidgetPage(current, highlightItems.length, pageSize));
+  }, [highlightItems.length, pageSize]);
 
   return (
     <div
@@ -337,11 +383,11 @@ export function PropertyClientHighlights({
       className="relative flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <span className="text-base font-semibold uppercase tracking-wider text-[#84bd00]">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-zinc-800/80 pb-2">
+        <div className="flex min-w-0 items-center gap-2">
+        <span className={`${CLIENT_WIDGET_TITLE_PILL_CLASS} client-widget-title-pill-lime bg-[#84bd00]/15 text-[#84bd00]`}>
           Client Highlights &amp; Focus
         </span>
-        <div className="flex shrink-0 items-center gap-2">
           {onRefreshHighlights ? (
             <button
               type="button"
@@ -349,12 +395,46 @@ export function PropertyClientHighlights({
               aria-busy={refreshingHighlights}
               disabled={refreshingHighlights}
               onClick={onRefreshHighlights}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 disabled:opacity-60 ${refreshingHighlights ? "animate-meta-opt-breathe" : ""}`}
+              className={`highlight-refresh-btn inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-[#84bd00]/15 text-[#84bd00] hover:bg-[#84bd00]/25 disabled:opacity-60 ${refreshingHighlights ? "highlight-refresh-breathe" : ""}`}
             >
               <RefreshCw className="h-4 w-4" aria-hidden />
             </button>
-          ) : null}
-          <span className="text-base tabular-nums text-zinc-400">{highlightItems.length}</span>
+          ) : (
+            <span className="h-7 w-7 shrink-0" aria-hidden />
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Category focus"
+                disabled={refreshingHighlights}
+                className={`inline-flex h-8 w-max min-w-[12.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-base font-medium text-[#84bd00] disabled:opacity-60 ${HIGHLIGHT_CANDY_BTN}`}
+              >
+                <span className="highlight-category-label whitespace-nowrap text-center text-inherit">
+                  {highlightCategoryFocusTriggerLabel(selectedFocus) || "All"}
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[12.5rem] overflow-hidden rounded-2xl bg-zinc-900 p-0">
+              {HIGHLIGHT_CATEGORY_IDS.map((id, index) => {
+                const selected = selectedFocus.includes(id);
+                return (
+                  <DropdownMenuItem
+                    key={id}
+                    aria-pressed={selected}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      onCategoryFocusChange?.(toggleHighlightCategoryFocus(selectedFocus, id));
+                    }}
+                    className={`${HIGHLIGHT_CANDY_ITEM} ${propertiesDockRowStripeClass(index)} ${selected ? "text-[#84bd00]" : "text-zinc-100"}`}
+                  >
+                    {HIGHLIGHT_CATEGORY_LABELS[id]}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       {refreshError ? (
@@ -365,17 +445,27 @@ export function PropertyClientHighlights({
           {refreshError}
         </p>
       ) : null}
-      <ol className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
-        {highlightItems.length > 0 ? (
-          highlightItems.map((item, index) => (
+      <ol ref={listRef} className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
+        {pageItems.length > 0 ? (
+          pageItems.map((item, index) => (
             <LeadRow
               key={item.text}
               text={item.text}
-              index={index}
+              index={safePage * pageSize + index}
               pinned={pinnedKeys.has(item.text.trim().toLowerCase())}
               loading={refreshingHighlights}
               onTogglePin={onTogglePin ? () => onTogglePin(item.text) : undefined}
               onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
+            />
+          ))
+        ) : refreshingHighlights ? (
+          [0, 1, 2, 3, 4].map((index) => (
+            <LeadRow
+              key={`loading-${index}`}
+              text=""
+              index={index}
+              pinned={false}
+              loading
             />
           ))
         ) : (
@@ -384,6 +474,13 @@ export function PropertyClientHighlights({
           </li>
         )}
       </ol>
+      <ClientWidgetPagination
+        pageIndex={safePage}
+        totalCount={highlightItems.length}
+        pageSize={pageSize}
+        accent="lime"
+        onPageChange={setPageIndex}
+      />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DetailedFixPlanSchema,
@@ -87,6 +89,35 @@ describe("reporting-fix-plan", () => {
   it("validates a detailed fix plan against the schema", () => {
     const parsed = DetailedFixPlanSchema.safeParse(SAMPLE_PLAN);
     expect(parsed.success).toBe(true);
+  });
+
+  it("requires a similar-item style step on every page action", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/lib/reporting/reporting-fix-plan.ts"), "utf8");
+    expect(source).toContain("neo-pulse-reporting-fix-plan:v13:");
+    expect(source).toContain("find one similar live item on this site");
+    expect(source).toContain("match that design on the target page");
+    const sevenTodos = {
+      ...SAMPLE_PLAN,
+      todos: [
+        ...SAMPLE_PLAN.todos,
+        {
+          title: "Find a similar live page and match its style",
+          detail: "Read the similar location page layout, then match that design on the target page.",
+          tool: "neo_mcp" as const,
+        },
+        {
+          title: "Check the matched layout on mobile",
+          detail: "Confirm the new section uses the same width and placement as the similar live item.",
+          tool: "neo_mcp" as const,
+        },
+        {
+          title: "Save the matched before and after proof",
+          detail: "Capture the styled section on the live page and save the proof.",
+          tool: "google_doc" as const,
+        },
+      ],
+    };
+    expect(DetailedFixPlanSchema.safeParse(sevenTodos).success).toBe(true);
   });
 
   it("isolates cache keys by fingerprint, siteId, and fix title", () => {

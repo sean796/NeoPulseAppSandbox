@@ -6,7 +6,12 @@ vi.mock("@/lib/reporting/reporting-overview-share-api", () => ({
 import {
   computeReportingMetricsFingerprint,
   readCachedReportingOverviewBrief,
+  readCustomPriorityFixesBySite,
+  readPriorityFixTitleOverrides,
+  writeCustomPriorityFixesBySite,
+  writePriorityFixTitleOverrides,
   refreshSitePriorityFixes,
+  OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT,
   ReportingOverviewBriefSchema,
   SitePriorityFixesSchema,
   updateCachedSitePriorityFixes,
@@ -131,7 +136,7 @@ describe("reporting-overview-brief", () => {
   it("returns cached brief only when the fingerprint matches", () => {
     const fp = computeReportingMetricsFingerprint(sampleMetrics(1200));
     writeCachedReportingOverviewBrief({
-      version: 8,
+      version: 10,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: SAMPLE_BRIEF,
@@ -144,6 +149,13 @@ describe("reporting-overview-brief", () => {
       computeReportingMetricsFingerprint(sampleMetrics(1500)),
     );
     expect(miss).toBeNull();
+  });
+
+  it("asks the decision model to judge every optimization action recommendation", () => {
+    expect(OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT).toContain("every immediateActions line");
+    expect(OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT).toContain("every recommendations line");
+    expect(OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT).toContain("every Priority Fix title");
+    expect(OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT).toContain("worth acting on and meaningful");
   });
 
   it("validates brief shape with ReportingOverviewBriefSchema", () => {
@@ -175,7 +187,7 @@ describe("reporting-overview-brief", () => {
       { title: "Keep other site fix two", route: "creator_studio" },
     ];
     writeCachedReportingOverviewBrief({
-      version: 8,
+      version: 10,
       fingerprint: fp,
       generatedAt: "2026-12-09T12:05:00.000Z",
       brief: {
@@ -195,6 +207,32 @@ describe("reporting-overview-brief", () => {
     expect(updated?.generatedAt).toBe("2026-12-09T13:00:00.000Z");
     expect(updated?.brief.siteCallouts.find((c) => c.siteId === "site-1")?.fixes).toEqual(freshFixes);
     expect(updated?.brief.siteCallouts.find((c) => c.siteId === "site-2")?.fixes).toEqual(otherFixes);
+  });
+
+  it("stores custom priority fixes without generating a plan", () => {
+    writeCustomPriorityFixesBySite({
+      "site-1": [{ title: "Rewrite Cochrane page for local map clicks", route: "neo_mcp" }],
+    });
+    expect(readCustomPriorityFixesBySite()["site-1"]).toEqual([
+      { title: "Rewrite Cochrane page for local map clicks", route: "neo_mcp" },
+    ]);
+  });
+
+  it("keeps a renamed generated fix title keyed to the original brief title", () => {
+    writePriorityFixTitleOverrides({
+      "site-1": [
+        {
+          from: "Rewrite title and meta on top impression pages",
+          title: "Rewrite titles on Blinds Repair pages for CTR",
+        },
+      ],
+    });
+    expect(readPriorityFixTitleOverrides()["site-1"]).toEqual([
+      {
+        from: "Rewrite title and meta on top impression pages",
+        title: "Rewrite titles on Blinds Repair pages for CTR",
+      },
+    ]);
   });
 
   it("fails fast when refreshSitePriorityFixes is called with an unknown siteId", async () => {

@@ -4,7 +4,7 @@ import { fetchGscPageAndQueryEvidence } from "@/lib/reporting/reporting-fix-plan
 import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-const CACHE_PREFIX = "neo-pulse-highlight-detail:v5:";
+const CACHE_PREFIX = "neo-pulse-highlight-detail:v6:";
 
 const HighlightInputSchema = z.object({
   siteName: z.string(),
@@ -24,6 +24,7 @@ const HighlightPointSchema = z.object({
 export const HighlightNextTaskSchema = z.object({
   title: z.string().min(1),
   detail: z.string().min(1),
+  pages: z.array(z.string().min(1).max(200)).min(1).max(5),
 });
 
 export type HighlightNextTask = z.infer<typeof HighlightNextTaskSchema>;
@@ -80,13 +81,13 @@ const highlightDetailAgent = createPulseAgent({
       "You are a senior SEO and digital marketing strategist explaining a single client report highlight or focus point in depth.",
       "Explain what this stat or focus point means so an account manager understands the picture, then recommend one next action.",
       "Do NOT write a multi-step plan, execution todos, or a hypothesis.",
-      "Return ONLY valid JSON matching the schema: { whatItMeans, whyItMatters, keyStats, keyDrivers, whatToWatch, nextTask }. No markdown, no em dashes.",
+      "Return ONLY valid JSON matching the schema: { whatItMeans, whyItMatters, keyStats, keyDrivers, whatToWatch, nextTask }. nextTask is { title, detail, pages }. No markdown, no em dashes.",
       "- whatItMeans: 2 to 3 concise sentences explaining the highlight in plain English.",
       "- whyItMatters: 2 concise sentences explaining the business or search visibility impact.",
       "- keyStats: 3 to 5 ultra-scannable stat pills pulled directly from the client's metrics (e.g. '106,770 Impressions (+53%)', '1,116 Clicks', '1,357 Sessions (+36%)', '71.6% AI Visibility').",
       "- keyDrivers: 2 to 4 structured cards { title, tag, detail }. 'title' is a bold scannable 4 to 8 word headline, 'tag' is a 1 to 2 word source label (e.g. 'Search', 'GA4', 'GBP', 'AI Visibility', 'Seasonality'), 'detail' is 1 to 2 crisp sentences citing exact numbers.",
       "- whatToWatch: 2 to 3 structured cards { title, tag, detail } describing concrete signals to monitor next month.",
-      "- nextTask: exactly one content task the account manager can approve. It must be something to publish, rewrite, or capitalize on, grounded in this highlight's numbers. title is a 4 to 8 word headline that starts with Write, Rewrite, Expand, or Add (examples: 'Rewrite titles on high-impression pages', 'Expand the page that drove the call lift'). detail is 1 to 2 sentences naming the asset and the angle: what to fix, or what winning topic to capitalize on. Do not recommend a review, audit, report pull, or 'check whether'.",
+      "- nextTask: exactly one content task the account manager can approve. It must be something to publish, rewrite, or capitalize on, grounded in this highlight's numbers. title is a 4 to 8 word headline that starts with Write, Rewrite, Expand, or Add (examples: 'Rewrite titles on high-impression pages', 'Expand the page that drove the call lift'). detail is 1 to 2 sentences naming the asset in plain words and the angle: what to fix, or what winning topic to capitalize on. Do not paste a URL path or slash slug in title or detail. pages is 1 to 5 URL paths copied verbatim from the live site page list, even when the task covers more than one page. Do not recommend a review, audit, report pull, or 'check whether'.",
       "- LIVE SITE: Read the published page list before nextTask. If a city, neighbourhood, service-area, or product page is already listed, nextTask rewrites or expands that existing page. Never tell them to create, draft, or publish a page that is already on the site. Do not start the title with Publish or Build for a location or service-area page.",
     ].join(" "),
   buildUserPrompt: (input) =>
@@ -120,9 +121,10 @@ const highlightNextTaskAgent = createPulseAgent({
   buildSystemPrompt: () =>
     [
       "You are a senior SEO and digital marketing strategist proposing ONE fresh content or on-page task from a client report highlight.",
-      "Return ONLY valid JSON matching { title, detail }. No markdown, no em dashes.",
+      "Return ONLY valid JSON matching { title, detail, pages }. No markdown, no em dashes.",
       "- title: 4 to 10 word headline starting with Write, Rewrite, Expand, or Add that names at least one specific target page and the concrete goal.",
-      "- detail: 1 to 2 sentences naming the page/asset, the angle, and the expected outcome.",
+      "- detail: 1 to 2 sentences naming the page in plain words, the angle, and the expected outcome. Do not paste a URL path or slash slug.",
+      "- pages: 1 to 5 URL paths copied verbatim from the live site page list, even when the task covers more than one page.",
       "- LIVE SITE: If a city, neighbourhood, service-area, or product page is already listed in the live site evidence, rewrite or expand that existing page instead of creating a duplicate.",
       "- NEVER repeat or lightly rephrase any title in the excluded list. Pick a distinct page, angle, or opportunity grounded in the metrics and live site evidence.",
     ].join(" "),

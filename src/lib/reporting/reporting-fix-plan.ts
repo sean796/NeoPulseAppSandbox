@@ -19,7 +19,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v12:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v13:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -49,7 +49,7 @@ export const DetailedFixPlanSchema = z.object({
   overview: z.string().min(1).max(700),
   route: z.enum(["neo_mcp", "creator_studio"]),
   targetPages: z.array(z.string().min(1).max(200)).min(1).max(5),
-  todos: z.array(FixPlanTodoSchema).min(3).max(6),
+  todos: z.array(FixPlanTodoSchema).min(3).max(7),
   verification: z.array(z.string().min(1).max(400)).min(2).max(4),
   expectedImpact: z.string().min(1).max(450),
 });
@@ -129,7 +129,7 @@ export const DETAILED_FIX_PLAN_JSON_SCHEMA = {
     todos: {
       type: "array",
       minItems: 3,
-      maxItems: 6,
+      maxItems: 7,
       items: {
         type: "object",
         additionalProperties: false,
@@ -355,7 +355,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
       "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, or FAQs on existing pages.",
       "- execution.postCount: 1 to 3 for 'post_creator'; 0 for 'content_optimizer' or 'content_optimizer_meta'.",
-      "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing.",
+      "- execution.optionalPrompt: concise execution instructions referencing the exact target URLs, queries, topics, and goal so the runner executes accurately without human editing. For every page action, tell the runner to find one similar live item on this site, read its style, layout, and markup, then write a similarly designed element.",
       "- execution.targetUrls (CRITICAL): EVERY URL path in targetUrls MUST be copied VERBATIM from the Verified Site URLs or Top GSC Pages list in the evidence block. NEVER guess, shorten, or invent a URL path (for example never drop parent folders like '/operating-systems/' or '/hunter-douglas/shades/').",
       "VOICE & READABILITY RULES:",
       "- NEVER write raw internal tool slugs (like 'neo_mcp', 'creator_studio', 'google_doc') or raw WordPress post IDs (like 'p=20781') inside overview, todo titles, todo details, verification, or expectedImpact. Put the tool only in the structured 'tool' field.",
@@ -370,7 +370,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- LIVE SITE: Read 'Already published on the live site' before writing any todo. If a city, neighbourhood, service-area, or product page is in that list, the work improves that existing page. Use tool 'neo_mcp'. Never use 'creator_studio' to draft, publish, or create a page that is already published. If the selected fix says publish or build a page that is already in the list, rewrite the plan as an update to those existing pages.",
       "- 'creator_studio': ONLY a brand-new blog post whose topic is absent from the published list. Never use 'creator_studio' for existing pages, location pages, or service-area pages.",
       "- 'google_doc': saving the before/after proof Google Doc.",
-      "- todos: 4 to 6 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes; middle steps explain the exact strategic SEO/AISEO updates in plain language; final step verifies the live pages and saves the before/after proof.",
+      "- todos: 5 to 7 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes. Step 2 is required for every page action: find one similar live item on this site (a sibling page, matching section, FAQ, table, CTA, or layout block), read its style, spacing, width, and markup, then match that design on the target page. Middle steps explain the exact strategic SEO/AISEO updates in plain language. Final step verifies the live pages and saves the before/after proof.",
       "- verification: 2 to 3 clear post-launch checks a human can verify.",
     ].join(" "),
   buildUserPrompt: (input) =>
@@ -392,6 +392,12 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
     ].join("\n"),
 });
 
+const fixPlanInflight = new Map<string, Promise<DetailedFixPlanResult>>();
+
+function fixPlanInflightKey(fingerprint: string, siteId: string, title: string): string {
+  return `${fingerprint}:${siteId}:${title}`;
+}
+
 export async function getOrGenerateDetailedFixPlan(args: {
   fingerprint: string;
   card: TaskSummaryClientCard;
@@ -400,6 +406,10 @@ export async function getOrGenerateDetailedFixPlan(args: {
   signal?: AbortSignal;
   onStatus?: (status: string) => void;
 }): Promise<DetailedFixPlanResult> {
+  const inflightKey = fixPlanInflightKey(args.fingerprint, args.card.siteId, args.fix.title);
+  const inflight = fixPlanInflight.get(inflightKey);
+  if (inflight) return inflight;
+
   if (!args.forceRefresh) {
     const cached = readCachedFixPlan(args.fingerprint, args.card.siteId, args.fix.title);
     if (cached) {
@@ -410,6 +420,24 @@ export async function getOrGenerateDetailedFixPlan(args: {
       };
     }
   }
+
+  const run = generateDetailedFixPlan(args);
+  fixPlanInflight.set(inflightKey, run);
+  try {
+    return await run;
+  } finally {
+    if (fixPlanInflight.get(inflightKey) === run) fixPlanInflight.delete(inflightKey);
+  }
+}
+
+async function generateDetailedFixPlan(args: {
+  fingerprint: string;
+  card: TaskSummaryClientCard;
+  fix: PriorityFix;
+  forceRefresh?: boolean;
+  signal?: AbortSignal;
+  onStatus?: (status: string) => void;
+}): Promise<DetailedFixPlanResult> {
 
   args.onStatus?.("Pulling GSC page & query evidence");
   const [waybackArchiveText, basePlaybooksText, competitorDiffText, gscEvidenceText, siteRewardSummary] =

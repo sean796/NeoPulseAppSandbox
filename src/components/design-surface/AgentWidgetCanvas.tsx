@@ -254,6 +254,11 @@ export function AgentWidgetCanvas({
             {sec.rows.map((row) => {
               const visibleCols = row.columns.filter((c) => !c.hidden);
               if (visibleCols.length === 0) return null;
+              const renderedCols = visibleCols.flatMap((col) => {
+                const content = renderColumn(col);
+                return content == null ? [] : [{ col, content }];
+              });
+              if (renderedCols.length === 0) return null;
               const alignClass =
                 row.align === "center"
                   ? "items-center"
@@ -268,9 +273,7 @@ export function AgentWidgetCanvas({
                   className={cn("grid w-full min-w-0 grid-cols-1 lg:grid-cols-12", fills && "min-h-0 flex-1", alignClass)}
                   style={{ gap: typeof row.gap === "number" ? `${row.gap}px` : "16px" }}
                 >
-                  {visibleCols.map((col) => {
-                    const content = renderColumn(col);
-                    if (content == null) return null;
+                  {renderedCols.map(({ col, content }) => {
                     const spanClass = COL_SPAN_LG[col.colSpan] ?? "lg:col-span-12";
                     const frameStyle = widgetFrameStyle(
                       surfaceId,

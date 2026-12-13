@@ -575,7 +575,7 @@
                     "id": "sites_client_header",
                     "widgetId": "sites.client_header",
                     "colSpan": 12,
-                    "hidden": false,
+                    "hidden": true,
                     "style": {}
                   }
                 ]
@@ -605,7 +605,7 @@
                     "id": "sites_client_kpis",
                     "widgetId": "sites.client_kpis",
                     "colSpan": 12,
-                    "hidden": false,
+                    "hidden": true,
                     "style": {
                       "tileHeight": 116
                     }

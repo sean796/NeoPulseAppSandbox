@@ -7,7 +7,7 @@ export type PriorityFixExecutionConfig = {
   executionPayload: TaskExecutionPayload;
 };
 
-function resolveAbsoluteUrl(raw: string, siteUrl?: string): string | null {
+export function resolveAbsoluteUrl(raw: string, siteUrl?: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;

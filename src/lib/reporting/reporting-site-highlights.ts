@@ -14,6 +14,9 @@ import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cach
 import {
   buildSiteMetricsEntry,
   ClientMeetingNotesSchema,
+  computeReportingMetricsFingerprint,
+  GA4_GSC_CHANNEL_SOURCE_PROMPT,
+  HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT,
   readLatestCachedReportingOverviewBrief,
   updateCachedSiteMeetingNotes,
   type ClientMeetingNotes,
@@ -51,11 +54,89 @@ export const HighlightRowNotesSchema = ClientMeetingNotesSchema.extend({
   nextMonthFocus: z.array(z.string().min(1).max(96)).min(2).max(4),
 });
 
+export const HIGHLIGHT_CATEGORY_IDS = [
+  "all",
+  "gsc",
+  "ga4",
+  "ai",
+  "gscClicks",
+  "impressions",
+  "calls",
+  "mapsViews",
+  "leads",
+  "position",
+  "ctr",
+] as const;
+
+export type HighlightCategoryId = (typeof HIGHLIGHT_CATEGORY_IDS)[number];
+
+export const HIGHLIGHT_CATEGORY_LABELS: Record<HighlightCategoryId, string> = {
+  all: "All",
+  gsc: "GSC",
+  ga4: "GA4",
+  ai: "AI",
+  gscClicks: "GSC clicks",
+  impressions: "Impressions",
+  calls: "Calls",
+  mapsViews: "Maps views",
+  leads: "Leads",
+  position: "Position",
+  ctr: "CTR",
+};
+
+const HIGHLIGHT_CATEGORY_ID_SET = new Set<string>(HIGHLIGHT_CATEGORY_IDS);
+
+export function normalizeHighlightCategoryFocus(raw: unknown): HighlightCategoryId[] {
+  if (!Array.isArray(raw)) return ["all"];
+  const picked = [...new Set(raw.map((item) => String(item).trim()).filter((id) => HIGHLIGHT_CATEGORY_ID_SET.has(id)))] as HighlightCategoryId[];
+  const categories = picked.filter((id) => id !== "all");
+  if (categories.length === 0) return ["all"];
+  return categories.slice().sort();
+}
+
+export function highlightCategoryFocusKey(raw: unknown): string {
+  return normalizeHighlightCategoryFocus(raw).join(",");
+}
+
+export function toggleHighlightCategoryFocus(
+  current: unknown,
+  clicked: string,
+): HighlightCategoryId[] {
+  if (clicked === "all") return ["all"];
+  const id = HIGHLIGHT_CATEGORY_ID_SET.has(clicked) ? (clicked as HighlightCategoryId) : null;
+  if (!id) return normalizeHighlightCategoryFocus(current);
+  const selected = new Set(normalizeHighlightCategoryFocus(current).filter((item) => item !== "all"));
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  return normalizeHighlightCategoryFocus([...selected]);
+}
+
+export function highlightCategoryFocusTriggerLabel(raw: unknown): string {
+  const focus = normalizeHighlightCategoryFocus(raw);
+  if (focus.includes("all")) return "All";
+  const ordered = HIGHLIGHT_CATEGORY_IDS.filter((id) => focus.includes(id));
+  const first = ordered[0];
+  if (!first) return "All";
+  const extra = ordered.length - 1;
+  const label = HIGHLIGHT_CATEGORY_LABELS[first];
+  return extra > 0 ? `${label} +${extra}` : label;
+}
+
+export function buildSiteHighlightsCategoryFocusPrompt(categoryFocus: unknown): string {
+  const focus = normalizeHighlightCategoryFocus(categoryFocus);
+  if (focus.includes("all")) {
+    return "Category focus: All. Keep the mixed strongest-evidence rule across GSC, GA4, AI, GSC clicks, impressions, position, CTR, calls, Maps views, and leads.";
+  }
+  const labels = focus.map((id) => HIGHLIGHT_CATEGORY_LABELS[id]).join(", ");
+  return `Category focus: ${labels}. Every siteHighlights and nextMonthFocus line must stay on these categories only. Still pass EVIDENCE WORTH and CHANNEL SOURCE. Name GA4 sessions vs GSC clicks when those channels are in the focus. Do not write lines about other channels.`;
+}
+
 const SiteHighlightsAgentInputSchema = z.object({
   endDate: z.string(),
   siteMetricsJson: z.string(),
   previousLines: z.array(z.string()),
   completedTasks: z.array(z.string()),
+  categoryFocus: z.array(z.string()),
 });
 
 type SiteHighlightsAgentInput = z.infer<typeof SiteHighlightsAgentInputSchema>;
@@ -83,13 +164,15 @@ const reportingSiteHighlightsAgent = createPulseAgent<SiteHighlightsAgentInput, 
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler.",
       "Preserve the exact client display name from the metrics JSON.",
       "GROUNDING: every highlight and focus line must cite this site's real numbers, season, or AI visibility. Never invent a metric.",
-      "RECENT WEEK: siteHighlights[0] must start with 'Last 7 days' and compare gsc.clicks7d with gsc.clicks7dPrior using gsc.clicks7dPct (search clicks, not sessions). Cite both click counts when both exist. If clicks7dPrior is null, state the 7-day click count and that there is no prior week.",
-      "The other siteHighlights stay on the monthly picture: organic sessions, search clicks, impressions, average position, CTR, GBP impressions, calls, clicks, AI visibility, and leads.",
-      "nextMonthFocus: 2 to 4 concrete next-30-day AISEO priorities we are leading. Name the page or query when the metrics support it.",
+      HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT,
+      GA4_GSC_CHANNEL_SOURCE_PROMPT,
+      "siteHighlights: 3 to 5 lines. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Stay on the strongest meaningful evidence: GA4 sessions, GSC clicks, impressions, average position, CTR, GBP impressions, calls, clicks, AI visibility, and leads.",
+      "nextMonthFocus: 2 to 4 concrete next-30-day AISEO priorities we are leading. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Name the page or query when the metrics support it.",
       "ROW LENGTH: each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters. Keep the metric and the point. Do not write a second clause that would clip on one highlights row.",
       "workAndTasks: 2 to 4 bullets on completed work and the ranking, CTR, local, or AI visibility outcome it drives. Use the completed task titles when they are provided.",
-      "executiveSummary: 2 to 3 sentences framing this account with exact MoM numbers.",
+      "executiveSummary: 2 to 3 sentences framing this account with exact MoM GA4 sessions and GSC clicks kept separate.",
       "FRESHNESS: write a new set. Do not repeat or paraphrase any line listed as already shown. Change the angle, the metric mix, and the next-month priorities while staying grounded in the same metrics.",
+      "CATEGORY FOCUS: follow the category focus block in the user message. If the focus is All, keep the mixed strongest-evidence rule. If one or more categories are selected, every siteHighlights and nextMonthFocus line must stay on those categories only.",
       "NEVER mention form tracking, conversion tracking, key events, analytics setup, or adding LocalBusiness, Organization, or Service schema. Location and service-area pages already exist.",
     ].join(" "),
   buildUserPrompt: (input) =>
@@ -97,6 +180,7 @@ const reportingSiteHighlightsAgent = createPulseAgent<SiteHighlightsAgentInput, 
       `Reporting period ending: ${input.endDate}`,
       "Client metrics JSON:",
       input.siteMetricsJson,
+      buildSiteHighlightsCategoryFocusPrompt(input.categoryFocus),
       input.previousLines.length > 0
         ? `Already shown highlights and focus lines (do NOT repeat these):\n${input.previousLines.map((line) => `- ${line}`).join("\n")}`
         : "",
@@ -116,6 +200,13 @@ function visibleStoryLines(notes: ClientMeetingNotes): string[] {
 }
 
 const PINNED_HIGHLIGHTS_CACHE_KEY = "neo-pulse-reporting-pinned-highlights:v1";
+const HIGHLIGHT_CATEGORY_FOCUS_KEY = "neo-pulse-reporting-highlight-category-focus:v1";
+const HIGHLIGHT_FOCUS_NOTES_KEY = "neo-pulse-reporting-highlight-focus-notes:v1";
+
+const HighlightFocusNotesEntrySchema = z.object({
+  meetingNotes: ClientMeetingNotesSchema,
+  generatedAt: z.string(),
+});
 
 function lineKey(line: string): string {
   return line.trim().toLowerCase();
@@ -143,6 +234,93 @@ export function writePinnedHighlightLines(siteId: string, lines: string[]): void
       JSON.stringify({
         ...current,
         [siteId]: lines.map((line) => line.trim()).filter(Boolean),
+      }),
+    );
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+export function readHighlightCategoryFocus(siteId: string): HighlightCategoryId[] {
+  try {
+    const raw = readScopedStorage(HIGHLIGHT_CATEGORY_FOCUS_KEY);
+    if (!raw) return ["all"];
+    const valid = z.record(z.string(), z.array(z.string())).safeParse(JSON.parse(raw));
+    if (!valid.success) return ["all"];
+    return normalizeHighlightCategoryFocus(valid.data[siteId]);
+  } catch {
+    return ["all"];
+  }
+}
+
+export function writeHighlightCategoryFocus(siteId: string, categoryFocus: unknown): void {
+  try {
+    const raw = readScopedStorage(HIGHLIGHT_CATEGORY_FOCUS_KEY);
+    const parsed = raw ? z.record(z.string(), z.array(z.string())).safeParse(JSON.parse(raw)) : null;
+    const current = parsed?.success ? parsed.data : {};
+    writeScopedStorage(
+      HIGHLIGHT_CATEGORY_FOCUS_KEY,
+      JSON.stringify({
+        ...current,
+        [siteId]: normalizeHighlightCategoryFocus(categoryFocus),
+      }),
+    );
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+function highlightFocusNotesCacheId(siteId: string, fingerprint: string, categoryFocus: unknown): string {
+  return `${siteId}:${fingerprint}:${highlightCategoryFocusKey(categoryFocus)}`;
+}
+
+export function hasCachedHighlightFocusNotesForSite(siteId: string, fingerprint: string): boolean {
+  try {
+    const raw = readScopedStorage(HIGHLIGHT_FOCUS_NOTES_KEY);
+    if (!raw) return false;
+    const parsed = z.record(z.string(), HighlightFocusNotesEntrySchema).safeParse(JSON.parse(raw));
+    if (!parsed.success) return false;
+    const prefix = `${siteId}:${fingerprint}:`;
+    return Object.keys(parsed.data).some((key) => key.startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
+
+export function readCachedHighlightFocusNotes(
+  siteId: string,
+  fingerprint: string,
+  categoryFocus: unknown,
+): { meetingNotes: ClientMeetingNotes; generatedAt: string } | null {
+  try {
+    const raw = readScopedStorage(HIGHLIGHT_FOCUS_NOTES_KEY);
+    if (!raw) return null;
+    const parsed = z.record(z.string(), HighlightFocusNotesEntrySchema).safeParse(JSON.parse(raw));
+    if (!parsed.success) return null;
+    return parsed.data[highlightFocusNotesCacheId(siteId, fingerprint, categoryFocus)] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedHighlightFocusNotes(
+  siteId: string,
+  fingerprint: string,
+  categoryFocus: unknown,
+  meetingNotes: ClientMeetingNotes,
+  generatedAt: string,
+): void {
+  try {
+    const raw = readScopedStorage(HIGHLIGHT_FOCUS_NOTES_KEY);
+    const parsed = raw
+      ? z.record(z.string(), HighlightFocusNotesEntrySchema).safeParse(JSON.parse(raw))
+      : null;
+    const current = parsed?.success ? parsed.data : {};
+    writeScopedStorage(
+      HIGHLIGHT_FOCUS_NOTES_KEY,
+      JSON.stringify({
+        ...current,
+        [highlightFocusNotesCacheId(siteId, fingerprint, categoryFocus)]: { meetingNotes, generatedAt },
       }),
     );
   } catch {
@@ -198,6 +376,7 @@ export async function refreshSiteHighlights(args: {
   siteId: string;
   previousLines?: string[];
   completedTasks?: string[];
+  categoryFocus?: string[];
   signal?: AbortSignal;
 }): Promise<{ meetingNotes: ClientMeetingNotes; generatedAt: string }> {
   const cards = baselineClientCards(args.metrics);
@@ -206,6 +385,8 @@ export async function refreshSiteHighlights(args: {
     throw new Error(`Site ${args.siteId} not found in reporting metrics.`);
   }
   const raw = args.metrics.clients.find((c) => c.site.id === args.siteId);
+  const categoryFocus = normalizeHighlightCategoryFocus(args.categoryFocus);
+  const fingerprint = computeReportingMetricsFingerprint(args.metrics);
   const previousLines = (args.previousLines ?? []).map((line) => line.trim()).filter(Boolean);
   const pinnedLines = readPinnedHighlightLines(args.siteId);
   const previousNotes = readLatestCachedReportingOverviewBrief()?.brief.siteCallouts.find(
@@ -225,6 +406,7 @@ export async function refreshSiteHighlights(args: {
       siteMetricsJson: JSON.stringify(buildSiteMetricsEntry(card, raw)),
       previousLines,
       completedTasks: (args.completedTasks ?? []).map((title) => title.trim()).filter(Boolean),
+      categoryFocus,
     },
     {
       signal: args.signal,
@@ -244,7 +426,11 @@ export async function refreshSiteHighlights(args: {
     ? mergePinnedMeetingNotes(previousNotes, generated, pinnedLines)
     : generated;
   const generatedAt = new Date().toISOString();
-  updateCachedSiteMeetingNotes(args.siteId, meetingNotes, generatedAt);
+  writeCachedHighlightFocusNotes(args.siteId, fingerprint, categoryFocus, meetingNotes, generatedAt);
+  updateCachedSiteMeetingNotes(args.siteId, meetingNotes, generatedAt, {
+    siteName: card.name,
+    fingerprint,
+  });
   const cached = readLatestCachedReportingOverviewBrief();
   if (!cached) {
     throw new Error("Client highlights are not loaded yet.");

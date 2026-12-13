@@ -132,7 +132,7 @@ export function PulseAssistSidebarShell({
   const panelRef = useRef<HTMLDivElement>(null);
   const { width, isResizing, isMobile, handleProps } = usePulseAssistSidebarResize(open);
   const panelLabel =
-    panel === "tasks" ? "Jobs" : NEO_PULSE_ASSIST_LABEL;
+    panel === "tasks" ? "Tasks" : NEO_PULSE_ASSIST_LABEL;
   const { clearHistory } = useAgentRunsContext();
   const taskManager = useTaskManagerOptional();
   const tasksHasRunning = Boolean(taskManager?.hasRunning);
@@ -242,7 +242,7 @@ export function PulseAssistSidebarShell({
                   )}
                   onClick={() => onPanelChange("tasks")}
                 >
-                  Jobs
+                  Tasks
                 </button>
               </div>
             </div>

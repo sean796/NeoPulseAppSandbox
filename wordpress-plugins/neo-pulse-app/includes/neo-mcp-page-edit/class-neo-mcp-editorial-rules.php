@@ -148,6 +148,7 @@ class Neo_Pulse_App_Neo_Mcp_Editorial_Rules {
 		}
 
 		if ( self::is_seo_or_content_job( $job_title, $job_description ) ) {
+			$blocks[] = self::similar_item_style_rules_block();
 			$blocks[] = self::seo_and_html_rules_block();
 		}
 
@@ -181,8 +182,15 @@ class Neo_Pulse_App_Neo_Mcp_Editorial_Rules {
 		return implode(
 			"\n",
 			array(
-				'FAQ DROPDOWN ACCORDION & SCHEMA RULES (MANDATORY — BLIND MAGIC STANDARD):',
-				'- ALWAYS render visible on-page FAQs as a collapsible dropdown accordion wrapped in <div class="flo-faq"> using semantic <details> and <summary> elements (matching Blind Magic\'s dropdown accordion style):',
+				'FAQ PLACEMENT & STYLE (MANDATORY, READ EXISTING FAQS FIRST):',
+				'- Before writing an FAQ, read preflight.existingFaqPlacement. That snapshot is how other FAQ blocks on this site are stored, placed, and styled.',
+				'- Match those existing FAQs: same storage field, same page position, same width and alignment, same wrapper class, and the same accordion or table markup.',
+				'- If existing FAQs sit in a centered full-width section, place the new FAQ the same way. Do not put it in a side column, and do not leave it beside product cards or offer copy.',
+				'- If existing FAQs use an HTML table, keep that table style. If they use a dropdown accordion, keep that accordion style.',
+				'- If preflight finds no existing FAQ on the site, use the Blind Magic dropdown accordion below and place it as a full-width section in the main content flow, not inside a side column.',
+				'',
+				'FAQ DROPDOWN ACCORDION & SCHEMA RULES (MANDATORY DEFAULT WHEN THE SITE HAS NO EXISTING FAQ STYLE):',
+				'- When no existing FAQ style is present, render visible on-page FAQs as a collapsible dropdown accordion wrapped in <div class="flo-faq"> using semantic <details> and <summary> elements (matching Blind Magic\'s dropdown accordion style):',
 				'  <div class="flo-faq">',
 				'    <h2 id="faq">Frequently Asked Questions About [Topic]</h2>',
 				'    <details open>',
@@ -195,11 +203,27 @@ class Neo_Pulse_App_Neo_Mcp_Editorial_Rules {
 				'    </details>',
 				'  </div>',
 				'- First <details open> starts expanded; remaining <details> start collapsed so users click each row to expand/collapse.',
-				'- NEVER output flat stacked <h3> + <p> FAQ headings, NEVER use an HTML <table> for FAQs, and NEVER nest <h3> inside <summary> (keep clean <summary>Question?</summary>).',
-				'- Exception for .neo-faqx template sites (such as Blind Magic Product Single templates where Elementor converts seo_faq plain text into .neo-faqx <details> dropdowns): write Q: ... / A: ... pairs to seo_faq when the page template renders .neo-faqx. Otherwise write the <div class="flo-faq"> accordion HTML into seo_extra_text (product/category pages) or post_content (posts/pages).',
+				'- NEVER output flat stacked <h3> + <p> FAQ headings, and NEVER nest <h3> inside <summary> (keep clean <summary>Question?</summary>).',
+				'- Do not introduce an HTML <table> for FAQs unless existingFaqPlacement shows this site already uses FAQ tables.',
+				'- Write the visible FAQ into the same field existing FAQs use. Exception for .neo-faqx template sites (such as Blind Magic Product Single templates where Elementor converts seo_faq plain text into .neo-faqx <details> dropdowns): write Q: ... / A: ... pairs to seo_faq when the page template renders .neo-faqx. Otherwise, when no existing FAQ placement is known, write the <div class="flo-faq"> accordion HTML into seo_extra_text (product/category pages) or post_content (posts/pages). Never park the FAQ in a side-column description field when other FAQs are full width.',
 				'- ALWAYS sync 1:1 FAQPage schema using neo-pulse_write operation "set-page-faqs" with the exact same [{ "question": "...", "answer": "..." }] array shown in the visible accordion.',
 				'- NEVER paste <script type="application/ld+json"> inside post_content or WYSIWYG fields.',
 				'- Write 4 to 6 real buyer questions grounded in the page topic and local service area. Zero banned words, zero em dashes, no "see table below", and never invent unverified pricing or specs.',
+			)
+		);
+	}
+
+	/**
+	 * For every page action, match a similar live item before writing a new or restyled element.
+	 */
+	public static function similar_item_style_rules_block(): string {
+		return implode(
+			"\n",
+			array(
+				'SIMILAR ITEM STYLE MATCH (MANDATORY FOR EVERY PAGE ACTION):',
+				'- Before adding or restyling any page element, find one similar live item on this site: a sibling page of the same post type, or the same section type on another live page (FAQ, table, CTA, heading block, body layout).',
+				'- Read that item first: layout, width, alignment, wrapper class, markup, spacing, and page position.',
+				'- Write the new or updated element to match that design. Do not invent a new visual style when a similar live item already exists.',
 			)
 		);
 	}

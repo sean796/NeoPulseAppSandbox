@@ -19,7 +19,6 @@ describe("PropertyClientHighlights", () => {
     render(
       <PropertyClientHighlights
         meetingNotes={NOTES}
-        recentChange="Last 7 days, search clicks rose from 180 to 200 (+11%)."
         onRefreshHighlights={() => {}}
       />,
     );
@@ -28,10 +27,102 @@ describe("PropertyClientHighlights", () => {
     expect(button).toHaveTextContent("");
     expect(button.querySelector(".lucide-refresh-cw")).not.toBeNull();
     expect(button.className).toContain("rounded-md");
+    expect(button.className).toContain("h-7");
+    expect(button.className).toContain("w-7");
+    expect(button.className).toContain("bg-[#84bd00]/15");
+    expect(button.className).toContain("text-[#84bd00]");
+    expect(button.className).not.toContain("rounded-full");
+    expect(button.className).not.toContain("highlight-candy-btn");
+    expect(button.className).not.toContain("bg-[#22d3ee]");
     expect(screen.queryByText("New tasks")).toBeNull();
     expect(screen.queryByText("Shuffling")).toBeNull();
-    expect(screen.queryByText("1")).toBeNull();
-    expect(screen.getByRole("button", { name: "Pin Last 7 days, search clicks rose from 180 to 200 (+11%)." })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Highlights pages" }).className).toContain("justify-start");
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pin Last 7 days, search clicks rose from 180 to 200." })).toBeTruthy();
+  });
+
+  it("shows Category focus in the highlights header", async () => {
+    const user = userEvent.setup();
+    const onCategoryFocusChange = vi.fn();
+    render(
+      <PropertyClientHighlights
+        meetingNotes={NOTES}
+        categoryFocus={["all"]}
+        onCategoryFocusChange={onCategoryFocusChange}
+        onRefreshHighlights={() => {}}
+      />,
+    );
+
+    const header = screen.getByLabelText("Client highlights and focus").querySelector(".h-10");
+    expect(header).not.toBeNull();
+    const picker = screen.getByRole("button", { name: "Category focus" });
+    expect(picker).toHaveTextContent("All");
+    expect(picker.className).toContain("min-w-[12.5rem]");
+    expect(picker.className).toContain("w-max");
+    expect(picker.querySelector("span")?.className).not.toContain("truncate");
+    expect(picker.querySelector("svg")).not.toBeNull();
+    expect(picker.querySelector("span")?.className).toContain("text-center");
+    expect(picker.querySelector("span")?.className).toContain("whitespace-nowrap");
+    expect(picker.querySelector(".highlight-category-label")?.textContent).toBe("All");
+    expect(picker.className).toContain("rounded-full");
+    expect(picker.className).toContain("highlight-candy-btn");
+    expect(picker.className).toContain("bg-[#84bd00]/15");
+    expect(picker.className).toContain("text-[#84bd00]");
+    expect(picker.className).not.toContain("bg-[#22d3ee]");
+    expect(picker.className).toContain("hover:bg-white");
+    expect(picker.className).toContain("hover:text-black");
+    expect(picker.className).toContain("h-8");
+    expect(header?.contains(picker)).toBe(true);
+    expect(header?.contains(screen.getByRole("button", { name: "Refresh highlights" }))).toBe(true);
+    const title = screen.getByText("Client Highlights & Focus");
+    const refresh = screen.getByRole("button", { name: "Refresh highlights" });
+    expect(title.parentElement?.contains(picker)).toBe(true);
+    expect(title.parentElement?.contains(refresh)).toBe(true);
+    expect(title.className).toContain("rounded-full");
+    expect(title.className).toContain("h-8");
+    expect(title.className).toContain("w-[calc(28ch+2.5rem)]");
+    expect(title.className).toContain("bg-[#84bd00]/15");
+    expect(
+      Boolean(refresh.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(header?.textContent).not.toContain("5");
+
+    await user.click(picker);
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+    const all = screen.getByRole("menuitem", { name: "All" });
+    const gsc = screen.getByRole("menuitem", { name: "GSC" });
+    expect(all.closest("[role='menu']")?.className).toContain("min-w-[12.5rem]");
+    expect(all.className).toContain("bg-transparent");
+    expect(gsc.className).toContain("bg-white/[0.03]");
+    expect(gsc.className).toContain("focus:bg-white");
+    expect(gsc.className).toContain("focus:text-black");
+    expect(gsc.className).not.toContain("focus:bg-accent");
+    expect(gsc.querySelector("svg")).toBeNull();
+    await user.click(gsc);
+    expect(onCategoryFocusChange).toHaveBeenCalledWith(["gsc"]);
+  });
+
+  it("shows one category and a count for the rest", () => {
+    render(
+      <PropertyClientHighlights
+        meetingNotes={NOTES}
+        categoryFocus={["impressions", "mapsViews"]}
+      />,
+    );
+
+    const picker = screen.getByRole("button", { name: "Category focus" });
+    expect(picker).toHaveTextContent("Impressions +1");
+    expect(picker).not.toHaveTextContent("Maps views");
+  });
+
+  it("shows model highlight and focus lines as written", () => {
+    render(<PropertyClientHighlights meetingNotes={NOTES} />);
+
+    expect(screen.getByText("Last 7 days, search clicks rose from 180 to 200.")).toBeTruthy();
+    expect(screen.getByText("Monthly sessions stayed ahead of the prior month.")).toBeTruthy();
+    expect(screen.getByText("Refresh the homepage title.")).toBeTruthy();
+    expect(screen.queryByText("Last 7 days, search clicks rose from 180 to 200 (+11%).")).toBeNull();
   });
 
   it("pins a highlight circle so that line stays marked", async () => {
@@ -40,7 +131,6 @@ describe("PropertyClientHighlights", () => {
     render(
       <PropertyClientHighlights
         meetingNotes={NOTES}
-        recentChange="Last 7 days, search clicks rose from 180 to 200 (+11%)."
         pinnedLines={["AI visibility stayed at 42.5 percent."]}
         onTogglePin={onTogglePin}
       />,
@@ -59,7 +149,6 @@ describe("PropertyClientHighlights", () => {
     const { rerender } = render(
       <PropertyClientHighlights
         meetingNotes={NOTES}
-        recentChange="Last 7 days, search clicks rose from 180 to 200 (+11%)."
         onRefreshHighlights={onRefreshHighlights}
       />,
     );
@@ -70,7 +159,6 @@ describe("PropertyClientHighlights", () => {
     rerender(
       <PropertyClientHighlights
         meetingNotes={NOTES}
-        recentChange="Last 7 days, search clicks rose from 180 to 200 (+11%)."
         onRefreshHighlights={onRefreshHighlights}
         refreshingHighlights
       />,
@@ -80,14 +168,28 @@ describe("PropertyClientHighlights", () => {
     expect(button).toHaveTextContent("");
     expect(button.querySelector(".lucide-refresh-cw")).not.toBeNull();
     expect(button).toBeDisabled();
-    expect(button.className).toContain("animate-meta-opt-breathe");
+    expect(button.className).toContain("highlight-refresh-breathe");
+    expect(button.className).not.toContain("animate-meta-opt-breathe");
+    expect(button.className).toContain("border-0");
+  });
+
+  it("shows loading rows instead of the empty Reporting prompt while highlights load", () => {
+    render(
+      <PropertyClientHighlights
+        meetingNotes={null}
+        onRefreshHighlights={() => {}}
+        refreshingHighlights
+      />,
+    );
+
+    expect(screen.queryByText("Open Reporting once to populate client highlights.")).toBeNull();
+    expect(screen.getAllByLabelText("Loading highlight").length).toBeGreaterThan(1);
   });
 
   it("shows unique short placeholders while highlights refresh, and keeps pinned lines", () => {
     render(
       <PropertyClientHighlights
         meetingNotes={NOTES}
-        recentChange="Last 7 days, search clicks rose from 180 to 200 (+11%)."
         pinnedLines={["AI visibility stayed at 42.5 percent."]}
         onRefreshHighlights={() => {}}
         refreshingHighlights
@@ -108,5 +210,34 @@ describe("PropertyClientHighlights", () => {
       return (bar as HTMLElement).style.getPropertyValue("--sheen-delay");
     });
     expect(new Set(delays).size).toBe(delays.length);
+  });
+
+  it("pages highlight rows from the bottom bar", async () => {
+    const user = userEvent.setup();
+    render(
+      <PropertyClientHighlights
+        meetingNotes={{
+          ...NOTES,
+          siteHighlights: [
+            "Highlight one",
+            "Highlight two",
+            "Highlight three",
+            "Highlight four",
+          ],
+        }}
+      />,
+    );
+
+    const list = screen.getByLabelText("Client highlights and focus").querySelector("ol");
+    expect(list?.className).toContain("overflow-hidden");
+    expect(list?.className).not.toContain("overflow-y-scroll");
+    expect(screen.getByText("Highlight one")).toBeTruthy();
+    expect(screen.queryByText("Expand the commercial blinds page.")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Expand the commercial blinds page.")).toBeTruthy();
+    expect(screen.queryByText("Highlight one")).toBeNull();
+    expect(screen.getByRole("button", { name: "Page" })).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: "Page" })).not.toHaveTextContent("Page");
   });
 });

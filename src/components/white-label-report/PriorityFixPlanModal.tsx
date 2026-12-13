@@ -6,6 +6,8 @@ import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { ExecutionPlanSplashOverlay } from "@/components/white-label-report/ExecutionPlanSplashOverlay";
 import type { NeoMcpPageEditRow } from "@/lib/agent-runs-types";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
+import { resolveAbsoluteUrl } from "@/lib/reporting/build-priority-fix-execution";
+import { markdownToHtml } from "@/lib/markdown-to-html";
 import {
   getOrGenerateDetailedFixPlan,
   type DetailedFixPlan,
@@ -45,17 +47,55 @@ const TOOL_META: Record<FixPlanTodo["tool"], { label: string; bg: string; text: 
   google_doc: { label: "Google Doc", bg: "#84bd00", text: "#ffffff" },
 };
 
+function receiptHref(raw: string, siteUrl?: string | null): string | null {
+  return resolveAbsoluteUrl(raw, siteUrl ?? undefined);
+}
+
+function markdownBoldLink(label: string, href: string): string {
+  return `**[${label}](${href})**`;
+}
+
+function linkifyReceiptText(text: string, siteUrl?: string | null): string {
+  const source = text.trim();
+  if (!source) return source;
+  const tokens = source.split(/(\s+)/);
+  return tokens
+    .map((token) => {
+      if (!token || /^\s+$/.test(token)) return token;
+      const trimmed = token.replace(/^[("'`]+|[)"'`,.;:]+$/g, "");
+      const prefix = token.slice(0, token.indexOf(trimmed));
+      const suffix = token.slice(prefix.length + trimmed.length);
+      const href =
+        /^https?:\/\//i.test(trimmed)
+          ? trimmed
+          : trimmed.startsWith("/")
+            ? receiptHref(trimmed, siteUrl)
+            : null;
+      if (!href) return token;
+      return `${prefix}${markdownBoldLink(href, href)}${suffix}`;
+    })
+    .join("");
+}
+
+function formatReceiptTargetPage(page: string, siteUrl?: string | null): string {
+  const href = receiptHref(page, siteUrl);
+  if (!href) return `- **${page.trim()}**`;
+  return `- ${markdownBoldLink(href, href)}`;
+}
+
 export function formatDetailedPlanForTask(
   fix: PriorityFix,
   plan: DetailedFixPlan | null,
   receiptDocUrl?: string | null,
+  siteUrl?: string | null,
 ): string {
+  const receiptHrefUrl = receiptDocUrl ? receiptHref(receiptDocUrl, siteUrl) ?? receiptDocUrl.trim() : "";
   const receiptBlock = [
     "",
     "### Google Doc Receipt",
     "",
-    receiptDocUrl
-      ? `- **Live Google Doc:** ${receiptDocUrl}`
+    receiptHrefUrl
+      ? `- **Live Google Doc:** ${markdownBoldLink(receiptHrefUrl, receiptHrefUrl)}`
       : "- Create and verify a finished Google Doc receipt with before/after live proof and link it to this task.",
     "- Update this doc with before/after live snapshots and verification notes before marking the task complete.",
   ];
@@ -63,47 +103,58 @@ export function formatDetailedPlanForTask(
     return [
       `### ${fix.title}`,
       "",
-      `**Route:** ${TOOL_META[fix.route].label}`,
+      `**Route:** **${TOOL_META[fix.route].label}**`,
       ...receiptBlock,
     ].join("\n");
   }
   return [
     "### Observations & Evidence",
     "",
-    ...plan.reasoning.observations.map((obs) => `- ${obs}`),
+    ...plan.reasoning.observations.map((obs) => `- ${linkifyReceiptText(obs, siteUrl)}`),
     "",
     "### Hypothesis",
     "",
-    plan.reasoning.hypothesis,
+    linkifyReceiptText(plan.reasoning.hypothesis, siteUrl),
     "",
     "### Success Metric",
     "",
-    plan.reasoning.successMetric,
+    `**${linkifyReceiptText(plan.reasoning.successMetric, siteUrl)}**`,
     "",
     "### Overview",
     "",
-    plan.overview,
+    linkifyReceiptText(plan.overview, siteUrl),
     "",
-    `**Route:** ${TOOL_META[fix.route].label}`,
+    `**Route:** **${TOOL_META[plan.route ?? fix.route].label}**`,
     "",
     "**Target Pages:**",
-    ...plan.targetPages.map((page) => `- \`${page}\``),
+    ...plan.targetPages.map((page) => formatReceiptTargetPage(page, siteUrl)),
     "",
     "### Execution Todos",
     "",
     ...plan.todos.map(
-      (todo, i) => `${i + 1}. **[${TOOL_META[todo.tool].label}] ${todo.title}** - ${todo.detail}`,
+      (todo, i) =>
+        `${i + 1}. **[${TOOL_META[todo.tool].label}] ${todo.title}** - ${linkifyReceiptText(todo.detail, siteUrl)}`,
     ),
     "",
     "### Verification",
     "",
-    ...plan.verification.map((item) => `- ${item}`),
+    ...plan.verification.map((item) => `- **${linkifyReceiptText(item, siteUrl)}**`),
     "",
     "### Expected Impact",
     "",
-    plan.expectedImpact,
+    `**${linkifyReceiptText(plan.expectedImpact, siteUrl)}**`,
     ...receiptBlock,
   ].join("\n");
+}
+
+export function formatDetailedPlanReceiptHtml(
+  fix: PriorityFix,
+  plan: DetailedFixPlan | null,
+  receiptDocUrl?: string | null,
+  siteUrl?: string | null,
+): string {
+  const body = markdownToHtml(formatDetailedPlanForTask(fix, plan, receiptDocUrl, siteUrl));
+  return `<!DOCTYPE html><html><body style="font-family:Lato,Arial,sans-serif;font-size:12pt;color:#111315;">${body}</body></html>`;
 }
 
 export function PriorityFixPlanModal({
@@ -312,7 +363,7 @@ export function PriorityFixPlanModal({
                 rel="noopener noreferrer"
                 aria-label="Open Google Doc"
                 title="Open Google Doc"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center bg-zinc-900 shadow-[0_0_12px_rgba(59,130,246,0.55)] transition-shadow hover:shadow-[0_0_18px_rgba(59,130,246,0.85)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 shadow-none transition-colors hover:bg-zinc-800 hover:shadow-none focus:shadow-none"
               >
                 <GoogleDocBrandIcon className="h-4 w-4" />
               </a>
@@ -342,7 +393,7 @@ export function PriorityFixPlanModal({
                       result?.plan ?? null,
                     )
                   }
-                  className={`inline-flex h-8 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black transition-[background-color,box-shadow,opacity] hover:bg-zinc-200 active:shadow-[0_0_12px_rgba(255,255,255,0.55)] disabled:opacity-70 ${
+                  className={`inline-flex h-8 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white px-3 text-base font-semibold text-black shadow-none transition-[background-color,box-shadow,opacity] hover:bg-zinc-200 hover:shadow-none disabled:opacity-70 ${
                     taskState === "saving"
                       ? "animate-pulse shadow-[0_0_16px_rgba(255,255,255,0.75)] disabled:opacity-100"
                       : ""

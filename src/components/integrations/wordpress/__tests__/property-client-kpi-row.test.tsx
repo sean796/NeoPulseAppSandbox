@@ -16,10 +16,10 @@ function renderKpiRow() {
 }
 
 describe("PropertyClientKpiRow", () => {
-  it("explains Search Clicks on hover", async () => {
+  it("explains GSC Clicks on hover", async () => {
     const user = userEvent.setup();
     renderKpiRow();
-    await user.hover(screen.getByLabelText("Search clicks"));
+    await user.hover(screen.getByLabelText("GSC clicks"));
     await waitFor(() => {
       expect(screen.getByRole("tooltip")).toHaveTextContent(
         "Search Console clicks",
@@ -55,21 +55,33 @@ describe("PropertyClientKpiRow", () => {
     await user.hover(screen.getByLabelText("Google Maps views"));
     await waitFor(() => {
       const tip = screen.getByRole("tooltip");
+      const panel = tip.parentElement;
       expect(tip).toHaveTextContent("Business Profile views on Search and Maps");
       expect(tip).toHaveTextContent("Last full month vs the month before");
-      expect(tip.parentElement).toHaveClass(
+      expect(panel).toHaveClass(
         "z-[9999]",
         "rounded-md",
-        "border-0",
+        "border",
+        "border-white/15",
         "bg-[#141416]",
+        "px-5",
+        "py-3.5",
         "text-white",
         "shadow-[0_0_8px_rgba(255,255,255,0.35),0_0_22px_rgba(255,255,255,0.28)]",
       );
+      expect(panel).not.toHaveClass("p-0");
+      expect(panel).not.toHaveClass("bg-black/50");
       expect(tip).not.toHaveTextContent("1");
       expect(tip).not.toHaveTextContent("2");
-      expect(tip.parentElement?.querySelector("[style]")).toHaveStyle({
+      const list = panel?.querySelector("[style]");
+      expect(list).toHaveClass("bg-black/50", "px-3.5", "py-2.5", "rounded");
+      expect(list).toHaveStyle({
         borderLeft: "2px solid #84bd00",
       });
+      expect(panel?.querySelector("li")).toHaveClass(
+        "h-[var(--widget-row-height,2.75rem)]",
+        "px-1",
+      );
     });
   });
 });

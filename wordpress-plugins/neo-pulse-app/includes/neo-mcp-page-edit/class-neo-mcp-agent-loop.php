@@ -50,9 +50,10 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 		// 1-shot deterministic preflight so the model starts Turn 1 grounded with postId & current values.
 		$preflight = self::preflight_target_snapshot( $mcp, $target_url );
 
-		// Guarantee Blind Magic-style dropdown accordion CSS on FAQ jobs with zero extra LLM turns.
+		// Keep Blind Magic accordion CSS only when this site has no other FAQ style to match.
 		if ( class_exists( 'Neo_Pulse_App_Neo_Mcp_Editorial_Rules' )
-			&& Neo_Pulse_App_Neo_Mcp_Editorial_Rules::is_faq_job( $job_title, $job_description ) ) {
+			&& Neo_Pulse_App_Neo_Mcp_Editorial_Rules::is_faq_job( $job_title, $job_description )
+			&& (string) ( $preflight['existingFaqStyle'] ?? 'flo-faq' ) === 'flo-faq' ) {
 			Neo_Pulse_App_Neo_Mcp_Editorial_Rules::ensure_flo_faq_accordion_css( $mcp );
 		}
 
@@ -136,10 +137,10 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 				);
 			}
 
-			if ( ! $did_write && ! $turn_wrote && $turn < self::MAX_TURNS - 1 ) {
+			if ( ! $did_write && ! $turn_wrote && $turn >= 1 && $turn < self::MAX_TURNS - 1 ) {
 				$messages[] = array(
 					'role'    => 'user',
-					'content' => 'STOP calling read or inspection tools. You already have every field and postId from preflight. Apply the requested write edit NOW on this turn using the write tools.',
+					'content' => 'You already had one similar-item style read. STOP further inspection. Apply the requested write edit NOW, matching the similar live item style, layout, and markup.',
 				);
 			}
 		}
@@ -229,6 +230,72 @@ foreach ($tpls as $tid) {
   if (strpos($ed, 'neo-faqx') !== false) { $has_neo_faqx = true; break; }
 }
 $out['hasNeoFaqxTemplate'] = $has_neo_faqx;
+global $wpdb;
+$faqSamples = [];
+$seenFaq = [];
+$contentHits = $wpdb->get_results("SELECT ID, post_type, post_content FROM {$wpdb->posts} WHERE post_status='publish' AND post_type NOT IN ('revision','nav_menu_item','elementor_library','attachment') AND (post_content LIKE '%flo-faq%' OR post_content LIKE '%neo-faqx%' OR post_content LIKE '%Frequently Asked Questions%') ORDER BY post_modified DESC LIMIT 8");
+foreach ((array) $contentHits as $hit) {
+  $hitId = (int) $hit->ID;
+  if ($pid && $hitId === (int) $pid) continue;
+  $seenFaq[$hitId] = true;
+  $faqSamples[] = [
+    'postId' => $hitId,
+    'url' => get_permalink($hitId),
+    'postType' => (string) $hit->post_type,
+    'storedIn' => 'post_content',
+    'wrapper' => (stripos((string) $hit->post_content, 'neo-faqx') !== false) ? 'neo-faqx' : ((stripos((string) $hit->post_content, 'flo-faq') !== false) ? 'flo-faq' : ''),
+    'usesTable' => (stripos((string) $hit->post_content, '<table') !== false),
+    'usesDetails' => (stripos((string) $hit->post_content, '<details') !== false),
+  ];
+}
+$metaHits = $wpdb->get_results($wpdb->prepare("SELECT pm.post_id, pm.meta_key, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_status='publish' AND p.post_type NOT IN ('revision','nav_menu_item','elementor_library','attachment') AND pm.meta_key NOT LIKE %s AND (pm.meta_value LIKE %s OR pm.meta_value LIKE %s OR pm.meta_value LIKE %s) ORDER BY p.post_modified DESC LIMIT 12", '\\_%', '%flo-faq%', '%neo-faqx%', '%Frequently Asked Questions%'));
+foreach ((array) $metaHits as $hit) {
+  $hitId = (int) $hit->post_id;
+  if ($pid && $hitId === (int) $pid) continue;
+  if (!empty($seenFaq[$hitId])) continue;
+  $seenFaq[$hitId] = true;
+  $val = (string) $hit->meta_value;
+  $faqSamples[] = [
+    'postId' => $hitId,
+    'url' => get_permalink($hitId),
+    'postType' => (string) get_post_type($hitId),
+    'storedIn' => (string) $hit->meta_key,
+    'wrapper' => (stripos($val, 'neo-faqx') !== false) ? 'neo-faqx' : ((stripos($val, 'flo-faq') !== false) ? 'flo-faq' : ''),
+    'usesTable' => (stripos($val, '<table') !== false),
+    'usesDetails' => (stripos($val, '<details') !== false),
+  ];
+}
+$liveChecked = 0;
+foreach ($faqSamples as $i => $sample) {
+  if ($liveChecked >= 2 || empty($sample['url'])) continue;
+  $sib = wp_remote_get(add_query_arg('nocache', time(), (string) $sample['url']), ['timeout' => 10, 'sslverify' => false]);
+  if (is_wp_error($sib)) continue;
+  $sibHtml = (string) wp_remote_retrieve_body($sib);
+  $faqAt = stripos($sibHtml, 'flo-faq');
+  if ($faqAt === false) $faqAt = stripos($sibHtml, 'neo-faqx');
+  if ($faqAt === false) $faqAt = stripos($sibHtml, 'Frequently Asked Questions');
+  if ($faqAt === false) continue;
+  $before = substr($sibHtml, max(0, $faqAt - 500), 500);
+  $ids = [];
+  if (preg_match_all('/data-id="([^"]+)"/', $before, $idMatch)) {
+    $ids = array_slice($idMatch[1], -3);
+  }
+  $faqSamples[$i]['liveAncestorIds'] = $ids;
+  $faqSamples[$i]['liveUsesTable'] = (stripos(substr($sibHtml, $faqAt, 800), '<table') !== false);
+  $liveChecked++;
+}
+$out['existingFaqPlacement'] = $faqSamples;
+$styleVotes = [];
+foreach ($faqSamples as $sample) {
+  if (!empty($sample['usesTable']) || !empty($sample['liveUsesTable'])) { $styleVotes['table'] = ($styleVotes['table'] ?? 0) + 1; }
+  elseif (($sample['wrapper'] ?? '') !== '') { $styleVotes[$sample['wrapper']] = ($styleVotes[$sample['wrapper']] ?? 0) + 1; }
+}
+if ($styleVotes) {
+  arsort($styleVotes);
+  $out['existingFaqStyle'] = (string) array_key_first($styleVotes);
+} else {
+  $out['existingFaqStyle'] = 'flo-faq';
+}
 echo wp_json_encode($out);
 PHP;
 		$code = str_replace( '__TARGET_URL__', var_export( $url, true ), $template );
@@ -272,12 +339,26 @@ PHP;
 
 			$has_neo_faqx   = ! empty( $snapshot['hasNeoFaqxTemplate'] );
 			$has_extra_text = is_array( $snapshot['customFields'] ?? null ) && array_key_exists( 'seo_extra_text', $snapshot['customFields'] );
-			if ( $has_neo_faqx ) {
-				$snapshot['recommendedFaqWriteTarget'] = 'Write Q:/A: pairs to custom field "seo_faq" via neo-mcp_custom-fields update-values (this site uses .neo-faqx accordion templates) AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			$faq_fields     = array();
+			if ( ! empty( $snapshot['existingFaqPlacement'] ) && is_array( $snapshot['existingFaqPlacement'] ) ) {
+				foreach ( $snapshot['existingFaqPlacement'] as $sample ) {
+					if ( ! is_array( $sample ) || empty( $sample['storedIn'] ) ) {
+						continue;
+					}
+					$field = (string) $sample['storedIn'];
+					$faq_fields[ $field ] = ( $faq_fields[ $field ] ?? 0 ) + 1;
+				}
+			}
+			if ( $faq_fields ) {
+				arsort( $faq_fields );
+				$match_field = (string) array_key_first( $faq_fields );
+				$snapshot['recommendedFaqWriteTarget'] = 'Match existingFaqPlacement. Write the visible FAQ HTML to ' . ( $match_field === 'post_content' ? 'post_content' : ( 'custom field "' . $match_field . '"' ) ) . ' with the same wrapper, markup, width, and page position as those existing FAQs. Do not put it in a side column unless existing FAQs are in that side column. Sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			} elseif ( $has_neo_faqx ) {
+				$snapshot['recommendedFaqWriteTarget'] = 'Write Q:/A: pairs to custom field "seo_faq" via neo-mcp_custom-fields update-values (this site uses .neo-faqx accordion templates) AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place the rendered FAQ in the full-width content flow, not in a side column.';
 			} elseif ( $has_extra_text ) {
-				$snapshot['recommendedFaqWriteTarget'] = 'Write <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to custom field "seo_extra_text" via neo-mcp_custom-fields update-values (this is the live rendered body field on this site; do NOT rely on seo_faq alone) AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+				$snapshot['recommendedFaqWriteTarget'] = 'Write <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to custom field "seo_extra_text" via neo-mcp_custom-fields update-values (this is the live rendered body field on this site; do NOT rely on seo_faq alone) AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place it full width in the main content flow, not in a side column.';
 			} else {
-				$snapshot['recommendedFaqWriteTarget'] = 'Append <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to post_content AND sync 1:1 schema via neo-pulse_write set-page-faqs.';
+				$snapshot['recommendedFaqWriteTarget'] = 'Append <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to post_content AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place it full width in the main content flow, not in a side column.';
 			}
 		}
 
@@ -532,12 +613,12 @@ PHP;
 			'You are ALREADY given a live Preflight Snapshot with the target postId, postType, current meta/fields, active plugins, and live rendered HTML head.',
 			'',
 			'FAST ACTION-FIRST WORKFLOW (MANDATORY):',
-			'- TURN 1 = WRITE IMMEDIATELY. NEVER call read, inspect, check, template, or preview tools before applying your write. Preflight ALREADY gave you postId, customFields, neoPulseSeoAndSchema, liveHasVisibleFaq, and recommendedFaqWriteTarget.',
-			'- Call all needed write tools in parallel on Turn 1 (for example: neo-mcp_custom-fields update-values AND neo-pulse_write set-page-faqs in the same turn).',
-			'- Turn 2: Verify the updated live result once (cache-busted wp_remote_get or neo-pulse_read preview-output).',
-			'- Turn 3: Return ONLY the final JSON object. Done.',
+			'- TURN 1 = STYLE MATCH, THEN WRITE. Find one similar live item on this site, read its style, layout, width, wrapper, markup, and page position, then write a similarly designed element on the target page. Preflight ALREADY gave you postId, customFields, neoPulseSeoAndSchema, liveHasVisibleFaq, existingFaqPlacement, existingFaqStyle, and recommendedFaqWriteTarget.',
+			'- One similar-item read is required before the write. After that read, call all needed write tools in parallel (for example: neo-mcp_custom-fields update-values AND neo-pulse_write set-page-faqs in the same turn).',
+			'- Then verify the updated live result once (cache-busted wp_remote_get or neo-pulse_read preview-output).',
+			'- Then return ONLY the final JSON object. Done.',
 			'- YOU HAVE FULL CONTROL OF THE SITE. NEVER give up or return ok: false just because a field or FAQ is currently empty or missing on the live page — YOUR JOB IS TO WRITE IT.',
-			'- NEVER waste turns checking CSS, Elementor theme templates, site history, visibility rules, or other pages unless the Job Description explicitly asks to edit a template.',
+			'- NEVER waste turns checking CSS, Elementor theme templates, site history, or visibility rules. The one allowed style read is a similar live item: a sibling page of the same post type, or the same section type on another live page. For FAQ jobs, start with preflight.existingFaqPlacement. If that list is empty, read one sibling page of the same post type, then match that page design.',
 			'- NEVER call empty-operation catalog lookups for the standard tools listed below.',
 			'- ONLY change what the Job Description asks for this target URL. Never touch unrelated SEO titles, meta descriptions, post titles, or other pages.',
 			'',
@@ -561,11 +642,12 @@ PHP;
 			'',
 			'CRITICAL EXECUTION RULES:',
 			'- The preflight snapshot ALREADY contains postId, customFields (every custom field name/type/value on this page), neoPulseSeoAndSchema, and liveTitle/liveH1/liveMetaDesc.',
-			'- For FAQ tasks: write BOTH visible collapsible dropdown accordion FAQs (<div class="flo-faq"><h2 id="faq">...</h2><details open><summary>Q1?</summary><p>A1</p></details><details><summary>Q2?</summary><p>A2</p></details></div> via neo-mcp_custom-fields update-values into seo_extra_text or post_content) AND 1:1 FAQ schema (via neo-pulse_write set-page-faqs) in Turn 1.',
-			'- For on-page copy/content expansion tasks: write directly into the relevant field(s) shown in preflight.customFields (via neo-mcp_custom-fields update-values) or post_content (via neo-mcp_php) in Turn 1.',
-			'- For title/meta tasks: call neo-pulse_write set-page-seo in Turn 1.',
+			'- For FAQ tasks: match preflight.existingFaqPlacement and existingFaqStyle. Write the visible FAQ into the field and page position those existing FAQs use, with the same wrapper and accordion or table markup. If no existing FAQ is listed, use the Blind Magic flo-faq accordion in a full-width main content section, not a side column. Also write 1:1 FAQ schema via neo-pulse_write set-page-faqs in Turn 1.',
+			'- For every page action: find one similar live item, read its style, then write a similarly designed element. Match that item layout, width, wrapper, markup, and page position.',
+			'- For on-page copy/content expansion tasks: write directly into the relevant field(s) shown in preflight.customFields (via neo-mcp_custom-fields update-values) or post_content (via neo-mcp_php) after the similar-item style read.',
+			'- For title/meta tasks: call neo-pulse_write set-page-seo after the similar-item style read.',
 			'- Do NOT touch unrelated fields (never overwrite SEO title/meta unless the job asks for title/meta).',
-			'- Turn 1 = write. Turn 2 = verify once (preview-output or cache-busted wp_remote_get). Turn 3 = return ONLY the final JSON object.',
+			'- Turn 1 = similar-item style read, then write. Next = verify once (preview-output or cache-busted wp_remote_get). Then return ONLY the final JSON object.',
 		);
 
 		if ( $rules_block !== '' ) {
@@ -606,7 +688,7 @@ PHP;
 		$lines[] = 'Full Job Description:';
 		$lines[] = (string) ( $params['jobDescription'] ?? '' );
 		$lines[] = '';
-		$lines[] = 'Using the Preflight Snapshot above, apply ONLY the requested change for this Target Page URL now, verify once, and return the final JSON object.';
+		$lines[] = 'Using the Preflight Snapshot above, find one similar live item, read its style, then apply ONLY the requested change for this Target Page URL as a similarly designed element, verify once, and return the final JSON object.';
 		return implode( "\n", $lines );
 	}
 }

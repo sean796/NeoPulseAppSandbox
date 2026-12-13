@@ -20,7 +20,19 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import { persistReportingOverviewBrief } from "@/lib/reporting/reporting-overview-share-api";
 
-export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v8";
+export const REPORTING_OVERVIEW_BRIEF_CACHE_KEY = "neo-pulse-reporting-overview-brief:v10";
+
+/** Decision-model rule for every client highlight and every next-month focus line. */
+export const HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT =
+  "EVIDENCE WORTH: Before writing every siteHighlights line and every nextMonthFocus line, decide whether that evidence is worth showing and meaningful for this client meeting. Citing a real number is not enough. Do not write a highlight or focus line from a thin sample, a noisy percent, or a count too small to support a claim. This check applies to every metric and every window: organic sessions, search clicks, impressions, average position, CTR, GBP impressions, calls, clicks, Maps views, AI visibility, share of voice, leads, seasonal notes, and every next-month priority. Prefer the strongest meaningful evidence available. A Last 7 days line is allowed only when that week's evidence itself is meaningful. It is not mandatory. Never invent a metric.";
+
+/** Keep GA4 sessions and GSC clicks named as separate sources in client copy. */
+export const GA4_GSC_CHANNEL_SOURCE_PROMPT =
+  "CHANNEL SOURCE: GA4 and GSC are different metrics. GA4 is organic sessions. GSC is search clicks, impressions, average position, and CTR. Never write a bare clicks or sessions line. Say GA4 sessions or GSC clicks. GBP website clicks are GBP clicks. If GA4 sessions fell while GSC clicks rose, keep those two facts separate. Never treat a GSC click change as a GA4 session change.";
+
+/** Decision-model rule for every optimization action recommendation. */
+export const OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT =
+  "EVIDENCE WORTH FOR ACTIONS: Before writing every immediateActions line, every recommendations line, and every Priority Fix title, decide whether the supporting evidence is worth acting on and meaningful for this client. Citing a real number is not enough. Do not recommend an optimization action from a thin sample, a noisy percent, or a count too small to support a claim. This check applies to every metric and every window: organic sessions, search clicks, impressions, average position, CTR, GBP impressions, calls, clicks, Maps views, AI visibility, share of voice, leads, and seasonal notes. Prefer actions backed by the strongest meaningful evidence. Never invent a metric.";
 
 export const PriorityFixSchema = z.object({
   title: z.string().min(1).max(100),
@@ -48,7 +60,7 @@ export const ReportingOverviewBriefSchema = z.object({
   siteCallouts: z.array(
     z.object({
       siteId: z.string().min(1),
-      fixes: z.array(PriorityFixSchema).min(2).max(5),
+      fixes: z.array(PriorityFixSchema).max(5),
       meetingNotes: ClientMeetingNotesSchema.optional(),
     }),
   ),
@@ -64,7 +76,7 @@ export type ReportingOverviewBriefResult = {
 };
 
 type CachedReportingOverviewBrief = {
-  version: 8;
+  version: 10;
   fingerprint: string;
   generatedAt: string;
   brief: ReportingOverviewBrief;
@@ -261,7 +273,7 @@ export function computeReportingMetricsFingerprint(metrics: WeeklySummaryMetrics
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v8-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v10-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function readCachedReportingOverviewBrief(
@@ -271,11 +283,11 @@ export function readCachedReportingOverviewBrief(
     const raw = readScopedStorage(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 8 || parsed.fingerprint !== fingerprint) return null;
+    if (parsed.version !== 10 || parsed.fingerprint !== fingerprint) return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 8,
+      version: 10,
       fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -290,11 +302,11 @@ export function readLatestCachedReportingOverviewBrief(): CachedReportingOvervie
     const raw = readScopedStorage(REPORTING_OVERVIEW_BRIEF_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedReportingOverviewBrief>;
-    if (parsed.version !== 8 || typeof parsed.fingerprint !== "string") return null;
+    if (parsed.version !== 10 || typeof parsed.fingerprint !== "string") return null;
     const valid = ReportingOverviewBriefSchema.safeParse(parsed.brief);
     if (!valid.success) return null;
     return {
-      version: 8,
+      version: 10,
       fingerprint: parsed.fingerprint,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : "",
       brief: valid.data,
@@ -344,6 +356,62 @@ export function readDismissedPriorityFixTitles(): Record<string, string[]> {
 export function writeDismissedPriorityFixTitles(next: Record<string, string[]>): void {
   try {
     writeScopedStorage(DISMISSED_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const CUSTOM_PRIORITY_FIXES_CACHE_KEY = "neo-pulse-reporting-custom-priority-fixes:v1";
+
+export type CustomPriorityFixesBySite = Record<string, PriorityFix[]>;
+
+/** User-added Priority Fixes per site. Plans are generated only when the row is opened. */
+export function readCustomPriorityFixesBySite(): CustomPriorityFixesBySite {
+  try {
+    const raw = readScopedStorage(CUSTOM_PRIORITY_FIXES_CACHE_KEY);
+    if (!raw) return {};
+    const valid = z.record(z.string(), z.array(PriorityFixSchema)).safeParse(JSON.parse(raw));
+    return valid.success ? valid.data : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeCustomPriorityFixesBySite(next: CustomPriorityFixesBySite): void {
+  try {
+    writeScopedStorage(CUSTOM_PRIORITY_FIXES_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const PRIORITY_FIX_TITLE_OVERRIDES_CACHE_KEY = "neo-pulse-reporting-priority-fix-title-overrides:v1";
+
+export const PriorityFixTitleOverrideSchema = z.object({
+  from: z.string().min(1).max(100),
+  title: z.string().min(1).max(100),
+});
+
+export type PriorityFixTitleOverride = z.infer<typeof PriorityFixTitleOverrideSchema>;
+export type PriorityFixTitleOverridesBySite = Record<string, PriorityFixTitleOverride[]>;
+
+/** Renamed generated Priority Fix titles. Keyed by the original brief title so a brief refresh keeps the new name. */
+export function readPriorityFixTitleOverrides(): PriorityFixTitleOverridesBySite {
+  try {
+    const raw = readScopedStorage(PRIORITY_FIX_TITLE_OVERRIDES_CACHE_KEY);
+    if (!raw) return {};
+    const valid = z
+      .record(z.string(), z.array(PriorityFixTitleOverrideSchema))
+      .safeParse(JSON.parse(raw));
+    return valid.success ? valid.data : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writePriorityFixTitleOverrides(next: PriorityFixTitleOverridesBySite): void {
+  try {
+    writeScopedStorage(PRIORITY_FIX_TITLE_OVERRIDES_CACHE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -455,10 +523,12 @@ const reportingOverviewBriefAgent = createPulseAgent<BriefAgentInput, ReportingO
       "- notes: 4 to 6 crisp, meeting-ready executive key points summarizing the whole portfolio (overall momentum, biggest wins, urgent declines, seasonal context, and what account leads should align on in the meeting).",
       "- highlights: 1 to 4 client-specific wins (format 'Client Name: concrete win with exact metric.').",
       "- warnings: 0 to 4 client-specific anomalies, steep drops, or busy-season declines on established clients (format 'Client Name: specific drop/issue with exact metric.'). Return [] if none.",
-      "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Never stop at 'audit' and never mention tracking/setup.",
-      "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Never generic.",
-      "RECENT WEEK (mandatory): siteHighlights[0] must start with 'Last 7 days' and compare gsc.clicks7d with gsc.clicks7dPrior using gsc.clicks7dPct (search clicks, not sessions). Cite both click counts. If clicks7dPrior is null, state the 7-day click count and that there is no prior week. Never invent a weekly change. The other siteHighlights stay on the monthly picture.",
-      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first, each grounded in that site's real numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER a generic title without a specific page and goal); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 detailed, metric-backed highlights dissecting what is happening across organic sessions, search clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account). Each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters so the client highlights row can show the full line.",
+      "- immediateActions: 1 to 4 highest-impact client-specific SEO/AISEO tasks to execute right now (format 'Client Name: concrete ranking/visibility task tied to their drop or gap.'). Every line must pass EVIDENCE WORTH FOR ACTIONS. Never stop at 'audit' and never mention tracking/setup.",
+      "- recommendations: 1 to 4 highest-impact client-specific AISEO growth plays (format 'Client Name: specific AISEO/GEO, entity, content-cluster, or AI visibility task tailored to their metrics.'). Every line must pass EVIDENCE WORTH FOR ACTIONS. Never generic.",
+      HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT,
+      GA4_GSC_CHANNEL_SOURCE_PROMPT,
+      OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT,
+      "- siteCallouts: for every siteId in the metrics packet, return 'fixes' and 'meetingNotes'. For 'fixes' (highest impact first. Every Priority Fix title must pass EVIDENCE WORTH FOR ACTIONS. Ground each title in this site's meaningful numbers: GSC avgPos, GSC clicks vs impressions CTR gap, GA4 sessions, GBP calls/impressions, AI visibility/SOV). COUNT RULE: for declining sites (tone === 'down'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple channels/signals are weak; NEVER stop at 2 for a declining site). For growing, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes per site. Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER a generic title without a specific page and goal); route ('neo_mcp' for mechanical on-page edits: title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' for writing new or long-form copy: service-area pages, blog posts, product/service page copy expansions). Detailed steps are generated on demand later when the user opens a fix. Focus ONLY on high-leverage SEO execution. NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'. For 'meetingNotes' (write a detailed, authoritative AISEO Meeting Brief from OUR agency perspective using 'we' for our account leads to present in client meetings. WE are the SEO/AISEO experts who already know their products, services, and markets; NEVER ask the client basic questions like 'which products or areas should we prioritize?'): executiveSummary (2 to 3 substantive sentences framing the full account performance story with exact MoM GA4, GSC, GBP, AI visibility, and seasonal context plus our strategic focus); siteHighlights (3 to 5 highlights. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Use only meaningful evidence across GA4 sessions, GSC clicks/impressions/avgPos/CTR, local GBP impressions/calls/clicks, AI visibility/SOV, and leads); workAndTasks (2 to 4 detailed bullets explaining the completed tasks from completedTasks if present and the active Priority Fixes we are executing, tying each piece of work to the specific ranking, CTR, local, or AI visibility outcome it drives); nextMonthFocus (2 to 4 concrete, expert next-30-day AISEO priorities we are leading for this account. Every line must pass EVIDENCE WORTH.). Each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters so the client highlights row can show the full line.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -512,7 +582,7 @@ export async function getOrGenerateReportingOverviewBrief(args: {
 
   const generatedAt = new Date().toISOString();
   writeCachedReportingOverviewBrief({
-    version: 8,
+    version: 10,
     fingerprint,
     generatedAt,
     brief: data,
@@ -595,8 +665,9 @@ const reportingSiteFixesAgent = createPulseAgent<SiteFixesAgentInput, SitePriori
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler, no generic SEO textbook advice.",
       "Preserve the exact client display name from the metrics JSON.",
       "HIGHEST-IMPACT SEO/AISEO ONLY (STRICT): NEVER write 'audit', 'connect', 'configure', 'set up', 'form tracking', 'conversion tracking', 'GSC', 'GA4', or 'key events'.",
-      "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes.",
-      "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, GBP, or AI visibility fixes grounded in this site's numbers.",
+      OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT,
+      "COUNT RULE: for declining sites (tone === 'declining'), ALWAYS return 3 to 5 distinct fixes (use 4 or 5 when the drop is steep or multiple signals are weak; NEVER stop at 2 for a declining site). For improving, neutral, or warming sites, return 2 to 3 fixes (up to 4 if data warrants it). Never exceed 5 fixes. Every title must still pass EVIDENCE WORTH FOR ACTIONS.",
+      "FRESHNESS RULE: Do NOT repeat or paraphrase any title listed under already-shown or completed tasks. Propose distinct, next-best high-leverage organic ranking, CTR, content, entity/service-area page, internal linking, GBP, or AI visibility fixes grounded in this site's meaningful numbers.",
       "Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not propose adding those schema types as a fix.",
       "Each fix has ONLY: title (max 96 chars, action-first headline that ALWAYS names at least one specific target page AND the concrete goal, e.g. 'Add FAQ blocks to Homepage & Stuart FL page to lift CTR' or 'Refresh titles on Silhouette & Aria pages for higher CTR', NEVER write a generic title without a specific page and goal); route ('neo_mcp' for ANY change to an existing page: service-area/location pages, product/service pages, home page, title/meta tags, H1, internal links, FAQ block insertion, GBP-linked content; 'creator_studio' ONLY for brand-new blog posts or articles that do not exist yet. Never use 'creator_studio' for existing pages, even when the fix rewrites or expands their copy). City, neighbourhood, and service-area pages already exist. Never title a fix as publishing or creating those pages.",
     ].join(" "),
@@ -623,21 +694,35 @@ export function updateCachedSiteMeetingNotes(
   siteId: string,
   meetingNotes: ClientMeetingNotes,
   generatedAt = new Date().toISOString(),
+  stub?: { siteName: string; fingerprint: string },
 ): void {
   const cached = readLatestCachedReportingOverviewBrief();
   if (!cached) {
-    throw new Error("Client highlights are not loaded yet.");
+    if (!stub) {
+      throw new Error("Client highlights are not loaded yet.");
+    }
+    writeCachedReportingOverviewBrief({
+      version: 10,
+      fingerprint: stub.fingerprint,
+      generatedAt,
+      brief: {
+        headline: `${stub.siteName} highlights`,
+        highlights: [],
+        warnings: [],
+        immediateActions: [],
+        recommendations: [],
+        siteCallouts: [{ siteId, fixes: [], meetingNotes }],
+      },
+    });
+    return;
   }
   const hasCallout = cached.brief.siteCallouts.some((c) => c.siteId === siteId);
-  if (!hasCallout) {
-    throw new Error(`Site ${siteId} has no cached highlights to refresh.`);
-  }
-  const nextCallouts = cached.brief.siteCallouts.map((c) =>
-    c.siteId === siteId ? { ...c, meetingNotes } : c,
-  );
+  const nextCallouts = hasCallout
+    ? cached.brief.siteCallouts.map((c) => (c.siteId === siteId ? { ...c, meetingNotes } : c))
+    : [...cached.brief.siteCallouts, { siteId, fixes: [], meetingNotes }];
   writeCachedReportingOverviewBrief({
-    version: 8,
-    fingerprint: cached.fingerprint,
+    version: 10,
+    fingerprint: stub?.fingerprint ?? cached.fingerprint,
     generatedAt,
     brief: { ...cached.brief, siteCallouts: nextCallouts },
   });
@@ -658,7 +743,7 @@ export function updateCachedSitePriorityFixes(
     : [...cached.brief.siteCallouts, { siteId, fixes }];
   const nextBrief = { ...cached.brief, siteCallouts: nextCallouts };
   writeCachedReportingOverviewBrief({
-    version: 8,
+    version: 10,
     fingerprint,
     generatedAt,
     brief: nextBrief,

@@ -21,7 +21,7 @@ export function MetricBoxTooltip({
       <TooltipContent
         side="top"
         collisionPadding={{ top: 8, right: 88, bottom: 8, left: 8 }}
-        className="z-[9999] rounded-md border-0 bg-[#141416] p-2.5 text-base text-white shadow-[0_0_8px_rgba(255,255,255,0.35),0_0_22px_rgba(255,255,255,0.28)]"
+        className="z-[9999] overflow-hidden rounded-md border border-white/15 bg-[#141416] px-5 py-3.5 text-base text-white shadow-[0_0_8px_rgba(255,255,255,0.35),0_0_22px_rgba(255,255,255,0.28)]"
       >
         <div
           className="rounded bg-black/50 px-3.5 py-2.5"
@@ -29,7 +29,10 @@ export function MetricBoxTooltip({
         >
           <ul className="divide-y divide-zinc-800/70">
             {points.map((point) => (
-              <li key={point} className="flex h-11 items-center px-1 text-base font-normal text-white">
+              <li
+                key={point}
+                className="flex h-[var(--widget-row-height,2.75rem)] items-center px-1 text-base font-normal text-white"
+              >
                 {point}
               </li>
             ))}

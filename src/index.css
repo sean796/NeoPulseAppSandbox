@@ -408,8 +408,13 @@ All colors MUST be HSL.
     animation: neo-profile-fade 180ms ease-out both;
   }
 
+  .animate-profile-shell-fade {
+    animation: neo-profile-fade 520ms ease-out both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .animate-profile-fade {
+    .animate-profile-fade,
+    .animate-profile-shell-fade {
       animation: none;
     }
   }
@@ -1003,4 +1008,115 @@ All colors MUST be HSL.
 .properties-overview .master-rules-drop-hint {
   color: rgba(255, 255, 255, 0.4) !important;
   -webkit-text-fill-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/** Candy highlight buttons: lime to match the highlights title pill; white fill needs a black label. */
+.properties-overview .client-widget-title-pill-lime,
+.properties-overview .highlight-candy-btn,
+.properties-overview .highlight-candy-btn :is(span, svg),
+.properties-overview .highlight-refresh-btn,
+.properties-overview .highlight-refresh-btn :is(svg) {
+  color: #84bd00 !important;
+  -webkit-text-fill-color: #84bd00 !important;
+}
+
+.properties-overview .highlight-refresh-btn {
+  border: 0 !important;
+  outline: none !important;
+}
+
+@keyframes highlight-refresh-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgb(132 189 0 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 18px rgb(132 189 0 / 0.7);
+  }
+}
+
+.properties-overview .highlight-refresh-btn.highlight-refresh-breathe {
+  border: 0 !important;
+  animation: highlight-refresh-breathe 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .properties-overview .highlight-refresh-btn.highlight-refresh-breathe {
+    animation: none;
+    box-shadow: 0 0 12px rgb(132 189 0 / 0.45);
+  }
+}
+
+.properties-overview .highlight-candy-btn {
+  background-color: rgb(132 189 0 / 0.15) !important;
+}
+
+.properties-overview .client-widget-title-pill-cyan,
+.properties-overview .priority-task-plus-btn,
+.properties-overview .priority-task-plus-btn :is(svg),
+.properties-overview .priority-task-page-btn {
+  color: #22d3ee !important;
+  -webkit-text-fill-color: #22d3ee !important;
+}
+
+.properties-overview .priority-task-page-btn:hover,
+.properties-overview .priority-task-page-btn[data-state="open"] {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  background-color: #ffffff !important;
+}
+
+.properties-overview .highlight-candy-btn:hover,
+.properties-overview .highlight-candy-btn:focus,
+.properties-overview .highlight-candy-btn:focus-visible,
+.properties-overview .highlight-candy-btn[data-state="open"],
+.properties-overview .highlight-candy-btn[aria-expanded="true"],
+.properties-overview button.highlight-candy-btn[data-state="open"],
+.properties-overview button.highlight-candy-btn[aria-expanded="true"],
+.properties-overview .highlight-candy-btn:hover :is(span, svg),
+.properties-overview .highlight-candy-btn:focus :is(span, svg),
+.properties-overview .highlight-candy-btn:focus-visible :is(span, svg),
+.properties-overview .highlight-candy-btn[data-state="open"] :is(span, svg),
+.properties-overview .highlight-candy-btn[aria-expanded="true"] :is(span, svg),
+.properties-overview button.highlight-candy-btn[data-state="open"] .highlight-category-label,
+.properties-overview button.highlight-candy-btn[aria-expanded="true"] .highlight-category-label,
+.properties-overview button.highlight-candy-btn[data-state="open"] svg,
+.properties-overview button.highlight-candy-btn[aria-expanded="true"] svg {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
+.properties-overview .highlight-candy-btn:hover,
+.properties-overview .highlight-candy-btn:focus,
+.properties-overview .highlight-candy-btn:focus-visible,
+.properties-overview .highlight-candy-btn[data-state="open"],
+.properties-overview .highlight-candy-btn[aria-expanded="true"] {
+  background-color: #ffffff !important;
+}
+
+@keyframes approve-white-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.45),
+      0 0 12px rgb(255 255 255 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.95),
+      0 0 28px rgb(255 255 255 / 0.8);
+  }
+}
+
+.animate-approve-white-breathe {
+  animation: approve-white-breathe 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-approve-white-breathe {
+    animation: none;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.7),
+      0 0 16px rgb(255 255 255 / 0.45);
+  }
 }

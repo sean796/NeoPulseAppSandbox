@@ -438,7 +438,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
           {propertySlug && displaySite ? (
             <div
               key={displaySite.id}
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden animate-profile-fade"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden animate-profile-shell-fade"
             >
               <PropertyProfilePage
                 site={displaySite}

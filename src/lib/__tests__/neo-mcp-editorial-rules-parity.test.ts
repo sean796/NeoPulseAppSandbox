@@ -31,4 +31,30 @@ describe("Neo MCP stored editorial rules parity", () => {
     expect(phpSource).toContain("U+2014");
     expect(phpSource).toContain("Blind Spot");
   });
+
+  it("requires FAQ jobs to match existing FAQ placement and style", () => {
+    expect(phpSource).toContain("preflight.existingFaqPlacement");
+    expect(phpSource).toContain("centered full-width section");
+    expect(phpSource).toContain("Do not put it in a side column");
+    const loopSource = readFileSync(
+      resolve(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/neo-mcp-page-edit/class-neo-mcp-agent-loop.php"),
+      "utf8",
+    );
+    expect(loopSource).toContain("existingFaqPlacement");
+    expect(loopSource).toContain("existingFaqStyle");
+    expect(loopSource).toContain("Match existingFaqPlacement");
+  });
+
+  it("requires every page action to find a similar live item and match its style", () => {
+    expect(phpSource).toContain("SIMILAR ITEM STYLE MATCH (MANDATORY FOR EVERY PAGE ACTION)");
+    expect(phpSource).toContain("find one similar live item on this site");
+    expect(phpSource).toContain("Write the new or updated element to match that design");
+    const loopSource = readFileSync(
+      resolve(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/neo-mcp-page-edit/class-neo-mcp-agent-loop.php"),
+      "utf8",
+    );
+    expect(loopSource).toContain("TURN 1 = STYLE MATCH, THEN WRITE");
+    expect(loopSource).toContain("find one similar live item");
+    expect(loopSource).toContain("similarly designed element");
+  });
 });
