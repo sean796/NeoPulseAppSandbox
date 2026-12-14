@@ -542,12 +542,15 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			if ( ! is_array( $doc ) ) {
 				$doc = self::match_local_grid_scan_for_panel( $site_id, $dir, $index_scans, $snapshot, $used_scan_ids );
 			}
-			self::append_local_grid_share_scan( $docs, $seen_scan_ids, $doc, $used_scan_ids );
-			$panel_id = trim( (string) ( $panel['id'] ?? '' ) );
 			$address  = '';
 			if ( is_array( $snapshot ) && is_array( $snapshot['activeBusiness'] ?? null ) ) {
 				$address = trim( (string) ( $snapshot['activeBusiness']['address'] ?? '' ) );
 			}
+			if ( ! is_array( $doc ) ) {
+				$doc = self::match_local_grid_scan_by_address( $site_id, $dir, $index_scans, $address, $used_scan_ids );
+			}
+			self::append_local_grid_share_scan( $docs, $seen_scan_ids, $doc, $used_scan_ids );
+			$panel_id = trim( (string) ( $panel['id'] ?? '' ) );
 			$resolved_scan_id = is_array( $doc ) ? trim( (string) ( $doc['scanId'] ?? '' ) ) : '';
 			$locations[]      = array(
 				'id'      => $panel_id !== '' ? $panel_id : ( $resolved_scan_id !== '' ? $resolved_scan_id : 'panel-' . count( $locations ) ),
@@ -887,6 +890,53 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 				continue;
 			}
 			return $doc;
+		}
+		return null;
+	}
+
+	/**
+	 * Attach a saved scan by place when the panel center no longer matches the scan center.
+	 *
+	 * @param list<array<string,mixed>> $index_scans
+	 * @param list<string>              $exclude_scan_ids
+	 * @return array<string,mixed>|null
+	 */
+	private static function match_local_grid_scan_by_address( string $site_id, string $dir, array $index_scans, string $address, array $exclude_scan_ids = array() ): ?array {
+		$want = self::local_grid_tab_key( $address );
+		if ( $want === '' ) {
+			return null;
+		}
+		$exclude = array_fill_keys( $exclude_scan_ids, true );
+		$candidate_ids = array();
+		foreach ( $index_scans as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$scan_id = (string) ( $entry['scanId'] ?? '' );
+			if ( $scan_id !== '' ) {
+				$candidate_ids[] = $scan_id;
+			}
+		}
+		if ( class_exists( 'Neo_Pulse_App_Organic_Dashboard_Local_Grid' ) ) {
+			foreach ( Neo_Pulse_App_Organic_Dashboard_Local_Grid::list_local_stored_scan_ids( $site_id ) as $local_id ) {
+				$candidate_ids[] = $local_id;
+			}
+		}
+		foreach ( array_values( array_unique( $candidate_ids ) ) as $scan_id ) {
+			if ( isset( $exclude[ $scan_id ] ) ) {
+				continue;
+			}
+			$doc = self::read_local_grid_scan_doc( $site_id, $dir, $scan_id );
+			if ( ! is_array( $doc ) ) {
+				continue;
+			}
+			$scan_address = '';
+			if ( is_array( $doc['targetBusiness'] ?? null ) ) {
+				$scan_address = trim( (string) ( $doc['targetBusiness']['address'] ?? '' ) );
+			}
+			if ( self::local_grid_tab_key( $scan_address ) === $want ) {
+				return $doc;
+			}
 		}
 		return null;
 	}

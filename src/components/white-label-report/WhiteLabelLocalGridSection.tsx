@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-types";
 import type { WhiteLabelLocalGridPayload } from "@/lib/white-label-report/white-label-report-types";
+import { whiteLabelLocalGridScanForSlot } from "@/lib/white-label-report/white-label-local-grid-scan";
 import { aggregateLocalGridScan } from "@/lib/local-grid-studio/local-grid-aggregator";
 import {
   localGridLocationTabKey,
@@ -215,7 +216,9 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
 
   const activeSlot =
     locationSlots.find((slot) => slot.id === activeLocationId) ?? locationSlots[0] ?? null;
-  const activeScan = activeSlot ? scanById.get(activeSlot.scanId) ?? null : scans[0] ?? null;
+  const activeScan = activeSlot
+    ? whiteLabelLocalGridScanForSlot(activeSlot, scans)
+    : scans[0] ?? null;
 
   if (scans.length === 0) {
     return (
@@ -241,11 +244,11 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
       ) : null}
       {activeScan ? (
         <WhiteLabelLocalGridScanBlock key={activeScan.scanId} scan={activeScan} />
-      ) : activeSlot?.scanId ? (
+      ) : (
         <div className={WL_UNAVAILABLE} role="status">
           No grid scan saved for this location yet.
         </div>
-      ) : null}
+      )}
     </section>
   );
 }
