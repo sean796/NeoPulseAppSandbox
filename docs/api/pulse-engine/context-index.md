@@ -13,7 +13,7 @@ Lookup catalog of Neo Pulse agents and product skills. Pick at most 3 matching i
 | --- | --- | --- |
 | `aiseo.meta.all-meta-batch` | Generates coordinated SEO Title (50-60 chars) and Meta Description (130-150 chars) grounded in the row research brief. | `src/lib/overview/overview-ai-all-meta-batch-agent.ts` |
 | `aiseo.meta.title` | Rewrites a single page or post title in Title Case with natural focus-keyword weaving and zero colons or brand prefixes. | `src/hooks/overview/use-overview-ai-optimize.ts` |
-| `aiseo.meta.description` | Writes a 130-150 character SERP meta description containing the exact focus keyword phrase and specific searcher value. | `src/hooks/overview/use-overview-ai-optimize.ts` |
+| `aiseo.meta.description` | Writes a 130-150 character SERP meta description in proper English, with the topic woven naturally and no raw keyword paste. | `src/hooks/overview/use-overview-ai-optimize.ts` |
 | `aiseo.meta.faq` | Generates conversational buyer Q&A pairs for ACF FAQ schema and appends the open-accordion FAQ section. | `src/lib/overview/overview-faq-harness-run.ts` |
 | `aiseo.research.keywords-content` | Derives a 2-5 word short-tail primary focus keyword (`keyword_focus`) from URL path hint, title, meta, and research brief. | `src/lib/overview/overview-keyword-batch-agent.ts` |
 | `aiseo.research.keywords-entity` | Derives a localized service-area focus keyword (`[Service] [Neighborhood/City] [ST]`) from URL, title, and NAP context. | `src/lib/overview/overview-keyword-batch-agent.ts` |
@@ -53,6 +53,7 @@ Lookup catalog of Neo Pulse agents and product skills. Pick at most 3 matching i
 | `wikipedia.entity.resolver` | Validates MediaWiki pages and extracts structured geographic/community facts for local SEO grounding. | `src/lib/wikipedia/validate-wikipedia-place-page-openrouter.ts` |
 | `reporting.automation.email-intro` | Generates executive email intro copy, metric highlights, talking points, and client Q&A from completed automation deliverables. | `src/lib/automation-email-intro.ts` |
 | `reporting.overview.portfolio-brief` | Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics. | `src/lib/reporting/reporting-overview-brief.ts` |
+| `reporting.overview.recent-trend` | Scores last-7-day GA4, GSC, GBP, AI, and leads signals for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker. | `src/lib/reporting/reporting-recent-trend.ts` |
 | `reporting.overview.site-highlights` | Regenerates one client's meeting-note highlights and next-month focus so the Highlights panel can show a new set. | `src/lib/reporting/reporting-site-highlights.ts` |
 | `reporting.overview.fix-plan` | Expands a single portfolio Priority Fix into a detailed, executable Cursor-style plan with ordered todos and verification steps. | `src/lib/reporting/reporting-fix-plan.ts` |
 | `reporting.tasks.weekly-summary-email` | Turns completed and in-progress Manager Tasks plus Task Manager runs into a grounded Neo Digital Weekly JSON draft. | `src/lib/task-summary-email/task-summary-email-agent.ts` |

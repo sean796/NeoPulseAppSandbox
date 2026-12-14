@@ -8,7 +8,12 @@ import {
 } from "react";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
+import { useTeam } from "@/contexts/TeamContext";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
+import {
+  isProfileGapFillTask,
+  runProfileGapFillJob,
+} from "@/lib/task-manager/profile-gap-fill-jobs";
 import { syncActiveAgentRunsToTasks } from "@/lib/task-manager/adapt-agent-run";
 import {
   cancelWorkspaceTask,
@@ -83,7 +88,9 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
   const { setSidebarOpen, setSidebarPanel, runs, cancelRun, deleteRun } = useAgentRunsContext();
   const { setActiveWordPressSiteId } = useActiveWordPressSite();
   const { sites } = useWordPressSites();
+  const { activeTeam, loading: teamLoading } = useTeam();
   const autoSeoResumeAttempted = useRef(false);
+  const gapFillResumeAttempted = useRef(false);
 
   // Rehydrate Tasks from live server agent runs after refresh. Never wipe on mount.
   useEffect(() => {
@@ -180,6 +187,40 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [sites]);
+
+  // Resume interrupted Creator Studio / Entities package fill after reload.
+  useEffect(() => {
+    if (gapFillResumeAttempted.current) return;
+    if (!sites.length || teamLoading) return;
+    gapFillResumeAttempted.current = true;
+
+    for (const task of getWorkspaceTaskSnapshot()) {
+      if (task.status !== "running") continue;
+      if (!isProfileGapFillTask(task)) continue;
+      if (hasLiveWorkspaceTaskController(task.id)) continue;
+
+      const site = task.siteId ? sites.find((item) => item.id === task.siteId) : undefined;
+      if (!site) {
+        patchWorkspaceTask(task.id, {
+          status: "error",
+          errorMessage: "Fill was interrupted and the client site is not loaded.",
+          step: "Failed",
+        });
+        continue;
+      }
+
+      const teamId = task.restore?.fillTeamId ?? activeTeam?.id;
+      if (teamId && task.restore?.fillTeamId !== teamId) {
+        patchWorkspaceTask(task.id, {
+          restore: { ...task.restore, fillTeamId: teamId },
+        });
+      }
+
+      const kind = task.kind === "blog_ideas_studio" ? "posts" : "entities";
+      logger.start(`[${task.title}] Resuming interrupted fill ${task.id}`);
+      resumeWorkspaceTaskRun(task.id, (ctx) => runProfileGapFillJob(ctx, site, kind));
+    }
+  }, [sites, activeTeam?.id, teamLoading]);
 
   const openTasksPanel = useCallback(() => {
     setSidebarPanel("tasks");

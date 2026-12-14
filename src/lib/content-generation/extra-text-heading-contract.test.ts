@@ -38,11 +38,12 @@ describe("extraTextHeadingIncludesKeywordFocus", () => {
 });
 
 describe("enforceKeywordInExtraTextHeadings", () => {
-  it("prepends keyword when h2/h3 omit it", () => {
+  it("keeps written headings and does not paste the keyword", () => {
     const html =
       "<h2>Planning your visit</h2><p>x</p><h3>Next steps</h3><p>y</p>";
     const out = enforceKeywordInExtraTextHeadings(html, "custom drapes");
-    expect(extraTextHeadingsIncludeKeywordFocus(out, "custom drapes")).toBe(true);
+    expect(out).toBe(html);
+    expect(out).not.toContain("custom drapes:");
   });
 });
 

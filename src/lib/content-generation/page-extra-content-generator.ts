@@ -19,10 +19,7 @@ import type { WordPressSite } from "@/components/integrations/types";
 import type { BulkHarnessSectionPayload } from "@/lib/bulk-auto-generate";
 import {
   EXTRA_TEXT_HEADING_RETRY_USER,
-  enforceKeywordInExtraTextHeadings,
   extraTextHeadingContractOk,
-  extraTextHeadingIncludesKeywordFocus,
-  extraTextHeadingsIncludeKeywordFocus,
   extractFirstHeadingInnerText,
   finalizeExtraTextHtml,
   stitchExtraTextFragments,
@@ -40,8 +37,8 @@ import {
 } from "@/lib/content-generation/page-extra-content-generator-prompts";
 import { formatBlogPlayLinkTargetsPrompt } from "@/lib/bulk/bulk-generation-wp-inventory";
 
-const EXTRA_TEXT_KEYWORD_HEADING_RETRY = `REJECTED: <h2> or <h3> did not include the focus keyword phrase exactly.
-Both headings must contain the full focus keyword (verbatim). Stay on the page topic from PAGE SOURCE.`;
+const EXTRA_TEXT_KEYWORD_HEADING_RETRY = `REJECTED: <h2> or <h3> drifted off the page topic.
+Rewrite both headings in proper English about the page topic from PAGE SOURCE. Never copy or paste the raw keyword string.`;
 
 /** Last path segment (e.g. product slug) reinforces topic when title/keyword are broad. */
 function hintFromPageUrl(pageUrl: string | undefined): string | undefined {
@@ -227,18 +224,6 @@ export async function generateExtraTextForPage(
       ),
     );
     let h2Title = extractFirstHeadingInnerText(h2Section, "h2") || h2Placeholder;
-    if (!extraTextHeadingIncludesKeywordFocus(h2Title, primaryKeyword)) {
-      logger.warn("[Page Extra Text Generator] H2 missing focus keyword, retrying section 1");
-      emitSection(0, h2Placeholder, "start");
-      h2Section = finalizeExtraTextHtml(
-        await runCompletion(
-          buildExtraTextH2SystemPrompt({ subjectLine, primaryKeyword }),
-          `${EXTRA_TEXT_KEYWORD_HEADING_RETRY}\n\n${extraTextKeywordInHeadingsRule(primaryKeyword)}\n\n${buildExtraTextH2UserPrompt(promptCtx)}`,
-          0.35,
-        ),
-      );
-      h2Title = extractFirstHeadingInnerText(h2Section, "h2") || h2Placeholder;
-    }
     emitSection(0, h2Title, "done", h2Section);
 
     const h3Placeholder = "H3";
@@ -250,25 +235,12 @@ export async function generateExtraTextForPage(
         0.5,
       ),
     );
-    let h3Title = extractFirstHeadingInnerText(h3Section, "h3") || h3Placeholder;
-    if (!extraTextHeadingIncludesKeywordFocus(h3Title, primaryKeyword)) {
-      logger.warn("[Page Extra Text Generator] H3 missing focus keyword, retrying section 2");
-      emitSection(1, h3Placeholder, "start");
-      h3Section = finalizeExtraTextHtml(
-        await runCompletion(
-          buildExtraTextH3SystemPrompt({ subjectLine, primaryKeyword, hasLinkInventory }),
-          `${EXTRA_TEXT_KEYWORD_HEADING_RETRY}\n\n${extraTextKeywordInHeadingsRule(primaryKeyword)}\n\n${buildExtraTextH3UserPrompt(promptCtx, h2Section, hasLinkInventory)}`,
-          0.35,
-        ),
-      );
-      h3Title = extractFirstHeadingInnerText(h3Section, "h3") || h3Placeholder;
-    }
+    const h3Title = extractFirstHeadingInnerText(h3Section, "h3") || h3Placeholder;
     emitSection(1, h3Title, "done", h3Section);
 
     let html = stitchExtraTextFragments(h2Section, h3Section);
 
-    const needsFullRetry =
-      !extraTextHeadingContractOk(html) || !extraTextHeadingsIncludeKeywordFocus(html, primaryKeyword);
+    const needsFullRetry = !extraTextHeadingContractOk(html);
 
     if (needsFullRetry) {
       logger.warn("[Page Extra Text Generator] Contract or keyword-heading check failed, one full-block retry");
@@ -285,16 +257,9 @@ export async function generateExtraTextForPage(
       emitSection(1, retryH3, "done");
     }
 
-    html = enforceKeywordInExtraTextHeadings(html, primaryKeyword);
-
     if (!extraTextHeadingContractOk(html)) {
       throw new Error(
         "Extra text must start with <h2> and include exactly one <h3>. Regenerate this page.",
-      );
-    }
-    if (!extraTextHeadingsIncludeKeywordFocus(html, primaryKeyword)) {
-      throw new Error(
-        `Extra text <h2> and <h3> must include the focus keyword "${primaryKeyword}". Regenerate this page.`,
       );
     }
 

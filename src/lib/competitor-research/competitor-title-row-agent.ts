@@ -11,7 +11,7 @@ Output ONLY valid JSON: {"title":"..."}
 
 Title rules (mandatory):
 - Lead with pageForSite (name or clear "our/your local" framing tied to pageForSite) before competitorEntity appears in the title
-- Include the focus keyword naturally
+- Use the focus keyword as context only. Write a natural headline. Never copy or paste the raw keyword string.
 - Mention competitorEntity once, after pageForSite, as something to weigh or compare (e.g. "how X compares to Y" with pageForSite as X)
 - Prefer framing like "what pageForSite offers" or "choosing keyword with pageForSite" then a short compare clause for competitorEntity
 - NEVER lead with "What competitorEntity offers" or put the competitor before pageForSite in the title
@@ -37,11 +37,6 @@ export function validateCompetitorComparisonTitle(
 ): string | null {
   const t = title.trim();
   if (!t) return "Empty title";
-
-  const kw = args.keyword.trim();
-  if (kw && !new RegExp(escapeRegex(kw), "i").test(t)) {
-    return "Title must include the focus keyword";
-  }
 
   const pipeIdx = t.indexOf(" | ");
   if (pipeIdx > 0) {

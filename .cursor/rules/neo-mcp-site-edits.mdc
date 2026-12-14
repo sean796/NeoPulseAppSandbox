@@ -54,7 +54,12 @@ Endpoint pattern: `https://<domain>/wp-json/neo-mcp/v1/mcp` with HTTP Basic (Wor
    - Generic WP → `neo-mcp_wp` / `neo-mcp_php` / `neo-mcp_files` / `neo-mcp_options` / `neo-mcp_db`
 6. For irreversible deletes, pass `confirm: true` only when required.
 7. After writes, verify (fetch page, `wp post get`, Elementor structure, or form presence). Use `neo-mcp_history` / undo when a change should be rolled back.
-8. Do **not** paste Application Passwords or Basic tokens into chat, commits, or docs.
+8. **Mandatory Visual & Layout Review (never skip on page/template/content edits):** After purging caches (Elementor CSS + NitroPack/WPE), render the live URL in headless Chrome at **desktop (1440px)** and **mobile (390px)**, screenshot the edited and surrounding sections, and **read the screenshots directly** with the Read tool. Check for:
+   - Tables, embeds, and full-width blocks filling **100%** of the content width cleanly (no cramped narrow columns on desktop, no clipped/overflowing columns on mobile).
+   - Balanced card grids and rows (no giant empty whitespace beside lonely 1-card rows or ragged orphan rows).
+   - Zero unintended horizontal overflow (`scrollWidth <= innerWidth`), clean typography, no overlapping chrome, and no broken/leaked excerpts.
+   - If any visual or layout defect appears, fix it via Neo MCP, purge cache, and re-screenshot until the live page looks clean before reporting done.
+9. Do **not** paste Application Passwords or Basic tokens into chat, commits, or docs.
 
 ## Connectivity / auth failures
 

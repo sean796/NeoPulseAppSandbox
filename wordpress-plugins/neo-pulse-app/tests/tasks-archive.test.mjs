@@ -29,6 +29,20 @@ describe("task archive", () => {
     expect(queries).toContain("t.archived_at IS NULL");
     expect(queries).toContain("AND archived_at IS NULL");
     expect(sync).toContain("AND archived_at IS NULL");
+    const report = readPhp("includes/organic-dashboard/class-organic-dashboard-white-label.php");
+    expect(report).toContain("AND archived_at IS NULL");
+  });
+
+  it("auto-archives done tasks after the tracking phase, keeps them a year, and scopes report archive by site", () => {
+    const store = readPhp("includes/tasks/class-task-archive-store.php");
+    const cron = readPhp("includes/tasks/class-task-archive-cron.php");
+    const handlers = readPhp("includes/tasks/class-task-archive-route-handlers.php");
+    expect(store).toContain("archive_completed_for_site");
+    expect(store).toContain("archive_completed_all_teams");
+    expect(store).toContain("completed_task_still_in_phase");
+    expect(store).toContain("BASELINE_DAYS");
+    expect(cron).toContain("archive_completed_all_teams()");
+    expect(handlers).toContain("archive_completed_for_site");
   });
 
   it("registers archive routes, visibility checks, and the daily compact cron", () => {

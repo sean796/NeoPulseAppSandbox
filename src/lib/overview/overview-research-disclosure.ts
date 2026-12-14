@@ -267,14 +267,22 @@ export function mergeVerifiedPrimarySourceUrls(args: {
   return out;
 }
 
-/** Build the References list HTML (empty string when no source URLs). */
+function isClientHostUrl(url: string, clientSiteUrl?: string | null): boolean {
+  const clientHost = clientSiteUrl ? hostFromUrl(clientSiteUrl) : "";
+  const hrefHost = hostFromUrl(url);
+  return Boolean(clientHost && hrefHost && hrefHost === clientHost);
+}
+
+/** Build the References list HTML (empty string when no source URLs). Own-site URLs are never references. */
 export function buildResearchReferencesHtml(args: {
   sourceUrls: string[];
   sourceTitlesByUrl?: Map<string, string>;
+  clientSiteUrl?: string | null;
 }): string {
   const sourceItems = args.sourceUrls
     .map((u) => u.trim())
     .filter(Boolean)
+    .filter((u) => !isClientHostUrl(u, args.clientSiteUrl))
     .map((u) => {
       const safeHref = escapeHtml(u);
       const key = normalizePageUrlKey(u);
@@ -292,6 +300,7 @@ export function buildResearchAndFactCheckingHtml(args: {
   reviewedLabel: string;
   sourceUrls: string[];
   sourceTitlesByUrl?: Map<string, string>;
+  clientSiteUrl?: string | null;
   /** Omit static boilerplate sentence when the article already includes the mandatory harness <h2 id="research"> section. */
   hasHarnessResearchSection?: boolean;
   /** When true, omit the References list from the aside (caller places it under Research). */
@@ -305,6 +314,7 @@ export function buildResearchAndFactCheckingHtml(args: {
     : buildResearchReferencesHtml({
         sourceUrls: args.sourceUrls,
         sourceTitlesByUrl: args.sourceTitlesByUrl,
+        clientSiteUrl: args.clientSiteUrl,
       });
   const reviewedLine = `<p>${attribution}. Reviewed ${reviewed}.</p>`;
   const researchParagraph = args.hasHarnessResearchSection
@@ -371,13 +381,12 @@ export function insertResearchAndFactCheckingDisclosure(args: {
 
   // Collect URLs/titles from the incoming HTML before stripping prior References/aside,
   // so a re-insert still keeps previously verified research links.
-  const sourceUrls =
-    args.sourceUrls ??
-    mergeVerifiedPrimarySourceUrls({
-      html: raw,
-      clientSiteUrl: args.clientSiteUrl,
-      verifiedSourceUrls: args.verifiedSourceUrls,
-    });
+  // Always drop the connected site host: own pages are never References.
+  const sourceUrls = mergeVerifiedPrimarySourceUrls({
+    html: raw,
+    clientSiteUrl: args.clientSiteUrl,
+    verifiedSourceUrls: [...(args.sourceUrls ?? []), ...(args.verifiedSourceUrls ?? [])],
+  });
   const sourceTitlesByUrl =
     args.sourceTitlesByUrl ?? collectExternalSourceTitlesFromHtml(raw);
 
@@ -400,6 +409,7 @@ export function insertResearchAndFactCheckingDisclosure(args: {
   const referencesHtml = buildResearchReferencesHtml({
     sourceUrls,
     sourceTitlesByUrl,
+    clientSiteUrl: args.clientSiteUrl,
   });
   const disclosure = buildResearchAndFactCheckingHtml({
     topic: args.topic,
@@ -407,6 +417,7 @@ export function insertResearchAndFactCheckingDisclosure(args: {
     reviewedLabel,
     sourceUrls,
     sourceTitlesByUrl,
+    clientSiteUrl: args.clientSiteUrl,
     hasHarnessResearchSection,
     // Place References under Research H2 (not only inside the aside) so the mandatory section keeps paragraph + links.
     omitReferences: hasHarnessResearchSection && referencesHtml !== "",

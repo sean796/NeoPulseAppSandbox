@@ -12,6 +12,7 @@ import {
 } from "./content-optimizer-sections";
 import type { ContentOptimizerGeneratorChrome } from "./content-optimizer-generator-chrome";
 import { resolveActiveIntegrationSite } from "@/lib/integrations/resolve-active-integration-site";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { resolveOverviewGridPaginationLayoutTotal } from "@/lib/overview/overview-grid-pagination-layout-total";
 
 const CONTENT_OPTIMIZER_SHELL_FRAME_CLASS =
@@ -46,16 +47,14 @@ export const ContentOptimizerShell: React.FC<ContentOptimizerShellProps> = ({
     writeStoredContentOptimizerSection(id);
   }, []);
 
-  const enabledSites = useMemo(() => sites.filter((s) => s.enabled !== false), [sites]);
+  const rosterSites = useMemo(() => sharedRosterSites(sites), [sites]);
 
   useEffect(() => {
-    if (sites.length === 0) return;
-    const pool = enabledSites.length > 0 ? enabledSites : sites;
-    if (pool.length === 0) return;
-    if (!activeWordPressSiteId || !pool.some((s) => s.id === activeWordPressSiteId)) {
-      setActiveWordPressSiteId(pool[0].id);
+    if (rosterSites.length === 0) return;
+    if (!activeWordPressSiteId || !rosterSites.some((s) => s.id === activeWordPressSiteId)) {
+      setActiveWordPressSiteId(rosterSites[0].id);
     }
-  }, [sites, enabledSites, activeWordPressSiteId, setActiveWordPressSiteId]);
+  }, [rosterSites, activeWordPressSiteId, setActiveWordPressSiteId]);
 
   const site = sites.find((s) => s.id === activeWordPressSiteId) ?? null;
 

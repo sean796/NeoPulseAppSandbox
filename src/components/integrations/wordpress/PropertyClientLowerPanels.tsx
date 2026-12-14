@@ -138,7 +138,7 @@ function LeadRow({
   onTogglePin?: () => void;
   onOpen?: () => void;
 }) {
-  const showPlaceholder = loading && !pinned;
+  const showPlaceholder = loading;
   if (showPlaceholder) {
     return (
       <li className={`flex w-full items-center px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
@@ -355,9 +355,14 @@ export function PropertyClientHighlights({
   const shownKeys = new Set(
     [...highlightLines, ...focusLines].map((line) => line.trim().toLowerCase()),
   );
+  const currentNoteKeys = new Set(
+    [...(meetingNotes?.siteHighlights ?? []), ...(meetingNotes?.nextMonthFocus ?? [])].map((line) =>
+      line.trim().toLowerCase(),
+    ),
+  );
   const pinnedMissing = pinnedLines
     .map((line) => line.trim())
-    .filter((line) => line && !shownKeys.has(line.toLowerCase()));
+    .filter((line) => line && currentNoteKeys.has(line.toLowerCase()) && !shownKeys.has(line.toLowerCase()));
   const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
     ...pinnedMissing.map((text) => ({ text, kind: "highlight" as const })),
     ...highlightLines.map((text) => ({ text, kind: "highlight" as const })),
@@ -416,7 +421,7 @@ export function PropertyClientHighlights({
                 <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[12.5rem] overflow-hidden rounded-2xl bg-zinc-900 p-0">
+            <DropdownMenuContent align="start" className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-[var(--radix-dropdown-menu-trigger-width)] min-w-[12.5rem] overflow-y-auto rounded-2xl bg-zinc-900 p-0">
               {HIGHLIGHT_CATEGORY_IDS.map((id, index) => {
                 const selected = selectedFocus.includes(id);
                 return (
@@ -446,26 +451,26 @@ export function PropertyClientHighlights({
         </p>
       ) : null}
       <ol ref={listRef} className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
-        {pageItems.length > 0 ? (
-          pageItems.map((item, index) => (
-            <LeadRow
-              key={item.text}
-              text={item.text}
-              index={safePage * pageSize + index}
-              pinned={pinnedKeys.has(item.text.trim().toLowerCase())}
-              loading={refreshingHighlights}
-              onTogglePin={onTogglePin ? () => onTogglePin(item.text) : undefined}
-              onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
-            />
-          ))
-        ) : refreshingHighlights ? (
-          [0, 1, 2, 3, 4].map((index) => (
+        {refreshingHighlights ? (
+          Array.from({ length: pageSize }, (_, index) => (
             <LeadRow
               key={`loading-${index}`}
               text=""
               index={index}
               pinned={false}
               loading
+            />
+          ))
+        ) : pageItems.length > 0 ? (
+          pageItems.map((item, index) => (
+            <LeadRow
+              key={item.text}
+              text={item.text}
+              index={safePage * pageSize + index}
+              pinned={pinnedKeys.has(item.text.trim().toLowerCase())}
+              loading={false}
+              onTogglePin={onTogglePin ? () => onTogglePin(item.text) : undefined}
+              onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
             />
           ))
         ) : (

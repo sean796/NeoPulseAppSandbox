@@ -161,6 +161,22 @@ class Neo_Pulse_App_Dataforseo_Client {
 	}
 
 	/**
+	 * DataForSEO Labs rejects city location_code values (40501). Map known city codes to country.
+	 *
+	 * @param array<string,mixed> $body
+	 */
+	public static function labs_location_code_from_request_body( array $body ): int {
+		return self::labs_country_location_code( self::location_code_from_request_body( $body ) );
+	}
+
+	public static function labs_country_location_code( int $code ): int {
+		if ( in_array( $code, self::CITY_LOCATION_MAP, true ) ) {
+			return (int) self::LOCATION_MAP['Canada'];
+		}
+		return $code;
+	}
+
+	/**
 	 * @param array<string,mixed> $task
 	 */
 	public static function is_benign_empty_task( array $task ): bool {

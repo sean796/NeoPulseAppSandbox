@@ -467,6 +467,37 @@ describe("applyProductFactCheckResearchAndHtmlAudit Research References", () => 
     expect(referencesAt).toBeGreaterThan(researchParagraphAt);
     expect(attributionAt).toBeGreaterThan(referencesAt);
   });
+
+  it("rebuilds References after QC so own-site URLs cannot remain", async () => {
+    vi.mocked(runHarnessHtmlQualityControl).mockImplementation(async ({ html }) => {
+      return html.replace(
+        "</ul>",
+        '<li><a href="https://intheshadeflorida.com/blinds-repairs/">In the Shade repair page</a></li>\n</ul>',
+      );
+    });
+    const html = [
+      "<p>Intro about wood blinds repair.</p>",
+      '<p>See <a href="https://www.hunterdouglas.com/blinds/wood-blinds" data-fact-source="1">Hunter Douglas wood blinds</a>.</p>',
+      '<h2 id="research">Research</h2>',
+      "<p>Hardware and material requirements for wood blinds repair were evaluated against Hunter Douglas Parkland wood blinds operating mechanisms.</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Should I repair?</summary><p>Often yes.</p></details></div>',
+    ].join("\n");
+
+    const out = await applyProductFactCheckResearchAndHtmlAudit({
+      html,
+      site: {
+        id: "intheshade",
+        name: "In the Shade",
+        siteUrl: "https://intheshadeflorida.com",
+      } as never,
+      keyword: "wood blinds repair",
+      articleTitle: "How to Repair Wood Blinds",
+    });
+
+    expect(runHarnessHtmlQualityControl).toHaveBeenCalled();
+    expect(out).toContain('href="https://www.hunterdouglas.com/blinds/wood-blinds"');
+    expect(out).not.toContain("https://intheshadeflorida.com/blinds-repairs/");
+  });
 });
 
 describe("applyProductFactCheckResearchAndHtmlAudit post-QC floor", () => {

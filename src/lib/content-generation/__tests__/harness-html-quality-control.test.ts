@@ -351,5 +351,6 @@ describe("harness-html-quality-control", () => {
     expect(qcSrc).toContain("explained on our site");
     expect(qcSrc).toContain("date-token evergreen openers");
     expect(qcSrc).toContain("pulse-editorial-note");
+    expect(qcSrc).toContain("Never list the connected client's own pages");
   });
 });

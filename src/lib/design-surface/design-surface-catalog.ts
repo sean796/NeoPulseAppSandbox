@@ -46,6 +46,7 @@ export const DESIGN_TAB_KEYS = [
   "ppc",
   "spend",
   "tasks",
+  "archive",
 ] as const satisfies readonly Exclude<WhiteLabelReportTab, "all">[];
 
 export const DESIGN_SECTION_VISIBILITY_KEYS = [
@@ -171,6 +172,7 @@ export const DESIGN_TAB_CONTROLS: readonly { key: DesignTabKey; label: string }[
   { key: "ppc", label: "PPC" },
   { key: "spend", label: "Spend" },
   { key: "tasks", label: "Tasks" },
+  { key: "archive", label: "Archive Library" },
 ];
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -270,6 +272,7 @@ function defaultReportingDesign(): DesignDocument {
       ppc: true,
       spend: true,
       tasks: true,
+      archive: true,
       showDateMeta: true,
       showClientLogo: true,
       showKpiDeltas: true,

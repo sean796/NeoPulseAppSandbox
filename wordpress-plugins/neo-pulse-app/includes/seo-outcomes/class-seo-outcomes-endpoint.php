@@ -50,6 +50,12 @@ class Neo_Pulse_App_Seo_Outcomes_Endpoint {
 			return;
 		}
 
+		if ( $subpath === 'highlight-work-evidence' ) {
+			$res = Neo_Pulse_App_Seo_Outcomes_Highlight_Work::get_evidence( $body );
+			Neo_Pulse_App_Api_Dispatcher::send_json( $res, ! empty( $res['ok'] ) ? 200 : 400 );
+			return;
+		}
+
 		if ( $subpath === 'score' ) {
 			$res = Neo_Pulse_App_Seo_Outcomes_Store::score_outcomes( $body );
 			Neo_Pulse_App_Api_Dispatcher::send_json( $res, ! empty( $res['ok'] ) ? 200 : 400 );

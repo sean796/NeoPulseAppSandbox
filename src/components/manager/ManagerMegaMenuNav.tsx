@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import {
   NEO_PULSE_OPEN_REPORTING_OVERVIEW_EVENT,
   openOrganicReporting,
@@ -94,20 +95,20 @@ export function ManagerMegaMenuNav({
     managerTab === "organic-reporting";
 
   const resolveOrganicNavSite = useCallback((): WordPressSite | undefined => {
-    const enabled = sites.filter((s) => s.enabled !== false);
-    if (enabled.length === 0) return undefined;
+    const roster = sharedRosterSites(sites);
+    if (roster.length === 0) return undefined;
     if (activeWordPressSiteId) {
-      const byActive = enabled.find((s) => s.id === activeWordPressSiteId);
+      const byActive = roster.find((s) => s.id === activeWordPressSiteId);
       if (byActive) return byActive;
     }
-    return enabled[0];
+    return roster[0];
   }, [activeWordPressSiteId, sites]);
 
   const applyNavItemSelection = useCallback(
     (item: ManagerNavItem) => {
       if (item.children?.length) return;
       if (item.shareHub) {
-        const siteId = activeWordPressSiteId ?? sites.find((s) => s.enabled !== false)?.id;
+        const siteId = activeWordPressSiteId ?? sharedRosterSites(sites)[0]?.id;
         if (!siteId) return;
         const popup = window.open("", "_blank");
         void issueWhiteLabelShareLink({ siteId }).then((result) => {

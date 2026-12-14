@@ -34,6 +34,7 @@ describe("enforceExactFocusKeyword and natural meta grammar rules", () => {
 
   it("enforces natural grammar in meta rules and forbids estimator 'opening/openings' jargon in tables and prose", () => {
     expect(META_DESCRIPTION_ANTI_CLICKBAIT_RULE).toContain("Grammar and natural flow come first");
+    expect(META_DESCRIPTION_ANTI_CLICKBAIT_RULE).toContain("Need {focus keyword}?");
     expect(UNIFIED_COPY_FORMATTING_RULE).toContain(
       "Body prose, bullet labels, and meta descriptions (proper English grammar + sentence case)",
     );

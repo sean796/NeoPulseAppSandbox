@@ -55,7 +55,8 @@ ABSOLUTE REQUIREMENTS:
 ${isPage ? `- Naturally FRONT-LOAD the exact page title at the very beginning of the description, woven into a fluent sentence (for example: "Emergency Plumbing Repair Edmonton – fast, reliable help when you need it most.")
 - Do NOT wrap the title in quotes and do NOT repeat it multiple times` : `- Open on a concrete reader benefit (what the reader gains), never on the focus keyword or page title
 - The first sentence must NOT start with the focus keyword or the page title
-- The focus keyword may appear once later in the line, never as the first words
+- Weave the topic in proper English later in the line. Never paste the raw focus keyword
+- Never open with a stuffed query such as "Need {focus keyword}?" or "Looking for {focus keyword}?"
 - Do NOT paste the page title into the description`}
 - Include key service/benefit (GENERIC service terms, NOT business names)
 - End with a clear call to action ("Learn more", "Discover", "Find out", "Get started")
@@ -124,7 +125,8 @@ FRONT-LOAD TITLE NATURALLY:
 BENEFIT OPENER (REQUIRED):
 - The first sentence must open on a concrete reader benefit
 - Do NOT start with the PRIMARY KEYWORD or the PAGE TITLE (wrong: "Hunter Douglas Dealer Sherwood Park. Plan a...")
-- The primary keyword may appear once later in the sentence, never as the first words
+- Weave the topic later in proper English. Never paste the raw PRIMARY KEYWORD
+- Never open with a stuffed query such as "Need ${primaryKeyword}?" or "Looking for ${primaryKeyword}?"
 - Do NOT include the page title in the meta description`}
 
 WordPress content (for context only - create a NEW meta description, don't copy):

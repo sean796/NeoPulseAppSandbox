@@ -15,7 +15,7 @@ Output rules (apply to EVERY brief in the briefs array):
 ${BULK_WORDPRESS_POST_TITLE_RULE}
 - recommendedPrimaryKeyword: 2-5 word short-tail focus phrase; preserve any 4-digit year (19xx/20xx) from tagLabel, slug, or member titles when present (e.g. "2026 federal budget changes").
 - **Year in keyword → year in title (mandatory)**: If recommendedPrimaryKeyword contains a 4-digit year, recommendedTitle MUST include that **exact same year** (same digits). Never omit the year. Never substitute vague framing like "historical overview", "current rules", or "latest update" instead of the year. Forbidden example: keyword "2026 federal budget changes" → title "Federal Budget Changes: A Historical Overview".
-- recommendedMeta: 120-160 characters; no double quotes inside the value. If the keyword includes a year, include that year in recommendedMeta.
+- recommendedMeta: 120-160 characters of complete English; no double quotes inside the value. Use the keyword as context only. Never paste the keyword string. Never open with Need {keyword}? or Looking for {keyword}?. If the keyword includes a year, include that year in recommendedMeta.
 - combinedOutline: complete H2 headings for the new article.
 - whatToKeepFromEach: every member URL in that cluster; bullets are search intents or angles.
 - redirectOrCanonicalNote: brief note on how source URLs relate to the new post (internal linking).

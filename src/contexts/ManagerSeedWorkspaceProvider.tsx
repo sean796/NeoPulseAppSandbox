@@ -11,6 +11,7 @@ import React, {
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { getPublicSiteUrl } from "@/lib/wordpress-site-public-url";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import type { WordPressSite } from "@/components/integrations/types";
 
 import {
@@ -23,7 +24,7 @@ export function ManagerSeedWorkspaceProvider({ children }: { children: ReactNode
   const { sites } = useWordPressSites();
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
 
-  const enabledSites = useMemo(() => sites.filter((s) => s.enabled !== false), [sites]);
+  const enabledSites = useMemo(() => sharedRosterSites(sites), [sites]);
 
   const [mode, setModeInternal] = useState<ManagerWorkspaceSeedMode>(() =>
     enabledSites.length === 0 ? "temp" : "connected",

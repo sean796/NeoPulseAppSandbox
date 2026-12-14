@@ -23,7 +23,7 @@ function extraTextLinkSectionRules(hasLinkInventory: boolean): string {
 - ${EXTRA_TEXT_LINK_RULES}`;
 }
 
-/** Headings must include the page focus keyword as an exact phrase (case-insensitive). */
+/** Headings name the page topic in proper English. The keyword is context, not copy. */
 export function extraTextKeywordInHeadingsRule(primaryKeyword: string): string {
   const stored = primaryKeyword.trim();
   const writing = resolveWritingKeyword(stored);
@@ -32,10 +32,11 @@ export function extraTextKeywordInHeadingsRule(primaryKeyword: string): string {
       ? `\n- Stored ACF keyword (do not rewrite the field): "${stored}"`
       : "";
   return `HEADING RULE (critical):
-- The <h2> and <h3> must each include this **writing keyword** phrase: "${writing}"${storedNote}
-- Use canonical punctuation when standard (X-ray, e-commerce). Same words and word order as the writing keyword.
-- You may add words before or after the phrase (e.g. "${writing}: planning your visit").
-- Do not write generic headings that omit "${writing}".`;
+- The <h2> and <h3> must name this page topic in proper English: "${writing}"${storedNote}
+- Use the topic as context. Never copy or paste the raw keyword string into a heading.
+- Capitalize place names. Add articles and prepositions. Reorder words so the heading reads naturally.
+- Forbidden: a heading that is only the raw keyword, or a stuffed query such as "Need ${writing}?".
+- Do not write generic headings that drift off this topic.`;
 }
 
 function topicLockBlock(subjectLine: string, primaryKeyword: string): string {

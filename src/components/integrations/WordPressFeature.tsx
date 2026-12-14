@@ -35,6 +35,7 @@ import {
   propertyDashboardPath,
   propertySlugFromDashboardPath,
 } from "@/lib/properties/property-dashboard-slug";
+import { requestClientInsightLoad } from "@/lib/reporting/client-insight-load";
 
 interface WordPressFeatureProps {
   onEntityGeneration?: (site: WordPressSite, sitemapUrl: string) => void;
@@ -296,6 +297,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
       const site =
         tierFilteredSites.find((s) => s.id === siteId) ?? sites.find((s) => s.id === siteId);
       if (!site) return;
+      requestClientInsightLoad(siteId);
       openProfile(siteId);
       const path = propertyDashboardPath(site);
       if (location.pathname !== path) {

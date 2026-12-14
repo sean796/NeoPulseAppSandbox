@@ -346,7 +346,7 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 		}
 		$contract = "\n\nFIX MODE: Return JSON only: "
 			. '{"edits":[{"rowId":"B2","summary":"Short plain-English description of what was fixed","search":"exact live HTML substring","replace":"replacement HTML"}],"seoTitle":"","seoDescription":""}. '
-			. 'Produce concrete surgical edits for EVERY fixable failing row (cohesion, missing Research section before References/FAQ, unescaped & entities, repeated boilerplate, broken links/tags, FAQ extractability, etc.). '
+			. 'Produce concrete surgical edits for EVERY fixable failing row (cohesion, missing Research section before References/FAQ, unescaped & entities, repeated boilerplate, broken links/tags, FAQ extractability, etc.). References may list only third-party external URLs. Never add this client\'s own pages, blogs, or service URLs to References. '
 			. 'Copy search verbatim from PAGE HTML so it matches cleanly. Populate seoTitle or seoDescription only when F5 fails. Preserve tables, TOC, FAQ accordion, and passing sections.';
 		$user     = self::grade_user_prompt( $site, $page, $html, 'fix' )
 			. "\n\nFAILING ROWS JSON:\n" . wp_json_encode( array_values( $fail_rows ) )

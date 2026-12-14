@@ -350,7 +350,10 @@ class Neo_Pulse_App_Task_Execution_Coordinator {
 		}
 		$status = (string) ( $execution['status'] ?? '' );
 		if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
-			return array( 'ok' => false, 'error' => 'Execution already finished.' );
+			return array(
+				'ok'        => true,
+				'execution' => self::format_with_progress( $team_id, $execution_id ),
+			);
 		}
 
 		Neo_Pulse_App_Task_Execution_Store::update( $team_id, $execution_id, array( 'status' => 'cancelled' ) );

@@ -21,6 +21,7 @@ export function reportingSurfaceIdForTab(tab: WhiteLabelReportTab): SurfaceId {
     case "ppc":
       return "reporting.ppc";
     case "tasks":
+    case "archive":
       return "reporting.tasks";
     case "spend":
       return "reporting.spend";

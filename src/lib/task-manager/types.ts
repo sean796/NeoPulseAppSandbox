@@ -7,6 +7,13 @@ export type WorkspaceTaskRestore = {
   autoSeoJobUrls?: string[];
   /** URLs finished before interrupt (Restart skips these when present). */
   autoSeoCompletedUrls?: string[];
+  /** Posts or entity pages this fill job must create. */
+  fillTargetCount?: number;
+  /** Pages already published before an interrupt. */
+  fillUploadedPosts?: Array<{ url: string; postId?: number; title?: string }>;
+  fillPublishTime?: string;
+  fillMonth?: string;
+  fillTeamId?: number;
 };
 
 export type WorkspaceTask = {

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
 import { syncActiveWordPressSiteToServer } from "@/components/integrations/storage";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 
 import {
   ACTIVE_WP_SITE_STORAGE_KEY,
@@ -17,8 +18,8 @@ import {
 
 export function ActiveWordPressSiteProvider({ children }: { children: ReactNode }) {
   const { sites } = useWordPressSites();
-  const enabledSites = useMemo(() => sites.filter((s) => s.enabled !== false), [sites]);
-  const siteIdsKey = enabledSites.map((s) => s.id).join(",");
+  const rosterSites = useMemo(() => sharedRosterSites(sites), [sites]);
+  const siteIdsKey = rosterSites.map((s) => s.id).join(",");
 
   const [activeWordPressSiteId, setActiveWordPressSiteIdState] = useState<string | null>(() => {
     try {
@@ -55,7 +56,7 @@ export function ActiveWordPressSiteProvider({ children }: { children: ReactNode 
     setActiveWordPressSiteIdState((current) => {
       const keep = Boolean(current && sites.some((s) => s.id === current));
       if (keep) return current;
-      const fallback = enabledSites[0]?.id ?? sites[0]?.id ?? null;
+      const fallback = rosterSites[0]?.id ?? sites[0]?.id ?? null;
       if (!fallback || fallback === current) return current;
       try {
         localStorage.setItem(ACTIVE_WP_SITE_STORAGE_KEY, fallback);
@@ -65,7 +66,7 @@ export function ActiveWordPressSiteProvider({ children }: { children: ReactNode 
       void syncActiveWordPressSiteToServer(fallback);
       return fallback;
     });
-  }, [sites, enabledSites]);
+  }, [sites, rosterSites]);
 
   const value = useMemo(
     () => ({ activeWordPressSiteId, setActiveWordPressSiteId }),

@@ -145,7 +145,7 @@ class Neo_Pulse_App_Dataforseo_Mcp_Router {
 					'tasks' => array(
 						array(
 							'keywords'       => array_values( $body['keywords'] ),
-							'location_code'  => Neo_Pulse_App_Dataforseo_Client::location_code_from_request_body( $body ),
+							'location_code'  => Neo_Pulse_App_Dataforseo_Client::labs_location_code_from_request_body( $body ),
 							'language_code'  => Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' ),
 						),
 					),
@@ -156,7 +156,7 @@ class Neo_Pulse_App_Dataforseo_Mcp_Router {
 					'tasks' => array(
 						array(
 							'keywords'       => $body['keywords'] ?? array(),
-							'location_code'  => Neo_Pulse_App_Dataforseo_Client::location_code_from_request_body( $body ),
+							'location_code'  => Neo_Pulse_App_Dataforseo_Client::labs_location_code_from_request_body( $body ),
 							'language_code'  => Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' ),
 							'limit'          => isset( $body['limit'] ) ? (int) $body['limit'] : 20,
 						),
@@ -168,7 +168,7 @@ class Neo_Pulse_App_Dataforseo_Mcp_Router {
 					'tasks' => array(
 						array(
 							'keyword'        => (string) ( $body['keyword'] ?? '' ),
-							'location_code'  => Neo_Pulse_App_Dataforseo_Client::location_code_from_request_body( $body ),
+							'location_code'  => Neo_Pulse_App_Dataforseo_Client::labs_location_code_from_request_body( $body ),
 							'language_code'  => Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' ),
 							'depth'          => isset( $body['limit'] ) ? min( (int) $body['limit'], 4 ) : 1,
 						),
@@ -334,7 +334,7 @@ class Neo_Pulse_App_Dataforseo_Mcp_Router {
 					'tasks' => array(
 						array(
 							'pages'              => $pages,
-							'location_code'      => Neo_Pulse_App_Dataforseo_Client::location_code_from_request_body( $body ),
+							'location_code'      => Neo_Pulse_App_Dataforseo_Client::labs_location_code_from_request_body( $body ),
 							'language_code'      => Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' ),
 							'intersection_mode'  => $mode,
 						),
@@ -354,9 +354,9 @@ class Neo_Pulse_App_Dataforseo_Mcp_Router {
 					'language_code' => Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' ),
 				);
 				if ( isset( $body['location_code'] ) && is_numeric( $body['location_code'] ) ) {
-					$task['location_code'] = (int) $body['location_code'];
+					$task['location_code'] = Neo_Pulse_App_Dataforseo_Client::labs_country_location_code( (int) $body['location_code'] );
 				} else {
-					$task['location_code'] = Neo_Pulse_App_Dataforseo_Client::location_code_from_request_body( $body );
+					$task['location_code'] = Neo_Pulse_App_Dataforseo_Client::labs_location_code_from_request_body( $body );
 				}
 				foreach ( array( 'limit', 'offset' ) as $n ) {
 					if ( isset( $body[ $n ] ) && is_numeric( $body[ $n ] ) ) {

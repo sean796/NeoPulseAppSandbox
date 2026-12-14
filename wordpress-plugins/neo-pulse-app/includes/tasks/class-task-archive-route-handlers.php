@@ -37,7 +37,10 @@ class Neo_Pulse_App_Task_Archive_Route_Handlers {
 
 		if ( $sub === 'archive' && $method === 'POST' ) {
 			$completed = ! empty( $body['completed'] );
-			if ( $completed ) {
+			$site_id   = isset( $body['siteId'] ) ? trim( (string) $body['siteId'] ) : '';
+			if ( $completed && $site_id !== '' ) {
+				$result = Neo_Pulse_App_Task_Archive_Store::archive_completed_for_site( $team_id, $user_id, $site_id );
+			} elseif ( $completed ) {
 				$result = Neo_Pulse_App_Task_Archive_Store::archive_completed( $team_id, $user_id );
 			} else {
 				$ids = array();

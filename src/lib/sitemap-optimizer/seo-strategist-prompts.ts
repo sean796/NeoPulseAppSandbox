@@ -14,8 +14,8 @@ Think like an in-house SEO lead:
 export const MERGE_BRIEF_OUTPUT_RULES = `Output rules:
 - recommendedTitle: under 60 characters, no pipe suffix with site name.
 ${BULK_WORDPRESS_POST_TITLE_RULE}
-- recommendedPrimaryKeyword: 2-4 word short-tail focus phrase; weave this exact phrase once at the start per keyword weaving rules.
-- recommendedMeta: 120-160 characters, searcher-focused angle; no double quotes inside the value.
+- recommendedPrimaryKeyword: 2-4 word short-tail focus phrase. It is a topic label, not copy.
+- recommendedMeta: 120-160 characters of complete English. Use the keyword as context only. Never paste the keyword string. Never open with Need {keyword}? or Looking for {keyword}?. No double quotes inside the value.
 - combinedOutline: complete list of H2 section headings the article should include (every section needed to cover the topic and member angles).
 - whatToKeepFromEach: include every member URL; per source URL, bullets are distinct intent topics or angles that article must address (not merge instructions).
 - redirectOrCanonicalNote: advisory on 301 consolidation and internal links (no em dash).
@@ -28,7 +28,7 @@ export const STANDALONE_REFRESH_OUTPUT_RULES = `Hard rules:
 - action MUST be "refresh" for every URL (unless explicitly firm/company tagged in payload — then "keep" with unchanged title/meta).
 - proposedTitle: required, under 60 characters, SEO-focused (not identical copy-paste of current title unless already optimal).
 - proposedPrimaryKeyword: required, 2-4 word focus phrase aligned with GSC queries when available.
-- proposedMeta: required, 120-160 characters.
+- proposedMeta: required, 120-160 characters of complete English. Use the keyword as context only. Never paste the keyword string.
 ${BULK_WORDPRESS_POST_TITLE_RULE}
 - priority: high|medium|low from GSC opportunity and content quality gap.
 - rationale: one sentence on intent and improvement angle.

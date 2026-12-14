@@ -93,9 +93,14 @@ describe("reporting-fix-plan", () => {
 
   it("requires a similar-item style step on every page action", () => {
     const source = readFileSync(resolve(process.cwd(), "src/lib/reporting/reporting-fix-plan.ts"), "utf8");
-    expect(source).toContain("neo-pulse-reporting-fix-plan:v13:");
+    expect(source).toContain("neo-pulse-reporting-fix-plan:v14:");
     expect(source).toContain("find one similar live item on this site");
-    expect(source).toContain("match that design on the target page");
+    expect(source).toContain("match that design on the target page named by the task goal");
+    expect(source).toContain("The selected Priority Fix title is the task goal");
+    expect(source).toContain("If the title says Build, the plan builds that work through the last step and the expected impact");
+    expect(source).toContain("If the title says Build, name the new guides or pages this plan will create");
+    expect(source).toContain("Do not rewrite the goal into an update or upgrade of existing pages");
+    expect(source).not.toContain("rewrite the plan as an update to those existing pages");
     const sevenTodos = {
       ...SAMPLE_PLAN,
       todos: [

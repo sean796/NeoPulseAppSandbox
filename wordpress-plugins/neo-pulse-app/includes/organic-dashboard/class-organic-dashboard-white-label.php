@@ -645,7 +645,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 		if ( isset( $wpdb ) && ( $wpdb instanceof wpdb ) ) {
 			$tasks_table = $wpdb->prefix . 'neo_pulse_team_tasks';
 			$rows        = $wpdb->get_results(
-				"SELECT id, status, updated_at, payload_json FROM {$tasks_table} WHERE parent_task_id = 0 OR parent_task_id IS NULL ORDER BY updated_at DESC LIMIT 250",
+				"SELECT id, status, updated_at, payload_json FROM {$tasks_table} WHERE (parent_task_id = 0 OR parent_task_id IS NULL) AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 250",
 				ARRAY_A
 			);
 			if ( is_array( $rows ) ) {
@@ -679,10 +679,20 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 			}
 		}
 
+		$archived_ids = array();
+		if ( isset( $wpdb ) && ( $wpdb instanceof wpdb ) ) {
+			$archived_rows = $wpdb->get_col(
+				"SELECT id FROM {$wpdb->prefix}neo_pulse_team_tasks WHERE archived_at IS NOT NULL"
+			);
+			foreach ( is_array( $archived_rows ) ? $archived_rows : array() as $archived_id ) {
+				$archived_ids[ (int) $archived_id ] = true;
+			}
+		}
+
 		if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) ) {
 			foreach ( Neo_Pulse_App_Tasks_Repo_Sync::read_for_site( $site_id ) as $repo_entry ) {
 				$rid = (int) ( $repo_entry['id'] ?? 0 );
-				if ( $rid > 0 && ! isset( $merged[ $rid ] ) ) {
+				if ( $rid > 0 && ! isset( $merged[ $rid ] ) && empty( $archived_ids[ $rid ] ) ) {
 					$merged[ $rid ] = $repo_entry;
 				}
 			}

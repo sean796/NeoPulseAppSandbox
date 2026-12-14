@@ -352,4 +352,29 @@ describe("overview-research-disclosure", () => {
     expect(urls).toContain("https://energy.gov/guide");
     expect(urls.some((u) => u.includes("dminteriorsanddesign.com"))).toBe(false);
   });
+
+  it("never lists the connected site as a Reference even when sourceUrls includes own pages", () => {
+    const src = [
+      '<h2 id="research">Research</h2>',
+      "<p>Hardware requirements were checked against manufacturer documentation.</p>",
+      '<div class="flo-faq"><h2 id="faq">FAQ</h2><details open><summary>Q?</summary><p>A.</p></details></div>',
+    ].join("\n");
+    const out = insertResearchAndFactCheckingDisclosure({
+      html: src,
+      topic: "blind repair",
+      author: "Blind Magic",
+      reviewedLabel: "December 2026",
+      clientSiteUrl: "https://blindmagic.com",
+      sourceUrls: [
+        "https://help.hunterdouglas.com/hc/en-us/articles/42770291229076-PowerView-Battery-Wand-Identification",
+        "https://blindmagic.com/blinds-repairs/",
+        "https://blindmagic.com/blinds-repairs/service-price-list/",
+      ],
+    });
+    expect(out).toContain(
+      'href="https://help.hunterdouglas.com/hc/en-us/articles/42770291229076-PowerView-Battery-Wand-Identification"',
+    );
+    expect(out).not.toContain("https://blindmagic.com/blinds-repairs/");
+    expect(out).not.toContain("https://blindmagic.com/blinds-repairs/service-price-list/");
+  });
 });

@@ -38,17 +38,21 @@ export type TasksArchiveViewProps = {
   teamId: number;
   siteOptions: Array<{ id: string; name: string }>;
   onRestore: (archiveId: number) => Promise<boolean>;
+  lockedSiteId?: string;
+  title?: string;
 };
 
 export function TasksArchiveView({
   teamId,
   siteOptions,
   onRestore,
+  lockedSiteId,
+  title = "Archive",
 }: TasksArchiveViewProps): React.ReactElement {
   const [archives, setArchives] = useState<TaskArchiveSummary[]>([]);
   const [zips, setZips] = useState<TaskArchiveZipBundle[]>([]);
   const [search, setSearch] = useState("");
-  const [clientId, setClientId] = useState("all");
+  const [clientId, setClientId] = useState(lockedSiteId || "all");
   const [tier, setTier] = useState<TaskArchiveTier>("all");
   const [openArchiveId, setOpenArchiveId] = useState<number | null>(null);
   const [openZipId, setOpenZipId] = useState<number | null>(null);
@@ -173,7 +177,7 @@ export function TasksArchiveView({
       <div className={cn(STUDIO_COMPOSE_CENTER_CLASS, "min-h-0 max-w-6xl flex-1 overflow-hidden")}>
         <header className="flex h-11 shrink-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className={STUDIO_COMPOSE_HERO_TITLE_CLASS}>Archive</h1>
+            <h1 className={STUDIO_COMPOSE_HERO_TITLE_CLASS}>{title}</h1>
             <span className="min-w-[8rem] truncate text-base tabular-nums text-muted-foreground">{countLabel}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -210,13 +214,15 @@ export function TasksArchiveView({
             placeholder="Search archived tasks..."
             aria-label="Search archived tasks"
           />
-          <SelectField
-            placeholder="All clients"
-            value={clientId}
-            onValueChange={setClientId}
-            options={clientOptions}
-            width="md"
-          />
+          {lockedSiteId ? null : (
+            <SelectField
+              placeholder="All clients"
+              value={clientId}
+              onValueChange={setClientId}
+              options={clientOptions}
+              width="md"
+            />
+          )}
           <SelectField
             placeholder="Retention"
             value={tier}

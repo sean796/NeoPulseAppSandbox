@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Globe, UserCheck } from "lucide-react";
 import { getStoredSites } from "@/components/integrations/storage";
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { CHAT_ICON_BTN_CLASS } from "@/components/chat/chat-theme";
 import {
   getFlowAssistChatSettings,
@@ -13,9 +14,7 @@ import { Button } from "@/ui";
 const ACTIVE_WP_SITE_STORAGE_KEY = "neo-pulse-active-wp-site-id";
 
 function resolveActiveWordPressSite(): WordPressSite | null {
-  const sites = getStoredSites().filter(
-    (site) => site.enabled !== false && site.siteUrl?.trim(),
-  );
+  const sites = sharedRosterSites(getStoredSites());
   if (!sites.length) return null;
   try {
     const activeId = localStorage.getItem(ACTIVE_WP_SITE_STORAGE_KEY);

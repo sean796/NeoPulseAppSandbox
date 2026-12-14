@@ -93,6 +93,9 @@ describe("PropertyClientHighlights", () => {
     const all = screen.getByRole("menuitem", { name: "All" });
     const gsc = screen.getByRole("menuitem", { name: "GSC" });
     expect(all.closest("[role='menu']")?.className).toContain("min-w-[12.5rem]");
+    expect(all.closest("[role='menu']")?.className).toContain("overflow-y-auto");
+    expect(screen.getByRole("menuitem", { name: "Multimedia" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Schema" })).toBeTruthy();
     expect(all.className).toContain("bg-transparent");
     expect(gsc.className).toContain("bg-white/[0.03]");
     expect(gsc.className).toContain("focus:bg-white");
@@ -123,6 +126,28 @@ describe("PropertyClientHighlights", () => {
     expect(screen.getByText("Monthly sessions stayed ahead of the prior month.")).toBeTruthy();
     expect(screen.getByText("Refresh the homepage title.")).toBeTruthy();
     expect(screen.queryByText("Last 7 days, search clicks rose from 180 to 200 (+11%).")).toBeNull();
+  });
+
+  it("does not inject All-category pins into a Schema view", () => {
+    render(
+      <PropertyClientHighlights
+        meetingNotes={{
+          ...NOTES,
+          siteHighlights: [
+            "37 schema pages drove 1,020 GSC clicks.",
+            "/duette led with 202 GSC clicks and 244 GA4 views.",
+            "FAQPage markup is live on 12 listed pages.",
+          ],
+          nextMonthFocus: ["Add FAQ answers on the Duette page.", "Refresh Product schema on shutter pages."],
+        }}
+        categoryFocus={["schema"]}
+        pinnedLines={["Last 7 days, search clicks rose from 180 to 200.", "AI visibility stayed at 42.5 percent."]}
+      />,
+    );
+
+    expect(screen.getByText("37 schema pages drove 1,020 GSC clicks.")).toBeTruthy();
+    expect(screen.queryByText("Last 7 days, search clicks rose from 180 to 200.")).toBeNull();
+    expect(screen.queryByText("AI visibility stayed at 42.5 percent.")).toBeNull();
   });
 
   it("pins a highlight circle so that line stays marked", async () => {
@@ -183,24 +208,43 @@ describe("PropertyClientHighlights", () => {
     );
 
     expect(screen.queryByText("Open Reporting once to populate client highlights.")).toBeNull();
-    expect(screen.getAllByLabelText("Loading highlight").length).toBeGreaterThan(1);
+    expect(screen.getAllByLabelText("Loading highlight")).toHaveLength(5);
   });
 
-  it("shows unique short placeholders while highlights refresh, and keeps pinned lines", () => {
+  it("shows the same sheen placeholders when a category switch is loading", () => {
     render(
       <PropertyClientHighlights
         meetingNotes={NOTES}
+        categoryFocus={["ai"]}
+        onRefreshHighlights={() => {}}
+        refreshingHighlights
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Category focus" })).toHaveTextContent("AI");
+    expect(screen.queryByText("Monthly sessions stayed ahead of the prior month.")).toBeNull();
+    expect(screen.getAllByLabelText("Loading highlight")).toHaveLength(5);
+    expect(document.querySelectorAll(".highlight-load-sheen")).toHaveLength(5);
+  });
+
+  it("fills every highlight row with a placeholder while refresh runs, even with one pinned line", () => {
+    render(
+      <PropertyClientHighlights
+        meetingNotes={{
+          ...NOTES,
+          siteHighlights: ["AI visibility stayed at 42.5 percent."],
+          nextMonthFocus: [],
+        }}
         pinnedLines={["AI visibility stayed at 42.5 percent."]}
         onRefreshHighlights={() => {}}
         refreshingHighlights
       />,
     );
 
-    expect(screen.queryByText("Monthly sessions stayed ahead of the prior month.")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pin Monthly sessions stayed ahead of the prior month." })).toBeNull();
-    expect(screen.getByText("AI visibility stayed at 42.5 percent.")).toBeTruthy();
+    expect(screen.queryByText("AI visibility stayed at 42.5 percent.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unpin AI visibility stayed at 42.5 percent." })).toBeNull();
     const placeholders = screen.getAllByLabelText("Loading highlight");
-    expect(placeholders.length).toBeGreaterThan(1);
+    expect(placeholders).toHaveLength(5);
     const delays = placeholders.map((node) => {
       const bar = node.querySelector(".highlight-load-sheen");
       expect(bar).not.toBeNull();

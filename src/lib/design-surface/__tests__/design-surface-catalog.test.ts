@@ -239,6 +239,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "sites.client_highlights",
       "sites.client_priority",
       "sites.overview_news",
+      "sites.overview_clients",
       "sites.overview_highlights",
       "sites.overview_actions",
       "sites.overview_changelog",

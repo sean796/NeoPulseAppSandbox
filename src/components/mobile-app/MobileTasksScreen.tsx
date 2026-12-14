@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTeam } from "@/contexts/TeamContext";
 import { usePulseAssistContext } from "@/contexts/pulse-assist-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { MobileTaskCardList } from "@/components/mobile-app/MobileTaskCardList";
 import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
 import {
@@ -48,8 +49,7 @@ export function MobileTasksScreen({
 
   const siteOptions = useMemo(
     () =>
-      wpSites
-        .filter((site) => site.enabled !== false)
+      sharedRosterSites(wpSites)
         .map((site) => ({ id: site.id, name: site.name.trim() || site.siteUrl })),
     [wpSites],
   );

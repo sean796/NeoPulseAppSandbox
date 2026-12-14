@@ -41,7 +41,7 @@ For EVERY url in allowedUrls return exactly one result object with that exact ur
 Meta rules (always):
 - metaDescription: 130-155 characters, natural language, specific value for the searcher, neutral tone, standard sentence case (capitalize the first word of the sentence and proper nouns/trademarks only).
 - ${META_DESCRIPTION_ANTI_CLICKBAIT_RULE}
-- **Grammar and natural flow come first**: Never dump the focusKeyword at the start with a colon, dash, or comma (e.g. FORBIDDEN: "energy efficient windows science: How Low-E..."). Weave the topic words from focusKeyword naturally into a complete, grammatically sound sentence using prepositions, articles, and natural word order. Do not add brand or site names. Do not paste JSON briefs into output.
+- **Grammar and natural flow come first**: Never dump the focusKeyword at the start with a colon, dash, or comma (e.g. FORBIDDEN: "energy efficient windows science: How Low-E..."). Use focusKeyword as context only. Never copy or paste that string into the sentence. Write complete English with prepositions, articles, and capitalized place names. Never open with Need {focusKeyword}? or Looking for {focusKeyword}?. Do not add brand or site names. Do not paste JSON briefs into output.
 - Use seoResearchBrief as primary intent signal per row.
 
 Title rules (only when includeTitle is true for that row):

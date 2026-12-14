@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { CheckCircle2, ChevronDown, Circle, ExternalLink } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle } from "lucide-react";
+import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import type {
   WhiteLabelClientTask,
   WhiteLabelTaskStat,
@@ -71,10 +72,11 @@ function DocLink({ docUrl }: { docUrl?: string | null }) {
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      className="inline-flex shrink-0 items-center gap-1 rounded bg-[#84bd00]/15 px-2.5 py-1 text-base font-medium text-[#a3e635] transition-colors hover:bg-[#84bd00]/25"
+      title="Google Doc"
+      aria-label="Google Doc"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-black hover:bg-zinc-950"
     >
-      Report Doc
-      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
+      <GoogleDocBrandIcon className="h-5 w-5" />
     </a>
   );
 }
@@ -404,10 +406,10 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-l-2 border-[#84bd00] pl-3">
-        <h2 className="text-base font-bold uppercase tracking-wider text-white">
+        <h2 className="text-base font-bold uppercase tracking-wider text-[var(--wl-ink)]">
           Tasks &amp; Deliverables
         </h2>
-        <span className="text-base tabular-nums text-zinc-400">
+        <span className="text-base tabular-nums text-[var(--wl-ink)]">
           {openTasks.length} active · {doneTasks.length} completed
         </span>
       </div>

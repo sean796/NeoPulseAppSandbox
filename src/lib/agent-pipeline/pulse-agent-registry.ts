@@ -34,7 +34,7 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     label: "AISEO Meta Description Optimizer",
     category: "meta",
     domain: "aiseo",
-    reason: "Writes a 130-150 character SERP meta description containing the exact focus keyword phrase and specific searcher value.",
+    reason: "Writes a 130-150 character SERP meta description in proper English, with the topic woven naturally and no raw keyword paste.",
     useMasterInstructions: true,
     sourceModule: "src/hooks/overview/use-overview-ai-optimize.ts",
   },
@@ -386,6 +386,15 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     reason:
       "Synthesizes portfolio-wide highlights, anomalies, warnings, immediate actions, recommendations, and 1-sentence site callouts from weekly summary metrics.",
     sourceModule: "src/lib/reporting/reporting-overview-brief.ts",
+  },
+  {
+    id: "reporting.overview.recent-trend",
+    label: "Reporting Recent Trend Decision Engine",
+    category: "decision",
+    domain: "reporting",
+    reason:
+      "Scores last-7-day GA4, GSC, GBP, AI, and leads signals for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
+    sourceModule: "src/lib/reporting/reporting-recent-trend.ts",
   },
   {
     id: "reporting.overview.site-highlights",

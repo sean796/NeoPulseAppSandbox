@@ -54,7 +54,7 @@ export const AISEO_ROW_ARTIFACT_REGISTRY: Record<AiseoFileSlotRunKind, AiseoRowA
     category: "meta",
     agentKind: "meta",
     label: "Meta Description (MD)",
-    reason: "Writes a 130-150 character SERP meta description containing the exact focus keyword and specific buyer value.",
+    reason: "Writes a 130-150 character SERP meta description in proper English, with the topic woven naturally and no raw keyword paste.",
     elementSlotTitle: "AI meta",
     elementFileName: "ai-meta.json",
     pipelineTitles: ["AI meta", AISEO_POST_CONTENT_SLOT_TITLE, AISEO_WP_UPLOAD_SLOT_TITLE],

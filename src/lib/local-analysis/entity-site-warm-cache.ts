@@ -1,4 +1,5 @@
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import {
   getBulkGenerationWpInventoryIfReady,
   seedBulkGenerationWpInventoryFromBundle,
@@ -405,8 +406,8 @@ export function bootstrapSitePrefetchForSite(site: WordPressSite): void {
 
 /** First app load: hydrate active site from disk, then warm. */
 export function bootstrapEntitySiteWarmOnAppLoad(sites: WordPressSite[]): void {
-  const enabled = sites.filter((s) => s.enabled !== false);
-  if (enabled.length === 0) return;
+  const roster = sharedRosterSites(sites);
+  if (roster.length === 0) return;
 
   let storedActiveId: string | null = null;
   try {
@@ -416,7 +417,7 @@ export function bootstrapEntitySiteWarmOnAppLoad(sites: WordPressSite[]): void {
   }
 
   const activeSite =
-    (storedActiveId ? enabled.find((s) => s.id === storedActiveId) : undefined) ?? enabled[0];
+    (storedActiveId ? roster.find((s) => s.id === storedActiveId) : undefined) ?? roster[0];
   if (!activeSite) return;
 
   void bootstrapSitePrefetchForSite(activeSite);

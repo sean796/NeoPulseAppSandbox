@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useLayoutEffect } from "react";
 import type { Location, NavigateFunction } from "react-router-dom";
 import type { QueryClient } from "@tanstack/react-query";
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import {
   readStoredManagerSettingsCluster,
   writeStoredManagerSettingsCluster,
@@ -259,11 +260,11 @@ export function useIndexManagerNavigation({
   }, [openOrganicReportingTab]);
 
   const navigateToOrganicReporting = useCallback(() => {
-    const enabled = sites.filter((s) => s.enabled !== false);
+    const roster = sharedRosterSites(sites);
     const site =
       (activeWordPressSiteId
-        ? enabled.find((s) => s.id === activeWordPressSiteId)
-        : undefined) ?? enabled[0];
+        ? roster.find((s) => s.id === activeWordPressSiteId)
+        : undefined) ?? roster[0];
     if (site) {
       openOrganicReportingTab(site.id);
       return;

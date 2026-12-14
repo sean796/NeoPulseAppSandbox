@@ -153,7 +153,7 @@ export const TITLE_ANTI_CLICKBAIT_RULE = `**SEO editorial standard (mandatory)**
 /** Editorial judgment for accurate, neutral, non-clickbait meta descriptions. */
 export const META_DESCRIPTION_ANTI_CLICKBAIT_RULE = `**SEO editorial standard (mandatory)**:
 - Act as a senior SEO content specialist. Use editorial judgment to summarize the page accurately in **neutral**, factual language and communicate its concrete value to the searcher.
-- **Grammar and natural flow come first**: Write complete, fluent sentences in standard sentence case. Never front-load or shove a raw keyword phrase at the start with a colon, dash, or comma (e.g. never write "keyword phrase: How X works..."). Reorder keyword tokens or add prepositions/articles as needed so the sentence reads naturally.
+- **Grammar and natural flow come first**: Write complete, fluent sentences in standard sentence case. Never front-load or shove a raw keyword phrase at the start with a colon, dash, or comma (e.g. never write "keyword phrase: How X works..."). Never paste the focus keyword as a search query, including openers like "Need {focus keyword}?" or "Looking for {focus keyword}?". Reorder keyword tokens, capitalize place names, and add prepositions or articles so the sentence reads naturally.
 - Prefer plain, restrained wording. Reject clickbait, sensationalism, manufactured urgency, exaggerated importance, empty promotional claims, and sales-driven calls to action.
 - Avoid promotional hype verbs and marketing stock language such as boost, maximize, unlock, and similar. Prefer calm, descriptive phrasing over salesy intensity.
 - Keep every claim proportionate to what the page actually supports.`;

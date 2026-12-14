@@ -40,6 +40,7 @@ class Neo_Pulse_App_Task_Archive_Cron {
 			return;
 		}
 		Neo_Pulse_App_Task_Archive_Store::install_tables();
+		Neo_Pulse_App_Task_Archive_Store::archive_completed_all_teams();
 		Neo_Pulse_App_Task_Archive_Zip::compact_all_teams();
 	}
 }

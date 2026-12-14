@@ -27,6 +27,9 @@ import {
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
+import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
+import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
+import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import { CLIENT_SCROLL_LIST_CLASS, CLIENT_SCROLL_ROW_CLASS, CLIENT_WIDGET_TITLE_PILL_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
@@ -41,6 +44,7 @@ import {
 import {
   hasCachedHighlightFocusNotesForSite,
   highlightCategoryFocusKey,
+  normalizeHighlightCategoryFocus,
   readCachedHighlightFocusNotes,
   readHighlightCategoryFocus,
   readPinnedHighlightLines,
@@ -48,6 +52,12 @@ import {
   writeHighlightCategoryFocus,
   writePinnedHighlightLines,
 } from "@/lib/reporting/reporting-site-highlights";
+import {
+  consumeClientInsightLoad,
+  readClientInsightLoadVersion,
+  requestClientInsightLoad,
+  subscribeClientInsightLoad,
+} from "@/lib/reporting/client-insight-load";
 import { openOrganicReporting } from "@/lib/reporting-nav";
 import {
   createProjectTask,
@@ -57,7 +67,6 @@ import {
   fetchTaskProjects,
   updateTask,
 } from "@/lib/tasks-api-projects";
-import { archiveTask, archiveTasks } from "@/lib/tasks-api-archive";
 import type { TaskStatus, TeamTask } from "@/lib/tasks-types";
 import {
   computeReportingMetricsFingerprint,
@@ -65,8 +74,10 @@ import {
   readCachedReportingOverviewSnapshot,
   REPORTING_OVERVIEW_SNAPSHOT_VERSION,
   readCustomPriorityFixesBySite,
+  dismissOnePriorityFixTitle,
   readDismissedPriorityFixTitles,
   readDonePriorityFixesBySite,
+  takeUndismissedPriorityFixes,
   readLatestCachedReportingOverviewBrief,
   readPriorityFixTitleOverrides,
   updateCachedSiteMeetingNotes,
@@ -91,13 +102,23 @@ import {
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
-  weekGrowthPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-metrics";
 import { toneMeta } from "@/lib/task-summary-email/task-summary-email-types";
 import { isWhiteLabelOk, issueWhiteLabelShareLink } from "@/lib/white-label-report/white-label-report-api";
-import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
+import {
+  readCachedTeamTasks,
+  writeCachedTeamTasks,
+} from "@/lib/reporting/client-report-team-tasks-cache";
+import {
+  siteRunJustFinished,
+  snapshotRunStatuses,
+} from "@/lib/reporting/client-report-priority-reload";
+import {
+  legacyConnectedSiteTaskTitle,
+  stripConnectedSiteTaskTitle,
+} from "@/lib/tasks-connected-site-title";
 
 const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string; Icon: LucideIcon }> = {
   neo_mcp: { label: "Neo MCP edit", color: "#22d3ee", Icon: Wrench },
@@ -109,8 +130,6 @@ const CARD_ACTION_PILL =
 
 const CARD_ACTION_DISC = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full";
 
-const PRIORITY_ROW_FADE_MS = 180;
-
 function sortOpenThenDone<T extends { done: boolean }>(rows: T[]): T[] {
   const open: T[] = [];
   const done: T[] = [];
@@ -118,35 +137,6 @@ function sortOpenThenDone<T extends { done: boolean }>(rows: T[]): T[] {
     (row.done ? done : open).push(row);
   }
   return [...open, ...done];
-}
-
-const TEAM_TASKS_CACHE_KEY = "neo-pulse-client-report-team-tasks:v1";
-
-function teamTasksCacheKey(teamId: number): string {
-  return `${TEAM_TASKS_CACHE_KEY}:${teamId}`;
-}
-
-function readCachedTeamTasks(teamId: number): TeamTask[] | null {
-  try {
-    const raw = readScopedStorage(teamTasksCacheKey(teamId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return null;
-    return parsed.filter(
-      (row): row is TeamTask =>
-        Boolean(row) &&
-        typeof row === "object" &&
-        typeof (row as TeamTask).id === "number" &&
-        typeof (row as TeamTask).title === "string" &&
-        typeof (row as TeamTask).status === "string",
-    );
-  } catch {
-    return null;
-  }
-}
-
-function writeCachedTeamTasks(teamId: number, tasks: TeamTask[]): void {
-  writeScopedStorage(teamTasksCacheKey(teamId), JSON.stringify(tasks));
 }
 
 function MetricPill({ pill }: { pill: DeltaPill | null }) {
@@ -199,6 +189,11 @@ export function PropertyClientReport({
   const { startRunFromTask, runs } = useAgentRunsContext();
   const [teamTasks, setTeamTasks] = useState<TeamTask[]>([]);
   const [teamTasksReady, setTeamTasksReady] = useState(false);
+  const [priorityReloading, setPriorityReloading] = useState(false);
+  const runStatusByIdRef = useRef<Map<number, string> | null>(null);
+  const priorityReloadGenRef = useRef(0);
+  const teamTaskIdsRef = useRef<number[]>([]);
+  teamTaskIdsRef.current = teamTasks.map((task) => task.id);
   const [shareState, setShareState] = useState<"idle" | "busy" | "copied" | "error">("idle");
   const [notesOpen, setNotesOpen] = useState(false);
   const [selectedFixTarget, setSelectedFixTarget] = useState<SelectedFixModalTarget | null>(null);
@@ -256,18 +251,70 @@ export function PropertyClientReport({
     writeCachedTeamTasks(teamId, teamTasks);
   }, [teamId, teamTasks, teamTasksReady]);
 
+  useEffect(() => {
+    runStatusByIdRef.current = null;
+  }, [siteId, teamId]);
+
+  useEffect(() => {
+    if (!teamId || !teamTasksReady) return;
+    const finished = siteRunJustFinished(
+      runStatusByIdRef.current,
+      runs,
+      siteId,
+      teamTaskIdsRef.current,
+    );
+    runStatusByIdRef.current = snapshotRunStatuses(runs);
+    if (!finished) return;
+    const gen = ++priorityReloadGenRef.current;
+    setPriorityReloading(true);
+    void fetchAllTeamTasks(teamId)
+      .then((all) => {
+        if (gen !== priorityReloadGenRef.current) return;
+        setTeamTasks(all);
+      })
+      .finally(() => {
+        if (gen !== priorityReloadGenRef.current) return;
+        setPriorityReloading(false);
+      });
+  }, [runs, siteId, teamId, teamTasksReady]);
+
   const clientTasks = useMemo(
     () =>
       teamTasks
         .filter(
           (t) =>
             !t.archivedAt &&
-            t.status !== "done" &&
             (t.wordpressSiteId === siteId || (t.wordpressSiteIds ?? []).includes(siteId)),
         )
         .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")),
     [teamTasks, siteId],
   );
+
+  const renamedTaskIdsRef = useRef(new Set<number>());
+  useEffect(() => {
+    if (!teamId || !teamTasksReady || !siteName.trim()) return;
+    const siteTasks = teamTasks.filter(
+      (task) =>
+        task.wordpressSiteId === siteId || (task.wordpressSiteIds ?? []).includes(siteId),
+    );
+    const taken = new Set(teamTasks.map((task) => task.title.trim().toLowerCase()));
+    for (const task of siteTasks) {
+      if (renamedTaskIdsRef.current.has(task.id)) continue;
+      const nextTitle = stripConnectedSiteTaskTitle(siteName, task.title).slice(0, 180);
+      if (!nextTitle || nextTitle === task.title) continue;
+      if (taken.has(nextTitle.toLowerCase())) continue;
+      renamedTaskIdsRef.current.add(task.id);
+      taken.delete(task.title.trim().toLowerCase());
+      taken.add(nextTitle.toLowerCase());
+      void updateTask(teamId, task.id, { title: nextTitle }).then((res) => {
+        if (!res.ok || !res.task) {
+          renamedTaskIdsRef.current.delete(task.id);
+          return;
+        }
+        setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? res.task! : row)));
+      });
+    }
+  }, [siteId, siteName, teamId, teamTasks, teamTasksReady]);
 
   const docUrlByTaskId = useMemo(() => {
     const map = new Map<number, string>();
@@ -291,9 +338,13 @@ export function PropertyClientReport({
 
   const docUrlForTitle = useCallback(
     (title: string): string | null => {
-      const full = `${siteName}: ${title}`.slice(0, 180);
+      const plain = stripConnectedSiteTaskTitle(siteName, title);
+      const full = legacyConnectedSiteTaskTitle(siteName, plain);
       const task = clientTasks.find(
-        (entry) => entry.title === full || entry.title === title || entry.title.endsWith(`: ${title}`),
+        (entry) =>
+          entry.title === full ||
+          entry.title === plain ||
+          stripConnectedSiteTaskTitle(siteName, entry.title) === plain,
       );
       if (!task) return null;
       return docUrlByTaskId.get(task.id) ?? null;
@@ -354,6 +405,7 @@ export function PropertyClientReport({
     () => (metrics ? computeReportingMetricsFingerprint(metrics) : ""),
     [metrics],
   );
+  const recentTrend = useReportingRecentTrend(metrics);
 
   const handleSendFixToTasks = useCallback(
     async (
@@ -401,7 +453,8 @@ export function PropertyClientReport({
           fix,
           plan,
         });
-        const title = `${targetSiteName}: ${fix.title}`;
+        const title = stripConnectedSiteTaskTitle(targetSiteName, fix.title).slice(0, 180);
+        const legacyTitle = legacyConnectedSiteTaskTitle(targetSiteName, title);
         const fields = {
           title,
           description: formatDetailedPlanForTask(fix, plan, null, clientCard?.siteUrl || siteUrl),
@@ -413,7 +466,7 @@ export function PropertyClientReport({
         };
         const existing = teamTasks.find(
           (task) =>
-            task.title === title &&
+            (task.title === title || task.title === legacyTitle) &&
             (task.wordpressSiteId === targetSiteId ||
               (task.wordpressSiteIds ?? []).includes(targetSiteId)),
         );
@@ -467,8 +520,7 @@ export function PropertyClientReport({
 
   const [dismissedFixRevision, setDismissedFixRevision] = useState(0);
   const dismissedFixTitles = useMemo(() => {
-    const stored = readDismissedPriorityFixTitles()[siteId] ?? [];
-    return new Set(stored.map((title) => title.trim().toLowerCase()));
+    return readDismissedPriorityFixTitles()[siteId] ?? [];
   }, [dismissedFixRevision, siteId]);
 
   const [customFixRevision, setCustomFixRevision] = useState(0);
@@ -484,64 +536,14 @@ export function PropertyClientReport({
   const planRegenKeysRef = useRef(new Set<string>());
   const [planRegenRevision, setPlanRegenRevision] = useState(0);
   const customFixes = useMemo(() => {
-    return (readCustomPriorityFixesBySite()[siteId] ?? []).filter(
-      (fix) => !dismissedFixTitles.has(fix.title.trim().toLowerCase()),
-    );
-  }, [customFixRevision, dismissedFixTitles, siteId]);
+    return readCustomPriorityFixesBySite()[siteId] ?? [];
+  }, [customFixRevision, siteId]);
 
   const [doneFixRevision, setDoneFixRevision] = useState(0);
   const doneFixTitles = useMemo(() => {
     const stored = readDonePriorityFixesBySite()[siteId] ?? [];
     return new Set(stored.map((fix) => fix.title.trim().toLowerCase()));
   }, [doneFixRevision, siteId]);
-
-  const removeArchivedTasks = useCallback((ids: number[]) => {
-    if (ids.length === 0) return;
-    const gone = new Set(ids);
-    setTeamTasks((prev) => prev.filter((row) => !gone.has(row.id)));
-  }, []);
-
-  const archiveAttemptedRef = useRef(new Set<number>());
-  const archiveProfileTasks = useCallback(
-    async (tasks: TeamTask[]) => {
-      if (!teamId || tasks.length === 0) return;
-      const ids = tasks.map((task) => task.id).filter((id) => !archiveAttemptedRef.current.has(id));
-      if (ids.length === 0) return;
-      ids.forEach((id) => archiveAttemptedRef.current.add(id));
-      const result =
-        ids.length === 1
-          ? await archiveTask(teamId, ids[0]).then((res) => ({
-              archivedIds: res.ok ? ids : [],
-            }))
-          : await archiveTasks(teamId, ids).then((res) => ({
-              archivedIds: res.archived.map((row) => row.taskId),
-            }));
-      removeArchivedTasks(result.archivedIds);
-    },
-    [removeArchivedTasks, teamId],
-  );
-
-  useEffect(() => {
-    if (!teamId || !teamTasksReady) return;
-    const targets = teamTasks.filter((task) => {
-      if (task.archivedAt) return false;
-      const onSite = task.wordpressSiteId === siteId || (task.wordpressSiteIds ?? []).includes(siteId);
-      if (!onSite) return false;
-      if (task.status === "done") return true;
-      const stamp = Date.parse(task.completedAt || task.updatedAt || task.createdAt);
-      if (!Number.isFinite(stamp)) return false;
-      const now = new Date();
-      const day = now.getDay();
-      const thisMonday = new Date(now);
-      thisMonday.setHours(0, 0, 0, 0);
-      thisMonday.setDate(thisMonday.getDate() - (day === 0 ? 6 : day - 1));
-      const lastMonday = new Date(thisMonday);
-      lastMonday.setDate(lastMonday.getDate() - 7);
-      return stamp >= lastMonday.getTime() && stamp < thisMonday.getTime();
-    });
-    if (targets.length === 0) return;
-    void archiveProfileTasks(targets);
-  }, [archiveProfileTasks, siteId, teamId, teamTasks, teamTasksReady]);
 
   const setTaskStatus = useCallback(
     async (task: TeamTask, status: TaskStatus) => {
@@ -552,13 +554,9 @@ export function PropertyClientReport({
         setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? task : row)));
         return;
       }
-      if (status === "done") {
-        await archiveProfileTasks([res.task]);
-        return;
-      }
       setTeamTasks((prev) => prev.map((row) => (row.id === task.id ? res.task! : row)));
     },
-    [archiveProfileTasks, teamId],
+    [teamId],
   );
 
   const rememberFixDone = useCallback(
@@ -578,56 +576,36 @@ export function PropertyClientReport({
     (fix: PriorityFix) => {
       const nextDone = !doneFixTitles.has(fix.title.trim().toLowerCase());
       rememberFixDone(fix, nextDone);
-      if (!nextDone) return;
       const key = fix.title.trim().toLowerCase();
       const prefix = `${siteName}: `;
-      const matched = clientTasks.filter((task) => {
+      const nextStatus: TaskStatus = nextDone ? "done" : "todo";
+      for (const task of clientTasks) {
         const taskTitle = task.title.startsWith(prefix) ? task.title.slice(prefix.length) : task.title;
-        return taskTitle.trim().toLowerCase() === key || task.title.trim().toLowerCase() === key;
-      });
-      if (matched.length > 0) void archiveProfileTasks(matched);
+        if (taskTitle.trim().toLowerCase() !== key && task.title.trim().toLowerCase() !== key) continue;
+        if (task.status === nextStatus) continue;
+        void setTaskStatus(task, nextStatus);
+      }
     },
-    [archiveProfileTasks, clientTasks, doneFixTitles, rememberFixDone, siteName],
+    [clientTasks, doneFixTitles, rememberFixDone, setTaskStatus, siteName],
   );
-
-  const [fadingRowKey, setFadingRowKey] = useState<string | null>(null);
-  const fadeTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (fadeTimerRef.current != null) window.clearTimeout(fadeTimerRef.current);
-    };
-  }, []);
-
-  const runPriorityDoneFade = useCallback((rowKey: string, apply: () => void) => {
-    if (fadingRowKey) return;
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) {
-      apply();
-      return;
-    }
-    setFadingRowKey(rowKey);
-    fadeTimerRef.current = window.setTimeout(() => {
-      apply();
-      setFadingRowKey(null);
-      fadeTimerRef.current = null;
-    }, PRIORITY_ROW_FADE_MS);
-  }, [fadingRowKey]);
 
   const dismissFix = useCallback(
     (fix: PriorityFix) => {
       const current = readDismissedPriorityFixTitles();
       const siteTitles = current[siteId] ?? [];
-      if (!siteTitles.some((title) => title.trim().toLowerCase() === fix.title.trim().toLowerCase())) {
-        writeDismissedPriorityFixTitles({ ...current, [siteId]: [...siteTitles, fix.title] });
-      }
+      writeDismissedPriorityFixTitles({
+        ...current,
+        [siteId]: dismissOnePriorityFixTitle(siteTitles, fix.title),
+      });
       const custom = readCustomPriorityFixesBySite();
       const siteCustom = custom[siteId] ?? [];
-      const nextCustom = siteCustom.filter(
-        (row) => row.title.trim().toLowerCase() !== fix.title.trim().toLowerCase(),
-      );
+      let removedCustom = false;
+      const nextCustom = siteCustom.filter((row) => {
+        if (removedCustom) return true;
+        if (row.title.trim().toLowerCase() !== fix.title.trim().toLowerCase()) return true;
+        removedCustom = true;
+        return false;
+      });
       if (nextCustom.length !== siteCustom.length) {
         writeCustomPriorityFixesBySite({ ...custom, [siteId]: nextCustom });
         setCustomFixRevision((n) => n + 1);
@@ -696,7 +674,7 @@ export function PropertyClientReport({
       }
       if (!projectId) return false;
       const res = await createProjectTask(teamId, projectId, {
-        title: `${siteName}: ${recommendation.title}`,
+        title: stripConnectedSiteTaskTitle(siteName, recommendation.title).slice(0, 180),
         description: [...recommendation.pages.map((page) => `- ${page}`), recommendation.detail].join("\n"),
         status: "todo",
         wordpressSiteId: siteId,
@@ -753,6 +731,11 @@ export function PropertyClientReport({
     (categoryFocusKey === "all" && !anyFocusCache ? briefMeetingNotes : null);
   const highlightsLoadKeyRef = useRef("");
   const highlightsGenRef = useRef(0);
+  const [insightLoadVersion, setInsightLoadVersion] = useState(() => readClientInsightLoadVersion());
+
+  useEffect(() => subscribeClientInsightLoad(() => {
+    setInsightLoadVersion(readClientInsightLoadVersion());
+  }), []);
 
   useEffect(() => {
     setCategoryFocus(readHighlightCategoryFocus(siteId));
@@ -772,17 +755,26 @@ export function PropertyClientReport({
   }, [categoryFocus, metricsFingerprint, siteId]);
 
   useEffect(() => {
-    if (!metrics || !metricsFingerprint || meetingNotes) return;
+    if (!metrics || !metricsFingerprint || !teamTasksReady) return;
+    if (!consumeClientInsightLoad(siteId)) return;
     const loadKey = `${siteId}:${metricsFingerprint}:${categoryFocusKey}`;
     if (highlightsLoadKeyRef.current === loadKey) return;
+    if (highlightsLoadKeyRef.current === "" && meetingNotes) {
+      highlightsLoadKeyRef.current = loadKey;
+      return;
+    }
     highlightsLoadKeyRef.current = loadKey;
     const token = ++highlightsGenRef.current;
     setRefreshingHighlights(true);
     setHighlightRefreshError(null);
+    const completedTasks = clientTasks
+      .filter((task) => task.status === "done")
+      .map((task) => task.title);
     void refreshSiteHighlights({
       metrics,
       siteId,
       categoryFocus,
+      completedTasks,
     })
       .then(() => {
         if (token !== highlightsGenRef.current) return;
@@ -799,20 +791,41 @@ export function PropertyClientReport({
         if (token !== highlightsGenRef.current) return;
         setRefreshingHighlights(false);
       });
-  }, [categoryFocus, categoryFocusKey, meetingNotes, metrics, metricsFingerprint, siteId]);
+  }, [categoryFocus, categoryFocusKey, clientTasks, insightLoadVersion, meetingNotes, metrics, metricsFingerprint, siteId, teamTasksReady]);
   const generatedFixes = (callout?.fixes ?? [])
     .map((fix) => {
       const override = (readPriorityFixTitleOverrides()[siteId] ?? []).find(
         (row) => row.from.trim().toLowerCase() === fix.title.trim().toLowerCase(),
       );
-      return override ? { ...fix, title: override.title } : fix;
-    })
-    .filter((fix) => !dismissedFixTitles.has(fix.title.trim().toLowerCase()));
+      const titled = override ? { ...fix, title: override.title } : fix;
+      return { ...titled, title: stripConnectedSiteTaskTitle(siteName, titled.title) };
+    });
   const generatedFixKeys = new Set(generatedFixes.map((fix) => fix.title.trim().toLowerCase()));
-  const fixes = [
-    ...generatedFixes,
-    ...customFixes.filter((fix) => !generatedFixKeys.has(fix.title.trim().toLowerCase())),
-  ];
+  const listedCustomFixes = customFixes
+    .map((fix) => ({ ...fix, title: stripConnectedSiteTaskTitle(siteName, fix.title) }))
+    .filter((fix) => !generatedFixKeys.has(fix.title.trim().toLowerCase()));
+  const listedFixKeys = new Set([
+    ...generatedFixKeys,
+    ...listedCustomFixes.map((fix) => fix.title.trim().toLowerCase()),
+  ]);
+  const keptDoneFixes = (readDonePriorityFixesBySite()[siteId] ?? [])
+    .map((fix) => ({ ...fix, title: stripConnectedSiteTaskTitle(siteName, fix.title) }))
+    .filter((fix) => !listedFixKeys.has(fix.title.trim().toLowerCase()));
+  const fixes = takeUndismissedPriorityFixes(
+    [...generatedFixes, ...listedCustomFixes, ...keptDoneFixes],
+    dismissedFixTitles,
+    (fix) => fix.title,
+  );
+  const openedPlanRef = useRef("");
+  useEffect(() => {
+    const planTitle = new URLSearchParams(location.search).get("plan")?.trim() ?? "";
+    if (!planTitle || !clientCard) return;
+    const stamp = `${siteId}:${planTitle}`;
+    if (openedPlanRef.current === stamp) return;
+    const matched = fixes.find((fix) => fix.title.trim().toLowerCase() === planTitle.toLowerCase());
+    openFixPlan(matched ?? { title: planTitle, route: "neo_mcp" });
+    openedPlanRef.current = stamp;
+  }, [clientCard, fixes, location.search, openFixPlan, siteId]);
   const addCustomFix = useCallback(() => {
     const title = customTaskTitle.trim().slice(0, 100);
     if (!title) return;
@@ -1014,6 +1027,7 @@ export function PropertyClientReport({
   );
 
   const priorityRows = useMemo(() => {
+    const fixTitles = new Set(fixes.map((fix) => fix.title.trim().toLowerCase()));
     const rows = [
       ...fixes.map((fix, idx) => ({
         kind: "fix" as const,
@@ -1021,15 +1035,20 @@ export function PropertyClientReport({
         done: doneFixTitles.has(fix.title.trim().toLowerCase()),
         fix,
       })),
-      ...clientTasks.map((task) => ({
-        kind: "task" as const,
-        key: `task-${task.id}`,
-        done: task.status === "done",
-        task,
-      })),
+      ...clientTasks
+        .filter((task) => {
+          const plain = stripConnectedSiteTaskTitle(siteName, task.title).trim().toLowerCase();
+          return !fixTitles.has(plain) && !fixTitles.has(task.title.trim().toLowerCase());
+        })
+        .map((task) => ({
+          kind: "task" as const,
+          key: `task-${task.id}`,
+          done: task.status === "done",
+          task,
+        })),
     ];
-    return sortOpenThenDone(rows).filter((row) => !row.done);
-  }, [clientTasks, doneFixTitles, fixes]);
+    return sortOpenThenDone(rows);
+  }, [clientTasks, doneFixTitles, fixes, siteName]);
 
   const priorityDataPageSize = customTaskOpen ? Math.max(1, priorityPageSize - 1) : priorityPageSize;
   const safePriorityPage = clampClientWidgetPage(
@@ -1075,17 +1094,16 @@ export function PropertyClientReport({
             <div className="flex min-w-0 flex-col justify-center">
               <h3 className="whitespace-nowrap text-lg font-bold leading-tight text-white">{siteName}</h3>
               <div className="mt-1.5 flex h-7 flex-nowrap items-center gap-1.5 overflow-hidden">
-                {clientCard ? (
-                  <button
-                    type="button"
-                    onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
-                    title={`Open report for ${siteName}`}
-                    className="shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 text-base font-bold transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    style={{ background: tone.badge, color: tone.dot }}
-                  >
-                    {tone.label}
-                  </button>
-                ) : null}
+                <RecentTrendChip
+                  tone={clientCard?.tone ?? null}
+                  trend={recentTrend.bySiteId.get(siteId)?.recentTrend ?? null}
+                  onMonthClick={
+                    clientCard
+                      ? () => openOrganicReporting(navigate, location.pathname, siteId)
+                      : undefined
+                  }
+                  monthTitle={clientCard ? `Open report for ${siteName}` : undefined}
+                />
                 {packageLabel ? (
                   <button
                     type="button"
@@ -1189,12 +1207,16 @@ export function PropertyClientReport({
   const metricsTiles = (
         <div className={CLIENT_METRIC_TILE_GRID}>
           <SessionCompareTile
-            heading="MOM - GA4 Sessions"
+            heading="MOM - GA4 Clicks"
             period="month"
+            tooltipPoints={[
+              "Last full month of GA4 clicks",
+              "Now vs the month before",
+            ]}
             ariaLabel={
               m?.monthLabel && m?.priorMonthLabel
-                ? `Month over month GA4 sessions, ${m.monthLabel} vs ${m.priorMonthLabel}`
-                : "Month over month GA4 sessions"
+                ? `Month over month GA4 clicks, ${m.monthLabel} vs ${m.priorMonthLabel}`
+                : "Month over month GA4 clicks"
             }
             headerExtra={
               addedLabel ? (
@@ -1219,21 +1241,24 @@ export function PropertyClientReport({
             className="h-[var(--widget-tile-height,7rem)]"
           />
           <SessionCompareTile
-            heading="WOW - GSC Clicks"
+            heading="WOW - GA4 Clicks"
             period="week"
+            tooltipPoints={[
+              "Latest 7 days of GA4 clicks",
+              "Now vs the 7 days before",
+            ]}
             ariaLabel={
               m?.weekLabel && m?.priorWeekLabel
-                ? `Week over week GSC clicks, ${m.weekLabel} vs ${m.priorWeekLabel}`
-                : "Week over week GSC clicks"
+                ? `Week over week GA4 clicks, ${m.weekLabel} vs ${m.priorWeekLabel}`
+                : "Week over week GA4 clicks"
             }
-            headerExtra={<MetricPill pill={weekGrowthPill(m?.clicks7dPct ?? null)} />}
-            delta={<MetricPill pill={weekDeltaPill(m?.clicks7dPct ?? null)} />}
+            delta={<MetricPill pill={weekDeltaPill(m?.sessions7dPct ?? null)} />}
             nowLabel="Now"
             priorLabel="Prev"
-            current={m?.clicks7d ?? null}
-            prior={m?.clicks7dPrior ?? null}
+            current={m?.sessions7d ?? null}
+            prior={m?.sessions7dPrior ?? null}
             barColor="#84bd00"
-            emptyLabel="No weekly GSC clicks"
+            emptyLabel="No weekly GA4 clicks"
             className="h-[var(--widget-tile-height,7rem)]"
           />
 
@@ -1252,6 +1277,10 @@ export function PropertyClientReport({
           style={{ borderLeft: `4px solid ${tone.border}` }}
         >
           {headerWidget}
+          <RecentTrendTicker
+            text={recentTrend.bySiteId.get(siteId)?.ticker ?? null}
+            unavailable={recentTrend.unavailable}
+          />
           {metricsTiles}
           <PropertyClientKpiRow summaryClient={summaryClient} />
         </div>
@@ -1266,8 +1295,11 @@ export function PropertyClientReport({
           pinnedLines={pinnedHighlightLines}
           categoryFocus={categoryFocus}
           onCategoryFocusChange={(next) => {
-            setCategoryFocus(next);
+            if (highlightCategoryFocusKey(next) === categoryFocusKey) return;
+            requestClientInsightLoad(siteId);
+            setCategoryFocus(normalizeHighlightCategoryFocus(next));
             setHighlightRefreshError(null);
+            if (metrics && metricsFingerprint) setRefreshingHighlights(true);
           }}
           onTogglePin={(text) => {
             const key = text.trim().toLowerCase();
@@ -1413,14 +1445,27 @@ export function PropertyClientReport({
                 </button>
               </li>
             ) : null}
-            {teamTasksReady && priorityRows.length > 0 ? (
+            {priorityReloading ? (
+              Array.from({ length: priorityPageSize }, (_, index) => (
+                <li
+                  key={`priority-loading-${index}`}
+                  className={`flex w-full items-center px-1 ${CLIENT_SCROLL_ROW_CLASS}`}
+                >
+                  <span
+                    className="flex w-full min-w-0 items-center overflow-hidden"
+                    aria-label="Loading task"
+                  >
+                    <span
+                      className="highlight-load-sheen block h-2.5 w-full rounded-sm bg-zinc-700"
+                      style={{ ["--sheen-delay" as string]: `${(index % 6) * 0.28}s` }}
+                    />
+                  </span>
+                </li>
+              ))
+            ) : teamTasksReady && priorityRows.length > 0 ? (
               <>
                 {priorityPageRows.map((row) => {
-                  const fading = fadingRowKey === row.key;
-                  const done = fading ? !row.done : row.done;
-                  const rowFadeClass = `transition-opacity duration-[180ms] motion-reduce:transition-none ${
-                    fading ? "opacity-0" : "opacity-100"
-                  }`;
+                  const done = row.done;
                   if (row.kind === "fix") {
                     const fix = row.fix;
                     const docUrl = docUrlForTitle(fix.title) ?? "";
@@ -1431,15 +1476,14 @@ export function PropertyClientReport({
                     return (
                     <li
                       key={row.key}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} ${rowFadeClass} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
                         title={done ? "Mark open" : "Mark done"}
                         aria-pressed={done}
                         aria-label={done ? `Mark ${fix.title} open` : `Mark ${fix.title} done`}
-                        disabled={fading}
-                        onClick={() => runPriorityDoneFade(row.key, () => toggleFixDone(fix))}
+                        onClick={() => toggleFixDone(fix)}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
                         {done ? (
@@ -1494,7 +1538,7 @@ export function PropertyClientReport({
                         />
                       ) : (
                         <span className={`min-w-0 truncate text-base font-normal ${done ? "text-zinc-400 line-through" : "text-white"}`}>
-                          {fix.title}
+                          {stripConnectedSiteTaskTitle(siteName, fix.title)}
                         </span>
                       )}
                       {docUrl ? (
@@ -1538,19 +1582,16 @@ export function PropertyClientReport({
                   return (
                     <li
                       key={row.key}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} ${rowFadeClass} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
                         title={done ? "Mark open" : "Mark done"}
                         aria-pressed={done}
                         aria-label={done ? `Mark ${task.title} open` : `Mark ${task.title} done`}
-                        disabled={fading}
-                        onClick={() =>
-                          runPriorityDoneFade(row.key, () => {
-                            void setTaskStatus(task, task.status === "done" ? "todo" : "done");
-                          })
-                        }
+                        onClick={() => {
+                          void setTaskStatus(task, task.status === "done" ? "todo" : "done");
+                        }}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                       >
                         {done ? (
@@ -1581,7 +1622,7 @@ export function PropertyClientReport({
                             return;
                           }
                           setEditingRowKey(row.key);
-                          setEditTitle(task.title);
+                          setEditTitle(stripConnectedSiteTaskTitle(siteName, task.title));
                         }}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
                       >
@@ -1612,7 +1653,7 @@ export function PropertyClientReport({
                             done ? "text-zinc-400 line-through" : "text-white"
                           }`}
                         >
-                          {task.title}
+                          {stripConnectedSiteTaskTitle(siteName, task.title)}
                         </span>
                       )}
                       {docUrl ? (
@@ -1647,7 +1688,7 @@ export function PropertyClientReport({
                   );
                 })}
               </>
-            ) : teamTasksReady ? (
+            ) : teamTasksReady && !priorityReloading ? (
               <li className={`flex ${CLIENT_SCROLL_ROW_CLASS} items-center px-1 text-base text-muted-foreground`}>
                 {cachedBrief || latestBrief
                   ? "No priority fixes or tasks for this client."

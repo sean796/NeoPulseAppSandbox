@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { prefetchChatSession } from "@/lib/chat-session-cache";
+import { prefetchAllTeamTasks } from "@/lib/reporting/client-report-team-tasks-cache";
 import { readTeamMembersCache, prefetchTeamMembers, writeTeamMembersCache } from "@/lib/team-members-cache";
 import { readTasksWorkspaceCache, writeTasksWorkspaceCache } from "@/lib/tasks-workspace-cache";
 import {
@@ -93,6 +94,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     if (onAuthPage || authLoading || !user || !activeTeam?.id) return;
     void prefetchChatSession(activeTeam.id);
     void prefetchTeamMembers(activeTeam.id);
+    void prefetchAllTeamTasks(activeTeam.id).catch(() => undefined);
   }, [onAuthPage, authLoading, user, activeTeam?.id]);
 
   useLayoutEffect(() => {

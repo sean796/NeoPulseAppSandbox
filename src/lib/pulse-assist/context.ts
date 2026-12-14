@@ -1,4 +1,5 @@
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { wordpressSiteDisplayName } from "@/lib/wordpress-site-display-name";
 import { buildLocationSummary } from "@/lib/pulse-assist/app-module-catalog";
 import {
@@ -253,8 +254,7 @@ export function buildTeamContext(input: {
     projects,
     pulseBotUserId: botMember?.userId,
     pulseAssignedTasks: input.pulseAssignedTasks,
-    wordpressSites: (input.wordpressSites ?? [])
-      .filter((s) => s.enabled !== false)
+    wordpressSites: sharedRosterSites(input.wordpressSites ?? [])
       .map((s) => ({
         id: s.id,
         name: wordpressSiteDisplayName(s),

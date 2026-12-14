@@ -133,7 +133,7 @@ ${JSON.stringify(existingMetaForPrompt, null, 2)}
 
 Generate optimized meta fields. Focus on:
 1. SEO title (at most 60 chars, keyword near the start, specific and informative). Match POST TITLE intent; one keyword mention; complete last word.
-2. Meta description (150-160 chars). CRITICAL: Must clearly include the Focus Keyword "${primaryKeyword}" somewhere in the description.${isPage ? ' Begin by naturally weaving in the exact POST TITLE at the very start of the sentence (no quotes, no "Title:" label).' : ' Do NOT include the post title in the description. Start with a question hook or benefit statement.'} Apply the restrained SEO editorial standard above.
+2. Meta description (150-160 chars). Write complete English. Weave the topic from the Focus Keyword with proper grammar, articles, prepositions, and capitalized place names. Never paste the raw Focus Keyword string. Never open with a stuffed query such as "Need ${primaryKeyword}?" or "Looking for ${primaryKeyword}?".${isPage ? ' Begin by naturally weaving in the exact POST TITLE at the very start of the sentence (no quotes, no "Title:" label).' : ' Do NOT include the post title in the description. Start with a benefit statement written in proper English.'} Apply the restrained SEO editorial standard above.
 3. Focus keyword (exact match: "${primaryKeyword}")
 4. Canonical URL (use post link if provided)
 5. Robots directives (preserve existing or use ["index", "follow"])

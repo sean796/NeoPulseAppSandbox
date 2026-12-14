@@ -126,6 +126,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-write-hook.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/site-archive/class-site-archive-endpoint.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/seo-outcomes/class-seo-outcomes-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/seo-outcomes/class-seo-outcomes-highlight-work.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/seo-outcomes/class-seo-outcomes-endpoint.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/http/class-http-transient-retry.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/http/class-ssrf-guard.php';

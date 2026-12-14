@@ -89,7 +89,7 @@ export const BULK_SERVICE_AREA_GEO_EDITORIAL_RULES = `Local geo landing posture 
 - **Entity column:** must name the **place the page serves** (neighbourhood, city, county, or hyperlocal area). Use real geography from the knowledge base or typical service territory for this business; never invent fake towns.
 - **Keyword:** **2–4 words** combining **commercial or service intent with location** for that row (e.g. core service + city, or service + neighbourhood). Geography belongs here because these are local landings.
 - **Title:** follow **GEO title rules** in the system prompt (weave Keyword + Entity with **in / near / for / serving / around** and similar; high variety; not a sheet of bare "[Place] [Keyword]" only).
-- **MetaDescription:** local SEO with place plus primary service; no double-quote characters inside the value.
+- **MetaDescription:** one or two complete English sentences about the service and place. Capitalize place names. Reorder keyword words and add articles or prepositions so the line reads like a person wrote it. Never paste the raw Keyword string. Never open with a stuffed query such as "Need {keyword}?" or "Looking for {keyword}?". No double-quote characters inside the value.
 - **Modifier:** leave **empty** for every row (entity landing URLs). On each checklist line use **Modifier: ""** (empty quotes). Do not output guide, comparison, geo-landing, or any other modifier text.
 - **FeaturedImage:** use exactly **${BULK_SERVICE_AREA_GAP_CSV_FEATURED_IMAGE}** for every row (Google Maps based featured image, not AI-generated). Never use **y** or **n** for these rows.`;
 
@@ -116,7 +116,7 @@ export const CONTENT_VARIETY =
   "At least 2 content types (e.g. versus, how-to, guide). Prioritize versus/comparison posts when the topic allows. Mix types across ideas.";
 
 export const META_DESCRIPTION_RULES =
-  "MetaDescription: 150–160 chars, SEO-focused, include primary keyword, compelling call-to-action or value prop. No quotation marks inside; no testimonial-style lines, fake patient/customer quotes, star ratings, or invented attributions (e.g. “Name, Local Resident”).";
+  "MetaDescription: 150–160 chars, SEO-focused, one or two complete English sentences. Weave the topic in proper grammar: add articles and prepositions, capitalize place names, and never paste the raw Keyword string. Forbidden: \"Need {keyword}?\", \"Looking for {keyword}?\", or any opener that dumps the keyword as a search query. Compelling value first, then a plain next step if it fits. No quotation marks inside; no testimonial-style lines, fake patient/customer quotes, star ratings, or invented attributions (e.g. “Name, Local Resident”).";
 
 /** Primary keyword in each row: drives intent for generation - keep extremely tight. */
 export const KEYWORD_INTENT_RULES =

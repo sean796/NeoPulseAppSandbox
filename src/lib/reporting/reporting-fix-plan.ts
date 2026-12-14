@@ -19,7 +19,7 @@ import {
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import type { TaskSummaryClientCard } from "@/lib/task-summary-email/task-summary-email-types";
 
-export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v13:";
+export const REPORTING_FIX_PLAN_CACHE_PREFIX = "neo-pulse-reporting-fix-plan:v14:";
 
 export const FixPlanReasoningSchema = z.object({
   observations: z.array(z.string().min(1).max(400)).min(2).max(4),
@@ -343,6 +343,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
   buildSystemPrompt: () =>
     [
       "You are a Senior AISEO strategist briefing an agency owner or account manager on one client Priority Fix.",
+      "TASK GOAL: The selected Priority Fix title is the task goal. Keep reasoning, overview, every todo, the final step, verification, and expectedImpact on that goal. Use the same outcome verb as the title. If the title says Build, the plan builds that work through the last step and the expected impact. Do not start from the title and then close the plan as an update or upgrade of existing pages.",
       "Write for HUMANS in clear, confident, plain English: high-level strategic framing paired with concrete, practical detail (which pages, what messaging or structure changes, and why it moves rankings and AI visibility).",
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler, no generic textbook advice.",
       "Preserve the exact client brand name (for example Blind Spot, Custom Shades of London, Blind Magic).",
@@ -350,7 +351,7 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- If the GSC evidence block says no rows or no site URL, the observations MUST state that page-level evidence is unavailable and the hypothesis MUST be marked as unverified. Never invent URLs, queries, or page numbers.",
       "- NEVER rely on vague site-wide totals alone (e.g. 'monthly organic sessions fell 56%' or 'AI visibility is 32.8%') to justify a specific page or topic fix. A site-wide drop could lead to dozens of unrelated actions and is NOT sufficient evidence for this specific intervention.",
       "- reasoning.observations: 2 to 4 short evidence lines. One fact per line, two sentences maximum. Name the page or query in plain words (Homepage, Hunter Douglas prices guide, blinds edmonton). Then give the numbers: impressions, clicks, CTR, position. Example: 'The homepage has 13,032 impressions at position 14.0 and only 98 clicks, a 0.8% CTR.' Do not paste URL paths, backticks, quotes, or a list of slugs in the sentence. URL paths belong only in targetPages and execution.targetUrls.",
-      "- reasoning.hypothesis: 2 short sentences. First sentence says what content we will change and on which pages, using those same plain page names. Second sentence says which metric should move and why. Do not chain URLs with commas. Do not use if-then grammar.",
+      "- reasoning.hypothesis: 2 short sentences. First sentence says what the task goal will publish or change, using those same plain page names. If the title says Build, name the new guides or pages this plan will create. Second sentence says which metric should move and why. Do not chain URLs with commas. Do not use if-then grammar.",
       "- reasoning.successMetric: 1 short line. Current number, target number, and the window in days. Name the pages in plain words. Example: 'Lift combined CTR on the homepage, the Edmonton page, and the Hunter Douglas prices guide from 1.1% to at least 2.2% within 30 days.'",
       "EXECUTION CONTRACT: Fill 'execution' with the exact NEO Pulse automation recipe that will execute this plan end-to-end:",
       "- execution.kind: 'post_creator' for new blog posts or comparison guides, 'content_optimizer_meta' for title/meta description CTR updates on existing pages, or 'content_optimizer' for full on-page rewrites, service-area/location page updates, or FAQs on existing pages.",
@@ -367,11 +368,12 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       "- Schema is already installed on Neo Digital client sites (sitewide LocalBusiness, Organization, and Service). Do not add steps that inject those schema types.",
       "STRUCTURED TOOL ROUTING ('tool' field only):",
       "- 'neo_mcp': every change to an existing WordPress page, including service-area/location pages, product/service pages, and home pages (titles, meta, H1s, internal links, FAQ blocks, copy rewrites or expansions, live before/after snapshots).",
-      "- LIVE SITE: Read 'Already published on the live site' before writing any todo. If a city, neighbourhood, service-area, or product page is in that list, the work improves that existing page. Use tool 'neo_mcp'. Never use 'creator_studio' to draft, publish, or create a page that is already published. If the selected fix says publish or build a page that is already in the list, rewrite the plan as an update to those existing pages.",
-      "- 'creator_studio': ONLY a brand-new blog post whose topic is absent from the published list. Never use 'creator_studio' for existing pages, location pages, or service-area pages.",
+      "- LIVE SITE: Read 'Already published on the live site' before writing any todo. Do not recreate a city, neighbourhood, service-area, or product page that is already in that list. Use tool 'neo_mcp' for changes to those existing pages. Never use 'creator_studio' to draft, publish, or create a page that is already published. A Build or publish goal stays a build when the new page or guide is absent from the published list. Existing related pages may be style references and later internal-link sources. Their presence does not change a Build goal into an update or upgrade of those existing pages.",
+      "- 'creator_studio': ONLY a brand-new blog post or comparative guide whose exact page is absent from the published list. Never use 'creator_studio' for existing pages, location pages, or service-area pages.",
       "- 'google_doc': saving the before/after proof Google Doc.",
-      "- todos: 5 to 7 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes. Step 2 is required for every page action: find one similar live item on this site (a sibling page, matching section, FAQ, table, CTA, or layout block), read its style, spacing, width, and markup, then match that design on the target page. Middle steps explain the exact strategic SEO/AISEO updates in plain language. Final step verifies the live pages and saves the before/after proof.",
-      "- verification: 2 to 3 clear post-launch checks a human can verify.",
+      "- todos: 5 to 7 crisp, verb-led steps in execution order. Step 1 captures the live baseline before changes. Step 2 is required for every page action: find one similar live item on this site (a sibling page, matching section, FAQ, table, CTA, or layout block), read its style, spacing, width, and markup, then match that design on the target page named by the task goal. Middle steps carry out the selected task goal in plain language. Final step verifies that the task goal is live and saves the before/after proof.",
+      "- verification: 2 to 3 clear post-launch checks a human can verify. Each check confirms the selected task goal, not a different job.",
+      "- expectedImpact: 1 to 2 sentences on the result of the selected task goal. If the goal is to build, say what those new pages or guides will do. Do not close with update or upgrade language unless the task title itself is an update.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
@@ -388,6 +390,8 @@ const reportingFixPlanAgent = createPulseAgent<FixPlanInput, DetailedFixPlan>({
       input.portfolioPlaybooksText,
       "Competitor & AI-citation snapshots for this site:",
       input.competitorDiffText,
+      "The selected Priority Fix title is the task goal. Keep hypothesis, overview, every todo, the final step, verification, and expectedImpact on that goal.",
+      "If the title says Build, write a build plan. Do not rewrite the goal into an update or upgrade of existing pages.",
       "Write the detailed execution plan JSON now.",
     ].join("\n"),
 });

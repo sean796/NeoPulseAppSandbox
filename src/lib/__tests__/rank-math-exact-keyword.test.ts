@@ -82,21 +82,18 @@ describe('ensureExactKeywordInSeoTitle', () => {
 });
 
 describe('ensureExactKeywordInMetaDescription', () => {
-  it('prepends title-cased keyword with period when missing', () => {
-    const out = ensureExactKeywordInMetaDescription(
-      'Learn about services and booking today at our clinic.',
-      'Edmonton dentist',
-      160
-    );
-    expect(out.toLowerCase()).toContain('edmonton dentist');
-    expect(out.startsWith('Edmonton Dentist.')).toBe(true);
+  it('keeps a natural description and does not prepend the raw keyword', () => {
+    const desc = 'Learn about services and booking today at our clinic.';
+    const out = ensureExactKeywordInMetaDescription(desc, 'Edmonton dentist', 160);
+    expect(out).toBe(desc);
+    expect(out.startsWith('Edmonton Dentist.')).toBe(false);
   });
 
-  it('preserves keyword under tight 160 limit', () => {
+  it('trims only when the written line is already over the length limit', () => {
     const filler = 'x'.repeat(200);
     const kw = 'exact phrase match';
     const out = ensureExactKeywordInMetaDescription(`${filler} ${kw} tail`, kw, 160);
-    expect(out.includes(kw)).toBe(true);
     expect(out.length).toBeLessThanOrEqual(160);
+    expect(out.startsWith('Exact Phrase Match')).toBe(false);
   });
 });

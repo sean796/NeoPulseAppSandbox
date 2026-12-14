@@ -76,11 +76,12 @@ export async function archiveTasks(
 
 export async function archiveCompletedTasks(
   teamId: number,
+  siteId?: string,
 ): Promise<{ ok: boolean; archived: TaskArchiveSummary[]; failed: number[]; error?: string }> {
   const res = await api(`/teams/${teamId}/tasks/archive`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ completed: true }),
+    body: JSON.stringify(siteId ? { completed: true, siteId } : { completed: true }),
   });
   const data = await readJson<{
     ok?: boolean;

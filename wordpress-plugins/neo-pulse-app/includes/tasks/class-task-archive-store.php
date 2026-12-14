@@ -175,6 +175,71 @@ class Neo_Pulse_App_Task_Archive_Store {
 	 * @return array<string,mixed>
 	 */
 	public static function archive_completed( int $team_id, int $user_id ): array {
+		return self::archive_completed_matching( $team_id, $user_id, '' );
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	public static function archive_completed_for_site( int $team_id, int $user_id, string $site_id ): array {
+		$site_id = trim( $site_id );
+		if ( $site_id === '' ) {
+			return array(
+				'ok'       => false,
+				'error'    => 'siteId required',
+				'archived' => array(),
+				'failed'   => array(),
+			);
+		}
+		return self::archive_completed_matching( $team_id, $user_id, $site_id );
+	}
+
+	public static function archive_completed_all_teams(): void {
+		global $wpdb;
+		$teams = $wpdb->get_col( 'SELECT id FROM ' . $wpdb->prefix . 'neo_pulse_teams ORDER BY id ASC' );
+		foreach ( is_array( $teams ) ? $teams : array() as $raw_team ) {
+			$team_id = (int) $raw_team;
+			if ( $team_id <= 0 ) {
+				continue;
+			}
+			$table = $wpdb->prefix . 'neo_pulse_team_tasks';
+			$rows  = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, owner_user_id FROM {$table} WHERE team_id = %d AND parent_task_id = 0 AND status = 'done' AND archived_at IS NULL ORDER BY id ASC",
+					$team_id
+				),
+				ARRAY_A
+			);
+			$site_ids = array();
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				$task_id = (int) ( $row['id'] ?? 0 );
+				$user_id = (int) ( $row['owner_user_id'] ?? 0 );
+				if ( $task_id <= 0 || $user_id <= 0 ) {
+					continue;
+				}
+				$task = Neo_Pulse_App_Tasks_Store::get_task( $team_id, $task_id );
+				if ( ! is_array( $task ) || self::completed_task_still_in_phase( $task ) ) {
+					continue;
+				}
+				$archive = self::archive_task( $team_id, $task_id, $user_id );
+				if ( ! is_array( $archive ) ) {
+					continue;
+				}
+				$task = is_array( $archive['task'] ?? null ) ? $archive['task'] : $archive;
+				if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) && is_array( $task ) ) {
+					$site_ids = array_merge( $site_ids, Neo_Pulse_App_Tasks_Repo_Sync::site_ids_for_payload( $task ) );
+				}
+			}
+			if ( class_exists( 'Neo_Pulse_App_Tasks_Repo_Sync' ) && count( $site_ids ) > 0 ) {
+				Neo_Pulse_App_Tasks_Repo_Sync::sync_sites_quiet( $site_ids );
+			}
+		}
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function archive_completed_matching( int $team_id, int $user_id, string $site_id ): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'neo_pulse_team_tasks';
 		$ids   = $wpdb->get_col(
@@ -186,11 +251,62 @@ class Neo_Pulse_App_Task_Archive_Store {
 		$visible = array();
 		foreach ( is_array( $ids ) ? $ids : array() as $raw_id ) {
 			$task = Neo_Pulse_App_Tasks_Store::get_task( $team_id, (int) $raw_id );
-			if ( is_array( $task ) && Neo_Pulse_App_Tasks_Store::task_visible_to_user( $task, $user_id ) ) {
-				$visible[] = (int) $raw_id;
+			if ( ! is_array( $task ) || ! Neo_Pulse_App_Tasks_Store::task_visible_to_user( $task, $user_id ) ) {
+				continue;
 			}
+			if ( $site_id !== '' && ! self::task_belongs_to_site( $task, $site_id ) ) {
+				continue;
+			}
+			if ( self::completed_task_still_in_phase( $task ) ) {
+				continue;
+			}
+			$visible[] = (int) $raw_id;
 		}
 		return self::archive_tasks( $team_id, $visible, $user_id );
+	}
+
+	/**
+	 * Done tasks stay on the live Tasks board until the tracking phase ends.
+	 * Phase clock is the bound stat baseline, or completed_at when no stat is bound.
+	 *
+	 * @param array<string,mixed> $task
+	 */
+	public static function completed_task_still_in_phase( array $task ): bool {
+		$payload = is_array( $task['payload'] ?? null ) ? $task['payload'] : array();
+		$tracked = is_array( $payload['trackedStat'] ?? null ) ? $payload['trackedStat'] : null;
+		$start   = '';
+		if ( is_array( $tracked ) ) {
+			$baseline = is_array( $tracked['baseline'] ?? null ) ? $tracked['baseline'] : array();
+			$start    = trim( (string) ( $baseline['recordedAt'] ?? '' ) );
+		}
+		if ( $start === '' ) {
+			$start = trim( (string) ( $task['completedAt'] ?? '' ) );
+		}
+		$ts = $start !== '' ? strtotime( $start ) : false;
+		if ( ! is_int( $ts ) ) {
+			return true;
+		}
+		$phase_days = class_exists( 'Neo_Pulse_App_Task_Stat_Correlator' )
+			? (int) Neo_Pulse_App_Task_Stat_Correlator::BASELINE_DAYS
+			: 28;
+		$elapsed = (int) floor( ( time() - $ts ) / DAY_IN_SECONDS );
+		return $elapsed < $phase_days;
+	}
+
+	/**
+	 * @param array<string,mixed> $task
+	 */
+	private static function task_belongs_to_site( array $task, string $site_id ): bool {
+		if ( trim( (string) ( $task['wordpressSiteId'] ?? '' ) ) === $site_id ) {
+			return true;
+		}
+		$ids = isset( $task['wordpressSiteIds'] ) && is_array( $task['wordpressSiteIds'] ) ? $task['wordpressSiteIds'] : array();
+		foreach ( $ids as $raw_id ) {
+			if ( trim( (string) $raw_id ) === $site_id ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

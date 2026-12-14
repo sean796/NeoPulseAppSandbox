@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   WhiteLabelReportHeader,
@@ -56,6 +56,9 @@ import {
   type CustomWidgetDefinition,
 } from "@/lib/design-surface/design-surface-widgets";
 import { cn } from "@/lib/utils";
+import { TeamContext } from "@/contexts/TeamContext";
+import { TasksArchiveView } from "@/components/manager/tasks/TasksArchiveView";
+import { archiveCompletedTasks, restoreTaskArchive } from "@/lib/tasks-api";
 
 function harnessFromPrimaryRange(startDate: string, endDate: string): Ga4ReportingDateHarness {
   return {
@@ -101,6 +104,7 @@ const STUDIO_REPORT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
   { id: "local-grid", label: "Local Grid" },
   { id: "ppc", label: "PPC" },
   { id: "tasks", label: "Tasks" },
+  { id: "archive", label: "Archive Library" },
   { id: "spend", label: "Spend" },
 ];
 
@@ -153,21 +157,25 @@ export default function WhiteLabelReportPage({
             ? "ppc"
             : urlTab === "tasks"
               ? "tasks"
-              : urlTab === "spend" && embedded
-                ? "spend"
-                : "ai";
+              : urlTab === "archive" && embedded
+                ? "archive"
+                : urlTab === "spend" && embedded
+                  ? "spend"
+                  : "ai";
   /** A tab hidden by the design falls back to the first visible tab. */
   const activeTab: WhiteLabelReportTab = shownTabIds.includes(requestedTab)
     ? requestedTab
     : (shownTabIds[0] ?? "ai");
   const isLocalGridTab = embedded && activeTab === "local-grid";
+  const isArchiveTab = embedded && activeTab === "archive";
+  const teamId = useContext(TeamContext)?.activeTeam?.id ?? 0;
   const reportSurfaceId = reportingSurfaceIdForTab(activeTab);
   const reportDomains = requiredReportDomainsForSurface(
     resolveSurfaceLayout(design, reportSurfaceId),
     (design.customWidgets ?? {}) as Record<string, CustomWidgetDefinition>,
   );
   /** Each tab fetches its own sections unless the layout needs another report domain. */
-  const apiTab = reportDomains.some((domain) => domain !== activeTab) ? "all" : activeTab;
+  const apiTab = activeTab === "archive" ? "tasks" : reportDomains.some((domain) => domain !== activeTab) ? "all" : activeTab;
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -231,10 +239,11 @@ export default function WhiteLabelReportPage({
       : null,
   );
   const [loading, setLoading] = useState(() => {
-    if (needsSite || isLocalGridTab) return false;
+    if (needsSite || isLocalGridTab || isArchiveTab) return false;
     return isAccounts ? accountsOverview == null : clientReport == null;
   });
   const [error, setError] = useState<string | null>(null);
+  const [archiveReady, setArchiveReady] = useState(false);
 
   const themeVars = useMemo(() => whiteLabelThemeCssVars(theme), [theme]);
 
@@ -305,10 +314,27 @@ export default function WhiteLabelReportPage({
   }, [embedded, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (isLocalGridTab) {
+    if (isLocalGridTab || isArchiveTab) {
       setLoading(false);
       setError(null);
-      return;
+      if (!isArchiveTab) return;
+      setArchiveReady(false);
+      let cancelledArchive = false;
+      void (async () => {
+        if (teamId > 0 && siteId) {
+          const archived = await archiveCompletedTasks(teamId, siteId);
+          if (cancelledArchive) return;
+          if (!archived.ok) {
+            setError(archived.error || "Could not archive completed tasks.");
+            setArchiveReady(false);
+            return;
+          }
+        }
+        if (!cancelledArchive) setArchiveReady(true);
+      })();
+      return () => {
+        cancelledArchive = true;
+      };
     }
     let cancelled = false;
     async function load() {
@@ -326,6 +352,16 @@ export default function WhiteLabelReportPage({
         return;
       }
       setError(null);
+
+      if (embedded && activeTab === "tasks" && teamId > 0 && siteId) {
+        const archived = await archiveCompletedTasks(teamId, siteId);
+        if (cancelled) return;
+        if (!archived.ok) {
+          setLoading(false);
+          setError(archived.error || "Could not archive completed tasks.");
+          return;
+        }
+      }
 
       if (isAccounts) {
         const cached = getCachedWhiteLabelAccountsOverview({
@@ -446,8 +482,11 @@ export default function WhiteLabelReportPage({
     clientSlug,
     embedded,
     isAccounts,
+    activeTab,
+    isArchiveTab,
     isLocalGridTab,
     needsSite,
+    teamId,
     sessionAuth,
     siteId,
     token,
@@ -458,7 +497,7 @@ export default function WhiteLabelReportPage({
     ? "Your accounts"
     : clientReport?.site.name || clientSlug || "Report";
   const reportIdentity = { siteId, clientSlug };
-  const splashVisible = !isLocalGridTab && reportingSplashVisible({
+  const splashVisible = !isLocalGridTab && !isArchiveTab && reportingSplashVisible({
     loading,
     isAccounts,
     accountsOverview,
@@ -503,7 +542,29 @@ export default function WhiteLabelReportPage({
         "text-base",
         embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
-      style={themeVars}
+      style={
+        embedded
+          ? {
+              ...themeVars,
+              backgroundColor: "#09090B",
+              color: "#FAFAFA",
+              ["--wl-ink" as string]: "#FAFAFA",
+              ["--wl-canvas" as string]: "#09090B",
+              ["--wl-card-bg" as string]: "#141416",
+              ["--wl-muted" as string]: "#A1A1AA",
+              ["--wl-border" as string]: "rgba(255,255,255,0.08)",
+              ["--wl-card-hover" as string]: "#1A1A1E",
+              ["--wl-badge-bg" as string]: "#27272A",
+              ["--wl-badge-ink" as string]: "#FAFAFA",
+              ["--wl-table-stripe" as string]: "rgba(255,255,255,0.04)",
+              ["--wl-table-header-pill" as string]: "rgba(255,255,255,0.08)",
+              ["--wl-grid" as string]: "rgba(255,255,255,0.18)",
+              ["--wl-positive" as string]: "#84BD00",
+              ["--wl-negative" as string]: "#F87171",
+              ["--wl-tooltip-bg" as string]: "#09090B",
+            }
+          : themeVars
+      }
     >
       {embedded ? (
         <div className="flex h-11 shrink-0 items-center justify-between gap-3 bg-black px-3">
@@ -637,7 +698,29 @@ export default function WhiteLabelReportPage({
           </div>
         ) : null}
 
-        {!error && !isAccounts && reportCoversActiveTab && clientReport ? (
+        {isArchiveTab ? (
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {teamId > 0 && archiveReady ? (
+              <TasksArchiveView
+                key={siteId || "archive"}
+                teamId={teamId}
+                siteOptions={siteId ? [{ id: siteId, name: clientReport?.site.name || clientSlug || "Client" }] : []}
+                lockedSiteId={siteId || undefined}
+                title="Archive Library"
+                onRestore={async (archiveId) => {
+                  const result = await restoreTaskArchive(teamId, archiveId);
+                  return Boolean(result.ok);
+                }}
+              />
+            ) : (
+              <div className={WL_UNAVAILABLE} role="status">
+                Archive Library needs a signed-in team.
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {!error && !isAccounts && !isArchiveTab && reportCoversActiveTab && clientReport ? (
           <div className={cn(loading ? "opacity-60 transition-opacity" : undefined)}>
             <AgentWidgetCanvas
               surfaceId={reportSurfaceId}

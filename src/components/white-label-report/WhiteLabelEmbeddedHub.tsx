@@ -8,7 +8,7 @@ import {
 import { ExternalLink, LayoutGrid, Search } from "lucide-react";
 import { Button, Checkbox, Field } from "@/ui";
 import WhiteLabelReportPage from "@/pages/WhiteLabelReportPage";
-import { ReportingOverviewHub } from "@/components/white-label-report/ReportingOverviewHub";
+import { ReportingTaskSummaryList } from "@/components/white-label-report/ReportingTaskSummaryList";
 import { OrganicReportingLocalGridSection } from "@/components/organic-dashboard/local-grid/OrganicReportingLocalGridSection";
 import { useActiveWordPressSite } from "@/contexts/active-wordpress-site-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
@@ -36,11 +36,12 @@ function siteLabel(site: WordPressSite): string {
   return (site.name || site.siteUrl || site.id).trim();
 }
 
-export function WhiteLabelEmbeddedHub() {
+export function WhiteLabelEmbeddedHub({ urlSyncActive = true }: { urlSyncActive?: boolean }) {
   const { sites } = useWordPressSites();
   const { activeWordPressSiteId, setActiveWordPressSiteId } = useActiveWordPressSite();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialSiteParam = searchParams.get("site");
+  const siteQuery = (searchParams.get("site") || "").trim();
   const [viewMode, setViewMode] = useState<"overview" | "site">(
     initialSiteParam ? "site" : "overview",
   );
@@ -65,12 +66,11 @@ export function WhiteLabelEmbeddedHub() {
   }, [activeSite]);
 
   useEffect(() => {
-    const siteParam = searchParams.get("site");
-    if (siteParam) {
-      setActiveWordPressSiteId(siteParam);
-      setViewMode("site");
-    }
-  }, [searchParams, setActiveWordPressSiteId]);
+    if (!urlSyncActive) return;
+    if (!siteQuery) return;
+    setActiveWordPressSiteId(siteQuery);
+    setViewMode("site");
+  }, [siteQuery, setActiveWordPressSiteId, urlSyncActive]);
 
   useEffect(() => {
     const showOverview = () => setViewMode("overview");
@@ -108,8 +108,13 @@ export function WhiteLabelEmbeddedHub() {
     (siteId: string) => {
       setActiveWordPressSiteId(siteId);
       setViewMode("site");
+      if (!urlSyncActive) return;
+      if (siteQuery === siteId) return;
+      const next = new URLSearchParams(searchParams);
+      next.set("site", siteId);
+      setSearchParams(next, { replace: true });
     },
-    [setActiveWordPressSiteId],
+    [searchParams, setActiveWordPressSiteId, setSearchParams, siteQuery, urlSyncActive],
   );
 
   const items = useMemo((): StudioLeftDockItem[] => {
@@ -202,7 +207,7 @@ export function WhiteLabelEmbeddedHub() {
               onCheckedChange={(checked) => {
                 if (checked === true) {
                   const first = filteredSites[0];
-                  if (first) setActiveWordPressSiteId(first.id);
+                  if (first) handleSelectSite(first.id);
                   return;
                 }
                 setActiveWordPressSiteId(null);
@@ -226,7 +231,7 @@ export function WhiteLabelEmbeddedHub() {
       dockNode={dock}
       main={
         viewMode === "overview" ? (
-          <ReportingOverviewHub onSelectSite={handleSelectSite} />
+          <ReportingTaskSummaryList onSelectSite={handleSelectSite} />
         ) : (
           <WhiteLabelReportPage
             embedded

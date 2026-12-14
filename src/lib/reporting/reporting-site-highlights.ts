@@ -12,6 +12,11 @@ import {
 import { persistReportingOverviewBrief } from "@/lib/reporting/reporting-overview-share-api";
 import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cache-scope";
 import {
+  fetchHighlightWorkEvidence,
+  formatHighlightWorkEvidenceText,
+  highlightFocusNeedsWorkEvidence,
+} from "@/lib/reporting/reporting-highlight-work-evidence";
+import {
   buildSiteMetricsEntry,
   ClientMeetingNotesSchema,
   computeReportingMetricsFingerprint,
@@ -66,6 +71,8 @@ export const HIGHLIGHT_CATEGORY_IDS = [
   "leads",
   "position",
   "ctr",
+  "multimedia",
+  "schema",
 ] as const;
 
 export type HighlightCategoryId = (typeof HIGHLIGHT_CATEGORY_IDS)[number];
@@ -82,6 +89,8 @@ export const HIGHLIGHT_CATEGORY_LABELS: Record<HighlightCategoryId, string> = {
   leads: "Leads",
   position: "Position",
   ctr: "CTR",
+  multimedia: "Multimedia",
+  schema: "Schema",
 };
 
 const HIGHLIGHT_CATEGORY_ID_SET = new Set<string>(HIGHLIGHT_CATEGORY_IDS);
@@ -105,7 +114,11 @@ export function toggleHighlightCategoryFocus(
   if (clicked === "all") return ["all"];
   const id = HIGHLIGHT_CATEGORY_ID_SET.has(clicked) ? (clicked as HighlightCategoryId) : null;
   if (!id) return normalizeHighlightCategoryFocus(current);
-  const selected = new Set(normalizeHighlightCategoryFocus(current).filter((item) => item !== "all"));
+  const selected = new Set(
+    normalizeHighlightCategoryFocus(current).filter(
+      (item): item is Exclude<HighlightCategoryId, "all"> => item !== "all",
+    ),
+  );
   if (selected.has(id)) selected.delete(id);
   else selected.add(id);
   return normalizeHighlightCategoryFocus([...selected]);
@@ -125,10 +138,51 @@ export function highlightCategoryFocusTriggerLabel(raw: unknown): string {
 export function buildSiteHighlightsCategoryFocusPrompt(categoryFocus: unknown): string {
   const focus = normalizeHighlightCategoryFocus(categoryFocus);
   if (focus.includes("all")) {
-    return "Category focus: All. Keep the mixed strongest-evidence rule across GSC, GA4, AI, GSC clicks, impressions, position, CTR, calls, Maps views, and leads.";
+    return "Category focus: All. Keep the mixed strongest-evidence rule across GSC, GA4, AI, GSC clicks, impressions, position, CTR, calls, Maps views, leads, multimedia, and schema. Multimedia means images, galleries, and this client's own on-site videos. Schema means page-level markup such as FAQ, Product, Article, HowTo, or VideoObject. Never invent video views, image counts, schema coverage, or rich-result counts. Never recommend third-party video embeds. Do not recommend adding LocalBusiness, Organization, or Service schema.";
   }
   const labels = focus.map((id) => HIGHLIGHT_CATEGORY_LABELS[id]).join(", ");
-  return `Category focus: ${labels}. Every siteHighlights and nextMonthFocus line must stay on these categories only. Still pass EVIDENCE WORTH and CHANNEL SOURCE. Name GA4 sessions vs GSC clicks when those channels are in the focus. Do not write lines about other channels.`;
+  const extras: string[] = [];
+  if (focus.includes("multimedia")) {
+    extras.push(
+      "Multimedia means images, galleries, and this client's own on-site videos. Every siteHighlights and nextMonthFocus line must write one page-specific observation: this listed media fact, on this listed page, produced this listed GSC or GA4 result. Matching a video or gallery label to a traffic number is not enough. Do not paste a general multimedia slogan onto a page. A traffic line with no media fact is not a Multimedia highlight. The client metrics JSON is identity and period only. Do not write sitewide last-7-days clicks, GBP calls, AI visibility, or total GA4 sessions. Keep every line at most 96 characters. If a page path is long, name that path and drop extra clauses. Never invent video views or image counts. Never recommend third-party video embeds.",
+    );
+  }
+  if (focus.includes("schema")) {
+    extras.push(
+      "Schema means page-level markup such as FAQ, Product, Article, HowTo, or VideoObject. Every siteHighlights and nextMonthFocus line must write one page-specific observation: this listed schema type on this listed page produced this listed GSC or GA4 result, or this page's listed schema gap is why that page result looks the way it does. Matching FAQPage or VideoObject to a click count is not enough. Do not paste a general schema slogan, and do not recommend a schema type the packet did not already show on that page. A traffic line with no schema observation is not a Schema highlight. The client metrics JSON is identity and period only. Do not write sitewide last-7-days clicks, GBP calls, AI visibility, or total GA4 sessions. Keep every line at most 96 characters. If a page path is long, name that path and drop extra clauses. Never invent schema coverage or rich-result counts. Do not recommend adding LocalBusiness, Organization, or Service schema.",
+    );
+  }
+  return `Category focus: ${labels}. Every siteHighlights and nextMonthFocus line must stay on these categories only. CATEGORY GOAL: think why. Every line must say what the selected category fact caused or explains on that page, then the matching stat. Matching a label to a number is not enough. Do not hardcode a general insight. Write the specific observation from this packet. Still pass EVIDENCE WORTH and CHANNEL SOURCE. Name GA4 sessions vs GSC clicks when those channels are in the focus. Do not write lines about other channels.${extras.length > 0 ? ` ${extras.join(" ")}` : ""}`;
+}
+
+export function buildSiteHighlightsMetricsJson(
+  card: ReturnType<typeof baselineClientCards>[number],
+  raw: WeeklySummaryMetrics["clients"][number] | undefined,
+  categoryFocus: unknown,
+): string {
+  if (highlightFocusNeedsWorkEvidence(normalizeHighlightCategoryFocus(categoryFocus))) {
+    return JSON.stringify({
+      siteId: card.siteId,
+      name: card.name,
+      season: card.metrics.seasonLabel,
+      month: card.metrics.monthLabel,
+      priorMonth: card.metrics.priorMonthLabel,
+    });
+  }
+  return JSON.stringify(buildSiteMetricsEntry(card, raw));
+}
+
+export function highlightRefreshParseError(err: unknown): Error {
+  if (err instanceof z.ZodError) {
+    const tooLong = err.issues.some(
+      (issue) => issue.code === "too_big" && issue.type === "string" && issue.maximum === 96,
+    );
+    if (tooLong) {
+      return new Error("A highlight line was longer than 96 characters.");
+    }
+    return new Error("Highlight refresh returned notes that did not match the required shape.");
+  }
+  return err instanceof Error ? err : new Error("Could not refresh highlights.");
 }
 
 const SiteHighlightsAgentInputSchema = z.object({
@@ -137,6 +191,7 @@ const SiteHighlightsAgentInputSchema = z.object({
   previousLines: z.array(z.string()),
   completedTasks: z.array(z.string()),
   categoryFocus: z.array(z.string()),
+  workEvidenceText: z.string(),
 });
 
 type SiteHighlightsAgentInput = z.infer<typeof SiteHighlightsAgentInputSchema>;
@@ -163,16 +218,16 @@ const reportingSiteHighlightsAgent = createPulseAgent<SiteHighlightsAgentInput, 
       "You are a Senior AISEO strategist rewriting one client's meeting notes for the Neo Pulse client report.",
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler.",
       "Preserve the exact client display name from the metrics JSON.",
-      "GROUNDING: every highlight and focus line must cite this site's real numbers, season, or AI visibility. Never invent a metric.",
+      "GROUNDING: every highlight and focus line must cite this site's real numbers, season, or AI visibility. Never invent a metric. When the user message includes work evidence, the client metrics JSON is identity and period only. Cite only those named pages and those page stats.",
       HIGHLIGHT_FOCUS_EVIDENCE_WORTH_PROMPT,
       GA4_GSC_CHANNEL_SOURCE_PROMPT,
-      "siteHighlights: 3 to 5 lines. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Stay on the strongest meaningful evidence: GA4 sessions, GSC clicks, impressions, average position, CTR, GBP impressions, calls, clicks, AI visibility, and leads.",
+      "siteHighlights: 3 to 5 lines. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Stay on the strongest meaningful evidence: GA4 sessions, GSC clicks, impressions, average position, CTR, GBP impressions, calls, clicks, AI visibility, leads, multimedia, and schema. Multimedia is this client's own images, galleries, and on-site videos. Schema is page-level FAQ, Product, Article, HowTo, or VideoObject markup. Never invent video views, image counts, schema coverage, or rich-result counts.",
       "nextMonthFocus: 2 to 4 concrete next-30-day AISEO priorities we are leading. Every line must pass EVIDENCE WORTH and CHANNEL SOURCE. Name the page or query when the metrics support it.",
-      "ROW LENGTH: each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters. Keep the metric and the point. Do not write a second clause that would clip on one highlights row.",
+      "ROW LENGTH: each siteHighlights and nextMonthFocus line is one sentence of at most 96 characters. Keep the metric and the point. Do not write a second clause that would clip on one highlights row. If a page path is long, name that path and drop extra clauses so the line still fits.",
       "workAndTasks: 2 to 4 bullets on completed work and the ranking, CTR, local, or AI visibility outcome it drives. Use the completed task titles when they are provided.",
-      "executiveSummary: 2 to 3 sentences framing this account with exact MoM GA4 sessions and GSC clicks kept separate.",
+      "executiveSummary: 2 to 3 sentences framing this account. When work evidence is absent, keep exact MoM GA4 sessions and GSC clicks separate. When work evidence is present, frame the listed page set with those page totals.",
       "FRESHNESS: write a new set. Do not repeat or paraphrase any line listed as already shown. Change the angle, the metric mix, and the next-month priorities while staying grounded in the same metrics.",
-      "CATEGORY FOCUS: follow the category focus block in the user message. If the focus is All, keep the mixed strongest-evidence rule. If one or more categories are selected, every siteHighlights and nextMonthFocus line must stay on those categories only.",
+      "CATEGORY FOCUS: follow the category focus block in the user message. If the focus is All, keep the mixed strongest-evidence rule. If one or more categories are selected, every siteHighlights and nextMonthFocus line must stay on those categories only, think why, and write the specific observation from that category fact and the matching stat. Matching a label to a number is not enough. Do not hardcode a general insight. If Multimedia or Schema is selected, every siteHighlights and nextMonthFocus line must say what the listed media or schema fact on that listed page produced, using a number from that packet. Do not write sitewide last-7-days clicks, GBP calls, AI visibility, or total GA4 sessions for those categories. Do not repeat the same metric fact on two lines.",
       "NEVER mention form tracking, conversion tracking, key events, analytics setup, or adding LocalBusiness, Organization, or Service schema. Location and service-area pages already exist.",
     ].join(" "),
   buildUserPrompt: (input) =>
@@ -181,6 +236,7 @@ const reportingSiteHighlightsAgent = createPulseAgent<SiteHighlightsAgentInput, 
       "Client metrics JSON:",
       input.siteMetricsJson,
       buildSiteHighlightsCategoryFocusPrompt(input.categoryFocus),
+      input.workEvidenceText,
       input.previousLines.length > 0
         ? `Already shown highlights and focus lines (do NOT repeat these):\n${input.previousLines.map((line) => `- ${line}`).join("\n")}`
         : "",
@@ -201,7 +257,7 @@ function visibleStoryLines(notes: ClientMeetingNotes): string[] {
 
 const PINNED_HIGHLIGHTS_CACHE_KEY = "neo-pulse-reporting-pinned-highlights:v1";
 const HIGHLIGHT_CATEGORY_FOCUS_KEY = "neo-pulse-reporting-highlight-category-focus:v1";
-const HIGHLIGHT_FOCUS_NOTES_KEY = "neo-pulse-reporting-highlight-focus-notes:v1";
+const HIGHLIGHT_FOCUS_NOTES_KEY = "neo-pulse-reporting-highlight-focus-notes:v5";
 
 const HighlightFocusNotesEntrySchema = z.object({
   meetingNotes: ClientMeetingNotesSchema,
@@ -389,30 +445,50 @@ export async function refreshSiteHighlights(args: {
   const fingerprint = computeReportingMetricsFingerprint(args.metrics);
   const previousLines = (args.previousLines ?? []).map((line) => line.trim()).filter(Boolean);
   const pinnedLines = readPinnedHighlightLines(args.siteId);
-  const previousNotes = readLatestCachedReportingOverviewBrief()?.brief.siteCallouts.find(
-    (callout) => callout.siteId === args.siteId,
-  )?.meetingNotes;
+  const cachedCategoryNotes = readCachedHighlightFocusNotes(args.siteId, fingerprint, categoryFocus);
+  const previousNotes =
+    cachedCategoryNotes?.meetingNotes ??
+    (categoryFocus.includes("all")
+      ? readLatestCachedReportingOverviewBrief()?.brief.siteCallouts.find(
+          (callout) => callout.siteId === args.siteId,
+        )?.meetingNotes
+      : undefined);
   const pinnedKeys = new Set(pinnedLines.map(lineKey));
   const replaceable = previousLines.filter((line) => !pinnedKeys.has(lineKey(line)));
   if (previousNotes && previousLines.length > 0 && replaceable.length === 0) {
     return {
       meetingNotes: previousNotes,
-      generatedAt: readLatestCachedReportingOverviewBrief()?.generatedAt ?? new Date().toISOString(),
+      generatedAt:
+        cachedCategoryNotes?.generatedAt ??
+        readLatestCachedReportingOverviewBrief()?.generatedAt ??
+        new Date().toISOString(),
     };
   }
-  const generated = await reportingSiteHighlightsAgent.run(
-    {
-      endDate: args.metrics.endDate,
-      siteMetricsJson: JSON.stringify(buildSiteMetricsEntry(card, raw)),
-      previousLines,
-      completedTasks: (args.completedTasks ?? []).map((title) => title.trim()).filter(Boolean),
-      categoryFocus,
-    },
-    {
-      signal: args.signal,
-      reasoning: { effort: "low", exclude: true },
-    },
-  );
+  const workEvidenceText = highlightFocusNeedsWorkEvidence(categoryFocus)
+    ? formatHighlightWorkEvidenceText(
+        await fetchHighlightWorkEvidence(args.siteId, categoryFocus, args.signal),
+        categoryFocus,
+      )
+    : "";
+  let generated: ClientMeetingNotes;
+  try {
+    generated = await reportingSiteHighlightsAgent.run(
+      {
+        endDate: args.metrics.endDate,
+        siteMetricsJson: buildSiteHighlightsMetricsJson(card, raw, categoryFocus),
+        previousLines,
+        completedTasks: (args.completedTasks ?? []).map((title) => title.trim()).filter(Boolean),
+        categoryFocus,
+        workEvidenceText,
+      },
+      {
+        signal: args.signal,
+        reasoning: { effort: "low", exclude: true },
+      },
+    );
+  } catch (err) {
+    throw highlightRefreshParseError(err);
+  }
   const previousKeys = new Set(
     replaceable
       .filter((line) => !line.toLowerCase().startsWith("last 7 days"))

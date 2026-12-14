@@ -70,6 +70,7 @@ export function SessionCompareTile({
   ariaLabel,
   className,
   period,
+  tooltipPoints,
 }: {
   heading?: string;
   headerExtra?: ReactNode;
@@ -83,6 +84,7 @@ export function SessionCompareTile({
   ariaLabel?: string;
   className?: string;
   period?: "month" | "week";
+  tooltipPoints?: string[];
 }) {
   const hasPrior = current !== null && prior !== null && prior > 0;
   const bars =
@@ -142,8 +144,12 @@ export function SessionCompareTile({
     </div>
   );
 
-  if (period === "month") return <MetricBoxTooltip points={MOM_TILE_POINTS}>{tile}</MetricBoxTooltip>;
-  if (period === "week") return <MetricBoxTooltip points={WOW_TILE_POINTS}>{tile}</MetricBoxTooltip>;
+  if (period === "month") {
+    return <MetricBoxTooltip points={tooltipPoints ?? MOM_TILE_POINTS}>{tile}</MetricBoxTooltip>;
+  }
+  if (period === "week") {
+    return <MetricBoxTooltip points={tooltipPoints ?? WOW_TILE_POINTS}>{tile}</MetricBoxTooltip>;
+  }
   return tile;
 }
 

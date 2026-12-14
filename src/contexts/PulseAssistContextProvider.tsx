@@ -55,7 +55,7 @@ export function PulseAssistContextProvider({
   const connectedSites = useMemo(() => sites, [sites]);
 
   const activeSite = useMemo(
-    () => connectedSites.find((s) => s.id === activeWordPressSiteId && s.enabled !== false) ?? null,
+    () => connectedSites.find((s) => s.id === activeWordPressSiteId) ?? null,
     [connectedSites, activeWordPressSiteId],
   );
 

@@ -1,237 +1,308 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
-import { fetchChangelogArchive } from "@/lib/changelog/changelog-api";
 import {
-  fetchGoogleSeoArchive,
-  type GoogleSeoArchiveEntry,
-} from "@/lib/google-seo-updates/google-seo-live-prompt";
-import { readLatestCachedReportingOverviewBrief } from "@/lib/reporting/reporting-overview-brief";
-import { selectChangelogEntriesForSummary } from "@/lib/task-summary-email/task-summary-email-changelog";
-import { selectLatestGoogleSeoEntryForSummary } from "@/lib/task-summary-email/task-summary-email-seo-updates";
-import type { TaskSummaryChangelogEntry } from "@/lib/task-summary-email/task-summary-email-types";
+  buildPortfolioTodoRows,
+  PortfolioClientTodoRows,
+  type PortfolioTodoRow,
+} from "@/components/manager/dashboard/PortfolioClientTodoRows";
+import { PortfolioOverviewSplashOverlay } from "@/components/manager/dashboard/PortfolioOverviewSplashOverlay";
+import type { WordPressSite } from "@/components/integrations/types";
+import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
+import { useTeam } from "@/contexts/TeamContext";
+import { useWordPressSites } from "@/hooks/use-wordpress-sites";
+import { propertyDashboardPath } from "@/lib/properties/property-dashboard-slug";
+import {
+  prefetchAllTeamTasks,
+  readCachedTeamTasks,
+  writeCachedTeamTasks,
+} from "@/lib/reporting/client-report-team-tasks-cache";
+import {
+  readCachedReportingOverviewSnapshot,
+  writeCachedReportingOverviewSnapshot,
+} from "@/lib/reporting/reporting-overview-brief";
+import {
+  baselineClientCards,
+  fetchWeeklySummaryMetrics,
+  type WeeklySummaryMetrics,
+} from "@/lib/task-summary-email/task-summary-email-metrics";
+import {
+  toneMeta,
+  type TaskSummaryHighlightTone,
+} from "@/lib/task-summary-email/task-summary-email-types";
+import type { TeamTask } from "@/lib/tasks-types";
+import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
+import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
+import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
+import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
 
-function compactGoogleBlurb(raw: string | undefined, maxLen = 150): string {
-  const first = (raw ?? "").replace(/^\s*[-•*]\s+/, "").split(/\s+-\s+/)[0]?.trim() ?? "";
-  if (!first) return "";
-  const dotIdx = first.indexOf(". ");
-  const sentence = dotIdx > 18 && dotIdx < maxLen ? first.slice(0, dotIdx + 1) : first;
-  return sentence.length > maxLen ? `${sentence.slice(0, maxLen - 1).trimEnd()}…` : sentence;
+type ClientTodoGroup = {
+  site: WordPressSite;
+  name: string;
+  rows: PortfolioTodoRow[];
+  tone: TaskSummaryHighlightTone | null;
+};
+
+const TONE_FILTERS: { tone: TaskSummaryHighlightTone; label: string }[] = [
+  { tone: "declining", label: "Negative" },
+  { tone: "warming", label: "Warming" },
+  { tone: "neutral", label: "Neutral" },
+  { tone: "improving", label: "Positive" },
+];
+
+const TONE_RANK: Record<TaskSummaryHighlightTone, number> = {
+  declining: 0,
+  warming: 1,
+  neutral: 2,
+  improving: 3,
+};
+
+function toneBySiteId(metrics: WeeklySummaryMetrics | null): Map<string, TaskSummaryHighlightTone> {
+  const map = new Map<string, TaskSummaryHighlightTone>();
+  if (!metrics) return map;
+  for (const card of baselineClientCards(metrics)) {
+    map.set(card.siteId, card.tone);
+  }
+  return map;
 }
 
-function LeadRow({ text }: { text: string }) {
-  const colonIdx = text.indexOf(":");
-  const lead = colonIdx > 0 && colonIdx < 40 ? text.slice(0, colonIdx) : null;
-  const body = lead ? text.slice(colonIdx + 1).trim() : text;
-  return (
-    <li className="bg-black/60 px-3 py-2.5 text-base leading-relaxed">
-      {lead ? (
-        <>
-          <span className="font-semibold text-white">{lead}</span>
-          <span className="text-zinc-300">: {body}</span>
-        </>
-      ) : (
-        <span className="text-zinc-200">{body}</span>
-      )}
-    </li>
-  );
+function groupOpenTodosByClient(
+  sites: WordPressSite[],
+  teamTasks: TeamTask[],
+  tones: Map<string, TaskSummaryHighlightTone>,
+  keptDoneKeys: ReadonlySet<string>,
+): ClientTodoGroup[] {
+  return sites
+    .map((site, index) => {
+      const name = wordpressSiteMenuDisplayName(site);
+      return {
+        site,
+        name,
+        rows: buildPortfolioTodoRows(site, name, teamTasks, keptDoneKeys),
+        tone: tones.get(site.id) ?? null,
+        index,
+      };
+    })
+    .sort((a, b) => {
+      const rankA = a.tone ? TONE_RANK[a.tone] : 4;
+      const rankB = b.tone ? TONE_RANK[b.tone] : 4;
+      return rankA - rankB || a.index - b.index;
+    })
+    .map(({ index: _index, ...group }) => group);
 }
 
-/** Universal portfolio summary view (main /dashboard tab): Google News, Highlights, Immediate Actions, Changelog. */
+/** Portfolio summary: every client with the open to-do titles that still need doing. */
 export function PortfolioOverviewPanel() {
-  const [googleEntry, setGoogleEntry] = useState<GoogleSeoArchiveEntry | null>(null);
-  const [googleLoading, setGoogleLoading] = useState(true);
-  const [googleError, setGoogleError] = useState<string | null>(null);
-  const [changelogEntry, setChangelogEntry] = useState<TaskSummaryChangelogEntry | null>(null);
-
-  const cachedBrief = useMemo(() => readLatestCachedReportingOverviewBrief(), []);
+  const navigate = useNavigate();
+  const { runs } = useAgentRunsContext();
+  const { sites, sitesReady } = useWordPressSites();
+  const { activeTeam, loading: teamLoading } = useTeam();
+  const teamId = activeTeam?.id;
+  const cachedOnMount = teamId ? readCachedTeamTasks(teamId) : null;
+  const [teamTasks, setTeamTasks] = useState<TeamTask[]>(() => cachedOnMount ?? []);
+  const [teamTasksReady, setTeamTasksReady] = useState(() => Boolean(cachedOnMount));
+  const [metrics, setMetrics] = useState<WeeklySummaryMetrics | null>(
+    () => readCachedReportingOverviewSnapshot()?.metrics ?? null,
+  );
+  const contentReady = sitesReady && teamTasksReady;
+  const [toneFilter, setToneFilter] = useState<TaskSummaryHighlightTone | null>(null);
+  const [keptDoneKeys, setKeptDoneKeys] = useState<string[]>([]);
+  const [todoRevision, setTodoRevision] = useState(0);
+  const keptDoneSet = useMemo(() => new Set(keptDoneKeys), [keptDoneKeys]);
+  const tones = useMemo(() => toneBySiteId(metrics), [metrics]);
+  const recentTrend = useReportingRecentTrend(metrics);
+  const groups = useMemo(
+    () => groupOpenTodosByClient(sites, teamTasks, tones, keptDoneSet),
+    [sites, sitesReady, teamTasks, teamTasksReady, tones, keptDoneSet, todoRevision],
+  );
 
   useEffect(() => {
+    if (!teamId) {
+      if (teamLoading) return;
+      setTeamTasks([]);
+      setTeamTasksReady(true);
+      return;
+    }
     let cancelled = false;
-    setGoogleLoading(true);
-    setGoogleError(null);
-    fetchGoogleSeoArchive()
-      .then((state) => {
+    const cached = readCachedTeamTasks(teamId);
+    if (cached) {
+      setTeamTasks(cached);
+      setTeamTasksReady(true);
+    } else {
+      setTeamTasks([]);
+      setTeamTasksReady(false);
+    }
+    prefetchAllTeamTasks(teamId)
+      .then((all) => {
         if (cancelled) return;
-        setGoogleEntry(selectLatestGoogleSeoEntryForSummary(state.entries));
-        setGoogleLoading(false);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setGoogleError(err instanceof Error ? err.message : "Could not load Google bulletin.");
-        setGoogleLoading(false);
-      });
-    fetchChangelogArchive()
-      .then((state) => {
-        if (cancelled) return;
-        const picked = selectChangelogEntriesForSummary(state.entries);
-        setChangelogEntry(picked[0] ?? null);
+        setTeamTasks(all);
+        setTeamTasksReady(true);
       })
       .catch(() => {
-        // Non-blocking universal changelog
+        if (!cancelled && !cached) {
+          setTeamTasks([]);
+          setTeamTasksReady(true);
+        }
       });
     return () => {
       cancelled = true;
     };
+  }, [teamId, teamLoading]);
+
+  useEffect(() => {
+    if (!teamId || !teamTasksReady) return;
+    writeCachedTeamTasks(teamId, teamTasks);
+  }, [teamId, teamTasks, teamTasksReady]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchWeeklySummaryMetrics(controller.signal)
+      .then((fresh) => {
+        if (controller.signal.aborted) return;
+        writeCachedReportingOverviewSnapshot(fresh);
+        setMetrics(fresh);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
 
-  const newsWidget = (
-    <div className="min-h-[88px]">
-      {googleError ? (
-        <section
-          aria-label="Google News report"
-          className="flex items-center gap-2.5 rounded-md bg-app-panel px-5 py-3.5 text-base text-zinc-200"
-          style={{ borderTop: "2px solid var(--app-danger)" }}
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 text-app-danger" aria-hidden />
-          <span>Google bulletin unavailable: {googleError}</span>
-        </section>
-      ) : googleEntry ? (
-        <section
-          aria-label="Google News report"
-          className="flex flex-col gap-2.5 rounded-md bg-app-panel px-5 py-3.5"
-          style={{ borderTop: "2px solid var(--app-data-accent)" }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-app-data">
-                Google News
-              </span>
-              <span className="truncate text-base font-semibold text-white">
-                {googleEntry.title}
-              </span>
-            </div>
-            {googleEntry.date ? (
-              <span className="shrink-0 text-base tabular-nums text-zinc-400">
-                {googleEntry.date}
-              </span>
-            ) : null}
-          </div>
-          <ul className="flex flex-col divide-y divide-zinc-800/80">
-            {googleEntry.items.slice(0, 4).map((item, idx) => {
-              const blurb = compactGoogleBlurb(item.whatChanged);
+  const visibleGroups = toneFilter ? groups.filter((group) => group.tone === toneFilter) : groups;
+
+  const clientsWidget = (
+    <div className="flex min-h-[210px] flex-col bg-black">
+      {!contentReady ? (
+        <div className="min-h-[210px]" aria-hidden />
+      ) : groups.length === 0 ? (
+        <p className="px-3 py-2 text-base text-muted-foreground">No clients.</p>
+      ) : (
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex h-11 w-full items-center gap-2" role="group" aria-label="Filter clients by priority">
+            {TONE_FILTERS.map((filter) => {
+              const meta = toneMeta(filter.tone);
+              const active = toneFilter === filter.tone;
+              const count = metrics
+                ? groups.filter((group) => group.tone === filter.tone).length
+                : 0;
               return (
-                <li
-                  key={`${item.title}-${idx}`}
-                  className="bg-black/60 px-3 py-2.5 text-base leading-relaxed"
+                <button
+                  key={filter.tone}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setToneFilter((current) => (current === filter.tone ? null : filter.tone))}
+                  className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-base font-medium ${
+                    active ? "bg-white/[0.08]" : "bg-[#141416]"
+                  }`}
+                  style={{ color: meta.dot }}
                 >
-                  <span className="font-semibold text-white">{item.title}</span>
-                  {blurb ? <span className="text-zinc-300">: {blurb}</span> : null}
-                </li>
+                  <span>{filter.label}</span>
+                  <span className="min-w-[1.25rem] text-right tabular-nums">{count}</span>
+                </button>
               );
             })}
-          </ul>
-        </section>
-      ) : (
-        <section
-          aria-label="Google News report"
-          className="flex flex-col gap-1 rounded-md bg-app-panel px-5 py-3.5"
-          style={{ borderTop: "2px solid var(--app-data-accent)" }}
-        >
-          <span className="text-base font-semibold uppercase tracking-wider text-app-data">
-            Google News
-          </span>
-          <p className="text-base text-muted-foreground">
-            {googleLoading ? "Loading Google bulletin..." : "No Google bulletin yet."}
-          </p>
-        </section>
+          </div>
+          {visibleGroups.length === 0 ? (
+            <p className="px-3 py-2 text-base text-muted-foreground">No clients.</p>
+          ) : null}
+          {visibleGroups.map((group) => {
+            const tone = group.tone ? toneMeta(group.tone) : null;
+            return (
+            <section
+              key={group.site.id}
+              aria-label={`${group.name} to-do tasks`}
+              className="flex w-full flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-[0.4375rem]"
+              style={{ borderLeft: `4px solid ${tone?.border ?? "#27272a"}` }}
+            >
+              <div className="flex w-full flex-col rounded bg-black/50 px-3.5 py-[0.3125rem]">
+                <div className="flex h-8 items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Link
+                      to={propertyDashboardPath(group.site)}
+                      aria-label={`Open ${group.name} report`}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center"
+                      style={{ color: tone?.dot ?? "#a1a1aa" }}
+                    >
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800">
+                      <svg
+                        className="lucide h-5 w-5 -scale-x-100"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
+                        <path d="M6 11.5v6" />
+                        <path d="M6 17.5h7.5" />
+                        <path d="M7 16.2l2.2-1.8 1.8 1.2 2.4-2.6" />
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <path d="M15 3h6v6" />
+                        <path d="M10 14 21 3" />
+                      </svg>
+                      </span>
+                    </Link>
+                    <RecentTrendChip
+                      tone={group.tone}
+                      trend={recentTrend.bySiteId.get(group.site.id)?.recentTrend ?? null}
+                    />
+                    <h4 className="truncate text-base font-bold text-white">{group.name}</h4>
+                  </div>
+                  <span className="shrink-0 text-base tabular-nums text-zinc-500">{group.rows.length}</span>
+                </div>
+                <RecentTrendTicker
+                  text={recentTrend.bySiteId.get(group.site.id)?.ticker ?? null}
+                  unavailable={recentTrend.unavailable}
+                />
+                {group.rows.length === 0 ? (
+                  <p className="py-1.5 text-base text-muted-foreground">No open to-do tasks.</p>
+                ) : (
+                  <PortfolioClientTodoRows
+                    site={group.site}
+                    siteName={group.name}
+                    rows={group.rows}
+                    teamId={teamId}
+                    teamTasks={teamTasks}
+                    runs={runs}
+                    metrics={metrics}
+                    onTeamTasks={setTeamTasks}
+                    onKeptDone={(key, keep) => {
+                      setKeptDoneKeys((prev) => {
+                        if (keep) return prev.includes(key) ? prev : [...prev, key];
+                        return prev.filter((entry) => entry !== key);
+                      });
+                    }}
+                    onChanged={() => setTodoRevision((value) => value + 1)}
+                    onOpenPlan={(title) => {
+                      const planTitle = title.trim();
+                      if (!planTitle) return;
+                      navigate(`${propertyDashboardPath(group.site)}?plan=${encodeURIComponent(planTitle)}`);
+                    }}
+                  />
+                )}
+              </div>
+            </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );
 
-  const highlightsWidget = (
-    <section
-      aria-label="Portfolio highlights"
-      className="flex min-h-[210px] flex-1 flex-col rounded-md bg-app-panel px-5 py-3.5"
-      style={{ borderTop: "2px solid var(--app-accent)" }}
-    >
-      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <span className="text-base font-semibold uppercase tracking-wider text-app-accent">
-          Portfolio Highlights
-        </span>
-        <span className="text-base tabular-nums text-zinc-500">
-          {cachedBrief?.brief.highlights.length ?? 0}
-        </span>
-      </div>
-      {cachedBrief?.brief.highlights.length ? (
-        <ul className="flex flex-col divide-y divide-zinc-800/80">
-          {cachedBrief.brief.highlights.map((item, idx) => (
-            <LeadRow key={idx} text={item} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-base text-muted-foreground">No portfolio highlights yet.</p>
-      )}
-    </section>
-  );
-
-  const actionsWidget = (
-    <section
-      aria-label="Portfolio immediate actions"
-      className="flex min-h-[210px] flex-1 flex-col rounded-md bg-app-panel px-5 py-3.5"
-      style={{ borderTop: "2px solid var(--app-warning)" }}
-    >
-      <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <span className="text-base font-semibold uppercase tracking-wider text-app-warning">
-          Immediate Actions
-        </span>
-        <span className="text-base tabular-nums text-zinc-500">
-          {cachedBrief?.brief.immediateActions.length ?? 0}
-        </span>
-      </div>
-      {cachedBrief?.brief.immediateActions.length ? (
-        <ul className="flex flex-col divide-y divide-zinc-800/80">
-          {cachedBrief.brief.immediateActions.map((item, idx) => (
-            <LeadRow key={idx} text={item} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-base text-muted-foreground">No immediate actions flagged.</p>
-      )}
-    </section>
-  );
-
-  const changelogWidget = changelogEntry ? (
-    <section
-      aria-label="Pulse changelog"
-      className="flex shrink-0 flex-col gap-2.5 rounded-md bg-app-panel px-5 py-3.5"
-      style={{ borderTop: "2px solid #a1a1aa" }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="shrink-0 text-base font-semibold uppercase tracking-wider text-zinc-300">
-            Pulse Changelog
-          </span>
-          <span className="truncate text-base font-semibold text-white">
-            {changelogEntry.title}
-          </span>
-        </div>
-        {changelogEntry.date ? (
-          <span className="shrink-0 text-base tabular-nums text-zinc-400">
-            {changelogEntry.date}
-          </span>
-        ) : null}
-      </div>
-      {changelogEntry.bullets.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-zinc-800/80">
-          {changelogEntry.bullets.map((bullet, idx) => (
-            <LeadRow key={idx} text={bullet} />
-          ))}
-        </ul>
-      ) : null}
-    </section>
-  ) : null;
-
   return (
-    <AgentWidgetCanvas
-      surfaceId="sites.overview"
-      className="animate-profile-fade flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-black px-5 py-4"
-      widgets={{
-        "sites.overview_news": () => newsWidget,
-        "sites.overview_highlights": () => highlightsWidget,
-        "sites.overview_actions": () => actionsWidget,
-        "sites.overview_changelog": () => changelogWidget,
-      }}
-    />
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <AgentWidgetCanvas
+        surfaceId="sites.overview"
+        className="animate-profile-fade flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto bg-black px-5 py-4"
+        widgets={{
+          "sites.overview_news": () => null,
+          "sites.overview_clients": () => clientsWidget,
+          "sites.overview_highlights": () => null,
+          "sites.overview_actions": () => null,
+          "sites.overview_changelog": () => null,
+        }}
+      />
+      <PortfolioOverviewSplashOverlay visible={!contentReady} />
+    </div>
   );
 }

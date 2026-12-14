@@ -32,6 +32,7 @@ export function clientReportCoversTab(
   if (tab === "ppc") return report.ppc !== undefined;
   if (tab === "spend") return report.spend !== undefined;
   if (tab === "tasks") return report.tasks !== undefined;
+  if (tab === "archive") return true;
   return Boolean(report.ndusLeads && report.ga4 && report.gsc);
 }
 

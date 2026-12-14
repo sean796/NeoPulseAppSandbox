@@ -34,7 +34,7 @@ Rules:
 - Return exactly the requested count.
 - keyword: short SEO focus phrase (2–5 words), intent-only. Not the full headline. Never include guide, listicle, buying guide, or how-to wrapper words in keyword (those belong in title only).
 - title: complete headline, Title Case, readable and specific.
-- meta_description: one sentence, 120–155 characters, contains the keyword, no brand name, no quotes.
+- meta_description: one complete English sentence, 120–155 characters, no brand name, no quotes. Weave the topic in proper grammar. Never paste the raw keyword, and never open with a stuffed query such as "Need {keyword}?" or "Looking for {keyword}?".
 - slug: lowercase URL slug for the title, words joined by hyphens, 3–6 words, ascii letters/digits/hyphens only, contains the keyword words, no stop words like "the", "a", "and", no dates, no brand name.
 - search_intent: one of "informational", "commercial", "comparison", or "local" matching the primary search intent for the query.
 - primary_entities: 2–4 concrete topical entities (materials, methods, standards, or sub-concepts — never the brand name) that establish semantic completeness for AI search engines (AEO/GEO).

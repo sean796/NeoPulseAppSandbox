@@ -673,59 +673,18 @@
             "maxWidth": "inherit",
             "rows": [
               {
-                "id": "row_overview_news",
+                "id": "row_overview_clients",
                 "gap": 12,
                 "align": "stretch",
                 "columns": [
                   {
-                    "id": "sites_overview_news",
-                    "widgetId": "sites.overview_news",
+                    "id": "sites_overview_clients",
+                    "widgetId": "sites.overview_clients",
                     "colSpan": 12,
                     "hidden": false,
                     "style": {
-                      "minHeight": 88
+                      "minHeight": 210
                     }
-                  }
-                ]
-              },
-              {
-                "id": "row_overview_lower",
-                "gap": 12,
-                "align": "stretch",
-                "columns": [
-                  {
-                    "id": "sites_overview_highlights",
-                    "widgetId": "sites.overview_highlights",
-                    "colSpan": 6,
-                    "hidden": false,
-                    "style": {
-                      "minHeight": 210,
-                      "fill": true
-                    }
-                  },
-                  {
-                    "id": "sites_overview_actions",
-                    "widgetId": "sites.overview_actions",
-                    "colSpan": 6,
-                    "hidden": false,
-                    "style": {
-                      "minHeight": 210,
-                      "fill": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "row_overview_changelog",
-                "gap": 12,
-                "align": "stretch",
-                "columns": [
-                  {
-                    "id": "sites_overview_changelog",
-                    "widgetId": "sites.overview_changelog",
-                    "colSpan": 12,
-                    "hidden": false,
-                    "style": {}
                   }
                 ]
               }
@@ -1520,6 +1479,16 @@
     },
     "sites.overview_news": {
       "label": "Portfolio Google News",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.overview"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.overview_clients": {
+      "label": "Portfolio Client Tasks",
       "category": "sites",
       "allowedSurfaces": [
         "sites.overview"

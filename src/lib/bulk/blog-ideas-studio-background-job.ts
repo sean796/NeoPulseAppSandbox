@@ -41,6 +41,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
   postCount: number;
   signal?: AbortSignal;
   onProgress?: (step: string, progress: number) => void;
+  onUploadedPosts?: (posts: NonNullable<BlogIdeasStudioRunResult["uploadedPosts"]>) => void;
 }): Promise<BlogIdeasStudioRunResult> {
   const postCount = Math.max(1, Math.floor(Number(args.postCount) || 0));
   const site = args.site;
@@ -128,6 +129,7 @@ export async function runBlogIdeasStudioBackgroundJob(args: {
     onProgress: (p) => {
       const pct = 40 + Math.floor((60 * (p.rowIndex + 1)) / Math.max(1, p.totalRows));
       report(p.message, Math.min(99, pct));
+      if (p.uploadedPosts?.length) args.onUploadedPosts?.(p.uploadedPosts);
     },
   });
 

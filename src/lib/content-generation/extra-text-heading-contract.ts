@@ -101,28 +101,9 @@ export function extraTextHeadingsIncludeKeywordFocus(html: string, primaryKeywor
   );
 }
 
-/** Inject focus keyword into first h2/h3 inner text when the model omitted it. */
-export function enforceKeywordInExtraTextHeadings(html: string, primaryKeyword: string): string {
-  const kw = primaryKeyword.trim();
-  if (!kw || !html.trim()) return html;
-
-  let out = html;
-  for (const tag of ["h2", "h3"] as const) {
-    const inner = extractFirstHeadingInnerText(out, tag);
-    if (!extraTextHeadingIncludesKeywordFocus(inner, kw)) {
-      const replacement = inner ? `${kw}: ${inner}` : kw;
-      const open = `<${tag}`;
-      const hay = out.toLowerCase();
-      const start = hay.indexOf(open);
-      if (start === -1) continue;
-      const gt = out.indexOf(">", start);
-      const closeTag = `</${tag}>`;
-      const end = hay.indexOf(closeTag, gt);
-      if (gt === -1 || end === -1) continue;
-      out = `${out.slice(0, gt + 1)}${replacement}${out.slice(end)}`;
-    }
-  }
-  return out;
+/** Leave written headings as the model wrote them. Never paste the focus keyword into a heading. */
+export function enforceKeywordInExtraTextHeadings(html: string, _primaryKeyword: string): string {
+  return html;
 }
 
 /** @deprecated Prefer extraTextHeadingIncludesKeywordFocus; kept for legacy tests. */
@@ -160,4 +141,4 @@ Return ONLY HTML. No markdown, no preamble, no code fences.
 - Exactly one <h2>...</h2> and exactly one <h3>...</h3> in the whole block
 - Order: <h2> → one or two <p> → <h3> → more <p>, optional <ul>/<table>, internal <a href> links
 - Do not add a second <h2> or <h3>
-- Both <h2> and <h3> must include the focus keyword phrase exactly (verbatim spelling and word order)`;
+- Both <h2> and <h3> must name the page topic in proper English. Never copy or paste the raw keyword string`;

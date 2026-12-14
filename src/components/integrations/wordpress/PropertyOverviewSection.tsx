@@ -6,23 +6,16 @@ import { Pencil, Plug, Plus, Save, Settings, Sparkles, Trash2 } from "lucide-rea
 import { runSemrushSafeFix } from "@/lib/semrush-safe-fix/semrush-safe-fix-api";
 import { runPostsContentGapCheck } from "@/lib/posts-content-gap/posts-content-gap-api";
 import { runEntitiesContentGapCheck } from "@/lib/entities-content-gap/entities-content-gap-api";
-import { runEntitiesPackageFillJob } from "@/lib/entities-content-gap/entities-package-fill-job";
 import { runMoneyPageInternalLinks } from "@/lib/money-page-internal-links/money-page-internal-links-api";
 import { runEditorialContentAudit } from "@/lib/editorial-content-audit/editorial-content-audit-api";
 import { runFactChecker } from "@/lib/fact-checker/fact-checker-api";
 import { runHtmlProof } from "@/lib/html-proof/html-proof-api";
 import { runOriginalityAuthority } from "@/lib/originality-authority/originality-authority-api";
-import {
-  auditCreatedPosts,
-  formatAuditReceiptLines,
-  runAiseoAudit,
-} from "@/lib/aiseo-audit/aiseo-audit-api";
-import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
-import type { WorkspaceTaskRunContext } from "@/lib/task-manager/types";
+import { runAiseoAudit } from "@/lib/aiseo-audit/aiseo-audit-api";
+import { startProfileGapFillTask } from "@/lib/task-manager/profile-gap-fill-jobs";
 import { runCannibalizationAudit } from "@/lib/cannibalization-audit/cannibalization-audit-api";
 import { runHunterDouglasSitemapOptimizer } from "@/lib/hunter-douglas-sitemap/hunter-douglas-sitemap-api";
 import { siteUsesWindowTreatmentsSkill } from "@/lib/window-treatments-vertical/site-uses-window-treatments-skill";
-import { runBlogIdeasStudioBackgroundJob } from "@/lib/bulk/blog-ideas-studio-background-job";
 import { fetchAgentRun } from "@/lib/agent-runs-api";
 import { isAgentRunCancelledLocally } from "@/lib/agent-runs/executor-cancellation";
 import { taskIdForAgentRun, trackStartedAgentRun } from "@/lib/task-manager/adapt-agent-run";
@@ -31,7 +24,6 @@ import {
   dismissWorkspaceTask,
   patchWorkspaceTask,
   registerWorkspaceTask,
-  startWorkspaceTask,
 } from "@/lib/task-manager/runtime-store";
 import { resolveSemrushProjectIdForSite } from "@/lib/semrush-project-id-defaults";
 import { resolvePropertyClientLogoUrl } from "@/lib/integrations/client-site-logo";
@@ -553,27 +545,6 @@ export function PropertyOverviewSection({
       });
   };
 
-  const auditCreatedPages = async (
-    ctx: WorkspaceTaskRunContext,
-    client: WordPressSite,
-    createdLabel: string,
-    urls: string[],
-    uploadedPosts: PostCreatorUploadedPost[],
-  ) => {
-    ctx.patch({ progress: 99, step: `${createdLabel}. Running AISEO audit`, logLines: urls });
-    const audit = await auditCreatedPosts({
-      site: client,
-      teamId: activeTeam?.id,
-      posts: uploadedPosts.map((p) => ({ postId: p.postId, url: p.url, title: p.title })),
-      signal: ctx.signal,
-    });
-    ctx.patch({
-      step: `${createdLabel}. AISEO audit ${audit.error ? "failed" : "done"}`,
-      logLines: formatAuditReceiptLines(audit),
-    });
-    if (audit.error) throw new Error(audit.error);
-  };
-
   const startPostsContentGap = () => {
     const client = clientFromUrl;
     if (!client) {
@@ -623,33 +594,13 @@ export function PropertyOverviewSection({
           return;
         }
         logger.start(`[Posts content gap check] Starting Creator Studio for ${postCount} post(s) on ${client.name}`);
-        await startWorkspaceTask({
-          title: "Creator Studio",
-          kind: "blog_ideas_studio",
-          siteId: client.id,
+        await startProfileGapFillTask({
+          kind: "posts",
+          site: client,
           href: location.pathname,
-          run: async (ctx) => {
-            const result = await runBlogIdeasStudioBackgroundJob({
-              site: client,
-              postCount,
-              signal: ctx.signal,
-              onProgress: (step, progress) => {
-                ctx.patch({ step, progress });
-              },
-            });
-            if (result.created < postCount) {
-              throw new Error(
-                `Blog Ideas Studio created ${result.created}/${postCount} posts.`,
-              );
-            }
-            await auditCreatedPages(
-              ctx,
-              client,
-              `Created ${result.created} post${result.created === 1 ? "" : "s"}`,
-              result.urls,
-              result.uploadedPosts ?? [],
-            );
-          },
+          targetCount: postCount,
+          teamId: activeTeam?.id,
+          month: editorialSelectedMonthKey?.trim() || undefined,
         });
       })
       .catch((err: unknown) => {
@@ -745,29 +696,14 @@ export function PropertyOverviewSection({
           `[Entities content gap check] Starting package fill for ${entityPageCount} page(s) on ${client.name}`,
         );
         const publishTime = gapResult?.count?.publishTimeHint;
-        await startWorkspaceTask({
-          title: "Entities package fill",
-          kind: "entities_content_gap_check",
-          siteId: client.id,
+        await startProfileGapFillTask({
+          kind: "entities",
+          site: client,
           href: location.pathname,
-          run: async (ctx) => {
-            const fill = await runEntitiesPackageFillJob({
-              site: client,
-              entityPageCount,
-              publishTime,
-              signal: ctx.signal,
-              onProgress: (step, progress) => {
-                ctx.patch({ step, progress });
-              },
-            });
-            await auditCreatedPages(
-              ctx,
-              client,
-              `Created ${fill.created} service-area page${fill.created === 1 ? "" : "s"}`,
-              fill.urls,
-              fill.uploadedPosts,
-            );
-          },
+          targetCount: entityPageCount,
+          teamId: activeTeam?.id,
+          month: editorialSelectedMonthKey?.trim() || undefined,
+          publishTime,
         });
       })
       .catch((err: unknown) => {

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTeam } from "@/contexts/TeamContext";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { AgentRunsPanel } from "@/components/agent-runs/AgentRunsPanel";
 import { MobileTaskCardList } from "@/components/mobile-app/MobileTaskCardList";
 import { TaskDetailPane } from "@/components/manager/tasks/TaskDetailPane";
@@ -75,8 +76,7 @@ export function MobileAutomationsScreen() {
 
   const siteOptions = useMemo(
     () =>
-      wpSites
-        .filter((site) => site.enabled !== false)
+      sharedRosterSites(wpSites)
         .map((site) => ({ id: site.id, name: site.name.trim() || site.siteUrl })),
     [wpSites],
   );

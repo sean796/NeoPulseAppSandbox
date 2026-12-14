@@ -52,6 +52,8 @@ describe("task execution coordinator", () => {
     expect(coordinator).toContain("patch_progress");
     expect(coordinator).toContain("awaiting_client");
     expect(coordinator).toContain("task_has_pulse_assignee");
+    expect(coordinator).toContain("public static function cancel");
+    expect(coordinator).not.toContain("Execution already finished.");
   });
 
   it("registers pulse assist execution tools", () => {

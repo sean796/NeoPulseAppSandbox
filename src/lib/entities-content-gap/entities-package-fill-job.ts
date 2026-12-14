@@ -50,6 +50,7 @@ export async function runEntitiesPackageFillJob(args: {
   publishTime?: string;
   signal?: AbortSignal;
   onProgress?: (step: string, progress: number) => void;
+  onUploadedPosts?: (posts: PostCreatorUploadedPost[]) => void;
 }): Promise<EntitiesPackageFillResult> {
   const entityPageCount = Math.max(1, Math.floor(Number(args.entityPageCount) || 0));
   const site = args.site;
@@ -198,6 +199,7 @@ export async function runEntitiesPackageFillJob(args: {
     onProgress: (p) => {
       const pct = 75 + Math.floor((24 * (p.rowIndex + 1)) / Math.max(1, p.totalRows));
       report(p.message || `Entity page ${p.rowIndex + 1}/${p.totalRows}`, Math.min(99, pct));
+      if (p.uploadedPosts?.length) args.onUploadedPosts?.(p.uploadedPosts);
     },
   });
 

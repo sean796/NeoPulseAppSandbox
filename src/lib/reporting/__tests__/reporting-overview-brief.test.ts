@@ -14,6 +14,8 @@ import {
   OPTIMIZATION_ACTION_EVIDENCE_WORTH_PROMPT,
   ReportingOverviewBriefSchema,
   SitePriorityFixesSchema,
+  dismissOnePriorityFixTitle,
+  takeUndismissedPriorityFixes,
   updateCachedSitePriorityFixes,
   writeCachedReportingOverviewBrief,
   type PriorityFix,
@@ -232,6 +234,28 @@ describe("reporting-overview-brief", () => {
         from: "Rewrite title and meta on top impression pages",
         title: "Rewrite titles on Blinds Repair pages for CTR",
       },
+    ]);
+  });
+
+  it("hides one duplicate priority fix and leaves the other copy", () => {
+    const title = "Add comparison tables to Duette and Silhouette pages for AI share";
+    const fixes = [{ title }, { title }, { title: "Rewrite the homepage title to lift CTR" }];
+    const afterOneDelete = takeUndismissedPriorityFixes(
+      fixes,
+      dismissOnePriorityFixTitle([], title),
+      (fix) => fix.title,
+    );
+    expect(afterOneDelete.map((fix) => fix.title)).toEqual([
+      title,
+      "Rewrite the homepage title to lift CTR",
+    ]);
+    const afterBothDeletes = takeUndismissedPriorityFixes(
+      fixes,
+      dismissOnePriorityFixTitle(dismissOnePriorityFixTitle([], title), title),
+      (fix) => fix.title,
+    );
+    expect(afterBothDeletes.map((fix) => fix.title)).toEqual([
+      "Rewrite the homepage title to lift CTR",
     ]);
   });
 

@@ -3,6 +3,7 @@ import { MasterInstructionsSection } from "@/components/integrations/wordpress/M
 import { useAuth } from "@/contexts/AuthContext";
 import { getStoredSites, loadSitesFromServerAlways } from "@/components/integrations/storage";
 import type { WordPressSite } from "@/components/integrations/types";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { NEO_PULSE_MASTER_RULES_PRESET_SITE_ID_KEY } from "@/lib/open-master-rules-settings";
 import { SETTINGS_STUDIO_PANEL_CLASS } from "@/components/manager/settings/settings-studio-surfaces";
 
@@ -51,7 +52,7 @@ export function ManagerMasterRulesSettingsContent() {
       const preset = sites.find((s) => s.id === presetSiteId);
       if (preset) return preset;
     }
-    return sites.find((s) => s.enabled !== false) ?? sites[0] ?? null;
+    return sharedRosterSites(sites)[0] ?? sites[0] ?? null;
   }, [sites, presetSiteId]);
 
   return (

@@ -12,6 +12,9 @@ describe("tasks-client-options", () => {
     expect(options[0]).toEqual({ id: NEO_PULSE_DEV_SITE_ID, name: NEO_PULSE_DEV_SITE_NAME });
     expect(options.some((row) => row.name === "Blind Magic")).toBe(true);
     expect(options.some((row) => row.name === "DM Interiors")).toBe(true);
+    expect(options.some((row) => row.name === "Night & Day Decor")).toBe(true);
+    expect(options.some((row) => row.name === "Custom Shades of London")).toBe(true);
+    expect(options.some((row) => row.name === "Tailored Interiors")).toBe(true);
     expect(options.length).toBeGreaterThan(10);
   });
 

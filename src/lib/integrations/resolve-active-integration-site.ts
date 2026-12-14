@@ -1,5 +1,6 @@
 import type { WordPressSite } from "@/components/integrations/types";
 import { ACTIVE_WP_SITE_STORAGE_KEY } from "@/contexts/active-wordpress-site-context";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 
 /** Sync active site for first paint (matches boot + ActiveWordPressSiteProvider rules). */
 export function resolveActiveIntegrationSite(
@@ -8,8 +9,8 @@ export function resolveActiveIntegrationSite(
 ): WordPressSite | null {
   if (sites.length === 0) return null;
 
-  const enabled = sites.filter((s) => s.enabled !== false);
-  const pool = enabled.length > 0 ? enabled : sites;
+  const roster = sharedRosterSites(sites);
+  const pool = roster.length > 0 ? roster : sites;
 
   if (activeWordPressSiteId && pool.some((s) => s.id === activeWordPressSiteId)) {
     return pool.find((s) => s.id === activeWordPressSiteId) ?? null;

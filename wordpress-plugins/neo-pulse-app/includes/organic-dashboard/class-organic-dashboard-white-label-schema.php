@@ -28,7 +28,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 	);
 
 	/** @var list<string> */
-	public const TABS = array( 'ai', 'seo', 'spend', 'ppc', 'ranked', 'local-grid', 'tasks', 'all' );
+	public const TABS = array( 'ai', 'seo', 'spend', 'ppc', 'ranked', 'local-grid', 'tasks', 'archive', 'all' );
 
 	/** @var list<string> */
 	public const SECTIONS = array( 'promptwatch', 'ndusLeads', 'ga4', 'gsc', 'gbp', 'spend', 'ppc', 'ranked', 'localGrid' );
@@ -56,7 +56,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		if ( $tab === 'local-grid' ) {
 			return array( 'localGrid' );
 		}
-		if ( $tab === 'tasks' ) {
+		if ( $tab === 'tasks' || $tab === 'archive' ) {
 			return array();
 		}
 		return self::SECTIONS;
@@ -78,7 +78,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Schema {
 		if ( ! in_array( $raw, self::TABS, true ) ) {
 			return array(
 				'ok'    => false,
-				'error' => 'Invalid tab. Use ai, seo, spend, ppc, ranked, local-grid, tasks, or all.',
+				'error' => 'Invalid tab. Use ai, seo, spend, ppc, ranked, local-grid, tasks, archive, or all.',
 			);
 		}
 		return array(

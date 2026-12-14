@@ -10,13 +10,17 @@ import {
 } from "@/lib/reporting/reporting-overview-brief";
 import {
   buildSiteHighlightsCategoryFocusPrompt,
+  buildSiteHighlightsMetricsJson,
   HighlightRowNotesSchema,
+  highlightRefreshParseError,
   keepPinnedHighlightLines,
   mergePinnedMeetingNotes,
   normalizeHighlightCategoryFocus,
   refreshSiteHighlights,
   toggleHighlightCategoryFocus,
 } from "@/lib/reporting/reporting-site-highlights";
+import { baselineClientCards } from "@/lib/task-summary-email/task-summary-email-metrics";
+import { z } from "zod";
 import type { WeeklySummaryMetrics } from "@/lib/task-summary-email/task-summary-email-metrics";
 
 function createMemoryLocalStorage(): Storage {
@@ -161,12 +165,75 @@ describe("reporting site highlights", () => {
     const allPrompt = buildSiteHighlightsCategoryFocusPrompt(["all"]);
     expect(allPrompt).toContain("Category focus: All");
     expect(allPrompt).toContain("mixed strongest-evidence rule");
+    expect(allPrompt).toContain("multimedia");
+    expect(allPrompt).toContain("schema");
     const selectedPrompt = buildSiteHighlightsCategoryFocusPrompt(["gsc", "ai"]);
     expect(selectedPrompt).toContain("Category focus: AI, GSC");
     expect(selectedPrompt).toContain("Every siteHighlights and nextMonthFocus line must stay on these categories only");
     expect(selectedPrompt).toContain("EVIDENCE WORTH");
     expect(selectedPrompt).toContain("CHANNEL SOURCE");
     expect(selectedPrompt).toContain("GA4 sessions vs GSC clicks");
+    expect(selectedPrompt).toContain("CATEGORY GOAL: think why");
+    expect(selectedPrompt).toContain("Matching a label to a number is not enough");
+    expect(selectedPrompt).toContain("Do not hardcode a general insight");
+    expect(selectedPrompt).toContain("Write the specific observation from this packet");
+    const workPrompt = buildSiteHighlightsCategoryFocusPrompt(["schema", "multimedia"]);
+    expect(workPrompt).toContain("Category focus: Multimedia, Schema");
+    expect(workPrompt).toContain("this client's own on-site videos");
+    expect(workPrompt).toContain("FAQ, Product, Article, HowTo, or VideoObject");
+    expect(workPrompt).toContain("Never invent video views");
+    expect(workPrompt).toContain("Never invent schema coverage");
+    expect(workPrompt).toContain("this listed media fact, on this listed page");
+    expect(workPrompt).toContain("this listed schema type on this listed page");
+    expect(workPrompt).toContain("Do not write sitewide last-7-days clicks, GBP calls, AI visibility, or total GA4 sessions");
+    expect(workPrompt).toContain("The client metrics JSON is identity and period only");
+    expect(workPrompt).toContain("Keep every line at most 96 characters");
+    expect(workPrompt).toContain("this listed schema type on this listed page produced this listed GSC or GA4 result");
+    expect(workPrompt).toContain("Matching FAQPage or VideoObject to a click count is not enough");
+    expect(workPrompt).toContain("do not recommend a schema type the packet did not already show on that page");
+    expect(workPrompt).toContain("this listed media fact, on this listed page, produced this listed GSC or GA4 result");
+    expect(workPrompt).toContain("Matching a video or gallery label to a traffic number is not enough");
+  });
+
+  it("sends identity metrics only when Schema or Multimedia is selected", () => {
+    const metrics = sampleMetrics();
+    const card = baselineClientCards(metrics)[0]!;
+    const raw = metrics.clients[0];
+    const schemaPacket = JSON.parse(buildSiteHighlightsMetricsJson(card, raw, ["schema"])) as Record<
+      string,
+      unknown
+    >;
+    expect(schemaPacket).toEqual({
+      siteId: "site-1",
+      name: "Blind Magic",
+      season: card.metrics.seasonLabel,
+      month: card.metrics.monthLabel,
+      priorMonth: card.metrics.priorMonthLabel,
+    });
+    expect(schemaPacket.gsc).toBeUndefined();
+    expect(schemaPacket.gbp).toBeUndefined();
+    expect(schemaPacket.ai).toBeUndefined();
+    const allPacket = JSON.parse(buildSiteHighlightsMetricsJson(card, raw, ["all"])) as Record<string, unknown>;
+    expect(allPacket.gsc).toBeTruthy();
+  });
+
+  it("turns a 96 character schema failure into a clear highlight error", () => {
+    const parsed = HighlightRowNotesSchema.safeParse({
+      ...NEXT_NOTES,
+      siteHighlights: [
+        NEXT_NOTES.siteHighlights[0],
+        "Monitor post-rollout search performance following the November 2026 core update and ranking shifts.",
+        NEXT_NOTES.siteHighlights[2],
+      ],
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(highlightRefreshParseError(parsed.error).message).toBe(
+      "A highlight line was longer than 96 characters.",
+    );
+    expect(highlightRefreshParseError(new z.ZodError([])).message).toBe(
+      "Highlight refresh returned notes that did not match the required shape.",
+    );
   });
 
   it("fails fast when refreshSiteHighlights is called with an unknown siteId", async () => {

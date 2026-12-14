@@ -1,6 +1,7 @@
 import { getStoredSites } from "@/components/integrations/storage";
 import type { WordPressSite } from "@/components/integrations/types";
 import { ACTIVE_WP_SITE_STORAGE_KEY } from "@/contexts/active-wordpress-site-context";
+import { sharedRosterSites } from "@/lib/integrations/shared-roster-sites";
 import { seedBulkInventorySessionFromSiteWarmCache } from "@/lib/bulk/seed-bulk-session-from-site-warm-cache";
 import {
   hydrateEntitySiteWarmCacheFromPersist,
@@ -18,8 +19,8 @@ const SOURCES: OverviewSitemapSource[] = ["pages", "posts", "sap"];
 let appInventoryInitDone = false;
 
 export function resolveActiveSiteForInventory(sites: WordPressSite[]): WordPressSite | null {
-  const enabled = sites.filter((s) => s.enabled !== false);
-  const pool = enabled.length > 0 ? enabled : sites;
+  const roster = sharedRosterSites(sites);
+  const pool = roster.length > 0 ? roster : sites;
   if (pool.length === 0) return null;
 
   let storedActiveId: string | null = null;

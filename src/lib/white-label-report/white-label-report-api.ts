@@ -292,7 +292,8 @@ export function getCachedWhiteLabelClientReport(args: {
   tab?: string | null;
 }): WhiteLabelClientReport | null {
   // Tasks tab always refetches: task rows and their repo stats change outside this browser session.
-  if ((args.tab ?? "").trim().toLowerCase() === "tasks") return null;
+  const cacheTab = (args.tab ?? "").trim().toLowerCase();
+  if (cacheTab === "tasks" || cacheTab === "archive") return null;
   const key = clientCacheKey(args);
   const entry = clientReportCache.get(key);
   if (entry) {

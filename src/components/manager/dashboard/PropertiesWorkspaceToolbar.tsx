@@ -47,7 +47,7 @@ export function PropertiesWorkspaceToolbar({
   const monthOptions = editorialMonthOptions ?? [];
 
   return (
-    <div className="neo-pulse-properties-dock-head flex w-full min-w-0 shrink-0 flex-col gap-1.5 bg-zinc-950 py-1.5 z-10">
+    <div className="neo-pulse-properties-dock-head flex w-full min-w-0 shrink-0 flex-col gap-0 bg-zinc-950 pt-0 pb-1.5 z-10">
       {onOpenPortfolioOverview ? (
         <button
           type="button"
@@ -55,7 +55,7 @@ export function PropertiesWorkspaceToolbar({
           aria-current={portfolioOverviewActive ? "page" : undefined}
           className={`flex h-9 w-full items-center gap-2 px-3 text-left text-base font-semibold transition-colors ${
             portfolioOverviewActive
-              ? "bg-[color-mix(in_srgb,var(--app-accent)_15%,transparent)] text-app-accent"
+              ? "bg-black text-zinc-200"
               : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800 hover:text-white"
           }`}
         >
@@ -117,7 +117,7 @@ export function PropertiesWorkspaceToolbar({
           }
         />
       </div>
-      <div className="w-full min-w-0">
+      <div className="mt-1.5 w-full min-w-0">
         <Field
           placeholder="Search sites"
           value={siteSearchQuery}

@@ -13,7 +13,7 @@ export type WhiteLabelPeriod = {
   endDate: string;
 };
 
-export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "tasks" | "all";
+export type WhiteLabelReportTab = "ai" | "seo" | "local-grid" | "ranked" | "ppc" | "spend" | "tasks" | "archive" | "all";
 
 /** Repo metric bound to a task, resolved against the selected report period. */
 export type WhiteLabelTaskStat = {

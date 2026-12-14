@@ -143,23 +143,14 @@ export function ensureExactKeywordInSeoTitle(
 }
 
 /**
- * Same rules as title: case-insensitive duplicate check; inject title-cased phrase when missing.
+ * Keep the written meta description. Never prepend or paste the focus keyword.
+ * Trim only when the line is already over the SERP length.
  */
 export function ensureExactKeywordInMetaDescription(
   desc: string,
-  exactKw: string,
+  _exactKw: string,
   maxLen: number = DEFAULT_DESC_MAX
 ): string {
   const candidate = desc.trim();
-  const kw = exactKw.trim();
-  if (!kw) {
-    return candidate.length <= maxLen ? candidate : candidate.slice(0, maxLen);
-  }
-  const matchSpan = sliceCaseInsensitiveMatch(candidate, kw);
-  if (matchSpan) {
-    return truncatePreservingMandatorySubstring(candidate, matchSpan, maxLen);
-  }
-  const displayKw = formatKeywordForDisplay(kw);
-  const wrapped = `${displayKw}. ${candidate}`;
-  return truncatePreservingMandatorySubstring(wrapped, displayKw, maxLen);
+  return candidate.length <= maxLen ? candidate : candidate.slice(0, maxLen);
 }

@@ -17,11 +17,19 @@ import {
 import { Button, Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
+import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
+import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
+import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
+import type { ReportingRecentTrendSite } from "@/lib/reporting/reporting-recent-trend";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
 import { pulseAssigneeIds } from "@/lib/chat-neo-pulse";
 import { buildPriorityFixExecution } from "@/lib/reporting/build-priority-fix-execution";
+import {
+  legacyConnectedSiteTaskTitle,
+  stripConnectedSiteTaskTitle,
+} from "@/lib/tasks-connected-site-title";
 import {
   correlateTaskStat,
   createProjectTask,
@@ -43,7 +51,6 @@ import {
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
-  weekGrowthPill,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import {
@@ -277,7 +284,16 @@ const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string; I
 type PriorityFixTaskRef = { id: number; status: string; docUrl?: string };
 
 function priorityFixTaskTitle(siteName: string, fix: PriorityFix): string {
-  return `${siteName}: ${fix.title}`.slice(0, 180);
+  return stripConnectedSiteTaskTitle(siteName, fix.title).slice(0, 180);
+}
+
+function taskRefForFix(
+  taskByTitle: Record<string, PriorityFixTaskRef>,
+  siteName: string,
+  fix: PriorityFix,
+): PriorityFixTaskRef | undefined {
+  const title = priorityFixTaskTitle(siteName, fix);
+  return taskByTitle[title] ?? taskByTitle[legacyConnectedSiteTaskTitle(siteName, fix)];
 }
 
 async function resolvePriorityFixesProjectId(teamId: number, create: boolean): Promise<number | null> {
@@ -541,6 +557,8 @@ function OverviewSiteCard({
   onToggleDone,
   onRefreshFixes,
   onOpenMeetingNotes,
+  recentTrend,
+  recentTrendUnavailable,
 }: {
   card: ClientCard;
   fixes: PriorityFix[];
@@ -551,6 +569,8 @@ function OverviewSiteCard({
   readOnly: boolean;
   reportUrl?: string | null;
   monthlyEditorial?: MonthlyEditorialSummary | null;
+  recentTrend: ReportingRecentTrendSite | null;
+  recentTrendUnavailable: boolean;
   onSelect?: () => void;
   onOpenPlan: (target: SelectedFixModalTarget) => void;
   onSendToTasks: (
@@ -599,12 +619,7 @@ function OverviewSiteCard({
         >
           {card.name}
         </h3>
-        <span
-          className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold"
-          style={{ background: tone.badge, color: tone.dot }}
-        >
-          {tone.label}
-        </span>
+        <RecentTrendChip tone={card.tone} trend={recentTrend?.recentTrend ?? null} />
       </div>
       {onSelect && !reportUrl ? (
         <ArrowUpRight
@@ -649,7 +664,6 @@ function OverviewSiteCard({
                 ? `Week over week clicks, ${weekLabel} vs ${priorWeekLabel}`
                 : "Week over week clicks"
             }
-            headerExtra={<MetricPill pill={weekGrowthPill(clicks7dPct ?? null)} />}
             delta={<MetricPill pill={weekDeltaPill(clicks7dPct ?? null)} />}
             nowLabel="Now"
             priorLabel="Prev"
@@ -689,6 +703,7 @@ function OverviewSiteCard({
           siteName={card.name}
         />
       </div>
+      <RecentTrendTicker text={recentTrend?.ticker ?? null} unavailable={recentTrendUnavailable} />
       <CardSurfaceHit
         onSelect={onSelect}
         reportUrl={onSelect ? null : reportUrl}
@@ -780,7 +795,7 @@ function OverviewSiteCard({
             {fixes.map((fix, idx) => {
               const taskKey = `${card.siteId}:${fix.title}`;
               const taskRef =
-                taskByTitle[priorityFixTaskTitle(card.name, fix)] ?? taskByTitle[fix.title];
+                taskRefForFix(taskByTitle, card.name, fix);
               const isDone = taskRef?.status === "done";
               if (refreshingFixes && !isDone) {
                 return <PriorityFixShufflePlaceholder key={taskKey} index={idx} readOnly={readOnly} />;
@@ -825,6 +840,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
   const [metrics, setMetrics] = useState<WeeklySummaryMetrics | null>(
     () => initialCachedSnapshot?.metrics ?? null,
   );
+  const recentTrend = useReportingRecentTrend(metrics);
   const [metricsLoading, setMetricsLoading] = useState(() => !hasInitialCache);
   const [metricsError, setMetricsError] = useState<string | null>(null);
 
@@ -936,7 +952,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       const teamId = activeTeam?.id;
       if (!teamId) return;
       const title = priorityFixTaskTitle(siteName, fix);
-      const existing = taskByTitle[title];
+      const existing = taskRefForFix(taskByTitle, siteName, fix);
       const siteDone = (doneFixesBySite[siteId] ?? []).filter((f) => f.title !== fix.title);
       const nextDone: DonePriorityFixesBySite = {
         ...doneFixesBySite,
@@ -1130,7 +1146,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                 (Array.isArray(t.wordpressSiteIds) && t.wordpressSiteIds.includes(client.site.id)) ||
                 t.title.startsWith(prefix)),
           )
-          .map((t) => (t.title.startsWith(prefix) ? t.title.slice(prefix.length) : t.title));
+                .map((t) => stripConnectedSiteTaskTitle(client.site.name, t.title));
         if (doneForSite.length > 0) completedTasksBySite[client.site.id] = doneForSite;
       }
 
@@ -1235,7 +1251,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                         t.wordpressSiteIds.includes(client.site.id)) ||
                       t.title.startsWith(prefix)),
                 )
-                .map((t) => (t.title.startsWith(prefix) ? t.title.slice(prefix.length) : t.title));
+                .map((t) => stripConnectedSiteTaskTitle(client.site.name, t.title));
               if (doneForSite.length > 0) completedTasksBySite[client.site.id] = doneForSite;
             }
             const generated = await getOrGenerateReportingOverviewBrief({
@@ -1425,19 +1441,24 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           pushDone({ title: displayTitle, route });
         }
         for (const f of doneFixesBySite[siteId] ?? []) {
-          if (taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done") {
+          if (taskRefForFix(taskByTitle, card.name, f)?.status === "done") {
             pushDone(f);
           }
         }
         const openFromTasks: PriorityFix[] = [];
-        for (const [fullTitle, ref] of Object.entries(taskByTitle)) {
-          if (!fullTitle.startsWith(prefix)) continue;
-          const displayTitle = fullTitle.slice(prefix.length).trim();
+        for (const t of teamTasks) {
+          const matchesSite =
+            t.wordpressSiteId === siteId ||
+            (Array.isArray(t.wordpressSiteIds) && t.wordpressSiteIds.includes(siteId)) ||
+            t.title.startsWith(prefix);
+          if (!matchesSite) continue;
+          const displayTitle = stripConnectedSiteTaskTitle(card.name, t.title);
           if (!displayTitle) continue;
-          const route: PriorityFix["route"] = /blog|service area|guide|post/i.test(displayTitle)
-            ? "creator_studio"
-            : "neo_mcp";
-          if (ref?.status === "done") {
+          const route: PriorityFix["route"] =
+            t.executionKind === "post_creator" || /blog|service area|guide|post/i.test(displayTitle)
+              ? "creator_studio"
+              : "neo_mcp";
+          if (t.status === "done") {
             pushDone({ title: displayTitle, route });
           } else if (!seenTitles.has(displayTitle.toLowerCase())) {
             seenTitles.add(displayTitle.toLowerCase());
@@ -1514,7 +1535,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         const card = cards.find((c) => c.siteId === callout.siteId);
         if (!card) continue;
         for (const fix of callout.fixes) {
-          if (taskByTitle[priorityFixTaskTitle(card.name, fix)]?.status !== "done") continue;
+          if (taskRefForFix(taskByTitle, card.name, fix)?.status !== "done") continue;
           const list = next[callout.siteId] ?? [];
           if (list.some((f) => f.title === fix.title)) continue;
           next[callout.siteId] = [...list, fix];
@@ -1538,12 +1559,18 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
       const sitePrefix = `${card.name}: `;
       const existingFixes = fixesBySiteId.get(card.siteId) ?? [];
       const keptDoneFixes = existingFixes.filter(
-        (f) => taskByTitle[priorityFixTaskTitle(card.name, f)]?.status === "done",
+        (f) => taskRefForFix(taskByTitle, card.name, f)?.status === "done",
       );
       const previousTitles = existingFixes.map((f) => f.title);
-      const doneTitles = Object.entries(taskByTitle)
-        .filter(([title, ref]) => ref.status === "done" && title.startsWith(sitePrefix))
-        .map(([title]) => title.slice(sitePrefix.length));
+      const doneTitles = teamTasks
+        .filter(
+          (t) =>
+            t.status === "done" &&
+            (t.wordpressSiteId === card.siteId ||
+              (Array.isArray(t.wordpressSiteIds) && t.wordpressSiteIds.includes(card.siteId)) ||
+              t.title.startsWith(sitePrefix)),
+        )
+        .map((t) => stripConnectedSiteTaskTitle(card.name, t.title));
       try {
         const { fixes, generatedAt } = await refreshSitePriorityFixes({
           metrics,
@@ -1578,7 +1605,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         }
       }
     },
-    [fixesBySiteId, metrics, taskByTitle],
+    [fixesBySiteId, metrics, taskByTitle, teamTasks],
   );
 
   return (
@@ -1823,6 +1850,8 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                           readOnly={readOnly}
                           reportUrl={siteShareUrls[card.siteId] ?? null}
                           monthlyEditorial={monthlyEditorialBySite[card.siteId] ?? null}
+                          recentTrend={recentTrend.bySiteId.get(card.siteId) ?? null}
+                          recentTrendUnavailable={recentTrend.unavailable}
                           onSelect={
                             readOnly || !onSelectSite ? undefined : () => onSelectSite(card.siteId)
                           }
@@ -1864,17 +1893,24 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
           }
           docUrl={
             selectedFixTarget
-              ? (effectiveTaskByTitle[
-                  priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix)
-                ]?.docUrl ?? null)
+              ?                   (taskRefForFix(
+                  effectiveTaskByTitle,
+                  selectedFixTarget.card.name,
+                  selectedFixTarget.fix,
+                )?.docUrl ?? null)
               : null
           }
           pageEdits={
             selectedFixTarget
               ? (agentRunsCtx?.runs ?? []).find(
                   (r) =>
-                    r.title?.trim() ===
-                      priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix) &&
+                    (r.title?.trim() ===
+                      priorityFixTaskTitle(selectedFixTarget.card.name, selectedFixTarget.fix) ||
+                      r.title?.trim() ===
+                        legacyConnectedSiteTaskTitle(
+                          selectedFixTarget.card.name,
+                          selectedFixTarget.fix.title,
+                        )) &&
                     Array.isArray(r.result?.pageEdits) &&
                     r.result.pageEdits.length > 0,
                 )?.result?.pageEdits

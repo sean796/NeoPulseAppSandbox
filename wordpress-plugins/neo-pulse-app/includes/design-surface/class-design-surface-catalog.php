@@ -47,7 +47,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		'appDanger',
 	);
 
-	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks' );
+	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks', 'archive' );
 
 	public const SECTION_VISIBILITY_KEYS = array(
 		'showDateMeta',

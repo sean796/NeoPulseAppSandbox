@@ -361,6 +361,42 @@ export function writeDismissedPriorityFixTitles(next: Record<string, string[]>):
   }
 }
 
+export function priorityFixTitleKey(title: string): string {
+  return title.trim().toLowerCase();
+}
+
+export function dismissedPriorityFixCounts(titles: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const title of titles) {
+    const key = priorityFixTitleKey(title);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Keep one copy of a repeated title for each dismiss that has not been recorded yet. */
+export function takeUndismissedPriorityFixes<T>(
+  fixes: T[],
+  titles: string[],
+  titleOf: (fix: T) => string,
+): T[] {
+  const remaining = dismissedPriorityFixCounts(titles);
+  return fixes.filter((fix) => {
+    const key = priorityFixTitleKey(titleOf(fix));
+    const hidden = remaining.get(key) ?? 0;
+    if (hidden <= 0) return true;
+    remaining.set(key, hidden - 1);
+    return false;
+  });
+}
+
+export function dismissOnePriorityFixTitle(titles: string[], title: string): string[] {
+  const key = priorityFixTitleKey(title);
+  if (!key) return titles;
+  return [...titles, title.trim()];
+}
+
 const CUSTOM_PRIORITY_FIXES_CACHE_KEY = "neo-pulse-reporting-custom-priority-fixes:v1";
 
 export type CustomPriorityFixesBySite = Record<string, PriorityFix[]>;

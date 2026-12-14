@@ -38,7 +38,7 @@ Return ONLY one JSON object (no markdown fences). Use these exact keys:
 - sapEntity (string, hyperlocal place label: Place, City[, Province])
 - recommendedTitle (string, local SEO headline with keyword substring + Near/in phrasing)
 - sapModifier (string, optional writer brief, may be "")
-- recommendedMeta (string, 120-160 chars)
+- recommendedMeta (string, 120-160 chars of complete English; use the keyword and place as context only; never paste the keyword string; never open with Need {keyword}? or Looking for {keyword}?)
 - combinedOutline (array of H2 strings)
 - whatToKeepFromEach (array of { url, title, bullets })
 - redirectOrCanonicalNote (string)
@@ -51,7 +51,7 @@ You may also use bulk CSV aliases keyword, entity, title, modifier instead of th
 Rules:
 - recommendedPrimaryKeyword: no city or neighbourhood tokens.
 - sapEntity: hyperlocal anchor first, then city; not a sentence; no "Near" prefix.
-- recommendedTitle: include recommendedPrimaryKeyword as exact substring; local phrasing; no pipe brand suffix.
+- recommendedTitle: a readable local headline about the service and place. Use the keyword as context. Never paste the raw keyword string. Local phrasing; no pipe brand suffix.
 ${BULK_WORDPRESS_POST_TITLE_RULE}
 - sapModifier: short writer brief only. Never "Search intent", "Required H2 sections", or "consolidated service-area page".`;
 

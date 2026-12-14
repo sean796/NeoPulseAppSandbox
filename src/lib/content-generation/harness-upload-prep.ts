@@ -472,6 +472,24 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
       });
     }
   }
+  // QC can rewrite References. Rebuild the list so own-site URLs cannot remain.
+  if (!args.skipProductFactCheck && args.site) {
+    const topic =
+      args.keyword?.trim() || args.articleTitle?.trim() || "this topic";
+    const researchSourceUrls = await resolveResearchReferenceUrls({
+      html: htmlContent,
+      site: args.site,
+      topic,
+      verifiedSourceUrls,
+    });
+    htmlContent = insertResearchAndFactCheckingDisclosure({
+      html: htmlContent,
+      topic,
+      author: args.site.name?.trim() || "the author",
+      clientSiteUrl: args.site.siteUrl,
+      verifiedSourceUrls: researchSourceUrls,
+    });
+  }
   htmlContent = repairHarnessHtmlForUpload(htmlContent, args.linkLeakOpts);
   htmlContent = reviewBlogHtmlBeforeUpload(htmlContent).html;
   htmlContent = keepFirstAnswerParagraph(htmlContent);

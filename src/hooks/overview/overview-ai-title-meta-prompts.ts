@@ -185,10 +185,10 @@ ${existingMeta}
 Return only the newly authored meta description with no quotes.`;
 
         const systemPrompt = hasBrief
-          ? "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. Never front-load a raw keyword with a colon or force an ungrammatical keyword string into a sentence; weave the topic words naturally with connecting prepositions and articles. Use the structured JSON SEO content brief as the main signal for intent and specifics."
+          ? "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. The focus keyword is context only. Never copy or paste that string. Never open with Need {keyword}? or Looking for {keyword}?. Write complete English with connecting prepositions, articles, and capitalized place names. Use the structured JSON SEO content brief as the main signal for intent and specifics."
           : hasGsc
-            ? "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. Never front-load a raw keyword with a colon or force an ungrammatical keyword string into a sentence; weave the topic words naturally with connecting prepositions and articles. Treat Search Console query data as inspiration for searcher intent."
-            : "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. Never front-load a raw keyword with a colon or force an ungrammatical keyword string into a sentence; weave the topic words naturally with connecting prepositions and articles.";
+            ? "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. The focus keyword is context only. Never copy or paste that string. Never open with Need {keyword}? or Looking for {keyword}?. Write complete English with connecting prepositions, articles, and capitalized place names. Treat Search Console query data as inspiration for searcher intent."
+            : "You are a senior SEO content specialist who authors brand-new, grammatically fluent, neutral meta descriptions in natural sentence case. The focus keyword is context only. Never copy or paste that string. Never open with Need {keyword}? or Looking for {keyword}?. Write complete English with connecting prepositions, articles, and capitalized place names.";
         const raw = await runCompletion(systemPrompt, prompt, options?.signal);
         const text = raw ? enforceExactFocusKeyword(raw, focusKeyword) : null;
         return text || null;

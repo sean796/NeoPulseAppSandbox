@@ -9,6 +9,9 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
       "utf8",
     );
     expect(workspace).toContain("WhiteLabelEmbeddedHub");
+    expect(workspace).toContain("forceMount");
+    expect(workspace).toContain('urlSyncActive={managerTab === "organic-reporting"}');
+    expect(workspace).not.toContain('managerTab === "organic-reporting" ? <WhiteLabelEmbeddedHub /> : null');
     expect(workspace).not.toContain("OrganicReportingEmbeddedPanel");
     expect(workspace).not.toContain('value="local-dominator"');
     expect(workspace).not.toContain("OrganicReportingLocalGridSection");
@@ -25,6 +28,12 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(hub).toContain("localGridContent=");
     expect(hub).toContain("Search ${sites.length} items…");
     expect(hub).toContain("setActiveWordPressSiteId");
+    expect(hub).toContain('next.set("site", siteId)');
+    expect(hub).toContain("ReportingTaskSummaryList");
+    expect(hub).not.toContain("ReportingOverviewHub");
+    expect(hub).toContain("[siteQuery, setActiveWordPressSiteId, urlSyncActive]");
+    expect(hub).toContain("handleSelectSite(first.id)");
+    expect(hub).not.toContain("[searchParams, setActiveWordPressSiteId]");
     expect(hub).not.toContain("issueWhiteLabelBulkShareSheet");
     expect(hub).not.toContain("Bulk share sheet");
     expect(hub).toContain("icon={ExternalLink}");
@@ -37,6 +46,19 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     const app = readFileSync(join(process.cwd(), "src/App.tsx"), "utf8");
     expect(app).toContain('path="/client/:clientSlug"');
     expect(app).toContain('path="/white-label/:clientSlug"');
+    expect(app).toContain("<ReportingOverviewHub shareToken={token || \"missing\"} />");
+    const list = readFileSync(
+      join(process.cwd(), "src/components/white-label-report/ReportingTaskSummaryList.tsx"),
+      "utf8",
+    );
+    expect(list).toContain("readCachedTeamTasks");
+    expect(list).toContain("fetchAllTeamTasks");
+    expect(list).not.toContain("ReportingStudioSplashOverlay");
+    expect(list).not.toContain("metricsLoading");
+    expect(list).not.toContain("briefLoading");
+    expect(list).toContain("No tasks for this client.");
+    expect(list).not.toContain("Loader2");
+    expect(list).not.toContain("animate-spin");
     expect(hub).not.toContain("headerEnd={headerEnd}");
     expect(hub).not.toContain("PROPERTIES_DOCK_CLASS");
     expect(hub).not.toContain("bg-white");
@@ -49,6 +71,8 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(page).toContain("embeddedSiteId");
     expect(page).toContain("localGridContent?: ReactNode");
     expect(pageLf).toContain('{ id: "seo", label: "SEO" },\n  { id: "local-grid", label: "Local Grid" },\n  { id: "ppc", label: "PPC" },');
+    expect(page).toContain('{ id: "archive", label: "Archive Library" }');
+    expect(page).toContain("archiveCompletedTasks");
     expect(page).toContain("useReportDesign");
     expect(page).not.toContain("data-wl-skin");
     expect(page).not.toContain("UniversalStudioHeader");

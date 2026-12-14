@@ -127,7 +127,7 @@ Rules:
   - keyword: the series topic in lowercase. Every part of the same series uses that same keyword. Do not invent a different focus keyword per part.
   - slug: series topic hyphenated, then -ptN only (series-topic-pt1). Never slugify the clause after the colon. Never use the full title as the URL.
 - Not a series: one flowing headline, no colon required. keyword is this document's 2-4 word focus phrase. slug from the title.
-- meta_description: 120-160 characters, grounded in THIS document, includes the keyword.
+- meta_description: 120-160 characters, grounded in THIS document, written in complete English. Weave the topic with proper grammar. Never paste the raw keyword, and never open with a stuffed query such as "Need {keyword}?" or "Looking for {keyword}?".
 
 Return JSON:
 {"title":"string","keyword":"string","meta_description":"string","slug":"string"}`;
