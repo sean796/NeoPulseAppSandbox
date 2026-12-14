@@ -188,7 +188,7 @@ export type AgentWidgetCanvasProps = {
   /** Optional explicit design (e.g. public share link brand design). Defaults to signed-in user design. */
   design?: DesignDocument | null;
   /** Map of widgetId -> renderer. Omitted or null-returning widgets are skipped cleanly. */
-  widgets: Record<string, () => ReactNode>;
+  widgets: Record<string, (node?: WidgetColumnNode) => ReactNode>;
   className?: string;
 };
 
@@ -210,7 +210,9 @@ export function AgentWidgetCanvas({
   );
 
   const renderColumn = (col: WidgetColumnNode): ReactNode => {
-    if (col.widgetId.startsWith("core.")) return renderCoreWidget(col);
+    if (col.widgetId.startsWith("core.")) {
+      return widgets[col.widgetId]?.(col) ?? renderCoreWidget(col);
+    }
     const custom = customWidgets[col.widgetId];
     if (custom) {
       return (

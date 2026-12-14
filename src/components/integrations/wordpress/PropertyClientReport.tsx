@@ -31,6 +31,12 @@ import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip
 import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
 import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import { DesignFocusNextCall } from "@/components/design-surface/DesignFocusNextCall";
+import { DesignHeroCard } from "@/components/design-surface/DesignHeroCard";
+import { DesignLiveHeading } from "@/components/design-surface/DesignLiveHeading";
+import { DesignStatusBar } from "@/components/design-surface/DesignStatusBar";
+import { formatDeltaPct } from "@/lib/design-surface/design-surface-live-copy";
+import { portfolioToneCounts } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { CLIENT_FIT_ROW_CLASS, CLIENT_SCROLL_LIST_CLASS, CLIENT_WIDGET_TITLE_PILL_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientWidgetPagination,
@@ -1720,6 +1726,29 @@ export function PropertyClientReport({
           "sites.client_highlights": () => highlightsWidget,
           "sites.client_priority": () => priorityWidget,
           "sites.profile_card": () => profileCardWidget,
+          "core.live_heading": () => (
+            <DesignLiveHeading
+              text={siteName}
+              subtitle={`${tone.label}${packageLabel ? ` · ${packageLabel}` : ""}${keyword ? ` · ${keyword}` : ""}${locationLabel ? ` · ${locationLabel}` : ""}`}
+            />
+          ),
+          "overview.status_bar": () => (
+            <DesignStatusBar counts={portfolioToneCounts(metrics ? baselineClientCards(metrics) : [])} />
+          ),
+          "overview.hero_card": () => (
+            <DesignHeroCard
+              metric={formatDeltaPct(m?.sessionsMonthlyPct, "GA4 sessions")}
+              context={clientCard ? `${siteName} · ${clientCard.subtitle}` : siteName}
+              fix={fixes[0]?.title ?? "No priority fix yet"}
+              onOpen={fixes[0] ? () => openFixPlan(fixes[0]) : undefined}
+            />
+          ),
+          "sites.focus_next_call": () => (
+            <DesignFocusNextCall
+              title={meetingNotes?.nextMonthFocus?.[0] ?? fixes[0]?.title ?? "No next-call focus yet"}
+              detail={meetingNotes?.nextMonthFocus?.[1] ?? clientCard?.callout ?? ""}
+            />
+          ),
         }}
       />
 

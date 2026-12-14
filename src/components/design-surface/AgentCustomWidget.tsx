@@ -28,7 +28,7 @@ type AgentCustomWidgetProps = {
   definition: CustomWidgetDefinition;
   node: WidgetColumnNode;
   customWidgets: Record<string, CustomWidgetDefinition>;
-  widgets: Record<string, () => ReactNode>;
+  widgets: Record<string, (node?: WidgetColumnNode) => ReactNode>;
   renderCore: (col: WidgetColumnNode) => ReactNode;
 };
 

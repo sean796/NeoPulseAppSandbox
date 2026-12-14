@@ -50,6 +50,7 @@ import {
   seasonLabelPill,
   sessionsDeltaPill,
   weekDeltaPill,
+  portfolioToneCounts,
   type DeltaPill,
 } from "@/lib/task-summary-email/task-summary-email-card-html";
 import {
@@ -58,6 +59,17 @@ import {
   type TaskSummaryHighlightTone as CardTone,
 } from "@/lib/task-summary-email/task-summary-email-types";
 import { TaskSummaryPortfolioBar } from "@/components/manager/tasks/summary/TaskSummaryClientCard";
+import { DesignHeroCard } from "@/components/design-surface/DesignHeroCard";
+import { DesignLiveHeading } from "@/components/design-surface/DesignLiveHeading";
+import { DesignStatusBar } from "@/components/design-surface/DesignStatusBar";
+import {
+  biggestDropCard,
+  firstPrioritySite,
+  formatDeltaPct,
+  portfolioCountsLine,
+  portfolioNeedHeadline,
+  portfolioSentence,
+} from "@/lib/design-surface/design-surface-live-copy";
 import {
   computeReportingMetricsFingerprint,
   getOrGenerateReportingOverviewBrief,
@@ -1700,6 +1712,47 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
             <AgentWidgetCanvas
               surfaceId="reporting.overview"
               widgets={{
+                "core.live_heading": (node) => {
+                  const counts = portfolioToneCounts(cards);
+                  if (node?.props?.mode === "portfolio_sentence") {
+                    return (
+                      <DesignLiveHeading
+                        text={portfolioSentence(counts, briefResult?.brief.headline)}
+                        subtitle={portfolioCountsLine(counts)}
+                      />
+                    );
+                  }
+                  return (
+                    <DesignLiveHeading
+                      text={portfolioNeedHeadline(counts)}
+                      subtitle={portfolioCountsLine(counts)}
+                    />
+                  );
+                },
+                "overview.status_bar": () => <DesignStatusBar counts={portfolioToneCounts(cards)} />,
+                "overview.hero_card": (node) => {
+                  const variant = node?.props?.variant === "do_this_first" ? "do_this_first" : "biggest_drop";
+                  const drop = biggestDropCard(cards);
+                  const first = firstPrioritySite(cards);
+                  const card = variant === "do_this_first" ? first : drop ?? first;
+                  const callout = briefResult?.brief.siteCallouts.find((row) => row.siteId === card?.siteId);
+                  return (
+                    <DesignHeroCard
+                      metric={
+                        variant === "do_this_first"
+                          ? card?.name ?? "No site yet"
+                          : formatDeltaPct(card?.metrics.sessionsMonthlyPct, "GA4 sessions")
+                      }
+                      context={card ? `${card.name} · ${card.subtitle}` : "No portfolio metrics yet"}
+                      fix={
+                        variant === "do_this_first"
+                          ? callout?.fixes[0]?.title || briefResult?.brief.immediateActions?.[0] || "Open the next site"
+                          : card?.callout || "Open the biggest drop"
+                      }
+                      onOpen={card && onSelectSite ? () => onSelectSite(card.siteId) : undefined}
+                    />
+                  );
+                },
                 "overview.portfolio_bar": () => (
                   <>
                     <TaskSummaryPortfolioBar cards={cards} />

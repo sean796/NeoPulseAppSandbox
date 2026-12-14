@@ -28,7 +28,15 @@
       "appAccent": "#84BD00",
       "appDataAccent": "#22D3EE",
       "appWarning": "#F59E0B",
-      "appDanger": "#EF4444"
+      "appDanger": "#EF4444",
+      "statusImproving": "#22C55E",
+      "statusWarming": "#F59E0B",
+      "statusNeutral": "#64748B",
+      "statusDeclining": "#EF4444",
+      "fieldBg": "#FFFFFF",
+      "sectionNews": "#22D3EE",
+      "sectionHighlights": "#84BD00",
+      "sectionImmediate": "#F59E0B"
     },
     "brand": {
       "name": "",
@@ -125,7 +133,15 @@
       "appAccent": "#84BD00",
       "appDataAccent": "#22D3EE",
       "appWarning": "#F59E0B",
-      "appDanger": "#EF4444"
+      "appDanger": "#EF4444",
+      "statusImproving": "#22C55E",
+      "statusWarming": "#F59E0B",
+      "statusNeutral": "#64748B",
+      "statusDeclining": "#EF4444",
+      "fieldBg": "#FFFFFF",
+      "sectionNews": "#22D3EE",
+      "sectionHighlights": "#84BD00",
+      "sectionImmediate": "#F59E0B"
     },
     "brand": {
       "name": "",

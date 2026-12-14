@@ -267,6 +267,9 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 		if ( isset( $shell['rightRailWidth'] ) && ( ! is_int( $shell['rightRailWidth'] ) || $shell['rightRailWidth'] < 0 || $shell['rightRailWidth'] > 120 ) ) {
 			return self::fail( 'shell.rightRailWidth must be an integer between 0 and 120.' );
 		}
+		if ( isset( $shell['navLayout'] ) && ( ! is_string( $shell['navLayout'] ) || ! in_array( $shell['navLayout'], array( 'top', 'side' ), true ) ) ) {
+			return self::fail( 'shell.navLayout must be top or side.' );
+		}
 		$valid_tabs = self::app_shell_tab_ids();
 		if ( isset( $shell['homeTab'] ) ) {
 			if ( ! is_string( $shell['homeTab'] ) || ! in_array( $shell['homeTab'], $valid_tabs, true ) ) {

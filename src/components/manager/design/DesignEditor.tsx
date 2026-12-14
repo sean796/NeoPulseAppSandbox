@@ -25,7 +25,7 @@ const COLOUR_GROUPS: { title: string; keys: readonly DesignColorKey[] }[] = [
   { title: "Brand", keys: ["topBarBg", "topBarInk", "primaryInk", "accentPrimary", "accentSecondary"] },
   { title: "Surfaces", keys: ["canvasBg", "cardBg", "border", "gridline", "tableStripe", "tableHeaderPill"] },
   { title: "Text and data", keys: ["mutedText", "dashedSeries"] },
-  { title: "Status", keys: ["positive", "negative"] },
+  { title: "Status", keys: ["positive", "negative", "statusImproving", "statusWarming", "statusNeutral", "statusDeclining"] },
   {
     title: "App screens",
     keys: [
@@ -37,6 +37,10 @@ const COLOUR_GROUPS: { title: string; keys: readonly DesignColorKey[] }[] = [
       "appDataAccent",
       "appWarning",
       "appDanger",
+      "fieldBg",
+      "sectionNews",
+      "sectionHighlights",
+      "sectionImmediate",
     ],
   },
 ];

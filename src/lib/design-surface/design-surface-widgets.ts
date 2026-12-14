@@ -60,6 +60,7 @@ export type SurfaceShellConfig = {
   dockSide?: "left" | "right" | "hidden";
   paneOrder?: "dock-first" | "main-first";
   homeTab?: string;
+  navLayout?: "top" | "side";
   navOrder?: string[];
   hiddenTabs?: string[];
   rightRailWidth?: number;

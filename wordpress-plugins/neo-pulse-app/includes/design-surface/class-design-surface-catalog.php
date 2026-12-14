@@ -45,6 +45,14 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		'appDataAccent',
 		'appWarning',
 		'appDanger',
+		'statusImproving',
+		'statusWarming',
+		'statusNeutral',
+		'statusDeclining',
+		'fieldBg',
+		'sectionNews',
+		'sectionHighlights',
+		'sectionImmediate',
 	);
 
 	public const TAB_KEYS = array( 'ai', 'seo', 'local-grid', 'ranked', 'ppc', 'spend', 'tasks', 'archive' );

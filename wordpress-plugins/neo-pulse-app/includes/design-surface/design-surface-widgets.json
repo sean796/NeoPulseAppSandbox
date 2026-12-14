@@ -36,6 +36,7 @@
         "surfaceId": "app.shell",
         "shell": {
           "homeTab": "organic-reporting",
+          "navLayout": "top",
           "navOrder": [
             "organic-reporting",
             "integrations",
@@ -1552,6 +1553,70 @@
       "category": "knowledge",
       "allowedSurfaces": [
         "knowledge.workspace"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "core.live_heading": {
+      "label": "Live Data Heading",
+      "category": "core",
+      "allowedSurfaces": [
+        "sites.overview",
+        "sites.property",
+        "reporting.overview"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "mode": {
+          "enum": [
+            "portfolio_need",
+            "portfolio_sentence",
+            "site_status"
+          ]
+        }
+      }
+    },
+    "overview.hero_card": {
+      "label": "Featured Hero Card",
+      "category": "overview",
+      "allowedSurfaces": [
+        "sites.overview",
+        "sites.property",
+        "reporting.overview"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12,
+      "propsSchema": {
+        "variant": {
+          "enum": [
+            "biggest_drop",
+            "do_this_first",
+            "next_priority"
+          ]
+        }
+      }
+    },
+    "overview.status_bar": {
+      "label": "Segmented Status Bar",
+      "category": "overview",
+      "allowedSurfaces": [
+        "sites.overview",
+        "sites.property",
+        "reporting.overview"
+      ],
+      "defaultColSpan": 12,
+      "minColSpan": 6,
+      "maxColSpan": 12
+    },
+    "sites.focus_next_call": {
+      "label": "Focus for the Next Call",
+      "category": "sites",
+      "allowedSurfaces": [
+        "sites.property"
       ],
       "defaultColSpan": 12,
       "minColSpan": 6,

@@ -47,6 +47,14 @@ export type WhiteLabelThemeConfig = {
     badgeInk?: string;
     chartTooltipBg?: string;
     sectionBarColor?: string;
+    statusImproving?: string;
+    statusWarming?: string;
+    statusNeutral?: string;
+    statusDeclining?: string;
+    fieldBg?: string;
+    sectionNews?: string;
+    sectionHighlights?: string;
+    sectionImmediate?: string;
   };
   radius: string;
   controlRadius?: string;
@@ -100,6 +108,14 @@ const NEW_DEFAULT_REPORT_COLORS = {
   badgeInk: "#02050A",
   chartTooltipBg: "#FFFFFF",
   sectionBarColor: "#84BD00",
+  statusImproving: "#22C55E",
+  statusWarming: "#F59E0B",
+  statusNeutral: "#64748B",
+  statusDeclining: "#EF4444",
+  fieldBg: "#FFFFFF",
+  sectionNews: "#22D3EE",
+  sectionHighlights: "#84BD00",
+  sectionImmediate: "#F59E0B",
 } as const;
 
 export const DEFAULT_WHITE_LABEL_THEME: WhiteLabelThemeConfig = {
@@ -222,6 +238,14 @@ export function whiteLabelThemeCssVars(theme: WhiteLabelThemeConfig): CSSPropert
     "--wl-badge-ink": theme.colors.badgeInk ?? theme.colors.primaryInk,
     "--wl-tooltip-bg": theme.colors.chartTooltipBg ?? theme.colors.cardBg,
     "--wl-section-bar": theme.colors.sectionBarColor ?? theme.colors.accentPrimary,
+    "--wl-status-improving": theme.colors.statusImproving ?? "#22C55E",
+    "--wl-status-warming": theme.colors.statusWarming ?? "#F59E0B",
+    "--wl-status-neutral": theme.colors.statusNeutral ?? "#64748B",
+    "--wl-status-declining": theme.colors.statusDeclining ?? "#EF4444",
+    "--wl-field": theme.colors.fieldBg ?? theme.colors.cardBg,
+    "--wl-section-news": theme.colors.sectionNews ?? "#22D3EE",
+    "--wl-section-highlights": theme.colors.sectionHighlights ?? theme.colors.accentPrimary,
+    "--wl-section-immediate": theme.colors.sectionImmediate ?? "#F59E0B",
     "--wl-radius": theme.radius,
     "--wl-control-radius": theme.controlRadius ?? theme.radius,
     "--wl-border-width": theme.borderWidth ?? "1px",

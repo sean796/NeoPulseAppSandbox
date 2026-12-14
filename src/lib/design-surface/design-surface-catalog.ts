@@ -36,6 +36,14 @@ export const DESIGN_COLOR_KEYS = [
   "appDataAccent",
   "appWarning",
   "appDanger",
+  "statusImproving",
+  "statusWarming",
+  "statusNeutral",
+  "statusDeclining",
+  "fieldBg",
+  "sectionNews",
+  "sectionHighlights",
+  "sectionImmediate",
 ] as const;
 
 export const DESIGN_TAB_KEYS = [
@@ -162,6 +170,14 @@ export const DESIGN_COLOR_CONTROLS: readonly { key: DesignColorKey; label: strin
   { key: "appDataAccent", label: "App data accent" },
   { key: "appWarning", label: "App warning" },
   { key: "appDanger", label: "App danger" },
+  { key: "statusImproving", label: "Improving status" },
+  { key: "statusWarming", label: "Warming status" },
+  { key: "statusNeutral", label: "Neutral status" },
+  { key: "statusDeclining", label: "Declining status" },
+  { key: "fieldBg", label: "Input and dropdown background" },
+  { key: "sectionNews", label: "News section accent" },
+  { key: "sectionHighlights", label: "Highlights section accent" },
+  { key: "sectionImmediate", label: "Immediate actions accent" },
 ];
 
 export const DESIGN_TAB_CONTROLS: readonly { key: DesignTabKey; label: string }[] = [
@@ -215,6 +231,14 @@ function defaultReportingDesign(): DesignDocument {
       appDataAccent: "#22D3EE",
       appWarning: "#F59E0B",
       appDanger: "#EF4444",
+      statusImproving: "#22C55E",
+      statusWarming: "#F59E0B",
+      statusNeutral: "#64748B",
+      statusDeclining: "#EF4444",
+      fieldBg: "#FFFFFF",
+      sectionNews: "#22D3EE",
+      sectionHighlights: "#84BD00",
+      sectionImmediate: "#F59E0B",
     },
     brand: {
       name: "",

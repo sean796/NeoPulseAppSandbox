@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import { DesignHeroCard } from "@/components/design-surface/DesignHeroCard";
+import { DesignLiveHeading } from "@/components/design-surface/DesignLiveHeading";
+import { DesignStatusBar } from "@/components/design-surface/DesignStatusBar";
+import {
+  biggestDropCard,
+  firstPrioritySite,
+  formatDeltaPct,
+  portfolioCountsLine,
+  portfolioNeedHeadline,
+  portfolioSentence,
+} from "@/lib/design-surface/design-surface-live-copy";
+import { portfolioToneCounts } from "@/lib/task-summary-email/task-summary-email-card-html";
+import { readLatestCachedReportingOverviewBrief } from "@/lib/reporting/reporting-overview-brief";
 import {
   buildPortfolioTodoRows,
   PortfolioClientTodoRows,
@@ -115,6 +128,9 @@ export function PortfolioOverviewPanel() {
     () => groupOpenTodosByClient(sites, teamTasks, tones, keptDoneSet),
     [sites, sitesReady, teamTasks, teamTasksReady, tones, keptDoneSet, todoRevision],
   );
+  const overviewCards = useMemo(() => (metrics ? baselineClientCards(metrics) : []), [metrics]);
+  const overviewCounts = useMemo(() => portfolioToneCounts(overviewCards), [overviewCards]);
+  const overviewBrief = readLatestCachedReportingOverviewBrief()?.brief;
 
   useEffect(() => {
     if (!teamId) {
@@ -300,6 +316,47 @@ export function PortfolioOverviewPanel() {
           "sites.overview_highlights": () => null,
           "sites.overview_actions": () => null,
           "sites.overview_changelog": () => null,
+          "core.live_heading": (node) => {
+            const mode = node?.props?.mode;
+            if (mode === "portfolio_sentence") {
+              return (
+                <DesignLiveHeading
+                  text={portfolioSentence(overviewCounts, overviewBrief?.headline)}
+                  subtitle={portfolioCountsLine(overviewCounts)}
+                />
+              );
+            }
+            return (
+              <DesignLiveHeading
+                text={portfolioNeedHeadline(overviewCounts)}
+                subtitle={portfolioCountsLine(overviewCounts)}
+              />
+            );
+          },
+          "overview.status_bar": () => <DesignStatusBar counts={overviewCounts} />,
+          "overview.hero_card": (node) => {
+            const variant = node?.props?.variant === "do_this_first" ? "do_this_first" : "biggest_drop";
+            const drop = biggestDropCard(overviewCards);
+            const first = firstPrioritySite(overviewCards);
+            const card = variant === "do_this_first" ? first : drop ?? first;
+            const site = card ? sites.find((row) => row.id === card.siteId) : undefined;
+            const fix =
+              variant === "do_this_first"
+                ? overviewBrief?.immediateActions?.[0] || overviewBrief?.recommendations?.[0] || card?.callout || "Open the next site"
+                : card?.callout || "Open the biggest drop";
+            return (
+              <DesignHeroCard
+                metric={
+                  variant === "do_this_first"
+                    ? card?.name ?? "No site yet"
+                    : formatDeltaPct(card?.metrics.sessionsMonthlyPct, "GA4 sessions")
+                }
+                context={card ? `${card.name} · ${card.subtitle}` : "No portfolio metrics yet"}
+                fix={fix}
+                onOpen={site ? () => navigate(propertyDashboardPath(site)) : undefined}
+              />
+            );
+          },
         }}
       />
       <PortfolioOverviewSplashOverlay visible={!contentReady} />

@@ -41,6 +41,14 @@ export function designToWhiteLabelTheme(
       badgeInk: c.badgeInk,
       chartTooltipBg: c.chartTooltipBg,
       sectionBarColor: c.sectionBarColor,
+      statusImproving: c.statusImproving,
+      statusWarming: c.statusWarming,
+      statusNeutral: c.statusNeutral,
+      statusDeclining: c.statusDeclining,
+      fieldBg: c.fieldBg,
+      sectionNews: c.sectionNews,
+      sectionHighlights: c.sectionHighlights,
+      sectionImmediate: c.sectionImmediate,
     },
     radius: `${design.shape.radius}px`,
     controlRadius: `${design.shape.controlRadius}px`,
@@ -97,4 +105,12 @@ export function applyAppDesignTokens(design: DesignDocument): void {
   root.setProperty("--app-data-accent", c.appDataAccent);
   root.setProperty("--app-warning", c.appWarning);
   root.setProperty("--app-danger", c.appDanger);
+  root.setProperty("--app-status-improving", c.statusImproving);
+  root.setProperty("--app-status-warming", c.statusWarming);
+  root.setProperty("--app-status-neutral", c.statusNeutral);
+  root.setProperty("--app-status-declining", c.statusDeclining);
+  root.setProperty("--app-field-bg", c.fieldBg);
+  root.setProperty("--app-section-news", c.sectionNews);
+  root.setProperty("--app-section-highlights", c.sectionHighlights);
+  root.setProperty("--app-section-immediate", c.sectionImmediate);
 }
