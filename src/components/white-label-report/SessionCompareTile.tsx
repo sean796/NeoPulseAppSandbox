@@ -114,7 +114,7 @@ export function SessionCompareTile({
           </span>
         ) : null}
         {heading ? (
-          <span className="shrink-0 whitespace-nowrap text-base font-medium text-zinc-300">{heading}</span>
+          <span className="min-w-0 truncate whitespace-nowrap text-base font-medium text-zinc-300">{heading}</span>
         ) : null}
         {headerExtra ? <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">{headerExtra}</span> : null}
         {delta ? <span className="shrink-0">{delta}</span> : null}
@@ -187,7 +187,7 @@ export function AiVisibilitySentimentTile({
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
           </span>
-          <span className="shrink-0 whitespace-nowrap text-base font-medium text-zinc-300">AI</span>
+          <span className="min-w-0 truncate whitespace-nowrap text-base font-medium text-zinc-300">AI</span>
           {delta ? <span className="shrink-0">{delta}</span> : null}
         </div>
         <div className="mt-2 space-y-1.5 tabular-nums">

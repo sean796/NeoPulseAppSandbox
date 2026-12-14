@@ -9,7 +9,6 @@ import {
   Trash2,
   MessageSquare,
   Archive,
-  NotebookPen,
   Pencil,
   Plus,
   Wrench,
@@ -20,18 +19,19 @@ import { useTeam } from "@/contexts/TeamContext";
 import { pulseAssigneeIds } from "@/lib/chat-neo-pulse";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
+import { MeetingBriefCsrButton } from "@/components/white-label-report/MeetingBriefCsrButton";
 import {
   formatDetailedPlanForTask,
   PriorityFixPlanModal,
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
-import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
+import { AiVisibilitySentimentTile, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
 import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
 import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
-import { CLIENT_SCROLL_LIST_CLASS, CLIENT_SCROLL_ROW_CLASS, CLIENT_WIDGET_TITLE_PILL_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
+import { CLIENT_FIT_ROW_CLASS, CLIENT_SCROLL_LIST_CLASS, CLIENT_WIDGET_TITLE_PILL_CLASS, OpenSidebarMark, PropertyClientHighlights, PropertyClientKpiRow } from "./PropertyClientLowerPanels";
 import {
   ClientWidgetPagination,
   clampClientWidgetPage,
@@ -1092,7 +1092,7 @@ export function PropertyClientReport({
               </div>
             ) : null}
             <div className="flex min-w-0 flex-col justify-center">
-              <h3 className="whitespace-nowrap text-lg font-bold leading-tight text-white">{siteName}</h3>
+              <h3 className="truncate whitespace-nowrap text-lg font-bold leading-tight text-white">{siteName}</h3>
               <div className="mt-1.5 flex h-7 flex-nowrap items-center gap-1.5 overflow-hidden">
                 <RecentTrendChip
                   tone={clientCard?.tone ?? null}
@@ -1168,10 +1168,10 @@ export function PropertyClientReport({
                 <Link2 className="h-4 w-4" aria-hidden />
               )}
             </button>
-            {meetingNotes ? (
-              <button
-                type="button"
-                aria-expanded={notesOpen}
+            {clientCard ? (
+              <MeetingBriefCsrButton
+                siteName={siteName}
+                active={notesOpen}
                 onClick={() => {
                   setNotesOpen((open) => {
                     const next = !open;
@@ -1182,17 +1182,10 @@ export function PropertyClientReport({
                     return next;
                   });
                 }}
-                title={`Meeting notes for ${siteName}`}
-                aria-label={`Toggle meeting notes for ${siteName}`}
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  notesOpen
-                    ? "bg-yellow-400/30 text-yellow-100"
-                    : "bg-yellow-400/15 text-yellow-300 hover:bg-yellow-400/25"
-                }`}
-              >
-                <NotebookPen className="h-4 w-4" aria-hidden />
-              </button>
-            ) : null}
+              />
+            ) : (
+              <span className="inline-flex h-8 w-8 shrink-0" aria-hidden />
+            )}
             </div>
             {actionButtons ? (
               <div className="flex shrink-0 items-center justify-end gap-1">{actionButtons}</div>
@@ -1205,7 +1198,7 @@ export function PropertyClientReport({
   );
 
   const metricsTiles = (
-        <div className={CLIENT_METRIC_TILE_GRID}>
+        <div className="grid w-full shrink-0 grid-cols-3 gap-2 [&>*]:min-w-0">
           <SessionCompareTile
             heading="MOM - GA4 Clicks"
             period="month"
@@ -1273,7 +1266,7 @@ export function PropertyClientReport({
 
   const metricsWidget = (
         <div
-          className="flex shrink-0 flex-col gap-3 rounded-md bg-[#141416] px-5 py-4"
+          className="flex shrink-0 flex-col gap-2 overflow-hidden rounded-md bg-[#141416] px-4 py-3"
           style={{ borderLeft: `4px solid ${tone.border}` }}
         >
           {headerWidget}
@@ -1287,7 +1280,7 @@ export function PropertyClientReport({
   );
 
   const highlightsWidget = (
-        <div className="flex min-h-0 flex-1 flex-col rounded-md bg-[#141416] px-5 py-3">
+        <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-[#141416] px-4 py-2">
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
           refreshingHighlights={refreshingHighlights}
@@ -1377,14 +1370,14 @@ export function PropertyClientReport({
   const priorityWidget = (
       <section
         aria-label="Priority fixes and tasks"
-        className="flex w-full flex-1 flex-col rounded-md bg-[#141416] px-5 py-3.5"
+        className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-md bg-[#141416] px-4 py-2"
       >
         <div
-          className="flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
+          className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded bg-black/50 px-3.5 py-2"
           style={{ borderLeft: "2px solid #22d3ee" }}
         >
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-zinc-800/80 pb-2">
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden pb-2">
+            <div className="flex min-w-0 items-center gap-2 overflow-hidden">
             <span className={`${CLIENT_WIDGET_TITLE_PILL_CLASS} client-widget-title-pill-cyan bg-[#22d3ee]/20 text-[#22d3ee]`}>
               Priority Fixes &amp; Tasks
             </span>
@@ -1414,7 +1407,7 @@ export function PropertyClientReport({
           </div>
           <ol ref={priorityListRef} className={`${CLIENT_SCROLL_LIST_CLASS} divide-y divide-zinc-800/70`}>
             {customTaskOpen ? (
-              <li className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1`}>
+              <li className={`grid ${CLIENT_FIT_ROW_CLASS} w-full grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1`}>
                 <Field
                   ref={customTaskInputRef}
                   placeholder="Custom task"
@@ -1449,7 +1442,7 @@ export function PropertyClientReport({
               Array.from({ length: priorityPageSize }, (_, index) => (
                 <li
                   key={`priority-loading-${index}`}
-                  className={`flex w-full items-center px-1 ${CLIENT_SCROLL_ROW_CLASS}`}
+                  className={`flex w-full items-center px-1 ${CLIENT_FIT_ROW_CLASS}`}
                 >
                   <span
                     className="flex w-full min-w-0 items-center overflow-hidden"
@@ -1476,7 +1469,7 @@ export function PropertyClientReport({
                     return (
                     <li
                       key={row.key}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      className={`grid ${CLIENT_FIT_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
@@ -1582,7 +1575,7 @@ export function PropertyClientReport({
                   return (
                     <li
                       key={row.key}
-                      className={`grid ${CLIENT_SCROLL_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
+                      className={`grid ${CLIENT_FIT_ROW_CLASS} w-full grid-cols-[1.75rem_1.75rem_1.75rem_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-2 px-1`}
                     >
                       <button
                         type="button"
@@ -1689,7 +1682,7 @@ export function PropertyClientReport({
                 })}
               </>
             ) : teamTasksReady && !priorityReloading ? (
-              <li className={`flex ${CLIENT_SCROLL_ROW_CLASS} items-center px-1 text-base text-muted-foreground`}>
+              <li className={`flex ${CLIENT_FIT_ROW_CLASS} items-center px-1 text-base text-muted-foreground`}>
                 {cachedBrief || latestBrief
                   ? "No priority fixes or tasks for this client."
                   : "Open Reporting once to populate priority fixes."}
@@ -1708,7 +1701,7 @@ export function PropertyClientReport({
   );
 
   const profileCardWidget = (
-    <div className="flex w-full flex-1 flex-col gap-3">
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden">
       {metricsWidget}
       {highlightsWidget}
       {priorityWidget}
@@ -1719,7 +1712,7 @@ export function PropertyClientReport({
     <>
       <AgentWidgetCanvas
         surfaceId="sites.property"
-        className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 bg-black"
+        className="flex h-full min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden bg-black"
         widgets={{
           "sites.client_header": () => null,
           "sites.client_metrics": () => metricsWidget,

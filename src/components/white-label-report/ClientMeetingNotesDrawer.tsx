@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, ArrowLeft, ChevronLeft, ExternalLink, GripVertical, NotebookPen, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, ChevronLeft, ExternalLink, GripVertical, Headset, RefreshCw } from "lucide-react";
 import type { PriorityFix } from "@/lib/reporting/reporting-overview-brief";
 import {
   fetchClientMeetingBrief,
@@ -231,7 +231,7 @@ export function ClientMeetingNotesDrawer({
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/90 px-6 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <NotebookPen className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <Headset className="h-4 w-4 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="truncate text-lg font-bold text-white">{card.name}</h2>

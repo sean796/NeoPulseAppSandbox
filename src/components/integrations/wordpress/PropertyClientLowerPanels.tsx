@@ -109,15 +109,18 @@ function KpiComparisonBars({
   );
 }
 
-/** Fixed row viewport from widget tokens. Factory is 5 rows at 44px. */
+/** Five even rows that fill the leftover widget height. No list scrollbar. */
 export const CLIENT_SCROLL_LIST_CLASS =
-  "h-[var(--widget-list-height,13.75rem)] min-h-[var(--widget-list-height,13.75rem)] max-h-[var(--widget-list-height,13.75rem)] shrink-0 overflow-hidden";
+  "client-widget-list grid min-h-0 flex-1 overflow-hidden";
 
 export const CLIENT_SCROLL_ROW_CLASS = "h-[var(--widget-row-height,2.75rem)]";
 
+/** Property lists fill the grid cell so five rows stay inside the widget. */
+export const CLIENT_FIT_ROW_CLASS = "h-full min-h-0 overflow-hidden";
+
 /** Same-width title pill so both widgets line the header icon up in one column. */
 export const CLIENT_WIDGET_TITLE_PILL_CLASS =
-  "client-widget-title-pill inline-flex h-8 w-[calc(28ch+2.5rem)] max-w-full shrink-0 items-center truncate rounded-full px-2.5 text-base font-semibold uppercase tracking-wider";
+  "client-widget-title-pill inline-flex h-8 w-[calc(28ch+2.5rem)] min-w-0 max-w-full shrink items-center truncate rounded-full px-2.5 text-base font-semibold uppercase tracking-wider";
 
 export function OpenSidebarMark({ className = "h-4 w-4" }: { className?: string }) {
   return <ExternalLink className={`${className} -scale-x-100`} aria-hidden />;
@@ -141,7 +144,7 @@ function LeadRow({
   const showPlaceholder = loading;
   if (showPlaceholder) {
     return (
-      <li className={`flex w-full items-center px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
+      <li className={`flex w-full items-center px-1 ${CLIENT_FIT_ROW_CLASS}`}>
         <span className="flex w-full min-w-0 items-center overflow-hidden" aria-label="Loading highlight">
           <span
             className="highlight-load-sheen block h-2.5 w-full rounded-sm bg-zinc-700"
@@ -152,7 +155,7 @@ function LeadRow({
     );
   }
   return (
-    <li className={`highlight-row-fade grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1 ${CLIENT_SCROLL_ROW_CLASS}`}>
+    <li className={`highlight-row-fade grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-center gap-x-2 px-1 ${CLIENT_FIT_ROW_CLASS}`}>
       <button
         type="button"
         title={pinned ? "Unpin highlight" : "Pin highlight"}
@@ -200,7 +203,7 @@ export function PropertyClientKpiRow({
   const gbpViewsPct = pctDelta(gbp?.current.impressions, gbp?.prior?.impressions);
 
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid shrink-0 grid-cols-4 gap-2 [&>*]:min-w-0">
         <MetricBoxTooltip points={SEARCH_CLICKS_POINTS}>
         <section
           aria-label="GSC clicks"
@@ -385,11 +388,11 @@ export function PropertyClientHighlights({
   return (
     <div
       aria-label="Client highlights and focus"
-      className="relative flex w-full flex-1 flex-col rounded bg-black/50 px-3.5 py-2.5"
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded bg-black/50 px-3.5 py-2"
       style={{ borderLeft: "2px solid #84bd00" }}
     >
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-zinc-800/80 pb-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden pb-2">
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden">
         <span className={`${CLIENT_WIDGET_TITLE_PILL_CLASS} client-widget-title-pill-lime bg-[#84bd00]/15 text-[#84bd00]`}>
           Client Highlights &amp; Focus
         </span>
@@ -474,7 +477,7 @@ export function PropertyClientHighlights({
             />
           ))
         ) : (
-          <li className={`flex items-center px-1 text-base text-muted-foreground ${CLIENT_SCROLL_ROW_CLASS}`}>
+          <li className={`flex items-center px-1 text-base text-muted-foreground ${CLIENT_FIT_ROW_CLASS}`}>
             Open Reporting once to populate client highlights.
           </li>
         )}

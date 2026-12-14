@@ -11,6 +11,13 @@ import type { WhiteLabelClientReport } from "@/lib/white-label-report/white-labe
 import type { SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
 import type { SurfaceId } from "@/lib/design-surface/design-surface-widgets";
 import type { WhiteLabelReportTab } from "@/components/white-label-report/WhiteLabelReportHeader";
+import {
+  shareAiCitationsHasData,
+  shareAiPromptsHasData,
+  shareAiVisibilityHasData,
+  shareLocalGridHasData,
+  sharePpcHasData,
+} from "@/lib/white-label-report/white-label-share-blank";
 
 export function reportingSurfaceIdForTab(tab: WhiteLabelReportTab): SurfaceId {
   switch (tab) {
@@ -37,19 +44,24 @@ export function buildReportWidgetSlots(args: {
   taskGoalsError: string | null;
 }): Record<string, () => ReactNode> {
   const { clientReport, embedded, taskGoals, taskGoalsError } = args;
+  const hideBlank = !embedded;
   return {
     "ai.visibility_panel": () =>
-      clientReport.promptwatch ? (
+      clientReport.promptwatch && (!hideBlank || shareAiVisibilityHasData(clientReport.promptwatch)) ? (
         <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} />
       ) : null,
     "ai.sentiment_panel": () => null,
     "ai.cited_urls_table": () =>
-      clientReport.promptwatch ? (
+      clientReport.promptwatch &&
+      (!hideBlank ||
+        shareAiCitationsHasData(clientReport.promptwatch) ||
+        shareAiPromptsHasData(clientReport.promptwatch)) ? (
         <WhiteLabelCitationsAndPromptsSection
           citedUrls={clientReport.promptwatch.citedUrls ?? []}
           trackedPrompts={clientReport.promptwatch.trackedPrompts ?? []}
           promptwatchSkipped={Boolean(clientReport.promptwatch.skipped)}
           promptwatchError={clientReport.promptwatch.error}
+          hideBlankSections={hideBlank}
         />
       ) : null,
     "ai.tracked_prompts_table": () => null,
@@ -61,19 +73,24 @@ export function buildReportWidgetSlots(args: {
           gsc={clientReport.gsc}
           gbp={clientReport.gbp}
           period={clientReport.period}
+          hideBlankSections={hideBlank}
         />
       ) : null,
     "seo.ga4_section": () => null,
     "seo.gsc_section": () => null,
     "seo.gbp_section": () => null,
-    "local_grid.panel": () => <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />,
-    "ppc.panel": () => (
+    "local_grid.panel": () =>
+      !hideBlank || shareLocalGridHasData(clientReport.localGrid) ? (
+        <WhiteLabelLocalGridSection localGrid={clientReport.localGrid} />
+      ) : null,
+    "ppc.panel": () =>
+      !hideBlank || sharePpcHasData(clientReport.ppc) ? (
       <WhiteLabelPpcSection
         ppc={clientReport.ppc}
         period={clientReport.period}
         comparePeriod={clientReport.calendar?.comparePeriod}
       />
-    ),
+    ) : null,
     "tasks_report.goals": () =>
       embedded ? (
         <WhiteLabelTaskGoalsSection

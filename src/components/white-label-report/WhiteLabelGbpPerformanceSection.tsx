@@ -36,6 +36,7 @@ import {
   padWhiteLabelPageSlots,
   useWhiteLabelPaginatedList,
 } from "@/components/white-label-report/white-label-paginated-list";
+import { shareGbpHasData } from "@/lib/white-label-report/white-label-share-blank";
 import { cn } from "@/lib/utils";
 
 type GbpMetricKey =
@@ -125,8 +126,10 @@ function trimTrailingZeroMetricDays<T extends Record<string, unknown>>(
 
 export function WhiteLabelGbpPerformanceSection({
   gbp,
+  hideBlankSections = false,
 }: {
   gbp: WhiteLabelGbpPayload | null | undefined;
+  hideBlankSections?: boolean;
 }) {
   const [activeMetric, setActiveMetric] = useState<GbpMetricKey>("searchImpressions");
   const totals = gbp?.success && gbp.totals ? gbp.totals : null;
@@ -157,6 +160,10 @@ export function WhiteLabelGbpPerformanceSection({
     [],
   );
   const locationsPager = useWhiteLabelPaginatedList(locations, matchLocation, 10);
+
+  if (hideBlankSections && !shareGbpHasData(gbp)) {
+    return null;
+  }
 
   if (!totals) {
     return (

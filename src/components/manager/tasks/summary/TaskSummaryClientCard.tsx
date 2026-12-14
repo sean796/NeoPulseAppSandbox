@@ -1,6 +1,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
+import { MeetingBriefCsrButton } from "@/components/white-label-report/MeetingBriefCsrButton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import {
   TASK_SUMMARY_HIGHLIGHT_TONES,
@@ -84,6 +85,7 @@ type Props = {
   cardEditing: boolean;
   onToggleEdit: () => void;
   onChange: (next: ClientCard) => void;
+  onOpenMeetingBrief?: () => void;
 };
 
 /** Compact top card: status, subtitle, 2-tile visual graphs (monthly GA4 sessions + AI gauge), Done list, takeaway. */
@@ -92,6 +94,7 @@ export function TaskSummaryClientCard({
   cardEditing,
   onToggleEdit,
   onChange,
+  onOpenMeetingBrief,
 }: Props): React.ReactElement {
   const tone = toneMeta(card.tone);
   const doneTasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
@@ -177,7 +180,12 @@ export function TaskSummaryClientCard({
           </div>
           <MetricPill pill={seasonLabelPill(seasonLabel)} />
         </div>
-        <CardHeaderActions editing={cardEditing} onToggleEdit={onToggleEdit} />
+        <div className="flex h-8 shrink-0 items-center gap-1">
+          {onOpenMeetingBrief ? (
+            <MeetingBriefCsrButton siteName={card.name} onClick={onOpenMeetingBrief} />
+          ) : null}
+          <CardHeaderActions editing={cardEditing} onToggleEdit={onToggleEdit} />
+        </div>
       </div>
 
       <EditableRow

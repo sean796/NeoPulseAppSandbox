@@ -18,8 +18,11 @@ describe("Property client metric tiles", () => {
     expect(report).toContain("RecentTrendChip");
     expect(report).toContain("tone={clientCard?.tone ?? null}");
     expect(report).toContain("RecentTrendTicker");
+    expect(report).toContain("grid-cols-3");
+    expect(report).toContain("overflow-hidden");
     expect(report).not.toContain("{tone.label}");
     expect(report).not.toContain("current={m?.clicks7d ?? null}");
+    expect(report).not.toContain("overflow-y-auto");
 
     const kpi = readFileSync(
       join(process.cwd(), "src/components/integrations/wordpress/PropertyClientLowerPanels.tsx"),

@@ -76,7 +76,7 @@ export function Ga4ScrollableMonthsCalendar({
     <div className="flex min-h-[14rem] min-w-0 flex-1 flex-col">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-color:hsl(var(--primary))_hsl(0_0%_12%)] [scrollbar-width:thin]"
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-color:hsl(0_0%_48%)_hsl(0_0%_12%)] [scrollbar-width:thin]"
       >
         <div className="sticky top-0 z-10 grid grid-cols-7 bg-ui-field px-3 pb-2 pt-1">
           {WEEKDAY_LABELS.map((label, i) => (

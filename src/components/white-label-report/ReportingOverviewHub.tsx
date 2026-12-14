@@ -8,7 +8,6 @@ import {
   LayoutGrid,
   Link2,
   MessageSquare,
-  NotebookPen,
   RefreshCw,
   Wand2,
   Wrench,
@@ -77,6 +76,7 @@ import {
   type ReportingOverviewBriefResult,
 } from "@/lib/reporting/reporting-overview-brief";
 import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
+import { MeetingBriefCsrButton } from "@/components/white-label-report/MeetingBriefCsrButton";
 import { readCachedFixPlan, type DetailedFixPlan } from "@/lib/reporting/reporting-fix-plan";
 import {
   createPlanReceiptGoogleDoc,
@@ -498,16 +498,13 @@ function CardSurfaceHit({
 
 function ReportCardActions({
   reportUrl,
-  showMeetingNotes,
   onOpenMeetingNotes,
   siteName,
 }: {
   reportUrl?: string | null;
-  showMeetingNotes: boolean;
   onOpenMeetingNotes: () => void;
   siteName: string;
 }) {
-  if (!reportUrl && !showMeetingNotes) return null;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       {reportUrl ? (
@@ -524,19 +521,7 @@ function ReportCardActions({
           Report
         </a>
       ) : null}
-      {showMeetingNotes ? (
-        <button
-          type="button"
-          onClick={onOpenMeetingNotes}
-          aria-label={`Open meeting notes for ${siteName}`}
-          className={`${CARD_ACTION_PILL} w-[10.75rem]`}
-        >
-          <span className={`${CARD_ACTION_DISC} bg-app-warning text-black`}>
-            <NotebookPen className="h-3.5 w-3.5" aria-hidden />
-          </span>
-          Meeting Notes
-        </button>
-      ) : null}
+      <MeetingBriefCsrButton siteName={siteName} onClick={onOpenMeetingNotes} />
     </div>
   );
 }
@@ -698,7 +683,6 @@ function OverviewSiteCard({
         </CardSurfaceHit>
         <ReportCardActions
           reportUrl={reportUrl}
-          showMeetingNotes={readOnly}
           onOpenMeetingNotes={onOpenMeetingNotes}
           siteName={card.name}
         />

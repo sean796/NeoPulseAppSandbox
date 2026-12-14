@@ -54,22 +54,48 @@ function isRegionOrCountryToken(raw: string): boolean {
   return false;
 }
 
+/** "ON N6G 0A4" and "Ontario N6G 0A4" are province plus postal, not a city. */
+function isRegionPostalToken(raw: string): boolean {
+  const match = raw.trim().match(/^(.+?)\s+([A-Z]\d[A-Z]\s?\d[A-Z]\d|\d{5}(?:-\d{4})?)$/i);
+  if (!match?.[1]) return false;
+  return isRegionOrCountryToken(match[1]);
+}
+
+function isTailToken(raw: string): boolean {
+  return isPostalToken(raw) || isRegionOrCountryToken(raw) || isRegionPostalToken(raw);
+}
+
 /** City token from an address (not province/state/postal). */
 export function localGridLocationCityFromAddress(address?: string | null): string {
   const raw = address?.trim() ?? "";
   if (!raw) return "";
   const parts = raw.split(",").map((p) => p.trim()).filter(Boolean);
-  while (
-    parts.length > 1 &&
-    (isPostalToken(parts[parts.length - 1]!) || isRegionOrCountryToken(parts[parts.length - 1]!))
-  ) {
+  while (parts.length > 1 && isTailToken(parts[parts.length - 1]!)) {
     parts.pop();
   }
   const city = parts[parts.length - 1]?.trim() ?? "";
-  if (city && !isPostalToken(city) && !isRegionOrCountryToken(city)) return city;
+  if (city && !isTailToken(city)) return city;
   const first = parts[0]?.trim() ?? "";
-  if (first && !isPostalToken(first) && !isRegionOrCountryToken(first)) return first;
+  if (first && !isTailToken(first)) return first;
   return raw;
+}
+
+/** Street token when the address starts with a street, not a city-only line. */
+export function localGridLocationStreetFromAddress(address?: string | null): string {
+  const raw = address?.trim() ?? "";
+  if (!raw) return "";
+  const first = raw.split(",")[0]?.trim() ?? "";
+  const city = localGridLocationCityFromAddress(raw);
+  if (!first || first.toLowerCase() === city.toLowerCase()) return "";
+  return first.toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Tab key keeps two stores in the same city when their streets differ. */
+export function localGridLocationTabKey(address?: string | null): string {
+  const city = localGridLocationPlaceKey(address);
+  const street = localGridLocationStreetFromAddress(address);
+  if (!city) return street;
+  return street ? `${city}|${street}` : city;
 }
 
 /** Stable place key for deduping Local Grid tabs/panels. */

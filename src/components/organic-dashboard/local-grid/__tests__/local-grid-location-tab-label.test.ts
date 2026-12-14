@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   localGridLocationPlaceKey,
+  localGridLocationTabKey,
   localGridLocationTabLabel,
 } from "../local-grid-panel-helpers";
 
@@ -39,6 +40,31 @@ describe("localGridLocationTabLabel", () => {
       "Sanford",
       "Niverville",
     ]);
+  });
+
+  it("reads the city when province and postal sit in one address part", () => {
+    expect(
+      localGridLocationTabLabel({
+        address: "1422 Fanshawe Park Rd W #3A, London, ON N6G 0A4",
+      }),
+    ).toBe("London");
+    expect(
+      localGridLocationTabLabel({
+        address: "415 Main St S, Exeter, ON N0M 1S1",
+      }),
+    ).toBe("Exeter");
+    expect(
+      localGridLocationTabLabel({
+        address: "681 Mt Pleasant Rd, Toronto, ON M4S 2N2",
+      }),
+    ).toBe("Toronto");
+    expect(localGridLocationPlaceKey("1422 Fanshawe Park Rd W #3A, London, ON N6G 0A4")).toBe("london");
+  });
+
+  it("keeps two streets in the same city as separate tab keys", () => {
+    expect(localGridLocationTabKey("681 Mt Pleasant Rd, Toronto, ON M4S 2N2")).not.toBe(
+      localGridLocationTabKey("990 Kingston Rd, Toronto, ON M4E 1T2"),
+    );
   });
 
   it("dedupes place keys for the same city", () => {

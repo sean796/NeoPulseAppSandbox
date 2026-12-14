@@ -61,6 +61,12 @@ import {
   sumGscMonthlyRows,
   type WhiteLabelGscMonthRow,
 } from "@/lib/white-label-report/white-label-monthly-summary";
+import {
+  shareGa4HasData,
+  shareGbpHasData,
+  shareGscHasData,
+  shareLeadsHasData,
+} from "@/lib/white-label-report/white-label-share-blank";
 import { cn } from "@/lib/utils";
 
 type SourceRow = {
@@ -221,12 +227,14 @@ export function WhiteLabelLeadsAndGscSection({
   gsc,
   gbp,
   period,
+  hideBlankSections = false,
 }: {
   ndusLeads: WhiteLabelNdusLeadsPayload;
   ga4: WhiteLabelGa4Payload;
   gsc: WhiteLabelGscPayload;
   gbp?: WhiteLabelGbpPayload | null;
   period: WhiteLabelPeriod;
+  hideBlankSections?: boolean;
 }) {
   const [activeMetrics, setActiveMetrics] = useState<GscMetricKey[]>(["clicks"]);
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
@@ -359,8 +367,17 @@ export function WhiteLabelLeadsAndGscSection({
   const sortIndicator = (col: QuerySortCol) =>
     querySort.col === col ? (querySort.dir === "asc" ? " ▲" : " ▼") : "";
 
+  const showLeads = !hideBlankSections || shareLeadsHasData(ndusLeads);
+  const showGa4 = !hideBlankSections || shareGa4HasData(ga4);
+  const showGbp = !hideBlankSections || shareGbpHasData(gbp);
+  const showGsc = !hideBlankSections || shareGscHasData(gsc);
+  if (hideBlankSections && !showLeads && !showGa4 && !showGbp && !showGsc) {
+    return null;
+  }
+
   return (
     <section className="space-y-6">
+      {showLeads ? (
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Organic & GBP Leads" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -486,11 +503,13 @@ export function WhiteLabelLeadsAndGscSection({
           </div>
         </div>
       </div>
+      ) : null}
 
-      <WhiteLabelGa4OrganicSection ga4={ga4} period={period} />
+      {showGa4 ? <WhiteLabelGa4OrganicSection ga4={ga4} period={period} hideBlankSections={hideBlankSections} /> : null}
 
-      <WhiteLabelGbpPerformanceSection gbp={gbp} />
+      {showGbp ? <WhiteLabelGbpPerformanceSection gbp={gbp} hideBlankSections={hideBlankSections} /> : null}
 
+      {showGsc ? (
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Google Search Console" />
         {gsc.skipped || gsc.success === false ? (
@@ -782,6 +801,7 @@ export function WhiteLabelLeadsAndGscSection({
           </>
         )}
       </div>
+      ) : null}
     </section>
   );
 }

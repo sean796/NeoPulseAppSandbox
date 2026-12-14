@@ -3,7 +3,7 @@ import type { LocalGridScanDocument } from "@/lib/local-grid-studio/local-grid-t
 import type { WhiteLabelLocalGridPayload } from "@/lib/white-label-report/white-label-report-types";
 import { aggregateLocalGridScan } from "@/lib/local-grid-studio/local-grid-aggregator";
 import {
-  localGridLocationPlaceKey,
+  localGridLocationTabKey,
   localGridLocationTabLabel,
 } from "@/components/organic-dashboard/local-grid/local-grid-panel-helpers";
 import { LocalGridLocationTabBar } from "@/components/organic-dashboard/local-grid/LocalGridLocationTabBar";
@@ -172,15 +172,12 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
             scanId: scan.scanId,
             address: scan.targetBusiness?.address,
           }));
-    // One tab per city. Duplicate workspace panels must not multiply the tab strip.
+    // Same street stays one tab. Two stores in one city keep separate tabs.
     const seen = new Set<string>();
     const unique: typeof raw = [];
     for (const slot of raw) {
-      const key =
-        localGridLocationPlaceKey(slot.address) ||
-        localGridLocationPlaceKey(scanById.get(slot.scanId)?.targetBusiness?.address) ||
-        slot.scanId ||
-        slot.id;
+      const address = slot.address?.trim() || scanById.get(slot.scanId)?.targetBusiness?.address;
+      const key = localGridLocationTabKey(address) || slot.scanId || slot.id;
       if (!key || seen.has(key)) continue;
       seen.add(key);
       unique.push(slot);
@@ -192,12 +189,15 @@ export function WhiteLabelLocalGridSection({ localGrid }: { localGrid?: WhiteLab
     () =>
       locationSlots.map((slot, index) => {
         const scan = scanById.get(slot.scanId);
+        const named = "label" in slot ? slot.label?.trim() : "";
         return {
           id: slot.id,
-          label: localGridLocationTabLabel({
-            address: slot.address?.trim() || scan?.targetBusiness?.address,
-            scanIndex: index,
-          }),
+          label:
+            named ||
+            localGridLocationTabLabel({
+              address: slot.address?.trim() || scan?.targetBusiness?.address,
+              scanIndex: index,
+            }),
         };
       }),
     [locationSlots, scanById],

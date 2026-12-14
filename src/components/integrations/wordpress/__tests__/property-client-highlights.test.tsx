@@ -274,7 +274,9 @@ describe("PropertyClientHighlights", () => {
 
     const list = screen.getByLabelText("Client highlights and focus").querySelector("ol");
     expect(list?.className).toContain("overflow-hidden");
+    expect(list?.className).toContain("client-widget-list");
     expect(list?.className).not.toContain("overflow-y-scroll");
+    expect(list?.className).not.toContain("overflow-y-auto");
     expect(screen.getByText("Highlight one")).toBeTruthy();
     expect(screen.queryByText("Expand the commercial blinds page.")).toBeNull();
 

@@ -6,15 +6,9 @@ import {
 } from "@/components/white-label-report/white-label-report-theme";
 
 import type { WhiteLabelReportTab } from "@/lib/white-label-report/white-label-report-types";
+import { WHITE_LABEL_CLIENT_SHARE_TABS } from "@/lib/white-label-report/white-label-share-blank";
 
 export type { WhiteLabelReportTab };
-
-const CLIENT_TABS: { id: WhiteLabelReportTab; label: string }[] = [
-  { id: "ai", label: "AI" },
-  { id: "seo", label: "SEO" },
-  { id: "local-grid", label: "Local Grid" },
-  { id: "ppc", label: "PPC" },
-];
 
 export type WhiteLabelReportHeaderProps = {
   mode: "accounts" | "client";
@@ -22,6 +16,8 @@ export type WhiteLabelReportHeaderProps = {
   onTabChange: (tab: WhiteLabelReportTab) => void;
   adsUrl?: string | null;
   theme?: WhiteLabelThemeConfig;
+  /** Client share tabs. Empty while the report is loading so blank tabs never flash. */
+  tabs?: { id: WhiteLabelReportTab; label: string }[];
   /** Fixed right-side slot (e.g. Share link in embedded mode). Always reserves width. */
   headerEnd?: ReactNode;
 };
@@ -58,8 +54,10 @@ export function WhiteLabelReportHeader({
   onTabChange,
   adsUrl,
   theme = DEFAULT_WHITE_LABEL_THEME,
+  tabs,
   headerEnd,
 }: WhiteLabelReportHeaderProps) {
+  const shownTabs = tabs ?? WHITE_LABEL_CLIENT_SHARE_TABS;
   const headerStyle = theme.layout?.headerStyle ?? "solid";
   return (
     <header
@@ -81,7 +79,7 @@ export function WhiteLabelReportHeader({
         <div className="flex h-full min-w-0 items-stretch gap-3">
           <nav className="flex h-full items-stretch gap-1" aria-label="Report sections">
             {mode === "client" ? (
-              CLIENT_TABS.map((tab) => (
+              shownTabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"

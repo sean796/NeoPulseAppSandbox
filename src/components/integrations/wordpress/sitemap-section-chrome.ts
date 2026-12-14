@@ -11,7 +11,7 @@ import {
   WP_PANEL_TOOLBAR_BTN,
 } from "./wordpress-panel-chrome";
 
-/** Scroll area: capped height; uses app-wide primary scrollbar from `index.css`. */
+/** Scroll area: capped height; uses app-wide grey scrollbar from `index.css`. */
 export const smFlatScroll = "max-h-[min(50vh,420px)] overflow-y-auto";
 
 const smMenuContent = cn("rounded-md border-0 bg-popover text-popover-foreground shadow-lg");

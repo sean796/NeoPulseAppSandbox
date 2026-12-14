@@ -286,7 +286,7 @@ export function AgentWidgetCanvas({
                         key={col.id}
                         data-agent-node={col.id}
                         data-agent-widget={col.widgetId}
-                        className={cn("min-w-0", fill && "flex min-h-0 flex-1 flex-col", spanClass)}
+                        className={cn("min-w-0", fill && "flex min-h-0 flex-1 flex-col overflow-hidden", spanClass)}
                         style={frameStyle}
                       >
                         {col.style?.titleOverride && !col.style?.hideHeader ? (

@@ -276,7 +276,7 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
     color-scheme: dark;
     background: ${TASK_SUMMARY_SHELL_BG};
     scrollbar-width: auto;
-    scrollbar-color: hsl(78 100% 37% / 0.85) hsl(0 0% 8% / 0.95);
+    scrollbar-color: hsl(0 0% 48% / 0.9) hsl(0 0% 8% / 0.95);
   }
   html::-webkit-scrollbar, body::-webkit-scrollbar { width: 18px; height: 18px; }
   html::-webkit-scrollbar-track, body::-webkit-scrollbar-track {
@@ -285,12 +285,12 @@ export function buildTaskSummaryEmailHtml(draft: TaskSummaryEmailDraft): string 
     border: 1px solid hsl(0 0% 22% / 0.6);
   }
   html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
-    background-color: hsl(78 100% 37% / 0.75);
+    background-color: hsl(0 0% 48% / 0.85);
     border-radius: 10px;
     border: 3px solid hsl(0 0% 8% / 0.95);
   }
   html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(78 100% 37% / 0.95);
+    background-color: hsl(0 0% 62% / 0.95);
   }
   html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner {
     background: hsl(0 0% 8% / 0.95);

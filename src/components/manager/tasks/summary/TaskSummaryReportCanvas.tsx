@@ -6,12 +6,14 @@ import {
   normalizeTaskSummaryDraft,
   type TaskSummaryChangelogEntry,
   type TaskSummaryEmailDraft,
+  type TaskSummaryClientCard as ClientCard,
   type TaskSummaryListItem,
   type TaskSummarySectionId,
 } from "@/lib/task-summary-email/task-summary-email-types";
 import { CardHeaderActions, EditableRow } from "./TaskSummaryEditableRow";
 import { sortClientCardsByTone } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { TaskSummaryClientCard, TaskSummaryPortfolioBar } from "./TaskSummaryClientCard";
+import { ClientMeetingNotesDrawer } from "@/components/white-label-report/ClientMeetingNotesDrawer";
 
 type Props = {
   draft: TaskSummaryEmailDraft;
@@ -172,6 +174,7 @@ function ChangelogCard({
 
 export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.ReactElement {
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [meetingBriefCard, setMeetingBriefCard] = useState<ClientCard | null>(null);
   const toggleCard = (id: string) =>
     setEditingCardId((prev) => (prev === id ? null : id));
 
@@ -227,6 +230,7 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
                     card={card}
                     cardEditing={editingCardId === card.id}
                     onToggleEdit={() => toggleCard(card.id)}
+                    onOpenMeetingBrief={() => setMeetingBriefCard(card)}
                     onChange={(updated) =>
                       patch({
                         clientCards: draft.clientCards.map((row) =>
@@ -289,6 +293,10 @@ export function TaskSummaryReportCanvas({ draft, onChange }: Props): React.React
           return null;
         })}
       </div>
+      <ClientMeetingNotesDrawer
+        card={meetingBriefCard}
+        onClose={() => setMeetingBriefCard(null)}
+      />
     </div>
   );
 }

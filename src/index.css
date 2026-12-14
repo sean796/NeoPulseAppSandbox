@@ -526,14 +526,14 @@ All colors MUST be HSL.
   }
 
   /**
-   * App-wide scrollbars: same primary track + thumb everywhere (Firefox + WebKit).
+   * App-wide scrollbars: grey thumb + dark track everywhere (Firefox + WebKit).
    * .custom-scrollbar / .neo-pulse-manager-tab-scroll are aliases for explicit markup hooks only.
    */
   *,
   .custom-scrollbar,
   .neo-pulse-manager-tab-scroll {
     scrollbar-width: auto;
-    scrollbar-color: hsl(var(--primary) / 0.85) hsl(0 0% 8% / 0.95);
+    scrollbar-color: hsl(0 0% 48% / 0.9) hsl(0 0% 8% / 0.95);
   }
 
   *::-webkit-scrollbar,
@@ -554,7 +554,7 @@ All colors MUST be HSL.
   *::-webkit-scrollbar-thumb,
   .custom-scrollbar::-webkit-scrollbar-thumb,
   .neo-pulse-manager-tab-scroll::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--primary) / 0.75);
+    background-color: hsl(0 0% 48% / 0.85);
     border-radius: 10px;
     border: 3px solid hsl(0 0% 8% / 0.95);
   }
@@ -562,7 +562,7 @@ All colors MUST be HSL.
   *::-webkit-scrollbar-thumb:hover,
   .custom-scrollbar::-webkit-scrollbar-thumb:hover,
   .neo-pulse-manager-tab-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--primary) / 0.95);
+    background-color: hsl(0 0% 62% / 0.95);
   }
 
   *::-webkit-scrollbar-corner,
@@ -753,6 +753,11 @@ All colors MUST be HSL.
   body.overview-revisions-printing .no-print {
     display: none !important;
   }
+}
+
+/* Five highlight or task rows share the leftover widget height. */
+.client-widget-list {
+  grid-template-rows: repeat(var(--widget-visible-rows, 5), minmax(0, 1fr));
 }
 
 /* Docks that fill the split frame keep the design-surface width. Intrinsic docks size the frame. */

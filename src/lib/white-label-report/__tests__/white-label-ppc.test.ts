@@ -21,7 +21,8 @@ describe("white-label PPC reporting", () => {
     const page = readFileSync(join(process.cwd(), "src/pages/WhiteLabelReportPage.tsx"), "utf8");
     expect(page).toContain("WhiteLabelPpcSection");
     expect(page).toContain('{ id: "ppc", label: "PPC" }');
-    expect(page).toContain('activeTab === "ppc"');
+    expect(page).toContain('urlTab === "ppc"');
+    expect(page).toContain("reportingSurfaceIdForTab(activeTab)");
   });
 
   it("includes ppc tab section on the white-label server", () => {

@@ -45,6 +45,7 @@ import {
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
 import { useReportDesign } from "@/lib/design-surface/use-report-design";
 import { designGoogleFontHref, visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
+import { shareClientVisibleTabs } from "@/lib/white-label-report/white-label-share-blank";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import {
   buildReportWidgetSlots,
@@ -163,19 +164,23 @@ export default function WhiteLabelReportPage({
                   ? "spend"
                   : "ai";
   /** A tab hidden by the design falls back to the first visible tab. */
-  const activeTab: WhiteLabelReportTab = shownTabIds.includes(requestedTab)
+  const designActiveTab: WhiteLabelReportTab = shownTabIds.includes(requestedTab)
     ? requestedTab
     : (shownTabIds[0] ?? "ai");
-  const isLocalGridTab = embedded && activeTab === "local-grid";
-  const isArchiveTab = embedded && activeTab === "archive";
   const teamId = useContext(TeamContext)?.activeTeam?.id ?? 0;
-  const reportSurfaceId = reportingSurfaceIdForTab(activeTab);
-  const reportDomains = requiredReportDomainsForSurface(
-    resolveSurfaceLayout(design, reportSurfaceId),
+  const designSurfaceId = reportingSurfaceIdForTab(designActiveTab);
+  const designReportDomains = requiredReportDomainsForSurface(
+    resolveSurfaceLayout(design, designSurfaceId),
     (design.customWidgets ?? {}) as Record<string, CustomWidgetDefinition>,
   );
-  /** Each tab fetches its own sections unless the layout needs another report domain. */
-  const apiTab = activeTab === "archive" ? "tasks" : reportDomains.some((domain) => domain !== activeTab) ? "all" : activeTab;
+  /** Share links load every tab so blank tabs can be hidden. Studio tabs fetch their own sections. */
+  const apiTab = !embedded
+    ? "all"
+    : designActiveTab === "archive"
+      ? "tasks"
+      : designReportDomains.some((domain) => domain !== designActiveTab)
+        ? "all"
+        : designActiveTab;
 
   const urlStart = (searchParams.get("startDate") || "").trim();
   const urlEnd = (searchParams.get("endDate") || "").trim();
@@ -229,6 +234,23 @@ export default function WhiteLabelReportPage({
         })
       : null,
   );
+  const shareVisibleTabs = useMemo(() => {
+    if (embedded || isAccounts) return [];
+    if (!clientReport || !clientReportMatchesRequest(clientReport, { siteId, clientSlug })) return [];
+    return shareClientVisibleTabs(clientReport);
+  }, [clientReport, clientSlug, embedded, isAccounts, siteId]);
+  const shareTabIds = shareVisibleTabs.map((tab) => tab.id);
+  /** Share links drop blank tabs and land on the first tab that still has data. */
+  const activeTab: WhiteLabelReportTab = embedded
+    ? designActiveTab
+    : shareTabIds.length === 0
+      ? requestedTab
+      : shareTabIds.includes(requestedTab)
+        ? requestedTab
+        : (shareTabIds[0] ?? "ai");
+  const isLocalGridTab = embedded && activeTab === "local-grid";
+  const isArchiveTab = embedded && activeTab === "archive";
+  const reportSurfaceId = reportingSurfaceIdForTab(activeTab);
   const [accountsOverview, setAccountsOverview] = useState<WhiteLabelAccountsOverview | null>(() =>
     isAccounts && (token || sessionAuth)
       ? getCachedWhiteLabelAccountsOverview({
@@ -297,6 +319,12 @@ export default function WhiteLabelReportPage({
     },
     [searchParams, setSearchParams, token],
   );
+
+  useEffect(() => {
+    if (embedded || isAccounts || shareTabIds.length === 0) return;
+    if (shareTabIds.includes(requestedTab)) return;
+    handleTabChange(shareTabIds[0] ?? "ai");
+  }, [embedded, handleTabChange, isAccounts, requestedTab, shareVisibleTabs]);
 
   useEffect(() => {
     const raw = (searchParams.get("tab") || "").trim().toLowerCase();
@@ -606,6 +634,7 @@ export default function WhiteLabelReportPage({
           onTabChange={handleTabChange}
           adsUrl={adsUrl}
           theme={theme || DEFAULT_WHITE_LABEL_THEME}
+          tabs={isAccounts ? undefined : shareVisibleTabs}
           headerEnd={headerEnd}
         />
       )}

@@ -414,6 +414,7 @@ export type WhiteLabelGa4Payload = {
 export type WhiteLabelLocalGridLocationSlot = {
   id: string;
   address?: string;
+  label?: string;
   scanId: string;
 };
 

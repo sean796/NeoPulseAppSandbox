@@ -3,6 +3,10 @@ import type {
   WhiteLabelCitedUrl,
   WhiteLabelTrackedPrompt,
 } from "@/lib/white-label-report/white-label-report-types";
+import {
+  shareAiCitationsHasData,
+  shareAiPromptsHasData,
+} from "@/lib/white-label-report/white-label-share-blank";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_PANEL,
@@ -56,11 +60,13 @@ export function WhiteLabelCitationsAndPromptsSection({
   trackedPrompts,
   promptwatchSkipped,
   promptwatchError,
+  hideBlankSections = false,
 }: {
   citedUrls: WhiteLabelCitedUrl[];
   trackedPrompts: WhiteLabelTrackedPrompt[];
   promptwatchSkipped?: boolean;
   promptwatchError?: string;
+  hideBlankSections?: boolean;
 }) {
   const matchCitation = useCallback(
     (row: WhiteLabelCitedUrl, q: string) =>
@@ -80,6 +86,13 @@ export function WhiteLabelCitationsAndPromptsSection({
   const citationsPager = useWhiteLabelPaginatedList(citedUrls, matchCitation, 10);
   const promptsPager = useWhiteLabelPaginatedList(trackedPrompts, matchPrompt, 10);
 
+  const showCitations = !hideBlankSections || shareAiCitationsHasData({ citedUrls, skipped: promptwatchSkipped || undefined });
+  const showPrompts = !hideBlankSections || shareAiPromptsHasData({ trackedPrompts, skipped: promptwatchSkipped || undefined });
+
+  if (hideBlankSections && !showCitations && !showPrompts) {
+    return null;
+  }
+
   if (promptwatchSkipped) {
     return (
       <section className="space-y-3">
@@ -93,6 +106,7 @@ export function WhiteLabelCitationsAndPromptsSection({
 
   return (
     <section className="space-y-5">
+      {showCitations ? (
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Cited URLs" />
         <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
@@ -165,7 +179,9 @@ export function WhiteLabelCitationsAndPromptsSection({
           )}
         </div>
       </div>
+      ) : null}
 
+      {showPrompts ? (
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Tracked Prompts" />
         <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
@@ -227,6 +243,7 @@ export function WhiteLabelCitationsAndPromptsSection({
           )}
         </div>
       </div>
+      ) : null}
     </section>
   );
 }

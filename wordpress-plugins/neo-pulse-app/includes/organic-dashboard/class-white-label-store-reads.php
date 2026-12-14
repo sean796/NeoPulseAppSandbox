@@ -609,6 +609,12 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 		}
 
 		$locations = self::dedupe_local_grid_locations( $locations );
+		$client    = Neo_Pulse_App_Github_Seo_Data::client_by_site_id( $site_id );
+		if ( is_array( $client ) ) {
+			foreach ( $locations as $i => $loc ) {
+				$locations[ $i ]['label'] = self::local_grid_human_label( $client, (string) ( $loc['address'] ?? '' ) );
+			}
+		}
 
 		return array(
 			'scans'     => $docs,
@@ -617,10 +623,10 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 	}
 
 	/**
-	 * One share tab per city. Duplicate workspace panels must not multiply tabs.
+	 * One share tab per street. Duplicate workspace panels must not multiply tabs.
 	 *
 	 * @param list<array{id:string,address:string,scanId:string}> $locations
-	 * @return list<array{id:string,address:string,scanId:string}>
+	 * @return list<array{id:string,address:string,scanId:string,label?:string}>
 	 */
 	private static function dedupe_local_grid_locations( array $locations ): array {
 		$out  = array();
@@ -632,7 +638,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			$address = trim( (string) ( $loc['address'] ?? '' ) );
 			$scan_id = trim( (string) ( $loc['scanId'] ?? '' ) );
 			$id      = trim( (string) ( $loc['id'] ?? '' ) );
-			$key     = self::local_grid_place_key( $address );
+			$key     = self::local_grid_tab_key( $address );
 			if ( $key === '' ) {
 				$key = strtolower( $scan_id !== '' ? $scan_id : $id );
 			}
@@ -663,7 +669,7 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 				}
 			)
 		);
-		$regionish = static function ( string $p ): bool {
+		$regionish = static function ( string $p ) use ( &$regionish ): bool {
 			$t = trim( $p );
 			if ( $t === '' ) {
 				return true;
@@ -673,6 +679,9 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			}
 			if ( preg_match( '/^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i', $t ) || preg_match( '/^\d{5}(-\d{4})?$/', $t ) ) {
 				return true;
+			}
+			if ( preg_match( '/^(.+?)\s+([A-Z]\d[A-Z]\s?\d[A-Z]\d|\d{5}(?:-\d{4})?)$/i', $t, $m ) ) {
+				return $regionish( trim( (string) $m[1] ) );
 			}
 			$regions = array(
 				'alberta', 'british columbia', 'manitoba', 'new brunswick', 'newfoundland and labrador',
@@ -704,6 +713,91 @@ trait Neo_Pulse_App_White_Label_Store_Reads {
 			return '';
 		}
 		return strtolower( preg_replace( '/\s+/', ' ', $city ) );
+	}
+
+	/** Street token when the address starts with a street, not a city-only line. */
+	private static function local_grid_street_key( string $address ): string {
+		$address = trim( $address );
+		if ( $address === '' ) {
+			return '';
+		}
+		$first = trim( (string) explode( ',', $address )[0] );
+		$city  = self::local_grid_place_key( $address );
+		if ( $first === '' || strtolower( $first ) === $city ) {
+			return '';
+		}
+		return strtolower( preg_replace( '/\s+/', ' ', $first ) );
+	}
+
+	/** Same street stays one tab. Two stores in one city keep separate tabs. */
+	private static function local_grid_tab_key( string $address ): string {
+		$city   = self::local_grid_place_key( $address );
+		$street = self::local_grid_street_key( $address );
+		if ( $city === '' ) {
+			return $street;
+		}
+		return $street !== '' ? $city . '|' . $street : $city;
+	}
+
+	/**
+	 * Human tab label: location name when it is a place, otherwise the city.
+	 *
+	 * @param array<string,mixed> $client
+	 */
+	private static function local_grid_human_label( array $client, string $address ): string {
+		$city = self::local_grid_city_display( $address );
+		$path = (string) ( $client['paths']['profile'] ?? '' );
+		$profile = $path !== '' ? Neo_Pulse_App_Github_Seo_Data::get_json( $path ) : null;
+		$business = trim( (string) ( $client['name'] ?? '' ) );
+		$locations = is_array( $profile ) && is_array( $profile['locations'] ?? null ) ? $profile['locations'] : array();
+		$zip = '';
+		if ( preg_match( '/([A-Z]\d[A-Z]\s?\d[A-Z]\d|\d{5}(?:-\d{4})?)/i', $address, $m ) ) {
+			$zip = strtoupper( preg_replace( '/\s+/', '', (string) $m[1] ) );
+		}
+		$street = self::local_grid_street_key( $address );
+		foreach ( $locations as $loc ) {
+			if ( ! is_array( $loc ) ) {
+				continue;
+			}
+			$loc_zip = strtoupper( preg_replace( '/\s+/', '', (string) ( $loc['zip'] ?? '' ) ) );
+			$loc_street = strtolower( preg_replace( '/\s+/', ' ', trim( (string) ( $loc['address'] ?? '' ) ) ) );
+			$loc_city = strtolower( trim( (string) ( $loc['city'] ?? '' ) ) );
+			$matched = ( $zip !== '' && $loc_zip !== '' && $zip === $loc_zip )
+				|| ( $street !== '' && $loc_street !== '' && $street === $loc_street )
+				|| ( $street === '' && $city !== '' && $loc_city === strtolower( $city ) );
+			if ( ! $matched ) {
+				continue;
+			}
+			$name = trim( (string) ( $loc['name'] ?? '' ) );
+			if ( $name !== '' && strcasecmp( $name, $business ) !== 0 ) {
+				return $name;
+			}
+			break;
+		}
+		return $city;
+	}
+
+	/** City token with the address casing, not province, state, or postal code. */
+	private static function local_grid_city_display( string $address ): string {
+		$address = trim( $address );
+		if ( $address === '' ) {
+			return '';
+		}
+		$parts = array_values(
+			array_filter(
+				array_map( 'trim', explode( ',', $address ) ),
+				static function ( string $p ): bool {
+					return $p !== '';
+				}
+			)
+		);
+		$key = self::local_grid_place_key( $address );
+		foreach ( $parts as $part ) {
+			if ( strtolower( preg_replace( '/\s+/', ' ', $part ) ) === $key ) {
+				return $part;
+			}
+		}
+		return $parts[0] ?? '';
 	}
 
 	/**

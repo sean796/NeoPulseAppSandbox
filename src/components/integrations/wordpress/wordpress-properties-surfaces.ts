@@ -14,7 +14,7 @@ export const PROPERTIES_SHELL = cn(
 /** Vertical stack for property rows (no panel border). */
 export const PROPERTIES_LIST_STACK = "flex flex-col gap-0";
 
-/** Scrollport for the properties list (always shows the primary scrollbar track). */
+/** Scrollport for the properties list (always shows the grey scrollbar track). */
 export const PROPERTIES_LIST_SCROLL_CLASS = cn(
   "properties-dock-list neo-pulse-properties-list-scroll neo-pulse-manager-tab-scroll",
   "flex h-0 min-h-0 w-full min-w-0 flex-1 flex-col overflow-x-auto overflow-y-scroll overscroll-y-contain text-white",
@@ -93,7 +93,7 @@ export const PROPERTIES_OVERVIEW_WELL_CLASS = cn(
 
 /** Profile pane: black gutter (padding) around tiles; not flush to edges. */
 export const PROPERTIES_OVERVIEW_STACK_CLASS =
-  "properties-overview flex h-full min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto bg-black p-3 text-white";
+  "properties-overview flex h-full min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden bg-black p-2 text-white";
 
 /** Identity strip: zinc well (not full-bleed black); logo + name/url sit inside. */
 export const PROPERTIES_OVERVIEW_IDENTITY_CLASS = cn(

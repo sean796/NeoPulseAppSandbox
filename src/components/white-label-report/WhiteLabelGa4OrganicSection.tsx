@@ -44,6 +44,7 @@ import {
   type WhiteLabelGa4MonthRow,
 } from "@/lib/white-label-report/white-label-monthly-summary";
 import { WhiteLabelGa4TopPagesTable } from "@/components/white-label-report/WhiteLabelTopPagesTable";
+import { shareGa4HasData } from "@/lib/white-label-report/white-label-share-blank";
 import { cn } from "@/lib/utils";
 
 type Ga4MetricKey = "sessions" | "engagedSessions" | "engagementRate" | "avgDuration";
@@ -173,9 +174,11 @@ const GA4_MONTHLY_COLUMNS: WhiteLabelMonthlySummaryColumn<WhiteLabelGa4MonthRow>
 export function WhiteLabelGa4OrganicSection({
   ga4,
   period,
+  hideBlankSections = false,
 }: {
   ga4: WhiteLabelGa4Payload;
   period: WhiteLabelPeriod;
+  hideBlankSections?: boolean;
 }) {
   const [activeMetrics, setActiveMetrics] = useState<Ga4MetricKey[]>(["sessions"]);
 
@@ -234,6 +237,10 @@ export function WhiteLabelGa4OrganicSection({
     if (names.length === 2) return `${names[0]} & ${names[1]} by Day`;
     return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]} by Day`;
   }, [activeMetrics]);
+
+  if (hideBlankSections && !shareGa4HasData(ga4)) {
+    return null;
+  }
 
   if (ga4.skipped) {
     return (
