@@ -19,9 +19,10 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	private const ASPECT_RATIO_OPTIONS  = array( 'auto', '16/9', '4/3', '1/1' );
 	private const SHADOW_OPTIONS        = array( 'inherit', 'none', 'subtle', 'soft', 'elevated' );
 	private const DENSITY_OPTIONS       = array( 'inherit', 'compact', 'comfortable', 'spacious' );
-	private const ACCENT_BAR_OPTIONS    = array( 'inherit', 'top', 'left', 'none' );
-	private const DOCK_SIDE_OPTIONS     = array( 'left', 'right', 'hidden' );
-	private const PANE_ORDER_OPTIONS    = array( 'dock-first', 'main-first' );
+	private const ACCENT_BAR_OPTIONS         = array( 'inherit', 'top', 'left', 'none' );
+	private const TAB_INACTIVE_FILL_OPTIONS  = array( 'canvas', 'card' );
+	private const DOCK_SIDE_OPTIONS          = array( 'left', 'right', 'hidden' );
+	private const PANE_ORDER_OPTIONS         = array( 'dock-first', 'main-first' );
 
 	public static function catalog(): array {
 		if ( is_array( self::$catalog ) ) {
@@ -445,20 +446,25 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			return self::fail( 'Widget style must be an object.' );
 		}
 		$int_bounds = array(
-			'minHeight'   => array( 0, (int) $limits['minHeightMax'] ),
-			'maxHeight'   => array( 0, (int) $limits['maxHeightMax'] ),
-			'radius'      => array( 0, (int) $limits['radiusMax'] ),
-			'padding'     => array( 0, (int) $limits['paddingMax'] ),
-			'borderWidth' => array( 0, (int) $limits['borderWidthMax'] ),
-			'rowHeight'   => array( (int) $limits['rowHeightMin'], (int) $limits['rowHeightMax'] ),
-			'visibleRows' => array( (int) $limits['visibleRowsMin'], (int) $limits['visibleRowsMax'] ),
-			'tileHeight'  => array( (int) $limits['tileHeightMin'], (int) $limits['tileHeightMax'] ),
+			'minHeight'    => array( 0, (int) $limits['minHeightMax'] ),
+			'maxHeight'    => array( 0, (int) $limits['maxHeightMax'] ),
+			'radius'       => array( 0, (int) $limits['radiusMax'] ),
+			'padding'      => array( 0, (int) $limits['paddingMax'] ),
+			'borderWidth'  => array( 0, (int) $limits['borderWidthMax'] ),
+			'rowHeight'    => array( (int) $limits['rowHeightMin'], (int) $limits['rowHeightMax'] ),
+			'visibleRows'  => array( (int) $limits['visibleRowsMin'], (int) $limits['visibleRowsMax'] ),
+			'tileHeight'   => array( (int) $limits['tileHeightMin'], (int) $limits['tileHeightMax'] ),
+			'tabPaddingX'  => array(
+				(int) ( $limits['tabPaddingXMin'] ?? 0 ),
+				(int) ( $limits['tabPaddingXMax'] ?? $limits['paddingMax'] ),
+			),
 		);
 		$enum_bounds = array(
-			'aspectRatio' => self::ASPECT_RATIO_OPTIONS,
-			'shadow'      => self::SHADOW_OPTIONS,
-			'density'     => self::DENSITY_OPTIONS,
-			'accentBar'   => self::ACCENT_BAR_OPTIONS,
+			'aspectRatio'     => self::ASPECT_RATIO_OPTIONS,
+			'shadow'          => self::SHADOW_OPTIONS,
+			'density'         => self::DENSITY_OPTIONS,
+			'accentBar'       => self::ACCENT_BAR_OPTIONS,
+			'tabInactiveFill' => self::TAB_INACTIVE_FILL_OPTIONS,
 		);
 		$color_keys = array( 'bg', 'borderColor', 'accentColor' );
 		foreach ( $style as $key => $val ) {

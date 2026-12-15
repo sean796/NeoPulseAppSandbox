@@ -269,7 +269,9 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "$badRows = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'visibleRows' => 9 ), $limits );",
       "$badTile = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tileHeight' => 70 ), $limits );",
       "$badFill = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'fill' => 'yes' ), $limits );",
-      "$good = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 44, 'visibleRows' => 5, 'tileHeight' => 112, 'fill' => true ), $limits );",
+      "$badTabPad = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tabPaddingX' => 99 ), $limits );",
+      "$badTabFill = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tabInactiveFill' => 'grey' ), $limits );",
+      "$good = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 44, 'visibleRows' => 5, 'tileHeight' => 112, 'fill' => true, 'tabPaddingX' => 24, 'tabInactiveFill' => 'card' ), $limits );",
       "echo json_encode( array(",
       "  'profile' => $okProfile['ok'],",
       "  'overview' => $okOverview['ok'],",
@@ -277,6 +279,8 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "  'badRows' => $badRows['ok'],",
       "  'badTile' => $badTile['ok'],",
       "  'badFill' => $badFill['ok'],",
+      "  'badTabPad' => $badTabPad['ok'],",
+      "  'badTabFill' => $badTabFill['ok'],",
       "  'good' => $good['ok'],",
       "  'rowHeight' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['rowHeight'],",
       "  'visibleRows' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['visibleRows'],",
@@ -296,6 +300,8 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(out.badRows).toBe(false);
     expect(out.badTile).toBe(false);
     expect(out.badFill).toBe(false);
+    expect(out.badTabPad).toBe(false);
+    expect(out.badTabFill).toBe(false);
     expect(out.good).toBe(true);
     expect(out.rowHeight).toBe(44);
     expect(out.visibleRows).toBe(5);

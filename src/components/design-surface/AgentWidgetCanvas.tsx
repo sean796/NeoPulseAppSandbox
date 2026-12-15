@@ -226,7 +226,7 @@ export function AgentWidgetCanvas({
         />
       );
     }
-    return widgets[col.widgetId]?.() ?? null;
+    return widgets[col.widgetId]?.(col) ?? null;
   };
 
   return (

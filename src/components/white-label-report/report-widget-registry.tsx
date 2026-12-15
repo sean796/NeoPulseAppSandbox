@@ -9,7 +9,7 @@ import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/Whit
 import { WhiteLabelTasksSection } from "@/components/white-label-report/WhiteLabelTasksSection";
 import type { WhiteLabelClientReport } from "@/lib/white-label-report/white-label-report-types";
 import type { SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
-import type { SurfaceId } from "@/lib/design-surface/design-surface-widgets";
+import type { SurfaceId, WidgetColumnNode } from "@/lib/design-surface/design-surface-widgets";
 import type { WhiteLabelReportTab } from "@/components/white-label-report/WhiteLabelReportHeader";
 import {
   shareAiCitationsHasData,
@@ -42,13 +42,13 @@ export function buildReportWidgetSlots(args: {
   embedded: boolean;
   taskGoals: SeoOutcomeEntry[];
   taskGoalsError: string | null;
-}): Record<string, () => ReactNode> {
+}): Record<string, (node?: WidgetColumnNode) => ReactNode> {
   const { clientReport, embedded, taskGoals, taskGoalsError } = args;
   const hideBlank = !embedded;
   return {
-    "ai.visibility_panel": () =>
+    "ai.visibility_panel": (node) =>
       clientReport.promptwatch && (!hideBlank || shareAiVisibilityHasData(clientReport.promptwatch)) ? (
-        <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} />
+        <WhiteLabelAiVisibilitySection promptwatch={clientReport.promptwatch} style={node?.style} />
       ) : null,
     "ai.sentiment_panel": () => null,
     "ai.cited_urls_table": () =>

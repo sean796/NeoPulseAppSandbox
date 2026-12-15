@@ -23,6 +23,10 @@ export type WidgetStyleOverrides = {
   visibleRows?: number;
   tileHeight?: number;
   fill?: boolean;
+  /** AI visibility KPI tab horizontal padding in px. Default 14 (today's px-3.5). */
+  tabPaddingX?: number;
+  /** AI visibility unselected KPI tab fill. Default "canvas" (today). */
+  tabInactiveFill?: "canvas" | "card";
 };
 
 export type WidgetColumnNode = {

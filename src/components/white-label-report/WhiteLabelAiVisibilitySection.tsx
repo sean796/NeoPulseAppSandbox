@@ -20,6 +20,7 @@ import {
   WL_CARTESIAN_GRID_PROPS,
   WL_CHART_TOOLTIP_PROPS,
   WL_GREEN,
+  WL_KPI_LABEL,
   WL_OLIVE,
   WL_PANEL,
   WL_UNAVAILABLE,
@@ -29,7 +30,12 @@ import {
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
 import { useWhiteLabelPaginatedList } from "@/components/white-label-report/white-label-paginated-list";
+import type { WidgetStyleOverrides } from "@/lib/design-surface/design-surface-widgets";
 import { cn } from "@/lib/utils";
+
+/** Factory defaults for ai.visibility_panel KPI tabs (today's fixed look). */
+const AI_TAB_HEIGHT_DEFAULT = 84;
+const AI_TAB_PADDING_X_DEFAULT = 14;
 
 type MetricTab = "visibility" | "visibility_over_time" | "share_of_voice" | "position";
 type BrandScope = "all" | "competitors";
@@ -207,13 +213,28 @@ function colorForBrand(
 
 export function WhiteLabelAiVisibilitySection({
   promptwatch,
+  style,
 }: {
   promptwatch: WhiteLabelPromptwatchPayload;
+  /** MCP widget style from ai.visibility_panel. Unset keys keep factory look. */
+  style?: WidgetStyleOverrides;
 }) {
   const [activeTab, setActiveTab] = useState<MetricTab>("share_of_voice");
   // Match PromptWatch default: My brands = SELF + DIRECT_COMPETITOR (not every detected brand).
   const [scope, setScope] = useState<BrandScope>("competitors");
   const [focusedBrand, setFocusedBrand] = useState<string | null>(null);
+
+  const tabHeightPx =
+    typeof style?.tileHeight === "number" && style.tileHeight > 0
+      ? style.tileHeight
+      : AI_TAB_HEIGHT_DEFAULT;
+  const tabPaddingXPx =
+    typeof style?.tabPaddingX === "number" && style.tabPaddingX >= 0
+      ? style.tabPaddingX
+      : AI_TAB_PADDING_X_DEFAULT;
+  const tabInactiveFill = style?.tabInactiveFill === "card" ? "card" : "canvas";
+  const inactiveTabBg =
+    tabInactiveFill === "card" ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] hover:bg-[var(--wl-card-bg)]";
 
   const allBrands = useMemo(() => promptwatch.topBrands ?? [], [promptwatch.topBrands]);
   const scopedBrands = useMemo(() => {
@@ -435,10 +456,13 @@ export function WhiteLabelAiVisibilitySection({
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex h-[84px] flex-col justify-center gap-0 overflow-hidden border-b border-r border-[var(--wl-border)] border-t-2 px-3.5 text-left lg:col-span-2 lg:border-b-0",
-                  active ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] hover:bg-[var(--wl-card-bg)]",
+                  "flex flex-col justify-center gap-0 overflow-hidden border-b border-r border-[var(--wl-border)] border-t-2 text-left lg:col-span-2 lg:border-b-0",
+                  active ? "bg-[var(--wl-card-bg)]" : inactiveTabBg,
                 )}
                 style={{
+                  height: `${tabHeightPx}px`,
+                  paddingLeft: `${tabPaddingXPx}px`,
+                  paddingRight: `${tabPaddingXPx}px`,
                   borderTopColor: active ? "var(--wl-accent)" : "transparent",
                 }}
               >
@@ -750,7 +774,7 @@ export function WhiteLabelAiVisibilitySection({
           <div className="flex flex-col justify-between gap-3 p-4 lg:col-span-5">
             <div>
               <div className="mb-1 grid grid-cols-[1fr_2.75rem] items-center gap-3 text-base">
-                <span className="font-medium uppercase tracking-wider text-[var(--wl-muted)]">
+                <span className={WL_KPI_LABEL}>
                   Score
                 </span>
                 <span className="text-right font-bold tabular-nums text-[var(--wl-ink)]">

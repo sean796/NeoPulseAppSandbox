@@ -140,7 +140,7 @@ export function AgentCustomWidget({
         />
       );
     }
-    return widgets[widgetId]?.() ?? null;
+    return widgets[widgetId]?.(childNode(childId, widgetId, props, childStyle)) ?? null;
   };
 
   const body = (() => {

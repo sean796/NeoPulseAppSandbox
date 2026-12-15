@@ -21,6 +21,8 @@
     "visibleRowsMax": 8,
     "tileHeightMin": 80,
     "tileHeightMax": 160,
+    "tabPaddingXMin": 0,
+    "tabPaddingXMax": 48,
     "maxCustomWidgets": 40,
     "maxCompositeChildren": 8,
     "maxBlocks": 20,
