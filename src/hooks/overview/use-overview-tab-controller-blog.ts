@@ -335,8 +335,8 @@ export function useOverviewTabControllerBlog(args: BlogArgs) {
   );
 
   const handleAiInContentImageRow = useCallback(
-    async (index: number) => {
-      await blogInContentImage.handleAiInContentImageRow(index);
+    async (index: number, options?: { forcedSectionHeader?: string }) => {
+      await blogInContentImage.handleAiInContentImageRow(index, options);
       await uploadAfterAiseo([index]);
     },
     [blogInContentImage, uploadAfterAiseo],

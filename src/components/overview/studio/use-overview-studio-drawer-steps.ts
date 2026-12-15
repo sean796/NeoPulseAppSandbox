@@ -57,11 +57,9 @@ const ROW_STATUS_LABELS: Partial<Record<RowStatus, { label: string; pct: number 
   "content-cleanup": { label: "Cleaning HTML", pct: 65 },
 };
 
-export type StudioPassageStatus = {
-  label: string;
-  current: number;
-  total: number;
-} | null;
+export type StudioPassageStatus =
+  | import("@/components/overview/studio/opt-wand-splash-kinds").StudioPassageStatus
+  | null;
 
 type Args = {
   c: OverviewTabController;

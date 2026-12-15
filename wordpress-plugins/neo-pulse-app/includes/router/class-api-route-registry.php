@@ -66,6 +66,7 @@ class Neo_Pulse_App_Api_Route_Registry {
 			array( 'method' => 'POST', 'path' => 'cannibalization-audit/run' ),
 			array( 'method' => 'POST', 'path' => 'nap-contact-link-check/run' ),
 			array( 'method' => 'POST', 'path' => 'hunter-douglas-sitemap-optimizer/run' ),
+			array( 'method' => 'POST', 'path' => 'hunter-douglas-sitemap-optimizer/place-section-media' ),
 			array( 'method' => 'GET', 'path' => 'hunter-douglas-sitemap-optimizer/catalog' ),
 			array( 'method' => 'GET', 'path' => 'google-seo-updates/archive' ),
 			array( 'method' => 'GET', 'path' => 'google-seo-updates/live-prompt' ),

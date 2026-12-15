@@ -260,6 +260,7 @@ export function baselineClientCards(metrics: WeeklySummaryMetrics): TaskSummaryC
         seasonLabel,
       }),
       doneTasks: [],
+      openTasks: [],
       callout: "",
       enabled: true,
     };

@@ -21,7 +21,6 @@ import {
   WL_CHART_TOOLTIP_PROPS,
   WL_GREEN,
   WL_KPI_LABEL,
-  WL_OLIVE,
   WL_PANEL,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
@@ -179,7 +178,7 @@ function colorForBrand(
 ): string {
   if (forceSelf || brand.isSelf) {
     used.add(normalizeHex(WL_GREEN));
-    return WL_GREEN;
+    return "var(--wl-accent)";
   }
   // Palette only: API brand colors often collide (two pinks / two oranges) and look identical.
   for (let i = 0; i < COMPETITOR_PALETTE.length; i++) {
@@ -498,7 +497,7 @@ export function WhiteLabelAiVisibilitySection({
                 setScope((prev) => (prev === "all" ? "competitors" : "all"));
                 setFocusedBrand(null);
               }}
-              className="h-8 shrink-0 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-3 text-base font-medium text-[var(--wl-ink)] hover:bg-white/5"
+              className="h-8 shrink-0 rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] px-3 text-base font-medium text-[var(--wl-ink)] hover:bg-[var(--wl-card-hover)]"
             >
               {scope === "competitors" ? "My brands" : "All brands"}
             </button>
@@ -625,9 +624,9 @@ export function WhiteLabelAiVisibilitySection({
                       <Line
                         type="monotone"
                         dataKey="value"
-                        stroke={WL_GREEN}
+                        stroke="var(--wl-accent)"
                         strokeWidth={2.5}
-                        dot={{ r: 4, fill: WL_GREEN, stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
+                        dot={{ r: 4, fill: "var(--wl-accent)", stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
                         activeDot={{ r: 6 }}
                       >
                         <LabelList
@@ -725,8 +724,8 @@ export function WhiteLabelAiVisibilitySection({
                           setFocusedBrand((prev) => (prev === b.name ? null : b.name))
                         }
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 px-1.5 py-1.5 text-left text-base transition-opacity hover:bg-white/5",
-                          activeFocus && "bg-white/5",
+                          "flex w-full items-center justify-between gap-2 px-1.5 py-1.5 text-left text-base transition-opacity hover:bg-[var(--wl-card-hover)]",
+                          activeFocus && "bg-[var(--wl-card-hover)]",
                           dimmed && "opacity-45",
                         )}
                       >
@@ -788,7 +787,7 @@ export function WhiteLabelAiVisibilitySection({
                   className="h-2"
                   style={{
                     width: `${Math.max(0, Math.min(100, promptwatch.sentimentScore ?? 0))}%`,
-                    backgroundColor: WL_GREEN,
+                    backgroundColor: "var(--wl-accent)",
                   }}
                 />
               </div>
@@ -815,7 +814,7 @@ export function WhiteLabelAiVisibilitySection({
                         className="h-1.5"
                         style={{
                           width: `${Math.max(0, Math.min(100, row.score ?? 0))}%`,
-                          backgroundColor: WL_OLIVE,
+                          backgroundColor: "var(--wl-accent-secondary)",
                         }}
                       />
                     </div>
@@ -849,9 +848,9 @@ export function WhiteLabelAiVisibilitySection({
                   <Line
                     type="monotone"
                     dataKey="score"
-                    stroke={WL_GREEN}
+                    stroke="var(--wl-accent)"
                     strokeWidth={2.5}
-                    dot={{ r: 4, fill: WL_GREEN, stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
+                    dot={{ r: 4, fill: "var(--wl-accent)", stroke: "var(--wl-card-bg)", strokeWidth: 2 }}
                     activeDot={{ r: 6 }}
                   >
                     <LabelList

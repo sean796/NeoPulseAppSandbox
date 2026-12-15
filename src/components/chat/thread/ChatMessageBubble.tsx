@@ -129,8 +129,13 @@ export function ChatMessageBubble({
       ))}
       {threadSummary && !inThread ? (
         <Button
-          pressed={Boolean(threadSummary.hasReplies)}
           variant="quiet"
+          className={cn(
+            "mt-1 h-7 gap-1.5 px-2 text-base",
+            threadSummary.hasReplies
+              ? "text-[hsl(var(--chat-accent))] hover:bg-[hsl(var(--chat-row-hover))]"
+              : CHAT_TEXT_MUTED,
+          )}
           onClick={() => onReplyInThread?.(message)}
         >
           <MessageSquare className="h-4 w-4 shrink-0" aria-hidden />

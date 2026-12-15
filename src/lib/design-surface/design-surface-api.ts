@@ -1,6 +1,7 @@
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { neoPulseApiHeaders } from "@/lib/neo-pulse-api-headers";
 import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog";
+import type { UserLiveViewSummary } from "@/lib/design-surface/user-live-view";
 
 export type DesignApiResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -13,6 +14,7 @@ export type DesignTokenRow = {
 
 export type MyDesignData = {
   design: DesignDocument;
+  liveView?: UserLiveViewSummary;
   hasToken: boolean;
   tokens?: DesignTokenRow[];
   canManageBrands: boolean;
@@ -38,6 +40,7 @@ export type DesignUserRow = { id: number; email: string; display_name: string };
 export type DesignUserView = {
   user: { id: number; email: string; displayName: string };
   design: DesignDocument;
+  liveView?: UserLiveViewSummary;
   readOnly: true;
 };
 
@@ -68,11 +71,19 @@ export function fetchMyDesign(): Promise<DesignApiResult<MyDesignData>> {
   return request<MyDesignData>("/design-surface/me");
 }
 
-export function patchMyDesign(design: DesignDocument): Promise<DesignApiResult<{ design: DesignDocument }>> {
+export function fetchMyLiveView(): Promise<DesignApiResult<{ liveView: UserLiveViewSummary }>> {
+  return request<{ liveView: UserLiveViewSummary }>("/design-surface/me/live-view");
+}
+
+export function patchMyDesign(
+  design: DesignDocument,
+): Promise<DesignApiResult<{ design: DesignDocument; liveView?: UserLiveViewSummary }>> {
   return request("/design-surface/me", { method: "PATCH", json: { patch: design } });
 }
 
-export function resetMyDesign(): Promise<DesignApiResult<{ design: DesignDocument }>> {
+export function resetMyDesign(): Promise<
+  DesignApiResult<{ design: DesignDocument; liveView?: UserLiveViewSummary }>
+> {
   return request("/design-surface/me/reset", { method: "POST", json: { confirm: true } });
 }
 

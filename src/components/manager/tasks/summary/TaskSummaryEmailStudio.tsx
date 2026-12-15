@@ -6,10 +6,7 @@ import { TaskSummaryEmailDock } from "@/components/manager/tasks/summary/TaskSum
 import { fetchChangelogArchive } from "@/lib/changelog/changelog-api";
 import { fetchGoogleSeoArchive } from "@/lib/google-seo-updates/google-seo-live-prompt";
 import { fetchTaskArchives, fetchTaskDetail } from "@/lib/tasks-api";
-import {
-  archivedSummariesToTasks,
-  mergeManagerTasksById,
-} from "@/lib/tasks-archive-types";
+import { archivedSummariesToTasks } from "@/lib/tasks-archive-types";
 import { generateTaskSummaryEmailDraft } from "@/lib/task-summary-email/task-summary-email-agent";
 import {
   buildTaskSummaryEmailHtml,
@@ -30,6 +27,7 @@ import {
 import {
   buildTaskSummaryPacketFromSelection,
   defaultSummaryRange,
+  extractGoogleDocUrlFromText,
   managerTasksToSummaryTasks,
   primaryTaskDocumentUrl,
 } from "@/lib/task-summary-email/task-summary-email-sources";
@@ -49,7 +47,7 @@ import {
 import type { TeamTask } from "@/lib/tasks-types";
 import { sendTeamMail } from "@/lib/teams-api";
 import { wordpressSiteMenuDisplayName } from "@/lib/wordpress-site-display-name";
-import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
+import { TaskSummarySplashOverlay } from "@/components/manager/tasks/summary/TaskSummarySplashOverlay";
 import { TaskSummaryReportCanvas } from "@/components/manager/tasks/summary/TaskSummaryReportCanvas";
 
 function isValidEmail(value: string): boolean {
@@ -171,47 +169,20 @@ export function TaskSummaryEmailStudio({
   const lastSelectionKeyRef = useRef("");
   const generateAbortRef = useRef<AbortController | null>(null);
 
-  const [archivedRangeTasks, setArchivedRangeTasks] = useState<TeamTask[]>([]);
-
-  const sourceTasks = useMemo(
-    () => managerTasksToSummaryTasks(mergeManagerTasksById(tasks, archivedRangeTasks), siteNameById),
-    [archivedRangeTasks, tasks, siteNameById],
-  );
-
-  const selectedTasks = useMemo(() => {
-    if (checkedTaskIds.size > 0) {
-      const checked = tasks.filter((task) => checkedTaskIds.has(task.id));
-      return managerTasksToSummaryTasks(checked, siteNameById);
-    }
-    return sourceTasks;
-  }, [checkedTaskIds, tasks, siteNameById, sourceTasks]);
-
-  useEffect(() => {
-    if (!teamId || checkedTaskIds.size > 0) {
-      setArchivedRangeTasks([]);
-      return;
-    }
-    let cancelled = false;
-    void fetchTaskArchives(teamId, {
-      from: draft.rangeStartIso,
-      to: draft.rangeEndIso,
-    }).then((result) => {
-      if (cancelled) return;
-      if (!result.ok) {
-        setArchivedRangeTasks([]);
-        setStatusLine(result.error || "Could not load archived tasks for this range");
-        return;
-      }
-      setArchivedRangeTasks(archivedSummariesToTasks(result.archives));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [checkedTaskIds.size, draft.rangeEndIso, draft.rangeStartIso, teamId]);
+  const liveSelectedTasks = useMemo(() => {
+    const raw =
+      checkedTaskIds.size > 0
+        ? tasks.filter((task) => checkedTaskIds.has(task.id))
+        : tasks;
+    return managerTasksToSummaryTasks(raw, siteNameById);
+  }, [checkedTaskIds, tasks, siteNameById]);
 
   const selectionKey = useMemo(
-    () => selectedTasks.map((task) => task.id).join("|"),
-    [selectedTasks],
+    () =>
+      `${draft.rangeStartIso}:${draft.rangeEndIso}:${checkedTaskIds.size}:${liveSelectedTasks
+        .map((task) => `${task.id}:${task.status}`)
+        .join("|")}`,
+    [checkedTaskIds.size, draft.rangeEndIso, draft.rangeStartIso, liveSelectedTasks],
   );
 
   useEffect(() => {
@@ -223,6 +194,9 @@ export function TaskSummaryEmailStudio({
       setDraft(
         normalizeTaskSummaryDraft({
           ...saved,
+          rangeStartIso: range.rangeStartIso,
+          rangeEndIso: range.rangeEndIso,
+          dateRangeLabel: range.dateRangeLabel,
           delivery: {
             to: delivery?.to ?? saved.delivery.to,
             cc: delivery?.cc ?? saved.delivery.cc,
@@ -307,7 +281,7 @@ export function TaskSummaryEmailStudio({
     setBusy("generate");
     setStatusLine("Generating summary…");
     try {
-      const enrichTasks = mapPool(selectedTasks, TASK_DETAIL_ENRICH_CONCURRENCY, async (sourceTask) => {
+      const enrichLiveTasks = mapPool(liveSelectedTasks, TASK_DETAIL_ENRICH_CONCURRENCY, async (sourceTask) => {
         const numericId = Number(sourceTask.id.replace("manager-", ""));
         if (!Number.isFinite(numericId) || numericId <= 0) return sourceTask;
         if (signal.aborted) return sourceTask;
@@ -317,7 +291,20 @@ export function TaskSummaryEmailStudio({
           const detailLinks = Array.isArray(detail.task?.links) && detail.task.links.length > 0
             ? detail.task.links
             : sourceTask.links;
-          const docUrl = primaryTaskDocumentUrl(detailLinks) ?? sourceTask.docUrl;
+          let noteDocUrl: string | undefined;
+          const notes = Array.isArray(detail.notes) ? detail.notes : [];
+          for (let i = notes.length - 1; i >= 0; i -= 1) {
+            const found = extractGoogleDocUrlFromText(notes[i]?.body);
+            if (found) {
+              noteDocUrl = found;
+              break;
+            }
+          }
+          const descDocUrl = extractGoogleDocUrlFromText(
+            detail.task?.description ?? sourceTask.description,
+          );
+          const docUrl =
+            primaryTaskDocumentUrl(detailLinks) ?? noteDocUrl ?? descDocUrl ?? sourceTask.docUrl;
           const subTitles = (detail.subtasks ?? [])
             .map((sub) => sub.title.trim())
             .filter(Boolean);
@@ -340,25 +327,51 @@ export function TaskSummaryEmailStudio({
           return sourceTask;
         }
       });
-      const [enrichedSelectedTasks, auditRuns, metrics, seoNewsletterJson, changelogEntries] =
-        await Promise.all([
-          enrichTasks,
-          fetchCompletedAuditRunsForSummary({
-            teamId,
-            rangeStartIso: draft.rangeStartIso,
-            rangeEndIso: draft.rangeEndIso,
-            signal,
-          }),
-          fetchWeeklySummaryMetrics(signal),
-          loadSeoNewsletterForDraft().catch(() => null),
-          loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
-            () => [] as TaskSummaryEmailDraft["changelogEntries"],
-          ),
-        ]);
+      const archivesPromise =
+        checkedTaskIds.size > 0
+          ? Promise.resolve({ ok: true as const, archives: [], zips: [] })
+          : fetchTaskArchives(teamId, {
+              from: draft.rangeStartIso,
+              to: draft.rangeEndIso,
+            });
+      const [
+        enrichedLiveTasks,
+        archiveResult,
+        auditRuns,
+        metrics,
+        seoNewsletterJson,
+        changelogEntries,
+      ] = await Promise.all([
+        enrichLiveTasks,
+        archivesPromise,
+        fetchCompletedAuditRunsForSummary({
+          teamId,
+          rangeStartIso: draft.rangeStartIso,
+          rangeEndIso: draft.rangeEndIso,
+          signal,
+        }),
+        fetchWeeklySummaryMetrics(signal),
+        loadSeoNewsletterForDraft().catch(() => null),
+        loadChangelogForDraft(draft.rangeStartIso, draft.rangeEndIso).catch(
+          () => [] as TaskSummaryEmailDraft["changelogEntries"],
+        ),
+      ]);
       if (signal.aborted) {
         throw new DOMException("Summary timed out", "AbortError");
       }
-      const managerTasksWithDocs = enrichManagerTasksWithRunDocs(enrichedSelectedTasks, auditRuns);
+      if (!archiveResult.ok) {
+        throw new Error(archiveResult.error || "Could not load archived tasks for this range.");
+      }
+      const archivedSummaryTasks = managerTasksToSummaryTasks(
+        archivedSummariesToTasks(archiveResult.archives),
+        siteNameById,
+      );
+      const liveIds = new Set(enrichedLiveTasks.map((task) => task.id));
+      const mergedManagerTasks = [
+        ...enrichedLiveTasks,
+        ...archivedSummaryTasks.filter((task) => !liveIds.has(task.id)),
+      ];
+      const managerTasksWithDocs = enrichManagerTasksWithRunDocs(mergedManagerTasks, auditRuns);
       const auditTasks = auditRunsToSummaryTasks({
         runs: auditRuns,
         existingTasks: managerTasksWithDocs,
@@ -434,13 +447,15 @@ export function TaskSummaryEmailStudio({
     }
   }, [
     busy,
+    checkedTaskIds.size,
     draft.changelogEntries,
     draft.delivery,
     draft.rangeEndIso,
     draft.rangeStartIso,
     draft.sectionEnabled.changelog,
     draft.sectionEnabled.seoUpdates,
-    selectedTasks,
+    liveSelectedTasks,
+    siteNameById,
     teamId,
   ]);
 
@@ -522,10 +537,9 @@ export function TaskSummaryEmailStudio({
         <div className={splashOn ? "invisible flex min-h-0 min-w-0 flex-1 flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
           <TaskSummaryReportCanvas draft={draft} onChange={setDraft} />
         </div>
-        <ContentOptimizerSplashOverlay
+        <TaskSummarySplashOverlay
           visible={splashOn}
           statusText="Writing the weekly summary"
-          statusVisual="writing"
           ariaLabel="Writing the weekly summary"
         />
       </main>

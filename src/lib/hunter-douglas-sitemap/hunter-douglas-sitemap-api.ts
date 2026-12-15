@@ -34,7 +34,7 @@ export async function runHunterDouglasSitemapOptimizer(opts: {
     body: JSON.stringify({
       siteId: site.id,
       siteName: site.name,
-      siteUrl: site.siteUrl,
+      siteUrl: site.siteUrl,
       serviceCountry: readSiteServiceCountry(site),
       entitySitemapUrl: site.entitySitemapUrl,
       locations: site.locations,
@@ -64,4 +64,69 @@ export async function runHunterDouglasSitemapOptimizer(opts: {
     return { ...data, ok: true, started: true, runId };
   }
   return { ...data, ok: false, runId, error: data.error || `HTTP ${res.status}` };
+}
+
+export type PlaceSectionMediaKind = "photo" | "video";
+
+export type PlaceSectionMediaResult = {
+  ok: boolean;
+  kind?: PlaceSectionMediaKind;
+  source?: "hunter-douglas" | "site-library" | string;
+  mediaId?: number;
+  mediaUrl?: string;
+  catalogId?: string;
+  label?: string;
+  markup?: string;
+  error?: string;
+};
+
+/** Pick one internal photo/video (Hunter Douglas repo when available, else site library) and return WP markup. */
+export async function placeHunterDouglasSectionMedia(opts: {
+  site: WordPressSite;
+  kind: PlaceSectionMediaKind;
+  sectionTitle: string;
+  sectionHtml: string;
+  focusKeyword?: string;
+  articleTitle?: string;
+}): Promise<PlaceSectionMediaResult> {
+  const { site, kind } = opts;
+  const started = performance.now();
+  logger.start(
+    `POST /api/hunter-douglas-sitemap-optimizer/place-section-media | ${site.name} | ${kind} | ${opts.sectionTitle.slice(0, 48)}`,
+  );
+  const res = await fetch(backendApiUrl("/hunter-douglas-sitemap-optimizer/place-section-media"), {
+    method: "POST",
+    credentials: "include",
+    headers: neoPulseApiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      kind,
+      siteId: site.id,
+      siteName: site.name,
+      siteUrl: site.siteUrl,
+      serviceCountry: readSiteServiceCountry(site),
+      locations: site.locations,
+      sectionTitle: opts.sectionTitle,
+      sectionHtml: opts.sectionHtml,
+      focusKeyword: opts.focusKeyword ?? "",
+      articleTitle: opts.articleTitle ?? "",
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as PlaceSectionMediaResult;
+  logger.success(
+    `POST /api/hunter-douglas-sitemap-optimizer/place-section-media | ${res.status} | ${((performance.now() - started) / 1000).toFixed(1)}s | ${data.mediaId ?? data.error ?? ""}`,
+  );
+  if (!res.ok || !data.ok || !data.markup?.trim()) {
+    return { ...data, ok: false, error: data.error || `HTTP ${res.status}` };
+  }
+  return { ...data, ok: true, markup: data.markup.trim() };
+}
+
+/** Prepend media block markup to a section body (H2 lives outside body). Skips if same src already present. */
+export function prependSectionMediaMarkup(bodyHtml: string, markup: string): string {
+  const block = markup.trim();
+  if (!block) return bodyHtml;
+  const src = block.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+  if (src && bodyHtml.includes(src)) return bodyHtml;
+  const rest = bodyHtml.trim();
+  return rest ? `${block}\n${rest}` : block;
 }

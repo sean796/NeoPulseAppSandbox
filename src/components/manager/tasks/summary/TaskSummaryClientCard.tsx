@@ -98,6 +98,7 @@ export function TaskSummaryClientCard({
 }: Props): React.ReactElement {
   const tone = toneMeta(card.tone);
   const doneTasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
+  const openTasks = (card.openTasks ?? []).filter((task) => task.enabled && task.text.trim());
   const {
     sessionsMonthly,
     sessionsMonthlyPrior,
@@ -357,6 +358,60 @@ export function TaskSummaryClientCard({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-w-0 flex-1 text-white transition-colors hover:text-app-accent hover:underline underline-offset-2"
+                      >
+                        {label}
+                      </a>
+                    ) : (
+                      <span className="min-w-0 flex-1">{label}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })() : null}
+
+      {openTasks.length > 0 ? (() => {
+        const anyHasUrl = openTasks.some((task) => Boolean(task.url?.trim()));
+        return (
+          <div className="mt-3">
+            <p className="mb-1.5 text-base font-bold uppercase tracking-wider text-zinc-400">Up next</p>
+            <ul className="divide-y divide-zinc-800 overflow-hidden rounded-md bg-black">
+              {openTasks.map((task) => {
+                const url = task.url?.trim() ?? "";
+                const isDoc = url ? isGoogleDocUrl(url) : false;
+                const label = stripClientNamePrefix(task.text, card.name);
+                return (
+                  <li
+                    key={task.id}
+                    className="flex items-start gap-2.5 px-3.5 py-2.5 text-base leading-6 text-zinc-200"
+                  >
+                    <span className="shrink-0 font-bold text-[#22d3ee]" aria-hidden>○</span>
+                    {url ? (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={isDoc ? "Open Google Doc" : "Open link"}
+                        aria-label={isDoc ? `Open Google Doc: ${label}` : `Open link: ${label}`}
+                        className="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center transition-opacity hover:opacity-80"
+                      >
+                        {isDoc ? (
+                          <GoogleDocBrandIcon className="h-4 w-4" />
+                        ) : (
+                          <ExternalLink className="h-4 w-4 text-app-accent" aria-hidden />
+                        )}
+                      </a>
+                    ) : anyHasUrl ? (
+                      <span className="mt-1 inline-block h-4 w-4 shrink-0" aria-hidden />
+                    ) : null}
+                    {url ? (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-w-0 flex-1 text-zinc-200 transition-colors hover:text-app-accent hover:underline underline-offset-2"
                       >
                         {label}
                       </a>

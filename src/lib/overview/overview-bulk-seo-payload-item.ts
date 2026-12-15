@@ -8,6 +8,7 @@ import {
   upgradeLegacyFloFaqTableHtml,
 } from "@/lib/overview/overview-blog-faq-append";
 import { promoteFactSourceMarkdownLinks } from "@/lib/content-generation/fact-source-markdown-link";
+import { ensureCommunicationLinksInHtml } from "@/lib/content-generation/nap-audit";
 
 export type SemrushUploadScope = "meta" | "title";
 
@@ -77,9 +78,11 @@ export function resolveOverviewPostContentForUpload(
   ) {
     return "";
   }
-  return ensureOpenAccordionFaqDetails(
-    upgradeLegacyFloFaqTableHtml(
-      dedupeStackedOverviewSections(promoteFactSourceMarkdownLinks(html)),
+  return ensureCommunicationLinksInHtml(
+    ensureOpenAccordionFaqDetails(
+      upgradeLegacyFloFaqTableHtml(
+        dedupeStackedOverviewSections(promoteFactSourceMarkdownLinks(html)),
+      ),
     ),
   );
 }

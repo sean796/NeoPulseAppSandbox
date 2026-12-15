@@ -32,7 +32,7 @@ Every edit cites one rule id. The window treatments standing prompt (`skills/win
 
 ## Videos
 
-- **VD1** Pick one Hunter Douglas video that suits the page reasonably well. Prefer horizontal / landscape (16:9) videos over vertical 9x16 social reels whenever available.
+- **VD1** Pick one Hunter Douglas video via OpenRouter with intelligent, lenient semantic match against the full dealer video repo (including tagged 9x16 reels). Good enough topical fit beats perfection. Prefer landscape / non-9x16 when several are close; a 9x16 reel is still valid when it is the best topical match. Always return exactly one catalog id.
 - **VD2** Place the photo and the video in two different H2 sections (`photoPlacements` and `videoPlacements` must use different `targetHeading` values).
 
 ## Edit shape

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/ui";
+import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
 import { applyAppDesignTokens } from "@/lib/design-surface/design-surface-theme";
 import {
   DESIGN_COLOR_CONTROLS,
@@ -15,6 +16,10 @@ import {
   revokeDesignToken,
   type MyDesignData,
 } from "@/lib/design-surface/design-surface-api";
+import {
+  emptyUserLiveViewOwner,
+  resolveUserLiveViewSummary,
+} from "@/lib/design-surface/user-live-view";
 import { backendApiUrl } from "@/lib/wordpress-api/connection";
 import { EMBEDDED_PULSE_THEME } from "@/components/white-label-report/white-label-report-theme";
 import { DesignEditor } from "@/components/manager/design/DesignEditor";
@@ -24,6 +29,8 @@ import { DesignWorkspace } from "@/components/manager/design/DesignWorkspace";
 type Busy = "save" | "reset" | "token" | null;
 
 const CARD = "flex flex-col gap-3 bg-zinc-900 p-3";
+const LIVE_VIEW_WELL =
+  "flex h-[4.5rem] shrink-0 flex-col justify-center gap-1 bg-zinc-900 px-3 py-2";
 
 export function DesignMyPanel({
   tabs,
@@ -34,6 +41,7 @@ export function DesignMyPanel({
   me: MyDesignData;
   onMeChange: (next: MyDesignData) => void;
 }) {
+  const { setDesignLocal } = useDesignSurface();
   const [draft, setDraft] = useState<DesignDocument>(me.design);
   const savedRef = useRef(me.design);
   savedRef.current = me.design;
@@ -66,7 +74,8 @@ export function DesignMyPanel({
       setError(res.error);
       return;
     }
-    onMeChange({ ...me, design: res.design });
+    onMeChange({ ...me, design: res.design, liveView: res.liveView ?? me.liveView });
+    setDesignLocal(res.design);
     setDraft(res.design);
   };
 
@@ -80,7 +89,8 @@ export function DesignMyPanel({
       setError(res.error);
       return;
     }
-    onMeChange({ ...me, design: res.design });
+    onMeChange({ ...me, design: res.design, liveView: res.liveView ?? me.liveView });
+    setDesignLocal(res.design);
     setDraft(res.design);
   };
 
@@ -129,8 +139,24 @@ export function DesignMyPanel({
     </>
   );
 
+  const liveView = resolveUserLiveViewSummary(
+    me.liveView,
+    emptyUserLiveViewOwner(me.liveView?.owner),
+    me.design,
+    "user",
+  );
+  const ownerLabel = liveView.owner.email || liveView.owner.displayName || "Your account";
+
   const editor = (
     <div className="flex min-w-0 flex-col gap-4">
+      <section className={LIVE_VIEW_WELL} aria-label="My Live View summary" role="status">
+        <p className="truncate text-base font-semibold text-zinc-100">My Live View · {ownerLabel}</p>
+        <p className="truncate text-base text-zinc-400 tabular-nums">
+          Scope user · {liveView.customizedSurfaceCount} customized surfaces ·{" "}
+          {liveView.customWidgetCount} custom widgets
+          {liveView.hasCustomizations ? "" : " · matches factory until you change it"}
+        </p>
+      </section>
       {!colorsValid || !radiusValid ? (
         <p className="text-base text-red-400" role="alert">
           Fix the highlighted values before saving.

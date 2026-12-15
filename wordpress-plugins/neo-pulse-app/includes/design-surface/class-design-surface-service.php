@@ -25,6 +25,7 @@ class Neo_Pulse_App_Design_Surface_Service {
 		return self::ok(
 			array(
 				'design'          => $doc,
+				'liveView'        => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $user_id, $doc ),
 				'hasToken'        => count( $tokens ) > 0,
 				'tokens'          => $tokens,
 				'canManageBrands' => Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $user_id ),
@@ -32,7 +33,23 @@ class Neo_Pulse_App_Design_Surface_Service {
 		);
 	}
 
-	public static function patch_my_design( int $user_id, $patch ): array {
+	public static function get_my_live_view( int $user_id ): array {
+		$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $user_id );
+		if ( null === $doc ) {
+			return self::error( 500, self::CORRUPT );
+		}
+		return self::ok(
+			array(
+				'liveView' => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $user_id, $doc ),
+			)
+		);
+	}
+
+	public static function patch_my_design( int $user_id, $patch, $expected_email = null ): array {
+		$check = Neo_Pulse_App_Design_Surface_Live_View::assert_expected_owner( $user_id, $expected_email );
+		if ( ! $check['ok'] ) {
+			return self::error( $check['status'], $check['error'] );
+		}
 		$current = Neo_Pulse_App_Design_Surface_Store::get_user_design( $user_id );
 		if ( null === $current ) {
 			return self::error( 500, self::CORRUPT );
@@ -43,12 +60,21 @@ class Neo_Pulse_App_Design_Surface_Service {
 		}
 		Neo_Pulse_App_Design_Surface_Revisions::record( 'user:' . $user_id, $current, $user_id, 'Before patch' );
 		Neo_Pulse_App_Design_Surface_Store::save_user_design( $user_id, $result['doc'] );
-		return self::ok( array( 'design' => $result['doc'] ) );
+		return self::ok(
+			array(
+				'design'   => $result['doc'],
+				'liveView' => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $user_id, $result['doc'] ),
+			)
+		);
 	}
 
-	public static function reset_my_design( int $user_id, $confirm ): array {
+	public static function reset_my_design( int $user_id, $confirm, $expected_email = null ): array {
 		if ( true !== $confirm ) {
 			return self::error( 400, 'Reset needs confirm: true.' );
+		}
+		$check = Neo_Pulse_App_Design_Surface_Live_View::assert_expected_owner( $user_id, $expected_email );
+		if ( ! $check['ok'] ) {
+			return self::error( $check['status'], $check['error'] );
 		}
 		$current = Neo_Pulse_App_Design_Surface_Store::get_user_design( $user_id );
 		if ( is_array( $current ) ) {
@@ -56,7 +82,12 @@ class Neo_Pulse_App_Design_Surface_Service {
 		}
 		$doc = Neo_Pulse_App_Design_Surface_Catalog::factory_user();
 		Neo_Pulse_App_Design_Surface_Store::save_user_design( $user_id, $doc );
-		return self::ok( array( 'design' => $doc ) );
+		return self::ok(
+			array(
+				'design'   => $doc,
+				'liveView' => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $user_id, $doc ),
+			)
+		);
 	}
 
 	public static function list_my_tokens( int $user_id ): array {
@@ -92,7 +123,7 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function validate_patch( int $user_id, string $target, $patch ): array {
-		$resolved = self::resolve_target_doc( $user_id, $target, false );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, false );
 		if ( ! $resolved['ok'] ) {
 			return self::error( $resolved['status'], $resolved['error'] );
 		}
@@ -110,7 +141,7 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function get_diff( int $user_id, string $target, string $against = 'factory' ): array {
-		$resolved = self::resolve_target_doc( $user_id, $target, false );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, false );
 		if ( ! $resolved['ok'] ) {
 			return self::error( $resolved['status'], $resolved['error'] );
 		}
@@ -119,7 +150,7 @@ class Neo_Pulse_App_Design_Surface_Service {
 				? Neo_Pulse_App_Design_Surface_Catalog::factory_agency()
 				: Neo_Pulse_App_Design_Surface_Catalog::factory_user();
 		} else {
-			$base_res = self::resolve_target_doc( $user_id, $against, false );
+			$base_res = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $against, false );
 			if ( ! $base_res['ok'] ) {
 				return self::error( $base_res['status'], $base_res['error'] );
 			}
@@ -138,12 +169,12 @@ class Neo_Pulse_App_Design_Surface_Service {
 		return self::ok( array( 'presets' => Neo_Pulse_App_Design_Surface_Presets::list_summaries() ) );
 	}
 
-	public static function apply_preset( int $user_id, string $target, string $preset_slug, $extra_patch = null ): array {
+	public static function apply_preset( int $user_id, string $target, string $preset_slug, $extra_patch = null, $expected_email = null ): array {
 		$preset_patch = Neo_Pulse_App_Design_Surface_Presets::get_patch( sanitize_title( $preset_slug ) );
 		if ( null === $preset_patch ) {
 			return self::error( 404, 'Preset not found: ' . $preset_slug );
 		}
-		$resolved = self::resolve_target_doc( $user_id, $target, true );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::error( $resolved['status'], $resolved['error'] );
 		}
@@ -162,12 +193,12 @@ class Neo_Pulse_App_Design_Surface_Service {
 		return self::commit_target_doc( $user_id, $resolved, $doc, 'Preset: ' . sanitize_title( $preset_slug ) );
 	}
 
-	public static function clone_design( int $user_id, string $source, string $target ): array {
-		$src = self::resolve_target_doc( $user_id, $source, false );
+	public static function clone_design( int $user_id, string $source, string $target, $expected_email = null ): array {
+		$src = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $source, false );
 		if ( ! $src['ok'] ) {
 			return self::error( $src['status'], $src['error'] );
 		}
-		$dst = self::resolve_target_doc( $user_id, $target, true );
+		$dst = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, true, $expected_email );
 		if ( ! $dst['ok'] ) {
 			return self::error( $dst['status'], $dst['error'] );
 		}
@@ -175,27 +206,27 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function list_history( int $user_id, string $target ): array {
-		$resolved = self::resolve_target_doc( $user_id, $target, false );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, false );
 		if ( ! $resolved['ok'] ) {
 			return self::error( $resolved['status'], $resolved['error'] );
 		}
 		return self::ok(
 			array(
-				'target'    => $resolved['key'],
-				'revisions' => Neo_Pulse_App_Design_Surface_Revisions::list_for_target( $resolved['key'] ),
+				'target'    => $resolved['scope'],
+				'revisions' => Neo_Pulse_App_Design_Surface_Revisions::list_for_target( $resolved['scope'] ),
 			)
 		);
 	}
 
-	public static function restore_revision( int $user_id, string $target, int $revision_id, $confirm ): array {
+	public static function restore_revision( int $user_id, string $target, int $revision_id, $confirm, $expected_email = null ): array {
 		if ( true !== $confirm ) {
 			return self::error( 400, 'Restore needs confirm: true.' );
 		}
-		$resolved = self::resolve_target_doc( $user_id, $target, true );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $user_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::error( $resolved['status'], $resolved['error'] );
 		}
-		$doc = Neo_Pulse_App_Design_Surface_Revisions::get_for_target( $resolved['key'], $revision_id );
+		$doc = Neo_Pulse_App_Design_Surface_Revisions::get_for_target( $resolved['scope'], $revision_id );
 		if ( null === $doc ) {
 			return self::error( 404, 'Revision not found for this target.' );
 		}
@@ -229,6 +260,7 @@ class Neo_Pulse_App_Design_Surface_Service {
 					'displayName' => (string) $user['display_name'],
 				),
 				'design'   => $doc,
+				'liveView' => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $target_id, $doc ),
 				'readOnly' => true,
 			)
 		);
@@ -433,55 +465,20 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	/**
-	 * @return array<string,mixed>
-	 */
-	private static function resolve_target_doc( int $viewer_id, string $target, bool $for_write ): array {
-		$target = trim( $target );
-		if ( '' === $target || 'me' === $target ) {
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $viewer_id );
-			if ( null === $doc ) {
-				return array( 'ok' => false, 'status' => 500, 'error' => self::CORRUPT );
-			}
-			return array( 'ok' => true, 'type' => 'user', 'key' => 'user:' . $viewer_id, 'userId' => $viewer_id, 'doc' => $doc );
-		}
-		if ( str_starts_with( $target, 'brand:' ) ) {
-			if ( $for_write && ! Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $viewer_id ) ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'Only owners and admins can manage brand designs.' );
-			}
-			$slug  = sanitize_title( substr( $target, 6 ) );
-			$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( $slug );
-			if ( null === $brand ) {
-				return array( 'ok' => false, 'status' => 404, 'error' => 'Brand not found.' );
-			}
-			return array( 'ok' => true, 'type' => 'brand', 'key' => 'brand:' . $brand['slug'], 'brand' => $brand, 'doc' => $brand['design'] );
-		}
-		if ( str_starts_with( $target, 'user:' ) ) {
-			if ( $for_write ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'Other user designs are read-only.' );
-			}
-			$uid = (int) substr( $target, 5 );
-			if ( ! Neo_Pulse_App_Design_Surface_Store::viewer_can_see_user( $viewer_id, $uid ) ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'Only owners and admins of the same team can view this design.' );
-			}
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $uid );
-			if ( null === $doc ) {
-				return array( 'ok' => false, 'status' => 404, 'error' => 'User design not found.' );
-			}
-			return array( 'ok' => true, 'type' => 'user', 'key' => 'user:' . $uid, 'userId' => $uid, 'doc' => $doc );
-		}
-		return array( 'ok' => false, 'status' => 400, 'error' => 'Target must be "me", "brand:<slug>", or "user:<id>".' );
-	}
-
-	/**
 	 * @param array<string,mixed> $resolved
 	 * @param array<string,mixed> $doc
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
 	private static function commit_target_doc( int $viewer_id, array $resolved, array $doc, string $note ): array {
-		Neo_Pulse_App_Design_Surface_Revisions::record( (string) $resolved['key'], $resolved['doc'], $viewer_id, $note );
-		if ( 'user' === $resolved['type'] ) {
+		Neo_Pulse_App_Design_Surface_Revisions::record( (string) $resolved['scope'], $resolved['doc'], $viewer_id, $note );
+		if ( 'user' === $resolved['kind'] ) {
 			Neo_Pulse_App_Design_Surface_Store::save_user_design( (int) $resolved['userId'], $doc );
-			return self::ok( array( 'design' => $doc ) );
+			return self::ok(
+				array(
+					'design'   => $doc,
+					'liveView' => Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( (int) $resolved['userId'], $doc ),
+				)
+			);
 		}
 		Neo_Pulse_App_Design_Surface_Store::save_brand_design( (int) $resolved['brand']['id'], $doc, $viewer_id );
 		return self::get_brand( (string) $resolved['brand']['slug'] );

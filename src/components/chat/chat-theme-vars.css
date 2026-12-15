@@ -70,66 +70,101 @@
   --chat-bg: 0 0% 100%;
   --chat-sidebar-bg: 240 5% 96%;
   --chat-bar-bg: 0 0% 100%;
-  --chat-composer-bg: 240 5% 98%;
+  --chat-composer-bg: 240 5% 96%;
+  --chat-field-bg: 240 5% 92%;
   --chat-text: 240 6% 10%;
-  --chat-muted: 240 4% 46%;
-  --chat-border: 240 6% 90%;
-  --chat-row-hover: 240 5% 98%;
+  --chat-muted: 240 4% 40%;
+  --chat-border: 240 6% 88%;
+  --chat-row-hover: 240 5% 90%;
   --chat-accent-pill-bg: 240 6% 10%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-zone[data-zone-theme="dark"] {
-  --chat-bg: 240 6% 10%;
-  --chat-sidebar-bg: 240 5% 8%;
-  --chat-bar-bg: 240 6% 12%;
-  --chat-composer-bg: 240 5% 8%;
-  --chat-text: 0 0% 100%;
-  --chat-muted: 0 0% 92%;
-  --chat-border: 240 4% 20%;
-  --chat-row-hover: 240 5% 14%;
-  --chat-heading-text: 0 0% 100%;
-  --chat-section-label-text: 0 0% 92%;
-  --chat-accent-pill-bg: 240 4% 18%;
+  --chat-bg: 0 0% 3%;
+  --chat-sidebar-bg: 240 6% 5%;
+  --chat-bar-bg: 240 6% 5%;
+  --chat-composer-bg: 240 5.9% 10%;
+  --chat-field-bg: 240 5.9% 10%;
+  --chat-text: 0 0% 98%;
+  --chat-muted: 240 5% 72%;
+  --chat-border: 240 4% 16%;
+  --chat-row-hover: 240 3.7% 15.9%;
+  --chat-heading-text: 0 0% 98%;
+  --chat-section-label-text: 240 5% 72%;
+  --chat-accent-pill-bg: 240 5.9% 10%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-zone[data-zone-theme="midnight"] {
   --chat-bg: 222 47% 6%;
   --chat-sidebar-bg: 222 47% 4%;
   --chat-bar-bg: 222 47% 8%;
-  --chat-composer-bg: 222 47% 5%;
-  --chat-text: 0 0% 100%;
-  --chat-muted: 0 0% 92%;
+  --chat-composer-bg: 217 33% 11%;
+  --chat-field-bg: 217 33% 12%;
+  --chat-text: 0 0% 98%;
+  --chat-muted: 215 20% 72%;
   --chat-border: 217 33% 17%;
-  --chat-row-hover: 217 33% 12%;
-  --chat-heading-text: 0 0% 100%;
-  --chat-section-label-text: 0 0% 92%;
+  --chat-row-hover: 217 33% 15%;
+  --chat-heading-text: 0 0% 98%;
+  --chat-section-label-text: 215 20% 72%;
   --chat-accent-pill-bg: 217 33% 18%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-zone[data-zone-theme="high-contrast"] {
   --chat-bg: 0 0% 0%;
-  --chat-sidebar-bg: 0 0% 5%;
+  --chat-sidebar-bg: 0 0% 4%;
   --chat-bar-bg: 0 0% 0%;
-  --chat-composer-bg: 0 0% 8%;
+  --chat-composer-bg: 0 0% 9%;
+  --chat-field-bg: 0 0% 10%;
   --chat-text: 0 0% 100%;
-  --chat-muted: 0 0% 92%;
-  --chat-border: 0 0% 40%;
-  --chat-row-hover: 0 0% 12%;
+  --chat-muted: 0 0% 84%;
+  --chat-border: 0 0% 34%;
+  --chat-row-hover: 0 0% 16%;
   --chat-heading-text: 0 0% 100%;
-  --chat-section-label-text: 0 0% 92%;
+  --chat-section-label-text: 0 0% 84%;
   --chat-accent-pill-bg: 0 0% 12%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-zone[data-zone-theme="brand"] {
   --chat-bg: 84 20% 97%;
   --chat-sidebar-bg: 84 25% 94%;
   --chat-bar-bg: 84 20% 98%;
-  --chat-composer-bg: 84 18% 95%;
+  --chat-composer-bg: 84 18% 93%;
+  --chat-field-bg: 84 22% 90%;
   --chat-text: 84 30% 12%;
-  --chat-muted: 84 15% 35%;
-  --chat-border: 84 20% 85%;
-  --chat-row-hover: 84 25% 92%;
+  --chat-muted: 84 15% 32%;
+  --chat-border: 84 20% 84%;
+  --chat-row-hover: 84 22% 86%;
   --chat-accent-pill-bg: 240 6% 10%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-zone[data-zone-theme="slack"] {
@@ -137,14 +172,21 @@
   --chat-sidebar-bg: 300 61% 13%;
   --chat-bar-bg: 220 9% 11%;
   --chat-composer-bg: 220 7% 15%;
+  --chat-field-bg: 220 7% 15%;
   --chat-text: 0 0% 100%;
-  --chat-muted: 220 5% 65%;
+  --chat-muted: 220 5% 70%;
   --chat-border: 300 30% 22%;
   --chat-row-hover: 300 45% 20%;
   --chat-heading-text: 0 0% 100%;
   --chat-section-label-text: 220 5% 75%;
   --chat-accent-pill-bg: 204 70% 35%;
   --chat-row-active-bg: 204 70% 35%;
+  --foreground: var(--chat-text);
+  --muted-foreground: var(--chat-muted);
+  --ui-field: var(--chat-field-bg);
+  --ui-field-hover: var(--chat-row-hover);
+  --border: var(--chat-border);
+  --muted: var(--chat-field-bg);
 }
 
 .chat-themed[data-heading-theme="slack"] {
@@ -172,7 +214,7 @@
 }
 
 .chat-themed .chat-composer-wrap {
-  background-color: hsl(var(--chat-composer-bg));
+  background-color: hsl(var(--chat-bg));
   border-color: hsl(var(--chat-border));
 }
 
@@ -197,8 +239,9 @@
 }
 
 .chat-themed .chat-row-active {
-  background-color: hsl(var(--chat-row-active-bg, var(--chat-accent-soft)));
+  background-color: hsl(var(--chat-field-bg, var(--chat-row-hover)));
   color: hsl(var(--chat-text));
+  border-left: 2px solid hsl(var(--chat-accent));
 }
 
 .chat-themed .chat-accent-text {
@@ -206,16 +249,16 @@
 }
 
 .chat-themed .chat-accent-pill {
-  background-color: hsl(var(--chat-accent-pill-bg, 240 6% 10%));
+  background-color: hsl(var(--chat-accent-pill-bg, 240 5.9% 10%));
   color: hsl(var(--chat-accent));
-  border-radius: 0.25rem;
+  border-radius: 0;
   padding: 0 0.25rem;
   font-weight: 600;
 }
 
 .chat-themed .chat-unread-badge {
-  background-color: hsl(var(--chat-accent));
-  color: hsl(var(--primary-foreground, 0 0% 0%));
+  background-color: hsl(var(--chat-accent) / 0.18);
+  color: hsl(var(--chat-accent));
 }
 
 .chat-themed .chat-scroll {
@@ -237,12 +280,12 @@
 }
 
 .chat-themed .chat-chip {
-  background-color: hsl(var(--chat-row-hover));
+  background-color: hsl(var(--chat-field-bg, var(--chat-row-hover)));
   color: hsl(var(--chat-text));
 }
 
 .chat-themed .chat-chip:hover {
-  background-color: hsl(var(--chat-border));
+  background-color: hsl(var(--chat-row-hover));
 }
 
 .chat-themed .chat-message-prose {
@@ -259,13 +302,13 @@
 }
 
 .chat-themed .chat-editor-root {
-  background-color: hsl(var(--chat-bg));
+  background-color: transparent;
   color: hsl(var(--chat-text));
 }
 
 .chat-themed .chat-editor-toolbar {
   border-color: hsl(var(--chat-border));
-  background-color: hsl(var(--chat-bg));
+  background-color: transparent;
 }
 
 .chat-themed .chat-editor-content {
@@ -274,6 +317,14 @@
 
 .chat-themed .chat-editor-content code {
   background-color: hsl(var(--chat-row-hover));
+}
+
+.chat-themed .chat-editor-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: hsl(var(--chat-muted));
 }
 
 .chat-themed .chat-icon-btn {
@@ -286,8 +337,9 @@
 }
 
 .chat-themed .chat-tab-active {
-  background-color: hsl(var(--chat-row-active-bg, var(--chat-accent-soft)));
-  color: hsl(var(--chat-text));
+  background-color: hsl(var(--chat-row-hover));
+  color: hsl(var(--chat-accent));
+  font-weight: 600;
 }
 
 .chat-themed .chat-tab-idle {
@@ -296,6 +348,7 @@
 
 .chat-themed .chat-tab-idle:hover {
   background-color: hsl(var(--chat-row-hover));
+  color: hsl(var(--chat-text));
 }
 
 .chat-themed .chat-day-pill {

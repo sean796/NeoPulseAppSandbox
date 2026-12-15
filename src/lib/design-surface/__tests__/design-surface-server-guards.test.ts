@@ -106,10 +106,39 @@ describe("design surface server guards (source-level)", () => {
     expect(handlers).toContain("dsn_\\S+");
     expect(handlers).not.toContain("Bearer\\s+(\\S+)");
     const ops = read("class-design-surface-widget-ops.php");
-    expect(ops).toContain("is_owner_or_admin");
-    expect(ops).toContain("Other users designs are read-only.");
+    expect(ops).toContain("Live_View::resolve_target");
     expect(functionBody(ops, "reset_surface")).toContain("true !== $confirm");
     const custom = read("class-design-surface-custom-widget-ops.php");
     expect(functionBody(custom, "delete_widget")).toContain("true !== $confirm");
+  });
+
+  it("Live View resolver owns target resolution and fail-closed expectedUserEmail", () => {
+    const live = read("class-design-surface-live-view.php");
+    expect(live).toContain("function assert_expected_owner");
+    expect(live).toContain("function resolve_target");
+    expect(live).toContain("function live_view_summary");
+    expect(live).toContain("Other users Live Views are read-only");
+    expect(functionBody(live, "assert_expected_owner")).toContain("403");
+    expect(service).toContain("assert_expected_owner");
+    expect(service).toContain("live_view_summary");
+    expect(handlers).toContain("me/live-view");
+    expect(handlers).toContain("expected_email_from_request");
+    expect(handlers).toContain("HTTP_X_PULSE_EXPECTED_USER_EMAIL");
+    expect(mcp).toContain("expectedUserEmail");
+  });
+
+  it("UI components never hardcode teammate email Live View branches", () => {
+    const root = join(process.cwd(), "src");
+    const files = [
+      "components/manager/design/DesignMyPanel.tsx",
+      "components/manager/design/DesignUsersPanel.tsx",
+      "components/manager/design/DesignSettingsContent.tsx",
+      "contexts/DesignSurfaceContext.tsx",
+    ];
+    for (const rel of files) {
+      const src = readFileSync(join(root, rel), "utf8");
+      expect(src, rel).not.toMatch(/matt@neodigital\.ca|sean@neodigital\.ca/);
+      expect(src, rel).not.toMatch(/if\s*\(\s*(user|email|owner).*===.*@/);
+    }
   });
 });

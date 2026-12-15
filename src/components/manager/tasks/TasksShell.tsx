@@ -342,7 +342,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
     if (viewMode === "summary") {
       return (
         <TaskSummaryEmailStudio
-          tasks={displayTasks}
+          tasks={tasks}
           checkedTaskIds={checkedTaskIds}
           settingsOpen={summarySettingsOpen}
           onCloseSettings={() => setSummarySettingsOpen(false)}
@@ -585,8 +585,8 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
                       className={cn(
                         "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
                         active
-                          ? "bg-primary text-black"
-                          : "bg-transparent text-zinc-300 hover:text-white",
+                          ? "bg-zinc-700/80 text-white"
+                          : "bg-transparent text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100",
                       )}
                     >
                       {v.label}

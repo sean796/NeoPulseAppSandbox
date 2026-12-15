@@ -113,7 +113,10 @@ export interface OverviewPagesSectionProps {
   handleAiAnswerRow: (index: number) => Promise<void>;
   handleAiOverviewRow: (index: number) => Promise<void>;
   handleAiScenarioRow: (index: number) => Promise<void>;
-  handleAiInContentImageRow: (index: number) => Promise<void>;
+  handleAiInContentImageRow: (
+    index: number,
+    options?: { forcedSectionHeader?: string },
+  ) => Promise<void>;
 }
 
 export function OverviewPagesSection({

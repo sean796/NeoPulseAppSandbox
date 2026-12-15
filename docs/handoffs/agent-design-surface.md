@@ -4,10 +4,13 @@ Status: implemented in this repo. Plan and Google Doc for review: "NEO Pulse age
 
 ## What it is
 
-Two kinds of design document, both made of the same fields:
+Three layers (never mix them for one Slack ask):
 
-- **User design**: one per signed-in user (keyed by user id, shown by email). It drives the logged-in Pulse report. Factory = today's embedded Pulse look (`EMBEDDED_PULSE_THEME`).
-- **Brand design**: one default **Agency** brand plus any number of named brands. Client share links use a brand. Each client is assigned one brand; unassigned clients use the default Agency brand. Factory = `DEFAULT_WHITE_LABEL_THEME`. Only owners and admins write brands.
+- **Factory Base UI**: shared defaults in `design-surface-factory.json` / widgets JSON / TS factories. Change only for explicit global approval.
+- **Per-user Live View**: one `DesignDocument` per signed-in user in `neo_pulse_design_user` (keyed by user id, shown by email). Drives the logged-in Pulse UI. Factory = today's embedded Pulse look (`EMBEDDED_PULSE_THEME`). Each `dsn_` token writes only its owner via `target: "me"`.
+- **Brand / Client Share**: one default **Agency** brand plus named brands in `neo_pulse_design_brands`. Client share links use a brand. Unassigned clients use Agency. Factory = `DEFAULT_WHITE_LABEL_THEME`. Only owners and admins write brands.
+
+Canonical resolver: `Neo_Pulse_App_Design_Surface_Live_View` (`resolve_target`, `assert_expected_owner`, `live_view_summary`). Mutating MCP/REST calls accept optional `expectedUserEmail` (or `X-Pulse-Expected-User-Email`) and return **403** on mismatch.
 
 A design document holds:
 
@@ -42,9 +45,10 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
-| GET | `me` | signed-in user | own design, `hasToken`, `canManageBrands` |
-| PATCH | `me` | signed-in user | change own design (all or nothing) |
-| POST | `me/reset` | signed-in user | emergency reset to factory; body must be `confirm: true` |
+| GET | `me` | signed-in user | own design, `liveView` summary, `hasToken`, `canManageBrands` |
+| GET | `me/live-view` | signed-in user | Live View ownership / customization summary only |
+| PATCH | `me` | signed-in user | change own Live View (all or nothing); optional `expectedUserEmail` |
+| POST | `me/reset` | signed-in user | emergency reset to factory; body must be `confirm: true`; optional `expectedUserEmail` |
 | POST / DELETE | `token` | signed-in user | issue (shown once) or revoke the agent token |
 | GET | `users` | owner, admin | list users in teams they manage |
 | GET | `users/{id}` | viewer who can see that user | read another user's design (read-only) |
@@ -73,9 +77,11 @@ All under `/api/design-surface/`. Session routes use `Neo_Pulse_App_Auth_Session
 
 ## Rules that must hold
 
-- Users read and write only their own design. The MCP acts only as the token owner.
-- Owner and admin may view any user's design, read-only. They cannot write it.
+- Users read and write only their own Live View. The MCP acts only as the token owner.
+- Pass `expectedUserEmail` on agent writes so a wrong `dsn_` token fails closed with 403.
+- Owner and admin may view any user's Live View, read-only (`user:<id>`). They cannot write it.
 - User reset changes only that user's row. It never touches brands or other users.
+- See `.cursor/rules/user-live-view-isolation.mdc` and `.agents/skills/user-live-view-updates/`.
 - Brand writes, brand reset, and client assignment need owner or admin.
 - Share links never show a logged-in user's design. They use the assigned brand, or the default Agency brand.
 - A patch is all or nothing. At least one report tab must stay visible.

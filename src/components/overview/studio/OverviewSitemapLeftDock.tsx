@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Search, Sparkles } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 
-import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
 import {
   CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS,
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { isOverviewRowOptimizationActive } from "@/components/overview/overview-tab/overview-bulk-run-helpers";
-import { buildOverviewBulkActionClusters } from "@/lib/overview/overview-bulk-action-clusters";
 import {
   formatOverviewRevisionDateLabel,
   OVERVIEW_REVISIONS_FILTER_OPTIONS,
@@ -35,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { bulkGeneratorSapPathConfigError } from "@/lib/bulk/bulk-generator-studio-rows";
 import { rowIndexForOverviewUrl } from "@/lib/bulk/bulk-generator-overview-row-bridge";
 import { BulkStudioTitleUrlOptimizingBlock } from "@/components/keyword-research/bulk/BulkStudioTitleUrlOptimizingBlock";
-import { Button, Field, SelectField, Checkbox, SwitchField } from "@/ui";
+import { Field, SelectField, Checkbox, SwitchField } from "@/ui";
 import type { OverviewSitemapLeftDockProps } from "@/components/overview/studio/overview-sitemap-left-dock-types";
 import {
   STUDIO_DOCK_ROW4_BTN_CLASS,
@@ -74,7 +72,6 @@ export function OverviewSitemapLeftDock({
   const [revisionsFilter, setRevisionsFilter] = useState<OverviewRevisionsFilter>("all");
   const revisionRefreshInflightRef = useRef(false);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
-  const hasDetectedSitemaps = Boolean(c.site?.sitemaps?.mainSitemapUrl);
   const isBulkGeneratorDock = Boolean(bulkGeneratorDock);
 
   const siteId = c.site?.id;
@@ -177,15 +174,6 @@ export function OverviewSitemapLeftDock({
   const { allSelected, someSelected } = overviewPageSelectionState(
     c.selectedUrlKeys,
     pageKeys,
-  );
-
-  const clusters = useMemo(
-    () =>
-      buildOverviewBulkActionClusters(c, {
-        hasDetectedSitemaps,
-        bulkWorkspaceBusy,
-      }),
-    [c, hasDetectedSitemaps, bulkWorkspaceBusy],
   );
 
   const activeUrlKey = normalizePageUrlKey(activeUrl ?? "");
@@ -501,31 +489,17 @@ export function OverviewSitemapLeftDock({
         else rowRefs.current.delete(key);
       }}
       row1={
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <div className="min-w-0 flex-1">
-            <SelectField
-              placeholder="Sitemap source"
-              tone="data"
-              value={sitemapSelectValue}
-              onValueChange={(v) => c.setSitemapSource(v as OverviewSitemapSource)}
-              options={sourceOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
-              width="full"
-            />
-          </div>
-          {!isBulkGeneratorDock ? (
-            <Button
-              variant="tool"
-              size="icon"
-              icon={RefreshCw}
-              aria-label="Refresh post list"
-              disabled={c.overviewSitemapLoadBusy || !c.site?.siteUrl?.trim()}
-              onClick={() => void c.handleRefreshSitemap()}
-            />
-          ) : null}
-        </div>
+        <SelectField
+          placeholder="Sitemap source"
+          tone="data"
+          value={sitemapSelectValue}
+          onValueChange={(v) => c.setSitemapSource(v as OverviewSitemapSource)}
+          options={sourceOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
+          width="full"
+        />
       }
       row2={
-        <div className="relative flex w-full items-center">
+        <div className="relative flex h-8 w-full min-w-0 items-center rounded-none bg-black">
           <Search
             className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400"
             aria-hidden
@@ -540,22 +514,11 @@ export function OverviewSitemapLeftDock({
                 : `Search ${c.displayRows.length} articles…`
             }
             aria-label={isBulkGeneratorDock ? "Search generator rows" : "Search sitemap articles"}
+            className="!bg-transparent"
           />
         </div>
       }
-      row3={
-        clusters.length > 0 ? (
-          <>
-            {clusters.map((cluster) => (
-              <OverviewBulkClusterFlyout
-                key={cluster.id}
-                cluster={cluster}
-                workspaceBusy={cluster.id === "wordpress" ? false : bulkWorkspaceBusy}
-              />
-            ))}
-          </>
-        ) : null
-      }
+      row3={null}
       row4={
         <>
           <div className="flex min-w-0 items-center gap-2">

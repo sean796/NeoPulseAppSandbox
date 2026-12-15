@@ -17,6 +17,24 @@ export function resolveOverviewBulkScopeUrlKeys(
   return overviewBulkScopeUrlKeysFromRows(displayRows);
 }
 
+/**
+ * Studio Auto SEO / Auto Research: checked rows only.
+ * Zero checked rows means the open document only (not the whole grid).
+ */
+export function resolveOverviewActiveOrSelectedScopeUrlKeys(
+  selectedUrlKeys: ReadonlySet<string>,
+  displayRows: readonly OverviewRow[],
+  activeUrl: string | null | undefined,
+): Set<string> {
+  if (selectedUrlKeys.size > 0) return new Set(selectedUrlKeys);
+  const active = activeUrl?.trim();
+  if (!active) return new Set();
+  const key = normalizePageUrlKey(active);
+  if (!key) return new Set();
+  const inGrid = displayRows.some((row) => normalizePageUrlKey(row.url) === key);
+  return inGrid ? new Set([key]) : new Set();
+}
+
 export function overviewRowInBulkScope(url: string, scopeKeys: Set<string>): boolean {
   return scopeKeys.has(normalizePageUrlKey(url));
 }

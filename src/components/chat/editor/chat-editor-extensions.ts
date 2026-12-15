@@ -88,8 +88,8 @@ export function buildChatEditorExtensions(
               btn.type = "button";
               btn.className =
                 index === selected
-                  ? "block w-full px-3 py-2 text-left text-base text-black bg-primary/15"
-                  : "block w-full px-3 py-2 text-left text-base text-black hover:bg-muted";
+                  ? "block w-full px-3 py-2 text-left text-base text-primary bg-ui-field"
+                  : "block w-full px-3 py-2 text-left text-base text-foreground hover:bg-ui-field-hover";
               const name = document.createElement("span");
               name.className = "block font-medium";
               name.textContent = `@${item.label}`;
@@ -127,7 +127,7 @@ export function buildChatEditorExtensions(
               selected = 0;
               list = document.createElement("div");
               list.className =
-                "absolute z-50 max-h-48 min-w-[12rem] overflow-y-auto rounded-md border border-border bg-white py-1 shadow-lg";
+                "absolute z-50 max-h-48 min-w-[12rem] overflow-y-auto rounded-none border border-white/10 bg-black py-1 text-foreground shadow-lg";
               updateList();
               document.body.appendChild(list);
               const rect = props.clientRect?.();

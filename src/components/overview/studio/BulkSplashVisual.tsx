@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { Check, Link2, Search, Sparkles, Upload } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { Check, Link2, Search, Sparkles } from "lucide-react";
 import type { BulkSplashVisualKind } from "@/lib/bulk/bulk-splash-status-agent";
+import { OptWandSplashVisual } from "@/components/overview/studio/OptWandSplashVisual";
 import { cn } from "@/lib/utils";
 
 function Bar({ className }: { className?: string }) {
@@ -358,23 +359,19 @@ function LinksVisual() {
 }
 
 function PublishVisual() {
+  const uid = useId().replace(/:/g, "");
   return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-800 animate-pulse">
-        <Upload className="h-5 w-5 text-primary" aria-hidden />
-      </span>
-      <Bar className="w-40" />
-      <div className="flex items-center gap-2">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20">
-          <Check className="h-4 w-4 text-primary" aria-hidden />
-        </span>
-        <Bar className="w-24 bg-zinc-600" />
-      </div>
-    </div>
+    <OptWandSplashVisual
+      kind="publish"
+      silverBarId={`bulkPublishSilver-${uid}`}
+      panelFillId={`bulkPublishPanel-${uid}`}
+      accentSoftId={`bulkPublishAccent-${uid}`}
+      sheenClipId={`bulkPublishSheen-${uid}`}
+    />
   );
 }
 
-const VISUALS: Record<BulkSplashVisualKind, ReactNode> = {
+const VISUALS: Record<Exclude<BulkSplashVisualKind, "publish">, ReactNode> = {
   ideas: <IdeasVisual />,
   research: <ResearchVisual />,
   audit: <AuditVisual />,
@@ -386,7 +383,6 @@ const VISUALS: Record<BulkSplashVisualKind, ReactNode> = {
   image: <ImageVisual />,
   faq: <FaqVisual />,
   links: <LinksVisual />,
-  publish: <PublishVisual />,
   generic: <WritingVisual generic />,
 };
 
@@ -411,7 +407,7 @@ export function BulkSplashVisual({ kind }: { kind: BulkSplashVisualKind }) {
         className="flex h-full w-full items-center justify-center"
         style={{ animation: "bulkSplashVisualBreathe 2.2s ease-in-out infinite" }}
       >
-        {VISUALS[kind]}
+        {kind === "publish" ? <PublishVisual /> : VISUALS[kind]}
       </div>
     </div>
   );

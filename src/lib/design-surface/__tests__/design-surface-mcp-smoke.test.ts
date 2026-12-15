@@ -17,9 +17,16 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
       require getenv('DESIGN_DIR') . '/class-design-surface-fonts.php';
       require getenv('DESIGN_DIR') . '/class-design-surface-widgets.php';
       require getenv('DESIGN_DIR') . '/class-design-surface-custom-widgets.php';
-      require getenv('DESIGN_DIR') . '/class-design-surface-custom-widget-ops.php';
       require getenv('DESIGN_DIR') . '/class-design-surface-catalog.php';
+      require getenv('DESIGN_DIR') . '/class-design-surface-live-view.php';
 
+      class Neo_Pulse_App_Teams_Store {
+        public static function get_user_by_id( int $uid ) {
+          if ( $uid === 1 ) return array( 'email' => 'sean@neodigital.ca', 'display_name' => 'Sean' );
+          if ( $uid === 2 ) return array( 'email' => 'matt@neodigital.ca', 'display_name' => 'Matt' );
+          return null;
+        }
+      }
       class Neo_Pulse_App_Design_Surface_Store {
         public static $users = array();
         public static function get_user_design( int $uid ) {
@@ -48,6 +55,11 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
 
       $guide = Neo_Pulse_App_Design_Surface_Guide::agent_guide( 1 );
       $map   = Neo_Pulse_App_Design_Surface_Guide::layout_map( 1, 'me' );
+      $emailMismatch = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'reporting.seo', array(
+        array( 'op' => 'manage_section', 'action' => 'add_row', 'sectionId' => 'sec_placeholder', 'rowId' => 'row_x' ),
+      ), true, 'matt@neodigital.ca' );
+      $emailMatch = Neo_Pulse_App_Design_Surface_Live_View::assert_expected_owner( 1, 'sean@neodigital.ca' );
+      $liveSummary = Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( 1, Neo_Pulse_App_Design_Surface_Store::get_user_design( 1 ) );
 
       $seoSec = Neo_Pulse_App_Design_Surface_Widgets::factory_surface( 'reporting.seo' )['sections'][0]['id'];
       $dry = Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( 1, 'me', 'reporting.seo', array(
@@ -161,6 +173,12 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
 
       echo json_encode( array(
         'guideStatus'      => $guide['status'],
+        'guideEmail'       => $guide['body']['caller']['email'] ?? '',
+        'guideLiveScope'   => $guide['body']['caller']['liveViewScope'] ?? '',
+        'hasIsolation'     => isset( $guide['body']['isolationRules']['writeRules'] ),
+        'emailMismatch'    => $emailMismatch['status'],
+        'emailMatchOk'     => ! empty( $emailMatch['ok'] ),
+        'liveOwnerEmail'   => $liveSummary['owner']['email'] ?? '',
         'mapCount'         => count( $map['body']['surfaces'] ?? array() ),
         'dryStatus'        => $dry['status'],
         'dryPersisted'     => $afterDry['body']['customized'],
@@ -194,6 +212,12 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
     ) as Record<string, number | boolean | string>;
 
     expect(out.guideStatus).toBe(200);
+    expect(out.guideEmail).toBe("sean@neodigital.ca");
+    expect(out.guideLiveScope).toBe("user");
+    expect(out.hasIsolation).toBe(true);
+    expect(out.emailMismatch).toBe(403);
+    expect(out.emailMatchOk).toBe(true);
+    expect(out.liveOwnerEmail).toBe("sean@neodigital.ca");
     expect(out.mapCount).toBe(20);
     expect(out.dryStatus).toBe(200);
     expect(out.dryPersisted).toBe(false);

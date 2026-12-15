@@ -4,6 +4,7 @@ import {
   NAP_AUDIT_STEP_LABEL,
   NAP_LINK_ATTR,
   buildNapLocationRows,
+  ensureCommunicationLinksInHtml,
   pickLocationForContext,
   runNapAudit,
 } from "../nap-audit";
@@ -163,6 +164,27 @@ describe("runNapAudit", () => {
     expect(out).toContain('href="tel:7804842390"');
   });
 
+});
+
+describe("ensureCommunicationLinksInHtml", () => {
+  it("wraps bare phone and email as tel and mailto links", () => {
+    const html =
+      "<p>Reach our office directly at +1-587-416-4130 or email hello@neodigital.ca.</p>";
+    const out = ensureCommunicationLinksInHtml(html);
+    expect(out).toContain('href="tel:15874164130"');
+    expect(out).toContain("+1-587-416-4130");
+    expect(out).toContain('href="mailto:hello@neodigital.ca"');
+    expect(out).not.toContain(NAP_LINK_ATTR);
+  });
+
+  it("leaves existing anchors alone", () => {
+    const html =
+      '<p>Call <a href="tel:15874164130">+1-587-416-4130</a> or visit <a href="https://neodigital.ca/">Neo Digital</a>.</p>';
+    const out = ensureCommunicationLinksInHtml(html);
+    expect(out).toContain('href="tel:15874164130"');
+    expect(out).toContain('href="https://neodigital.ca/"');
+    expect(out.match(/href="tel:15874164130"/g)?.length).toBe(1);
+  });
 });
 
 describe("sanitizeContentForUpload keeps NAP links", () => {

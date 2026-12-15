@@ -1,7 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
-import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
@@ -10,18 +9,29 @@ import {
   OptWpBlockToolbar,
   type OptWpBlockAiActions,
 } from "@/components/overview/studio/opt-wp-block-toolbar";
+import { OptSectionImage } from "@/components/overview/studio/opt-section-image-extension";
+import { OptSectionVideo } from "@/components/overview/studio/opt-section-video-extension";
 import { cn } from "@/lib/utils";
 import { Field } from "@/ui";
 import { resolveHtmlAssetUrls } from "@/lib/elementor-page-content/resolve-html-asset-urls";
 import { normalizeSectionProseHtml } from "@/lib/elementor-page-content/extract-text-editor-prose";
+import { ensureCommunicationLinksInHtml } from "@/lib/content-generation/nap-audit";
 
 const EDITOR_CONTENT_CLASS = cn(
   "overview-section-prose-editor min-h-24 w-full px-1 py-2 text-base leading-relaxed outline-none",
   "[&_.ProseMirror]:min-h-24 [&_.ProseMirror]:outline-none",
 );
 
-const TOOLBAR_HEIGHT_PX = 40;
+/** Two-row candy toolbar (format + wand). Keep in sync with opt-wp-paper.css row heights. */
+const TOOLBAR_HEIGHT_PX = 72;
 const TOOLBAR_OFFSET_PX = 8;
+
+function isOptToolbarFocusTarget(node: EventTarget | null): boolean {
+  if (!(node instanceof HTMLElement)) return false;
+  return Boolean(
+    node.closest(".opt-wp-block-toolbar") || node.closest(".opt-wp-block-toolbar-menu"),
+  );
+}
 
 /** Nearest ancestor that actually scrolls (paper canvas), not the window. */
 function getOverflowYScrollParent(el: HTMLElement): HTMLElement | null {
@@ -70,7 +80,7 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
   const [toolbarPos, setToolbarPos] = React.useState<{ top: number; left: number } | null>(null);
   const [tick, setTick] = React.useState(0);
   const resolvedValue = React.useMemo(() => {
-    const normalized = normalizeSectionProseHtml(value);
+    const normalized = ensureCommunicationLinksInHtml(normalizeSectionProseHtml(value));
     return siteUrl?.trim() ? resolveHtmlAssetUrls(normalized, siteUrl) : normalized;
   }, [value, siteUrl]);
   const onChangeRef = React.useRef(onChange);
@@ -88,14 +98,17 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
         openOnClick: false,
         autolink: true,
         linkOnPaste: true,
+        // Keep tel:/mailto: clean (no forced target=_blank on communication links).
+        HTMLAttributes: {},
       }),
       TableKit.configure({
         table: { resizable: false },
       }),
-      Image.configure({
+      OptSectionImage.configure({
         inline: false,
         allowBase64: true,
       }),
+      OptSectionVideo,
       Placeholder.configure({ placeholder }),
     ],
     [placeholder],
@@ -106,7 +119,7 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
     content: resolvedValue || "",
     editable: !readOnly,
     onUpdate: ({ editor: ed }) => {
-      onChangeRef.current?.(ed.getHTML());
+      onChangeRef.current?.(ensureCommunicationLinksInHtml(ed.getHTML()));
       setTick((n) => n + 1);
     },
     onSelectionUpdate: () => {
@@ -199,10 +212,16 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
   const handleBoxBlurCapture = (e: React.FocusEvent<HTMLDivElement>) => {
     const next = e.relatedTarget as Node | null;
     if (next && e.currentTarget.contains(next)) return;
-    // Keep open when focus moves into the portaled toolbar
-    if (next && (next as HTMLElement).closest?.(".opt-wp-block-toolbar")) return;
-    setBoxFocused(false);
-    setToolbarPos(null);
+    // Keep open when focus moves into the portaled toolbar or its Image dropdown
+    // (Radix menus portal to body; relatedTarget is often null on the first blur).
+    if (isOptToolbarFocusTarget(next)) return;
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (isOptToolbarFocusTarget(active)) return;
+      if (document.querySelector(".opt-wp-block-toolbar-menu[data-state='open']")) return;
+      setBoxFocused(false);
+      setToolbarPos(null);
+    });
   };
 
   const showToolbar = !readOnly && boxFocused && toolbarPos != null;

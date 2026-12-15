@@ -570,33 +570,18 @@ export default function WhiteLabelReportPage({
         "text-base",
         embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
-      style={
-        embedded
-          ? {
-              ...themeVars,
-              backgroundColor: "#09090B",
-              color: "#FAFAFA",
-              ["--wl-ink" as string]: "#FAFAFA",
-              ["--wl-canvas" as string]: "#09090B",
-              ["--wl-card-bg" as string]: "#141416",
-              ["--wl-muted" as string]: "#A1A1AA",
-              ["--wl-border" as string]: "rgba(255,255,255,0.08)",
-              ["--wl-card-hover" as string]: "#1A1A1E",
-              ["--wl-badge-bg" as string]: "#27272A",
-              ["--wl-badge-ink" as string]: "#FAFAFA",
-              ["--wl-table-stripe" as string]: "rgba(255,255,255,0.04)",
-              ["--wl-table-header-pill" as string]: "rgba(255,255,255,0.08)",
-              ["--wl-grid" as string]: "rgba(255,255,255,0.18)",
-              ["--wl-positive" as string]: "#84BD00",
-              ["--wl-negative" as string]: "#F87171",
-              ["--wl-tooltip-bg" as string]: "#09090B",
-            }
-          : themeVars
-      }
+      style={themeVars}
     >
       {embedded ? (
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 bg-black px-3">
-          <nav className="flex min-w-0 items-center gap-1" aria-label="Reporting views">
+        <div
+          className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-3"
+          style={{
+            backgroundColor: "var(--wl-topbar-bg)",
+            color: "var(--wl-topbar-ink)",
+            borderBottomColor: "var(--wl-border)",
+          }}
+        >
+          <nav className="flex h-full min-w-0 items-stretch gap-1" aria-label="Reporting views">
             {STUDIO_REPORT_TABS.filter((tab) => shownTabIds.includes(tab.id)).map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -606,18 +591,22 @@ export default function WhiteLabelReportPage({
                   onClick={() => handleTabChange(tab.id)}
                   aria-pressed={active}
                   className={cn(
-                    "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
+                    "inline-flex h-full items-center border-b-2 px-2.5 text-base font-semibold transition-colors",
                     active
-                      ? "bg-primary text-black"
-                      : "bg-transparent text-zinc-300 hover:text-white",
+                      ? "opacity-100"
+                      : "border-transparent opacity-70 hover:opacity-100",
                   )}
+                  style={{
+                    color: "var(--wl-topbar-ink)",
+                    borderBottomColor: active ? "var(--wl-accent)" : "transparent",
+                  }}
                 >
                   {tab.label}
                 </button>
               );
             })}
           </nav>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 [&_button]:text-[var(--wl-topbar-ink)]">
             <Ga4ReportingDateRangePopover
               busy={loading}
               value={dateHarness}

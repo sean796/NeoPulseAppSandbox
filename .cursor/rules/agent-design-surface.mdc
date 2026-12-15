@@ -6,15 +6,17 @@ alwaysApply: true
 
 # Design surface: register every new control
 
-The design surface lets each user (and each client brand) change colours, corner radius, and which report tabs show. Agents change the same things through the design MCP. A control that is not in the catalog cannot be changed by a user or an agent.
+The design surface lets each user (and each client brand) change colours, corner radius, report tabs, and **Agent Widget Layer** layouts/styles. Agents change the same things through the design MCP. A control that is not in the catalog cannot be changed by a user or an agent.
+
+**Live View isolation:** Per-user rows, Slack requester routing, and `expectedUserEmail` fail-closed writes are mandatory. See [`user-live-view-isolation.mdc`](user-live-view-isolation.mdc). Never mutate Factory UI for one teammate's ask.
 
 ## Mandatory check (every UI change)
 
-**Did I add a colour, shape value, or report tab that a user should be able to control?**
+**Did I add a colour, shape value, report tab, or widget style hook that a user should be able to control?**
 
 If yes, register it in both catalogs in the same change:
 
-- TypeScript: `src/lib/design-surface/design-surface-catalog.ts` (`DESIGN_COLOR_KEYS` or `DESIGN_TAB_KEYS`, plus the label arrays `DESIGN_COLOR_CONTROLS` / `DESIGN_TAB_CONTROLS`, plus the factory values).
+- TypeScript: `src/lib/design-surface/design-surface-catalog.ts` (`DESIGN_COLOR_KEYS` or `DESIGN_TAB_KEYS`, plus the label arrays `DESIGN_COLOR_CONTROLS` / `DESIGN_TAB_CONTROLS`, plus the factory values). Widget style hooks also need `design-surface-widgets.ts` / `design-surface-widgets.json` parity with PHP.
 - PHP: `wordpress-plugins/neo-pulse-app/includes/design-surface/class-design-surface-catalog.php` (`COLOR_KEYS` / `TAB_KEYS`), and `design-surface-factory.json` for the factory values.
 - The MCP `list_design_controls` tool reads the PHP catalog, so agents see the new control with no extra wiring.
 
@@ -23,12 +25,15 @@ If yes, register it in both catalogs in the same change:
 - Keep the TypeScript and PHP catalogs identical. `src/lib/design-surface/__tests__/design-surface-catalog.test.ts` fails when they drift. Do not skip or weaken that test.
 - Factory values in `design-surface-factory.json` must equal the TypeScript factory functions. The same test checks this.
 - A new control reads from the design document. Do not hard-code its colour in a component, and do not add a second design tree.
-- Never write report data through the design surface. It only stores look and visibility.
+- Never write report data through the design surface. It only stores look, visibility, and widget layout.
 - Reset and brand writes stay behind their confirm and owner/admin checks. Do not add a write path that skips them.
+- New style hooks must be **opt-in**: unset/factory values keep Factory Base UI pixel-identical for users who never customized (`user-live-view-isolation.mdc`).
 
 ## When something is not a design control
 
-Layout, copy, data, and behaviour are not design controls. Do not register them.
+Copy, report data, and unrelated behaviour are not design controls. Do not register them.
+
+**Widget layout is a design control** when it lives in the Agent Widget Layer (`widgets` / `customWidgets` on the DesignDocument). Register surfaces and widget style props in the widgets catalog; do not treat layout as "out of scope" for the design MCP.
 
 ## Handoff
 

@@ -112,6 +112,7 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 
 	private static function run_tool( string $name, int $user_id, array $a ): array {
 		$svc = Neo_Pulse_App_Design_Surface_Service::class;
+		$exp = array_key_exists( 'expectedUserEmail', $a ) ? $a['expectedUserEmail'] : null;
 		switch ( $name ) {
 			case 'list_design_controls':
 				return array( 'status' => 200, 'body' => Neo_Pulse_App_Design_Surface_Catalog::controls_schema() );
@@ -132,19 +133,19 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			case 'list_design_presets':
 				return $svc::list_presets();
 			case 'apply_design_preset':
-				return $svc::apply_preset( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['preset'] ?? '' ), $a['patch'] ?? null );
+				return $svc::apply_preset( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['preset'] ?? '' ), $a['patch'] ?? null, $exp );
 			case 'clone_design':
-				return $svc::clone_design( $user_id, (string) ( $a['source'] ?? '' ), (string) ( $a['target'] ?? '' ) );
+				return $svc::clone_design( $user_id, (string) ( $a['source'] ?? '' ), (string) ( $a['target'] ?? '' ), $exp );
 			case 'list_design_history':
 				return $svc::list_history( $user_id, (string) ( $a['target'] ?? 'me' ) );
 			case 'restore_design_revision':
-				return $svc::restore_revision( $user_id, (string) ( $a['target'] ?? 'me' ), (int) ( $a['revisionId'] ?? 0 ), $a['confirm'] ?? null );
+				return $svc::restore_revision( $user_id, (string) ( $a['target'] ?? 'me' ), (int) ( $a['revisionId'] ?? 0 ), $a['confirm'] ?? null, $exp );
 			case 'get_my_design':
 				return $svc::get_my_design( $user_id );
 			case 'patch_my_design':
-				return $svc::patch_my_design( $user_id, $a['patch'] ?? null );
+				return $svc::patch_my_design( $user_id, $a['patch'] ?? null, $exp );
 			case 'reset_my_design':
-				return $svc::reset_my_design( $user_id, $a['confirm'] ?? null );
+				return $svc::reset_my_design( $user_id, $a['confirm'] ?? null, $exp );
 			case 'list_my_tokens':
 				return $svc::list_my_tokens( $user_id );
 			case 'list_design_users':
@@ -189,39 +190,39 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			case 'get_surface_layout':
 				return Neo_Pulse_App_Design_Surface_Widget_Ops::get_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ) );
 			case 'set_surface_layout':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::set_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['layout'] ?? null, ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::set_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['layout'] ?? null, ! empty( $a['dryRun'] ), $exp );
 			case 'batch_widget_ops':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['ops'] ?? null, ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['ops'] ?? null, ! empty( $a['dryRun'] ), $exp );
 			case 'move_widget':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'move_widget' ) ) ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'move_widget' ) ) ), ! empty( $a['dryRun'] ), $exp );
 			case 'update_widget':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'update_widget' ) ) ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'update_widget' ) ) ), ! empty( $a['dryRun'] ), $exp );
 			case 'add_widget':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'add_widget' ) ) ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'add_widget' ) ) ), ! empty( $a['dryRun'] ), $exp );
 			case 'remove_widget':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'remove_widget' ) ) ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'remove_widget' ) ) ), ! empty( $a['dryRun'] ), $exp );
 			case 'manage_surface_section':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'manage_section' ) ) ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), array( array_merge( $a, array( 'op' => 'manage_section' ) ) ), ! empty( $a['dryRun'] ), $exp );
 			case 'reset_surface_layout':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['confirm'] ?? null );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a['confirm'] ?? null, $exp );
 			case 'clone_surface_layout':
-				return Neo_Pulse_App_Design_Surface_Widget_Ops::clone_surface( $user_id, (string) ( $a['source'] ?? '' ), (string) ( $a['target'] ?? '' ), (string) ( $a['surfaceId'] ?? '' ) );
+				return Neo_Pulse_App_Design_Surface_Widget_Ops::clone_surface( $user_id, (string) ( $a['source'] ?? '' ), (string) ( $a['target'] ?? '' ), (string) ( $a['surfaceId'] ?? '' ), $exp );
 			case 'list_layout_presets':
 				return Neo_Pulse_App_Design_Surface_Layout_Presets::list_presets();
 			case 'apply_layout_preset':
-				return Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['presetId'] ?? '' ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['presetId'] ?? '' ), ! empty( $a['dryRun'] ), $exp );
 			case 'list_custom_widgets':
 				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::list_widgets( $user_id, (string) ( $a['target'] ?? 'me' ) );
 			case 'create_custom_widget':
-				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( $user_id, (string) ( $a['target'] ?? 'me' ), $a['widget'] ?? $a, ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( $user_id, (string) ( $a['target'] ?? 'me' ), $a['widget'] ?? $a, ! empty( $a['dryRun'] ), $exp );
 			case 'update_custom_widget':
-				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['widgetId'] ?? '' ), $a['patch'] ?? $a, ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['widgetId'] ?? '' ), $a['patch'] ?? $a, ! empty( $a['dryRun'] ), $exp );
 			case 'delete_custom_widget':
-				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['widgetId'] ?? '' ), $a['confirm'] ?? null, ! empty( $a['removeFromSurfaces'] ) );
+				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['widgetId'] ?? '' ), $a['confirm'] ?? null, ! empty( $a['removeFromSurfaces'] ), $exp );
 			case 'combine_widgets':
-				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a, ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), $a, ! empty( $a['dryRun'] ), $exp );
 			case 'split_widget':
-				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), (string) ( $a['nodeId'] ?? '' ), ! empty( $a['dryRun'] ) );
+				return Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $user_id, (string) ( $a['target'] ?? 'me' ), (string) ( $a['surfaceId'] ?? '' ), (string) ( $a['nodeId'] ?? '' ), ! empty( $a['dryRun'] ), $exp );
 		}
 		return array( 'status' => 400, 'body' => array( 'ok' => false, 'error' => 'Unknown tool.' ) );
 	}
@@ -234,6 +235,7 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 		$brand   = array( 'type' => 'string', 'description' => 'Brand slug, for example "agency".' );
 		$target  = array( 'type' => 'string', 'description' => '"me", "brand:<slug>", or "user:<id>" (read-only).' );
 		$confirm = array( 'type' => 'boolean', 'description' => 'Must be true.' );
+		$exp     = array( 'type' => 'string', 'description' => 'Fail-closed Live View guard: must match the dsn_ token owner email (caller.email from get_agent_design_guide) or the write returns 403.' );
 
 		return array(
 			self::tool( 'list_design_controls', 'List every design control across all 7 groups, allowed enums, bounds, and rules.', array() ),
@@ -241,13 +243,13 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			self::tool( 'validate_design_patch', 'Dry-run a patch without saving. Returns merged document and WCAG contrast ratios.', array( 'target' => $target, 'patch' => $patch ), array( 'patch' ) ),
 			self::tool( 'get_design_diff', 'Show only the fields that differ from factory or another target.', array( 'target' => $target, 'against' => array( 'type' => 'string', 'description' => '"factory" or another target.' ) ) ),
 			self::tool( 'list_design_presets', 'List built-in named themes (modern, light, dark, paper, executive, minimal, midnight, high-contrast).', array() ),
-			self::tool( 'apply_design_preset', 'Apply a named theme preset to me or a brand, with an optional extra patch.', array( 'target' => $target, 'preset' => array( 'type' => 'string' ), 'patch' => $patch ), array( 'preset' ) ),
-			self::tool( 'clone_design', 'Copy a design from source ("me", "brand:<slug>", or "user:<id>") onto target ("me" or "brand:<slug>").', array( 'source' => $target, 'target' => $target ), array( 'source', 'target' ) ),
+			self::tool( 'apply_design_preset', 'Apply a named theme preset to me or a brand, with an optional extra patch.', array( 'target' => $target, 'preset' => array( 'type' => 'string' ), 'patch' => $patch, 'expectedUserEmail' => $exp ), array( 'preset' ) ),
+			self::tool( 'clone_design', 'Copy a design from source ("me", "brand:<slug>", or "user:<id>") onto target ("me" or "brand:<slug>").', array( 'source' => $target, 'target' => $target, 'expectedUserEmail' => $exp ), array( 'source', 'target' ) ),
 			self::tool( 'list_design_history', 'List up to 25 saved design revisions for me or a brand.', array( 'target' => $target ) ),
-			self::tool( 'restore_design_revision', 'Roll back me or a brand to a previous revision ID.', array( 'target' => $target, 'revisionId' => array( 'type' => 'integer' ), 'confirm' => $confirm ), array( 'revisionId', 'confirm' ) ),
+			self::tool( 'restore_design_revision', 'Roll back me or a brand to a previous revision ID.', array( 'target' => $target, 'revisionId' => array( 'type' => 'integer' ), 'confirm' => $confirm, 'expectedUserEmail' => $exp ), array( 'revisionId', 'confirm' ) ),
 			self::tool( 'get_my_design', 'Read the signed-in user design (the token owner).', array() ),
-			self::tool( 'patch_my_design', 'Change your own design. All or nothing.', array( 'patch' => $patch ), array( 'patch' ) ),
-			self::tool( 'reset_my_design', 'Emergency reset of your own design to factory. Does not change brands or tokens.', array( 'confirm' => $confirm ), array( 'confirm' ) ),
+			self::tool( 'patch_my_design', 'Change your own Live View. All or nothing. Pass expectedUserEmail to fail closed on wrong token.', array( 'patch' => $patch, 'expectedUserEmail' => $exp ), array( 'patch' ) ),
+			self::tool( 'reset_my_design', 'Emergency reset of your own Live View to factory. Does not change brands or tokens.', array( 'confirm' => $confirm, 'expectedUserEmail' => $exp ), array( 'confirm' ) ),
 			self::tool( 'list_my_tokens', 'List active design tokens for the token owner (labels and last-used times only).', array() ),
 			self::tool( 'list_design_users', 'Owners and admins: list users in teams you manage (read-only debug).', array() ),
 			self::tool( 'get_user_design', 'Owners and admins: read another user design (read-only).', array( 'userId' => array( 'type' => 'integer' ) ), array( 'userId' ) ),
@@ -267,23 +269,23 @@ class Neo_Pulse_App_Design_Surface_Mcp {
 			self::tool( 'list_widget_surfaces', 'List all registered screens (surfaceId, route, mode, description).', array() ),
 			self::tool( 'list_widget_catalog', 'List registered widgets with column bounds, allowedSurfaces, and props schema. Includes the target saved custom.* widgets marked isCustom.', array( 'surfaceId' => array( 'type' => 'string' ), 'category' => array( 'type' => 'string' ), 'target' => $target ) ),
 			self::tool( 'get_surface_layout', 'Read the full Elementor-style section/row/widget tree for one surface.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ) ), array( 'surfaceId' ) ),
-			self::tool( 'set_surface_layout', 'Replace one surface layout tree atomically. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'layout' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'layout' ) ),
-			self::tool( 'batch_widget_ops', 'Apply multiple widget ops (move_widget, update_widget, add_widget, remove_widget, manage_section, update_shell, combine_widgets, split_widget) atomically in one call. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'ops' => array( 'type' => 'array', 'items' => array( 'type' => 'object' ) ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'ops' ) ),
-			self::tool( 'move_widget', 'Move a widget node to another section, row, or index and optionally change colSpan.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'toSectionId' => array( 'type' => 'string' ), 'toRowId' => array( 'type' => 'string' ), 'toIndex' => array( 'type' => 'integer' ), 'colSpan' => array( 'type' => 'integer' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'nodeId' ) ),
-			self::tool( 'update_widget', 'Resize or restyle one widget node (colSpan, hidden, style: minHeight/maxHeight/radius/padding/borderWidth/shadow/bg/accentBar/titleOverride/rowHeight/visibleRows/tileHeight/fill/tabPaddingX/tabInactiveFill, props). ai.visibility_panel reads tabPaddingX (default 14), tileHeight (default 84), and tabInactiveFill canvas|card (default canvas). core.note uses props.text. core.heading uses props.text and props.subtitle.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'colSpan' => array( 'type' => 'integer' ), 'hidden' => array( 'type' => 'boolean' ), 'style' => array( 'type' => 'object' ), 'props' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'nodeId' ) ),
-			self::tool( 'add_widget', 'Insert a registered data or core.* structural widget into a section/row.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'widgetId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'sectionId' => array( 'type' => 'string' ), 'rowId' => array( 'type' => 'string' ), 'index' => array( 'type' => 'integer' ), 'colSpan' => array( 'type' => 'integer' ), 'style' => array( 'type' => 'object' ), 'props' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'widgetId' ) ),
-			self::tool( 'remove_widget', 'Remove a widget node from a surface.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'nodeId' ) ),
-			self::tool( 'manage_surface_section', 'Add, update, delete, reorder a section, or add_row inside a section.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'action' => array( 'type' => 'string' ), 'sectionId' => array( 'type' => 'string' ), 'section' => array( 'type' => 'object' ), 'rowId' => array( 'type' => 'string' ), 'order' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'action' ) ),
-			self::tool( 'reset_surface_layout', 'Reset one surface back to factory layout without touching other screens. Requires confirm: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'confirm' => $confirm ), array( 'surfaceId', 'confirm' ) ),
-			self::tool( 'clone_surface_layout', 'Copy one surface layout (or all surfaces when surfaceId is omitted) from source to target.', array( 'source' => $target, 'target' => $target, 'surfaceId' => array( 'type' => 'string' ) ), array( 'source', 'target' ) ),
+			self::tool( 'set_surface_layout', 'Replace one surface layout tree atomically. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'layout' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'layout' ) ),
+			self::tool( 'batch_widget_ops', 'Apply multiple widget ops (move_widget, update_widget, add_widget, remove_widget, manage_section, update_shell, combine_widgets, split_widget) atomically in one call. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'ops' => array( 'type' => 'array', 'items' => array( 'type' => 'object' ) ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'ops' ) ),
+			self::tool( 'move_widget', 'Move a widget node to another section, row, or index and optionally change colSpan.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'toSectionId' => array( 'type' => 'string' ), 'toRowId' => array( 'type' => 'string' ), 'toIndex' => array( 'type' => 'integer' ), 'colSpan' => array( 'type' => 'integer' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'nodeId' ) ),
+			self::tool( 'update_widget', 'Resize or restyle one widget node (colSpan, hidden, style: minHeight/maxHeight/radius/padding/borderWidth/shadow/bg/accentBar/titleOverride/rowHeight/visibleRows/tileHeight/fill/tabPaddingX/tabInactiveFill, props). ai.visibility_panel reads tabPaddingX (default 14), tileHeight (default 84), and tabInactiveFill canvas|card (default canvas). core.note uses props.text. core.heading uses props.text and props.subtitle.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'colSpan' => array( 'type' => 'integer' ), 'hidden' => array( 'type' => 'boolean' ), 'style' => array( 'type' => 'object' ), 'props' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'nodeId' ) ),
+			self::tool( 'add_widget', 'Insert a registered data or core.* structural widget into a section/row.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'widgetId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'sectionId' => array( 'type' => 'string' ), 'rowId' => array( 'type' => 'string' ), 'index' => array( 'type' => 'integer' ), 'colSpan' => array( 'type' => 'integer' ), 'style' => array( 'type' => 'object' ), 'props' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'widgetId' ) ),
+			self::tool( 'remove_widget', 'Remove a widget node from a surface.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'nodeId' ) ),
+			self::tool( 'manage_surface_section', 'Add, update, delete, reorder a section, or add_row inside a section.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'action' => array( 'type' => 'string' ), 'sectionId' => array( 'type' => 'string' ), 'section' => array( 'type' => 'object' ), 'rowId' => array( 'type' => 'string' ), 'order' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'action' ) ),
+			self::tool( 'reset_surface_layout', 'Reset one surface back to factory layout without touching other screens. Requires confirm: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'confirm' => $confirm, 'expectedUserEmail' => $exp ), array( 'surfaceId', 'confirm' ) ),
+			self::tool( 'clone_surface_layout', 'Copy one surface layout (or all surfaces when surfaceId is omitted) from source to target.', array( 'source' => $target, 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'expectedUserEmail' => $exp ), array( 'source', 'target' ) ),
 			self::tool( 'list_layout_presets', 'List all 10 curated multi-screen layout presets in the Template Gallery.', array(), array() ),
-			self::tool( 'apply_layout_preset', 'Apply a curated layout preset to me or brand:<slug> (supports dryRun: true).', array( 'target' => $target, 'presetId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'presetId' ) ),
+			self::tool( 'apply_layout_preset', 'Apply a curated layout preset to me or brand:<slug> (supports dryRun: true).', array( 'target' => $target, 'presetId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'presetId' ) ),
 			self::tool( 'list_custom_widgets', 'List customWidgets saved on me, brand:<slug>, or user:<id>.', array( 'target' => $target ) ),
-			self::tool( 'create_custom_widget', 'Create a composite or blocks custom widget. Supports dryRun: true.', array( 'target' => $target, 'widget' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'widget' ) ),
-			self::tool( 'update_custom_widget', 'Patch one custom widget definition. Supports dryRun: true.', array( 'target' => $target, 'widgetId' => array( 'type' => 'string' ), 'patch' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'widgetId', 'patch' ) ),
-			self::tool( 'delete_custom_widget', 'Delete a custom widget. Requires confirm: true. Pass removeFromSurfaces: true to strip it from layouts.', array( 'target' => $target, 'widgetId' => array( 'type' => 'string' ), 'confirm' => $confirm, 'removeFromSurfaces' => array( 'type' => 'boolean' ) ), array( 'widgetId', 'confirm' ) ),
-			self::tool( 'combine_widgets', 'Bundle 2 to 8 nodes on a surface into a new composite custom widget. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeIds' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'widgetId' => array( 'type' => 'string' ), 'label' => array( 'type' => 'string' ), 'layout' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'nodeIds' ) ),
-			self::tool( 'split_widget', 'Unwrap a composite custom widget node back into its children. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ) ), array( 'surfaceId', 'nodeId' ) ),
+			self::tool( 'create_custom_widget', 'Create a composite or blocks custom widget. Supports dryRun: true.', array( 'target' => $target, 'widget' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'widget' ) ),
+			self::tool( 'update_custom_widget', 'Patch one custom widget definition. Supports dryRun: true.', array( 'target' => $target, 'widgetId' => array( 'type' => 'string' ), 'patch' => array( 'type' => 'object' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'widgetId', 'patch' ) ),
+			self::tool( 'delete_custom_widget', 'Delete a custom widget. Requires confirm: true. Pass removeFromSurfaces: true to strip it from layouts.', array( 'target' => $target, 'widgetId' => array( 'type' => 'string' ), 'confirm' => $confirm, 'removeFromSurfaces' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'widgetId', 'confirm' ) ),
+			self::tool( 'combine_widgets', 'Bundle 2 to 8 nodes on a surface into a new composite custom widget. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeIds' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'widgetId' => array( 'type' => 'string' ), 'label' => array( 'type' => 'string' ), 'layout' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'nodeIds' ) ),
+			self::tool( 'split_widget', 'Unwrap a composite custom widget node back into its children. Supports dryRun: true.', array( 'target' => $target, 'surfaceId' => array( 'type' => 'string' ), 'nodeId' => array( 'type' => 'string' ), 'dryRun' => array( 'type' => 'boolean' ), 'expectedUserEmail' => $exp ), array( 'surfaceId', 'nodeId' ) ),
 		);
 	}
 

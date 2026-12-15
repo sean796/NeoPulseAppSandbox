@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 class Neo_Pulse_App_Design_Surface_Guide {
 
-	public const MCP_INSTRUCTIONS = 'NEO Pulse Design Surface MCP. Call get_agent_design_guide first for the complete URL-to-surface map, widget catalog, and tool playbook, or get_layout_map to inspect every screen in one call. Use target "me" for your user, "brand:<slug>" for brands (owner/admin), or "user:<id>" (read-only). Prefer batch_widget_ops with dryRun: true to preview multi-step edits.';
+	public const MCP_INSTRUCTIONS = 'NEO Pulse Design Surface MCP (per-user Live View). Call get_agent_design_guide first: confirm caller.email matches the Slack/requester email before any write. Each dsn_ token writes only its owner Live View via target "me". Pass expectedUserEmail on mutating tools so a wrong token fails closed with 403. target "user:<id>" is read-only forever. Never mutate factory UI for one teammate. Prefer batch_widget_ops with dryRun: true first.';
 
 	/**
 	 * One-call orientation guide for agents connecting with a persistent dsn_ bearer token.
@@ -19,11 +19,16 @@ class Neo_Pulse_App_Design_Surface_Guide {
 	 */
 	public static function agent_guide( int $user_id ): array {
 		$doc        = Neo_Pulse_App_Design_Surface_Store::get_user_design( $user_id );
-		$customized = is_array( $doc['widgets'] ?? null ) ? array_keys( $doc['widgets'] ) : array();
+		if ( null === $doc ) {
+			return array( 'status' => 500, 'body' => array( 'ok' => false, 'error' => 'Stored design is invalid.' ) );
+		}
+		$live_view  = Neo_Pulse_App_Design_Surface_Live_View::live_view_summary( $user_id, $doc );
+		$customized = $live_view['customizedSurfaces'];
 		$catalog    = Neo_Pulse_App_Design_Surface_Widgets::catalog();
+		$owner      = $live_view['owner'];
 
 		$screen_map = array();
-		$custom = is_array( $doc ) ? Neo_Pulse_App_Design_Surface_Custom_Widgets::group( $doc ) : array();
+		$custom = Neo_Pulse_App_Design_Surface_Custom_Widgets::group( $doc );
 		foreach ( $catalog['surfaces'] as $sid => $meta ) {
 			$allowed_widgets = array();
 			foreach ( $catalog['widgets'] as $wid => $wmeta ) {
@@ -54,18 +59,24 @@ class Neo_Pulse_App_Design_Surface_Guide {
 				'ok'       => true,
 				'caller'   => array(
 					'userId'             => $user_id,
+					'email'              => (string) ( $owner['email'] ?? '' ),
+					'displayName'        => (string) ( $owner['displayName'] ?? '' ),
+					'liveViewScope'      => Neo_Pulse_App_Design_Surface_Live_View::SCOPE_USER,
 					'canManageBrands'    => Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $user_id ),
 					'customizedSurfaces' => $customized,
 				),
+				'liveView' => $live_view,
+				'isolationRules' => Neo_Pulse_App_Design_Surface_Live_View::isolation_rules(),
 				'endpoints' => array(
 					'mcp'      => '/api/design-surface/mcp',
 					'restBase' => '/api/design-surface',
 					'auth'     => 'Authorization: Bearer dsn_<48-hex-chars>',
+					'expectedUserEmail' => 'Optional on mutating tools: must match caller.email or the write returns 403.',
 				),
 				'workflow' => array(
-					'1_orient' => 'Call get_layout_map to see every screen, section, row, and nodeId in one response.',
-					'2_edit'   => 'Use batch_widget_ops (with dryRun: true first) for moves/resizes/styles. Use create_custom_widget, combine_widgets, or split_widget for custom cards.',
-					'3_verify' => 'Check the returned layout tree. Every write records a revision; use list_design_history + restore_design_revision or reset_surface_layout to roll back.',
+					'1_orient' => 'Confirm caller.email matches the Slack requester. Call get_layout_map for every screen, section, row, and nodeId.',
+					'2_edit'   => 'Use batch_widget_ops with dryRun: true and expectedUserEmail first. Then commit with the same expectedUserEmail.',
+					'3_verify' => 'Confirm only the requester Live View changed. Roll back with list_design_history + restore_design_revision or reset_surface_layout.',
 				),
 				'sizeTokens' => array(
 					'rowHeight' => '32..72',
@@ -76,6 +87,7 @@ class Neo_Pulse_App_Design_Surface_Guide {
 					'fill' => 'boolean, stretches widget background only',
 				),
 				'playbook' => array(
+					array( 'goal' => 'Confirm which Live View this token owns', 'tool' => 'get_agent_design_guide (caller.email)' ),
 					array( 'goal' => 'Inspect every screen layout in 1 call', 'tool' => 'get_layout_map' ),
 					array( 'goal' => 'Move widgets or place side-by-side (12-col grid)', 'tool' => 'batch_widget_ops or move_widget' ),
 					array( 'goal' => 'Resize width/height or change radius/padding/colors, rowHeight, visibleRows, tileHeight, fill, tabPaddingX, tabInactiveFill', 'tool' => 'update_widget' ),
@@ -98,28 +110,12 @@ class Neo_Pulse_App_Design_Surface_Guide {
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
 	public static function layout_map( int $viewer_id, string $target = 'me' ): array {
-		$t = trim( $target );
-		if ( '' === $t || 'me' === $t ) {
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $viewer_id );
-		} elseif ( str_starts_with( $t, 'brand:' ) ) {
-			$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( sanitize_title( substr( $t, 6 ) ) );
-			if ( null === $brand ) {
-				return array( 'status' => 404, 'body' => array( 'ok' => false, 'error' => 'Brand not found.' ) );
-			}
-			$doc = $brand['design'];
-		} elseif ( str_starts_with( $t, 'user:' ) ) {
-			$uid = (int) substr( $t, 5 );
-			if ( $uid <= 0 || ! Neo_Pulse_App_Design_Surface_Store::viewer_can_see_user( $viewer_id, $uid ) ) {
-				return array( 'status' => 403, 'body' => array( 'ok' => false, 'error' => 'You cannot view that user design.' ) );
-			}
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $uid );
-		} else {
-			return array( 'status' => 400, 'body' => array( 'ok' => false, 'error' => 'Target must be "me", "brand:<slug>", or "user:<id>".' ) );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, false );
+		if ( ! $resolved['ok'] ) {
+			return array( 'status' => $resolved['status'], 'body' => array( 'ok' => false, 'error' => $resolved['error'] ) );
 		}
-
-		if ( null === $doc ) {
-			return array( 'status' => 500, 'body' => array( 'ok' => false, 'error' => 'Stored design is invalid.' ) );
-		}
+		$doc = $resolved['doc'];
+		$t   = trim( $target );
 
 		$catalog = Neo_Pulse_App_Design_Surface_Widgets::catalog();
 		$map     = array();

@@ -25,9 +25,12 @@ export function ChatPrefsPresetsSection({
       <div className="flex flex-wrap gap-2">
         {CHAT_BUILTIN_PRESETS.map((preset) => (
           <Button
-            pressed={draft.activePresetId === preset.id}
             key={preset.id}
             type="button"
+            aria-pressed={draft.activePresetId === preset.id}
+            className={cn(
+              draft.activePresetId === preset.id && "bg-ui-field-hover font-semibold text-primary",
+            )}
             onClick={() => onApplyPreset(preset.id)}
           >
             {preset.label}
@@ -40,9 +43,12 @@ export function ChatPrefsPresetsSection({
           {draft.savedPresets.map((preset) => (
             <div key={preset.id} className="flex items-center gap-2">
               <Button
-                pressed={draft.activePresetId === preset.id}
                 variant="quiet"
                 type="button"
+                aria-pressed={draft.activePresetId === preset.id}
+                className={cn(
+                  draft.activePresetId === preset.id && "bg-ui-field-hover font-semibold text-primary",
+                )}
                 onClick={() => onApplyPreset(preset.id)}
               >
                 {preset.name}
@@ -65,8 +71,9 @@ export function ChatPrefsPresetsSection({
           placeholder="Preset name"
         />
         <Button
-          variant="run"
+          variant="tool"
           type="button"
+          className="text-primary"
           disabled={!customName.trim()}
           onClick={() => {
             onSaveCustom(customName.trim());

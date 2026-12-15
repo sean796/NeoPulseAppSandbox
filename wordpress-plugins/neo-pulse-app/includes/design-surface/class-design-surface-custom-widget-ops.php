@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 
 	public static function list_widgets( int $viewer_id, string $target ): array {
-		$resolved = self::resolve( $viewer_id, $target, false );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, false );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -22,8 +22,8 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 	 * @param mixed $payload
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function create_widget( int $viewer_id, string $target, $payload, bool $dry_run = false ): array {
-		$resolved = self::resolve( $viewer_id, $target, true );
+	public static function create_widget( int $viewer_id, string $target, $payload, bool $dry_run = false, $expected_email = null ): array {
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -58,8 +58,8 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 	 * @param mixed $patch
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function update_widget( int $viewer_id, string $target, string $widget_id, $patch, bool $dry_run = false ): array {
-		$resolved = self::resolve( $viewer_id, $target, true );
+	public static function update_widget( int $viewer_id, string $target, string $widget_id, $patch, bool $dry_run = false, $expected_email = null ): array {
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -90,11 +90,11 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 	 * @param mixed $confirm
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function delete_widget( int $viewer_id, string $target, string $widget_id, $confirm, bool $remove_from_surfaces = false ): array {
+	public static function delete_widget( int $viewer_id, string $target, string $widget_id, $confirm, bool $remove_from_surfaces = false, $expected_email = null ): array {
 		if ( true !== $confirm ) {
 			return self::err( 400, 'delete_custom_widget needs confirm: true.' );
 		}
-		$resolved = self::resolve( $viewer_id, $target, true );
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -120,8 +120,8 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 	 * @param mixed $args
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function combine( int $viewer_id, string $target, string $surface_id, $args, bool $dry_run = false ): array {
-		$resolved = self::resolve( $viewer_id, $target, true );
+	public static function combine( int $viewer_id, string $target, string $surface_id, $args, bool $dry_run = false, $expected_email = null ): array {
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -201,8 +201,8 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 	/**
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function split( int $viewer_id, string $target, string $surface_id, string $node_id, bool $dry_run = false ): array {
-		$resolved = self::resolve( $viewer_id, $target, true );
+	public static function split( int $viewer_id, string $target, string $surface_id, string $node_id, bool $dry_run = false, $expected_email = null ): array {
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
 		if ( ! $resolved['ok'] ) {
 			return self::err( $resolved['status'], $resolved['error'] );
 		}
@@ -413,46 +413,6 @@ class Neo_Pulse_App_Design_Surface_Custom_Widget_Ops {
 			}
 		}
 		return $layout;
-	}
-
-	/**
-	 * @return array{ok:true,kind:'user'|'brand',doc:array<string,mixed>,userId?:int,brand?:array<string,mixed>,scope:string}|array{ok:false,status:int,error:string}
-	 */
-	private static function resolve( int $viewer_id, string $target, bool $write ): array {
-		$t = trim( $target );
-		if ( '' === $t || 'me' === $t ) {
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $viewer_id );
-			if ( null === $doc ) {
-				return array( 'ok' => false, 'status' => 500, 'error' => 'Stored design is invalid. Use reset to factory to replace it.' );
-			}
-			return array( 'ok' => true, 'kind' => 'user', 'doc' => $doc, 'userId' => $viewer_id, 'scope' => 'user:' . $viewer_id );
-		}
-		if ( str_starts_with( $t, 'brand:' ) ) {
-			if ( $write && ! Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $viewer_id ) ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'Only owners and admins can edit brand layouts.' );
-			}
-			$slug  = sanitize_title( substr( $t, 6 ) );
-			$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( $slug );
-			if ( null === $brand ) {
-				return array( 'ok' => false, 'status' => 404, 'error' => 'Brand not found.' );
-			}
-			return array( 'ok' => true, 'kind' => 'brand', 'doc' => $brand['design'], 'brand' => $brand, 'scope' => 'brand:' . $brand['slug'] );
-		}
-		if ( str_starts_with( $t, 'user:' ) ) {
-			if ( $write ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'Other users designs are read-only.' );
-			}
-			$uid = (int) substr( $t, 5 );
-			if ( $uid <= 0 || ! Neo_Pulse_App_Design_Surface_Store::viewer_can_see_user( $viewer_id, $uid ) ) {
-				return array( 'ok' => false, 'status' => 403, 'error' => 'You cannot view that user design.' );
-			}
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $uid );
-			if ( null === $doc ) {
-				return array( 'ok' => false, 'status' => 500, 'error' => 'Stored design is invalid.' );
-			}
-			return array( 'ok' => true, 'kind' => 'user', 'doc' => $doc, 'userId' => $uid, 'scope' => 'user:' . $uid );
-		}
-		return array( 'ok' => false, 'status' => 400, 'error' => 'Target must be "me", "brand:<slug>", or "user:<id>".' );
 	}
 
 	/**

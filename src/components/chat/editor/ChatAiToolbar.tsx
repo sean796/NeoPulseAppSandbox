@@ -63,7 +63,6 @@ export function ChatAiToolbar({
   );
 
   const busy = activeMode != null;
-  const btnClass = "h-8 gap-1.5 px-2 text-base text-muted-foreground hover:bg-muted hover:text-black";
 
   if (variant === "spark-dropdown") {
     return (
@@ -74,12 +73,9 @@ export function ChatAiToolbar({
             type="button"
             disabled={disabled || busy}
             aria-label="AI options"
+            className={cn(CHAT_ICON_BTN_CLASS, busy && "animate-meta-opt-breathe")}
           >
-            {busy ? (
-              null
-            ) : (
-              <Sparkles className="h-4 w-4 text-primary" />
-            )}
+            <Sparkles className="h-4 w-4 text-primary" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="text-base">
@@ -101,31 +97,33 @@ export function ChatAiToolbar({
         variant="quiet"
         type="button"
         disabled={disabled || busy}
+        className={cn(CHAT_ICON_BTN_CLASS, activeMode === "correct" && "animate-meta-opt-breathe")}
         onClick={() => void runTransform("correct")}
       >
-        {activeMode === "correct" ? (
-          null
-        ) : (
-          <SpellCheck className="h-4 w-4" />
-        )}
+        <SpellCheck className="h-4 w-4" />
         Correct
       </Button>
       <Button
         variant="quiet"
         type="button"
         disabled={disabled || busy}
+        className={cn(CHAT_ICON_BTN_CLASS, activeMode === "enhance" && "animate-meta-opt-breathe")}
         onClick={() => void runTransform("enhance")}
       >
-        {activeMode === "enhance" ? (
-          null
-        ) : (
-          <Sparkles className="h-4 w-4" />
-        )}
+        <Sparkles className="h-4 w-4" />
         Enhance
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="quiet" type="button" disabled={disabled || busy}>
+          <Button
+            variant="quiet"
+            type="button"
+            disabled={disabled || busy}
+            className={cn(
+              CHAT_ICON_BTN_CLASS,
+              busy && activeMode !== "correct" && activeMode !== "enhance" && "animate-meta-opt-breathe",
+            )}
+          >
             More
           </Button>
         </DropdownMenuTrigger>

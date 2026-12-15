@@ -290,8 +290,14 @@ export function renderEmailTaskLinkIconHtml(url: string): string {
   return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="Open link" style="${FONT}display:inline-block;font-size:13px;font-weight:700;line-height:16px;color:${ACCENT};text-decoration:none;vertical-align:middle;">&#8599;</a>`;
 }
 
-function renderDoneTasks(card: TaskSummaryClientCard): string {
-  const tasks = (card.doneTasks ?? []).filter((task) => task.enabled && task.text.trim());
+function renderCardTaskList(
+  card: TaskSummaryClientCard,
+  rawTasks: TaskSummaryClientCard["doneTasks"] | undefined,
+  heading: string,
+  markerHtml: string,
+  markerColor: string,
+): string {
+  const tasks = (rawTasks ?? []).filter((task) => task.enabled && task.text.trim());
   if (tasks.length === 0) return "";
   const anyHasUrl = tasks.some((task) => Boolean(task.url?.trim()));
   const rowBorder = "border-bottom:1px solid #27272a;";
@@ -309,14 +315,22 @@ function renderDoneTasks(card: TaskSummaryClientCard): string {
         ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:${TEXT};text-decoration:none;">${label}</a>`
         : label;
       return `<tr>
-<td bgcolor="#000000" width="20" valign="top" style="${FONT}width:20px;vertical-align:top;padding:10px 6px 10px 14px;${borderStyle}background-color:#000000;font-size:14px;font-weight:700;color:${ACCENT};line-height:1.5;">&#10003;</td>
+<td bgcolor="#000000" width="20" valign="top" style="${FONT}width:20px;vertical-align:top;padding:10px 6px 10px 14px;${borderStyle}background-color:#000000;font-size:14px;font-weight:700;color:${markerColor};line-height:1.5;">${markerHtml}</td>
 ${iconCell}
 <td bgcolor="#000000" valign="top" style="${FONT}vertical-align:top;padding:10px 14px 10px 0;${borderStyle}background-color:#000000;font-size:14px;color:${TEXT};line-height:1.5;">${textHtml}</td>
 </tr>`;
     })
     .join("");
-  return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:12px 0 6px 0;">Done</div>
+  return `<div style="${FONT}font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:${MUTED};margin:12px 0 6px 0;">${escapeHtml(heading)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#000000" style="margin:0;border-collapse:collapse;background-color:#000000;border-radius:6px;overflow:hidden;">${rows}</table>`;
+}
+
+function renderDoneTasks(card: TaskSummaryClientCard): string {
+  return renderCardTaskList(card, card.doneTasks, "Done", "&#10003;", ACCENT);
+}
+
+function renderOpenTasks(card: TaskSummaryClientCard): string {
+  return renderCardTaskList(card, card.openTasks, "Up next", "&#9675;", "#22d3ee");
 }
 
 function renderClientCard(card: TaskSummaryClientCard): string {
@@ -336,6 +350,7 @@ ${subtitle ? `<div style="${FONT}font-size:14px;color:${MUTED};line-height:1.5;m
 </tr>
 </table>
 ${renderDoneTasks(card)}
+${renderOpenTasks(card)}
 ${callout ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${TILE_BG}" style="margin:12px 0 0 0;background-color:${TILE_BG};"><tr><td bgcolor="${TILE_BG}" style="${FONT}font-size:14px;color:${TEXT};line-height:1.55;background-color:${TILE_BG};padding:10px 12px;">${escapeHtml(callout)}</td></tr></table>` : ""}
 </td></tr>
 </table>`;
@@ -406,6 +421,15 @@ export function clientCardsPlainText(draft: TaskSummaryEmailDraft): string {
       if (done.length > 0) {
         lines.push("Done");
         for (const task of done) {
+          const url = task.url?.trim();
+          const label = stripClientNamePrefix(task.text, card.name);
+          lines.push(url ? `- ${label} (${url})` : `- ${label}`);
+        }
+      }
+      const open = (card.openTasks ?? []).filter((task) => task.enabled && task.text.trim());
+      if (open.length > 0) {
+        lines.push("Up next");
+        for (const task of open) {
           const url = task.url?.trim();
           const label = stripClientNamePrefix(task.text, card.name);
           lines.push(url ? `- ${label} (${url})` : `- ${label}`);

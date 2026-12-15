@@ -66,7 +66,12 @@ export function ChatPersonalizationModal({ open, onOpenChange }: Props): React.R
           <Button variant="tool" onClick={() => resetDraft()}>
             Reset
           </Button>
-          <Button variant="run" disabled={saving} onClick={() => void handleSave()}>
+          <Button
+            variant="tool"
+            disabled={saving}
+            className={saving ? "text-primary animate-meta-opt-breathe" : "text-primary"}
+            onClick={() => void handleSave()}
+          >
             Save
           </Button>
         </>

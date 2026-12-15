@@ -74,7 +74,20 @@ describe("WhiteLabelEmbeddedHub wiring", () => {
     expect(page).toContain('{ id: "archive", label: "Archive Library" }');
     expect(page).toContain("archiveCompletedTasks");
     expect(page).toContain("useReportDesign");
+    expect(page).toContain("style={themeVars}");
+    expect(page).not.toContain('backgroundColor: "#09090B"');
     expect(page).not.toContain("data-wl-skin");
+
+    const reportDesignHook = readFileSync(
+      join(process.cwd(), "src/lib/design-surface/use-report-design.ts"),
+      "utf8",
+    );
+    expect(reportDesignHook).toContain("useDesignSurface");
+    const myDesignPanel = readFileSync(
+      join(process.cwd(), "src/components/manager/design/DesignMyPanel.tsx"),
+      "utf8",
+    );
+    expect(myDesignPanel).toContain("setDesignLocal(res.design)");
     expect(page).not.toContain("UniversalStudioHeader");
     expect(page).not.toContain('title="/reporting"');
     expect(page).toContain("reportingSplashVisible");

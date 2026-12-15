@@ -94,6 +94,48 @@
   object-fit: contain;
 }
 
+.opt-wp-paper .ProseMirror figure.wp-block-image,
+.opt-wp-paper .ProseMirror figure.wp-block-video,
+.opt-wp-paper .ProseMirror figure.opt-section-media-block,
+.opt-wp-paper .ProseMirror figure.opt-section-video-block,
+.opt-wp-paper .ProseMirror figure.opt-section-image-block {
+  margin: 0.75rem auto;
+  text-align: center;
+}
+
+.opt-wp-paper .ProseMirror figure.wp-block-image img,
+.opt-wp-paper .ProseMirror .opt-section-media-block__image,
+.opt-wp-paper .ProseMirror figure.wp-block-video video,
+.opt-wp-paper .ProseMirror figure.opt-section-media-block video,
+.opt-wp-paper .ProseMirror .opt-section-media-block__player,
+.opt-wp-paper .ProseMirror video {
+  margin: 0 auto;
+  max-height: 24rem;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.opt-wp-paper .ProseMirror figure.wp-block-image figcaption,
+.opt-wp-paper .ProseMirror figure.wp-block-video figcaption,
+.opt-wp-paper .ProseMirror figure.opt-section-media-block figcaption,
+.opt-wp-paper .ProseMirror figure.opt-section-video-block figcaption,
+.opt-wp-paper .ProseMirror figure.opt-section-image-block figcaption {
+  margin-top: 0.35rem;
+  color: #646970;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.opt-wp-paper .ProseMirror .opt-section-media-block--selected,
+.opt-wp-paper .ProseMirror .opt-section-video-block--selected,
+.opt-wp-paper .ProseMirror .opt-section-image-block--selected {
+  outline: 2px solid #84bd00;
+  outline-offset: 2px;
+}
+
 .opt-wp-paper .ProseMirror table {
   margin: 1rem 0;
   width: 100%;
@@ -125,17 +167,28 @@
   color: #757575;
 }
 
-/* One floating block toolbar: same dark chrome as profile candy strip */
+/* Two-row floating block toolbar: format on top, wand actions below */
 .opt-wp-block-toolbar {
   display: flex;
-  align-items: center;
-  gap: 0;
-  height: 2.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  height: auto;
+  min-height: 2.5rem;
   padding: 0.25rem 0.375rem;
   background: #18181b;
   border: 0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   z-index: 50;
+}
+
+.opt-wp-block-toolbar__row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 2rem;
+  min-height: 2rem;
+  flex-shrink: 0;
 }
 
 .opt-wp-block-toolbar__group {

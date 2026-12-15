@@ -11,6 +11,7 @@ import {
   normalizeTaskSummaryUrl,
   type TaskSummarySourceTask,
 } from "@/lib/task-summary-email/task-summary-email-types";
+import { extractGoogleDocUrlFromText } from "@/lib/task-summary-email/task-summary-email-sources";
 
 export const AUDIT_AND_SKILL_RECIPE_KEYS: ReadonlySet<string> = new Set([
   "aiseo_blog_audit",
@@ -100,12 +101,27 @@ function formatResultTag(run: AgentRun): string {
 
 function extractRunDocUrl(run: AgentRun): string | undefined {
   const res = asRecord(run.result);
+  if (!res) return undefined;
+  const nestedDrive = asRecord(res.googleDrive);
+  const nestedCompletion = asRecord(res.completionDoc);
+  const nestedReport = asRecord(res.report);
   const link =
     strField(res, "completionDocWebViewLink") ||
     strField(res, "googleDriveWebViewLink") ||
     strField(res, "googleDriveDocWebViewLink") ||
-    strField(res, "googleDriveSheetWebViewLink");
-  return normalizeTaskSummaryUrl(link);
+    strField(res, "googleDriveSheetWebViewLink") ||
+    strField(res, "googleDocUrl") ||
+    strField(res, "auditDocUrl") ||
+    strField(res, "docUrl") ||
+    strField(res, "reportUrl") ||
+    strField(nestedCompletion, "webViewLink") ||
+    strField(nestedDrive, "webViewLink") ||
+    strField(nestedReport, "webViewLink");
+  return (
+    normalizeTaskSummaryUrl(link) ??
+    extractGoogleDocUrlFromText(strField(res, "summary")) ??
+    extractGoogleDocUrlFromText(strField(res, "message"))
+  );
 }
 
 function formatResultDescription(run: AgentRun): string {

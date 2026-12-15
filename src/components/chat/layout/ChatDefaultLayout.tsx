@@ -201,6 +201,7 @@ export function ChatDefaultLayout({ vm }: Props): React.ReactElement {
                     ) : (
                       <Button
                         variant="quiet"
+                        className="min-w-0 truncate"
                         onClick={() => {
                           if (!canEditTopic) return;
                           setTopicDraft(activeChannel.topic ?? "");
@@ -225,6 +226,7 @@ export function ChatDefaultLayout({ vm }: Props): React.ReactElement {
                     {inFloHuddle ? (
                       <Button
                         type="button"
+                        className="gap-1.5 text-primary"
                         onClick={() => setHuddleSidebarOpen((open) => !open)}
                       >
                         <Radio className="h-4 w-4" />
@@ -233,6 +235,7 @@ export function ChatDefaultLayout({ vm }: Props): React.ReactElement {
                     ) : showHuddleButton ? (
                       <Button
                         type="button"
+                        className="gap-1.5"
                         onClick={() => void handleStartHuddle()}
                       >
                         <Radio className="h-4 w-4" />
@@ -244,6 +247,7 @@ export function ChatDefaultLayout({ vm }: Props): React.ReactElement {
                       onChange={(e) => setMessageSearchQuery(e.target.value)}
                       placeholder="Search messages"
                       aria-label="Search messages"
+                      className="w-52 shrink-0"
                     />
                     {themePrefs.behavior.showTypingIndicators && typingUsers.length > 0 ? (
                       <span className={cn("hidden break-words text-base italic sm:block", CHAT_TEXT_MUTED)}>

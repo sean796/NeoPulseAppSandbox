@@ -6,6 +6,7 @@ import {
   overviewBulkScopeUrlKeysFromRows,
   overviewRowInBulkScope,
   overviewRowsInBulkScope,
+  resolveOverviewActiveOrSelectedScopeUrlKeys,
   resolveOverviewBulkScopeUrlKeys,
 } from "@/lib/overview/overview-bulk-row-scope";
 
@@ -73,5 +74,26 @@ describe("overview bulk row scope", () => {
 
   it("returns an empty scope when nothing is visible", () => {
     expect(resolveOverviewBulkScopeUrlKeys(new Set(), []).size).toBe(0);
+  });
+
+  it("Auto SEO empty selection scopes to the open document only", () => {
+    const rows = [
+      row("https://example.com/a/"),
+      row("https://example.com/b/"),
+      row("https://example.com/c/"),
+    ];
+    const scope = resolveOverviewActiveOrSelectedScopeUrlKeys(
+      new Set(),
+      rows,
+      "https://example.com/b/",
+    );
+    expect([...scope]).toEqual(["https://example.com/b/"]);
+    expect(overviewBulkRowIndices(rows, scope)).toEqual([1]);
+  });
+
+  it("Auto SEO empty selection with no open document is empty", () => {
+    const rows = [row("https://example.com/a/"), row("https://example.com/b/")];
+    expect(resolveOverviewActiveOrSelectedScopeUrlKeys(new Set(), rows, null).size).toBe(0);
+    expect(resolveOverviewActiveOrSelectedScopeUrlKeys(new Set(), rows, "").size).toBe(0);
   });
 });

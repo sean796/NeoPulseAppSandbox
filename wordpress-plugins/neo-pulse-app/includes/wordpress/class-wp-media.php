@@ -142,6 +142,10 @@ class Neo_Pulse_App_Wp_Media {
 		$app_password = isset( $body['appPassword'] ) ? (string) $body['appPassword'] : '';
 		$max_items    = isset( $body['maxItems'] ) ? (int) $body['maxItems'] : 200;
 		$max_items    = max( 1, min( 200, $max_items ) );
+		$media_type   = strtolower( trim( (string) ( $body['mediaType'] ?? 'image' ) ) );
+		if ( $media_type !== 'image' && $media_type !== 'video' && $media_type !== 'audio' && $media_type !== 'application' ) {
+			$media_type = 'image';
+		}
 
 		if ( $site_url === '' || $username === '' || $app_password === '' ) {
 			return array(
@@ -208,7 +212,7 @@ class Neo_Pulse_App_Wp_Media {
 					'params'  => array(
 						'page'       => $page,
 						'per_page'   => 100,
-						'media_type' => 'image',
+						'media_type' => $media_type,
 						'_fields'    => 'id,title,alt_text,caption,source_url',
 					),
 				)

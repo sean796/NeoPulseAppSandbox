@@ -311,6 +311,24 @@ function rewriteTextSegment(
 }
 
 /**
+ * Wrap bare phones (`tel:`) and emails (`mailto:`) so Opt editor and Update Post
+ * always show/save them as links. Does not rewrite addresses or NAP profile values.
+ */
+export function ensureCommunicationLinksInHtml(html: string): string {
+  const src = html ?? "";
+  if (!src.trim()) return src;
+  PROTECTED_RE.lastIndex = 0;
+  return src
+    .split(PROTECTED_RE)
+    .map((part) => {
+      if (!part) return part;
+      if (/^<(script|style|a)\b/i.test(part)) return part;
+      return rewriteTextSegment(part, [], undefined, undefined);
+    })
+    .join("");
+}
+
+/**
  * Rewrite off-profile phones and addresses to a profile location, then link
  * phones (tel), emails (mailto), and addresses (location page or Google Maps).
  */

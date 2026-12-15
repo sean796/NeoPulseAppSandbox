@@ -98,7 +98,7 @@ export function WhiteLabelTableToolbar({
             disabled={page <= 1}
             onClick={() => onPageChange(Math.max(1, page - 1))}
             aria-label="Previous page"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-[var(--wl-card-hover)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -110,7 +110,7 @@ export function WhiteLabelTableToolbar({
             disabled={page >= totalPages}
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             aria-label="Next page"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--wl-radius)] border border-[var(--wl-border)] bg-[var(--wl-card-bg)] text-[var(--wl-ink)] hover:bg-[var(--wl-card-hover)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>

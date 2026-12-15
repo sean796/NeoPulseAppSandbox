@@ -176,30 +176,22 @@ export function PulseEngineInspectorPanel() {
     leadVisualFromHtml(docMetaBridge.row.postContent);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto bg-black px-5 py-5 text-base text-white">
-      {/* 1. WordPress-style Post tab (featured + SEO + SERP) */}
-      <div className="flex flex-col gap-3">
-        <div className="flex h-8 shrink-0 items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden bg-black px-4 py-4 text-base text-white">
+      <div className="flex shrink-0 flex-col gap-3">
+        <div className="flex h-8 shrink-0 items-center gap-2">
           <span className="font-semibold text-white">Post</span>
           <span className="bg-ui-field px-2 py-0.5 text-base tabular-nums text-semantic-analysis-foreground">
             {overview.sitemapSource?.toUpperCase() || "DOC"}
           </span>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-base text-muted-foreground">Featured image</span>
-          {shownImage ? (
-            <div className="aspect-video w-full overflow-hidden bg-zinc-900">
+          <div className="ml-auto h-8 w-14 shrink-0 overflow-hidden bg-zinc-900" aria-label="Featured image">
+            {shownImage ? (
               <img
                 src={shownImage}
                 alt={docMetaBridge.row.title || "Featured image"}
                 className="h-full w-full object-cover"
               />
-            </div>
-          ) : (
-            <div className="flex aspect-video w-full items-center justify-center bg-zinc-900 text-base text-muted-foreground">
-              None
-            </div>
-          )}
+            ) : null}
+          </div>
         </div>
         <OverviewDocSerpMetaCard
           row={docMetaBridge.row}
@@ -217,9 +209,8 @@ export function PulseEngineInspectorPanel() {
         />
       </div>
 
-      {/* 2. SEO Research Brief Inspector (Editable + Downloadable) */}
-      <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4">
-        <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 border-t border-white/10 pt-3">
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2">
           <Button
             variant="quiet"
             onClick={() => setBriefOpen((prev) => !prev)}
@@ -260,14 +251,16 @@ export function PulseEngineInspectorPanel() {
                 seoResearch: e.target.value,
               })
             }
-            rows={10}
+            className="!min-h-0 h-full min-h-0 flex-1"
             placeholder="No research brief on this row yet. Click Research above to pull DataForSEO + GSC + Semrush data."
             aria-label="SEO Research Brief"
           />
         ) : null}
       </div>
 
-      <OverviewDocRevisionsSection pageUrl={docMetaBridge.row.url} />
+      <div className="shrink-0">
+        <OverviewDocRevisionsSection pageUrl={docMetaBridge.row.url} />
+      </div>
     </div>
   );
 }

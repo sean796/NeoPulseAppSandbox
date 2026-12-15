@@ -207,8 +207,9 @@ export function ChatMessageList({
       <div ref={bottomRef} />
       {!searchActive && !atBottom && messages.length > 0 ? (
         <Button
-          variant="run"
+          variant="tool"
           type="button"
+          className="sticky bottom-3 mx-auto shrink-0 gap-1.5 border border-[hsl(var(--chat-border))] text-[hsl(var(--chat-accent))]"
           onClick={() => bottomRef.current?.scrollIntoView({ behavior: "smooth" })}
         >
           <ArrowDown className="h-4 w-4" />

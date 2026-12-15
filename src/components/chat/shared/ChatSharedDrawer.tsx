@@ -89,7 +89,9 @@ export function ChatSharedDrawer({
       <div className="flex gap-1 px-4 pb-2">
         {(["all", "links", "files"] as SharedTab[]).map((t) => (
           <Button
-            pressed={tab === t}
+            variant="quiet"
+            aria-pressed={tab === t}
+            className={cn(tab === t && "bg-ui-field-hover font-semibold text-primary")}
             key={t}
             onClick={() => setTab(t)}
           >

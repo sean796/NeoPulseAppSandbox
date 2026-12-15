@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { ActionButton, CheckField, DialogShell, Field, SelectField } from "@/ui";
+import { Button, CheckField, DialogShell, Field, SelectField } from "@/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { addChatChannelMembers, createChatChannel } from "@/lib/chat-api";
 import type { ChatChannel } from "@/lib/chat-types";
+import { cn } from "@/lib/utils";
 
 export type ChannelCreateDialogProps = {
   open: boolean;
@@ -15,8 +16,6 @@ const VISIBILITY_OPTIONS = [
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ] as const;
-
-const CREATE_STATES = ["Create", "Creating"] as const;
 
 export function ChannelCreateDialog({
   open,
@@ -73,12 +72,14 @@ export function ChannelCreateDialog({
       size="md"
       title="New channel"
       actions={
-        <ActionButton
-          states={CREATE_STATES}
-          state={busy ? "Creating" : "Create"}
+        <Button
+          variant="tool"
           disabled={busy || !name.trim()}
+          className={cn("text-primary", busy && "animate-meta-opt-breathe")}
           onClick={() => void handleCreate()}
-        />
+        >
+          Create
+        </Button>
       }
     >
       <Field placeholder="Channel name, for example project-updates" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />

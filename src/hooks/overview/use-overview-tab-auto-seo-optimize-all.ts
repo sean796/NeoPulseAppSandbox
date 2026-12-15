@@ -122,12 +122,14 @@ export function useOverviewTabAutoSeoOptimizeAll({
 }: Args) {
   const taskManager = useTaskManagerOptional();
 
-  const handleOptimizeAll = useCallback(async () => {
+  const handleOptimizeAll = useCallback(async (opts?: { scopeUrlKeys?: ReadonlySet<string> }) => {
     if (!site) {
       notify.error(NOTIFY_CONNECT_A_WORDPRESS_SITE_FIRST_IN_THE_IN);
       return;
     }
-    const scopeKeys = bulkScopeUrlKeysRef.current;
+    const scopeKeys = opts?.scopeUrlKeys
+      ? new Set(opts.scopeUrlKeys)
+      : bulkScopeUrlKeysRef.current;
     if (scopeKeys.size === 0) {
       notify.error("No posts in the current grid to optimize. Clear filters or load the sitemap.");
       return;

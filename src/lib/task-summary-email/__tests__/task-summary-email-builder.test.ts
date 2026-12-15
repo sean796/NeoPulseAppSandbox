@@ -333,6 +333,25 @@ describe("task summary email builder", () => {
     expect(text).not.toContain("DOCUMENTS");
     expect(text).not.toContain(pulseDocUrl);
   });
+
+  it("renders per-client Up next open tasks with Google Doc links in HTML and plain text", () => {
+    const auditDoc = "https://docs.google.com/document/d/1AuditUpNextDoc/edit";
+    const draft = sampleDraft();
+    draft.clientCards[0] = {
+      ...draft.clientCards[0]!,
+      openTasks: [
+        makeListItem("Blind Magic: AISEO audit (Due Dec 15, 2026)", "open-256", auditDoc),
+      ],
+    };
+    const html = buildTaskSummaryEmailHtml(draft);
+    expect(html).toContain(">Up next</div>");
+    expect(html).toContain("AISEO audit (Due Dec 15, 2026)");
+    expect(html).not.toContain("Blind Magic: AISEO audit");
+    expect(html).toContain(`href="${auditDoc}"`);
+    const text = buildTaskSummaryEmailText(draft);
+    expect(text).toContain("Up next");
+    expect(text).toContain(`- AISEO audit (Due Dec 15, 2026) (${auditDoc})`);
+  });
 });
 
 describe("task summary email sources", () => {

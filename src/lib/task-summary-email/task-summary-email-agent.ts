@@ -176,6 +176,7 @@ function mergeClientCards(
         callout: ai.callout.trim(),
         metrics: card.metrics,
         doneTasks: card.doneTasks,
+        openTasks: card.openTasks ?? [],
       };
     }),
   );

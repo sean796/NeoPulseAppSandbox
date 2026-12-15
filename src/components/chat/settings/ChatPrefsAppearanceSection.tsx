@@ -1,6 +1,7 @@
 import React from "react";
 import { CHAT_ACCENT_OPTIONS } from "@/lib/chat-preferences-presets";
 import type { ChatLayoutMode, ChatUserPreferences } from "@/lib/chat-preferences-types";
+import { cn } from "@/lib/utils";
 import { Button, CheckField } from "@/ui";
 
 type Props = {
@@ -51,8 +52,9 @@ export function ChatPrefsAppearanceSection({ draft, onChange }: Props): React.Re
         <div className="flex gap-2">
           {(["default", "minimal"] as const).map((mode) => (
             <Button
-              pressed={appearance.layoutMode === mode}
               key={mode}
+              aria-pressed={appearance.layoutMode === mode}
+              className={cn(appearance.layoutMode === mode && "bg-ui-field-hover font-semibold text-primary")}
               onClick={() => setLayoutMode(mode)}
             >
               {mode === "default" ? "Default" : "Minimal"}
@@ -65,20 +67,31 @@ export function ChatPrefsAppearanceSection({ draft, onChange }: Props): React.Re
         <div className="flex flex-wrap gap-2">
           {CHAT_ACCENT_OPTIONS.map((accent) => (
             <Button
-              pressed={appearance.accentPreset === accent.id}
-              variant="quiet"
               key={accent.id}
-              aria-label={accent.id}
+              aria-label={accent.label}
+              aria-pressed={appearance.accentPreset === accent.id}
+              className={cn(
+                "gap-2",
+                appearance.accentPreset === accent.id && "bg-ui-field-hover font-semibold text-primary",
+              )}
               onClick={() => onChange({ accentPreset: accent.id })}
-            />
+            >
+              <span
+                className="h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: accent.color }}
+                aria-hidden
+              />
+              {accent.label}
+            </Button>
           ))}
         </div>
       </div>
       <div className="flex gap-2">
         {(["comfortable", "compact"] as const).map((density) => (
           <Button
-            pressed={appearance.density === density}
             key={density}
+            aria-pressed={appearance.density === density}
+            className={cn(appearance.density === density && "bg-ui-field-hover font-semibold text-primary")}
             onClick={() => onChange({ density })}
           >
             {density}
@@ -88,8 +101,9 @@ export function ChatPrefsAppearanceSection({ draft, onChange }: Props): React.Re
       <div className="flex gap-2">
         {(["default", "large"] as const).map((scale) => (
           <Button
-            pressed={appearance.fontScale === scale}
             key={scale}
+            aria-pressed={appearance.fontScale === scale}
+            className={cn(appearance.fontScale === scale && "bg-ui-field-hover font-semibold text-primary")}
             onClick={() => onChange({ fontScale: scale })}
           >
             {scale === "default" ? "Default" : "Large"}

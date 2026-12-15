@@ -368,7 +368,7 @@ class Neo_Pulse_App_Task_Archive_Store {
 		$from = isset( $query['from'] ) ? sanitize_text_field( (string) $query['from'] ) : '';
 		$to   = isset( $query['to'] ) ? sanitize_text_field( (string) $query['to'] ) : '';
 		if ( $from !== '' && $to !== '' ) {
-			$sql   .= ' AND status = %s AND completed_at IS NOT NULL AND DATE(completed_at) >= %s AND DATE(completed_at) <= %s';
+			$sql   .= ' AND status = %s AND DATE(COALESCE(completed_at, archived_at)) >= %s AND DATE(COALESCE(completed_at, archived_at)) <= %s';
 			$args[] = 'done';
 			$args[] = $from;
 			$args[] = $to;
@@ -531,7 +531,11 @@ class Neo_Pulse_App_Task_Archive_Store {
 	 */
 	private static function format_archive( array $row, bool $include_snapshot ): ?array {
 		$archived_at = (string) ( $row['archived_at'] ?? '' );
-		$task        = self::snapshot_task( $row );
+		$snapshot    = Neo_Pulse_App_Tasks_Store::decode_payload( (string) ( $row['snapshot_json'] ?? '' ) );
+		$task        = is_array( $snapshot['task'] ?? null ) ? $snapshot['task'] : null;
+		if ( is_array( $task ) ) {
+			$task = self::hydrate_task_doc_links_from_notes( $task, is_array( $snapshot['notes'] ?? null ) ? $snapshot['notes'] : array() );
+		}
 		$out         = array(
 			'id'               => (int) $row['id'],
 			'teamId'           => (int) $row['team_id'],
@@ -555,12 +559,52 @@ class Neo_Pulse_App_Task_Archive_Store {
 				: array(),
 		);
 		if ( $include_snapshot ) {
-			$out['snapshot'] = Neo_Pulse_App_Tasks_Store::decode_payload( (string) ( $row['snapshot_json'] ?? '' ) );
+			$out['snapshot'] = $snapshot;
 		}
 		if ( is_array( $task ) ) {
 			$out['task'] = $task;
 		}
 		return $out;
+	}
+
+	/**
+	 * Ensure archived tasks whose Google Doc URL lives only in a note still expose it in task.links.
+	 *
+	 * @param array<string,mixed>      $task
+	 * @param array<int,mixed>         $notes
+	 * @return array<string,mixed>
+	 */
+	private static function hydrate_task_doc_links_from_notes( array $task, array $notes ): array {
+		$links = isset( $task['links'] ) && is_array( $task['links'] ) ? $task['links'] : array();
+		foreach ( $links as $entry ) {
+			$url = is_array( $entry ) ? strtolower( (string) ( $entry['url'] ?? '' ) ) : '';
+			if ( strpos( $url, 'docs.google.com' ) !== false ) {
+				return $task;
+			}
+		}
+		foreach ( array_reverse( $notes ) as $note ) {
+			if ( ! is_array( $note ) ) {
+				continue;
+			}
+			$body = (string) ( $note['body'] ?? '' );
+			if ( stripos( $body, 'docs.google.com' ) === false && stripos( $body, 'drive.google.com' ) === false ) {
+				continue;
+			}
+			$tokens = preg_split( '/[\s<>"\'()\[\]]+/', $body );
+			if ( ! is_array( $tokens ) ) {
+				continue;
+			}
+			foreach ( $tokens as $token ) {
+				$clean = rtrim( (string) $token, '.,;:!?' );
+				$lower = strtolower( $clean );
+				if ( ( strpos( $lower, 'https://docs.google.com/' ) === 0 || strpos( $lower, 'https://drive.google.com/' ) === 0 ) ) {
+					$links[]       = array( 'url' => $clean, 'label' => 'Google Doc' );
+					$task['links'] = $links;
+					return $task;
+				}
+			}
+		}
+		return $task;
 	}
 
 	private static function days_remaining( string $archived_at ): int {

@@ -66,7 +66,7 @@ class Neo_Pulse_App_Design_Surface_Layout_Presets {
 	 *
 	 * @return array{status:int,body:array<string,mixed>}
 	 */
-	public static function apply_preset( int $viewer_id, string $target, string $preset_id, bool $dry_run = false ): array {
+	public static function apply_preset( int $viewer_id, string $target, string $preset_id, bool $dry_run = false, $expected_email = null ): array {
 		$preset = self::find( $preset_id );
 		if ( null === $preset ) {
 			return array(
@@ -80,29 +80,17 @@ class Neo_Pulse_App_Design_Surface_Layout_Presets {
 		}
 
 		$t = trim( $target );
-		if ( '' === $t || 'me' === $t ) {
-			$doc = Neo_Pulse_App_Design_Surface_Store::get_user_design( $viewer_id );
-			if ( null === $doc ) {
-				return array( 'status' => 500, 'body' => array( 'ok' => false, 'error' => 'Stored design is invalid.' ) );
-			}
-			$kind  = 'user';
-			$scope = 'user:' . $viewer_id;
-			$brand = null;
-		} elseif ( str_starts_with( $t, 'brand:' ) ) {
-			if ( ! Neo_Pulse_App_Design_Surface_Store::is_owner_or_admin( $viewer_id ) ) {
-				return array( 'status' => 403, 'body' => array( 'ok' => false, 'error' => 'Only owners and admins can apply layout presets to brands.' ) );
-			}
-			$slug  = sanitize_title( substr( $t, 6 ) );
-			$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( $slug );
-			if ( null === $brand ) {
-				return array( 'status' => 404, 'body' => array( 'ok' => false, 'error' => 'Brand not found.' ) );
-			}
-			$doc   = $brand['design'];
-			$kind  = 'brand';
-			$scope = 'brand:' . $brand['slug'];
-		} else {
+		if ( str_starts_with( $t, 'user:' ) ) {
 			return array( 'status' => 400, 'body' => array( 'ok' => false, 'error' => 'Target must be "me" or "brand:<slug>".' ) );
 		}
+		$resolved = Neo_Pulse_App_Design_Surface_Live_View::resolve_target( $viewer_id, $target, true, $expected_email );
+		if ( ! $resolved['ok'] ) {
+			return array( 'status' => $resolved['status'], 'body' => array( 'ok' => false, 'error' => $resolved['error'] ) );
+		}
+		$doc   = $resolved['doc'];
+		$kind  = $resolved['kind'];
+		$scope = $resolved['scope'];
+		$brand = $resolved['brand'] ?? null;
 
 		$next = $doc;
 		if ( ! isset( $next['widgets'] ) || ! is_array( $next['widgets'] ) ) {

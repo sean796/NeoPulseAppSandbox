@@ -11,8 +11,6 @@ import {
   isOverviewSapSourceAvailable,
   type OverviewSitemapSource,
 } from "@/lib/overview/overview-sitemap-source";
-import { buildOverviewBulkActionClusters } from "@/lib/overview/overview-bulk-action-clusters";
-import { OverviewBulkClusterFlyout } from "@/components/overview/overview-tab/OverviewBulkClusterFlyout";
 import { OverviewSemrushCsvUpload } from "@/components/overview/overview-tab/OverviewSemrushCsvUpload";
 import { OverviewErrorsFilterMenu } from "@/components/overview/overview-tab/OverviewErrorsFilterMenu";
 import { OverviewContentSortControls } from "@/components/overview/overview-tab/OverviewContentSortControls";
@@ -110,15 +108,9 @@ export function OverviewContentHeader({
   onOptimizerSectionChange,
   generatorChrome,
 }: OverviewContentHeaderProps) {
-  const hasDetectedSitemaps = Boolean(c.site?.sitemaps?.mainSitemapUrl);
   const site = c.site;
   const warmDetails = useOverviewSiteWarmDetails(site);
   const workspaceBusy = metaOptBulkStripBusy || isBatchContentRunning || isSinglePageOptimizing;
-
-  const clusters = buildOverviewBulkActionClusters(c, {
-    hasDetectedSitemaps,
-    bulkWorkspaceBusy,
-  });
 
   const singlePageCtx: OverviewSinglePageDetailsContext | undefined = site
     ? {
@@ -165,13 +157,6 @@ export function OverviewContentHeader({
 
   const toolbarContent = (
     <>
-      {clusters.map((cluster) => (
-        <OverviewBulkClusterFlyout
-          key={cluster.id}
-          cluster={cluster}
-          workspaceBusy={cluster.id === "wordpress" ? false : bulkWorkspaceBusy}
-        />
-      ))}
       <OverviewSemrushCsvUpload
         fileName={c.semrushCsvFileName}
         urlCount={c.semrushFilterUrlKeys?.size ?? 0}

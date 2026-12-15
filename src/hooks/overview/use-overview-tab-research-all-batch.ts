@@ -76,8 +76,10 @@ export function useOverviewTabResearchAllBatch({
   ensureOverviewKeywordsForMissingRows,
 }: Args) {
   const runResearchAll = useCallback(
-    async () => {
-      const scopeKeys = bulkScopeUrlKeysRef.current;
+    async (opts?: { scopeUrlKeys?: ReadonlySet<string> }) => {
+      const scopeKeys = opts?.scopeUrlKeys
+        ? new Set(opts.scopeUrlKeys)
+        : bulkScopeUrlKeysRef.current;
       if (scopeKeys.size === 0) return;
       if (!site) {
         notify.error(NOTIFY_CONNECT_A_WORDPRESS_SITE_FIRST_IN_THE_IN);

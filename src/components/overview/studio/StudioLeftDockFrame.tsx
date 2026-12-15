@@ -22,7 +22,7 @@ export type StudioLeftDockFrameProps = {
   row1: ReactNode;
   /** Row 2: search strip. */
   row2: ReactNode;
-  /** Row 3: menus strip (AISEO / WordPress or Filter / Sort). Null hides the row. */
+  /** Row 3: menus strip (Filter / Sort). Null hides the row. */
   row3?: ReactNode | null;
   /** Row 4: selection count + primary action. */
   row4: ReactNode;
@@ -69,19 +69,18 @@ export function StudioLeftDockFrame({
         className,
       )}
     >
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/5 bg-ui-field px-3">
-        {row1}
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-800 bg-ui-field px-2.5">
+        <div className="flex min-h-8 w-[30%] min-w-0 shrink-0 items-center">{row1}</div>
+        <div className="flex min-h-8 min-w-0 flex-[0_0_70%] items-center">{row2}</div>
       </div>
 
-      <div className="shrink-0 border-b border-white/5 bg-ui-field px-2.5 py-2">{row2}</div>
-
       {row3 != null ? (
-        <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/10 bg-zinc-950/80 px-2.5">
+        <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-950/80 px-2.5">
           {row3}
         </div>
       ) : null}
 
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black px-3">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-black px-3">
         {row4}
       </div>
 

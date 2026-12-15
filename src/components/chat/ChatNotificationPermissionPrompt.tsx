@@ -59,7 +59,7 @@ export function ChatNotificationPermissionPrompt({
   if (!visible) return null;
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-3 bg-ui-field/50 px-4 py-3">
+    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[hsl(var(--chat-border))] bg-[hsl(var(--chat-bar-bg))] px-4 py-2">
       <p className={cn("min-w-0 text-base", CHAT_TEXT_PRIMARY)}>
         Allow desktop notifications for chat messages?
       </p>
@@ -72,7 +72,13 @@ export function ChatNotificationPermissionPrompt({
         >
           Not now
         </Button>
-        <Button variant="run" type="button" disabled={busy} onClick={() => void allow()}>
+        <Button
+          variant="tool"
+          type="button"
+          disabled={busy}
+          className={cn("text-primary", busy && "animate-meta-opt-breathe")}
+          onClick={() => void allow()}
+        >
           Allow
         </Button>
       </div>

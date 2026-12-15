@@ -6,6 +6,7 @@ import type { OverviewTabController } from "@/hooks/overview/use-overview-tab-co
 import type { BulkDetailsDownloadable } from "@/components/shared/bulk-details-tile-sections-helpers";
 import type { BulkGeneratorDetailsPanelProps } from "@/components/keyword-research/bulk/BulkGeneratorDetailsPanel";
 import type { StudioEditorModeId } from "@/components/keyword-research/bulk/studio-editor-modes";
+import { resolveOverviewActiveOrSelectedScopeUrlKeys } from "@/lib/overview/overview-bulk-row-scope";
 
 export const STUDIO_ACTION_STATES = ["Ideas", "Curating", "Generate", "Generating", "Approve", "Publish", "Publishing"] as const;
 
@@ -73,11 +74,9 @@ export function useOverviewStudioAutoSeo({
   isViewedRowOptimizing,
 }: Args) {
   const [fullAutoRunning, setFullAutoRunning] = useState(false);
-  const [passageStatus, setPassageStatus] = useState<{
-    label: string;
-    current: number;
-    total: number;
-  } | null>(null);
+  const [passageStatus, setPassageStatus] = useState<
+    import("@/components/overview/studio/opt-wand-splash-kinds").StudioPassageStatus | null
+  >(null);
 
   useEffect(() => {
     if (!isViewedRowOptimizing) {
@@ -86,8 +85,13 @@ export function useOverviewStudioAutoSeo({
   }, [row?.url, isViewedRowOptimizing]);
 
   const handleAutoSeo = useCallback(() => {
-    void c.handleOptimizeAll();
-  }, [c]);
+    const scopeUrlKeys = resolveOverviewActiveOrSelectedScopeUrlKeys(
+      c.selectedUrlKeys,
+      c.displayRows,
+      row?.url,
+    );
+    void c.handleOptimizeAll({ scopeUrlKeys });
+  }, [c, row?.url]);
 
   return { handleAutoSeo, fullAutoRunning, passageStatus, setPassageStatus };
 }

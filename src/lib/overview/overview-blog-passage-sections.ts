@@ -29,6 +29,7 @@ import {
   parseSeoResearchBrief,
 } from "@/lib/content-optimization/seo-research-brief-for-optimize";
 import { firstPartyAuthorityBlockFromBrief } from "@/lib/content-optimization/first-party-authority-prompt";
+import { rewritePassageH3Headings } from "@/lib/overview/overview-blog-passage-h3";
 
 function formatPassageResearchBriefGrounding(
   seoResearchBrief?: string,
@@ -231,7 +232,7 @@ export function stitchOverviewBlogPostHtml(args: {
   );
 }
 
-export type PassageRewriteMode = "header" | "copy" | "both";
+export type PassageRewriteMode = "header" | "h3" | "copy" | "both" | "links";
 
 const PassageSectionHeaderModelSchema = z.object({
   title: z.string().nullish(),
@@ -281,13 +282,14 @@ export async function rewriteBlogPassageSection(args: {
     alreadyCovered,
   } = args;
 
+  const headingOnly = mode === "header" || mode === "h3";
   const lockedLinks =
-    siteUrl?.trim() && mode !== "header"
+    siteUrl?.trim() && !headingOnly
       ? extractExactInternalLinkTagsFromHtml(section.bodyHtml, siteUrl.trim(), pageUrl)
       : [];
 
   let resolvedLinkCandidates: SitemapFuzzyLinkCandidate[] = sitemapLinkCandidates ?? [];
-  if (mode !== "header" && resolvedLinkCandidates.length === 0 && (siteId || siteUrl)) {
+  if (!headingOnly && resolvedLinkCandidates.length === 0 && (siteId || siteUrl)) {
     const pool = await resolveSitemapFuzzyLinkPool({
       siteId,
       pageUrl,
@@ -355,6 +357,75 @@ export async function rewriteBlogPassageSection(args: {
     return {
       title,
       bodyHtml: section.bodyHtml,
+    };
+  }
+
+  if (mode === "h3") {
+    return rewritePassageH3Headings({
+      sectionTitle: section.title,
+      bodyHtml: section.bodyHtml,
+      siblingTitles,
+      articleTitle,
+      focusKeyword,
+      businessName,
+      siteId,
+      apiKey,
+    });
+  }
+
+  if (mode === "links") {
+    const system = [
+      "You are a Pulse Engine AISEO Section Links Editor.",
+      "Redo ONLY the internal links inside this one section. Keep the heading fixed. Keep the section meaning, facts, and paragraph structure.",
+      'Return JSON only: {"bodyHtml":"..."}.',
+      "Do NOT include the outer <h2> tag in bodyHtml.",
+      "LINKS ONLY: replace weak or wrong <a href> tags and weave 1 to 3 contextual internal links using URLs from SITEMAP INTERNAL LINK TARGETS (prioritize [PRODUCT / PAGE] over [BLOG POST], never entity or service-area URLs).",
+      "Do NOT rewrite the section from scratch. Do NOT synonym-swap. Do NOT add new H3s, tables, or lists unless they already exist.",
+      "Front-load links in the opening clause or first half of sentences. Never dump links at the end of a paragraph or as a bare link list.",
+      "Every <a> wraps 2 to 6 visible words. No empty <a>. Never self-link the page URL.",
+      "Valid HTML only. Never write process commentary, drafting notes, or meta talk about links.",
+    ].join(" ");
+
+    const user = [
+      `Article title: ${articleTitle || "(untitled)"}`,
+      `Focus keyword: ${focusKeyword || "(none)"}`,
+      businessName ? `Business name: ${businessName}` : "",
+      pageUrl?.trim()
+        ? `Page URL (forbidden as href / self-link): ${pageUrl.trim()}`
+        : "Page URL (forbidden as href / self-link): unknown - still never link a page to itself.",
+      `Fixed H2 heading (do not change): ${section.title}`,
+      `SECTION HTML TO RELINK (preserve prose; redo internal links only):\n${section.bodyHtml}`,
+      lockedLinksBlock,
+      'Return JSON only: {"bodyHtml":"..."}',
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const { content } = await callAgentCategoryOpenRouterChat({
+      category: "blog",
+      siteId,
+      apiKey,
+      system,
+      user,
+      temperature: 0.45,
+      maxTokens: 4096,
+      responseFormat: { type: "json_object" },
+      useMasterInstructions: true,
+      useWordBlacklist: true,
+    });
+
+    const parsed = parseModelJson(content, PassageSectionCopyModelSchema, "passage section");
+    const rawBody = parsed.bodyHtml?.trim();
+    if (!rawBody) {
+      throw new Error("Links rewrite returned empty bodyHtml in JSON.");
+    }
+    const bodyHtml = normalizeSectionProseHtml(rawBody);
+    if (!prosePlainText(bodyHtml).trim()) {
+      throw new Error("Links rewrite bodyHtml was empty after normalize.");
+    }
+    return {
+      title: section.title,
+      bodyHtml,
     };
   }
 

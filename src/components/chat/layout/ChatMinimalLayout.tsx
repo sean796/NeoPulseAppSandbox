@@ -161,8 +161,8 @@ export function ChatMinimalLayout({ vm }: Props): React.ReactElement {
           {...mainZone}
           className={cn(mainZone.className, "flex h-full min-h-0 min-w-0 flex-col overflow-hidden")}
         >
-          <div className={cn(CHAT_CHANNEL_BAR_CLASS, "flex-col items-stretch gap-0 px-0 py-0")}>
-            <div className="flex shrink-0 items-center gap-2 px-4 py-2">
+          <div className={cn(CHAT_CHANNEL_BAR_CLASS, "h-auto flex-col items-stretch gap-0 px-0 py-0")}>
+            <div className="flex h-11 shrink-0 items-center gap-2 px-4">
               {activeChannelId ? (
                 threadRoot ? (
                   <>
@@ -210,6 +210,7 @@ export function ChatMinimalLayout({ vm }: Props): React.ReactElement {
                       ) : (
                         <Button
                           variant="quiet"
+                          className="min-w-0 truncate"
                           onClick={() => {
                             if (!canEditTopic || !activeChannel) return;
                             setTopicDraft(activeChannel.topic ?? "");
@@ -231,6 +232,7 @@ export function ChatMinimalLayout({ vm }: Props): React.ReactElement {
                       {inFloHuddle ? (
                         <Button
                           type="button"
+                          className="gap-1.5 text-primary"
                           onClick={() => setHuddleSidebarOpen((open) => !open)}
                         >
                           <Radio className="h-4 w-4" />
@@ -239,6 +241,7 @@ export function ChatMinimalLayout({ vm }: Props): React.ReactElement {
                       ) : showHuddleButton ? (
                         <Button
                           type="button"
+                          className="gap-1.5"
                           onClick={() => void handleStartHuddle()}
                         >
                           <Radio className="h-4 w-4" />
@@ -250,6 +253,7 @@ export function ChatMinimalLayout({ vm }: Props): React.ReactElement {
                         onChange={(e) => setMessageSearchQuery(e.target.value)}
                         placeholder="Search messages"
                         aria-label="Search messages"
+                        className="w-52 shrink-0"
                       />
                       {themePrefs.behavior.showTypingIndicators && typingUsers.length > 0 ? (
                         <span className={cn("hidden break-words text-base italic sm:block", CHAT_TEXT_MUTED)}>

@@ -30,7 +30,7 @@ describe("StudioLeftDockFrame", () => {
     expect(row1Idx).toBeGreaterThan(siteIdx);
   });
 
-  it("keeps a fixed h-11 first band", () => {
+  it("places Posts and Search side by side with Search at 70%", () => {
     const html = renderToStaticMarkup(
       createElement(StudioLeftDockFrame, {
         ariaLabel: "Test dock",
@@ -41,7 +41,9 @@ describe("StudioLeftDockFrame", () => {
       }),
     );
 
-    expect(html).toContain("h-11");
+    expect(html).toContain("w-[30%]");
+    expect(html).toContain("flex-[0_0_70%]");
     expect(html).toContain("Posts");
+    expect(html).toContain("Search");
   });
 });

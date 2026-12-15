@@ -129,11 +129,12 @@ export function useOverviewTabSitemapLoad({
     async (
       activeSite: WordPressSite,
       source: OverviewSitemapSource,
-      options?: LoadOptions,
+      options?: LoadOptions & { restoreRowsOnFailure?: OverviewRow[] },
     ): Promise<void> => {
       const force = options?.force === true;
       const preferNeoMcp = options?.preferNeoMcp === true;
       const generation = options?.generation ?? loadGenerationRef.current;
+      const restoreRowsOnFailure = options?.restoreRowsOnFailure ?? [];
 
       if (!canLoadOverviewSitemapSource(activeSite, source)) {
         return;
@@ -152,9 +153,27 @@ export function useOverviewTabSitemapLoad({
       const applyToUi =
         options?.applyToUi !== false && source === sitemapSourceRef.current;
 
+      const restorePreviousRows = () => {
+        if (
+          !applyToUi ||
+          isStaleLoad(generation) ||
+          source !== sitemapSourceRef.current ||
+          restoreRowsOnFailure.length === 0
+        ) {
+          return;
+        }
+        setRows(restoreRowsOnFailure);
+        rowsRef.current = restoreRowsOnFailure;
+        setOverviewRowsSessionCache(activeSite.id, source, restoreRowsOnFailure);
+      };
+
       const commitRows = (rowsToStore: OverviewRow[]) => {
         const filtered = rowsToStore.filter((row) => Boolean(row.url?.trim()));
         if (!filtered.length) return;
+        if (force) {
+          clearOverviewRowsSessionCache(activeSite.id);
+          clearEntitySiteWarmCache(activeSite.id);
+        }
         setOverviewRowsSessionCache(activeSite.id, source, filtered);
         setOverviewSitemapLoadFingerprint(
           activeSite.id,
@@ -185,10 +204,9 @@ export function useOverviewTabSitemapLoad({
                 ((row.title || row.pageHeading || "").trim().length > 0),
             )));
 
-      if (force && applyToUi && !isStaleLoad(generation)) {
-        setRows([]);
-        rowsRef.current = [];
-      } else if (hasImmediateRows && applyToUi && !isStaleLoad(generation)) {
+      // Keep the current list painted during force refresh so a failed inventory
+      // pull cannot leave the dock at 0 articles.
+      if (hasImmediateRows && applyToUi && !isStaleLoad(generation)) {
         if (sessionRows.length) {
           setRows(sessionRows);
         }
@@ -200,7 +218,9 @@ export function useOverviewTabSitemapLoad({
           source,
         );
 
-        const sessionByUrl = new Map(sessionRows.map((r) => [r.url, r]));
+        const sessionByUrl = new Map(
+          (force ? restoreRowsOnFailure : sessionRows).map((r) => [r.url, r]),
+        );
 
         const inv = await prefetchOverviewInventory(activeSite, {
           downloadCsv: false,
@@ -217,6 +237,7 @@ export function useOverviewTabSitemapLoad({
         if (isStaleLoad(generation)) return;
 
         if (!inv.ok) {
+          restorePreviousRows();
           if (!silent || force) {
             notifyHeaderError(
               "WordPress load failed",
@@ -247,6 +268,7 @@ export function useOverviewTabSitemapLoad({
             : sessionFallbackUrls;
 
         if (!resolvedUrls.length) {
+          restorePreviousRows();
           if (!silent || force) {
             notify.error(NOTIFY_NO_PUBLISHED_URLS_FOUND_IN_WORDPRESS_INV);
           }
@@ -286,6 +308,7 @@ export function useOverviewTabSitemapLoad({
         if (isStaleLoad(generation)) return;
         commitRows(rowsToCommit);
       } catch (err: unknown) {
+        restorePreviousRows();
         const msg = err instanceof Error ? err.message : "Failed to load sitemap.";
         if (!silent || force) {
           notifyHeaderError("Load failed", msg, { duration: 10000 });
@@ -318,12 +341,11 @@ export function useOverviewTabSitemapLoad({
       const generation = loadGenerationRef.current;
       const force = options?.force === true;
       const preferNeoMcp = options?.preferNeoMcp === true;
-      if (force) {
-        clearOverviewRowsSessionCache(activeSite.id);
-        clearEntitySiteWarmCache(activeSite.id);
-        setRows([]);
-        rowsRef.current = [];
-      }
+      const restoreRowsOnFailure = force
+        ? rowsRef.current.filter((row) => Boolean(row.url?.trim()))
+        : [];
+      // Force refresh keeps the painted list and session/warm caches until a
+      // successful commit. Clearing first left Sync at 0 articles on WP failure.
       beginUiLoad(generation);
       try {
         await loadOverviewSource(activeSite, sitemapSourceRef.current, {
@@ -332,6 +354,7 @@ export function useOverviewTabSitemapLoad({
           applyToUi: true,
           generation,
           preferNeoMcp,
+          restoreRowsOnFailure,
         });
       } finally {
         endUiLoad(generation);

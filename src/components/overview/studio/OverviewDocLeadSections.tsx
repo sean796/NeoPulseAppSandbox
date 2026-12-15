@@ -38,8 +38,17 @@ export type OverviewDocAnswerSectionProps = Pick<
 > &
   Pick<
     OverviewDocSectionState,
-    "answerHtml" | "activeStepTitleKey" | "anyBusy" | "commitAnswerHtml"
-  >;
+    | "answerHtml"
+    | "activeStepTitleKey"
+    | "anyBusy"
+    | "commitAnswerHtml"
+    | "handleRewriteLeadLinks"
+    | "handleRewriteLeadH3"
+    | "handlePlaceLeadMedia"
+    | "handleSectionLocalImage"
+  > & {
+    handleSectionWikipediaLinks?: () => void | Promise<void>;
+  };
 
 export function OverviewDocAnswerSection({
   row,
@@ -51,6 +60,11 @@ export function OverviewDocAnswerSection({
   activeStepTitleKey,
   anyBusy,
   commitAnswerHtml,
+  handleRewriteLeadLinks,
+  handleRewriteLeadH3,
+  handlePlaceLeadMedia,
+  handleSectionLocalImage,
+  handleSectionWikipediaLinks,
 }: OverviewDocAnswerSectionProps) {
   if (!answerHtml) return null;
 
@@ -81,11 +95,27 @@ export function OverviewDocAnswerSection({
         aiActions={{
           disabled: anyBusy,
           onHeader: rewrite,
+          onH3: () => void handleRewriteLeadH3("answer"),
           onCopy: rewrite,
           onBoth: rewrite,
+          onLinks: () => void handleRewriteLeadLinks("answer"),
+          onWikipediaLinks: handleSectionWikipediaLinks
+            ? () => void handleSectionWikipediaLinks()
+            : undefined,
+          onImage: () => void handlePlaceLeadMedia("answer", "photo"),
+          onLocalImage: () => void handleSectionLocalImage(title),
+          onVideo: () => void handlePlaceLeadMedia("answer", "video"),
           headerTitle: "Rewrite Answer heading",
+          h3Title: "Rewrite H3 subheadings in Answer",
           copyTitle: "Rewrite Answer copy",
-          bothTitle: "Rewrite Answer heading and copy",
+          bothTitle: "Rewrite Answer section heading and copy",
+          linksTitle: handleSectionWikipediaLinks
+            ? "Answer link options"
+            : "Redo internal links in this section",
+          wikipediaLinksTitle: "Insert Wikipedia citation",
+          imageTitle: "Answer image options",
+          localImageTitle: "Local image in Answer",
+          videoTitle: "Insert internal video in Answer",
         }}
         onChange={(nextBody) =>
           commitAnswerHtml(stitchLeadSectionHtml(answerHtml, title, nextBody))
@@ -101,8 +131,17 @@ export type OverviewDocOverviewSectionProps = Pick<
 > &
   Pick<
     OverviewDocSectionState,
-    "overviewHtml" | "activeStepTitleKey" | "anyBusy" | "commitOverviewHtml"
-  >;
+    | "overviewHtml"
+    | "activeStepTitleKey"
+    | "anyBusy"
+    | "commitOverviewHtml"
+    | "handleRewriteLeadLinks"
+    | "handleRewriteLeadH3"
+    | "handlePlaceLeadMedia"
+    | "handleSectionLocalImage"
+  > & {
+    handleSectionWikipediaLinks?: () => void | Promise<void>;
+  };
 
 export function OverviewDocOverviewSection({
   row,
@@ -114,6 +153,11 @@ export function OverviewDocOverviewSection({
   activeStepTitleKey,
   anyBusy,
   commitOverviewHtml,
+  handleRewriteLeadLinks,
+  handleRewriteLeadH3,
+  handlePlaceLeadMedia,
+  handleSectionLocalImage,
+  handleSectionWikipediaLinks,
 }: OverviewDocOverviewSectionProps) {
   if (!overviewHtml) return null;
 
@@ -147,11 +191,27 @@ export function OverviewDocOverviewSection({
         aiActions={{
           disabled: anyBusy,
           onHeader: rewrite,
+          onH3: () => void handleRewriteLeadH3("overview"),
           onCopy: rewrite,
           onBoth: rewrite,
+          onLinks: () => void handleRewriteLeadLinks("overview"),
+          onWikipediaLinks: handleSectionWikipediaLinks
+            ? () => void handleSectionWikipediaLinks()
+            : undefined,
+          onImage: () => void handlePlaceLeadMedia("overview", "photo"),
+          onLocalImage: () => void handleSectionLocalImage(title),
+          onVideo: () => void handlePlaceLeadMedia("overview", "video"),
           headerTitle: "Rewrite Overview heading",
+          h3Title: "Rewrite H3 subheadings in Overview",
           copyTitle: "Rewrite Overview copy",
-          bothTitle: "Rewrite Overview heading and copy",
+          bothTitle: "Rewrite Overview section heading and copy",
+          linksTitle: handleSectionWikipediaLinks
+            ? "Overview link options"
+            : "Redo internal links in this section",
+          wikipediaLinksTitle: "Insert Wikipedia citation",
+          imageTitle: "Overview image options",
+          localImageTitle: "Local image in Overview",
+          videoTitle: "Insert internal video in Overview",
         }}
         onChange={(nextBody) => commit(title, nextBody)}
       />

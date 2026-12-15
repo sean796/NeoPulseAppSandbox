@@ -108,8 +108,10 @@ export type TaskSummaryClientCard = {
   subtitle: string;
   /** Numeric website + AI visibility snapshot used to draw visual comparison bars and gauges. */
   metrics: TaskSummaryClientMetrics;
-  /** Completed Manager tasks for this site (max 3). Empty when none selected. */
+  /** Completed Manager tasks and audit runs for this site. Empty when none. */
   doneTasks: TaskSummaryListItem[];
+  /** Open/queued Manager tasks for this site (todo / in_progress). Empty when none. */
+  openTasks?: TaskSummaryListItem[];
   callout: string;
   enabled: boolean;
 };
@@ -433,26 +435,29 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
             aiSentimentScore: finiteOrNull(m.aiSentimentScore),
           }
         : { ...EMPTY_CARD_METRICS };
-      const doneTasks = Array.isArray(card.doneTasks)
-        ? card.doneTasks
-            .map((task, taskIndex) => {
-              if (typeof task === "string") return makeListItem(task, `done-${taskIndex}`);
-              if (task && typeof task === "object" && "text" in task) {
-                const item = task as Partial<TaskSummaryListItem>;
-                const text = String(item.text ?? "").trim();
-                if (!text) return null;
-                const url = normalizeTaskSummaryUrl(item.url);
-                return {
-                  id: String(item.id ?? `done-${taskIndex}`),
-                  text,
-                  enabled: item.enabled !== false,
-                  ...(url ? { url } : {}),
-                };
-              }
-              return null;
-            })
-            .filter((task): task is TaskSummaryListItem => Boolean(task))
-        : [];
+      const normalizeCardTasks = (list: unknown, prefix: string): TaskSummaryListItem[] =>
+        Array.isArray(list)
+          ? list
+              .map((task, taskIndex) => {
+                if (typeof task === "string") return makeListItem(task, `${prefix}-${taskIndex}`);
+                if (task && typeof task === "object" && "text" in task) {
+                  const item = task as Partial<TaskSummaryListItem>;
+                  const text = String(item.text ?? "").trim();
+                  if (!text) return null;
+                  const url = normalizeTaskSummaryUrl(item.url);
+                  return {
+                    id: String(item.id ?? `${prefix}-${taskIndex}`),
+                    text,
+                    enabled: item.enabled !== false,
+                    ...(url ? { url } : {}),
+                  };
+                }
+                return null;
+              })
+              .filter((task): task is TaskSummaryListItem => Boolean(task))
+          : [];
+      const doneTasks = normalizeCardTasks(card.doneTasks, "done");
+      const openTasks = normalizeCardTasks(card.openTasks, "open");
       return {
         id: String(card.id ?? `client-${siteId || index}`),
         siteId,
@@ -461,6 +466,7 @@ function normalizeClientCards(raw: unknown): TaskSummaryClientCard[] {
         subtitle: String(card.subtitle ?? "").trim(),
         metrics,
         doneTasks,
+        openTasks,
         callout: String(card.callout ?? "").trim(),
         enabled: card.enabled !== false,
       };

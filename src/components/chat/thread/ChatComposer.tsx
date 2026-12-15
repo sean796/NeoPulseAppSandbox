@@ -145,16 +145,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             }}
           />
         ) : null}
-        {!disabled && !compactToolbar ? (
-          <Button
-            size="icon" icon={Paperclip}
-            variant="quiet"
-            type="button"
-            disabled={uploading || sending}
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Attach file"
-          ></Button>
-        ) : null}
         <ChatRichEditor
           ref={editorRef}
           members={members}
@@ -167,15 +157,16 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           submitOnEnter={enterToSend}
           compactToolbar={compactToolbar}
           toolbarStart={
-            !disabled && compactToolbar ? (
+            !disabled ? (
               <Button
-                size="icon" icon={Paperclip}
+                size="icon"
+                icon={Paperclip}
                 variant="quiet"
                 type="button"
                 disabled={uploading || sending}
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Attach file"
-              ></Button>
+              />
             ) : undefined
           }
         />

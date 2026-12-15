@@ -336,6 +336,7 @@ class Neo_Pulse_App_Loader {
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-presets.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-revisions.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-store.php';
+		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-live-view.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-service.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-widget-ops.php';
 		require_once NEO_PULSE_APP_PLUGIN_DIR . 'includes/design-surface/class-design-surface-guide.php';

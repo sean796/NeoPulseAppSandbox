@@ -389,32 +389,40 @@ export function MobileChatScreen({
           if (!open) vm.setEditTarget(null);
         }}
       >
-        <DialogContent className="bg-white text-black sm:max-w-lg">
+        <DialogContent className="rounded-none border-0 bg-black text-foreground sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-base">Edit message</DialogTitle>
           </DialogHeader>
           {vm.editTarget ? (
             <>
-              <ChatRichEditor
-                ref={vm.editEditorRef}
-                key={vm.editTarget.id}
-                members={vm.mentionMembers}
-                content={vm.editTarget.bodyHtml}
-                disabled={vm.editBusy}
-                placeholder="Edit message…"
-                onChange={vm.setEditHtml}
-                onSubmit={() => void vm.handleSaveEdit()}
-                showAiToolbar={!vm.editBusy}
-                submitOnEnter={false}
-              />
-              <ChatDraftLinkPreviews teamId={vm.teamId} html={vm.editHtml} className="rounded-md border border-border" />
+              <div className="border border-white/10 bg-ui-field">
+                <ChatRichEditor
+                  ref={vm.editEditorRef}
+                  key={vm.editTarget.id}
+                  members={vm.mentionMembers}
+                  content={vm.editTarget.bodyHtml}
+                  disabled={vm.editBusy}
+                  placeholder="Edit message…"
+                  onChange={vm.setEditHtml}
+                  onSubmit={() => void vm.handleSaveEdit()}
+                  showAiToolbar={!vm.editBusy}
+                  submitOnEnter={false}
+                />
+              </div>
+              <ChatDraftLinkPreviews teamId={vm.teamId} html={vm.editHtml} className="rounded-none border border-border" />
             </>
           ) : null}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" type="button" onClick={() => vm.setEditTarget(null)}>
               Cancel
             </Button>
-            <Button variant="run" type="button" disabled={vm.editBusy} onClick={() => void vm.handleSaveEdit()}>
+            <Button
+              variant="tool"
+              type="button"
+              disabled={vm.editBusy}
+              className={cn("text-primary", vm.editBusy && "animate-meta-opt-breathe")}
+              onClick={() => void vm.handleSaveEdit()}
+            >
               Save
             </Button>
           </div>

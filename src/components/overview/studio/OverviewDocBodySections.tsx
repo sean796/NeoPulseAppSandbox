@@ -72,11 +72,17 @@ export type OverviewDocPassageSectionsProps = Pick<
     | "commitCoreArticleBodyHtml"
     | "handleRewriteBlogPassage"
     | "handleRewriteElementorPassage"
+    | "handlePlaceBlogPassageMedia"
+    | "handlePlaceElementorPassageMedia"
+    | "handleSectionLocalImage"
     | "passageProseEditorKey"
     | "anyBusy"
     | "activeStepTitleKey"
     | "rewritingPassageKey"
-  >;
+  > & {
+    /** Entity (SAP) only; omit on pages/posts so Links stays a single button. */
+    handleSectionWikipediaLinks?: () => void | Promise<void>;
+  };
 
 export function OverviewDocPassageSections({
   busy,
@@ -90,6 +96,10 @@ export function OverviewDocPassageSections({
   commitCoreArticleBodyHtml,
   handleRewriteBlogPassage,
   handleRewriteElementorPassage,
+  handlePlaceBlogPassageMedia,
+  handlePlaceElementorPassageMedia,
+  handleSectionLocalImage,
+  handleSectionWikipediaLinks,
   passageProseEditorKey,
   anyBusy,
   activeStepTitleKey,
@@ -100,12 +110,20 @@ export function OverviewDocPassageSections({
         {isElementorRow && elementorSections.length > 0 ? (
           elementorSections.map((sec, secIdx) => {
             const isHeaderRunning = rewritingPassageKey === `${sec.id}:header`;
+            const isH3Running = rewritingPassageKey === `${sec.id}:h3`;
             const isCopyRunning = rewritingPassageKey === `${sec.id}:copy`;
             const isBothRunning = rewritingPassageKey === `${sec.id}:both`;
+            const isLinksRunning = rewritingPassageKey === `${sec.id}:links`;
+            const isImageRunning = rewritingPassageKey === `${sec.id}:image`;
+            const isVideoRunning = rewritingPassageKey === `${sec.id}:video`;
             const isPassageActive =
               isHeaderRunning ||
+              isH3Running ||
               isCopyRunning ||
               isBothRunning ||
+              isLinksRunning ||
+              isImageRunning ||
+              isVideoRunning ||
               (busy &&
                 activeStepTitleKey.length > 0 &&
                 sec.title.trim().toLowerCase() === activeStepTitleKey);
@@ -133,11 +151,27 @@ export function OverviewDocPassageSections({
                   aiActions={{
                     disabled: anyBusy,
                     onHeader: () => void handleRewriteElementorPassage(secIdx, "header"),
+                    onH3: () => void handleRewriteElementorPassage(secIdx, "h3"),
                     onCopy: () => void handleRewriteElementorPassage(secIdx, "copy"),
                     onBoth: () => void handleRewriteElementorPassage(secIdx, "both"),
+                    onLinks: () => void handleRewriteElementorPassage(secIdx, "links"),
+                    onWikipediaLinks: handleSectionWikipediaLinks
+                      ? () => void handleSectionWikipediaLinks()
+                      : undefined,
+                    onImage: () => void handlePlaceElementorPassageMedia(secIdx, "photo"),
+                    onLocalImage: () => void handleSectionLocalImage(sec.title),
+                    onVideo: () => void handlePlaceElementorPassageMedia(secIdx, "video"),
                     headerTitle: "Rewrite H2 heading",
+                    h3Title: "Rewrite H3 subheadings in this section",
                     copyTitle: "Rewrite passage copy",
-                    bothTitle: "Rewrite both H2 and passage copy",
+                    bothTitle: "Rewrite this section heading and copy",
+                    linksTitle: handleSectionWikipediaLinks
+                      ? "Section link options"
+                      : "Redo internal links in this section",
+                    wikipediaLinksTitle: "Insert Wikipedia citation",
+                    imageTitle: "Section image options",
+                    localImageTitle: "Local image for this section",
+                    videoTitle: "Insert internal video for this section",
                   }}
                   onChange={(nextHtml) => commitElementorSection(sec.id, { bodyHtml: nextHtml })}
                 />
@@ -156,12 +190,20 @@ export function OverviewDocPassageSections({
               return null;
             }
             const isHeaderRunning = rewritingPassageKey === `h2-${secIdx}:header`;
+            const isH3Running = rewritingPassageKey === `h2-${secIdx}:h3`;
             const isCopyRunning = rewritingPassageKey === `h2-${secIdx}:copy`;
             const isBothRunning = rewritingPassageKey === `h2-${secIdx}:both`;
+            const isLinksRunning = rewritingPassageKey === `h2-${secIdx}:links`;
+            const isImageRunning = rewritingPassageKey === `h2-${secIdx}:image`;
+            const isVideoRunning = rewritingPassageKey === `h2-${secIdx}:video`;
             const isPassageActive =
               isHeaderRunning ||
+              isH3Running ||
               isCopyRunning ||
               isBothRunning ||
+              isLinksRunning ||
+              isImageRunning ||
+              isVideoRunning ||
               (busy &&
                 activeStepTitleKey.length > 0 &&
                 titleKey === activeStepTitleKey);
@@ -186,11 +228,27 @@ export function OverviewDocPassageSections({
                   aiActions={{
                     disabled: anyBusy,
                     onHeader: () => void handleRewriteBlogPassage(secIdx, "header"),
+                    onH3: () => void handleRewriteBlogPassage(secIdx, "h3"),
                     onCopy: () => void handleRewriteBlogPassage(secIdx, "copy"),
                     onBoth: () => void handleRewriteBlogPassage(secIdx, "both"),
+                    onLinks: () => void handleRewriteBlogPassage(secIdx, "links"),
+                    onWikipediaLinks: handleSectionWikipediaLinks
+                      ? () => void handleSectionWikipediaLinks()
+                      : undefined,
+                    onImage: () => void handlePlaceBlogPassageMedia(secIdx, "photo"),
+                    onLocalImage: () => void handleSectionLocalImage(sec.title),
+                    onVideo: () => void handlePlaceBlogPassageMedia(secIdx, "video"),
                     headerTitle: "Rewrite this H2 heading",
+                    h3Title: "Rewrite H3 subheadings in this section",
                     copyTitle: "Optimize this passage's copy in place",
-                    bothTitle: "Optimize both H2 heading and passage copy",
+                    bothTitle: "Rewrite this section heading and copy",
+                    linksTitle: handleSectionWikipediaLinks
+                      ? "Section link options"
+                      : "Redo internal links in this section",
+                    wikipediaLinksTitle: "Insert Wikipedia citation",
+                    imageTitle: "Section image options",
+                    localImageTitle: "Local image for this section",
+                    videoTitle: "Insert internal video for this section",
                   }}
                   onChange={(nextHtml) =>
                     commitPassageSectionPatch(secIdx, { bodyHtml: nextHtml })
@@ -249,7 +307,7 @@ export function OverviewDocFaqSection({
               )}
             >
               <CircleHelp className="h-4 w-4 text-primary" aria-hidden />
-              <span>Frequently Asked Questions ({faqEntries.length})</span>
+              <span>Frequently Asked Questions</span>
             </div>
             <button
               type="button"

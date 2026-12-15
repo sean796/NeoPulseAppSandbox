@@ -62,6 +62,12 @@ function ToolbarButton({
       variant="quiet"
       type="button"
       aria-label={label}
+      aria-pressed={active}
+      className={cn(
+        CHAT_ICON_BTN_CLASS,
+        "h-8 w-8 px-0",
+        active && "bg-[hsl(var(--chat-row-hover))] text-[hsl(var(--chat-accent))]",
+      )}
       onClick={onClick}
     >
       {children}
@@ -170,7 +176,7 @@ export const ChatRichEditor = forwardRef<ChatRichEditorHandle, ChatRichEditorPro
   return (
     <div className={cn(CHAT_EDITOR_ROOT_CLASS, className)}>
       <div className={cn(CHAT_EDITOR_TOOLBAR_CLASS, compactToolbar && "chat-editor-toolbar--compact")}>
-        <div className={cn(compactToolbar && "chat-editor-format-row flex min-w-0 flex-1 items-center")}>
+        <div className={cn("flex min-w-0 flex-1 items-center gap-0.5", compactToolbar && "chat-editor-format-row")}>
           {toolbarStart}
           <ToolbarButton
             label="Bold"

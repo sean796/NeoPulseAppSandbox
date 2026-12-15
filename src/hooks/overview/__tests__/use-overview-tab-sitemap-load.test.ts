@@ -46,6 +46,9 @@ describe("useOverviewTabSitemapLoad contract", () => {
     expect(src).not.toMatch(/loadOverviewRowBodyContent/);
     expect(src).not.toMatch(/ensureOverviewInventoryIncludesContent/);
     expect(src).toMatch(/includeContent:\s*true/);
+    expect(src).toMatch(/restoreRowsOnFailure/);
+    expect(src).toMatch(/restorePreviousRows/);
+    expect(src).toMatch(/Keep the current list painted during force refresh/);
   });
 
   it("session cache hit returns rows without clearing grid", () => {

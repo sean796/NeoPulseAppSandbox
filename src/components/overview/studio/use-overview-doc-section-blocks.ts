@@ -7,6 +7,8 @@ import {
 } from "@/lib/elementor-page-content/apply-elementor-section-copy";
 import { elementorSectionHeadersFromCachedRow } from "@/lib/elementor-page-content/elementor-section-headers-from-cache";
 import { normalizeSectionProseHtml, prosePlainText } from "@/lib/elementor-page-content/extract-text-editor-prose";
+import { ensureCommunicationLinksInHtml } from "@/lib/content-generation/nap-audit";
+import { optWandSplashKindFromMode } from "@/components/overview/studio/opt-wand-splash-kinds";
 import { parseFaqEntries, serializeFaqEntriesPlain } from "@/lib/faq-entries";
 import {
   appendFaqSectionToPostHtml,
@@ -33,12 +35,19 @@ import {
 import { extractIllustrativeSectionHtml } from "@/lib/overview/overview-blog-scenario-section";
 import { isWikipediaHref } from "@/lib/overview/overview-blog-wikipedia-link-insert";
 import { extractFaqFromPostHtml } from "@/lib/overview/overview-row-scrape";
+import { wrapOverviewSectionHtml } from "@/lib/overview/wrap-overview-section-html";
+import {
+  placeHunterDouglasSectionMedia,
+  prependSectionMediaMarkup,
+  type PlaceSectionMediaKind,
+} from "@/lib/hunter-douglas-sitemap/hunter-douglas-sitemap-api";
 import type { OverviewDocSectionBlocksProps } from "./overview-doc-section-block-types";
 
 export function useOverviewDocSectionBlocks({
   row,
   rowIndex,
   sitemapSource,
+  site,
   siteId,
   siteUrl,
   businessName,
@@ -141,7 +150,7 @@ export function useOverviewDocSectionBlocks({
   };
 
   const commitAnswerHtml = (nextAnswerHtml: string) => {
-    const normalized = normalizeSectionProseHtml(nextAnswerHtml);
+    const normalized = ensureCommunicationLinksInHtml(normalizeSectionProseHtml(nextAnswerHtml));
     const stitched = stitchHarnessSections(
       [normalized, overviewHtml, coreArticleBodyHtml, trailingFaqBlockHtml].filter((part) =>
         Boolean(part?.trim()),
@@ -154,7 +163,7 @@ export function useOverviewDocSectionBlocks({
   };
 
   const commitOverviewHtml = (nextOverviewHtml: string) => {
-    const normalized = normalizeSectionProseHtml(nextOverviewHtml);
+    const normalized = ensureCommunicationLinksInHtml(normalizeSectionProseHtml(nextOverviewHtml));
     const stitched = stitchHarnessSections(
       [answerHtml, normalized, coreArticleBodyHtml, trailingFaqBlockHtml].filter((part) =>
         Boolean(part?.trim()),
@@ -190,7 +199,7 @@ export function useOverviewDocSectionBlocks({
         title: nextTitle,
         bodyHtml:
           patch.bodyHtml != null
-            ? normalizeSectionProseHtml(patch.bodyHtml)
+            ? ensureCommunicationLinksInHtml(normalizeSectionProseHtml(patch.bodyHtml))
             : sec.bodyHtml,
       };
     });
@@ -219,11 +228,22 @@ export function useOverviewDocSectionBlocks({
     const beforeTitle = target.title;
     const key = `h2-${sectionIdx}:${mode}`;
     const total = parsedPassageDoc.sections.length;
+    const modeLabel =
+      mode === "header"
+        ? "H2"
+        : mode === "h3"
+          ? "H3"
+          : mode === "copy"
+            ? "Copy"
+            : mode === "links"
+              ? "Links"
+              : "Section";
     setRewritingPassageKey(key);
     onPassageStatusChange?.({
-      label: `Harness ${sectionIdx + 1}/${total}: ${target.title || `Section ${sectionIdx + 1}`}`,
+      label: `${modeLabel}: ${target.title || `Section ${sectionIdx + 1}`}`,
       current: sectionIdx + 1,
       total,
+      visual: optWandSplashKindFromMode(mode),
     });
     try {
       const siblingTitles = parsedPassageDoc.sections
@@ -242,7 +262,15 @@ export function useOverviewDocSectionBlocks({
         businessName,
       });
       const manualStep =
-        mode === "header" ? "Manual: H2" : mode === "copy" ? "Manual: Copy" : "Manual: H2 + copy";
+        mode === "header"
+          ? "Manual: H2"
+          : mode === "h3"
+            ? "Manual: H3"
+            : mode === "copy"
+              ? "Manual: Copy"
+              : mode === "links"
+                ? "Manual: Links"
+                : "Manual: H2 + copy";
       if (mode === "header") {
         recordOverviewStudioTextRevision({
           pageUrl: row.url,
@@ -282,7 +310,10 @@ export function useOverviewDocSectionBlocks({
     if (raw) {
       const normalizedPatch =
         patch.bodyHtml != null
-          ? { ...patch, bodyHtml: normalizeSectionProseHtml(patch.bodyHtml) }
+          ? {
+              ...patch,
+              bodyHtml: ensureCommunicationLinksInHtml(normalizeSectionProseHtml(patch.bodyHtml)),
+            }
           : patch;
       const nextJson = patchElementorSectionInJson(raw, sectionId, normalizedPatch);
       const headers = sectionOutlineFromJson(nextJson);
@@ -297,7 +328,9 @@ export function useOverviewDocSectionBlocks({
     const nextHeaders = elementorSections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       const nextBodyHtml =
-        patch.bodyHtml != null ? normalizeSectionProseHtml(patch.bodyHtml) : sec.bodyHtml;
+        patch.bodyHtml != null
+          ? ensureCommunicationLinksInHtml(normalizeSectionProseHtml(patch.bodyHtml))
+          : sec.bodyHtml;
       return {
         ...sec,
         title: patch.title ?? sec.title,
@@ -334,11 +367,22 @@ export function useOverviewDocSectionBlocks({
 
     const key = `${target.id}:${mode}`;
     const total = elementorSections.length;
+    const modeLabel =
+      mode === "header"
+        ? "H2"
+        : mode === "h3"
+          ? "H3"
+          : mode === "copy"
+            ? "Copy"
+            : mode === "links"
+              ? "Links"
+              : "Section";
     setRewritingPassageKey(key);
     onPassageStatusChange?.({
-      label: `Section ${sectionIdx + 1}/${total}: ${target.title || `Section ${sectionIdx + 1}`}`,
+      label: `${modeLabel}: ${target.title || `Section ${sectionIdx + 1}`}`,
       current: sectionIdx + 1,
       total,
+      visual: optWandSplashKindFromMode(mode),
     });
     const elBeforeBody = (target.bodyHtml || target.bodyText || "").trim();
     const elBeforeTitle = target.title;
@@ -365,7 +409,15 @@ export function useOverviewDocSectionBlocks({
         businessName,
       });
       const manualStep =
-        mode === "header" ? "Manual: H2" : mode === "copy" ? "Manual: Copy" : "Manual: H2 + copy";
+        mode === "header"
+          ? "Manual: H2"
+          : mode === "h3"
+            ? "Manual: H3"
+            : mode === "copy"
+              ? "Manual: Copy"
+              : mode === "links"
+                ? "Manual: Links"
+                : "Manual: H2 + copy";
       if (mode === "header") {
         recordOverviewStudioTextRevision({
           pageUrl: row.url,
@@ -418,6 +470,234 @@ export function useOverviewDocSectionBlocks({
     });
   };
 
+  const placeSectionMedia = async (opts: {
+    key: string;
+    kind: PlaceSectionMediaKind;
+    sectionTitle: string;
+    sectionHtml: string;
+    commitBody: (nextBodyHtml: string) => void;
+  }) => {
+    if (!site) {
+      notifyHeaderError("Media place failed", "Connect a site before placing Image or Video.");
+      return;
+    }
+    const label = opts.kind === "photo" ? "Image" : "Video";
+    setRewritingPassageKey(opts.key);
+    onPassageStatusChange?.({
+      label: `${label}: ${opts.sectionTitle.trim() || "section"}`,
+      current: 1,
+      total: 1,
+      visual: optWandSplashKindFromMode(opts.kind),
+    });
+    try {
+      const res = await placeHunterDouglasSectionMedia({
+        site,
+        kind: opts.kind,
+        sectionTitle: opts.sectionTitle,
+        sectionHtml: opts.sectionHtml,
+        focusKeyword: row.focusKeyword?.trim() || "",
+        articleTitle: row.aiTitle?.trim() || row.title || "",
+      });
+      if (!res.ok || !res.markup?.trim()) {
+        throw new Error(res.error || `Could not place ${label.toLowerCase()}.`);
+      }
+      const before = opts.sectionHtml;
+      const after = prependSectionMediaMarkup(before, res.markup);
+      recordOverviewStudioRevision({
+        pageUrl: row.url,
+        stepLabel: `Manual: ${label}`,
+        sectionTitle: opts.sectionTitle,
+        beforeHtml: before,
+        afterHtml: after,
+      });
+      opts.commitBody(after);
+    } catch (err) {
+      notifyHeaderError(
+        `${label} place failed`,
+        err instanceof Error ? err.message : `Could not place ${label.toLowerCase()}.`,
+      );
+    } finally {
+      setRewritingPassageKey(null);
+      onPassageStatusChange?.(null);
+    }
+  };
+
+  const handleSectionLocalImage = async (sectionTitle: string) => {
+    const heading = sectionTitle.trim();
+    if (!heading) return;
+    setRewritingPassageKey(`local-image:${heading}`);
+    onPassageStatusChange?.({
+      label: `Local image: ${heading}`,
+      current: 1,
+      total: 1,
+      visual: "local-image",
+    });
+    try {
+      await onAiInContentImage(rowIndex, { forcedSectionHeader: heading });
+    } finally {
+      setRewritingPassageKey(null);
+      onPassageStatusChange?.(null);
+    }
+  };
+
+  /** Entity (SAP) sitemap only: row-level Wikipedia citation insert. */
+  const handleSectionWikipediaLinks = async () => {
+    if (!isSapSource) return;
+    setRewritingPassageKey("wikipedia-links");
+    onPassageStatusChange?.({
+      label: "Wikipedia links",
+      current: 1,
+      total: 1,
+      visual: "wikipedia",
+    });
+    try {
+      await onAiWikipediaLink(rowIndex);
+    } finally {
+      setRewritingPassageKey(null);
+      onPassageStatusChange?.(null);
+    }
+  };
+
+  const handlePlaceBlogPassageMedia = async (secIdx: number, kind: PlaceSectionMediaKind) => {
+    const sec = parsedPassageDoc.sections[secIdx];
+    if (!sec) return;
+    await placeSectionMedia({
+      key: `h2-${secIdx}:${kind === "photo" ? "image" : "video"}`,
+      kind,
+      sectionTitle: sec.title,
+      sectionHtml: sec.bodyHtml,
+      commitBody: (next) => commitPassageSectionPatch(secIdx, { bodyHtml: next }),
+    });
+  };
+
+  const handlePlaceElementorPassageMedia = async (secIdx: number, kind: PlaceSectionMediaKind) => {
+    const sec = elementorSections[secIdx];
+    if (!sec) return;
+    const body = sec.bodyHtml || sec.bodyText || "";
+    await placeSectionMedia({
+      key: `${sec.id}:${kind === "photo" ? "image" : "video"}`,
+      kind,
+      sectionTitle: sec.title,
+      sectionHtml: body,
+      commitBody: (next) => commitElementorSection(sec.id, { bodyHtml: next }),
+    });
+  };
+
+  const handlePlaceLeadMedia = async (
+    lead: "answer" | "overview",
+    kind: PlaceSectionMediaKind,
+  ) => {
+    const sourceHtml = (lead === "answer" ? answerHtml : overviewHtml).trim();
+    if (!sourceHtml) return;
+    const floMatch = sourceHtml.match(
+      /^<div\b[^>]*class=["']flo-overview["'][^>]*>([\s\S]*)<\/div>\s*$/i,
+    );
+    const inner = floMatch ? floMatch[1].trim() : sourceHtml;
+    const titleMatch = inner.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    const title =
+      titleMatch?.[1]?.replace(/<[^>]+>/g, "").trim() ||
+      (lead === "answer" ? "Answer" : "Overview");
+    const body = inner.replace(/<h2[^>]*>[\s\S]*?<\/h2>/i, "").trim();
+    await placeSectionMedia({
+      key: `lead-${lead}:${kind === "photo" ? "image" : "video"}`,
+      kind,
+      sectionTitle: title,
+      sectionHtml: body,
+      commitBody: (nextBody) => {
+        const openAttrs = inner.match(/<h2([^>]*)>/i)?.[1] ?? "";
+        const stitched = `<h2${openAttrs}>${title}</h2>\n${nextBody}`;
+        if (lead === "answer") {
+          commitAnswerHtml(stitched);
+        } else {
+          commitOverviewHtml(wrapOverviewSectionHtml(stitched));
+        }
+      },
+    });
+  };
+
+  const rewriteLeadPassageMode = async (
+    kind: "answer" | "overview",
+    mode: "links" | "h3",
+  ) => {
+    const sourceHtml = (kind === "answer" ? answerHtml : overviewHtml).trim();
+    if (!sourceHtml) return;
+    const floMatch = sourceHtml.match(
+      /^<div\b[^>]*class=["']flo-overview["'][^>]*>([\s\S]*)<\/div>\s*$/i,
+    );
+    const inner = floMatch ? floMatch[1].trim() : sourceHtml;
+    const titleMatch = inner.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    const title =
+      titleMatch?.[1]?.replace(/<[^>]+>/g, "").trim() ||
+      (kind === "answer" ? "Answer" : "Overview");
+    const bodyHtml = inner.replace(/<h2[^>]*>[\s\S]*?<\/h2>/i, "").trim();
+    const h2Open = inner.match(/<h2([^>]*)>/i)?.[0] ?? "<h2>";
+    const modeLabel = mode === "h3" ? "H3" : "Links";
+    const key = `lead-${kind}:${mode}`;
+    setRewritingPassageKey(key);
+    onPassageStatusChange?.({
+      label: `${modeLabel}: ${title}`,
+      current: 1,
+      total: 1,
+      visual: optWandSplashKindFromMode(mode),
+    });
+    try {
+      const siblingTitles = parsedPassageDoc.sections.map((s) => s.title);
+      const res = await rewriteBlogPassageSection({
+        mode,
+        section: {
+          id: `lead-${kind}`,
+          index: 0,
+          h2OpenTag: h2Open.startsWith("<h2") ? h2Open : "<h2>",
+          title,
+          bodyHtml,
+        },
+        siblingTitles,
+        articleTitle: row.aiTitle?.trim() || row.title || "",
+        focusKeyword: row.focusKeyword?.trim() || "",
+        seoResearchBrief: row.seoResearch,
+        siteId,
+        siteUrl,
+        pageUrl: row.url,
+        businessName,
+      });
+      const nextBody = normalizeSectionProseHtml(res.bodyHtml ?? bodyHtml);
+      const openAttrs = inner.match(/<h2([^>]*)>/i)?.[1] ?? "";
+      const stitched = `<h2${openAttrs}>${title}</h2>\n${nextBody}`;
+      recordOverviewStudioRevision({
+        pageUrl: row.url,
+        stepLabel: `Manual: ${modeLabel}`,
+        sectionTitle: title,
+        beforeHtml: bodyHtml,
+        afterHtml: nextBody,
+      });
+      if (kind === "answer") {
+        commitAnswerHtml(stitched);
+      } else {
+        commitOverviewHtml(wrapOverviewSectionHtml(stitched));
+      }
+    } catch (err) {
+      notifyHeaderError(
+        `${modeLabel} rewrite failed`,
+        err instanceof Error
+          ? err.message
+          : mode === "h3"
+            ? "Could not rewrite H3 subheadings."
+            : "Could not redo section links.",
+      );
+    } finally {
+      setRewritingPassageKey(null);
+      onPassageStatusChange?.(null);
+    }
+  };
+
+  const handleRewriteLeadLinks = async (kind: "answer" | "overview") => {
+    await rewriteLeadPassageMode(kind, "links");
+  };
+
+  const handleRewriteLeadH3 = async (kind: "answer" | "overview") => {
+    await rewriteLeadPassageMode(kind, "h3");
+  };
+
   const anyBusy = busy || rewritingPassageKey !== null;
   return {
     activeStepTitleKey, rewritingPassageKey, isPagesSource, isSapSource,
@@ -425,6 +705,7 @@ export function useOverviewDocSectionBlocks({
     elementorSections, extractedLinks, internalLinks, wikiLinks, faqEntries, commitCoreArticleBodyHtml,
     commitAnswerHtml, commitOverviewHtml,
     commitPassageSectionPatch, passageProseEditorKey, handleRewriteBlogPassage, commitElementorSection, handleRewriteElementorPassage,
-    commitFaqEntry, anyBusy,
+    handlePlaceBlogPassageMedia, handlePlaceElementorPassageMedia, handlePlaceLeadMedia,
+    handleSectionLocalImage, handleSectionWikipediaLinks, handleRewriteLeadLinks, handleRewriteLeadH3, commitFaqEntry, anyBusy,
   };
 }

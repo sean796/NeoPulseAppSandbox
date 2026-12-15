@@ -10,6 +10,7 @@ export function OverviewDocSectionBlocks({
   row,
   rowIndex,
   sitemapSource,
+  site,
   siteId,
   siteUrl,
   businessName,
@@ -38,10 +39,12 @@ export function OverviewDocSectionBlocks({
     answerHtml, overviewHtml, coreArticleBodyHtml, parsedPassageDoc, elementorSections,
     faqEntries, commitCoreArticleBodyHtml, commitAnswerHtml, commitOverviewHtml,
     commitPassageSectionPatch,
-    passageProseEditorKey, handleRewriteBlogPassage, commitElementorSection, handleRewriteElementorPassage, commitFaqEntry,
-    anyBusy,
+    passageProseEditorKey, handleRewriteBlogPassage, commitElementorSection, handleRewriteElementorPassage,
+    handlePlaceBlogPassageMedia, handlePlaceElementorPassageMedia, handlePlaceLeadMedia,
+    handleSectionLocalImage, handleSectionWikipediaLinks, handleRewriteLeadLinks, handleRewriteLeadH3, commitFaqEntry,
+    anyBusy, isSapSource,
   } = useOverviewDocSectionBlocks({
-    row, rowIndex, sitemapSource, siteId, siteUrl, businessName, isElementorRow, bodyHtml, busy, onUpdateRow,
+    row, rowIndex, sitemapSource, site, siteId, siteUrl, businessName, isElementorRow, bodyHtml, busy, onUpdateRow,
     onAiAnswer, onAiOverview, onAiHeaders, onAiLinks, onAiWikipediaLink, onAiScenario, onAiInContentImage, onAiFaqAll,
     onAiFaqQuestion, onAiFaqAnswer, onAiElementorSection, onAiElementorSectionHeader, onAiElementorSectionContent,
     onPassageStatusChange, activeOptimizingSectionTitle,
@@ -59,6 +62,11 @@ export function OverviewDocSectionBlocks({
         activeStepTitleKey={activeStepTitleKey}
         anyBusy={anyBusy}
         commitAnswerHtml={commitAnswerHtml}
+        handleRewriteLeadLinks={handleRewriteLeadLinks}
+        handleRewriteLeadH3={handleRewriteLeadH3}
+        handlePlaceLeadMedia={handlePlaceLeadMedia}
+        handleSectionLocalImage={handleSectionLocalImage}
+        handleSectionWikipediaLinks={isSapSource ? handleSectionWikipediaLinks : undefined}
       />
       <OverviewDocOverviewSection
         row={row}
@@ -70,6 +78,11 @@ export function OverviewDocSectionBlocks({
         activeStepTitleKey={activeStepTitleKey}
         anyBusy={anyBusy}
         commitOverviewHtml={commitOverviewHtml}
+        handleRewriteLeadLinks={handleRewriteLeadLinks}
+        handleRewriteLeadH3={handleRewriteLeadH3}
+        handlePlaceLeadMedia={handlePlaceLeadMedia}
+        handleSectionLocalImage={handleSectionLocalImage}
+        handleSectionWikipediaLinks={isSapSource ? handleSectionWikipediaLinks : undefined}
       />
       <OverviewDocPassageSections
         busy={busy}
@@ -83,6 +96,10 @@ export function OverviewDocSectionBlocks({
         commitCoreArticleBodyHtml={commitCoreArticleBodyHtml}
         handleRewriteBlogPassage={handleRewriteBlogPassage}
         handleRewriteElementorPassage={handleRewriteElementorPassage}
+        handlePlaceBlogPassageMedia={handlePlaceBlogPassageMedia}
+        handlePlaceElementorPassageMedia={handlePlaceElementorPassageMedia}
+        handleSectionLocalImage={handleSectionLocalImage}
+        handleSectionWikipediaLinks={isSapSource ? handleSectionWikipediaLinks : undefined}
         passageProseEditorKey={passageProseEditorKey}
         anyBusy={anyBusy}
         activeStepTitleKey={activeStepTitleKey}

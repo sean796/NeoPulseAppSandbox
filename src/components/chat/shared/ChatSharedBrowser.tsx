@@ -7,7 +7,15 @@ import type { ChatActivityLogEntry } from "@/lib/chat-activity-log";
 import { activityLabel, isFileActivity, isLinkActivity } from "@/lib/chat-activity-log";
 import type { ChatChannel } from "@/lib/chat-types";
 import type { TeamMember } from "@/lib/teams-types";
-import { CHAT_TEXT_MUTED, CHAT_TEXT_PRIMARY, CHAT_HEADING_TEXT, CHAT_RIGHT_RAIL_CLASS, CHAT_BORDER_CLASS } from "@/components/chat/chat-theme";
+import {
+  CHAT_TEXT_MUTED,
+  CHAT_TEXT_PRIMARY,
+  CHAT_HEADING_TEXT,
+  CHAT_RIGHT_RAIL_CLASS,
+  CHAT_BORDER_CLASS,
+  CHAT_TAB_ACTIVE_CLASS,
+  CHAT_TAB_IDLE_CLASS,
+} from "@/components/chat/chat-theme";
 import { cn } from "@/lib/utils";
 import { Button, Field, SelectField } from "@/ui";
 
@@ -120,7 +128,7 @@ export function ChatSharedBrowser({
       style={zoneStyle}
       data-zone-theme={zoneTheme}
     >
-      <div className={cn("border-b px-4 py-3", CHAT_BORDER_CLASS)}>
+      <div className={cn("flex h-11 min-h-11 shrink-0 items-center border-b px-4", CHAT_BORDER_CLASS)}>
         <h3 className={cn("text-base font-bold", CHAT_HEADING_TEXT)}>Files &amp; links</h3>
       </div>
       <div className={cn("space-y-2 border-b px-4 py-3", CHAT_BORDER_CLASS)}>
@@ -128,9 +136,10 @@ export function ChatSharedBrowser({
         <div className="flex flex-wrap gap-1">
           {tabs.map((t) => (
             <Button
-              pressed={tab === t.id}
               variant="quiet"
               key={t.id}
+              aria-pressed={tab === t.id}
+              className={tab === t.id ? CHAT_TAB_ACTIVE_CLASS : CHAT_TAB_IDLE_CLASS}
               onClick={() => setTab(t.id)}
             >
               {t.label}
@@ -179,12 +188,13 @@ export function ChatSharedBrowser({
               <div key={entry.id} className="group chat-row-hover flex w-full items-center gap-3 px-4 py-3">
                 <Button
                   variant="quiet"
+                  className="h-auto min-w-0 flex-1 justify-start gap-3 px-0 py-0 text-left hover:bg-transparent"
                   onClick={() => handleClick(entry)}
                 >
                   {thumbUrl ? (
-                    <img src={thumbUrl} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+                    <img src={thumbUrl} alt="" className="h-12 w-12 shrink-0 rounded-none object-cover" />
                   ) : (
-                    <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded chat-chip text-base font-semibold", CHAT_TEXT_MUTED)}>
+                    <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-none chat-chip text-base font-semibold", CHAT_TEXT_MUTED)}>
                       {isLinkActivity(entry) ? "URL" : "File"}
                     </div>
                   )}

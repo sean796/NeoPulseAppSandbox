@@ -228,61 +228,32 @@ export function ChatSidebar({
 
 
     return (
-
       <div key={channel.id} className="group flex items-center gap-0.5">
-
         <Button
           variant="quiet"
-
+          className={cn(CHAT_SIDEBAR_ROW, "justify-start", rowActiveClass)}
           onClick={() => onSelectChannel(channel.id)}
-
         >
-
-          <span
-
-            className={cn(
-
-              "inline-flex shrink-0 items-center",
-
-              !isMinimal && active && CHAT_ACCENT_PILL_CLASS,
-
-            )}
-
-          >
-
+          <span className="inline-flex shrink-0 items-center">
             <Icon
               className={cn(
                 "h-4 w-4",
                 active ? (isMinimal ? "text-white" : "text-[hsl(var(--chat-accent))]") : CHAT_TEXT_MUTED,
               )}
             />
-
           </span>
-
-          <span className="min-w-0 flex-1 break-words">{label}</span>
-
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
           {huddle ? (
-
             <span className="chat-huddle-badge flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-base">
-
               <Radio className="h-3 w-3" />
-
               {huddle.participantCount}
-
             </span>
-
           ) : null}
-
           {(channel.unreadCount ?? 0) + (channel.threadUnreadCount ?? 0) > 0 ? (
-
-            <span className={cn("shrink-0", CHAT_UNREAD_BADGE)}>
-
+            <span className={cn("shrink-0 tabular-nums", CHAT_UNREAD_BADGE)}>
               {(channel.unreadCount ?? 0) + (channel.threadUnreadCount ?? 0)}
-
             </span>
-
           ) : null}
-
         </Button>
 
         {isMinimal && onToggleStarred ? (

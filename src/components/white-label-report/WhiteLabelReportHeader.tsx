@@ -88,8 +88,8 @@ export function WhiteLabelReportHeader({
                   className={cn(
                     "inline-flex h-full items-center border-b-[3px] px-4 text-base font-semibold tracking-wide transition-colors",
                     activeTab === tab.id
-                      ? "text-white"
-                      : "border-transparent text-white/70 hover:text-white",
+                      ? "opacity-100"
+                      : "border-transparent opacity-70 hover:opacity-100",
                   )}
                   style={
                     activeTab === tab.id
@@ -102,7 +102,7 @@ export function WhiteLabelReportHeader({
               ))
             ) : (
               <span
-                className="inline-flex h-full items-center border-b-[3px] px-3 text-base font-semibold text-white"
+                className="inline-flex h-full items-center border-b-[3px] px-3 text-base font-semibold"
                 style={{ borderBottomColor: "var(--wl-accent)" }}
                 aria-current="page"
               >
@@ -113,7 +113,7 @@ export function WhiteLabelReportHeader({
             {adsUrl ? (
               <a
                 href={adsUrl}
-                className="inline-flex h-full items-center border-b-[3px] border-transparent px-3 text-base text-white/70 underline-offset-4 hover:text-white hover:underline"
+                className="inline-flex h-full items-center border-b-[3px] border-transparent px-3 text-base opacity-70 underline-offset-4 hover:underline hover:opacity-100"
               >
                 Google Ads
               </a>

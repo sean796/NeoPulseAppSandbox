@@ -23,7 +23,7 @@ export function useOverviewAutoSeoRestart({
   rows: readonly OverviewRow[];
   selectedCount: number;
   replaceSelectedUrlKeys: (urls: readonly string[]) => void;
-  handleOptimizeAll: () => void | Promise<void>;
+  handleOptimizeAll: (opts?: { scopeUrlKeys?: ReadonlySet<string> }) => void | Promise<void>;
   enabled: boolean;
 }) {
   const [autoStartArmed, setAutoStartArmed] = useState(false);

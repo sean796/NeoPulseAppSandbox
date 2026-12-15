@@ -75,22 +75,62 @@ function siteNameFor(
   return siteNameById?.get(id) ?? id;
 }
 
-/** Pick the primary document/deliverable URL from task links (Google Docs first, then Drive, then first link). */
+const PREFERRED_DOC_LABEL_HINTS = [
+  "before and after",
+  "hand-off",
+  "handoff",
+  "audit",
+  "report",
+  "brief",
+];
+
+/** Extract the first Google Docs or Drive URL embedded inside free text (task description or note). */
+export function extractGoogleDocUrlFromText(text?: string | null): string | undefined {
+  const raw = (text ?? "").trim();
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+  if (!lower.includes("docs.google.com") && !lower.includes("drive.google.com")) {
+    return undefined;
+  }
+  const tokens = raw.split(/[\s<>"'()[\]]+/);
+  let driveFallback: string | undefined;
+  for (const token of tokens) {
+    const cleaned = token.replace(/[.,;:!?]+$/, "");
+    const normalized = normalizeTaskSummaryUrl(cleaned);
+    if (!normalized) continue;
+    const normLower = normalized.toLowerCase();
+    if (normLower.includes("docs.google.com")) return normalized;
+    if (!driveFallback && normLower.includes("drive.google.com")) {
+      driveFallback = normalized;
+    }
+  }
+  return driveFallback;
+}
+
+/** Pick the primary document/deliverable URL from task links (labeled Google Docs first, then any Docs, Drive, first link). */
 export function primaryTaskDocumentUrl(
   links?: Array<{ url?: string; label?: string }> | null,
 ): string | undefined {
   if (!Array.isArray(links) || links.length === 0) return undefined;
-  const valid: string[] = [];
+  const valid: Array<{ url: string; label: string }> = [];
   for (const entry of links) {
     const url = normalizeTaskSummaryUrl(entry?.url);
-    if (url) valid.push(url);
+    if (!url) continue;
+    const label = typeof entry?.label === "string" ? entry.label.trim().toLowerCase() : "";
+    valid.push({ url, label });
   }
   if (valid.length === 0) return undefined;
-  const doc = valid.find((url) => url.toLowerCase().includes("docs.google.com"));
-  if (doc) return doc;
-  const drive = valid.find((url) => url.toLowerCase().includes("drive.google.com"));
-  if (drive) return drive;
-  return valid[0];
+  const preferredDoc = valid.find(
+    (entry) =>
+      entry.url.toLowerCase().includes("docs.google.com") &&
+      PREFERRED_DOC_LABEL_HINTS.some((hint) => entry.label.includes(hint)),
+  );
+  if (preferredDoc) return preferredDoc.url;
+  const doc = valid.find((entry) => entry.url.toLowerCase().includes("docs.google.com"));
+  if (doc) return doc.url;
+  const drive = valid.find((entry) => entry.url.toLowerCase().includes("drive.google.com"));
+  if (drive) return drive.url;
+  return valid[0]!.url;
 }
 
 function sanitizeTaskLinks(links?: TaskLink[] | null): TaskLink[] {
@@ -113,12 +153,13 @@ function fromManagerTask(
   const names = ids.map((id) => siteNameFor(id, siteNameById));
   const primaryId = ids[0] ?? "";
   const links = sanitizeTaskLinks(task.links);
-  const docUrl = primaryTaskDocumentUrl(links);
+  const description = task.description?.trim() || "";
+  const docUrl = primaryTaskDocumentUrl(links) ?? extractGoogleDocUrlFromText(description);
   return {
     id: `manager-${task.id}`,
     source: "manager",
     title: task.title?.trim() || `Task #${task.id}`,
-    description: task.description?.trim() || "",
+    description,
     status: task.status,
     siteId: primaryId,
     siteName: siteNameFor(primaryId, siteNameById),
@@ -287,7 +328,7 @@ export function buildBaselineTaskSummaryDraft(args: {
     });
   draft.waitingOnYou = [];
   draft.clientCards = args.metrics
-    ? attachDoneTasksToCards(baselineClientCards(args.metrics), packet)
+    ? attachTasksToCards(baselineClientCards(args.metrics), packet)
     : [];
   draft.executiveDocs = [];
 
@@ -295,21 +336,82 @@ export function buildBaselineTaskSummaryDraft(args: {
 }
 
 const MAX_DONE_PER_CARD = 20;
+const MAX_OPEN_PER_CARD = 10;
 
-/** Put each site's completed tasks and deduped audit runs on the matching client card. */
-function attachDoneTasksToCards(
+function taskMatchesClientCard(
+  task: TaskSummarySourceTask,
+  cardSiteId: string,
+  cardNameLower: string,
+): boolean {
+  const ids = task.siteIds?.length ? task.siteIds : task.siteId ? [task.siteId] : [];
+  if (ids.includes(cardSiteId)) return true;
+
+  const names = task.siteNames?.length ? task.siteNames : task.siteName ? [task.siteName] : [];
+  if (cardNameLower && names.some((name) => name.trim().toLowerCase() === cardNameLower)) {
+    return true;
+  }
+
+  if (ids.length === 0 && cardNameLower) {
+    const titleLower = task.title.trim().toLowerCase();
+    if (titleLower.startsWith(cardNameLower)) {
+      const rest = titleLower.slice(cardNameLower.length).trimStart();
+      if (rest.startsWith(":") || rest.startsWith("-") || rest.startsWith("|")) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function dedupeCardTasks(tasks: TaskSummarySourceTask[]): TaskSummarySourceTask[] {
+  const seen = new Set<string>();
+  const out: TaskSummarySourceTask[] = [];
+  for (const task of tasks) {
+    if (seen.has(task.id)) continue;
+    seen.add(task.id);
+    out.push(task);
+  }
+  return out;
+}
+
+function resolveTaskUrl(task: TaskSummarySourceTask): string | undefined {
+  return (
+    normalizeTaskSummaryUrl(task.docUrl) ??
+    primaryTaskDocumentUrl(task.links) ??
+    extractGoogleDocUrlFromText(task.description)
+  );
+}
+
+/** Put each site's completed tasks, audit runs, and open/queued tasks on the matching client card. */
+function attachTasksToCards(
   cards: ReturnType<typeof baselineClientCards>,
   packet: TaskSummarySourcePacket,
 ) {
-  const bySite = new Map(packet.bySite.map((site) => [site.siteId, site.completedInPeriod]));
   return cards.map((card) => {
-    const completed = bySite.get(card.siteId) ?? [];
+    const cardNameLower = card.name.trim().toLowerCase();
+    const completed = dedupeCardTasks(
+      packet.completedInPeriod.filter((task) =>
+        taskMatchesClientCard(task, card.siteId, cardNameLower),
+      ),
+    );
+    const active = dedupeCardTasks(
+      packet.activeInHand.filter((task) =>
+        taskMatchesClientCard(task, card.siteId, cardNameLower),
+      ),
+    );
     return {
       ...card,
       doneTasks: completed.slice(0, MAX_DONE_PER_CARD).map((task) => {
-        const url = normalizeTaskSummaryUrl(task.docUrl) ?? primaryTaskDocumentUrl(task.links);
+        const url = resolveTaskUrl(task);
         const label = stripClientNamePrefix(task.title.trim() || "Untitled task", card.name);
         return makeListItem(label, `done-${card.siteId}-${task.id}`, url);
+      }),
+      openTasks: active.slice(0, MAX_OPEN_PER_CARD).map((task) => {
+        const url = resolveTaskUrl(task);
+        const base = stripClientNamePrefix(task.title.trim() || "Untitled task", card.name);
+        const due = formatDueDateLabel(task.dueDate);
+        const label = due ? `${base} (Due ${due})` : base;
+        return makeListItem(label, `open-${card.siteId}-${task.id}`, url);
       }),
     };
   });

@@ -45,7 +45,7 @@ export function ChatFloHuddleJoinPopup({
             <Button variant="quiet" type="button" onClick={onDismiss}>
               Dismiss
             </Button>
-            <Button variant="run" type="button" onClick={onJoin}>
+            <Button variant="tool" type="button" className="text-primary" onClick={onJoin}>
               Join
             </Button>
           </div>

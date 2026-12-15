@@ -35,7 +35,7 @@ class Neo_Pulse_App_Chat_Preferences {
 	public static function default_prefs( int $user_id ): array {
 		$user = Neo_Pulse_App_Teams_Store::get_user_by_id( $user_id );
 		return array(
-			'version'         => 2,
+			'version'         => 3,
 			'activePresetId'  => 'balanced',
 			'profile'         => array(
 				'displayName' => $user ? (string) $user['display_name'] : '',
@@ -45,11 +45,11 @@ class Neo_Pulse_App_Chat_Preferences {
 			),
 			'appearance'    => array(
 				'zoneThemes'      => array(
-					'left'  => 'light',
-					'main'  => 'light',
-					'right' => 'light',
+					'left'  => 'dark',
+					'main'  => 'dark',
+					'right' => 'dark',
 				),
-				'headingTheme'    => 'light',
+				'headingTheme'    => 'dark',
 				'accentPreset'    => 'brand',
 				'density'         => 'comfortable',
 				'fontScale'       => 'default',
@@ -114,12 +114,13 @@ class Neo_Pulse_App_Chat_Preferences {
 	 * @return array<string,mixed>
 	 */
 	private static function normalize_prefs( array $prefs ): array {
-		$prefs['version'] = 2;
+		$incoming_version = isset( $prefs['version'] ) ? (int) $prefs['version'] : 1;
+		$prefs['version'] = 3;
 		if ( ! isset( $prefs['appearance'] ) || ! is_array( $prefs['appearance'] ) ) {
 			return $prefs;
 		}
 		$appearance = $prefs['appearance'];
-		$legacy     = isset( $appearance['themeId'] ) ? (string) $appearance['themeId'] : 'light';
+		$legacy     = isset( $appearance['themeId'] ) ? (string) $appearance['themeId'] : 'dark';
 		if ( ! isset( $appearance['zoneThemes'] ) || ! is_array( $appearance['zoneThemes'] ) ) {
 			$appearance['zoneThemes'] = array(
 				'left'  => $legacy,
@@ -129,6 +130,22 @@ class Neo_Pulse_App_Chat_Preferences {
 		}
 		if ( ! isset( $appearance['headingTheme'] ) ) {
 			$appearance['headingTheme'] = $legacy;
+		}
+		$preset = isset( $prefs['activePresetId'] ) ? (string) $prefs['activePresetId'] : 'balanced';
+		if (
+			$incoming_version < 3 &&
+			'balanced' === $preset &&
+			'light' === ( $appearance['zoneThemes']['left'] ?? '' ) &&
+			'light' === ( $appearance['zoneThemes']['main'] ?? '' ) &&
+			'light' === ( $appearance['zoneThemes']['right'] ?? '' ) &&
+			'light' === ( $appearance['headingTheme'] ?? '' )
+		) {
+			$appearance['zoneThemes']   = array(
+				'left'  => 'dark',
+				'main'  => 'dark',
+				'right' => 'dark',
+			);
+			$appearance['headingTheme'] = 'dark';
 		}
 		unset( $appearance['themeId'] );
 		$prefs['appearance'] = $appearance;

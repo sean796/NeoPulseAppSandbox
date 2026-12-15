@@ -17,7 +17,7 @@ type PresetDef = {
 const BASE_APPEARANCE = defaultAppearance();
 
 const BASE_SNAPSHOT: Omit<ChatUserPreferences, "savedPresets" | "activePresetId" | "profile"> = {
-  version: 2,
+  version: 3,
   appearance: BASE_APPEARANCE,
   notifications: {
     mentions: true,
@@ -76,7 +76,7 @@ export const CHAT_BUILTIN_PRESETS: PresetDef[] = [
       ...BASE_SNAPSHOT,
       appearance: {
         ...BASE_APPEARANCE,
-        ...zones("light", "light", "light", "brand"),
+        ...zones("dark", "dark", "dark", "dark"),
         density: "comfortable",
       },
       notifications: {
@@ -201,20 +201,20 @@ export function deleteSavedPresetPatch(
 }
 
 export const CHAT_THEME_OPTIONS = [
-  { id: "light" as const, label: "Light" },
   { id: "dark" as const, label: "Dark" },
   { id: "midnight" as const, label: "Midnight" },
   { id: "high-contrast" as const, label: "High contrast" },
-  { id: "brand" as const, label: "Brand chartreuse" },
   { id: "slack" as const, label: "Aubergine" },
+  { id: "light" as const, label: "Light" },
+  { id: "brand" as const, label: "Brand chartreuse" },
 ];
 
 export const CHAT_ACCENT_OPTIONS = [
-  { id: "brand" as const, swatch: "bg-primary" },
-  { id: "blue" as const, swatch: "bg-blue-500" },
-  { id: "violet" as const, swatch: "bg-violet-500" },
-  { id: "rose" as const, swatch: "bg-rose-500" },
-  { id: "amber" as const, swatch: "bg-amber-500" },
+  { id: "brand" as const, label: "NEO Lime", color: "#84bd00", swatch: "bg-primary" },
+  { id: "blue" as const, label: "Blue", color: "#3b82f6", swatch: "bg-blue-500" },
+  { id: "violet" as const, label: "Violet", color: "#7c3aed", swatch: "bg-violet-500" },
+  { id: "rose" as const, label: "Rose", color: "#f43f5e", swatch: "bg-rose-500" },
+  { id: "amber" as const, label: "Amber", color: "#f59e0b", swatch: "bg-amber-500" },
 ];
 
 export const CHAT_TIMEZONE_OPTIONS = [

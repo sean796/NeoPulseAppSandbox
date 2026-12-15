@@ -31,11 +31,12 @@ describe("chat-preferences-presets", () => {
     expect(next.appearance.layoutMode).toBe("minimal");
   });
 
-  it("returns balanced as default built-in preset", () => {
+  it("returns balanced as default built-in preset using dark theme", () => {
     const preset = getBuiltinPreset("balanced");
     expect(preset?.label).toBe("Balanced");
     expect(preset?.snapshot.notifications.mentions).toBe(true);
-    expect(preset?.snapshot.appearance.zoneThemes.main).toBe("light");
+    expect(preset?.snapshot.appearance.zoneThemes.main).toBe("dark");
+    expect(preset?.snapshot.appearance.headingTheme).toBe("dark");
   });
 
   it("focus preset uses split zone themes", () => {
@@ -76,13 +77,52 @@ describe("chat preferences migration", () => {
     expect(normalized.headingTheme).toBe("dark");
   });
 
-  it("normalizeChatPreferences bumps version to 2", () => {
+  it("normalizeChatPreferences bumps version to 3", () => {
     const prefs = normalizeChatPreferences({
       version: 1,
       appearance: { themeId: "brand" } as never,
     });
-    expect(prefs.version).toBe(2);
+    expect(prefs.version).toBe(3);
     expect(prefs.appearance.zoneThemes.right).toBe("brand");
+  });
+
+  it("migrates untouched v2 balanced light default to dark theme", () => {
+    const prefs = normalizeChatPreferences({
+      version: 2,
+      activePresetId: "balanced",
+      appearance: {
+        zoneThemes: { left: "light", main: "light", right: "light" },
+        headingTheme: "light",
+        accentPreset: "brand",
+        density: "comfortable",
+        fontScale: "default",
+        sidebarSections: { channels: true, dms: true, mentions: true, alerts: false },
+        layoutMode: "default",
+        starredChannelIds: [],
+      },
+    });
+    expect(prefs.version).toBe(3);
+    expect(prefs.appearance.zoneThemes).toEqual({ left: "dark", main: "dark", right: "dark" });
+    expect(prefs.appearance.headingTheme).toBe("dark");
+  });
+
+  it("preserves explicit v3 light choice", () => {
+    const prefs = normalizeChatPreferences({
+      version: 3,
+      activePresetId: "balanced",
+      appearance: {
+        zoneThemes: { left: "light", main: "light", right: "light" },
+        headingTheme: "light",
+        accentPreset: "brand",
+        density: "comfortable",
+        fontScale: "default",
+        sidebarSections: { channels: true, dms: true, mentions: true, alerts: false },
+        layoutMode: "default",
+        starredChannelIds: [],
+      },
+    });
+    expect(prefs.appearance.zoneThemes).toEqual({ left: "light", main: "light", right: "light" });
+    expect(prefs.appearance.headingTheme).toBe("light");
   });
 });
 
@@ -101,15 +141,18 @@ describe("chat notification matchers", () => {
 describe("chat-theme-palettes", () => {
   it("chatRootDataAttrs exposes layout and theme attrs", () => {
     const attrs = chatRootDataAttrs(defaultChatPreferences().appearance);
-    expect(attrs["data-heading-theme"]).toBe("light");
+    expect(attrs["data-heading-theme"]).toBe("dark");
     expect(attrs["data-chat-accent"]).toBe("brand");
     expect(attrs["data-chat-layout"]).toBe("default");
     expect(attrs["data-chat-theme"]).toBeUndefined();
   });
 
-  it("chatZoneProps sets data-zone-theme per column", () => {
+  it("chatZoneProps sets data-zone-theme per column and maps UI field vars", () => {
     const props = chatZoneProps("midnight", "blue");
     expect(props["data-zone-theme"]).toBe("midnight");
-    expect(zoneThemeStyle("midnight", "blue")["--chat-bg"]).toBeTruthy();
+    const style = zoneThemeStyle("midnight", "blue") as Record<string, string>;
+    expect(style["--chat-bg"]).toBeTruthy();
+    expect(style["--foreground"]).toBe(style["--chat-text"]);
+    expect(style["--ui-field"]).toBe(style["--chat-field-bg"]);
   });
 });

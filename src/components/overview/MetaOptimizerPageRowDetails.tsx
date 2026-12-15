@@ -73,7 +73,10 @@ export interface MetaOptimizerPageRowDetailsProps {
   handleAiAnswerRow: (index: number) => void | Promise<void>;
   handleAiOverviewRow: (index: number) => void | Promise<void>;
   handleAiScenarioRow: (index: number) => void | Promise<void>;
-  handleAiInContentImageRow: (index: number) => void | Promise<void>;
+  handleAiInContentImageRow: (
+    index: number,
+    options?: { forcedSectionHeader?: string },
+  ) => void | Promise<void>;
   /** Shell-only tile: empty fields, actions disabled (no URLs loaded yet). */
   placeholder?: boolean;
   /** Nested inside compact accordion shell: skip outer row border/background. */

@@ -33,7 +33,7 @@ export function ChatIncomingCallModal({
             <PhoneOff className="h-4 w-4" />
             Decline
           </Button>
-          <Button variant="run" type="button" onClick={onAccept}>
+          <Button variant="tool" type="button" className="gap-1.5 text-primary" onClick={onAccept}>
             <Phone className="h-4 w-4" />
             Accept
           </Button>

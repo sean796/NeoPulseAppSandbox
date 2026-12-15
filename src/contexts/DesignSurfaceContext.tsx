@@ -17,9 +17,15 @@ import {
   type SurfaceId,
   type WidgetSurfaceLayout,
 } from "@/lib/design-surface/design-surface-widgets";
+import {
+  emptyUserLiveViewOwner,
+  resolveUserLiveViewSummary,
+  type UserLiveViewSummary,
+} from "@/lib/design-surface/user-live-view";
 
 export type DesignSurfaceContextValue = {
   design: DesignDocument;
+  liveView: UserLiveViewSummary;
   loaded: boolean;
   loadError: string | null;
   refresh: () => void;
@@ -33,21 +39,36 @@ export function DesignSurfaceProvider({ children }: { children: ReactNode }) {
   const userKey = (auth?.user?.email || "").trim().toLowerCase();
   const signedIn = Boolean(auth?.user);
   const factory = useMemo(() => factoryUserDesign(), []);
+  const owner = useMemo(
+    () =>
+      emptyUserLiveViewOwner({
+        userId: typeof auth?.user?.id === "number" ? auth.user.id : 0,
+        email: auth?.user?.email ?? "",
+        displayName: auth?.user?.displayName ?? "",
+      }),
+    [auth?.user?.displayName, auth?.user?.email, auth?.user?.id],
+  );
 
   const [state, setState] = useState<{
     key: string;
     design: DesignDocument | null;
+    liveView: UserLiveViewSummary | null;
     error: string | null;
-  }>({ key: "", design: null, error: null });
+  }>({ key: "", design: null, liveView: null, error: null });
   const [nonce, setNonce] = useState(0);
 
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
   const setDesignLocal = useCallback(
     (next: DesignDocument) => {
       applyAppDesignTokens(next);
-      setState({ key: userKey, design: next, error: null });
+      setState({
+        key: userKey,
+        design: next,
+        liveView: resolveUserLiveViewSummary(null, owner, next, "user"),
+        error: null,
+      });
     },
-    [userKey],
+    [owner, userKey],
   );
 
   useEffect(() => {
@@ -57,38 +78,51 @@ export function DesignSurfaceProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       if (res.ok === true) {
         applyAppDesignTokens(res.design);
-        setState({ key: userKey, design: res.design, error: null });
+        setState({
+          key: userKey,
+          design: res.design,
+          liveView: resolveUserLiveViewSummary(res.liveView, owner, res.design, "user"),
+          error: null,
+        });
       } else {
         logger.error("[design-surface] saved design could not load", res.error);
-        setState({ key: userKey, design: null, error: res.error });
+        setState({ key: userKey, design: null, liveView: null, error: res.error });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [signedIn, userKey, nonce]);
+  }, [owner, signedIn, userKey, nonce]);
 
   const current = state.key === userKey ? state : null;
-  const value = useMemo<DesignSurfaceContextValue>(
-    () => ({
-      design: current?.design ?? factory,
+  const value = useMemo<DesignSurfaceContextValue>(() => {
+    const design = current?.design ?? factory;
+    return {
+      design,
+      liveView: resolveUserLiveViewSummary(current?.liveView, owner, design, "user"),
       loaded: Boolean(current?.design),
       loadError: current?.error ?? null,
       refresh,
       setDesignLocal,
-    }),
-    [current, factory, refresh, setDesignLocal],
-  );
+    };
+  }, [current, factory, owner, refresh, setDesignLocal]);
 
   return <DesignSurfaceContext.Provider value={value}>{children}</DesignSurfaceContext.Provider>;
 }
 
 export function useDesignSurface(): DesignSurfaceContextValue {
   const ctx = useContext(DesignSurfaceContext);
-  const fallback = useMemo<DesignSurfaceContextValue>(
-    () => ({ design: factoryUserDesign(), loaded: false, loadError: null, refresh: () => {}, setDesignLocal: () => {} }),
-    [],
-  );
+  const fallback = useMemo<DesignSurfaceContextValue>(() => {
+    const design = factoryUserDesign();
+    return {
+      design,
+      liveView: resolveUserLiveViewSummary(null, emptyUserLiveViewOwner(), design, "user"),
+      loaded: false,
+      loadError: null,
+      refresh: () => {},
+      setDesignLocal: () => {},
+    };
+  }, []);
   return ctx ?? fallback;
 }
 

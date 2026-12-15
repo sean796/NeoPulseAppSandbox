@@ -61,8 +61,10 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			self::send( Neo_Pulse_App_Design_Surface_Layout_Presets::list_presets() );
 			return;
 		}
+		$exp = self::expected_email_from_request( $body );
+
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+)/layout-presets/([a-z0-9-]+)$#', $sub, $m ) && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $viewer_id, $m[1], $m[2], ! empty( $body['dryRun'] ) ) );
+			self::send( Neo_Pulse_App_Design_Surface_Layout_Presets::apply_preset( $viewer_id, $m[1], $m[2], ! empty( $body['dryRun'] ), $exp ) );
 			return;
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/map$#', $sub, $m ) && $method === 'GET' ) {
@@ -75,16 +77,16 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 				return;
 			}
 			if ( $method === 'PUT' ) {
-				self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::set_surface( $viewer_id, $m[1], $m[2], $body['layout'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::set_surface( $viewer_id, $m[1], $m[2], $body['layout'] ?? $body, ! empty( $body['dryRun'] ), $exp ) );
 				return;
 			}
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/ops$#', $sub, $m ) && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $viewer_id, $m[1], $m[2], $body['ops'] ?? null, ! empty( $body['dryRun'] ) ) );
+			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::batch_ops( $viewer_id, $m[1], $m[2], $body['ops'] ?? null, ! empty( $body['dryRun'] ), $exp ) );
 			return;
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/reset$#', $sub, $m ) && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null ) );
+			self::send( Neo_Pulse_App_Design_Surface_Widget_Ops::reset_surface( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null, $exp ) );
 			return;
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/custom-widgets$#', $sub, $m ) ) {
@@ -93,26 +95,26 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 				return;
 			}
 			if ( $method === 'POST' ) {
-				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( $viewer_id, $m[1], $body['widget'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::create_widget( $viewer_id, $m[1], $body['widget'] ?? $body, ! empty( $body['dryRun'] ), $exp ) );
 				return;
 			}
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/custom-widgets/(custom\.[a-z][a-z0-9_-]{1,47})$#', $sub, $m ) ) {
 			if ( $method === 'PATCH' ) {
-				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( $viewer_id, $m[1], $m[2], $body['patch'] ?? $body, ! empty( $body['dryRun'] ) ) );
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::update_widget( $viewer_id, $m[1], $m[2], $body['patch'] ?? $body, ! empty( $body['dryRun'] ), $exp ) );
 				return;
 			}
 			if ( $method === 'DELETE' ) {
-				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null, ! empty( $body['removeFromSurfaces'] ) ) );
+				self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::delete_widget( $viewer_id, $m[1], $m[2], $body['confirm'] ?? null, ! empty( $body['removeFromSurfaces'] ), $exp ) );
 				return;
 			}
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/combine$#', $sub, $m ) && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $viewer_id, $m[1], $m[2], $body, ! empty( $body['dryRun'] ) ) );
+			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::combine( $viewer_id, $m[1], $m[2], $body, ! empty( $body['dryRun'] ), $exp ) );
 			return;
 		}
 		if ( preg_match( '#^(me|brand:[a-z0-9-]+|user:\d+)/surfaces/([a-z0-9._-]+)/split$#', $sub, $m ) && $method === 'POST' ) {
-			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $viewer_id, $m[1], $m[2], (string) ( $body['nodeId'] ?? '' ), ! empty( $body['dryRun'] ) ) );
+			self::send( Neo_Pulse_App_Design_Surface_Custom_Widget_Ops::split( $viewer_id, $m[1], $m[2], (string) ( $body['nodeId'] ?? '' ), ! empty( $body['dryRun'] ), $exp ) );
 			return;
 		}
 
@@ -124,16 +126,20 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			self::send( $svc::list_presets() );
 			return;
 		}
+		if ( $sub === 'me/live-view' && $method === 'GET' ) {
+			self::send( $svc::get_my_live_view( $viewer_id ) );
+			return;
+		}
 		if ( $sub === 'me' && $method === 'GET' ) {
 			self::send( $svc::get_my_design( $viewer_id ) );
 			return;
 		}
 		if ( $sub === 'me' && $method === 'PATCH' ) {
-			self::send( $svc::patch_my_design( $viewer_id, $body['patch'] ?? $body ) );
+			self::send( $svc::patch_my_design( $viewer_id, $body['patch'] ?? $body, $exp ) );
 			return;
 		}
 		if ( $sub === 'me/reset' && $method === 'POST' ) {
-			self::send( $svc::reset_my_design( $viewer_id, $body['confirm'] ?? null ) );
+			self::send( $svc::reset_my_design( $viewer_id, $body['confirm'] ?? null, $exp ) );
 			return;
 		}
 		if ( $sub === 'me/validate' && $method === 'POST' ) {
@@ -146,7 +152,7 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			return;
 		}
 		if ( $sub === 'me/preset' && $method === 'POST' ) {
-			self::send( $svc::apply_preset( $viewer_id, 'me', (string) ( $body['preset'] ?? '' ), $body['patch'] ?? null ) );
+			self::send( $svc::apply_preset( $viewer_id, 'me', (string) ( $body['preset'] ?? '' ), $body['patch'] ?? null, $exp ) );
 			return;
 		}
 		if ( $sub === 'me/history' && $method === 'GET' ) {
@@ -154,11 +160,11 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 			return;
 		}
 		if ( $sub === 'me/restore' && $method === 'POST' ) {
-			self::send( $svc::restore_revision( $viewer_id, 'me', (int) ( $body['revisionId'] ?? 0 ), $body['confirm'] ?? null ) );
+			self::send( $svc::restore_revision( $viewer_id, 'me', (int) ( $body['revisionId'] ?? 0 ), $body['confirm'] ?? null, $exp ) );
 			return;
 		}
 		if ( $sub === 'clone' && $method === 'POST' ) {
-			self::send( $svc::clone_design( $viewer_id, (string) ( $body['source'] ?? '' ), (string) ( $body['target'] ?? '' ) ) );
+			self::send( $svc::clone_design( $viewer_id, (string) ( $body['source'] ?? '' ), (string) ( $body['target'] ?? '' ), $exp ) );
 			return;
 		}
 		if ( $sub === 'token' && $method === 'POST' ) {
@@ -254,6 +260,22 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		}
 		$user = Neo_Pulse_App_Auth_Session::require_user();
 		return is_array( $user ) && ! empty( $user['id'] ) ? (int) $user['id'] : null;
+	}
+
+	/**
+	 * Optional fail-closed identity guard from JSON body or X-Pulse-Expected-User-Email.
+	 *
+	 * @param array<string,mixed> $body
+	 * @return mixed
+	 */
+	private static function expected_email_from_request( array $body ) {
+		if ( array_key_exists( 'expectedUserEmail', $body ) ) {
+			return $body['expectedUserEmail'];
+		}
+		$header = isset( $_SERVER['HTTP_X_PULSE_EXPECTED_USER_EMAIL'] )
+			? trim( (string) wp_unslash( $_SERVER['HTTP_X_PULSE_EXPECTED_USER_EMAIL'] ) )
+			: '';
+		return $header !== '' ? $header : null;
 	}
 
 	/**

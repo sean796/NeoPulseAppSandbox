@@ -83,9 +83,12 @@ function buildInContentImageCatalogFromCache(
   getInventoryMatchForUrl: Args["getInventoryMatchForUrl"],
   forceLocalMode?: "find" | "generate",
   localImageExistingScope?: LocalImageExistingScope,
+  /** When set (toolbar Image), force this H2 for every catalog row instead of row target. */
+  forcedSectionHeaderOverride?: string,
 ): BlogInContentImageCatalogRow[] {
   const catalog: BlogInContentImageCatalogRow[] = [];
   const existingScope = normalizeLocalImageExistingScope(localImageExistingScope);
+  const forcedOverride = forcedSectionHeaderOverride?.trim() || undefined;
   for (const index of indices) {
     const row = rows[index];
     if (!row) continue;
@@ -94,18 +97,8 @@ function buildInContentImageCatalogFromCache(
     if (!overviewRowInBulkScope(url, bulkScopeUrlKeys)) continue;
     const html = resolveCachedInContentHtml(site, row, getInventoryMatchForUrl);
     if (!html) continue;
-    const invKw = site
-      ? (() => {
-          const inv = getInventoryMatchForUrl(site, url)?.row;
-          if (!inv) return { hasInv: false, kw: "", title: "" };
-          const d = downloadFieldsFromInventoryRow(inv);
-          return {
-            hasInv: true,
-            kw: (d.focusKeyword || "").trim(),
-            title: (d.title || "").trim().slice(0, 80),
-          };
-        })()
-      : { hasInv: false, kw: "", title: "" };
+    const forcedSectionHeader =
+      forcedOverride || row.blogInContentImageTargetHeading?.trim() || undefined;
     if (forceLocalMode) {
       catalog.push({
         index,
@@ -114,7 +107,7 @@ function buildInContentImageCatalogFromCache(
         focusKeyword: row.focusKeyword ?? "",
         pageHeading: row.pageHeading,
         html,
-        forcedSectionHeader: row.blogInContentImageTargetHeading?.trim() || undefined,
+        forcedSectionHeader,
         imageKind: "local",
         localImageMode: forceLocalMode,
         localImageExistingScope:
@@ -129,7 +122,7 @@ function buildInContentImageCatalogFromCache(
       focusKeyword: row.focusKeyword ?? "",
       pageHeading: row.pageHeading,
       html,
-      forcedSectionHeader: row.blogInContentImageTargetHeading?.trim() || undefined,
+      forcedSectionHeader,
       imageKind: row.blogInContentImageKind === "local" ? "local" : "photo",
       localImageMode:
         row.blogInContentImageKind === "local" ? "generate" : undefined,
@@ -175,6 +168,7 @@ export function useOverviewTabBlogInContentImage({
       options?: {
         forceLocalMode?: "find" | "generate";
         localImageExistingScope?: LocalImageExistingScope;
+        forcedSectionHeader?: string;
       },
     ) => {
       if (!site) return;
@@ -183,6 +177,7 @@ export function useOverviewTabBlogInContentImage({
       }
 
       const forceLocalMode = options?.forceLocalMode;
+      const forcedSectionHeaderOverride = options?.forcedSectionHeader?.trim() || undefined;
       const localImageExistingScope = normalizeLocalImageExistingScope(
         options?.localImageExistingScope,
       );
@@ -242,6 +237,7 @@ export function useOverviewTabBlogInContentImage({
           getInventoryMatchForUrl,
           forceLocalMode,
           forceLocalMode === "generate" ? localImageExistingScope : undefined,
+          forcedSectionHeaderOverride,
         );
 
         // #region agent log
@@ -336,8 +332,10 @@ export function useOverviewTabBlogInContentImage({
   }, [site, rows, bulkScopeUrlKeys, runInContentImageForIndices]);
 
   const handleAiInContentImageRow = useCallback(
-    async (index: number) => {
-      await runInContentImageForIndices([index]);
+    async (index: number, options?: { forcedSectionHeader?: string }) => {
+      await runInContentImageForIndices([index], {
+        forcedSectionHeader: options?.forcedSectionHeader,
+      });
     },
     [runInContentImageForIndices],
   );

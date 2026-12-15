@@ -18,11 +18,14 @@ export function ChatChannelHeaderTabs({ activeTab, onTabChange }: Props): React.
     <div className="flex shrink-0 items-center gap-4 px-1" role="tablist" aria-label="Channel views">
       {tabs.map((tab) => (
         <Button
-          pressed={activeTab === tab.id}
           variant="quiet"
           key={tab.id}
           role="tab"
           aria-selected={activeTab === tab.id}
+          className={cn(
+            "px-2",
+            activeTab === tab.id ? "chat-minimal-channel-tab-active font-semibold" : "chat-minimal-channel-tab-idle",
+          )}
           onClick={() => onTabChange(tab.id)}
         >
           {tab.label}

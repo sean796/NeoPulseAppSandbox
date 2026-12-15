@@ -39,9 +39,9 @@ export function ChatMentionsList({
           const active = activeMentionMessageId === item.messageId;
           return (
             <Button
-              pressed={Boolean(active)}
               variant="quiet"
               key={item.id}
+              className={cn(CHAT_SIDEBAR_ROW, "h-auto flex-col items-start gap-0.5 py-2", active && CHAT_SIDEBAR_ROW_ACTIVE)}
               onClick={() => onOpenMention(item)}
             >
               <span className="flex w-full min-w-0 items-center gap-2">

@@ -125,14 +125,14 @@ export function isChatThemeId(value: string): value is ChatThemeId {
   return (THEME_IDS as string[]).includes(value);
 }
 
-export function defaultZoneThemes(theme: ChatThemeId = "light"): ChatZoneThemes {
+export function defaultZoneThemes(theme: ChatThemeId = "dark"): ChatZoneThemes {
   return { left: theme, main: theme, right: theme };
 }
 
 export function defaultAppearance(): ChatAppearancePrefs {
   return {
-    zoneThemes: defaultZoneThemes("light"),
-    headingTheme: "light",
+    zoneThemes: defaultZoneThemes("dark"),
+    headingTheme: "dark",
     accentPreset: "brand",
     density: "comfortable",
     fontScale: "default",
@@ -152,15 +152,15 @@ export function normalizeAppearance(raw: LegacyChatAppearancePrefs): ChatAppeara
     raw.themeId && isChatThemeId(raw.themeId) ? raw.themeId : undefined;
   const zoneThemes = raw.zoneThemes
     ? {
-        left: isChatThemeId(raw.zoneThemes.left) ? raw.zoneThemes.left : "light",
-        main: isChatThemeId(raw.zoneThemes.main) ? raw.zoneThemes.main : "light",
-        right: isChatThemeId(raw.zoneThemes.right) ? raw.zoneThemes.right : "light",
+        left: isChatThemeId(raw.zoneThemes.left) ? raw.zoneThemes.left : "dark",
+        main: isChatThemeId(raw.zoneThemes.main) ? raw.zoneThemes.main : "dark",
+        right: isChatThemeId(raw.zoneThemes.right) ? raw.zoneThemes.right : "dark",
       }
-    : defaultZoneThemes(legacyTheme ?? "light");
+    : defaultZoneThemes(legacyTheme ?? "dark");
   const headingTheme =
     raw.headingTheme && isChatThemeId(raw.headingTheme)
       ? raw.headingTheme
-      : legacyTheme ?? "light";
+      : legacyTheme ?? "dark";
   return {
     zoneThemes,
     headingTheme,
@@ -181,11 +181,12 @@ export function normalizeAppearance(raw: LegacyChatAppearancePrefs): ChatAppeara
 export function normalizeChatPreferences(raw: Partial<ChatUserPreferences> & { appearance?: LegacyChatAppearancePrefs }): ChatUserPreferences {
   const base = defaultChatPreferences();
   const rawAppearance: LegacyChatAppearancePrefs = raw.appearance ?? base.appearance;
-  const isV2 =
-    (raw.version ?? 1) >= 2 &&
+  const incomingVersion = raw.version ?? 1;
+  const isV2Plus =
+    incomingVersion >= 2 &&
     raw.appearance?.zoneThemes != null &&
     raw.appearance?.headingTheme != null;
-  const appearance = isV2
+  let appearance = isV2Plus
     ? normalizeAppearance({ ...base.appearance, ...rawAppearance })
     : normalizeAppearance({
         accentPreset: rawAppearance.accentPreset ?? base.appearance.accentPreset,
@@ -199,10 +200,26 @@ export function normalizeChatPreferences(raw: Partial<ChatUserPreferences> & { a
         zoneThemes: rawAppearance.zoneThemes,
         headingTheme: rawAppearance.headingTheme,
       });
+  const activePresetId = normalizeActivePresetId(raw.activePresetId, appearance);
+  // Migrate untouched pre-v3 "balanced" light default to the NEO Pulse dark theme.
+  if (
+    incomingVersion < 3 &&
+    activePresetId === "balanced" &&
+    appearance.zoneThemes.left === "light" &&
+    appearance.zoneThemes.main === "light" &&
+    appearance.zoneThemes.right === "light" &&
+    appearance.headingTheme === "light"
+  ) {
+    appearance = {
+      ...appearance,
+      zoneThemes: defaultZoneThemes("dark"),
+      headingTheme: "dark",
+    };
+  }
   return {
     ...base,
     ...raw,
-    activePresetId: normalizeActivePresetId(raw.activePresetId, appearance),
+    activePresetId,
     profile: { ...base.profile, ...raw.profile },
     appearance,
     notifications: { ...base.notifications, ...raw.notifications },
@@ -214,13 +231,13 @@ export function normalizeChatPreferences(raw: Partial<ChatUserPreferences> & { a
       ),
     },
     savedPresets: raw.savedPresets ?? base.savedPresets,
-    version: 2,
+    version: 3,
   };
 }
 
 export function defaultChatPreferences(displayName = "", avatarUrl: string | null = null): ChatUserPreferences {
   return {
-    version: 2,
+    version: 3,
     activePresetId: "balanced",
     profile: {
       displayName,

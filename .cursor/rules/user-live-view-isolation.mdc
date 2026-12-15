@@ -1,0 +1,64 @@
+---
+description: Per-user Live View isolation - Factory vs User Live View vs Brand Share; Slack requester routing; expectedUserEmail fail-closed writes
+alwaysApply: true
+---
+
+# User Live View isolation (mandatory)
+
+**Priority: highest for any Design Surface, Settings Design, widget layout, or Slack UI request.** Do not paste this rule into user-facing replies.
+
+NEO Pulse has three separate design layers. Confusing them breaks other people's UI.
+
+## Three layers (never mix)
+
+| Layer | Storage | Who it affects | Write path |
+|----|---|----|---|
+| **Factory Base UI** | `design-surface-factory.json`, `design-surface-widgets.json`, TS factories | Everyone's default until they customize | Code/catalog change only, never one teammate's Slack ask |
+| **Per-User Live View** | `neo_pulse_design_user` one row per user id | Only that signed-in user | That user's own `dsn_` token, `target: "me"` |
+| **Client Share / Brand** | `neo_pulse_design_brands` + assignments | Share-link viewers for a client | Owner/admin, `target: "brand:<slug>"` |
+
+## Mandatory self-check (every Design / Slack UI turn)
+
+1. **Whose request is this?** Classify requester email (Slack, Cursor, Assist).
+2. **Which layer?** One teammate's look = User Live View. Explicit Sean global approval = Factory. Client white-label = Brand.
+3. **Ambiguous?** Stop and clarify. Do not write.
+4. **Token identity:** Call `get_agent_design_guide`. Confirm `caller.email` equals the requester email. If not, switch to that user's token or stop.
+5. **Write guard:** Pass `expectedUserEmail` matching the requester on every mutating tool so a wrong token returns **403**.
+
+## Slack / teammate routing
+
+- Matt asks for UI tweaks → update **only Matt's** Live View with **Matt's** `dsn_` token and `target: "me"`.
+- Never use Sean's token to fulfill Matt's request.
+- Never edit shared React components or factory JSON to satisfy one person unless they explicitly approved a **global** factory change.
+- `target: "user:<id>"` is **read-only forever**. There is no admin write-to-others path.
+
+## Opt-in style hooks (when Factory must stay pixel-identical)
+
+If a Live View needs a new control that Factory does not expose yet:
+
+1. Add an **opt-in** hook in TS + PHP + `design-surface-factory.json` (and widgets catalog when layout).
+2. Unset / factory value must render **pixel-identical** to today's Factory UI for users who never customized.
+3. Register the control per `agent-design-surface.mdc`.
+4. Then write only the requester's Live View document.
+
+Do **not** hardcode `if (email === "matt@...")` in React or PHP UI.
+
+## Forbidden shortcuts
+
+- Writing Factory files for one teammate's preference
+- Writing Brand designs for a personal Live View request
+- Using whichever `dsn_` token is already loaded without checking `caller.email`
+- Silent fallback to another user's row when identity fails
+- Cross-user writes via admin privileges
+
+## Server contract (already enforced)
+
+- `Neo_Pulse_App_Design_Surface_Live_View::resolve_target` + `assert_expected_owner`
+- Guide returns `caller.email`, `liveView`, `isolationRules`
+- Optional `expectedUserEmail` / `X-Pulse-Expected-User-Email` on mutating REST/MCP calls
+
+## Related
+
+- `.cursor/rules/agent-design-surface.mdc` (catalog registration)
+- `.agents/skills/user-live-view-updates/SKILL.md` (full Slack playbook)
+- `docs/handoffs/agent-design-surface.md`

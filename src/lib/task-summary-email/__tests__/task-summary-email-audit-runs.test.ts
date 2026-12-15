@@ -234,4 +234,29 @@ describe("task-summary-email-audit-runs", () => {
     ]);
     expect(enriched[0]?.docUrl).toBe("https://docs.google.com/document/d/doc-218/edit");
   });
+
+  it("extracts audit run Google Docs from nested googleDrive.webViewLink and summary prose", () => {
+    const nestedUrl = "https://docs.google.com/document/d/nested-audit-doc/edit";
+    const summaryUrl = "https://docs.google.com/document/d/summary-audit-doc/edit";
+    const tasks = auditRunsToSummaryTasks({
+      runs: [
+        makeRun({
+          id: 601,
+          recipeKey: "aiseo_blog_audit",
+          title: "AISEO Blog Audit: Blind Magic",
+          result: { googleDrive: { webViewLink: nestedUrl } },
+        }),
+        makeRun({
+          id: 602,
+          recipeKey: "cannibalization_audit",
+          title: "Cannibalization Audit: Blind Magic",
+          result: { summary: `Published report at ${summaryUrl}` },
+        }),
+      ],
+      existingTasks: [],
+      siteNameById: new Map([["site-bm", "Blind Magic"]]),
+    });
+    expect(tasks.find((t) => t.id === "agent-run-601")?.docUrl).toBe(nestedUrl);
+    expect(tasks.find((t) => t.id === "agent-run-602")?.docUrl).toBe(summaryUrl);
+  });
 });

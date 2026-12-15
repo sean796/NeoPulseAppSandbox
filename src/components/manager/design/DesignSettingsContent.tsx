@@ -9,10 +9,10 @@ import { DesignTemplatesPanel } from "@/components/manager/design/DesignTemplate
 type DesignSection = "mine" | "templates" | "brands" | "users";
 
 const SECTION_LABELS: Record<DesignSection, string> = {
-  mine: "My design",
+  mine: "My Live View",
   templates: "Templates",
   brands: "Brand designs",
-  users: "Users",
+  users: "User Live Views",
 };
 
 /** Design settings pane: the signed-in user's design, brand designs, and owner or admin user view. */

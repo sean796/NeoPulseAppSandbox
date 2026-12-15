@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { FileDown, FileText, Play, RefreshCw, Sparkles, Upload } from "lucide-react";
+import { FileDown, FileText, Play, RefreshCw, Search, Sparkles, Upload } from "lucide-react";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { OverviewDocSectionBlocks } from "@/components/overview/studio/OverviewDocSectionBlock";
 import { buildElementorPageHtml } from "@/lib/elementor-page-content/elementor-page-html";
@@ -15,11 +15,13 @@ import { setStudioDocMetaInspectorBridge } from "@/lib/overview/studio-doc-meta-
 import { writeSidebarOpen, writeSidebarPanel } from "@/lib/pulse-assist/storage";
 import { useOverviewSiteWarmDetails } from "@/hooks/overview/use-overview-site-warm-details";
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
+import { OptWandSplashOverlay } from "@/components/overview/studio/OptWandSplashOverlay";
 import { OverviewStudioGeneratedFilesBand } from "@/components/overview/studio/OverviewStudioGeneratedFilesBand";
 import { ManagerTopBarDisplayConsole } from "@/components/manager/ManagerTopBarDisplayConsole";
 import {
   PROPERTY_CANDY_ICON_MEETING,
   PROPERTY_CANDY_ICON_REPORT,
+  PROPERTY_CANDY_ICON_SETTINGS,
   PROPERTY_CANDY_ICON_SHARE,
   PROPERTY_CANDY_ICON_SKILLS,
 } from "@/components/integrations/wordpress/property-candy-icon-btn";
@@ -31,6 +33,7 @@ import type { BulkSplashVisualKind } from "@/lib/bulk/bulk-splash-status-agent";
 import "./opt-wp-paper.css";
 import type { RowStatus } from "@/components/overview/overview-meta-row-types";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
+import { resolveOverviewActiveOrSelectedScopeUrlKeys } from "@/lib/overview/overview-bulk-row-scope";
 import type { BulkOptimizationState } from "@/hooks/content-optimization/use-optimization-state";
 import {
   FACT_CHECKER_STEP_LABEL,
@@ -299,8 +302,19 @@ export function OverviewVisualDocCanvas({
     : studioBody
       ? composeSplashStatusVisual
       : effectiveSplashStatusVisual;
+  const uploadSplashVisible =
+    !isBulkGeneratorStudio && hasRow && row?.status === "uploading";
+  const wandSplashVisible = Boolean(passageStatus) || uploadSplashVisible;
+  const wandSplashStatusText = passageStatus?.label?.trim()
+    ? passageStatus.label.trim()
+    : uploadSplashVisible
+      ? "Uploading to WordPress"
+      : "Running wand action";
+  const wandSplashVisual = passageStatus?.visual ?? (uploadSplashVisible ? "publish" : undefined);
   const hideBodyUnderSplash =
-    listSplashVisible || (!studioBody && bulkContentSplashVisible);
+    listSplashVisible ||
+    (!studioBody && bulkContentSplashVisible) ||
+    wandSplashVisible;
 
   // Sync the active row's SERP & Meta inspector into the existing right-hand Pulse Engine sidebar
   useEffect(() => {
@@ -371,10 +385,18 @@ export function OverviewVisualDocCanvas({
     />
   );
 
-  const autoSeoCount = c.selectedCount > 0 ? c.selectedCount : c.displayRows.length;
+  // Nothing checked → open document only (1), not the whole sitemap grid.
+  const autoSeoCount =
+    c.selectedCount > 0 ? c.selectedCount : hasRow && row?.url ? 1 : 0;
   const autoSeoLabel = `Auto SEO (${autoSeoCount})`;
-  const publishLabel = row?.status === "uploading" ? "Publishing..." : "Publish";
-  const syncLabel = "Sync";
+  const autoResearchLabel = `Auto Research (${autoSeoCount})`;
+  const publishLabel = "Publish";
+  const syncLabel = "Refresh sitemap and post";
+  const syncBusy =
+    busy ||
+    c.overviewSitemapLoadBusy ||
+    !c.site?.siteUrl?.trim() ||
+    !hasRow;
 
   const studioTitleActions = (
     <>
@@ -386,10 +408,15 @@ export function OverviewVisualDocCanvas({
                 type="button"
                 className={cn(
                   PROPERTY_CANDY_ICON_SHARE,
-                  (!hasRow || busy) && "opacity-50",
+                  syncBusy && "opacity-50",
                 )}
-                disabled={busy || !hasRow}
-                onClick={() => void c.handleScrapeRow(rowIndex)}
+                disabled={syncBusy}
+                onClick={() => {
+                  void (async () => {
+                    await c.handleRefreshSitemap();
+                    await c.handleScrapeRow(rowIndex);
+                  })();
+                }}
                 aria-label={syncLabel}
               >
                 <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
@@ -403,10 +430,35 @@ export function OverviewVisualDocCanvas({
               <button
                 type="button"
                 className={cn(
-                  PROPERTY_CANDY_ICON_SKILLS,
-                  (busy || c.displayRows.length === 0) && "opacity-50",
+                  PROPERTY_CANDY_ICON_SETTINGS,
+                  (busy || autoSeoCount === 0) && "opacity-50",
                 )}
-                disabled={busy || c.displayRows.length === 0}
+                disabled={busy || autoSeoCount === 0}
+                onClick={() => {
+                  const scopeUrlKeys = resolveOverviewActiveOrSelectedScopeUrlKeys(
+                    c.selectedUrlKeys,
+                    c.displayRows,
+                    row?.url,
+                  );
+                  void c.handleResearchAll({ scopeUrlKeys });
+                }}
+                aria-label={autoResearchLabel}
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{autoResearchLabel}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  PROPERTY_CANDY_ICON_SKILLS,
+                  (busy || autoSeoCount === 0) && "opacity-50",
+                )}
+                disabled={busy || autoSeoCount === 0}
                 onClick={handleAutoSeo}
                 aria-label={autoSeoLabel}
               >
@@ -548,9 +600,15 @@ export function OverviewVisualDocCanvas({
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <ContentOptimizerSplashOverlay
-          visible={bodySplashVisible}
+          visible={bodySplashVisible && !wandSplashVisible}
           statusText={bodySplashStatusText}
           statusVisual={bodySplashStatusVisual}
+        />
+        <OptWandSplashOverlay
+          visible={wandSplashVisible}
+          statusText={wandSplashStatusText}
+          visual={wandSplashVisual}
+          ariaLabel={wandSplashStatusText}
         />
         <div
           className={cn(
@@ -576,6 +634,7 @@ export function OverviewVisualDocCanvas({
                   row={studioRow ?? row}
                   rowIndex={rowIndex}
                   sitemapSource={c.sitemapSource}
+                  site={c.site}
                   siteId={c.site?.id}
                   siteUrl={c.site?.siteUrl}
                   businessName={c.site?.name}

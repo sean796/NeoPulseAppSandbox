@@ -37,8 +37,12 @@ export function ChatAlertsList({
         {alerts.map((alert) => (
           <div key={alert.id} className="flex items-stretch gap-1">
             <Button
-              pressed={activeAlertId === alert.id}
               variant="quiet"
+              className={cn(
+                CHAT_SIDEBAR_ROW,
+                "h-auto flex-1 justify-start py-1.5",
+                activeAlertId === alert.id && CHAT_SIDEBAR_ROW_ACTIVE,
+              )}
               onClick={() => onOpenAlert(alert)}
             >
               <span className="min-w-0 flex-1 break-words">
