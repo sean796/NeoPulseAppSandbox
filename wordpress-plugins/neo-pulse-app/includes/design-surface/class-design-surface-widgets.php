@@ -21,6 +21,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 	private const DENSITY_OPTIONS       = array( 'inherit', 'compact', 'comfortable', 'spacious' );
 	private const ACCENT_BAR_OPTIONS         = array( 'inherit', 'top', 'left', 'none' );
 	private const TAB_INACTIVE_FILL_OPTIONS  = array( 'canvas', 'card' );
+	private const TAB_LAYOUT_OPTIONS         = array( 'strip', 'cards' );
 	private const DOCK_SIDE_OPTIONS          = array( 'left', 'right', 'hidden' );
 	private const PANE_ORDER_OPTIONS         = array( 'dock-first', 'main-first' );
 
@@ -465,6 +466,7 @@ class Neo_Pulse_App_Design_Surface_Widgets {
 			'density'         => self::DENSITY_OPTIONS,
 			'accentBar'       => self::ACCENT_BAR_OPTIONS,
 			'tabInactiveFill' => self::TAB_INACTIVE_FILL_OPTIONS,
+			'tabLayout'       => self::TAB_LAYOUT_OPTIONS,
 		);
 		$color_keys = array( 'bg', 'borderColor', 'accentColor' );
 		foreach ( $style as $key => $val ) {

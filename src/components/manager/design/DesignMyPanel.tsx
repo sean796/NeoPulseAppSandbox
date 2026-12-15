@@ -245,6 +245,9 @@ export function DesignMyPanel({
                 >
                   <span className="min-w-0 truncate text-zinc-100" title={tok.label}>
                     {tok.label}
+                    {Array.isArray(tok.allowedWriteTargets)
+                      ? ` · ${tok.allowedWriteTargets.length > 0 ? tok.allowedWriteTargets.join(", ") : "no write targets"}`
+                      : ""}
                   </span>
                   <span className="shrink-0 tabular-nums text-zinc-500">
                     {tok.lastUsedAt ? `Used ${tok.lastUsedAt.slice(0, 10)}` : `Created ${tok.createdAt.slice(0, 10)}`}

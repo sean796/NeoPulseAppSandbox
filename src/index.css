@@ -1125,3 +1125,24 @@ All colors MUST be HSL.
       0 0 16px rgb(255 255 255 / 0.45);
   }
 }
+
+/* Opt-in KPI accent stub. Absent class keeps the full-width top line. */
+.wl-kpi-accent-stub .wl-kpi-card,
+.wl-kpi-accent-stub .wl-ai-kpi-accent {
+  position: relative;
+  border-top-color: var(--wl-border) !important;
+  border-top-width: var(--wl-border-width, 1px) !important;
+}
+
+.wl-kpi-accent-stub .wl-kpi-card::before,
+.wl-kpi-accent-stub .wl-ai-kpi-accent::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--wl-kpi-stub-inset, var(--wl-card-padding, 0.875rem));
+  width: 32px;
+  height: var(--wl-kpi-accent-width, 2px);
+  border-radius: 999px;
+  background: var(--wl-kpi-card-accent, var(--wl-accent));
+  pointer-events: none;
+}

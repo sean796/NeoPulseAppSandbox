@@ -1216,6 +1216,12 @@
       "label": "AI Visibility & Brand Performance",
       "category": "reporting",
       "dataDomain": "ai",
+      "styleControls": {
+        "tabPaddingX": { "type": "number", "min": 0, "max": 48, "default": 14 },
+        "tileHeight": { "type": "number", "min": 80, "max": 160, "default": 84 },
+        "tabInactiveFill": { "enum": ["canvas", "card"], "default": "canvas" },
+        "tabLayout": { "enum": ["strip", "cards"], "default": "strip", "note": "cards renders each KPI tab and the mentions box as its own card. Gap comes from layout.cardGap." }
+      },
       "allowedSurfaces": [
         "reporting.ai",
         "reporting.seo",

@@ -11,7 +11,9 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Design_Surface_Store {
 
 	private const DB_VERSION_OPTION = 'neo_pulse_design_surface_db_version';
-	private const DB_VERSION        = '4';
+	private const DB_VERSION        = '5';
+	/** @var array<int,string>|null null means this request's token has no write-target list. */
+	private static $token_write_targets = null;
 	public const AGENCY_SLUG        = 'agency';
 	public const MATT_SLUG          = 'matt';
 	/** client slug => user id of the login that last issued that client's share link. */
@@ -67,6 +69,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 				token_hash CHAR(64) NOT NULL,
 				created_at DATETIME NOT NULL,
 				last_used_at DATETIME NULL,
+				allowed_targets LONGTEXT NULL,
 				PRIMARY KEY  (id),
 				UNIQUE KEY token_hash (token_hash),
 				KEY user_id (user_id)
@@ -217,7 +220,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT id, label, created_at, last_used_at FROM ' . self::tokens_table() . ' WHERE user_id = %d ORDER BY created_at DESC, id DESC',
+				'SELECT id, label, created_at, last_used_at, allowed_targets FROM ' . self::tokens_table() . ' WHERE user_id = %d ORDER BY created_at DESC, id DESC',
 				$user_id
 			),
 			ARRAY_A
@@ -228,10 +231,11 @@ class Neo_Pulse_App_Design_Surface_Store {
 		return array_map(
 			static function ( array $row ): array {
 				return array(
-					'id'         => (int) $row['id'],
-					'label'      => (string) $row['label'],
-					'createdAt'  => (string) $row['created_at'],
-					'lastUsedAt' => isset( $row['last_used_at'] ) && $row['last_used_at'] !== '' ? (string) $row['last_used_at'] : null,
+					'id'                  => (int) $row['id'],
+					'label'               => (string) $row['label'],
+					'createdAt'           => (string) $row['created_at'],
+					'lastUsedAt'          => isset( $row['last_used_at'] ) && $row['last_used_at'] !== '' ? (string) $row['last_used_at'] : null,
+					'allowedWriteTargets' => self::decode_allowed_targets( $row['allowed_targets'] ?? null ),
 				);
 			},
 			$rows
@@ -241,10 +245,12 @@ class Neo_Pulse_App_Design_Surface_Store {
 	/**
 	 * Issues a new agent token for the user without revoking existing ones.
 	 * The raw token is returned once; only its SHA-256 hash is stored.
+	 * Null allowed targets keep today's open write access. A list limits writes to those labels.
 	 *
+	 * @param array<int,string>|null $allowed_targets
 	 * @return array{token:string,row:array<string,mixed>}
 	 */
-	public static function issue_token( int $user_id, string $label = '' ): array {
+	public static function issue_token( int $user_id, string $label = '', ?array $allowed_targets = null ): array {
 		$clean_label = trim( sanitize_text_field( $label ) );
 		if ( $clean_label === '' ) {
 			$clean_label = 'Agent token';
@@ -256,23 +262,26 @@ class Neo_Pulse_App_Design_Surface_Store {
 		$hash = hash( 'sha256', $raw );
 		$now  = current_time( 'mysql', true );
 		global $wpdb;
-		$wpdb->insert(
-			self::tokens_table(),
-			array(
-				'user_id'    => $user_id,
-				'label'      => $clean_label,
-				'token_hash' => $hash,
-				'created_at' => $now,
-			),
-			array( '%d', '%s', '%s', '%s' )
+		$row = array(
+			'user_id'    => $user_id,
+			'label'      => $clean_label,
+			'token_hash' => $hash,
+			'created_at' => $now,
 		);
+		$formats = array( '%d', '%s', '%s', '%s' );
+		if ( null !== $allowed_targets ) {
+			$row['allowed_targets'] = (string) wp_json_encode( array_values( $allowed_targets ) );
+			$formats[]              = '%s';
+		}
+		$wpdb->insert( self::tokens_table(), $row, $formats );
 		return array(
 			'token' => $raw,
 			'row'   => array(
-				'id'         => (int) $wpdb->insert_id,
-				'label'      => $clean_label,
-				'createdAt'  => $now,
-				'lastUsedAt' => null,
+				'id'                  => (int) $wpdb->insert_id,
+				'label'               => $clean_label,
+				'createdAt'           => $now,
+				'lastUsedAt'          => null,
+				'allowedWriteTargets' => $allowed_targets,
 			),
 		);
 	}
@@ -320,14 +329,97 @@ class Neo_Pulse_App_Design_Surface_Store {
 	/**
 	 * Maps a raw bearer token to its user id, or null when unknown or revoked.
 	 */
+	public static function bind_token_write_targets( ?array $targets ): void {
+		self::$token_write_targets = $targets;
+	}
+
+	/**
+	 * Null when this request has no allowlist. A string when the token may not write $target.
+	 */
+	public static function token_write_denied( string $target ): ?string {
+		if ( null === self::$token_write_targets ) {
+			return null;
+		}
+		$canonical = self::canonical_write_target( $target );
+		if ( in_array( $canonical, self::$token_write_targets, true ) ) {
+			return null;
+		}
+		$labels = self::$token_write_targets === array() ? 'none' : implode( ', ', self::$token_write_targets );
+		return 'This token cannot write ' . $canonical . '. Allowed write targets: ' . $labels . '.';
+	}
+
+	public static function canonical_write_target( string $target ): string {
+		$t = trim( $target );
+		if ( '' === $t || 'me' === $t ) {
+			return 'me';
+		}
+		if ( str_starts_with( $t, 'brand:' ) ) {
+			return 'brand:' . sanitize_title( substr( $t, 6 ) );
+		}
+		return $t;
+	}
+
+	/**
+	 * @param mixed $raw
+	 * @return array{ok:true,targets:array<int,string>}|array{ok:false,error:string}
+	 */
+	public static function parse_write_targets( $raw ): array {
+		if ( ! is_array( $raw ) ) {
+			return array( 'ok' => false, 'error' => 'allowedWriteTargets must be an array of "me" or "brand:<slug>".' );
+		}
+		$out = array();
+		foreach ( $raw as $item ) {
+			if ( ! is_string( $item ) ) {
+				return array( 'ok' => false, 'error' => 'allowedWriteTargets must be an array of "me" or "brand:<slug>".' );
+			}
+			$label = trim( $item );
+			if ( 'me' === $label ) {
+				$out[] = 'me';
+				continue;
+			}
+			if ( str_starts_with( $label, 'brand:' ) ) {
+				$slug = sanitize_title( substr( $label, 6 ) );
+				if ( '' === $slug ) {
+					return array( 'ok' => false, 'error' => 'allowedWriteTargets brand entries need a slug, for example brand:agency.' );
+				}
+				$out[] = 'brand:' . $slug;
+				continue;
+			}
+			return array( 'ok' => false, 'error' => 'allowedWriteTargets only accepts "me" or "brand:<slug>".' );
+		}
+		return array( 'ok' => true, 'targets' => array_values( array_unique( $out ) ) );
+	}
+
+	/**
+	 * @param mixed $raw
+	 * @return array<int,string>|null
+	 */
+	private static function decode_allowed_targets( $raw ): ?array {
+		if ( null === $raw || '' === $raw ) {
+			return null;
+		}
+		$parsed = json_decode( (string) $raw, true );
+		if ( ! is_array( $parsed ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $parsed as $item ) {
+			if ( is_string( $item ) && '' !== $item ) {
+				$out[] = $item;
+			}
+		}
+		return array_values( $out );
+	}
+
 	public static function user_id_for_token( string $raw ): ?int {
+		self::bind_token_write_targets( null );
 		if ( ! str_starts_with( $raw, 'dsn_' ) ) {
 			return null;
 		}
 		global $wpdb;
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT id, user_id FROM ' . self::tokens_table() . ' WHERE token_hash = %s',
+				'SELECT id, user_id, allowed_targets FROM ' . self::tokens_table() . ' WHERE token_hash = %s',
 				hash( 'sha256', $raw )
 			),
 			ARRAY_A
@@ -335,6 +427,7 @@ class Neo_Pulse_App_Design_Surface_Store {
 		if ( ! is_array( $row ) || empty( $row['user_id'] ) ) {
 			return null;
 		}
+		self::bind_token_write_targets( self::decode_allowed_targets( $row['allowed_targets'] ?? null ) );
 		$wpdb->update(
 			self::tokens_table(),
 			array( 'last_used_at' => current_time( 'mysql', true ) ),

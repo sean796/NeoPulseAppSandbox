@@ -84,6 +84,7 @@ class Neo_Pulse_App_Design_Surface_Guide {
 					'tileHeight' => '80..160 (ai.visibility_panel KPI tabs use this when set; factory default 84px)',
 					'tabPaddingX' => '0..48 (ai.visibility_panel KPI tab horizontal padding; factory default 14)',
 					'tabInactiveFill' => 'canvas|card (ai.visibility_panel unselected KPI tabs; factory default canvas)',
+					'tabLayout' => 'strip|cards (ai.visibility_panel; factory default strip). cards uses layout.cardGap.',
 					'fill' => 'boolean, stretches widget background only',
 				),
 				'playbook' => array(

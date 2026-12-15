@@ -568,6 +568,7 @@ export default function WhiteLabelReportPage({
     <div
       className={cn(
         "text-base",
+        theme.kpiAccentLength === "stub" && "wl-kpi-accent-stub",
         embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
       style={themeVars}

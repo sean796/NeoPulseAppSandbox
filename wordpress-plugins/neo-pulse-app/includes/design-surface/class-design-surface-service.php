@@ -46,6 +46,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function patch_my_design( int $user_id, $patch, $expected_email = null ): array {
+		$blocked = self::token_write_block( 'me' );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		$check = Neo_Pulse_App_Design_Surface_Live_View::assert_expected_owner( $user_id, $expected_email );
 		if ( ! $check['ok'] ) {
 			return self::error( $check['status'], $check['error'] );
@@ -69,6 +73,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function reset_my_design( int $user_id, $confirm, $expected_email = null ): array {
+		$blocked = self::token_write_block( 'me' );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		if ( true !== $confirm ) {
 			return self::error( 400, 'Reset needs confirm: true.' );
 		}
@@ -95,8 +103,16 @@ class Neo_Pulse_App_Design_Surface_Service {
 		return self::ok( array( 'tokens' => $tokens, 'hasToken' => count( $tokens ) > 0 ) );
 	}
 
-	public static function issue_token( int $user_id, string $label = '' ): array {
-		$issued = Neo_Pulse_App_Design_Surface_Store::issue_token( $user_id, $label );
+	public static function issue_token( int $user_id, string $label = '', $allowed_targets = null ): array {
+		$normalized = null;
+		if ( null !== $allowed_targets ) {
+			$parsed = Neo_Pulse_App_Design_Surface_Store::parse_write_targets( $allowed_targets );
+			if ( ! $parsed['ok'] ) {
+				return self::error( 400, (string) $parsed['error'] );
+			}
+			$normalized = $parsed['targets'];
+		}
+		$issued = Neo_Pulse_App_Design_Surface_Store::issue_token( $user_id, $label, $normalized );
 		$tokens = Neo_Pulse_App_Design_Surface_Store::list_tokens( $user_id );
 		return self::ok(
 			array(
@@ -290,6 +306,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( $slug === '' ) {
 			return self::error( 400, 'Brand name must contain letters or numbers.' );
 		}
+		$blocked = self::token_write_block( 'brand:' . $slug );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		$doc = Neo_Pulse_App_Design_Surface_Catalog::factory_agency();
 		if ( is_array( $patch ) && array() !== $patch ) {
 			$applied = Neo_Pulse_App_Design_Surface_Catalog::apply_patch( $doc, $patch );
@@ -313,6 +333,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found or its stored design is invalid.' );
 		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		$applied = Neo_Pulse_App_Design_Surface_Catalog::apply_patch( $brand['design'], $patch );
 		if ( ! $applied['ok'] ) {
 			return self::error( 400, (string) $applied['error'] );
@@ -329,6 +353,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( sanitize_title( $slug ) );
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found.' );
+		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
 		}
 		if ( ! empty( $brand['isDefault'] ) ) {
 			return self::error( 400, 'The default Agency brand cannot be renamed.' );
@@ -355,6 +383,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found.' );
 		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		if ( ! empty( $brand['isDefault'] ) ) {
 			return self::error( 400, 'The default Agency brand cannot be deleted.' );
 		}
@@ -376,6 +408,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		$brand = Neo_Pulse_App_Design_Surface_Store::get_brand_by_slug( sanitize_title( $slug ) );
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found or its stored design is invalid.' );
+		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
 		}
 		Neo_Pulse_App_Design_Surface_Revisions::record( 'brand:' . $brand['slug'], $brand['design'], $viewer_id, 'Before reset' );
 		Neo_Pulse_App_Design_Surface_Store::save_brand_design(
@@ -402,6 +438,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found or its stored design is invalid.' );
 		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		Neo_Pulse_App_Design_Surface_Store::assign_brand( $client, (int) $brand['id'], $viewer_id );
 		return self::ok( array( 'clientSlug' => $client, 'brand' => $brand ) );
 	}
@@ -413,6 +453,11 @@ class Neo_Pulse_App_Design_Surface_Service {
 		$client = sanitize_title( $client_slug );
 		if ( $client === '' ) {
 			return self::error( 400, 'clientSlug is required.' );
+		}
+		$current = Neo_Pulse_App_Design_Surface_Store::brand_for_client( $client );
+		$blocked = self::token_write_block( 'brand:' . ( is_array( $current ) ? (string) $current['slug'] : Neo_Pulse_App_Design_Surface_Store::AGENCY_SLUG ) );
+		if ( null !== $blocked ) {
+			return $blocked;
 		}
 		Neo_Pulse_App_Design_Surface_Store::unassign_brand( $client );
 		return self::ok( array( 'unassigned' => $client ) );
@@ -429,6 +474,10 @@ class Neo_Pulse_App_Design_Surface_Service {
 		if ( null === $brand ) {
 			return self::error( 404, 'Brand not found or its stored design is invalid.' );
 		}
+		$blocked = self::token_write_block( 'brand:' . (string) $brand['slug'] );
+		if ( null !== $blocked ) {
+			return $blocked;
+		}
 		$assigned = array();
 		foreach ( $client_slugs as $raw ) {
 			$client = is_string( $raw ) ? sanitize_title( $raw ) : '';
@@ -441,18 +490,21 @@ class Neo_Pulse_App_Design_Surface_Service {
 	}
 
 	public static function share_brand_for_client( string $client_slug ): array {
-		$slug    = sanitize_title( $client_slug );
-		$user_id = Neo_Pulse_App_Design_Surface_Store::share_design_user_id( $slug );
-		if ( $user_id > 0 ) {
-			$saved = Neo_Pulse_App_Design_Surface_Store::read_saved_user_design( $user_id );
-			if ( 'invalid' === $saved['state'] ) {
-				return self::error( 500, self::CORRUPT );
-			}
-			if ( 'ok' === $saved['state'] ) {
-				return self::ok( array( 'design' => $saved['doc'] ) );
+		$slug  = sanitize_title( $client_slug );
+		$brand = Neo_Pulse_App_Design_Surface_Store::brand_for_client( $slug );
+		$share_link_design = is_array( $brand ) ? (string) ( $brand['design']['brand']['shareLinkDesign'] ?? 'creator' ) : 'creator';
+		if ( 'brand' !== $share_link_design ) {
+			$user_id = Neo_Pulse_App_Design_Surface_Store::share_design_user_id( $slug );
+			if ( $user_id > 0 ) {
+				$saved = Neo_Pulse_App_Design_Surface_Store::read_saved_user_design( $user_id );
+				if ( 'invalid' === $saved['state'] ) {
+					return self::error( 500, self::CORRUPT );
+				}
+				if ( 'ok' === $saved['state'] ) {
+					return self::ok( array( 'design' => $saved['doc'] ) );
+				}
 			}
 		}
-		$brand = Neo_Pulse_App_Design_Surface_Store::brand_for_client( $slug );
 		if ( null === $brand ) {
 			return self::error( 500, 'Brand design is missing or invalid.' );
 		}
@@ -482,6 +534,14 @@ class Neo_Pulse_App_Design_Surface_Service {
 		}
 		Neo_Pulse_App_Design_Surface_Store::save_brand_design( (int) $resolved['brand']['id'], $doc, $viewer_id );
 		return self::get_brand( (string) $resolved['brand']['slug'] );
+	}
+
+	private static function token_write_block( string $target ): ?array {
+		$denied = Neo_Pulse_App_Design_Surface_Store::token_write_denied( $target );
+		if ( null === $denied ) {
+			return null;
+		}
+		return self::error( 403, $denied );
 	}
 
 	private static function ok( array $body ): array {

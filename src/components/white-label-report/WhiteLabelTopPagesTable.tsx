@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_PANEL,
+  WL_PANEL_PAD,
   WL_TABLE,
   WL_TD,
   WL_TH,
@@ -62,7 +63,7 @@ export function WhiteLabelGscTopPagesTable({ pages }: { pages: GscPageRow[] }) {
   return (
     <div className="space-y-2.5">
       <WhiteLabelSectionHeading title="Top Pages" />
-      <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+      <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
         <WhiteLabelTableToolbar
           query={pager.query}
           onQueryChange={pager.setQuery}
@@ -167,7 +168,7 @@ export function WhiteLabelGa4TopPagesTable({ pages }: { pages: Ga4PageRow[] }) {
   return (
     <div className="space-y-2.5">
       <WhiteLabelSectionHeading title="Top Pages" />
-      <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+      <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
         <WhiteLabelTableToolbar
           query={pager.query}
           onQueryChange={pager.setQuery}

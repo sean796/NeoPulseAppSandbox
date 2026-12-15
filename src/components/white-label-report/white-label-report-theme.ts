@@ -61,6 +61,7 @@ export type WhiteLabelThemeConfig = {
   borderWidth?: string;
   kpiAccentBar?: DesignKpiAccentBar;
   kpiAccentWidth?: string;
+  kpiAccentLength?: "full" | "stub";
   shadow?: DesignShadow;
   fontFamily: string;
   headingFontFamily?: string;
@@ -75,6 +76,9 @@ export type WhiteLabelThemeConfig = {
     headerStyle: DesignHeaderStyle;
     sectionHeadingStyle: DesignSectionHeadingStyle;
     tableStyle: DesignTableStyle;
+    cardGap?: number;
+    cardPadding?: number;
+    panelPadding?: number;
   };
   charts?: {
     palette: string[];
@@ -84,6 +88,7 @@ export type WhiteLabelThemeConfig = {
     gridDash: DesignChartGridDash;
     fillOpacity: number;
     showDots: boolean;
+    ppcKpiAccents?: "fixed" | "design";
   };
 };
 
@@ -258,6 +263,21 @@ export function whiteLabelThemeCssVars(theme: WhiteLabelThemeConfig): CSSPropert
     "--wl-letter-spacing": tracking,
     "--wl-kpi-size": kpiSize,
     "--wl-section-gap": densityGap,
+    ...(typeof theme.layout?.cardGap === "number" ? { "--wl-card-gap": `${theme.layout.cardGap}px` } : {}),
+    ...(typeof theme.layout?.cardPadding === "number"
+      ? { "--wl-card-padding": `${theme.layout.cardPadding}px` }
+      : {}),
+    ...(typeof theme.layout?.panelPadding === "number"
+      ? { "--wl-panel-padding": `${theme.layout.panelPadding}px` }
+      : {}),
+    ...(theme.charts?.ppcKpiAccents === "design"
+      ? {
+          "--wl-ppc-accent-green": "var(--wl-accent)",
+          "--wl-ppc-accent-olive": "var(--wl-accent-secondary)",
+          "--wl-ppc-accent-sky": "var(--wl-section-news)",
+          "--wl-ppc-accent-amber": "var(--wl-section-immediate)",
+        }
+      : {}),
     fontFamily: theme.fontFamily,
     backgroundColor: theme.colors.canvasBg,
     color: theme.colors.primaryInk,
@@ -296,7 +316,28 @@ export const WL_CHART_SERIES = [
 /** KPI card: card surface, configurable border/radius/shadow/accent. */
 export const WL_KPI_CARD =
   "wl-kpi-card rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] border-t-[length:var(--wl-kpi-accent-width,2px)] bg-[var(--wl-card-bg)] [box-shadow:var(--wl-shadow,none)]";
-export const WL_KPI_CARD_STYLE = { borderTopColor: "var(--wl-accent)" } as const;
+export const WL_KPI_CARD_STYLE = {
+  borderTopColor: "var(--wl-accent)",
+  "--wl-kpi-card-accent": "var(--wl-accent)",
+} as CSSProperties;
+
+/** Per-card accent. Width follows kpiAccentWidth (default 2px, today's PPC hard-code). */
+export function wlKpiCardAccentStyle(accent: string): CSSProperties {
+  return {
+    borderTopWidth: "var(--wl-kpi-accent-width, 2px)",
+    borderTopColor: accent,
+    "--wl-kpi-card-accent": accent,
+  } as CSSProperties;
+}
+
+/** Unset cardGap keeps today's gap-3 (0.75rem). */
+export const WL_KPI_GAP = "gap-[var(--wl-card-gap,0.75rem)]";
+/** Unset cardPadding keeps today's p-3.5 (0.875rem). */
+export const WL_KPI_PAD = "p-[var(--wl-card-padding,0.875rem)]";
+/** Unset panelPadding keeps today's p-3.5 (0.875rem). */
+export const WL_PANEL_PAD = "p-[var(--wl-panel-padding,0.875rem)]";
+/** Unset panelPadding keeps today's p-4 (1rem) on chart and brand-list panes. */
+export const WL_PANEL_PAD_ROOMY = "p-[var(--wl-panel-padding,1rem)]";
 
 /** Chart / table panel: card surface, configurable border/radius/shadow. */
 export const WL_PANEL =

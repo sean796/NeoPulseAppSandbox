@@ -28,7 +28,11 @@ import {
   WL_CHART_ZINC,
   WL_GREEN,
   WL_KPI_CARD,
+  WL_KPI_GAP,
+  WL_KPI_PAD,
   WL_OLIVE,
+  WL_PANEL_PAD,
+  wlKpiCardAccentStyle,
   WL_PANEL,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
@@ -113,15 +117,13 @@ function ToggleKpiTile({
       aria-pressed={active}
       className={cn(
         WL_KPI_CARD,
-        "flex h-[92px] min-w-0 flex-col justify-between overflow-hidden p-3.5 text-left transition-colors",
+        "flex h-[92px] min-w-0 flex-col justify-between overflow-hidden text-left transition-colors",
+        WL_KPI_PAD,
         active
           ? "bg-[var(--wl-card-bg)]"
           : "bg-[var(--wl-card-bg)]/55 opacity-80 hover:bg-[var(--wl-card-bg)] hover:opacity-100",
       )}
-      style={{
-        borderTopWidth: "2px",
-        borderTopColor: active ? accentColor : "transparent",
-      }}
+      style={wlKpiCardAccentStyle(active ? accentColor : "transparent")}
     >
       <span className="flex min-h-5 min-w-0 items-center gap-2 text-base font-medium uppercase tracking-wider text-[var(--wl-muted)]">
         <span
@@ -257,7 +259,7 @@ export function WhiteLabelGa4OrganicSection({
   return (
     <div className="space-y-4">
       <WhiteLabelSectionHeading title="Google Analytics" />
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn("grid min-w-0 sm:grid-cols-2 lg:grid-cols-4", WL_KPI_GAP)}>
         <ToggleKpiTile
           label="Organic Sessions"
           value={
@@ -306,7 +308,7 @@ export function WhiteLabelGa4OrganicSection({
         <div className="min-h-6 overflow-hidden">
           <WhiteLabelSectionHeading title={chartHeading} />
         </div>
-        <div className={cn(WL_PANEL, "p-3.5")}>
+        <div className={cn(WL_PANEL, WL_PANEL_PAD)}>
           <div className={cn(WL_CHART_H, "w-full")}>
             {timeseries.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "h-full")}>

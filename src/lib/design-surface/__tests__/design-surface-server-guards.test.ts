@@ -53,11 +53,13 @@ describe("design surface server guards (source-level)", () => {
     expect(handlers).not.toMatch(/\$body\[\s*'userId'\s*\]|\$body\[\s*'user_id'\s*\]/);
   });
 
-  it("a share issued from a login uses that login's saved design", () => {
+  it("a share issued from a login uses that login's saved design unless the brand says brand", () => {
     const share = functionBody(service, "share_brand_for_client");
+    expect(share).toContain("shareLinkDesign");
     expect(share).toContain("share_design_user_id");
     expect(share).toContain("read_saved_user_design");
-    expect(share.indexOf("read_saved_user_design")).toBeLessThan(share.indexOf("::brand_for_client"));
+    expect(share.indexOf("shareLinkDesign")).toBeLessThan(share.indexOf("read_saved_user_design"));
+    expect(share).toContain("'brand' !== $share_link_design");
     const store = read("class-design-surface-store.php");
     expect(store).toContain("function set_share_design_user");
     const issuer = readFileSync(

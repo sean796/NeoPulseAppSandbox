@@ -22,6 +22,10 @@ import {
   WL_CHART_TOOLTIP_PROPS,
   WL_GREEN,
   WL_KPI_CARD,
+  WL_KPI_GAP,
+  WL_KPI_PAD,
+  WL_PANEL_PAD,
+  wlKpiCardAccentStyle,
   WL_KPI_LABEL,
   WL_KPI_VALUE,
   WL_PANEL,
@@ -105,8 +109,8 @@ function KpiCard({
 }) {
   return (
     <div
-      className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between p-3.5 text-left")}
-      style={{ borderTopWidth: "2px", borderTopColor: accent }}
+      className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between text-left", WL_KPI_PAD)}
+      style={wlKpiCardAccentStyle(accent)}
     >
       <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} aria-hidden />
@@ -179,7 +183,7 @@ export function WhiteLabelRankedSection({ ranked }: { ranked?: WhiteLabelRankedP
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={cn("grid sm:grid-cols-3", WL_KPI_GAP)}>
         <KpiCard
           label="Keywords"
           value={formatCanadianNumber(metrics.organicKeywords, 0)}
@@ -220,7 +224,7 @@ export function WhiteLabelRankedSection({ ranked }: { ranked?: WhiteLabelRankedP
             ))}
           </div>
         </div>
-        <div className={cn(WL_PANEL, "p-3.5")} style={{ minHeight: WL_CHART_H }}>
+        <div className={cn(WL_PANEL, WL_PANEL_PAD)} style={{ minHeight: WL_CHART_H }}>
           {chartData.length === 0 ? (
             <div className={WL_UNAVAILABLE}>
               {ranked.historyError?.trim() || "No Semrush traffic history for this domain."}
@@ -244,7 +248,7 @@ export function WhiteLabelRankedSection({ ranked }: { ranked?: WhiteLabelRankedP
 
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title={`Organic Search Positions (top ${formatCanadianNumber(positions.length, 0)} by traffic)`} />
-        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+        <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
           <WhiteLabelTableToolbar
             query={pager.query}
             onQueryChange={pager.setQuery}
