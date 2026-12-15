@@ -128,9 +128,9 @@ export function useWordPressSitemapOperations({ sites, setSites, setIsScrapingSi
       if (clearing) {
         const url = site.entitySitemapUrl?.trim();
         if (url && s.sitemaps) {
-          return toggleChildSystemRole(s, url, "entity");
+          return { ...toggleChildSystemRole(s, url, "entity"), entitySitemapUrl: "" };
         }
-        return { ...s, entitySitemapUrl: undefined };
+        return { ...s, entitySitemapUrl: "" };
       }
       const next = toggleChildSystemRole(s, trimmed, "entity");
       return {

@@ -1,4 +1,8 @@
 import { Headset } from "lucide-react";
+import {
+  PROPERTY_CANDY_ICON_MEETING,
+  PROPERTY_CANDY_ICON_MEETING_ACTIVE,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 
 export function MeetingBriefCsrButton({
   siteName,
@@ -15,11 +19,7 @@ export function MeetingBriefCsrButton({
       onClick={onClick}
       title={`Meeting brief for ${siteName}`}
       aria-label={`Open meeting brief for ${siteName}`}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
-        active
-          ? "bg-yellow-400/30 text-yellow-100"
-          : "bg-yellow-400/15 text-yellow-300 hover:bg-yellow-400/25"
-      }`}
+      className={active ? PROPERTY_CANDY_ICON_MEETING_ACTIVE : PROPERTY_CANDY_ICON_MEETING}
     >
       <Headset className="h-4 w-4" aria-hidden />
     </button>

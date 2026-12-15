@@ -1,56 +1,37 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Italic, Link2, List, ListOrdered, Quote, Table as TableIcon } from "lucide-react";
+import {
+  OptWpBlockToolbar,
+  type OptWpBlockAiActions,
+} from "@/components/overview/studio/opt-wp-block-toolbar";
 import { cn } from "@/lib/utils";
+import { Field } from "@/ui";
 import { resolveHtmlAssetUrls } from "@/lib/elementor-page-content/resolve-html-asset-urls";
 import { normalizeSectionProseHtml } from "@/lib/elementor-page-content/extract-text-editor-prose";
-import { Button } from "@/ui";
 
 const EDITOR_CONTENT_CLASS = cn(
-  "overview-section-prose-editor min-h-24 w-full px-3 py-2 text-base leading-relaxed text-foreground outline-none",
+  "overview-section-prose-editor min-h-24 w-full px-1 py-2 text-base leading-relaxed outline-none",
   "[&_.ProseMirror]:min-h-24 [&_.ProseMirror]:outline-none",
-  "[&_a]:text-semantic-analysis-foreground [&_a]:underline",
-  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white",
-  "[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-white",
-  "[&_p]:my-2.5",
-  "[&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-1",
-  "[&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-5",
-  "[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:bg-ui-field/60 [&_blockquote]:px-4 [&_blockquote]:py-2.5 [&_blockquote]:text-semantic-analysis-foreground",
-  "[&_img]:my-3 [&_img]:max-h-96 [&_img]:w-auto [&_img]:object-contain",
-  "[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-white/15",
-  "[&_thead]:bg-ui-field/90",
-  "[&_th]:border [&_th]:border-white/15 [&_th]:bg-ui-field/90 [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:text-left [&_th]:font-semibold [&_th]:text-white",
-  "[&_td]:border [&_td]:border-white/15 [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:align-top [&_td]:text-foreground",
-  "[&_tr:nth-child(even)_td]:bg-ui-field/30",
 );
 
-function ToolbarButton({
-  active,
-  onClick,
-  label,
-  children,
-}: {
-  active?: boolean;
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      variant="quiet"
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
+const TOOLBAR_HEIGHT_PX = 40;
+const TOOLBAR_OFFSET_PX = 8;
+
+/** Nearest ancestor that actually scrolls (paper canvas), not the window. */
+function getOverflowYScrollParent(el: HTMLElement): HTMLElement | null {
+  let node: HTMLElement | null = el.parentElement;
+  while (node) {
+    const oy = window.getComputedStyle(node).overflowY;
+    if (oy === "auto" || oy === "scroll" || oy === "overlay") return node;
+    node = node.parentElement;
+  }
+  return null;
 }
 
 export const OverviewSectionProseEditor = React.memo(function OverviewSectionProseEditor({
@@ -60,6 +41,11 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
   siteUrl,
   className,
   showToolbarOnFocusOnly = false,
+  aiActions = null,
+  title,
+  onTitleChange,
+  titlePlaceholder,
+  titleAriaLabel,
   onChange,
 }: {
   value: string;
@@ -67,11 +53,22 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
   placeholder?: string;
   siteUrl?: string;
   className?: string;
-  /** Kept for HMR compatibility; toolbar is always rendered for zero CLS. */
+  /** Kept for HMR compatibility; toolbar shows whenever this box is focused. */
   showToolbarOnFocusOnly?: boolean;
+  /** Optional AI rewrite actions shown in the floating toolbar for this block. */
+  aiActions?: OptWpBlockAiActions | null;
+  /** Optional section heading (same box as body so click/select shows toolbar). */
+  title?: string;
+  onTitleChange?: (next: string) => void;
+  titlePlaceholder?: string;
+  titleAriaLabel?: string;
   onChange?: (html: string) => void;
 }) {
   void showToolbarOnFocusOnly;
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const [boxFocused, setBoxFocused] = React.useState(false);
+  const [toolbarPos, setToolbarPos] = React.useState<{ top: number; left: number } | null>(null);
+  const [tick, setTick] = React.useState(0);
   const resolvedValue = React.useMemo(() => {
     const normalized = normalizeSectionProseHtml(value);
     return siteUrl?.trim() ? resolveHtmlAssetUrls(normalized, siteUrl) : normalized;
@@ -110,9 +107,14 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
     editable: !readOnly,
     onUpdate: ({ editor: ed }) => {
       onChangeRef.current?.(ed.getHTML());
+      setTick((n) => n + 1);
+    },
+    onSelectionUpdate: () => {
+      setTick((n) => n + 1);
     },
     onFocus: () => {
       focusedRef.current = true;
+      setBoxFocused(true);
     },
     onBlur: () => {
       focusedRef.current = false;
@@ -124,10 +126,61 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
     },
   });
 
+  const updateToolbarPos = React.useCallback(() => {
+    const el = boxRef.current;
+    if (!el || !boxFocused || readOnly) {
+      setToolbarPos(null);
+      return;
+    }
+    const box = el.getBoundingClientRect();
+    const scroller = getOverflowYScrollParent(el);
+    const clip = scroller?.getBoundingClientRect() ?? {
+      top: 0,
+      left: 0,
+      bottom: window.innerHeight,
+      right: window.innerWidth,
+    };
+
+    const visibleTop = Math.max(box.top, clip.top);
+    const visibleBottom = Math.min(box.bottom, clip.bottom);
+    // Section fully scrolled out of the paper pane: drop the toolbar.
+    if (visibleBottom <= visibleTop + 4) {
+      setToolbarPos(null);
+      return;
+    }
+
+    // Sticky WP-style: float above the block, pin to scrollport top when the
+    // block head scrolls away (never clamp to the browser window edge).
+    const idealTop = box.top - TOOLBAR_HEIGHT_PX - TOOLBAR_OFFSET_PX;
+    const minTop = clip.top + TOOLBAR_OFFSET_PX;
+    const maxTop = Math.max(minTop, visibleBottom - TOOLBAR_HEIGHT_PX - TOOLBAR_OFFSET_PX);
+    const top = Math.min(Math.max(idealTop, minTop), maxTop);
+    const left = Math.max(clip.left + TOOLBAR_OFFSET_PX, box.left);
+
+    setToolbarPos({ top, left });
+  }, [boxFocused, readOnly]);
+
+  React.useLayoutEffect(() => {
+    updateToolbarPos();
+  }, [updateToolbarPos, boxFocused, tick]);
+
+  React.useEffect(() => {
+    if (!boxFocused) return;
+    const onScrollOrResize = () => updateToolbarPos();
+    window.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [boxFocused, updateToolbarPos]);
+
   React.useEffect(() => {
     editor?.setEditable(!readOnly);
     if (readOnly) {
       focusedRef.current = false;
+      setBoxFocused(false);
+      setToolbarPos(null);
     }
   }, [editor, readOnly]);
 
@@ -139,84 +192,64 @@ export const OverviewSectionProseEditor = React.memo(function OverviewSectionPro
     }
   }, [editor, resolvedValue, readOnly]);
 
-  const addLink = () => {
-    if (!editor) return;
-    const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL", prev ?? "https://");
-    if (url === null) return;
-    if (url === "") {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      return;
-    }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+  const handleBoxFocusCapture = () => {
+    if (!readOnly) setBoxFocused(true);
   };
 
+  const handleBoxBlurCapture = (e: React.FocusEvent<HTMLDivElement>) => {
+    const next = e.relatedTarget as Node | null;
+    if (next && e.currentTarget.contains(next)) return;
+    // Keep open when focus moves into the portaled toolbar
+    if (next && (next as HTMLElement).closest?.(".opt-wp-block-toolbar")) return;
+    setBoxFocused(false);
+    setToolbarPos(null);
+  };
+
+  const showToolbar = !readOnly && boxFocused && toolbarPos != null;
+  const hasTitle = typeof title === "string" && typeof onTitleChange === "function";
+
   if (!editor) {
-    return <div className={cn("min-h-24 bg-ui-field", className)} />;
+    return (
+      <div className={cn("relative flex min-h-24 flex-col bg-transparent", className)}>
+        {hasTitle ? <div className="h-12 shrink-0" aria-hidden /> : null}
+        <div className="min-h-24 flex-1 bg-transparent" aria-hidden />
+      </div>
+    );
   }
 
   return (
     <div
-      className={cn(
-        "rounded-none border-0 bg-ui-field shadow-inner shadow-black/40",
-        className,
-      )}
+      ref={boxRef}
+      className={cn("relative flex flex-col gap-0 rounded-none border-0 bg-transparent", className)}
+      onFocusCapture={handleBoxFocusCapture}
+      onBlurCapture={handleBoxBlurCapture}
     >
-      {!readOnly ? (
-        <div
-          onMouseDown={(e) => e.preventDefault()}
-          className="flex items-center gap-1 border-0 border-b border-white/10 px-2 py-1"
-        >
-          <ToolbarButton
-            active={editor.isActive("bold")}
-            label="Bold"
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <Bold className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("italic")}
-            label="Italic"
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <Italic className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton active={editor.isActive("link")} label="Link" onClick={addLink}>
-            <Link2 className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("bulletList")}
-            label="Bullet list"
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-          >
-            <List className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("orderedList")}
-            label="Numbered list"
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          >
-            <ListOrdered className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("blockquote")}
-            label="Blockquote"
-            onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          >
-            <Quote className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("table")}
-            label="Insert 3x3 table"
-            onClick={() =>
-              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-            }
-          >
-            <TableIcon className="h-4 w-4" />
-          </ToolbarButton>
+      {showToolbar && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="pointer-events-auto fixed z-[80]"
+              style={{ top: toolbarPos.top, left: toolbarPos.left }}
+            >
+              <OptWpBlockToolbar editor={editor} ai={aiActions} />
+            </div>,
+            document.body,
+          )
+        : null}
+      {hasTitle ? (
+        <div className="flex min-h-12 shrink-0 items-center">
+          <Field
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder={titlePlaceholder ?? "Heading"}
+            aria-label={titleAriaLabel ?? "Heading"}
+            disabled={readOnly}
+            className="!h-12 !min-h-12 !border-0 !bg-transparent !text-xl !font-bold !text-zinc-900 placeholder:!font-bold placeholder:!text-zinc-400"
+          />
         </div>
       ) : null}
-      <EditorContent editor={editor} />
+      <div className="min-h-24 bg-transparent">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 });

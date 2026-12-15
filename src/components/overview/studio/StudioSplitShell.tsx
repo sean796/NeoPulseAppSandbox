@@ -36,7 +36,7 @@ export function StudioSplitShell({
   className,
 }: StudioSplitShellProps) {
   const mainPane = (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ui-field">
       <ContentOptimizerSplashOverlay
         visible={splashVisible}
         statusText={splashStatusText}
@@ -44,7 +44,7 @@ export function StudioSplitShell({
       />
       <div
         className={cn(
-          "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+          "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ui-field",
           splashVisible && "invisible pointer-events-none",
         )}
       >
@@ -58,14 +58,14 @@ export function StudioSplitShell({
       className={cn(
         OVERVIEW_TAB_TYPO_CLASS,
         CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS,
-        "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-background",
+        "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-ui-field",
         className,
       )}
     >
       {surfaceId ? (
-        <AgentSplitFrame surfaceId={surfaceId} dock={dockNode} main={mainPane} className="bg-black" />
+        <AgentSplitFrame surfaceId={surfaceId} dock={dockNode} main={mainPane} className="bg-ui-field" />
       ) : (
-        <div className="flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-black">
+        <div className="flex h-full min-h-0 w-full flex-1 flex-row overflow-hidden bg-ui-field">
           {dockNode}
           {mainPane}
         </div>

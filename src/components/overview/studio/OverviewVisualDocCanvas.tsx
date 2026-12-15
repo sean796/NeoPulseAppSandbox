@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { FileText, Play, RefreshCw, Sparkles, Upload } from "lucide-react";
+import { FileDown, FileText, Play, RefreshCw, Sparkles, Upload } from "lucide-react";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
 import { OverviewDocSectionBlocks } from "@/components/overview/studio/OverviewDocSectionBlock";
 import { buildElementorPageHtml } from "@/lib/elementor-page-content/elementor-page-html";
@@ -17,11 +17,18 @@ import { useOverviewSiteWarmDetails } from "@/hooks/overview/use-overview-site-w
 import { ContentOptimizerSplashOverlay } from "@/components/overview/studio/ContentOptimizerSplashOverlay";
 import { OverviewStudioGeneratedFilesBand } from "@/components/overview/studio/OverviewStudioGeneratedFilesBand";
 import { ManagerTopBarDisplayConsole } from "@/components/manager/ManagerTopBarDisplayConsole";
-import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
+import {
+  PROPERTY_CANDY_ICON_MEETING,
+  PROPERTY_CANDY_ICON_REPORT,
+  PROPERTY_CANDY_ICON_SHARE,
+  PROPERTY_CANDY_ICON_SKILLS,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 import { OverviewStudioDetailsDrawerContent } from "@/components/overview/studio/OverviewStudioDetailsDrawerContent";
 import { useOverviewStudioDrawerSteps } from "@/components/overview/studio/use-overview-studio-drawer-steps";
+import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { useOverviewStudioAutoSeo, STUDIO_ACTION_STATES, type OverviewVisualDocCanvasProps } from "@/components/overview/studio/use-overview-studio-auto-seo";
 import type { BulkSplashVisualKind } from "@/lib/bulk/bulk-splash-status-agent";
+import "./opt-wp-paper.css";
 import type { RowStatus } from "@/components/overview/overview-meta-row-types";
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
 import type { BulkOptimizationState } from "@/hooks/content-optimization/use-optimization-state";
@@ -30,7 +37,7 @@ import {
   NAP_AUDIT_STEP_LABEL,
 } from "@/lib/content-generation/product-fact-checker";
 import { cn } from "@/lib/utils";
-import { ActionButton, Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
+import { ActionButton, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 
 function batchStatusForUrl(
   state: BulkOptimizationState | undefined,
@@ -350,60 +357,102 @@ export function OverviewVisualDocCanvas({
   const publishLabel = row?.status === "uploading" ? "Publishing..." : "Publish";
   const syncLabel = "Sync";
 
-  const studioTitleActions = !isBulkGeneratorStudio ? (
+  const studioTitleActions = (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="icon"
-            variant="tool"
-            icon={RefreshCw}
-            type="button"
-            disabled={busy || !hasRow}
-            onClick={() => void c.handleScrapeRow(rowIndex)}
-            aria-label={syncLabel}
-            reserved={!hasRow}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{syncLabel}</TooltipContent>
-      </Tooltip>
+      {!isBulkGeneratorStudio ? (
+        <>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  PROPERTY_CANDY_ICON_SHARE,
+                  (!hasRow || busy) && "opacity-50",
+                )}
+                disabled={busy || !hasRow}
+                onClick={() => void c.handleScrapeRow(rowIndex)}
+                aria-label={syncLabel}
+              >
+                <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{syncLabel}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  PROPERTY_CANDY_ICON_SKILLS,
+                  (busy || c.displayRows.length === 0) && "opacity-50",
+                )}
+                disabled={busy || c.displayRows.length === 0}
+                onClick={handleAutoSeo}
+                aria-label={autoSeoLabel}
+              >
+                <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{autoSeoLabel}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  PROPERTY_CANDY_ICON_MEETING,
+                  (busy || !hasRow || !row || row?.status === "uploading") && "opacity-50",
+                )}
+                disabled={busy || !hasRow || !row || row?.status === "uploading"}
+                onClick={() => {
+                  if (!row) return;
+                  void c.handleUpdateWordPressForRow(row, { rowIndex });
+                }}
+                aria-label={publishLabel}
+              >
+                <Upload className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{publishLabel}</TooltipContent>
+          </Tooltip>
+        </>
+      ) : null}
 
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            size="icon"
-            variant="run"
-            icon={Sparkles}
+          <button
             type="button"
-            disabled={busy || c.displayRows.length === 0}
-            onClick={handleAutoSeo}
-            aria-label={autoSeoLabel}
-            reserved={c.displayRows.length === 0}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{autoSeoLabel}</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="icon"
-            variant="tool"
-            icon={Upload}
-            type="button"
-            disabled={busy || !hasRow || !row || row?.status === "uploading"}
+            className={cn(PROPERTY_CANDY_ICON_REPORT, !promptLogFile && "opacity-50")}
+            disabled={!promptLogFile}
             onClick={() => {
-              if (!row) return;
-              void c.handleUpdateWordPressForRow(row, { rowIndex });
+              if (!promptLogFile) return;
+              const blob = new Blob([promptLogFile.content], {
+                type: promptLogFile.mimeType || "text/plain;charset=utf-8",
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = promptLogFile.name;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
             }}
-            aria-label={publishLabel}
-            reserved={!hasRow}
-          />
+            aria-label="Download prompt log"
+          >
+            <FileDown className="h-4 w-4 shrink-0" aria-hidden />
+          </button>
         </TooltipTrigger>
-        <TooltipContent>{publishLabel}</TooltipContent>
+        <TooltipContent>
+          {promptLogFile
+            ? "Download prompt log (every model call for this row)"
+            : "Prompt log available after generation"}
+        </TooltipContent>
       </Tooltip>
     </>
-  ) : null;
+  );
 
   // Creator idea path: no green Ideas / Approve / Publish. Graphic + auto-run instead.
   const studioActionButtons =
@@ -431,7 +480,7 @@ export function OverviewVisualDocCanvas({
       : null;
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-black font-sans text-base text-white">
+    <div className="flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-ui-field font-sans text-base text-white">
       {/* Universal Stacked Studio Header: Row 1 (Studio Mode + External URL Link Out + Drawer Toggle), Row 2 (Filters + Actions), Details Drawer */}
       <UniversalStudioHeader
         studioEditorMode={studioEditorMode}
@@ -468,7 +517,6 @@ export function OverviewVisualDocCanvas({
               })
         }
         siteUrl={c.site?.siteUrl ?? null}
-        promptLogFile={promptLogFile}
         titleActions={studioTitleActions}
         filters={isBulkGeneratorStudio ? bulkGeneratorBand2Toolbar : undefined}
         actions={studioActionButtons || undefined}
@@ -498,7 +546,7 @@ export function OverviewVisualDocCanvas({
             </p>
           </div>
       ) : (
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ui-field">
         <ContentOptimizerSplashOverlay
           visible={bulkContentSplashVisible}
           statusText={effectiveSplashStatusText}
@@ -506,11 +554,11 @@ export function OverviewVisualDocCanvas({
         />
         <div
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-black px-4 py-6 sm:px-8",
+            "opt-wp-chrome min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pt-2 pb-6",
             bulkContentSplashVisible && "hidden",
           )}
         >
-          <div className="mx-auto flex w-full max-w-4xl flex-col bg-black px-6 py-7 sm:px-10 sm:py-9">
+          <div className="opt-wp-paper mx-auto flex w-full min-w-0 max-w-[52rem] flex-col px-8 py-6 shadow-sm">
             <OverviewDocSectionBlocks
               row={studioRow ?? row}
               rowIndex={rowIndex}

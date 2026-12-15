@@ -404,6 +404,52 @@ class Neo_Pulse_App_Sites_Sync {
 					$sites[ $i ][ $field ] = (string) $prev[ $field ];
 				}
 			}
+
+			$incoming_url = array_key_exists( 'entitySitemapUrl', $site )
+				? trim( (string) $site['entitySitemapUrl'] )
+				: '';
+			$previous_url = trim( (string) ( $prev['entitySitemapUrl'] ?? '' ) );
+			$cleared_url  = array_key_exists( 'entitySitemapUrl', $site ) && $incoming_url === '';
+			if ( ! $cleared_url && $incoming_url === '' && $previous_url !== '' ) {
+				$sites[ $i ]['entitySitemapUrl'] = $previous_url;
+			}
+
+			$kept_url = trim( (string) ( $sites[ $i ]['entitySitemapUrl'] ?? '' ) );
+			if ( $kept_url !== '' ) {
+				if ( ( ! isset( $site['sitemaps'] ) || ! is_array( $site['sitemaps'] ) ) && isset( $prev['sitemaps'] ) && is_array( $prev['sitemaps'] ) ) {
+					$sites[ $i ]['sitemaps'] = $prev['sitemaps'];
+				}
+				if ( isset( $sites[ $i ]['sitemaps'] ) && is_array( $sites[ $i ]['sitemaps'] ) ) {
+					$children = isset( $sites[ $i ]['sitemaps']['childSitemaps'] ) && is_array( $sites[ $i ]['sitemaps']['childSitemaps'] )
+						? $sites[ $i ]['sitemaps']['childSitemaps']
+						: array();
+					$have_child = false;
+					foreach ( $children as $child ) {
+						if ( trim( (string) $child ) === $kept_url ) {
+							$have_child = true;
+							break;
+						}
+					}
+					if ( ! $have_child ) {
+						$children[] = $kept_url;
+						$sites[ $i ]['sitemaps']['childSitemaps'] = $children;
+					}
+					if ( ! isset( $sites[ $i ]['sitemaps']['endpoints'] ) || ! is_array( $sites[ $i ]['sitemaps']['endpoints'] ) ) {
+						$sites[ $i ]['sitemaps']['endpoints'] = array();
+					}
+					if ( empty( $sites[ $i ]['sitemaps']['endpoints'][ $kept_url ] ) ) {
+						$sites[ $i ]['sitemaps']['endpoints'][ $kept_url ] = 'service-area';
+					}
+				}
+			}
+
+			$incoming_manual = array_key_exists( 'manualEndpoint', $site )
+				? trim( (string) $site['manualEndpoint'] )
+				: '';
+			$previous_manual = trim( (string) ( $prev['manualEndpoint'] ?? '' ) );
+			if ( $incoming_manual === '' && $previous_manual !== '' ) {
+				$sites[ $i ]['manualEndpoint'] = $previous_manual;
+			}
 		}
 		return $sites;
 	}

@@ -1,369 +1,160 @@
-import {
-  ChevronDown,
-  Globe,
-  Heading2,
-  ImageIcon,
-  Link2,
-  ListTree,
-  Plus,
-  Wand2,
-} from "lucide-react";
-import {
-  CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS,
-} from "@/components/overview/overview-tab/overview-tab-content-constants";
-import { cn } from "@/lib/utils";
-import { Button } from "@/ui";
+import { OverviewSectionProseEditor } from "@/components/overview/OverviewSectionProseEditor";
+import { wrapOverviewSectionHtml } from "@/lib/overview/wrap-overview-section-html";
+import { StudioDocSectionShell } from "./studio-doc-section-shell";
 import type { OverviewDocSectionBlocksProps } from "./overview-doc-section-block-types";
 import type { useOverviewDocSectionBlocks } from "./use-overview-doc-section-blocks";
 
-type OverviewDocSectionState = ReturnType<typeof useOverviewDocSectionBlocks>;
-
-export type OverviewDocSectionToolbarProps = Pick<
-  OverviewDocSectionBlocksProps,
-  | "row"
-  | "rowIndex"
-  | "onAiAnswer"
-  | "onAiOverview"
-  | "onAiHeaders"
-  | "onAiLinks"
-  | "onAiWikipediaLink"
-  | "onAiScenario"
-  | "onAiInContentImage"
-  | "onAiFaqAll"
-> &
-  Pick<
-    OverviewDocSectionState,
-    | "isPagesSource"
-    | "isSapSource"
-    | "answerHtml"
-    | "overviewHtml"
-    | "scenarioHtml"
-    | "faqEntries"
-    | "extractedLinks"
-    | "internalLinks"
-    | "wikiLinks"
-    | "linksExpanded"
-    | "setLinksExpanded"
-    | "anyBusy"
-  >;
-
-export function OverviewDocSectionToolbar({
-  row,
-  rowIndex,
-  onAiAnswer,
-  onAiOverview,
-  onAiHeaders,
-  onAiLinks,
-  onAiWikipediaLink,
-  onAiScenario,
-  onAiInContentImage,
-  onAiFaqAll,
-  isPagesSource,
-  isSapSource,
-  answerHtml,
-  overviewHtml,
-  scenarioHtml,
-  faqEntries,
-  extractedLinks,
-  internalLinks,
-  wikiLinks,
-  linksExpanded,
-  setLinksExpanded,
-  anyBusy,
-}: OverviewDocSectionToolbarProps) {
-  return (
-    <>
-      {/* Quiet Single-Line Pulse Engine Document Toolbar (Sitemap-Relative: Pages vs Posts vs SAP) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {!isPagesSource && !answerHtml ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiAnswer(rowIndex)}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              Answer
-            </Button>
-          ) : null}
-
-          {!isPagesSource && !overviewHtml ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiOverview(rowIndex)}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              Overview
-            </Button>
-          ) : null}
-
-          {!isPagesSource && !scenarioHtml ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiScenario(rowIndex)}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              Scenario
-            </Button>
-          ) : null}
-
-          {faqEntries.length === 0 ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiFaqAll(rowIndex)}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              FAQs
-            </Button>
-          ) : null}
-
-          <Button
-            variant="quiet"
-            type="button"
-            disabled={anyBusy}
-            onClick={() => void onAiHeaders(rowIndex)}
-            title={
-              isPagesSource
-                ? "Optimize Elementor section headings"
-                : "Rewrite all H2 headings across the article"
-            }
-          >
-            <Heading2 className="mr-1.5 h-3.5 w-3.5 text-primary" aria-hidden />
-            {isPagesSource ? "Headers" : "Headings"}
-          </Button>
-
-          <Button
-            variant="quiet"
-            type="button"
-            disabled={anyBusy}
-            onClick={() => void onAiLinks(rowIndex)}
-            title="Weave contextual internal links"
-          >
-            <Link2 className="mr-1.5 h-3.5 w-3.5 text-semantic-analysis-foreground" aria-hidden />
-            Internal Links
-          </Button>
-
-          {!isPagesSource ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiWikipediaLink(rowIndex)}
-              title="Insert Wikipedia entity citation"
-            >
-              <Globe className="mr-1.5 h-3.5 w-3.5 text-primary" aria-hidden />
-              Wikipedia
-            </Button>
-          ) : null}
-
-          {!isPagesSource ? (
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiInContentImage(rowIndex)}
-              title={
-                isSapSource
-                  ? "Generate local or in-content section image"
-                  : "Generate in-content section image"
-              }
-            >
-              <ImageIcon className="mr-1.5 h-3.5 w-3.5 text-semantic-analysis-foreground" aria-hidden />
-              Section Image
-            </Button>
-          ) : null}
-        </div>
-
-        {/* Quiet Collapsible Links Summary Pill */}
-        {extractedLinks.length > 0 ? (
-          <Button
-            variant="quiet"
-            onClick={() => setLinksExpanded((prev) => !prev)}
-          >
-            <Link2 className="h-3.5 w-3.5" aria-hidden />
-            <span>
-              {isPagesSource
-                ? `${internalLinks.length} Internal Links`
-                : `${internalLinks.length} Links · ${wikiLinks.length} Wiki`}
-            </span>
-            <ChevronDown
-              className={cn("h-3.5 w-3.5 transition-transform", linksExpanded && "rotate-180")}
-              aria-hidden
-            />
-          </Button>
-        ) : null}
-      </div>
-
-      {/* Expandable Citation Drawer */}
-      {linksExpanded && extractedLinks.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 bg-ui-field/60 p-3">
-          {extractedLinks.map((lnk, idx) => (
-            <a
-              key={`${lnk.href}-${idx}`}
-              href={lnk.href}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex max-w-[18rem] items-center gap-1.5 break-words bg-black px-2.5 py-1 text-base text-semantic-analysis-foreground hover:text-white"
-              title={lnk.href}
-            >
-              <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="break-words">{lnk.anchor || lnk.href}</span>
-            </a>
-          ))}
-        </div>
-      ) : null}
-
-      {/* Staged In-Content Image Preview */}
-      {row.blogInContentImageUrl?.trim() ? (
-        <div className="flex items-center gap-3 bg-ui-field/60 p-3">
-          <div className="relative aspect-video w-40 shrink-0 overflow-hidden bg-black">
-            <img
-              src={row.blogInContentImageUrl}
-              alt={row.blogInContentImageAlt || "Staged in-content image"}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-semibold text-white">
-              Staged Section Image{" "}
-              {row.blogInContentImageSection ? `(${row.blogInContentImageSection})` : ""}
-            </span>
-            <span className="break-words text-base text-muted-foreground">
-              {row.blogInContentImageAlt || "Auto-generated SEO alt text"}
-            </span>
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
+function unwrapFloOverview(html: string): string {
+  const match = html
+    .trim()
+    .match(/^<div\b[^>]*class=["']flo-overview["'][^>]*>([\s\S]*)<\/div>\s*$/i);
+  return match ? match[1].trim() : html;
 }
+
+function firstH2Title(html: string, fallback: string): string {
+  const match = unwrapFloOverview(html).match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+  if (!match) return fallback;
+  return match[1].replace(/<[^>]+>/g, "").trim() || fallback;
+}
+
+function bodyAfterFirstH2(html: string): string {
+  return unwrapFloOverview(html)
+    .replace(/<h2[^>]*>[\s\S]*?<\/h2>/i, "")
+    .trim();
+}
+
+function stitchLeadSectionHtml(existingHtml: string, title: string, bodyHtml: string): string {
+  const inner = unwrapFloOverview(existingHtml);
+  const open = inner.match(/<h2([^>]*)>/i);
+  const attrs = open?.[1] ?? "";
+  return `<h2${attrs}>${title}</h2>\n${bodyHtml}`;
+}
+
+type OverviewDocSectionState = ReturnType<typeof useOverviewDocSectionBlocks>;
 
 export type OverviewDocAnswerSectionProps = Pick<
   OverviewDocSectionBlocksProps,
-  "row" | "rowIndex" | "busy" | "onAiAnswer"
+  "row" | "rowIndex" | "busy" | "siteUrl" | "onAiAnswer"
 > &
-  Pick<OverviewDocSectionState, "answerHtml" | "activeStepTitleKey" | "anyBusy">;
+  Pick<
+    OverviewDocSectionState,
+    "answerHtml" | "activeStepTitleKey" | "anyBusy" | "commitAnswerHtml"
+  >;
 
 export function OverviewDocAnswerSection({
   row,
   rowIndex,
   busy,
+  siteUrl,
   onAiAnswer,
   answerHtml,
   activeStepTitleKey,
   anyBusy,
+  commitAnswerHtml,
 }: OverviewDocAnswerSectionProps) {
+  if (!answerHtml) return null;
+
+  const title = firstH2Title(answerHtml, "Answer");
+  const bodyHtml = bodyAfterFirstH2(answerHtml);
+  const rewrite = () => void onAiAnswer(rowIndex);
+  const active =
+    row.status === "ai-answer" || (busy && activeStepTitleKey === "answer");
+
   return (
-    <>
-      {/* 1. Direct Answer Section (Always stacked above Overview) */}
-      {answerHtml ? (
-        <section
-          id="studio-sec-answer"
-          className={cn(
-            "group relative flex scroll-mt-6 flex-col gap-2 border-b border-white/10 pb-5",
-            (row.status === "ai-answer" ||
-              (busy && activeStepTitleKey === "answer")) &&
-              "animate-meta-opt-breathe border-semantic-data/40 bg-ui-field/35 px-3 py-3",
-          )}
-          aria-label="Direct Answer Block"
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className={cn(
-                "text-base font-semibold",
-                row.status === "ai-answer" ||
-                  (busy && activeStepTitleKey === "answer")
-                  ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
-                  : "text-primary",
-              )}
-            >
-              Answer
-            </span>
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiAnswer(rowIndex)}
-            >
-              <Wand2 className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              Rewrite Answer
-            </Button>
-          </div>
-          <div
-            className="text-base leading-relaxed text-foreground [&_a]:text-semantic-analysis-foreground [&_a]:underline [&_h2]:hidden [&_p]:my-1"
-            dangerouslySetInnerHTML={{ __html: answerHtml }}
-          />
-        </section>
-      ) : null}
-    </>
+    <StudioDocSectionShell
+      id="studio-sec-answer"
+      ariaLabel="Direct Answer Block"
+      active={active}
+    >
+      <OverviewSectionProseEditor
+        key={`answer-${bodyHtml.length}-${bodyHtml.slice(0, 48)}`}
+        value={bodyHtml}
+        readOnly={anyBusy}
+        siteUrl={siteUrl}
+        placeholder="Write answer copy..."
+        title={title}
+        onTitleChange={(next) =>
+          commitAnswerHtml(stitchLeadSectionHtml(answerHtml, next, bodyHtml))
+        }
+        titlePlaceholder="Answer heading"
+        titleAriaLabel="Answer heading"
+        aiActions={{
+          disabled: anyBusy,
+          onHeader: rewrite,
+          onCopy: rewrite,
+          onBoth: rewrite,
+          headerTitle: "Rewrite Answer heading",
+          copyTitle: "Rewrite Answer copy",
+          bothTitle: "Rewrite Answer heading and copy",
+        }}
+        onChange={(nextBody) =>
+          commitAnswerHtml(stitchLeadSectionHtml(answerHtml, title, nextBody))
+        }
+      />
+    </StudioDocSectionShell>
   );
 }
 
 export type OverviewDocOverviewSectionProps = Pick<
   OverviewDocSectionBlocksProps,
-  "row" | "rowIndex" | "busy" | "onAiOverview"
+  "row" | "rowIndex" | "busy" | "siteUrl" | "onAiOverview"
 > &
-  Pick<OverviewDocSectionState, "overviewHtml" | "activeStepTitleKey" | "anyBusy">;
+  Pick<
+    OverviewDocSectionState,
+    "overviewHtml" | "activeStepTitleKey" | "anyBusy" | "commitOverviewHtml"
+  >;
 
 export function OverviewDocOverviewSection({
   row,
   rowIndex,
   busy,
+  siteUrl,
   onAiOverview,
   overviewHtml,
   activeStepTitleKey,
   anyBusy,
+  commitOverviewHtml,
 }: OverviewDocOverviewSectionProps) {
+  if (!overviewHtml) return null;
+
+  const title = firstH2Title(overviewHtml, "Overview");
+  const bodyHtml = bodyAfterFirstH2(overviewHtml);
+  const rewrite = () => void onAiOverview(rowIndex);
+  const active =
+    row.status === "ai-overview" || (busy && activeStepTitleKey === "overview");
+  const commit = (nextTitle: string, nextBody: string) => {
+    commitOverviewHtml(
+      wrapOverviewSectionHtml(stitchLeadSectionHtml(overviewHtml, nextTitle, nextBody)),
+    );
+  };
+
   return (
-    <>
-      {/* 2. Overview & Jump Citations Section (Stacked below Answer) */}
-      {overviewHtml ? (
-        <section
-          id="studio-sec-overview"
-          className={cn(
-            "group relative flex scroll-mt-6 flex-col gap-2 border-b border-white/10 pb-5",
-            (row.status === "ai-overview" ||
-              (busy && activeStepTitleKey === "overview")) &&
-              "animate-meta-opt-breathe border-semantic-data/40 bg-ui-field/35 px-3 py-3",
-          )}
-          aria-label="Overview and Citations Block"
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className={cn(
-                "flex items-center gap-1.5 text-base font-semibold",
-                row.status === "ai-overview" ||
-                  (busy && activeStepTitleKey === "overview")
-                  ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
-                  : "text-primary",
-              )}
-            >
-              <ListTree className="h-4 w-4 text-semantic-analysis-foreground" aria-hidden />
-              Overview
-            </span>
-            <Button
-              variant="quiet"
-              type="button"
-              disabled={anyBusy}
-              onClick={() => void onAiOverview(rowIndex)}
-            >
-              <Wand2 className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-              Rewrite Overview
-            </Button>
-          </div>
-          <div
-            className="text-base leading-relaxed text-foreground [&_a]:text-semantic-analysis-foreground [&_a]:underline [&_h2]:hidden [&_li]:my-1.5 [&_p]:my-1.5 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
-            dangerouslySetInnerHTML={{ __html: overviewHtml }}
-          />
-        </section>
-      ) : null}
-    </>
+    <StudioDocSectionShell
+      id="studio-sec-overview"
+      ariaLabel="Overview and Citations Block"
+      active={active}
+    >
+      <OverviewSectionProseEditor
+        key={`overview-${bodyHtml.length}-${bodyHtml.slice(0, 48)}`}
+        value={bodyHtml}
+        readOnly={anyBusy}
+        siteUrl={siteUrl}
+        placeholder="Write overview copy..."
+        title={title}
+        onTitleChange={(next) => commit(next, bodyHtml)}
+        titlePlaceholder="Overview heading"
+        titleAriaLabel="Overview heading"
+        aiActions={{
+          disabled: anyBusy,
+          onHeader: rewrite,
+          onCopy: rewrite,
+          onBoth: rewrite,
+          headerTitle: "Rewrite Overview heading",
+          copyTitle: "Rewrite Overview copy",
+          bothTitle: "Rewrite Overview heading and copy",
+        }}
+        onChange={(nextBody) => commit(title, nextBody)}
+      />
+    </StudioDocSectionShell>
   );
 }

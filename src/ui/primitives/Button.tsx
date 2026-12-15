@@ -39,12 +39,13 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonBaseProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "style"> & {
+type ButtonBaseProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "style"> & {
   icon?: ButtonIcon;
   /** Keep the box but hide and disable the control (zero CLS for conditional buttons). */
   reserved?: boolean;
   /** Toggle state (filters, tabs). Same box pressed or not. */
   pressed?: boolean;
+  className?: string;
 };
 
 export type ButtonProps =
@@ -62,7 +63,19 @@ export type ButtonProps =
 
 /** Toolbar button: tool (grey well, preferred new primary), run (legacy primary slot), danger (destructive), quiet. Text or icon-only. Busy keeps the idle label, disables, and breathes. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant, size, icon: Icon, reserved = false, pressed, type = "button", children, disabled, tabIndex, ...rest },
+  {
+    variant,
+    size,
+    icon: Icon,
+    reserved = false,
+    pressed,
+    type = "button",
+    children,
+    disabled,
+    tabIndex,
+    className,
+    ...rest
+  },
   ref,
 ) {
   return (
@@ -74,7 +87,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       aria-hidden={reserved || undefined}
       aria-pressed={pressed}
       tabIndex={reserved ? -1 : tabIndex}
-      className={cn(buttonVariants({ variant, size }), pressed && UI_BTN_PRESSED, reserved && UI_SLOT_RESERVE)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        pressed && UI_BTN_PRESSED,
+        reserved && UI_SLOT_RESERVE,
+        className,
+      )}
     >
       {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
       {children}

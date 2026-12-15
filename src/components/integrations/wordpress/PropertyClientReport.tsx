@@ -26,6 +26,11 @@ import {
   type SelectedFixModalTarget,
 } from "@/components/white-label-report/PriorityFixPlanModal";
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
+import {
+  PROPERTY_CANDY_ICON_REPORT,
+  PROPERTY_CANDY_ICON_SHARE,
+  PROPERTY_CANDY_ICON_SHARE_COPIED,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 import { AiVisibilitySentimentTile, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
 import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
@@ -1152,7 +1157,7 @@ export function PropertyClientReport({
                 onClick={() => openOrganicReporting(navigate, location.pathname, siteId)}
                 title={`Open report for ${siteName}`}
                 aria-label={`Open report for ${siteName}`}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-orange-500/15 text-orange-300 transition-colors hover:bg-orange-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className={PROPERTY_CANDY_ICON_REPORT}
               >
                 <ChartColumn className="h-4 w-4" aria-hidden />
               </button>
@@ -1162,11 +1167,7 @@ export function PropertyClientReport({
               onClick={() => void handleCopyShare()}
               title={shareLabel}
               aria-label={`Copy client report share link for ${siteName}`}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
-                shareCopied
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-teal-500/15 text-teal-300 hover:bg-teal-500/25"
-              }`}
+              className={shareCopied ? PROPERTY_CANDY_ICON_SHARE_COPIED : PROPERTY_CANDY_ICON_SHARE}
             >
               {shareCopied ? (
                 <Check className="h-4 w-4 stroke-[2.5]" aria-hidden />

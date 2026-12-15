@@ -16,7 +16,7 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import { GA4_GSC_CHANNEL_SOURCE_PROMPT } from "@/lib/reporting/reporting-overview-brief";
 
-export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v1";
+export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v2";
 export const RECENT_TREND_UNAVAILABLE = "Recent trend unavailable";
 
 export const RecentTrendDirectionSchema = z.enum(["up", "down", "flat"]);
@@ -99,37 +99,37 @@ function pairCounts<T extends Record<string, number>>(
   return out;
 }
 
-function weeklySignals(weekly: SummaryWindow): Record<string, unknown> {
+function windowSignals(window: SummaryWindow): Record<string, unknown> {
   return {
-    startDate: weekly.startDate,
-    endDate: weekly.endDate,
-    priorStartDate: weekly.priorStartDate,
-    priorEndDate: weekly.priorEndDate,
-    ga4: pairCounts(weekly.ga4, ["sessions", "keyEvents"]),
-    gsc: weekly.gsc
+    startDate: window.startDate,
+    endDate: window.endDate,
+    priorStartDate: window.priorStartDate,
+    priorEndDate: window.priorEndDate,
+    ga4: pairCounts(window.ga4, ["sessions", "keyEvents"]),
+    gsc: window.gsc
       ? {
-          clicks: weekly.gsc.current.clicks,
-          priorClicks: weekly.gsc.prior?.clicks ?? null,
-          clicksPct: pctChange(weekly.gsc.current.clicks, weekly.gsc.prior?.clicks),
-          impressions: weekly.gsc.current.impressions,
-          priorImpressions: weekly.gsc.prior?.impressions ?? null,
-          impressionsPct: pctChange(weekly.gsc.current.impressions, weekly.gsc.prior?.impressions),
-          avgPosition: Number(weekly.gsc.current.avgPosition.toFixed(1)),
-          priorAvgPosition: weekly.gsc.prior
-            ? Number(weekly.gsc.prior.avgPosition.toFixed(1))
+          clicks: window.gsc.current.clicks,
+          priorClicks: window.gsc.prior?.clicks ?? null,
+          clicksPct: pctChange(window.gsc.current.clicks, window.gsc.prior?.clicks),
+          impressions: window.gsc.current.impressions,
+          priorImpressions: window.gsc.prior?.impressions ?? null,
+          impressionsPct: pctChange(window.gsc.current.impressions, window.gsc.prior?.impressions),
+          avgPosition: Number(window.gsc.current.avgPosition.toFixed(1)),
+          priorAvgPosition: window.gsc.prior
+            ? Number(window.gsc.prior.avgPosition.toFixed(1))
             : null,
         }
       : null,
-    gbp: pairCounts(weekly.gbp, ["impressions", "calls", "websiteClicks", "directions"]),
-    ai: weekly.ai
+    gbp: pairCounts(window.gbp, ["impressions", "calls", "websiteClicks", "directions"]),
+    ai: window.ai
       ? {
-          visibilityPct: weekly.ai.visibilityPct,
-          visibilityDelta: weekly.ai.visibilityDelta,
-          shareOfVoicePct: weekly.ai.shareOfVoicePct,
-          sentimentScore: weekly.ai.sentimentScore ?? null,
+          visibilityPct: window.ai.visibilityPct,
+          visibilityDelta: window.ai.visibilityDelta,
+          shareOfVoicePct: window.ai.shareOfVoicePct,
+          sentimentScore: window.ai.sentimentScore ?? null,
         }
       : null,
-    leads: pairCounts(weekly.leads, ["total", "organic", "gbp"]),
+    leads: pairCounts(window.leads, ["total", "organic", "gbp"]),
   };
 }
 
@@ -148,7 +148,8 @@ export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
       monthlyTone: card.tone,
       warmingPhase: card.tone === "warming",
       monthlyGa4SessionsPct: card.metrics.sessionsMonthlyPct,
-      week: raw ? weeklySignals(raw.weekly) : null,
+      week: raw ? windowSignals(raw.weekly) : null,
+      month: raw ? windowSignals(raw.monthly) : null,
     };
   });
   return {
@@ -169,7 +170,7 @@ export function computeRecentTrendFingerprint(metrics: WeeklySummaryMetrics): st
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v1-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v2-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function assertRecentTrendSites(trend: ReportingRecentTrend, siteIds: string[]): void {
@@ -238,7 +239,7 @@ const reportingRecentTrendAgent = createPulseAgent<RecentTrendAgentInput, Report
   category: "decision",
   domain: "reporting",
   reason:
-    "Scores last-7-day GA4, GSC, GBP, AI, and leads signals for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
+    "Scores the full week-plus-month board (GA4, GSC, GBP, AI, leads) for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
   inputSchema: RecentTrendAgentInputSchema,
   outputSchema: ReportingRecentTrendSchema,
   temperature: 0.2,
@@ -252,23 +253,27 @@ const reportingRecentTrendAgent = createPulseAgent<RecentTrendAgentInput, Report
   },
   buildSystemPrompt: () =>
     [
-      "You are the Neo Pulse Decision Engine scoring recent client trend from last-7-day signals.",
+      "You are the Neo Pulse Decision Engine scoring client trend from the FULL metric board.",
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler.",
-      "Read every recent signal in the packet: GA4 sessions and key events, GSC clicks, impressions, and average position, GBP impressions, calls, website clicks, and directions, AI visibility and sentiment, and leads.",
+      "Read every signal in the packet for each client: week AND month windows for GA4 sessions and key events, GSC clicks, impressions, and average position, GBP impressions, calls, website clicks, and directions, AI visibility and sentiment, and leads.",
+      "Score five families when present: ga4, gsc, gbp, ai, leads. Mark each family up, down, or flat from its available week and month metrics together.",
       "Weigh meaningful samples. Do not call a move from a thin count or a noisy percent.",
       GA4_GSC_CHANNEL_SOURCE_PROMPT,
-      "Last-month tone is context only. The recentTrend verdict comes from the last 7 days versus the prior 7 days, not from the monthly chip.",
       "recentTrend is up, down, or flat. improving is true only when recentTrend is up.",
-      "A client can stay Declining on the month and still be Trending up this week. Say that in the ticker when those two facts disagree.",
-      "ticker is one news-bulletin sentence, max 180 characters, citing the strongest recent facts by name and number. Never invent a metric.",
+      "down ONLY when a clear majority of available families are down on the full board. One soft week channel (for example WOW GA4 sessions or WOW clicks alone) with other families up or flat is NEVER down.",
+      "up when a clear majority of available families are up on the full board.",
+      "flat when the board is mixed, tied, thin, or only partly soft.",
+      "When monthlyTone is improving or warming and most month metrics are up, prefer flat over down unless most families are also down in the week window.",
+      "A client can stay Declining on the month and still be Trending up when the week board is clearly up. Say that in the ticker when those two facts disagree.",
+      "ticker is one news-bulletin sentence, max 180 characters, citing the strongest board facts by name and number. You may note a weekly soft patch, but the verdict must match the full-board majority rule. Never invent a metric.",
       "Return exactly one sites row for every siteId in the packet, using that siteId verbatim.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
       `Reporting period ending: ${input.endDate}`,
-      "Recent signal packet JSON (every client, last 7 days vs prior 7 days, plus monthly tone):",
+      "Full-board signal packet JSON (every client: week vs prior week, month vs prior month, monthly tone):",
       input.packetJson,
-      "Write the recent trend JSON now.",
+      "Score every family, then write the recent trend JSON now.",
     ].join("\n"),
   parseOutput: (rawContent, input) => {
     const parsed = ReportingRecentTrendSchema.parse(parseJsonStrict(rawContent));

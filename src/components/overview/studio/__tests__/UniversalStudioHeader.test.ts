@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UniversalStudioHeader } from "../UniversalStudioHeader";
 
 describe("UniversalStudioHeader", () => {
-  it("renders three stacked bands: Band 1 with studio label & external link, Band 2 with filters & actions, Details content in the sidebar dock", () => {
+  it("renders document top bar with URL and Band 2 when filters & actions are provided", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
         studioEditorMode: "creator",
@@ -18,8 +18,7 @@ describe("UniversalStudioHeader", () => {
       }),
     );
 
-    // Row 1 elements (single Creator mode: fixed label, no mode select)
-    expect(html).toContain('aria-label="Studio header"');
+    expect(html).toContain('aria-label="Document bar"');
     expect(html).not.toContain("Creator Studio");
     expect(html).not.toContain('aria-label="Studio module mode"');
     expect(html).toContain('href="https://example.com/blog/great-post"');
@@ -27,15 +26,12 @@ describe("UniversalStudioHeader", () => {
     expect(html).toContain('/blog/great-post');
     expect(html).not.toContain("Details Drawer");
 
-    // Row 2 elements
     expect(html).toContain("Filters Area");
     expect(html).toContain("Actions Area");
-
-    // Details content is published to the sidebar dock, never inline
     expect(html).not.toContain("Drawer Details");
   });
 
-  it("renders square styling with rounded-none and no negative margin pills", () => {
+  it("keeps rounded-none on the path field chrome (not candy buttons)", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
         studioEditorMode: "creator",
@@ -45,7 +41,6 @@ describe("UniversalStudioHeader", () => {
       }),
     );
 
-    // Controls use rounded-none
     expect(html).toContain("rounded-none");
     expect(html).not.toContain("Open Drawer");
   });
@@ -57,22 +52,25 @@ describe("UniversalStudioHeader", () => {
     );
 
     expect(html).toContain("No active URL");
-    expect(html).toContain('aria-label="Studio header"');
+    expect(html).toContain('aria-label="Document bar"');
   });
 
-  it("enforces strict min and max widths on interactive controls to eliminate CLS layout shift", () => {
+  it("keeps fixed h-11 Band 1, flat chrome, and black URL field (WP document bar)", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
         studioEditorMode: "creator",
         onStudioEditorModeChange: () => {},
         activeUrl: "https://example.com",
+        filters: createElement("div", null, "Filters"),
       }),
     );
 
-    // Live URL box has fixed width min/max (wide enough for long paths, zero CLS)
-    expect(html).toContain("min-w-[36rem]");
-    expect(html).toContain("max-w-[36rem]");
-    expect(html).toContain("w-[36rem]");
+    expect(html).toContain("h-11");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("bg-ui-field");
+    expect(html).toContain("bg-black");
+    expect(html).not.toContain("border-white/5");
+    expect(html).not.toContain("border-white/10");
   });
 
   it("omits Band 2 when filters and actions are empty", () => {
@@ -85,10 +83,10 @@ describe("UniversalStudioHeader", () => {
     );
 
     expect(html).not.toContain('id="universal-studio-band-2-filters"');
-    expect(html).not.toContain("Document Optimization Controls");
+    expect(html).not.toContain('aria-label="Download prompt log"');
   });
 
-  it("renders Band 1 titleActions on the black bar right", () => {
+  it("renders Band 1 titleActions on the grey bar right without forcing Band 2", () => {
     const html = renderToStaticMarkup(
       createElement(UniversalStudioHeader, {
         activeUrl: "https://example.com/blog/x",
@@ -98,6 +96,7 @@ describe("UniversalStudioHeader", () => {
 
     expect(html).toContain('aria-label="Auto SEO (3)"');
     expect(html).toContain("/blog/x");
+    expect(html).toContain("bg-ui-field");
     expect(html).not.toContain('id="universal-studio-band-2-filters"');
   });
 

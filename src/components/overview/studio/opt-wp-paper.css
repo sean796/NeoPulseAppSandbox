@@ -1,0 +1,159 @@
+/* Opt Studio WordPress paper canvas — scoped to .opt-wp-paper / .opt-wp-chrome */
+/* Lato is loaded from index.html */
+
+.opt-wp-chrome {
+  background-color: #e5e7eb;
+}
+
+.opt-wp-paper {
+  font-family: "Lato", ui-sans-serif, system-ui, sans-serif;
+  background-color: #ffffff;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .overview-section-prose-editor,
+.opt-wp-paper .ProseMirror {
+  font-family: "Lato", ui-sans-serif, system-ui, sans-serif;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror a {
+  color: #2271b1;
+  text-decoration: underline;
+}
+
+.opt-wp-paper .ProseMirror h2 {
+  margin-top: 1.25rem;
+  margin-bottom: 0.625rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror h3 {
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror h4 {
+  margin-top: 0.75rem;
+  margin-bottom: 0.375rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror p {
+  margin-top: 0.625rem;
+  margin-bottom: 0.625rem;
+  font-weight: 400;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror p strong {
+  font-weight: 700;
+  color: #1e1e1e;
+}
+
+.opt-wp-paper .ProseMirror ul {
+  margin: 0.625rem 0;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+
+.opt-wp-paper .ProseMirror ol {
+  margin: 0.625rem 0;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.opt-wp-paper .ProseMirror li {
+  margin: 0.25rem 0;
+}
+
+.opt-wp-paper .ProseMirror blockquote {
+  margin: 0.75rem 0;
+  padding: 0.625rem 1rem;
+  border-left: 4px solid #2271b1;
+  background: #f6f7f7;
+  color: #2c3338;
+}
+
+.opt-wp-paper .ProseMirror img {
+  margin: 0.75rem 0;
+  max-height: 24rem;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.opt-wp-paper .ProseMirror table {
+  margin: 1rem 0;
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.opt-wp-paper .ProseMirror th,
+.opt-wp-paper .ProseMirror td {
+  border: 1px solid #1e1e1e;
+  padding: 0.625rem 0.875rem;
+  vertical-align: top;
+  text-align: left;
+  color: #1e1e1e;
+  background: #ffffff;
+}
+
+.opt-wp-paper .ProseMirror th {
+  font-weight: 700;
+  background: #f6f7f7;
+}
+
+.opt-wp-paper .ProseMirror tr:nth-child(even) td {
+  background: #fafafa;
+}
+
+.opt-wp-paper .ProseMirror p.is-editor-empty:first-child::before,
+.opt-wp-paper .ProseMirror .is-empty::before {
+  color: #757575;
+}
+
+/* One floating block toolbar: same dark chrome as profile candy strip */
+.opt-wp-block-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 2.5rem;
+  padding: 0.25rem 0.375rem;
+  background: #18181b;
+  border: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 50;
+}
+
+.opt-wp-block-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+}
+
+.opt-wp-block-toolbar__divider {
+  width: 1px;
+  height: 1.5rem;
+  flex-shrink: 0;
+  background: rgb(63 63 70);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opt-wp-paper .animate-meta-opt-breathe {
+    animation: none !important;
+  }
+}

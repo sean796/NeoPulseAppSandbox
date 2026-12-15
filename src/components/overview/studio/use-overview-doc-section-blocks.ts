@@ -63,7 +63,6 @@ export function useOverviewDocSectionBlocks({
   activeOptimizingSectionTitle,
 }: OverviewDocSectionBlocksProps) {
   const activeStepTitleKey = activeOptimizingSectionTitle?.trim().toLowerCase() ?? "";
-  const [linksExpanded, setLinksExpanded] = useState(false);
   const [rewritingPassageKey, setRewritingPassageKey] = useState<string | null>(null);
 
   const isPagesSource = sitemapSource === "pages" || isElementorRow;
@@ -138,6 +137,32 @@ export function useOverviewDocSectionBlocks({
       postContentOptimized: stitched,
       postContent: stitched,
       ...(nextH2Titles ? { blogH2List: nextH2Titles } : {}),
+    });
+  };
+
+  const commitAnswerHtml = (nextAnswerHtml: string) => {
+    const normalized = normalizeSectionProseHtml(nextAnswerHtml);
+    const stitched = stitchHarnessSections(
+      [normalized, overviewHtml, coreArticleBodyHtml, trailingFaqBlockHtml].filter((part) =>
+        Boolean(part?.trim()),
+      ),
+    );
+    onUpdateRow(rowIndex, {
+      postContentOptimized: stitched,
+      postContent: stitched,
+    });
+  };
+
+  const commitOverviewHtml = (nextOverviewHtml: string) => {
+    const normalized = normalizeSectionProseHtml(nextOverviewHtml);
+    const stitched = stitchHarnessSections(
+      [answerHtml, normalized, coreArticleBodyHtml, trailingFaqBlockHtml].filter((part) =>
+        Boolean(part?.trim()),
+      ),
+    );
+    onUpdateRow(rowIndex, {
+      postContentOptimized: stitched,
+      postContent: stitched,
     });
   };
 
@@ -395,9 +420,10 @@ export function useOverviewDocSectionBlocks({
 
   const anyBusy = busy || rewritingPassageKey !== null;
   return {
-    activeStepTitleKey, linksExpanded, setLinksExpanded, rewritingPassageKey, isPagesSource, isSapSource,
+    activeStepTitleKey, rewritingPassageKey, isPagesSource, isSapSource,
     answerHtml, overviewHtml, scenarioHtml, coreArticleBodyHtml, trailingFaqBlockHtml, parsedPassageDoc,
     elementorSections, extractedLinks, internalLinks, wikiLinks, faqEntries, commitCoreArticleBodyHtml,
+    commitAnswerHtml, commitOverviewHtml,
     commitPassageSectionPatch, passageProseEditorKey, handleRewriteBlogPassage, commitElementorSection, handleRewriteElementorPassage,
     commitFaqEntry, anyBusy,
   };

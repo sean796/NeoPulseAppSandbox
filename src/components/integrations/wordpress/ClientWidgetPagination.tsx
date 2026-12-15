@@ -43,11 +43,11 @@ export function ClientWidgetPagination({
   const safePage = clampClientWidgetPage(pageIndex, totalCount, pageSize);
   const lime = accent === "lime";
   const buttonClass = lime
-    ? "highlight-candy-btn inline-flex h-8 w-[6.75rem] shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-base text-[#84bd00] hover:bg-white hover:text-black disabled:opacity-50"
-    : "priority-task-page-btn inline-flex h-8 w-[6.75rem] shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-base text-[#22d3ee] hover:bg-white hover:text-black disabled:opacity-50";
+    ? "highlight-candy-btn inline-flex h-8 w-[6.75rem] shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-base text-[#84bd00] hover:bg-[#84bd00]/25 hover:text-[#84bd00] disabled:opacity-50"
+    : "priority-task-page-btn inline-flex h-8 w-[6.75rem] shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-base text-[#22d3ee] hover:bg-[#22d3ee]/25 hover:text-[#22d3ee] disabled:opacity-50";
   const selectClass = lime
-    ? "highlight-candy-btn inline-flex h-8 w-[3.5rem] shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-base tabular-nums text-[#84bd00] hover:bg-white hover:text-black"
-    : "priority-task-page-btn inline-flex h-8 w-[3.5rem] shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-base tabular-nums text-[#22d3ee] hover:bg-white hover:text-black";
+    ? "highlight-candy-btn inline-flex h-8 w-[3.5rem] shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-base tabular-nums text-[#84bd00] hover:bg-[#84bd00]/25 hover:text-[#84bd00]"
+    : "priority-task-page-btn inline-flex h-8 w-[3.5rem] shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-base tabular-nums text-[#22d3ee] hover:bg-[#22d3ee]/25 hover:text-[#22d3ee]";
 
   return (
     <nav
@@ -74,7 +74,7 @@ export function ClientWidgetPagination({
               key={index}
               aria-current={index === safePage ? "page" : undefined}
               onSelect={() => onPageChange(index)}
-              className={`h-8 cursor-pointer rounded-none px-3 text-base focus:bg-white focus:text-black data-[highlighted]:bg-white data-[highlighted]:text-black ${propertiesDockRowStripeClass(index)} ${
+              className={`h-8 cursor-pointer rounded-none px-3 text-base focus:bg-ui-field-hover focus:text-inherit data-[highlighted]:bg-ui-field-hover data-[highlighted]:text-inherit ${propertiesDockRowStripeClass(index)} ${
                 index === safePage ? (lime ? "text-[#84bd00]" : "text-[#22d3ee]") : "text-zinc-100"
               }`}
             >

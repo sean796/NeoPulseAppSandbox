@@ -3,6 +3,8 @@
  * Does not touch the open UI. Uses the client record from the client URL.
  */
 import type { WordPressSite } from "@/components/integrations/types";
+import { fetchWordPressSitesMirror } from "@/components/integrations/storage-server-sync";
+import { wordPressSiteHostKey } from "@/lib/wordpress-site-host-key";
 import { resolveOpenRouterApiKeyForHarness } from "@/lib/openrouter-api-key-resolve";
 import {
   fetchLocalGridHistory,
@@ -23,6 +25,7 @@ import { ensureEntityPageCreatorPayload } from "@/lib/entity-page-creator/entity
 import { runPostCreatorBulkRows } from "@/lib/post-creator/post-creator-bulk-runner";
 import type { PostCreatorUploadedPost } from "@/lib/post-creator/post-creator-agent-harness";
 import { loadBulkSitemapInventoryForSite } from "@/lib/bulk/bulk-sitemap-inventory-session";
+import { resolveEntitySitemapUrlForRow } from "@/lib/competitor-research/competitor-entity-sitemap";
 import type { EntityPageCreatorExecutionPayload } from "@/lib/tasks-types";
 import { assertConfiguredEntityRowCount } from "@/lib/local-analysis/entity-ad-group-budget";
 import { logger } from "@/lib/logger";
@@ -44,6 +47,28 @@ export type EntitiesPackageFillResult = {
   bulkCsv: string;
 };
 
+async function savedSiteForPackageFill(site: WordPressSite): Promise<WordPressSite> {
+  const mirror = await fetchWordPressSitesMirror();
+  if (!mirror.ok) {
+    if (site.entitySitemapUrl?.trim()) return site;
+    throw new Error("Could not load the saved site record for this client.");
+  }
+  const host = wordPressSiteHostKey(site.siteUrl);
+  const saved =
+    mirror.sites.find((row) => row.id === site.id) ??
+    (host ? mirror.sites.find((row) => wordPressSiteHostKey(row.siteUrl) === host) : undefined);
+  if (!saved) {
+    if (site.entitySitemapUrl?.trim()) return site;
+    throw new Error("Could not load the saved site record for this client.");
+  }
+  return {
+    ...site,
+    ...saved,
+    username: saved.username?.trim() || site.username,
+    appPassword: saved.appPassword?.trim() || site.appPassword,
+  };
+}
+
 export async function runEntitiesPackageFillJob(args: {
   site: WordPressSite;
   entityPageCount: number;
@@ -53,13 +78,15 @@ export async function runEntitiesPackageFillJob(args: {
   onUploadedPosts?: (posts: PostCreatorUploadedPost[]) => void;
 }): Promise<EntitiesPackageFillResult> {
   const entityPageCount = Math.max(1, Math.floor(Number(args.entityPageCount) || 0));
-  const site = args.site;
-  if (!site?.id?.trim()) {
+  if (!args.site?.id?.trim()) {
     throw new Error("Client from client URL is required.");
   }
-  if (!site.entitySitemapUrl?.trim()) {
+  const savedSite = await savedSiteForPackageFill(args.site);
+  const entitySitemapUrl = resolveEntitySitemapUrlForRow(savedSite, {})?.trim() || "";
+  if (!entitySitemapUrl) {
     throw new Error("SAP sitemap is not configured for this site.");
   }
+  const site = { ...savedSite, entitySitemapUrl };
   if (args.signal?.aborted) {
     throw new Error("Cancelled");
   }

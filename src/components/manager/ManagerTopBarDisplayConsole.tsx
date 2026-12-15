@@ -299,7 +299,7 @@ export function ManagerTopBarDisplayConsole({
         className={cn(
           MANAGER_DISPLAY_CONSOLE_ROW,
           isDock && "w-full min-w-0",
-          isStudio && "h-8 w-[13.5rem] min-w-[13.5rem] max-w-[13.5rem]",
+          isStudio && "h-8 w-full min-w-0 max-w-none",
         )}
         style={consoleWidthStyle}
       >

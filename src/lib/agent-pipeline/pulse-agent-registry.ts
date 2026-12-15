@@ -393,7 +393,7 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     category: "decision",
     domain: "reporting",
     reason:
-      "Scores last-7-day GA4, GSC, GBP, AI, and leads signals for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
+      "Scores the full week-plus-month board (GA4, GSC, GBP, AI, leads) for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
     sourceModule: "src/lib/reporting/reporting-recent-trend.ts",
   },
   {

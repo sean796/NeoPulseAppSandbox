@@ -70,8 +70,10 @@ describe("PropertyClientHighlights", () => {
     expect(picker.className).toContain("bg-[#84bd00]/15");
     expect(picker.className).toContain("text-[#84bd00]");
     expect(picker.className).not.toContain("bg-[#22d3ee]");
-    expect(picker.className).toContain("hover:bg-white");
-    expect(picker.className).toContain("hover:text-black");
+    expect(picker.className).toContain("hover:bg-[#84bd00]/25");
+    expect(picker.className).toContain("hover:text-[#84bd00]");
+    expect(picker.className).not.toContain("hover:bg-white");
+    expect(picker.className).not.toContain("hover:text-black");
     expect(picker.className).toContain("h-8");
     expect(header?.contains(picker)).toBe(true);
     expect(header?.contains(screen.getByRole("button", { name: "Refresh highlights" }))).toBe(true);
@@ -98,8 +100,10 @@ describe("PropertyClientHighlights", () => {
     expect(screen.getByRole("menuitem", { name: "Schema" })).toBeTruthy();
     expect(all.className).toContain("bg-transparent");
     expect(gsc.className).toContain("bg-white/[0.03]");
-    expect(gsc.className).toContain("focus:bg-white");
-    expect(gsc.className).toContain("focus:text-black");
+    expect(gsc.className).toContain("focus:bg-ui-field-hover");
+    expect(gsc.className).toContain("data-[highlighted]:bg-ui-field-hover");
+    expect(gsc.className).not.toContain("focus:bg-white");
+    expect(gsc.className).not.toContain("focus:text-black");
     expect(gsc.className).not.toContain("focus:bg-accent");
     expect(gsc.querySelector("svg")).toBeNull();
     await user.click(gsc);

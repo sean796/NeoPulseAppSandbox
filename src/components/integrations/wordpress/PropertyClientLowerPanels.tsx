@@ -26,9 +26,9 @@ import {
 import { propertiesDockRowStripeClass } from "./wordpress-properties-surfaces";
 
 const HIGHLIGHT_CANDY_BTN =
-  "highlight-candy-btn rounded-full bg-[#84bd00]/15 text-[#84bd00] hover:bg-white hover:text-black data-[state=open]:bg-white data-[state=open]:text-black";
+  "highlight-candy-btn rounded-full bg-[#84bd00]/15 text-[#84bd00] hover:bg-[#84bd00]/25 hover:text-[#84bd00] data-[state=open]:bg-[#84bd00]/25 data-[state=open]:text-[#84bd00]";
 const HIGHLIGHT_CANDY_ITEM =
-  "h-8 cursor-pointer rounded-none px-3 text-base focus:bg-white focus:text-black data-[highlighted]:bg-white data-[highlighted]:text-black";
+  "h-8 cursor-pointer rounded-none px-3 text-base focus:bg-ui-field-hover focus:text-inherit data-[highlighted]:bg-ui-field-hover data-[highlighted]:text-inherit";
 
 const SEARCH_CLICKS_POINTS = [
   "Search Console clicks",

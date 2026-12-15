@@ -55,8 +55,14 @@ if ( ! function_exists( 'wp_json_encode' ) ) {
 		return json_encode( $data );
 	}
 }
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( $url, $component = -1 ) {
+		return parse_url( (string) $url, $component );
+	}
+}
 
 require_once $plugin_dir . '/includes/storage/class-neo-pulse-data-paths.php';
+require_once $plugin_dir . '/includes/wordpress/class-wp-url-normalize.php';
 require_once $plugin_dir . '/includes/entities-content-gap/class-entities-content-gap-schedule.php';
 require_once $plugin_dir . '/includes/entities-content-gap/class-entities-content-gap-pipeline.php';
 require_once $plugin_dir . '/includes/agent-runs/class-agent-runs-recipe-registry.php';
@@ -121,6 +127,24 @@ assert_true(
 assert_true(
 	Neo_Pulse_App_Entities_Content_Gap_Pipeline::saps_per_month_for_site( array( 'name' => 'Advance Blinds' ) ) === 2,
 	'Advance Blinds is lite (2 SAP)'
+);
+assert_true(
+	Neo_Pulse_App_Entities_Content_Gap_Pipeline::sap_sitemap_url(
+		array(
+			'siteUrl'          => 'https://nightanddaydecor.com',
+			'entitySitemapUrl' => '',
+		)
+	) === 'https://nightanddaydecor.com/service-area-sitemap.xml',
+	'missing SAP sitemap uses the Service Areas sitemap'
+);
+assert_true(
+	Neo_Pulse_App_Entities_Content_Gap_Pipeline::sap_sitemap_url(
+		array(
+			'siteUrl'          => 'https://nightanddaydecor.com',
+			'entitySitemapUrl' => 'https://nightanddaydecor.com/location-sitemap.xml',
+		)
+	) === 'https://nightanddaydecor.com/service-area-sitemap.xml',
+	'Showrooms sitemap is not used for the SAP count'
 );
 
 $count_fixture = array(

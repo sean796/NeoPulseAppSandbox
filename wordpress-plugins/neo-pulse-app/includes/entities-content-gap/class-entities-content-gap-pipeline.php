@@ -68,6 +68,40 @@ class Neo_Pulse_App_Entities_Content_Gap_Pipeline {
 	 * @param string|null         $month_key Optional `YYYY-MM`. Null uses next calendar month.
 	 * @return array<string,mixed>|WP_Error
 	 */
+	/**
+	 * Service Areas sitemap for the SAP count. Saved URL wins unless it points at Showrooms.
+	 *
+	 * @param array<string,mixed> $site Site row.
+	 * @return string
+	 */
+	public static function sap_sitemap_url( array $site ): string {
+		$saved = trim( (string) ( $site['entitySitemapUrl'] ?? '' ) );
+		$saved_path = strtolower( (string) wp_parse_url( $saved, PHP_URL_PATH ) );
+		$saved_is_showrooms = $saved_path !== '' && (
+			str_contains( $saved_path, 'location-sitemap' )
+			|| str_contains( $saved_path, 'locations-sitemap' )
+			|| str_contains( $saved_path, 'location_sitemap' )
+		);
+		if ( $saved !== '' && ! $saved_is_showrooms ) {
+			return $saved;
+		}
+
+		$site_url = trim( (string) ( $site['productionSiteUrl'] ?? '' ) );
+		if ( $site_url === '' ) {
+			$site_url = trim( (string) ( $site['siteUrl'] ?? '' ) );
+		}
+		if ( $site_url === '' ) {
+			return '';
+		}
+		$normalized = Neo_Pulse_App_Wp_Url_Normalize::normalize_url( $site_url );
+		$parts      = wp_parse_url( $normalized );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$port = isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '';
+		return $parts['scheme'] . '://' . $parts['host'] . $port . '/service-area-sitemap.xml';
+	}
+
 	public static function build_count( array $site, ?string $month_key = null ) {
 		$quota = self::saps_per_month_for_site( $site );
 		if ( $quota === null ) {
@@ -78,7 +112,7 @@ class Neo_Pulse_App_Entities_Content_Gap_Pipeline {
 			);
 		}
 
-		$entity_sitemap = trim( (string) ( $site['entitySitemapUrl'] ?? '' ) );
+		$entity_sitemap = self::sap_sitemap_url( $site );
 		if ( $entity_sitemap === '' ) {
 			return new WP_Error( 'neo-pulse_entities_gap_sitemap', 'SAP sitemap is not configured for this site.' );
 		}

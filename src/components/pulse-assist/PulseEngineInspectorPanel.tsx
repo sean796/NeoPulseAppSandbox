@@ -177,22 +177,29 @@ export function PulseEngineInspectorPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto bg-black px-5 py-5 text-base text-white">
-      {shownImage ? (
-        <div className="aspect-video w-full overflow-hidden bg-zinc-900">
-          <img
-            src={shownImage}
-            alt={docMetaBridge.row.title || "Featured image"}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      ) : null}
-      {/* 1. WordPress-Style Document SEO & Meta Inspector */}
+      {/* 1. WordPress-style Post tab (featured + SEO + SERP) */}
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-white">Page SEO & Meta</span>
-          <span className="bg-ui-field px-2 py-0.5 text-base text-semantic-analysis-foreground">
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2">
+          <span className="font-semibold text-white">Post</span>
+          <span className="bg-ui-field px-2 py-0.5 text-base tabular-nums text-semantic-analysis-foreground">
             {overview.sitemapSource?.toUpperCase() || "DOC"}
           </span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-base text-muted-foreground">Featured image</span>
+          {shownImage ? (
+            <div className="aspect-video w-full overflow-hidden bg-zinc-900">
+              <img
+                src={shownImage}
+                alt={docMetaBridge.row.title || "Featured image"}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="flex aspect-video w-full items-center justify-center bg-zinc-900 text-base text-muted-foreground">
+              None
+            </div>
+          )}
         </div>
         <OverviewDocSerpMetaCard
           row={docMetaBridge.row}

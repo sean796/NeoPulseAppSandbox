@@ -1,11 +1,17 @@
-import { CircleHelp, Sparkles, Wand2 } from "lucide-react";
+import { CircleHelp, Wand2 } from "lucide-react";
 import { OverviewSectionProseEditor } from "@/components/overview/OverviewSectionProseEditor";
 import {
   CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
   CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS,
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
+import {
+  OPT_SOLID_ICON_SETTINGS,
+  OPT_SOLID_ICON_SHARE,
+  OPT_SOLID_PILL_SETTINGS,
+} from "@/components/overview/studio/opt-solid-neon-btn";
 import { cn } from "@/lib/utils";
-import { Button, Field, TextareaField } from "@/ui";
+import { Field, TextareaField } from "@/ui";
+import { StudioDocSectionShell } from "./studio-doc-section-shell";
 import type { OverviewDocSectionBlocksProps } from "./overview-doc-section-block-types";
 import type { useOverviewDocSectionBlocks } from "./use-overview-doc-section-blocks";
 
@@ -49,7 +55,7 @@ export function OverviewDocPassageSections({
   rewritingPassageKey,
 }: OverviewDocPassageSectionsProps) {
   return (
-      <section className="flex flex-col gap-6" aria-label="Passage-Level Sections">
+      <section className="flex flex-col gap-0" aria-label="Passage-Level Sections">
         {isElementorRow && elementorSections.length > 0 ? (
           elementorSections.map((sec, secIdx) => {
             const isHeaderRunning = rewritingPassageKey === `${sec.id}:header`;
@@ -64,55 +70,12 @@ export function OverviewDocPassageSections({
                 sec.title.trim().toLowerCase() === activeStepTitleKey);
 
             return (
-              <div
+              <StudioDocSectionShell
                 key={sec.id || secIdx}
                 id={`studio-sec-h2-${secIdx}`}
-                className={cn(
-                  "group flex scroll-mt-6 flex-col gap-2 border-b border-white/10 pb-6 last:border-b-0",
-                  isPassageActive &&
-                    "animate-meta-opt-breathe border-semantic-data/40 bg-ui-field/35 px-3 py-3",
-                )}
+                ariaLabel={`Section ${secIdx + 1}`}
+                active={isPassageActive}
               >
-                <div className="flex items-center gap-2">
-                  <Field
-                    value={sec.title}
-                    onChange={(e) => commitElementorSection(sec.id, { title: e.target.value })}
-                    placeholder={`Section ${secIdx + 1} heading`}
-                    aria-label={`Section ${secIdx + 1} heading`}
-                  />
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteElementorPassage(secIdx, "header")}
-                      title="Rewrite H2 heading"
-                    >
-                      <Wand2 className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-                      H2
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteElementorPassage(secIdx, "copy")}
-                      title="Rewrite passage copy"
-                    >
-                      <Wand2 className="mr-1 h-3.5 w-3.5 text-semantic-analysis-foreground" aria-hidden />
-                      Copy
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteElementorPassage(secIdx, "both")}
-                      title="Rewrite both H2 and passage copy"
-                    >
-                      <Sparkles className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-                      Both
-                    </Button>
-                  </div>
-                </div>
                 <OverviewSectionProseEditor
                   key={passageProseEditorKey({
                     id: sec.id || `el-${secIdx}`,
@@ -122,14 +85,35 @@ export function OverviewDocPassageSections({
                   readOnly={anyBusy}
                   siteUrl={siteUrl}
                   placeholder="Write section copy..."
-                  className="bg-transparent shadow-none"
+                  title={sec.title}
+                  onTitleChange={(next) => commitElementorSection(sec.id, { title: next })}
+                  titlePlaceholder={`Section ${secIdx + 1} heading`}
+                  titleAriaLabel={`Section ${secIdx + 1} heading`}
+                  aiActions={{
+                    disabled: anyBusy,
+                    onHeader: () => void handleRewriteElementorPassage(secIdx, "header"),
+                    onCopy: () => void handleRewriteElementorPassage(secIdx, "copy"),
+                    onBoth: () => void handleRewriteElementorPassage(secIdx, "both"),
+                    headerTitle: "Rewrite H2 heading",
+                    copyTitle: "Rewrite passage copy",
+                    bothTitle: "Rewrite both H2 and passage copy",
+                  }}
                   onChange={(nextHtml) => commitElementorSection(sec.id, { bodyHtml: nextHtml })}
                 />
-              </div>
+              </StudioDocSectionShell>
             );
           })
         ) : parsedPassageDoc.sections.length > 0 ? (
           parsedPassageDoc.sections.map((sec, secIdx) => {
+            const titleKey = sec.title.trim().toLowerCase();
+            if (
+              titleKey === "overview" ||
+              titleKey === "ai overview" ||
+              titleKey === "answer" ||
+              titleKey === "direct answer"
+            ) {
+              return null;
+            }
             const isHeaderRunning = rewritingPassageKey === `h2-${secIdx}:header`;
             const isCopyRunning = rewritingPassageKey === `h2-${secIdx}:copy`;
             const isBothRunning = rewritingPassageKey === `h2-${secIdx}:both`;
@@ -139,71 +123,39 @@ export function OverviewDocPassageSections({
               isBothRunning ||
               (busy &&
                 activeStepTitleKey.length > 0 &&
-                sec.title.trim().toLowerCase() === activeStepTitleKey);
+                titleKey === activeStepTitleKey);
 
             return (
-              <div
+              <StudioDocSectionShell
                 key={`passage-${secIdx}`}
                 id={`studio-sec-h2-${secIdx}`}
-                className={cn(
-                  "group flex scroll-mt-6 flex-col gap-2 border-b border-white/10 pb-6 last:border-b-0",
-                  isPassageActive &&
-                    "animate-meta-opt-breathe border-semantic-data/40 bg-ui-field/35 px-3 py-3",
-                )}
+                ariaLabel={`H2 Section ${secIdx + 1}`}
+                active={isPassageActive}
               >
-                <div className="flex items-center gap-2">
-                  <Field
-                    value={sec.title}
-                    onChange={(e) => commitPassageSectionPatch(secIdx, { title: e.target.value })}
-                    placeholder={`H2 Section ${secIdx + 1} heading`}
-                    aria-label={`H2 Section ${secIdx + 1} heading`}
-                  />
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteBlogPassage(secIdx, "header")}
-                      title="Rewrite this H2 heading"
-                    >
-                      <Wand2 className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-                      H2
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteBlogPassage(secIdx, "copy")}
-                      title="Optimize this passage's copy in place"
-                    >
-                      <Wand2 className="mr-1 h-3.5 w-3.5 text-semantic-analysis-foreground" aria-hidden />
-                      Copy
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      type="button"
-                      disabled={anyBusy}
-                      onClick={() => void handleRewriteBlogPassage(secIdx, "both")}
-                      title="Optimize both H2 heading and passage copy"
-                    >
-                      <Sparkles className="mr-1 h-3.5 w-3.5 text-primary" aria-hidden />
-                      Both
-                    </Button>
-                  </div>
-                </div>
-
                 <OverviewSectionProseEditor
                   key={passageProseEditorKey(sec)}
                   value={sec.bodyHtml}
                   readOnly={anyBusy}
                   siteUrl={siteUrl}
                   placeholder="Write passage copy..."
-                  className="bg-transparent shadow-none"
+                  title={sec.title}
+                  onTitleChange={(next) => commitPassageSectionPatch(secIdx, { title: next })}
+                  titlePlaceholder={`H2 Section ${secIdx + 1} heading`}
+                  titleAriaLabel={`H2 Section ${secIdx + 1} heading`}
+                  aiActions={{
+                    disabled: anyBusy,
+                    onHeader: () => void handleRewriteBlogPassage(secIdx, "header"),
+                    onCopy: () => void handleRewriteBlogPassage(secIdx, "copy"),
+                    onBoth: () => void handleRewriteBlogPassage(secIdx, "both"),
+                    headerTitle: "Rewrite this H2 heading",
+                    copyTitle: "Optimize this passage's copy in place",
+                    bothTitle: "Optimize both H2 heading and passage copy",
+                  }}
                   onChange={(nextHtml) =>
                     commitPassageSectionPatch(secIdx, { bodyHtml: nextHtml })
                   }
                 />
-              </div>
+              </StudioDocSectionShell>
             );
           })
         ) : (
@@ -243,7 +195,7 @@ export function OverviewDocFaqSection({
         <section
           id="studio-sec-faq"
           className={cn(
-            "flex scroll-mt-6 flex-col gap-3 border-t border-white/10 pt-5",
+            "mt-4 flex scroll-mt-6 flex-col gap-3 border-t border-zinc-200 pt-4",
             row.status === "ai-faq" && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
           )}
           aria-label="FAQ Schema Block"
@@ -254,28 +206,30 @@ export function OverviewDocFaqSection({
                 "flex items-center gap-2 font-semibold",
                 row.status === "ai-faq"
                   ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
-                  : "text-white",
+                  : "text-zinc-900",
               )}
             >
-              <CircleHelp className="h-4 w-4 text-semantic-analysis-foreground" aria-hidden />
+              <CircleHelp className="h-4 w-4 text-primary" aria-hidden />
               <span>Frequently Asked Questions ({faqEntries.length})</span>
             </div>
-            <Button
-              variant="quiet"
+            <button
               type="button"
+              className={cn(OPT_SOLID_PILL_SETTINGS, anyBusy && "opacity-50")}
               disabled={anyBusy}
               onClick={() => void onAiFaqAll(rowIndex)}
+              title="Regenerate FAQs"
+              aria-label="Regenerate FAQs"
             >
-              <Wand2 className="mr-1.5 h-3.5 w-3.5 text-primary" aria-hidden />
-              Regenerate FAQs
-            </Button>
+              <Wand2 className="h-4 w-4 shrink-0" aria-hidden />
+              <span>FAQs</span>
+            </button>
           </div>
 
           <div className="flex flex-col gap-2.5">
             {faqEntries.map((item, faqIdx) => (
-              <div key={faqIdx} className="group flex flex-col gap-1.5 bg-ui-field/50 p-3">
+              <div key={faqIdx} className="group flex flex-col gap-1.5 bg-zinc-50 p-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-7 shrink-0 tabular-nums text-semantic-analysis-foreground">
+                  <span className="w-7 shrink-0 tabular-nums text-primary">
                     Q{faqIdx + 1}
                   </span>
                   <Field
@@ -283,15 +237,18 @@ export function OverviewDocFaqSection({
                     onChange={(e) => commitFaqEntry(faqIdx, { question: e.target.value })}
                     placeholder="FAQ question"
                     aria-label={`FAQ ${faqIdx + 1} question`}
+                    className="!bg-white !text-zinc-900"
                   />
-                  <Button
-                    size="icon" icon={Wand2} aria-label="Rewrite FAQ question"
-                    variant="quiet"
+                  <button
                     type="button"
+                    className={cn(OPT_SOLID_ICON_SETTINGS, anyBusy && "opacity-50")}
                     disabled={anyBusy}
                     onClick={() => void onAiFaqQuestion(rowIndex, faqIdx)}
                     title="Rewrite FAQ question"
-                  ></Button>
+                    aria-label="Rewrite FAQ question"
+                  >
+                    <Wand2 className="h-4 w-4" aria-hidden />
+                  </button>
                 </div>
 
                 <div className="flex items-start gap-1.5">
@@ -304,15 +261,18 @@ export function OverviewDocFaqSection({
                     rows={2}
                     placeholder="FAQ answer"
                     aria-label={`FAQ ${faqIdx + 1} answer`}
+                    className="!bg-white !text-zinc-900"
                   />
-                  <Button
-                    size="icon" icon={Wand2} aria-label="Rewrite FAQ answer"
-                    variant="quiet"
+                  <button
                     type="button"
+                    className={cn(OPT_SOLID_ICON_SHARE, anyBusy && "opacity-50")}
                     disabled={anyBusy}
                     onClick={() => void onAiFaqAnswer(rowIndex, faqIdx)}
                     title="Rewrite FAQ answer"
-                  ></Button>
+                    aria-label="Rewrite FAQ answer"
+                  >
+                    <Wand2 className="h-4 w-4" aria-hidden />
+                  </button>
                 </div>
               </div>
             ))}

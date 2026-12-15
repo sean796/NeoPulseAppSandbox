@@ -9,8 +9,9 @@ export const OVERVIEW_TAB_TYPO_CLASS =
   "neo-pulse-overview-tab font-sans text-base [&_input]:font-sans [&_input]:text-base [&_textarea]:font-sans [&_textarea]:text-base [&_button]:font-sans [&_button]:text-base [&_label]:font-sans [&_label]:text-base";
 
 /** Shared Content single + multi shell (same padding, typography, width). */
+/** Square Studio wells. Exclude home-page candy icon buttons (`.property-candy-icon-btn`). */
 export const CONTENT_OPTIMIZER_SQUARE_CONTROLS_CLASS =
-  "[&_button]:rounded-none [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none";
+  "[&_button:not(.property-candy-icon-btn)]:rounded-none [&_input]:rounded-none [&_textarea]:rounded-none [&_[role=combobox]]:rounded-none";
 
 export const CONTENT_OPTIMIZER_WORKSPACE_SHELL_CLASS = cn(
   SEO_WORKSPACE_SHELL_CLASS,

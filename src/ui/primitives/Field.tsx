@@ -18,15 +18,16 @@ const FIELD_SIZE = {
   count: "w-[4.5rem] shrink-0 px-2 text-center tabular-nums",
 } as const;
 
-export type FieldProps = Omit<InputProps, "className" | "style" | "size" | "variant" | "placeholder"> & {
+export type FieldProps = Omit<InputProps, "style" | "size" | "variant" | "placeholder"> & {
   /** The label. Shown inside the well; there is no stacked label. */
   placeholder: string;
   size?: keyof typeof FIELD_SIZE;
+  className?: string;
 };
 
-/** Flat grey well with the label as its placeholder. */
+/** Flat well with the label as its placeholder. */
 export const Field = React.forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { placeholder, size = "grow", "aria-label": ariaLabel, ...rest },
+  { placeholder, size = "grow", className, "aria-label": ariaLabel, ...rest },
   ref,
 ) {
   return (
@@ -34,7 +35,7 @@ export const Field = React.forwardRef<HTMLInputElement, FieldProps>(function Fie
       ref={ref}
       placeholder={placeholder}
       aria-label={ariaLabel ?? placeholder}
-      className={cn(UI_FIELD, FIELD_SIZE[size])}
+      className={cn(UI_FIELD, FIELD_SIZE[size], className)}
       {...rest}
     />
   );

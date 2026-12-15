@@ -1015,7 +1015,7 @@ All colors MUST be HSL.
   -webkit-text-fill-color: rgba(255, 255, 255, 0.4) !important;
 }
 
-/** Candy highlight buttons: lime to match the highlights title pill; white fill needs a black label. */
+/** Candy highlight buttons: lime to match the highlights title pill. Hover/open stay dark with lime text. */
 .properties-overview .client-widget-title-pill-lime,
 .properties-overview .highlight-candy-btn,
 .properties-overview .highlight-candy-btn :is(span, svg),
@@ -1066,9 +1066,9 @@ All colors MUST be HSL.
 
 .properties-overview .priority-task-page-btn:hover,
 .properties-overview .priority-task-page-btn[data-state="open"] {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  background-color: #ffffff !important;
+  color: #22d3ee !important;
+  -webkit-text-fill-color: #22d3ee !important;
+  background-color: rgb(34 211 238 / 0.25) !important;
 }
 
 .properties-overview .highlight-candy-btn:hover,
@@ -1087,8 +1087,8 @@ All colors MUST be HSL.
 .properties-overview button.highlight-candy-btn[aria-expanded="true"] .highlight-category-label,
 .properties-overview button.highlight-candy-btn[data-state="open"] svg,
 .properties-overview button.highlight-candy-btn[aria-expanded="true"] svg {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
+  color: #84bd00 !important;
+  -webkit-text-fill-color: #84bd00 !important;
 }
 
 .properties-overview .highlight-candy-btn:hover,
@@ -1096,7 +1096,7 @@ All colors MUST be HSL.
 .properties-overview .highlight-candy-btn:focus-visible,
 .properties-overview .highlight-candy-btn[data-state="open"],
 .properties-overview .highlight-candy-btn[aria-expanded="true"] {
-  background-color: #ffffff !important;
+  background-color: rgb(132 189 0 / 0.25) !important;
 }
 
 @keyframes approve-white-breathe {

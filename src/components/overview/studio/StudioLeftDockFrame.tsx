@@ -65,15 +65,15 @@ export function StudioLeftDockFrame({
       aria-label={ariaLabel}
       style={{ width: `${dockWidth}px` }}
       className={cn(
-        "relative flex h-full min-h-0 shrink-0 flex-col border-r border-white/10 bg-black font-sans text-base text-white",
+        "relative flex h-full min-h-0 shrink-0 flex-col border-r border-white/5 bg-black font-sans text-base text-white",
         className,
       )}
     >
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black px-3">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/5 bg-ui-field px-3">
         {row1}
       </div>
 
-      <div className="shrink-0 border-b border-white/10 bg-black px-2.5 py-2">{row2}</div>
+      <div className="shrink-0 border-b border-white/5 bg-ui-field px-2.5 py-2">{row2}</div>
 
       {row3 != null ? (
         <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/10 bg-zinc-950/80 px-2.5">

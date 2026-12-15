@@ -98,13 +98,18 @@ describe("reporting recent trend", () => {
     });
   });
 
-  it("builds a Blind Spot packet with monthly tone and last-7-day signals", () => {
+  it("builds a Blind Spot packet with monthly tone, week signals, and month signals", () => {
     const packet = buildRecentTrendPacket(blindSpotMetrics());
     const parsed = JSON.parse(packet.packetJson) as {
       sites: Array<{
         monthlyTone: string;
         monthlyGa4SessionsPct: number;
         week: { ga4: { sessions: number; sessionsPct: number } };
+        month: {
+          ga4: { sessions: number; sessionsPct: number };
+          gsc: { clicks: number; clicksPct: number };
+          gbp: { calls: number; callsPct: number };
+        };
       }>;
     };
     expect(packet.siteIds).toEqual(["blind-spot"]);
@@ -112,6 +117,12 @@ describe("reporting recent trend", () => {
     expect(parsed.sites[0]?.monthlyGa4SessionsPct).toBe(-56);
     expect(parsed.sites[0]?.week.ga4.sessions).toBe(67);
     expect(parsed.sites[0]?.week.ga4.sessionsPct).toBe(68);
+    expect(parsed.sites[0]?.month.ga4.sessions).toBe(108);
+    expect(parsed.sites[0]?.month.ga4.sessionsPct).toBe(-56);
+    expect(parsed.sites[0]?.month.gsc.clicks).toBe(114);
+    expect(parsed.sites[0]?.month.gsc.clicksPct).toBe(34);
+    expect(parsed.sites[0]?.month.gbp.calls).toBe(30);
+    expect(parsed.sites[0]?.month.gbp.callsPct).toBe(-29);
   });
 
   it("keeps a stable fingerprint for the same metrics snapshot", () => {

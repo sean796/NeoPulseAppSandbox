@@ -115,9 +115,10 @@ export function OverviewSitemapLeftDock({
     c.sitemapSource,
   ]);
 
+  /** Opt Studio: posts + SAP only (no Pages). */
   const sourceOptions = useMemo(
     () =>
-      (["pages", "posts", "sap"] as OverviewSitemapSource[])
+      (["posts", "sap"] as OverviewSitemapSource[])
         .filter((source) => source !== "sap" || isOverviewSapSourceAvailable(c.site))
         .map((source) => ({
           id: source,
@@ -130,8 +131,14 @@ export function OverviewSitemapLeftDock({
     if (sourceOptions.some((opt) => opt.id === c.sitemapSource)) {
       return c.sitemapSource;
     }
-    return sourceOptions[0]?.id ?? "pages";
+    return sourceOptions[0]?.id ?? "posts";
   }, [c.sitemapSource, sourceOptions]);
+
+  useEffect(() => {
+    if (c.sitemapSource === "pages") {
+      c.setSitemapSource("posts");
+    }
+  }, [c.sitemapSource, c.setSitemapSource]);
 
   const filteredRows = useMemo(() => {
     if (revisionsFilterPending) return [];

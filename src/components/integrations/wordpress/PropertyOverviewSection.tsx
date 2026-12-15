@@ -50,6 +50,11 @@ import type { WordPressSite } from "../types";
 import { propertyHostingLabel } from "./property-profile-view-model";
 import { MasterInstructionsSection } from "./MasterInstructionsSection";
 import { PropertyClientReport } from "./PropertyClientReport";
+import {
+  PROPERTY_CANDY_ICON_DELETE,
+  PROPERTY_CANDY_ICON_SETTINGS,
+  PROPERTY_CANDY_ICON_SKILLS,
+} from "./property-candy-icon-btn";
 import { PropertySideDrawer } from "./PropertySideDrawer";
 import { ProfileCountrySearchSelect, ProfileLocationSelect } from "./ProfileServiceAreaFields";
 import { SkillRunClockButton } from "./SkillRunClockButton";
@@ -1924,7 +1929,7 @@ export function PropertyOverviewSection({
         type="button"
         title="Skills & Integrations"
         aria-label="Skills & Integrations"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-500/25 text-blue-400 transition-colors hover:bg-blue-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={PROPERTY_CANDY_ICON_SKILLS}
         onClick={() => openSideDrawer(skillsOpen || integrationsOpen ? null : "skills")}
       >
         <Sparkles className="h-4 w-4 shrink-0" />
@@ -1932,7 +1937,7 @@ export function PropertyOverviewSection({
       <button
         type="button"
         title="Property settings"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#f5ff00]/20 text-[#f5ff00] transition-colors hover:bg-[#f5ff00]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={PROPERTY_CANDY_ICON_SETTINGS}
         aria-label="Property settings"
         onClick={() => openSideDrawer(settingsOpen ? null : "settings")}
       >
@@ -1941,7 +1946,7 @@ export function PropertyOverviewSection({
       <button
         type="button"
         className={cn(
-          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-500/25 text-red-400 transition-colors hover:bg-red-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+          PROPERTY_CANDY_ICON_DELETE,
           !onDeleteProperty && "invisible pointer-events-none",
         )}
         aria-label="Delete property"
@@ -2397,7 +2402,7 @@ export function PropertyOverviewSection({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-white hover:text-black"
+                    className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 px-2.5 text-base font-medium text-zinc-200 transition-colors hover:bg-ui-field-hover hover:text-white"
                     aria-label={`Run ${agent.label} now`}
                     onClick={runNow}
                   >
