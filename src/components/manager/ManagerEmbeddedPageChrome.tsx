@@ -20,10 +20,19 @@ import {
 import { cn } from "@/lib/utils";
 
 import { managerTabPath } from "@/lib/manager-tab-routes";
+import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import { useTeam } from "@/contexts/TeamContext";
+import { useTeamPermission } from "@/hooks/use-team-permission";
+import { explicitAppShellNavLayout, homeTabManagerId, resolveAppHomeTab } from "@/lib/design-surface/app-shell-nav";
 
 /** Same sticky mega menu + footer as the main Index shell (no global site selector). */
 export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const { design, loaded, loadError } = useDesignSurface();
+  const topNav = explicitAppShellNavLayout(design) === "top";
+  const { loading: teamLoading } = useTeam();
+  const { canRead } = useTeamPermission();
+  const appShell = useSurfaceLayout("app.shell").shell;
   const [managerDashboardCluster, setManagerDashboardCluster] = useState<ManagerSettingsClusterId>(() =>
     readStoredManagerSettingsCluster(),
   );
@@ -45,8 +54,10 @@ export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode })
     onManagerTabChange("dashboard");
   }, [onManagerTabChange]);
 
-  /** Synthetic tab: Reporting mega menu stays active via route match in ManagerMegaMenuNav. */
-  const managerTab = "organic-reporting";
+  const managerTab =
+    teamLoading || (!loaded && !loadError)
+      ? "organic-reporting"
+      : homeTabManagerId(resolveAppHomeTab(appShell, canRead));
 
   return (
     <ManagerErrorLogProvider>
@@ -71,7 +82,7 @@ export function ManagerEmbeddedPageChrome({ children }: { children: ReactNode })
               <div className="flex shrink-0 items-center">
                 <NeoPulseAppBrand variant="default" showVersion onClick={onDashboardBrandClick} />
               </div>
-              <div className="flex min-w-0 items-center overflow-x-auto">
+              <div className={cn("flex min-w-0 items-center overflow-x-auto", topNav && "flex-1")}>
                 <ManagerMegaMenuNav
                   managerTab={managerTab}
                   onManagerTabChange={onManagerTabChange}

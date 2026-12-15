@@ -1,4 +1,6 @@
 import { LoggedInAsSelect } from "@/components/manager/LoggedInAsSelect";
+import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
+import { explicitAppShellNavLayout } from "@/lib/design-surface/app-shell-nav";
 import { ManagerMegaMenuNav } from "@/components/manager/ManagerMegaMenuNav";
 import { ManagerSettingsContent } from "@/components/manager/ManagerSettingsContent";
 import { saveDataForSEOApiKey, saveSemrushApiKey } from "@/lib/api";
@@ -24,6 +26,8 @@ export function ManagerWorkspaceStickyHeader({
   embeddedTopBarStart,
   embeddedTopBarProgress,
 }: ManagerWorkspaceStickyHeaderProps) {
+  const { design } = useDesignSurface();
+  const topNav = explicitAppShellNavLayout(design) === "top";
   return (
       <div className="neo-pulse-embedded-sticky-chrome sticky top-0 z-[60] w-full shrink-0 bg-app-chrome">
         <div
@@ -40,7 +44,7 @@ export function ManagerWorkspaceStickyHeader({
             {embeddedTopBarStart ? (
               <div className="flex shrink-0 items-center">{embeddedTopBarStart}</div>
             ) : null}
-            <div className="flex min-w-0 items-center overflow-x-auto">
+            <div className={cn("flex min-w-0 items-center overflow-x-auto", topNav && "flex-1")}>
               <ManagerMegaMenuNav
                 managerTab={managerTab}
                 onManagerTabChange={onManagerTabChange}

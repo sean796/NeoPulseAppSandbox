@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { PROPERTIES_SHELL } from "./wordpress/wordpress-properties-surfaces";
@@ -36,6 +36,9 @@ import {
   propertySlugFromDashboardPath,
 } from "@/lib/properties/property-dashboard-slug";
 import { requestClientInsightLoad } from "@/lib/reporting/client-insight-load";
+import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
+import { explicitAppShellNavLayout } from "@/lib/design-surface/app-shell-nav";
+import { usePublishPropertiesToolbar } from "@/components/manager/properties-toolbar-bridge";
 
 interface WordPressFeatureProps {
   onEntityGeneration?: (site: WordPressSite, sitemapUrl: string) => void;
@@ -177,6 +180,35 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
     "all" | "standard" | "lite" | "unassigned"
   >("all");
   const [siteSearchQuery, setSiteSearchQuery] = useState<string>('');
+  const { design } = useDesignSurface();
+  const filtersInTopBar = explicitAppShellNavLayout(design) === "top";
+  const publishToolbar = usePublishPropertiesToolbar();
+
+  useLayoutEffect(() => {
+    if (!filtersInTopBar) {
+      publishToolbar(null);
+      return;
+    }
+    publishToolbar({
+      siteSearchQuery,
+      onSearchChange: setSiteSearchQuery,
+      editorialPackageFilter,
+      setEditorialPackageFilter,
+      editorialMonthOptions,
+      editorialSelectedMonthKey,
+      setEditorialSelectedMonthKey,
+    });
+  }, [
+    editorialMonthOptions,
+    editorialPackageFilter,
+    editorialSelectedMonthKey,
+    filtersInTopBar,
+    publishToolbar,
+    setEditorialSelectedMonthKey,
+    siteSearchQuery,
+  ]);
+
+  useEffect(() => () => publishToolbar(null), [publishToolbar]);
 
   const {
     isDialogOpen, setIsDialogOpen, editingSite,
@@ -368,6 +400,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
             isRefreshingAllOptimizationCounts={isRefreshingAllOptimizationCounts}
             refreshAllQuarterCounts={refreshAllQuarterCounts}
             refreshAllOptimizationCounts={refreshAllOptimizationCounts}
+            filtersInTopBar={filtersInTopBar}
           />
           <WordPressSiteList
             sites={sites}

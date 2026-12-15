@@ -21,6 +21,7 @@ import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas
 import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import { Button, Tabs, TabsContent } from "@/ui";
 import type { ManagerWorkspaceProps } from "@/components/manager/manager-workspace-props";
+import { PropertiesToolbarBridgeProvider } from "@/components/manager/properties-toolbar-bridge";
 import { useManagerWorkspaceApiKeys } from "@/components/manager/use-manager-workspace-api-keys";
 import {
   ManagerWorkspaceSettingsTab,
@@ -326,6 +327,7 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
 
   if (variant === "overlay") {
     return (
+      <PropertiesToolbarBridgeProvider>
       <AgentRunsShell>
         <PulseAssistContextProvider
           managerTab={managerTab}
@@ -338,10 +340,12 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
           </div>
         </PulseAssistContextProvider>
       </AgentRunsShell>
+      </PropertiesToolbarBridgeProvider>
     );
   }
 
   return (
+    <PropertiesToolbarBridgeProvider>
     <AgentRunsShell>
       <PulseAssistContextProvider
         managerTab={managerTab}
@@ -378,5 +382,6 @@ export const ManagerWorkspace: React.FC<ManagerWorkspaceProps> = ({
         </div>
       </PulseAssistContextProvider>
     </AgentRunsShell>
+    </PropertiesToolbarBridgeProvider>
   );
 };

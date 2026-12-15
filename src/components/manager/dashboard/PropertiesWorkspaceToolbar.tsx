@@ -18,6 +18,8 @@ export type PropertiesWorkspaceToolbarProps = {
   isRefreshingAllOptimizationCounts: boolean;
   refreshAllQuarterCounts: () => Promise<unknown>;
   refreshAllOptimizationCounts: () => Promise<unknown>;
+  /** Search, tier, and month sit on the top bar when app.shell navLayout is top. */
+  filtersInTopBar?: boolean;
 };
 
 export type PropertiesDockFooterActionsProps = {
@@ -43,6 +45,7 @@ export function PropertiesWorkspaceToolbar({
   isRefreshingAllOptimizationCounts: _isRefreshingAllOptimizationCounts,
   refreshAllQuarterCounts,
   refreshAllOptimizationCounts,
+  filtersInTopBar = false,
 }: PropertiesWorkspaceToolbarProps) {
   const monthOptions = editorialMonthOptions ?? [];
 
@@ -64,24 +67,26 @@ export function PropertiesWorkspaceToolbar({
         </button>
       ) : null}
       <div className="flex h-8 w-full min-w-0 items-center gap-1.5">
-        <div className="min-w-0 flex-1">
-          <SelectField
-            tone="data"
-            width="full"
-            placeholder="All tiers"
-            value={editorialPackageFilter}
-            onValueChange={(v) =>
-              setEditorialPackageFilter(v as "all" | "standard" | "lite" | "unassigned")
-            }
-            options={[
-              { value: "all", label: "All tiers" },
-              { value: "standard", label: "Standard" },
-              { value: "lite", label: "Lite" },
-              { value: "unassigned", label: "Unassigned" },
-            ]}
-          />
-        </div>
-        {monthOptions.length > 0 && editorialSelectedMonthKey ? (
+        {filtersInTopBar ? null : (
+          <div className="min-w-0 flex-1">
+            <SelectField
+              tone="data"
+              width="full"
+              placeholder="All tiers"
+              value={editorialPackageFilter}
+              onValueChange={(v) =>
+                setEditorialPackageFilter(v as "all" | "standard" | "lite" | "unassigned")
+              }
+              options={[
+                { value: "all", label: "All tiers" },
+                { value: "standard", label: "Standard" },
+                { value: "lite", label: "Lite" },
+                { value: "unassigned", label: "Unassigned" },
+              ]}
+            />
+          </div>
+        )}
+        {filtersInTopBar || monthOptions.length === 0 || !editorialSelectedMonthKey ? null : (
           <div className="min-w-0 flex-1">
             <SelectField
               tone="data"
@@ -93,7 +98,7 @@ export function PropertiesWorkspaceToolbar({
               options={monthOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
             />
           </div>
-        ) : null}
+        )}
         <Button
           variant="tool"
           size="icon"
@@ -117,14 +122,16 @@ export function PropertiesWorkspaceToolbar({
           }
         />
       </div>
-      <div className="mt-1.5 w-full min-w-0">
-        <Field
-          placeholder="Search sites"
-          value={siteSearchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          aria-label="Search sites by name"
-        />
-      </div>
+      {filtersInTopBar ? null : (
+        <div className="mt-1.5 w-full min-w-0">
+          <Field
+            placeholder="Search sites"
+            value={siteSearchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            aria-label="Search sites by name"
+          />
+        </div>
+      )}
     </div>
   );
 }

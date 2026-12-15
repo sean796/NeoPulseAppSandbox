@@ -1,4 +1,15 @@
 import { useState, useCallback, useEffect, useLayoutEffect } from "react";
+import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
+import { useTeam } from "@/contexts/TeamContext";
+import { useTeamPermission } from "@/hooks/use-team-permission";
+import { resolveSurfaceLayout } from "@/lib/design-surface/design-surface-widgets";
+import {
+  DEFAULT_APP_HOME_TAB,
+  SITES_OVERVIEW_HOME_TAB,
+  homeTabPath,
+  pathnameHasManagerTab,
+  resolveAppHomeTab,
+} from "@/lib/design-surface/app-shell-nav";
 import type { Location, NavigateFunction } from "react-router-dom";
 import type { QueryClient } from "@tanstack/react-query";
 import type { WordPressSite } from "@/components/integrations/types";
@@ -68,9 +79,29 @@ export function useIndexManagerNavigation({
   clearAgentRunOptimizerScope,
   agentRunOptimizerScope,
 }: UseIndexManagerNavigationArgs) {
+  const { design, loaded, loadError } = useDesignSurface();
+  const { loading: teamLoading } = useTeam();
+  const { canRead } = useTeamPermission();
+  const landingTabId =
+    teamLoading || (!loaded && !loadError)
+      ? DEFAULT_APP_HOME_TAB
+      : resolveAppHomeTab(resolveSurfaceLayout(design, "app.shell").shell, canRead);
   const [managerDashboardCluster, setManagerDashboardCluster] = useState<ManagerSettingsClusterId>(() =>
     readStoredManagerSettingsCluster(),
   );
+
+  useLayoutEffect(() => {
+    if (teamLoading || (!loaded && !loadError)) return;
+    if (pathnameHasManagerTab(location.pathname)) return;
+    const tab = landingTabId;
+    if (tab === SITES_OVERVIEW_HOME_TAB) {
+      setManagerDashboardCluster("properties");
+      writeStoredManagerSettingsCluster("properties");
+    }
+    const path = homeTabPath(tab);
+    if (path === location.pathname) return;
+    navigate({ pathname: path, search: location.search, hash: location.hash }, { replace: true });
+  }, [landingTabId, loadError, loaded, location.hash, location.pathname, location.search, navigate, teamLoading]);
 
   const handleManagerDashboardClusterChange = useCallback(
     (id: ManagerSettingsClusterId) => {
@@ -402,6 +433,7 @@ export function useIndexManagerNavigation({
   );
 
   return {
+    landingTabId,
     managerDashboardCluster,
     handleManagerDashboardClusterChange,
     handleManagerTabChange,

@@ -39,7 +39,9 @@ import {
 import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-generator-sections";
 import { useBlogGeneratorSection } from "@/hooks/use-blog-generator-section";
 import { dashboardClusterToArea, managerTabToArea, useTeamPermission } from "@/hooks/use-team-permission";
-import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import { explicitAppShellNavLayout } from "@/lib/design-surface/app-shell-nav";
+import { ManagerTopNavBar } from "@/components/manager/ManagerTopNavBar";
 
 export interface ManagerMegaMenuNavProps {
   managerTab: string;
@@ -306,9 +308,11 @@ export function ManagerMegaMenuNav({
     [navItemAllowed],
   );
 
+  const { design } = useDesignSurface();
   const appShellLayout = useSurfaceLayout("app.shell");
   const navOrder = appShellLayout.shell?.navOrder;
   const hiddenTabs = appShellLayout.shell?.hiddenTabs;
+  const topNav = explicitAppShellNavLayout(design) === "top";
 
   const navSections = useMemo(() => {
     const hiddenSet = new Set(hiddenTabs ?? []);
@@ -333,6 +337,18 @@ export function ManagerMegaMenuNav({
     };
     return [...base].sort((a, b) => sectionRank(a) - sectionRank(b));
   }, [filterSection, hiddenTabs, navOrder]);
+
+  if (topNav) {
+    return (
+      <ManagerTopNavBar
+        navSections={navSections}
+        managerTab={managerTab}
+        dashboardCluster={dashboardCluster}
+        activeGeneratorSection={activeGeneratorSection}
+        onActivate={applyNavItemSelection}
+      />
+    );
+  }
 
   return (
     <nav

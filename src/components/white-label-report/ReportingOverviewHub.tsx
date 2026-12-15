@@ -19,6 +19,9 @@ import { AiVisibilitySentimentTile, CLIENT_METRIC_TILE_GRID, SessionCompareTile 
 import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
 import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
 import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
+import { ReportingOverviewSiteDock } from "@/components/white-label-report/ReportingOverviewSiteDock";
+import { useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
+import { reportingOverviewDock } from "@/lib/design-surface/app-shell-nav";
 import type { ReportingRecentTrendSite } from "@/lib/reporting/reporting-recent-trend";
 import { DASHBOARD_LIST_CHECKBOX_CLASS } from "@/components/shared/workspace-checkbox-styles";
 import { useTeam } from "@/contexts/TeamContext";
@@ -821,6 +824,7 @@ function OverviewSiteCard({
 
 export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOverviewHubProps) {
   const readOnly = Boolean(shareToken);
+  const overviewDock = reportingOverviewDock(useSurfaceLayout("reporting.overview").shell);
   const { activeTeam, members } = useTeam();
   const agentRunsCtx = useContext(AgentRunsContext);
   const startRunFromTask = agentRunsCtx?.startRunFromTask;
@@ -1651,7 +1655,16 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div
+        className={`flex min-h-0 flex-1 overflow-hidden${overviewDock?.side === "right" ? " flex-row-reverse" : ""}`}
+      >
+        {overviewDock ? (
+          <ReportingOverviewSiteDock
+            cards={cards}
+            width={overviewDock.width}
+            onSelectSite={onSelectSite}
+          />
+        ) : null}
         <div className="relative min-w-0 flex-1 overflow-hidden">
           <ReportingStudioSplashOverlay
             visible={metricsLoading || briefLoading}

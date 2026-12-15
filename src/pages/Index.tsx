@@ -6,6 +6,7 @@ import { NeoPulseAppBrand } from "@/components/manager/NeoPulseAppBrand";
 import { ManagerAppFooter } from "@/components/manager/ManagerAppFooter";
 import { useTeam } from "@/contexts/TeamContext";
 import { managerTabFromPathname } from "@/lib/manager-tab-routes";
+import { homeTabManagerId, pathnameHasManagerTab } from "@/lib/design-surface/app-shell-nav";
 import { registerAppNavigate } from "@/lib/app-navigation";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,8 +33,6 @@ const Index = () => {
   const [apiKey, setApiKey] = useState<string>(loadApiKey());
   // const [showApiDialog, setShowApiDialog] = useState(false); // Removed
   // const [showKnowledgeBase, setShowKnowledgeBase] = useState(false); // Removed
-  const managerTab = managerTabFromPathname(location.pathname);
-
   useEffect(() => {
     registerAppNavigate(navigate);
     return () => registerAppNavigate(null);
@@ -50,6 +49,7 @@ const Index = () => {
   }, [teamId]);
 
   const {
+    landingTabId,
     managerDashboardCluster,
     handleManagerDashboardClusterChange,
     handleManagerTabChange,
@@ -68,6 +68,9 @@ const Index = () => {
     clearAgentRunOptimizerScope,
     agentRunOptimizerScope,
   });
+  const managerTab = pathnameHasManagerTab(location.pathname)
+    ? managerTabFromPathname(location.pathname)
+    : homeTabManagerId(landingTabId);
 
   const {
     knowledgeFiles,
