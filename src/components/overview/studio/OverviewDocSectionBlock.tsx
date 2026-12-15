@@ -92,8 +92,6 @@ export function OverviewDocSectionBlocks({
         row={row}
         rowIndex={rowIndex}
         onAiFaqAll={onAiFaqAll}
-        onAiFaqQuestion={onAiFaqQuestion}
-        onAiFaqAnswer={onAiFaqAnswer}
         faqEntries={faqEntries}
         commitFaqEntry={commitFaqEntry}
         anyBusy={anyBusy}

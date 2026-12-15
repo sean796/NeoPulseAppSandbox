@@ -166,9 +166,6 @@ export function OverviewTabContent(props: OverviewTabContentProps) {
 
   return (
     <OverviewStudioTabShell
-      splashVisible={splashVisible}
-      splashStatusText="Refreshing post list"
-      splashStatusVisual="writing"
       dock={{
         ctrl,
         activeUrl: activeRow?.url ?? ctrl.expandedPageUrl,
@@ -199,6 +196,9 @@ export function OverviewTabContent(props: OverviewTabContentProps) {
             optimizingRowUrl={optimizingRowUrl}
             onInFlightAutoSeoUrlChange={setInFlightAutoSeoUrl}
             onOpenRevisions={() => setStudioCenterView("revisions")}
+            listSplashVisible={splashVisible}
+            listSplashStatusText="Refreshing post list"
+            listSplashStatusVisual="writing"
           />
         )
       }

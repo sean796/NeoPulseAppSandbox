@@ -1,7 +1,8 @@
 /**
- * OpenRouter decision-model recent trend for portfolio clients.
- * Scores last-7-day signals and writes a news-bulletin ticker. Cached by
- * packet fingerprint so dashboard, property cards, and the hub share one verdict.
+ * Week-first recent trend for portfolio clients.
+ * Direction is deterministic from last-7-day family votes; OpenRouter writes
+ * the news-bulletin ticker only. Cached by packet fingerprint so dashboard,
+ * property cards, and the hub share one verdict.
  */
 
 import { z } from "zod";
@@ -16,8 +17,13 @@ import {
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import { GA4_GSC_CHANNEL_SOURCE_PROMPT } from "@/lib/reporting/reporting-overview-brief";
 
-export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v2";
+export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v3";
 export const RECENT_TREND_UNAVAILABLE = "Recent trend unavailable";
+
+/** Absolute week pct at or above this band counts as an up/down vote (flat abstains). */
+export const WEEK_TREND_VOTE_MARGIN = 10;
+/** Absolute AI visibilityDelta under this band is a flat (abstain) vote. */
+export const WEEK_TREND_AI_DELTA_FLAT = 0.5;
 
 export const RecentTrendDirectionSchema = z.enum(["up", "down", "flat"]);
 export type RecentTrendDirection = z.infer<typeof RecentTrendDirectionSchema>;
@@ -55,7 +61,20 @@ type CachedReportingRecentTrend = {
   trend: ReportingRecentTrend;
 };
 
-const REPORTING_RECENT_TREND_JSON_SCHEMA = {
+type FamilyVote = "up" | "down" | "flat";
+
+const ReportingRecentTrendTickerSchema = z.object({
+  sites: z.array(
+    z.object({
+      siteId: z.string().min(1),
+      ticker: z.string().min(1).max(180),
+    }),
+  ),
+});
+
+type ReportingRecentTrendTicker = z.infer<typeof ReportingRecentTrendTickerSchema>;
+
+const REPORTING_RECENT_TREND_TICKER_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["sites"],
@@ -65,11 +84,9 @@ const REPORTING_RECENT_TREND_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["siteId", "recentTrend", "improving", "ticker"],
+        required: ["siteId", "ticker"],
         properties: {
           siteId: { type: "string", minLength: 1 },
-          recentTrend: { type: "string", enum: ["up", "down", "flat"] },
-          improving: { type: "boolean" },
           ticker: { type: "string", minLength: 1, maxLength: 180 },
         },
       },
@@ -80,6 +97,81 @@ const REPORTING_RECENT_TREND_JSON_SCHEMA = {
 function pctChange(current: number, prior: number | null | undefined): number | null {
   if (prior == null || prior <= 0) return null;
   return Math.round(((current - prior) / prior) * 100);
+}
+
+function voteFromPct(pct: number | null | undefined): FamilyVote | null {
+  if (pct == null || !Number.isFinite(pct)) return null;
+  if (pct >= WEEK_TREND_VOTE_MARGIN) return "up";
+  if (pct <= -WEEK_TREND_VOTE_MARGIN) return "down";
+  return "flat";
+}
+
+function averagePct(values: Array<number | null | undefined>): number | null {
+  const nums = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (nums.length === 0) return null;
+  return Math.round(nums.reduce((sum, n) => sum + n, 0) / nums.length);
+}
+
+function majorityDirection(votes: Array<FamilyVote | null>): RecentTrendDirection {
+  let upVotes = 0;
+  let downVotes = 0;
+  for (const vote of votes) {
+    if (vote === "up") upVotes += 1;
+    else if (vote === "down") downVotes += 1;
+  }
+  if (upVotes > downVotes) return "up";
+  if (downVotes > upVotes) return "down";
+  return "flat";
+}
+
+/**
+ * Week-only family majority: ga4 sessions, gsc clicks (else impressions), gbp
+ * average of available channel pcts, leads total, AI visibilityDelta.
+ * Month metrics never vote. Flat abstains; tie or no votes → flat.
+ */
+export function scoreRecentTrendFromWeek(weekly: SummaryWindow): RecentTrendDirection {
+  const ga4Pct = weekly.ga4
+    ? pctChange(weekly.ga4.current.sessions, weekly.ga4.prior?.sessions)
+    : null;
+  const gscPct = weekly.gsc
+    ? pctChange(weekly.gsc.current.clicks, weekly.gsc.prior?.clicks) ??
+      pctChange(weekly.gsc.current.impressions, weekly.gsc.prior?.impressions)
+    : null;
+  const gbpPct = weekly.gbp
+    ? averagePct([
+        pctChange(weekly.gbp.current.impressions, weekly.gbp.prior?.impressions),
+        pctChange(weekly.gbp.current.calls, weekly.gbp.prior?.calls),
+        pctChange(weekly.gbp.current.websiteClicks, weekly.gbp.prior?.websiteClicks),
+        pctChange(weekly.gbp.current.directions, weekly.gbp.prior?.directions),
+      ])
+    : null;
+  const leadsPct = weekly.leads
+    ? pctChange(weekly.leads.current.total, weekly.leads.prior?.total)
+    : null;
+  const aiDelta = weekly.ai?.visibilityDelta;
+  const aiVote: FamilyVote | null =
+    aiDelta == null || !Number.isFinite(aiDelta)
+      ? null
+      : Math.abs(aiDelta) < WEEK_TREND_AI_DELTA_FLAT
+        ? "flat"
+        : aiDelta > 0
+          ? "up"
+          : "down";
+
+  return majorityDirection([
+    voteFromPct(ga4Pct),
+    voteFromPct(gscPct),
+    voteFromPct(gbpPct),
+    voteFromPct(leadsPct),
+    aiVote,
+  ]);
+}
+
+export function lockedRecentTrendForSite(direction: RecentTrendDirection): {
+  recentTrend: RecentTrendDirection;
+  improving: boolean;
+} {
+  return { recentTrend: direction, improving: direction === "up" };
 }
 
 function pairCounts<T extends Record<string, number>>(
@@ -136,18 +228,28 @@ function windowSignals(window: SummaryWindow): Record<string, unknown> {
 export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
   endDate: string;
   siteIds: string[];
+  lockedBySiteId: Map<string, { recentTrend: RecentTrendDirection; improving: boolean }>;
   packetJson: string;
 } {
   const cards = baselineClientCards(metrics);
   const clientById = new Map(metrics.clients.map((c) => [c.site.id, c]));
+  const lockedBySiteId = new Map<
+    string,
+    { recentTrend: RecentTrendDirection; improving: boolean }
+  >();
   const sites = cards.map((card) => {
     const raw = clientById.get(card.siteId);
+    const recentTrend = raw ? scoreRecentTrendFromWeek(raw.weekly) : "flat";
+    const locked = lockedRecentTrendForSite(recentTrend);
+    lockedBySiteId.set(card.siteId, locked);
     return {
       siteId: card.siteId,
       name: card.name,
       monthlyTone: card.tone,
       warmingPhase: card.tone === "warming",
       monthlyGa4SessionsPct: card.metrics.sessionsMonthlyPct,
+      lockedRecentTrend: locked.recentTrend,
+      lockedImproving: locked.improving,
       week: raw ? windowSignals(raw.weekly) : null,
       month: raw ? windowSignals(raw.monthly) : null,
     };
@@ -155,6 +257,7 @@ export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
   return {
     endDate: metrics.endDate,
     siteIds: sites.map((site) => site.siteId),
+    lockedBySiteId,
     packetJson: JSON.stringify({
       endDate: metrics.endDate,
       siteCount: sites.length,
@@ -170,7 +273,7 @@ export function computeRecentTrendFingerprint(metrics: WeeklySummaryMetrics): st
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v2-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v3-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function assertRecentTrendSites(trend: ReportingRecentTrend, siteIds: string[]): void {
@@ -185,6 +288,43 @@ export function assertRecentTrendSites(trend: ReportingRecentTrend, siteIds: str
   if (seen.size !== expected.size) {
     throw new Error("Recent trend JSON is missing a client from the metrics packet.");
   }
+}
+
+function assertTickerSites(tickers: ReportingRecentTrendTicker, siteIds: string[]): void {
+  const expected = new Set(siteIds);
+  const seen = new Set<string>();
+  for (const row of tickers.sites) {
+    if (!expected.has(row.siteId) || seen.has(row.siteId)) {
+      throw new Error("Recent trend ticker site list does not match the metrics packet.");
+    }
+    seen.add(row.siteId);
+  }
+  if (seen.size !== expected.size) {
+    throw new Error("Recent trend ticker JSON is missing a client from the metrics packet.");
+  }
+}
+
+export function mergeLockedTrendWithTickers(
+  lockedBySiteId: Map<string, { recentTrend: RecentTrendDirection; improving: boolean }>,
+  tickers: ReportingRecentTrendTicker,
+  siteIds: string[],
+): ReportingRecentTrend {
+  assertTickerSites(tickers, siteIds);
+  const tickerById = new Map(tickers.sites.map((row) => [row.siteId, row.ticker]));
+  const sites: ReportingRecentTrendSite[] = siteIds.map((siteId) => {
+    const locked = lockedBySiteId.get(siteId);
+    const ticker = tickerById.get(siteId);
+    if (!locked || !ticker) {
+      throw new Error("Recent trend merge is missing a locked direction or ticker.");
+    }
+    return {
+      siteId,
+      recentTrend: locked.recentTrend,
+      improving: locked.improving,
+      ticker,
+    };
+  });
+  return ReportingRecentTrendSchema.parse({ sites });
 }
 
 export function recentTrendBySiteId(
@@ -233,51 +373,50 @@ const RecentTrendAgentInputSchema = z.object({
 
 type RecentTrendAgentInput = z.infer<typeof RecentTrendAgentInputSchema>;
 
-const reportingRecentTrendAgent = createPulseAgent<RecentTrendAgentInput, ReportingRecentTrend>({
+const reportingRecentTrendTickerAgent = createPulseAgent<
+  RecentTrendAgentInput,
+  ReportingRecentTrendTicker
+>({
   id: "reporting.overview.recent-trend",
   label: "Reporting Recent Trend Decision Engine",
   category: "decision",
   domain: "reporting",
   reason:
-    "Scores the full week-plus-month board (GA4, GSC, GBP, AI, leads) for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
+    "Writes a news-bulletin ticker for each client under a locked week-first Trending up, Trending down, or Holding verdict (direction is scored in code from last-7-day family votes).",
   inputSchema: RecentTrendAgentInputSchema,
-  outputSchema: ReportingRecentTrendSchema,
+  outputSchema: ReportingRecentTrendTickerSchema,
   temperature: 0.2,
   responseFormat: {
     type: "json_schema",
     json_schema: {
-      name: "reporting_overview_recent_trend",
+      name: "reporting_overview_recent_trend_ticker",
       strict: true,
-      schema: REPORTING_RECENT_TREND_JSON_SCHEMA as unknown as Record<string, unknown>,
+      schema: REPORTING_RECENT_TREND_TICKER_JSON_SCHEMA as unknown as Record<string, unknown>,
     },
   },
   buildSystemPrompt: () =>
     [
-      "You are the Neo Pulse Decision Engine scoring client trend from the FULL metric board.",
+      "You are the Neo Pulse Decision Engine writing news-bulletin tickers for portfolio clients.",
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler.",
-      "Read every signal in the packet for each client: week AND month windows for GA4 sessions and key events, GSC clicks, impressions, and average position, GBP impressions, calls, website clicks, and directions, AI visibility and sentiment, and leads.",
-      "Score five families when present: ga4, gsc, gbp, ai, leads. Mark each family up, down, or flat from its available week and month metrics together.",
-      "Weigh meaningful samples. Do not call a move from a thin count or a noisy percent.",
+      "Each site in the packet already has lockedRecentTrend (up, down, or flat) and lockedImproving.",
+      "Do NOT choose or change the trend. Echo nothing except siteId and ticker.",
+      "ticker must match the locked direction: up = Trending up story, down = Trending down story, flat = Holding story.",
+      "Cite the strongest week facts by name and number. Month metrics and monthlyTone are context only.",
+      "When monthlyTone is declining (or soft) and lockedRecentTrend is up, say that disagreement in the ticker.",
+      "ticker is one sentence, max 180 characters. Never invent a metric.",
       GA4_GSC_CHANNEL_SOURCE_PROMPT,
-      "recentTrend is up, down, or flat. improving is true only when recentTrend is up.",
-      "down ONLY when a clear majority of available families are down on the full board. One soft week channel (for example WOW GA4 sessions or WOW clicks alone) with other families up or flat is NEVER down.",
-      "up when a clear majority of available families are up on the full board.",
-      "flat when the board is mixed, tied, thin, or only partly soft.",
-      "When monthlyTone is improving or warming and most month metrics are up, prefer flat over down unless most families are also down in the week window.",
-      "A client can stay Declining on the month and still be Trending up when the week board is clearly up. Say that in the ticker when those two facts disagree.",
-      "ticker is one news-bulletin sentence, max 180 characters, citing the strongest board facts by name and number. You may note a weekly soft patch, but the verdict must match the full-board majority rule. Never invent a metric.",
       "Return exactly one sites row for every siteId in the packet, using that siteId verbatim.",
     ].join(" "),
   buildUserPrompt: (input) =>
     [
       `Reporting period ending: ${input.endDate}`,
-      "Full-board signal packet JSON (every client: week vs prior week, month vs prior month, monthly tone):",
+      "Signal packet JSON (lockedRecentTrend is already decided; write tickers only):",
       input.packetJson,
-      "Score every family, then write the recent trend JSON now.",
+      "Write one ticker per site now. Do not change lockedRecentTrend.",
     ].join("\n"),
   parseOutput: (rawContent, input) => {
-    const parsed = ReportingRecentTrendSchema.parse(parseJsonStrict(rawContent));
-    assertRecentTrendSites(parsed, input.siteIds);
+    const parsed = ReportingRecentTrendTickerSchema.parse(parseJsonStrict(rawContent));
+    assertTickerSites(parsed, input.siteIds);
     return parsed;
   },
 });
@@ -312,7 +451,7 @@ export async function getOrGenerateReportingRecentTrend(args: {
       writeCachedReportingRecentTrend({ version: 1, fingerprint, generatedAt, trend });
       return { trend, fingerprint, generatedAt, fromCache: false };
     }
-    const trend = await reportingRecentTrendAgent.run(
+    const tickers = await reportingRecentTrendTickerAgent.run(
       {
         endDate: packet.endDate,
         siteIds: packet.siteIds,
@@ -322,6 +461,11 @@ export async function getOrGenerateReportingRecentTrend(args: {
         signal: args.signal,
         reasoning: { effort: "low", exclude: true },
       },
+    );
+    const trend = mergeLockedTrendWithTickers(
+      packet.lockedBySiteId,
+      tickers,
+      packet.siteIds,
     );
     const generatedAt = new Date().toISOString();
     writeCachedReportingRecentTrend({

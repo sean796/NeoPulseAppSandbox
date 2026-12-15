@@ -1,19 +1,60 @@
+import { useLayoutEffect, useRef } from "react";
 import { CircleHelp, Wand2 } from "lucide-react";
 import { OverviewSectionProseEditor } from "@/components/overview/OverviewSectionProseEditor";
 import {
   CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
   CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS,
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
-import {
-  OPT_SOLID_ICON_SETTINGS,
-  OPT_SOLID_ICON_SHARE,
-  OPT_SOLID_PILL_SETTINGS,
-} from "@/components/overview/studio/opt-solid-neon-btn";
+import { PROPERTY_CANDY_PILL_BASE } from "@/components/integrations/wordpress/property-candy-icon-btn";
+import { OPT_PROFILE_CANDY_HEX } from "@/components/overview/studio/opt-solid-neon-btn";
 import { cn } from "@/lib/utils";
 import { Field, TextareaField } from "@/ui";
 import { StudioDocSectionShell } from "./studio-doc-section-shell";
 import type { OverviewDocSectionBlocksProps } from "./overview-doc-section-block-types";
 import type { useOverviewDocSectionBlocks } from "./use-overview-doc-section-blocks";
+
+/** FAQ All pill: muted Document-bar candy olive (OPT_PROFILE_CANDY_HEX.report). */
+const FAQ_SOLID_PILL = cn(
+  PROPERTY_CANDY_PILL_BASE,
+  "text-white [&_svg]:text-white",
+);
+const FAQ_PILL_STYLE = { backgroundColor: OPT_PROFILE_CANDY_HEX.report } as const;
+
+function fitFaqAnswerHeight(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+/** Answer well grows with copy; no internal scrollbar. */
+function FaqAnswerField({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  ariaLabel: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    fitFaqAnswerHeight(ref.current);
+  }, [value]);
+  return (
+    <TextareaField
+      ref={ref}
+      value={value}
+      onChange={(e) => {
+        fitFaqAnswerHeight(e.currentTarget);
+        onChange(e.target.value);
+      }}
+      rows={1}
+      placeholder="FAQ answer"
+      aria-label={ariaLabel}
+      className="!min-h-0 !overflow-hidden !bg-white !text-zinc-900 [field-sizing:content]"
+    />
+  );
+}
 
 type OverviewDocSectionState = ReturnType<typeof useOverviewDocSectionBlocks>;
 
@@ -174,7 +215,7 @@ export function OverviewDocPassageSections({
 
 export type OverviewDocFaqSectionProps = Pick<
   OverviewDocSectionBlocksProps,
-  "row" | "rowIndex" | "onAiFaqAll" | "onAiFaqQuestion" | "onAiFaqAnswer"
+  "row" | "rowIndex" | "onAiFaqAll"
 > &
   Pick<OverviewDocSectionState, "faqEntries" | "commitFaqEntry" | "anyBusy">;
 
@@ -182,8 +223,6 @@ export function OverviewDocFaqSection({
   row,
   rowIndex,
   onAiFaqAll,
-  onAiFaqQuestion,
-  onAiFaqAnswer,
   faqEntries,
   commitFaqEntry,
   anyBusy,
@@ -214,7 +253,8 @@ export function OverviewDocFaqSection({
             </div>
             <button
               type="button"
-              className={cn(OPT_SOLID_PILL_SETTINGS, anyBusy && "opacity-50")}
+              style={FAQ_PILL_STYLE}
+              className={cn(FAQ_SOLID_PILL, anyBusy && "opacity-50")}
               disabled={anyBusy}
               onClick={() => void onAiFaqAll(rowIndex)}
               title="Regenerate FAQs"
@@ -239,40 +279,17 @@ export function OverviewDocFaqSection({
                     aria-label={`FAQ ${faqIdx + 1} question`}
                     className="!bg-white !text-zinc-900"
                   />
-                  <button
-                    type="button"
-                    className={cn(OPT_SOLID_ICON_SETTINGS, anyBusy && "opacity-50")}
-                    disabled={anyBusy}
-                    onClick={() => void onAiFaqQuestion(rowIndex, faqIdx)}
-                    title="Rewrite FAQ question"
-                    aria-label="Rewrite FAQ question"
-                  >
-                    <Wand2 className="h-4 w-4" aria-hidden />
-                  </button>
                 </div>
 
                 <div className="flex items-start gap-1.5">
                   <span className="w-7 shrink-0 pt-1.5 tabular-nums text-muted-foreground">
                     A{faqIdx + 1}
                   </span>
-                  <TextareaField
+                  <FaqAnswerField
                     value={item.answer}
-                    onChange={(e) => commitFaqEntry(faqIdx, { answer: e.target.value })}
-                    rows={2}
-                    placeholder="FAQ answer"
-                    aria-label={`FAQ ${faqIdx + 1} answer`}
-                    className="!bg-white !text-zinc-900"
+                    onChange={(next) => commitFaqEntry(faqIdx, { answer: next })}
+                    ariaLabel={`FAQ ${faqIdx + 1} answer`}
                   />
-                  <button
-                    type="button"
-                    className={cn(OPT_SOLID_ICON_SHARE, anyBusy && "opacity-50")}
-                    disabled={anyBusy}
-                    onClick={() => void onAiFaqAnswer(rowIndex, faqIdx)}
-                    title="Rewrite FAQ answer"
-                    aria-label="Rewrite FAQ answer"
-                  >
-                    <Wand2 className="h-4 w-4" aria-hidden />
-                  </button>
                 </div>
               </div>
             ))}

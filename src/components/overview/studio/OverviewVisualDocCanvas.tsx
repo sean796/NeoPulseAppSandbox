@@ -144,6 +144,9 @@ export function OverviewVisualDocCanvas({
   composeSplashVisible = false,
   composeSplashStatusText,
   composeSplashStatusVisual,
+  listSplashVisible = false,
+  listSplashStatusText,
+  listSplashStatusVisual,
 }: OverviewVisualDocCanvasProps) {
   const isBulkGeneratorStudio = Boolean(bulkGeneratorStudioActions || studioEditorMode);
   const siteWarm = useOverviewSiteWarmDetails(c.site ?? undefined);
@@ -282,6 +285,22 @@ export function OverviewVisualDocCanvas({
   const effectiveSplashStatusVisual = isBulkGeneratorStudio
     ? bulkSplashStatusVisual
     : optimizerSplash.visual;
+
+  const bodySplashVisible =
+    listSplashVisible ||
+    (studioBody ? composeSplashVisible : bulkContentSplashVisible);
+  const bodySplashStatusText = listSplashVisible
+    ? listSplashStatusText
+    : studioBody
+      ? composeSplashStatusText
+      : effectiveSplashStatusText;
+  const bodySplashStatusVisual = listSplashVisible
+    ? listSplashStatusVisual
+    : studioBody
+      ? composeSplashStatusVisual
+      : effectiveSplashStatusVisual;
+  const hideBodyUnderSplash =
+    listSplashVisible || (!studioBody && bulkContentSplashVisible);
 
   // Sync the active row's SERP & Meta inspector into the existing right-hand Pulse Engine sidebar
   useEffect(() => {
@@ -527,66 +546,61 @@ export function OverviewVisualDocCanvas({
         }
       />
 
-      {studioBody ? (
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          {studioBody}
-          <ContentOptimizerSplashOverlay
-            visible={composeSplashVisible}
-            statusText={composeSplashStatusText}
-            statusVisual={composeSplashStatusVisual}
-          />
-        </div>
-      ) : !hasRow || !row ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-black p-8 text-center text-base text-muted-foreground">
-            <FileText className="h-8 w-8 shrink-0 text-primary" aria-hidden />
-            <p className="max-w-md text-white">
-              {isBulkGeneratorStudio
-                ? "Select a row from the left list to open it in the studio editor."
-                : "Select an article from the left list to open it in the studio editor."}
-            </p>
-          </div>
-      ) : (
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ui-field">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <ContentOptimizerSplashOverlay
-          visible={bulkContentSplashVisible}
-          statusText={effectiveSplashStatusText}
-          statusVisual={effectiveSplashStatusVisual}
+          visible={bodySplashVisible}
+          statusText={bodySplashStatusText}
+          statusVisual={bodySplashStatusVisual}
         />
         <div
           className={cn(
-            "opt-wp-chrome min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pt-2 pb-6",
-            bulkContentSplashVisible && "hidden",
+            "flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+            hideBodyUnderSplash && "invisible pointer-events-none",
           )}
         >
-          <div className="opt-wp-paper mx-auto flex w-full min-w-0 max-w-[52rem] flex-col px-8 py-6 shadow-sm">
-            <OverviewDocSectionBlocks
-              row={studioRow ?? row}
-              rowIndex={rowIndex}
-              sitemapSource={c.sitemapSource}
-              siteId={c.site?.id}
-              siteUrl={c.site?.siteUrl}
-              businessName={c.site?.name}
-              isElementorRow={isElementorRow}
-              bodyHtml={bodyHtml}
-              busy={busy}
-              onUpdateRow={c.updateRow}
-              onAiAnswer={c.handleAiAnswerRow}
-              onAiOverview={c.handleAiOverviewRow}
-              onAiHeaders={c.handleAiHeadersRow}
-              onAiLinks={c.handleAiLinksRow}
-              onAiWikipediaLink={c.handleAiWikipediaLinkRow}
-              onAiScenario={c.handleAiScenarioRow}
-              onAiInContentImage={c.handleAiInContentImageRow}
-              onAiFaqAll={c.handleAiFaqRowAll}
-              onAiFaqQuestion={c.handleAiFaqQuestion}
-              onAiFaqAnswer={c.handleAiFaqAnswer}
-              onPassageStatusChange={setPassageStatus}
-              activeOptimizingSectionTitle={activeOptimizingSectionTitle}
-            />
-          </div>
+          {studioBody ? (
+            studioBody
+          ) : !hasRow || !row ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-black p-8 text-center text-base text-muted-foreground">
+              <FileText className="h-8 w-8 shrink-0 text-primary" aria-hidden />
+              <p className="max-w-md text-white">
+                {isBulkGeneratorStudio
+                  ? "Select a row from the left list to open it in the studio editor."
+                  : "Select an article from the left list to open it in the studio editor."}
+              </p>
+            </div>
+          ) : (
+            <div className="opt-wp-chrome min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-ui-field px-3 pt-2 pb-6">
+              <div className="opt-wp-paper mx-auto flex w-full min-w-0 max-w-[52rem] flex-col px-8 py-6 shadow-sm">
+                <OverviewDocSectionBlocks
+                  row={studioRow ?? row}
+                  rowIndex={rowIndex}
+                  sitemapSource={c.sitemapSource}
+                  siteId={c.site?.id}
+                  siteUrl={c.site?.siteUrl}
+                  businessName={c.site?.name}
+                  isElementorRow={isElementorRow}
+                  bodyHtml={bodyHtml}
+                  busy={busy}
+                  onUpdateRow={c.updateRow}
+                  onAiAnswer={c.handleAiAnswerRow}
+                  onAiOverview={c.handleAiOverviewRow}
+                  onAiHeaders={c.handleAiHeadersRow}
+                  onAiLinks={c.handleAiLinksRow}
+                  onAiWikipediaLink={c.handleAiWikipediaLinkRow}
+                  onAiScenario={c.handleAiScenarioRow}
+                  onAiInContentImage={c.handleAiInContentImageRow}
+                  onAiFaqAll={c.handleAiFaqRowAll}
+                  onAiFaqQuestion={c.handleAiFaqQuestion}
+                  onAiFaqAnswer={c.handleAiFaqAnswer}
+                  onPassageStatusChange={setPassageStatus}
+                  activeOptimizingSectionTitle={activeOptimizingSectionTitle}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
-      )}
     </div>
   );
 }

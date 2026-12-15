@@ -308,9 +308,9 @@ export function ManagerTopBarDisplayConsole({
             <TooltipTrigger asChild>
               <span
                 className={cn(
-                  isStudio ? "h-8 min-h-8 border border-white/10" : MANAGER_HEADER_BADGE_SIZE,
+                  isStudio ? "h-8 min-h-8 border-0 bg-black" : MANAGER_HEADER_BADGE_SIZE,
                   MANAGER_DISPLAY_NAME_BAND,
-                  isStudio && "h-8",
+                  isStudio && "h-8 bg-black",
                   "inline-flex items-center px-2.5 text-muted-foreground opacity-60",
                   isCompactSlot ? "w-full min-w-0 truncate" : "min-w-[7rem]",
                 )}
@@ -330,7 +330,7 @@ export function ManagerTopBarDisplayConsole({
                 className={cn(
                   "inline-flex shrink-0 cursor-pointer items-stretch overflow-visible bg-transparent p-0 text-left shadow-none outline-none transition-colors",
                   isStudio
-                    ? "h-8 w-full min-w-0 border border-white/10 hover:border-white/20"
+                    ? "h-8 w-full min-w-0 border-0 bg-black"
                     : "h-9 border-0",
                   "focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-0",
                   isDock && "w-full min-w-0",
@@ -344,7 +344,10 @@ export function ManagerTopBarDisplayConsole({
                   icon={null}
                   label={wordpressSiteMenuDisplayName(activeSite)}
                   isWarming={isSiteWarmLoading}
-                  nameBandClassName={nameBandAlertClass || undefined}
+                  nameBandClassName={cn(
+                    isStudio && "bg-black",
+                    nameBandAlertClass || undefined,
+                  )}
                   truncateLabel={isCompactSlot}
                   heightClassName={isStudio ? "h-full" : undefined}
                 />

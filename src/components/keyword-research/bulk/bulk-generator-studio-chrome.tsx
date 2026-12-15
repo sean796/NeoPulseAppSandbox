@@ -62,8 +62,8 @@ export function BulkPromptDockToolbar({
 
   return (
     <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
-      <SelectField placeholder="Image" value={featuredImageMode} onValueChange={(v) => handleFeaturedImageMode(v as FeaturedImageMode)} disabled={workspaceBusy} options={[{ value: "ai-generated", label: "AI image" }, { value: "google-maps", label: "Google Maps" }, { value: "off", label: "None" }]} />
-      <SelectField placeholder="Destination" value={postDestination} onValueChange={(v) => onPostDestinationChange(v as WordPressPostDestination)} disabled={workspaceBusy} options={postDestinationChoices.map((choice) => ({ value: choice, label: WORDPRESS_POST_DESTINATION_SHORT[choice] }))} />
+      <SelectField tone="data" placeholder="Image" value={featuredImageMode} onValueChange={(v) => handleFeaturedImageMode(v as FeaturedImageMode)} disabled={workspaceBusy} options={[{ value: "ai-generated", label: "AI image" }, { value: "google-maps", label: "Google Maps" }, { value: "off", label: "None" }]} />
+      <SelectField tone="data" placeholder="Destination" value={postDestination} onValueChange={(v) => onPostDestinationChange(v as WordPressPostDestination)} disabled={workspaceBusy} options={postDestinationChoices.map((choice) => ({ value: choice, label: WORDPRESS_POST_DESTINATION_SHORT[choice] }))} />
       {scheduleMenu}
       {onClear ? (
         <Button
@@ -143,8 +143,8 @@ export function BulkCsvDockToolbar({
       }
       options={
         <>
-          <SelectField placeholder="Image" value={featuredImageMode} onValueChange={(v) => handleFeaturedImageMode(v as "off" | "ai-generated" | "google-maps")} disabled={workspaceBusy} options={[{ value: "ai-generated", label: "AI image" }, { value: "google-maps", label: "Google Maps" }, { value: "off", label: "None" }]} />
-          <SelectField placeholder="Destination" value={postDestination} onValueChange={(v) => onPostDestinationChange(v as WordPressPostDestination)} disabled={workspaceBusy} options={postDestinationChoices.map((choice) => ({ value: choice, label: WORDPRESS_POST_DESTINATION_SHORT[choice] }))} />
+          <SelectField tone="data" placeholder="Image" value={featuredImageMode} onValueChange={(v) => handleFeaturedImageMode(v as "off" | "ai-generated" | "google-maps")} disabled={workspaceBusy} options={[{ value: "ai-generated", label: "AI image" }, { value: "google-maps", label: "Google Maps" }, { value: "off", label: "None" }]} />
+          <SelectField tone="data" placeholder="Destination" value={postDestination} onValueChange={(v) => onPostDestinationChange(v as WordPressPostDestination)} disabled={workspaceBusy} options={postDestinationChoices.map((choice) => ({ value: choice, label: WORDPRESS_POST_DESTINATION_SHORT[choice] }))} />
           {scheduleMenu}
         </>
       }

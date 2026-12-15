@@ -14,8 +14,8 @@ export type ContentOptimizerSplashOverlayProps = {
 };
 
 /**
- * Dark Elementor-style splash screen scoped to the Content Optimizer workspace
- * (between top header and bottom footer) with an inline breathing white-and-green NEO Pulse logo.
+ * Dark Elementor-style splash scoped to a relative parent (document body under the
+ * Studio header). Mount below UniversalStudioHeader so the toolbar stays visible.
  */
 export function ContentOptimizerSplashOverlay({
   visible,

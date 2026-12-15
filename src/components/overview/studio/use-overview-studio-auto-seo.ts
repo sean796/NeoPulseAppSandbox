@@ -49,6 +49,12 @@ export interface OverviewVisualDocCanvasProps {
   composeSplashStatusText?: string;
   /** Placeholder graphic kind paired with the compose-area status line. */
   composeSplashStatusVisual?: import("@/lib/bulk/bulk-splash-status-agent").BulkSplashVisualKind;
+  /** Sitemap/post-list refresh splash over the document body only (header stays visible). */
+  listSplashVisible?: boolean;
+  /** AI status line for the list-refresh splash. */
+  listSplashStatusText?: string;
+  /** Placeholder graphic kind paired with the list-refresh status line. */
+  listSplashStatusVisual?: import("@/lib/bulk/bulk-splash-status-agent").BulkSplashVisualKind;
 }
 
 type Args = {

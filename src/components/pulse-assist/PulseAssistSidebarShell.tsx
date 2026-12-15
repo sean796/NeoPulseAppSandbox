@@ -270,9 +270,9 @@ export function PulseAssistSidebarShell({
             onClick={() => onOpenChange(false)}
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
-            className="pulse-assist-panel-close-tab absolute right-full top-1/2 z-40 flex h-11 w-4 -translate-y-1/2 items-center justify-center rounded-l-md border border-r-0 border-white/10 bg-zinc-900/95 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            className="pulse-assist-panel-close-tab absolute right-full top-1/2 z-40 flex h-16 w-8 -translate-y-1/2 items-center justify-center rounded-l-md border-0 bg-black text-white"
           >
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <ChevronRight className="h-6 w-6 shrink-0" aria-hidden />
           </button>
         ) : null}
       </div>
