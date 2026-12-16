@@ -14,6 +14,7 @@ import { GooglePaaBlock } from "@/components/position-check/serp/GooglePaaBlock"
 import { GooglePlacesBlock } from "@/components/position-check/serp/GooglePlacesBlock";
 import { GoogleSerpChrome } from "@/components/position-check/serp/GoogleSerpChrome";
 import { GSERP, GSERP_SCROLL_CLASS } from "@/components/position-check/serp/google-serp-theme";
+import { capOrganicByDomain } from "@/lib/position-check/organic-domain-cap";
 
 export type PositionCheckSerpCanvasProps = {
   keyword: string;
@@ -36,9 +37,9 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
     );
     const ai = useMemo(() => items.find((i) => i.type === "ai_overview") ?? null, [items]);
     const paa = useMemo(() => items.find((i) => i.type === "people_also_ask") ?? null, [items]);
-    /** Show every DFS organic row (no domain/brand cap). Cap made SERPs intermittently hollow. */
+    /** Google-style: one organic per apex host (yellowpages.ca once; yelp.com ≠ yelp.ca). */
     const organic = useMemo(() => {
-      return items
+      const rows = items
         .filter(
           (i) =>
             (i.type === "organic" || i.type === "featured_snippet") &&
@@ -51,6 +52,7 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
           const br = b.rankGroup ?? b.rankAbsolute ?? Number.POSITIVE_INFINITY;
           return ar - br;
         });
+      return capOrganicByDomain(rows);
     }, [items]);
     const related = useMemo(() => {
       const row = items.find((i) => i.type === "related_searches");

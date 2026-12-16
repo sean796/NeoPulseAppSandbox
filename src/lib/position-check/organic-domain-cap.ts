@@ -23,14 +23,14 @@ function isGoogleCapKey(key: string): boolean {
     key === "google.com" ||
     key.endsWith(".google.com") ||
     key === "https" ||
-    key === "https:"
+    key === "https:" ||
+    key === "site:google"
   );
 }
 
 /**
- * Registrable apex host for organic uniqueness (eTLD+1 style).
- * yellowpages.ca and edmonton.yellowpages.ca share one slot;
- * yelp.com and yelp.ca stay separate so a SERP is not hollowed to a few brand SLDs.
+ * Registrable apex host (eTLD+1 style).
+ * edmonton.yellowpages.ca → yellowpages.ca
  */
 export function organicDomainKey(urlOrHost: string): string {
   const host = normalizeHost(urlOrHost);
@@ -46,12 +46,22 @@ export function organicDomainKey(urlOrHost: string): string {
   return lastTwo;
 }
 
+/** Google site-chip identity: "Yelp" / "YellowPages.ca" / "Home Depot". */
+function organicSiteNameKey(websiteName: string): string {
+  const slug = websiteName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  if (slug.length < 2) return "";
+  return `site:${slug}`;
+}
+
 /**
- * Real site host for capping when DFS returns google.com/goto redirect URLs.
- * Prefers domain, then URL, then breadcrumb origin.
- * Unresolved google.com rows keep their own id so they are not collapsed into one slot.
+ * Google-style unique key: one organic card per site.
+ * Prefers website_name (what Google shows beside the favicon), then apex host,
+ * then breadcrumb host. Unresolved google.com/goto rows without a name keep item.id.
  */
 export function organicItemDomainKey(item: NormalizedSerpItem): string {
+  const fromName = organicSiteNameKey(item.websiteName || "");
+  if (fromName && !isGoogleCapKey(fromName)) return fromName;
+
   const fromDomain = organicDomainKey(item.domain || "");
   if (fromDomain && !isGoogleCapKey(fromDomain)) return fromDomain;
 
@@ -66,12 +76,11 @@ export function organicItemDomainKey(item: NormalizedSerpItem): string {
     }
   }
 
-  // Never return "google" / "https" as a shared key — that wiped most DFS organics.
   return item.id;
 }
 
 /**
- * Keep the first organic / featured_snippet per apex host (DFS order).
+ * Keep the first organic / featured_snippet per site key (DFS / rank order).
  * Non-organic types pass through unchanged.
  */
 export function capOrganicByDomain(items: NormalizedSerpItem[]): NormalizedSerpItem[] {
