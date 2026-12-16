@@ -172,8 +172,12 @@ export async function generateMarkdownContentHarnessed(
   }
 
   const { openRouterMaxOutputTokens } = await import("@/lib/openrouter-stream-token-limits");
-  const totalBudget = openRouterMaxOutputTokens();
-  const sectionMaxTokens = openRouterMaxOutputTokens();
+  // Full window for the article. Per-section caps come from weighted slots (slot.maxTokens),
+  // not a second full-window request on every section.
+  const totalBudget =
+    options.maxTokens && options.maxTokens > 0
+      ? options.maxTokens
+      : openRouterMaxOutputTokens();
   const httpReferer = resolveHarnessHttpReferer();
   const harnessFormat = isPressReleaseHarness ? ("markdown" as const) : ("html" as const);
 
@@ -258,7 +262,7 @@ export async function generateMarkdownContentHarnessed(
   );
   assertHarnessTokenBudgetPreflight(harnessTokenSlots, totalBudget, totalSections);
   const harnessTokenBySectionKey = new Map(
-    harnessTokenSlots.map((slot) => [slot.sectionKey, sectionMaxTokens]),
+    harnessTokenSlots.map((slot) => [slot.sectionKey, slot.maxTokens]),
   );
   const tokenBudgetTracker = createHarnessTokenBudgetTracker({
     totalBudget,

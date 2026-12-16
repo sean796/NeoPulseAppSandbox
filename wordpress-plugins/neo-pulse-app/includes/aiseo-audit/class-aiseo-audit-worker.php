@@ -851,74 +851,133 @@ class Neo_Pulse_App_Aiseo_Audit_Worker {
 	}
 
 	/**
+	 * Parse OpenRouter "can only afford N" so we retry at the key's full allowance.
+	 */
+	private static function openrouter_affordable_max_tokens( string $body ): int {
+		if ( ! preg_match( '/can only afford\s+(\d+)/i', $body, $m ) ) {
+			return 0;
+		}
+		$n = (int) $m[1];
+		return $n > 0 ? $n : 0;
+	}
+
+	/**
 	 * @return array<string,mixed>|WP_Error
 	 */
 	private static function openrouter_json( string $model, string $system, string $user ) {
-		$api_key = class_exists( 'Neo_Pulse_App_Secrets' ) ? Neo_Pulse_App_Secrets::openrouter_api_key() : '';
-		if ( $api_key === '' ) {
+		if ( ! class_exists( 'Neo_Pulse_App_Secrets' ) ) {
 			return new WP_Error( 'neo-pulse_openrouter', 'OpenRouter API key is not configured on the server' );
 		}
-		$headers = class_exists( 'Neo_Pulse_App_Openrouter_Attribution' )
-			? Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key )
-			: array(
-				'Authorization' => 'Bearer ' . $api_key,
-				'Content-Type'  => 'application/json',
-			);
-		$max_tokens   = 200000;
+		$primary   = trim( (string) Neo_Pulse_App_Secrets::openrouter_api_key() );
+		$workspace = trim( (string) Neo_Pulse_App_Secrets::workspace_openrouter_api_key() );
+		$api_keys  = array();
+		foreach ( array( $primary, $workspace ) as $candidate ) {
+			if ( $candidate !== '' && ! in_array( $candidate, $api_keys, true ) ) {
+				$api_keys[] = $candidate;
+			}
+		}
+		if ( $api_keys === array() ) {
+			return new WP_Error( 'neo-pulse_openrouter', 'OpenRouter API key is not configured on the server' );
+		}
+
 		$prompt_chars = strlen( $system ) + strlen( $user );
-		$payload      = array(
-			'model'           => $model,
-			'max_tokens'      => $max_tokens,
-			'response_format' => array( 'type' => 'json_object' ),
-			'messages'        => array(
-				array( 'role' => 'system', 'content' => $system ),
-				array( 'role' => 'user', 'content' => $user ),
-			),
-		);
-		self::note_api(
-			array(
-				'kind'        => 'llm_call',
-				'model'       => $model,
-				'promptChars' => $prompt_chars,
-				'maxTokens'   => $max_tokens,
-			)
-		);
-		$started = microtime( true );
-		$res     = wp_remote_post(
-			'https://openrouter.ai/api/v1/chat/completions',
-			array(
-				'timeout' => 180,
-				'headers' => $headers,
-				'body'    => wp_json_encode( $payload ),
-			)
-		);
-		$seconds = round( ( microtime( true ) - $started ), 1 );
-		if ( is_wp_error( $res ) ) {
-			self::note_api( array( 'kind' => 'llm_fail', 'seconds' => $seconds, 'error' => $res->get_error_message() ) );
-			return $res;
+		$last_error   = new WP_Error( 'neo-pulse_openrouter', 'OpenRouter HTTP request failed' );
+
+		foreach ( $api_keys as $key_index => $api_key ) {
+			$headers = class_exists( 'Neo_Pulse_App_Openrouter_Attribution' )
+				? Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key )
+				: array(
+					'Authorization' => 'Bearer ' . $api_key,
+					'Content-Type'  => 'application/json',
+				);
+			$max_tokens = 200000;
+			$attempted  = array();
+
+			for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+				$attempted[] = $max_tokens;
+				$payload     = array(
+					'model'           => $model,
+					'max_tokens'      => $max_tokens,
+					'response_format' => array( 'type' => 'json_object' ),
+					'messages'        => array(
+						array( 'role' => 'system', 'content' => $system ),
+						array( 'role' => 'user', 'content' => $user ),
+					),
+				);
+				self::note_api(
+					array(
+						'kind'        => 'llm_call',
+						'model'       => $model,
+						'promptChars' => $prompt_chars,
+						'maxTokens'   => $max_tokens,
+						'attempt'     => $attempt + 1,
+						'keyIndex'    => $key_index + 1,
+					)
+				);
+				$started = microtime( true );
+				$res     = wp_remote_post(
+					'https://openrouter.ai/api/v1/chat/completions',
+					array(
+						'timeout' => 180,
+						'headers' => $headers,
+						'body'    => wp_json_encode( $payload ),
+					)
+				);
+				$seconds = round( ( microtime( true ) - $started ), 1 );
+				if ( is_wp_error( $res ) ) {
+					self::note_api( array( 'kind' => 'llm_fail', 'seconds' => $seconds, 'error' => $res->get_error_message() ) );
+					$last_error = $res;
+					break;
+				}
+				$code = (int) wp_remote_retrieve_response_code( $res );
+				$body = (string) wp_remote_retrieve_body( $res );
+				self::note_api(
+					array(
+						'kind'       => $code >= 200 && $code < 300 ? 'llm_ok' : 'llm_fail',
+						'status'     => $code,
+						'seconds'    => $seconds,
+						'replyChars' => strlen( $body ),
+						'maxTokens'  => $max_tokens,
+					)
+				);
+				if ( $code >= 200 && $code < 300 ) {
+					$decoded = json_decode( $body, true );
+					$content = '';
+					if ( is_array( $decoded ) && isset( $decoded['choices'][0]['message']['content'] ) ) {
+						$content = (string) $decoded['choices'][0]['message']['content'];
+					}
+					$json = json_decode( $content, true );
+					if ( ! is_array( $json ) ) {
+						return new WP_Error( 'neo-pulse_aiseo_audit_json', 'OpenRouter reply was not valid JSON' );
+					}
+					return $json;
+				}
+
+				$afford = self::openrouter_affordable_max_tokens( $body );
+				if ( $afford > 0 && $afford < $max_tokens && ! in_array( $afford, $attempted, true ) ) {
+					// Keep the full window; only shrink to the key's stated allowance.
+					$max_tokens = $afford;
+					continue;
+				}
+
+				$snippet = trim( wp_strip_all_tags( $body ) );
+				if ( strlen( $snippet ) > 280 ) {
+					$snippet = substr( $snippet, 0, 280 );
+				}
+				$msg = 'OpenRouter HTTP ' . $code;
+				if ( $snippet !== '' ) {
+					$msg .= ': ' . $snippet;
+				}
+				$last_error = new WP_Error( 'neo-pulse_openrouter', $msg );
+
+				// Site key 401/402/403 → try the workspace key next (same full max_tokens).
+				if ( in_array( $code, array( 401, 402, 403 ), true ) && $key_index < count( $api_keys ) - 1 ) {
+					break;
+				}
+				return $last_error;
+			}
 		}
-		$code = (int) wp_remote_retrieve_response_code( $res );
-		$body = (string) wp_remote_retrieve_body( $res );
-		self::note_api(
-			array(
-				'kind'       => $code >= 200 && $code < 300 ? 'llm_ok' : 'llm_fail',
-				'status'     => $code,
-				'seconds'    => $seconds,
-				'replyChars' => strlen( $body ),
-			)
-		);
-		if ( $code < 200 || $code >= 300 ) {
-			return new WP_Error( 'neo-pulse_openrouter', 'OpenRouter HTTP ' . $code );
-		}
-		$decoded = json_decode( $body, true );
-		$content = '';
-		if ( is_array( $decoded ) && isset( $decoded['choices'][0]['message']['content'] ) ) {
-			$content = (string) $decoded['choices'][0]['message']['content'];
-		}
-		$json = json_decode( $content, true );
-		if ( ! is_array( $json ) ) {
-			return new WP_Error( 'neo-pulse_aiseo_audit_json', 'OpenRouter reply was not valid JSON' );
-		}
-		return $json;
+
+		return $last_error;
 	}
 }

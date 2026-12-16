@@ -371,34 +371,68 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			curl_setopt( $handle, CURLOPT_LOW_SPEED_LIMIT, 1 );
 			curl_setopt( $handle, CURLOPT_LOW_SPEED_TIME, 120 );
 		};
-		add_action( 'http_api_curl', $curl_hook, 999, 1 );
-		$response = wp_remote_post(
-			Neo_Pulse_App_Chat_Openrouter::CHAT_URL,
-			array(
-				'timeout' => 86400,
-				'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $api_key ),
-				'body'    => wp_json_encode( $payload, JSON_UNESCAPED_SLASHES ),
-			)
-		);
-		remove_action( 'http_api_curl', $curl_hook, 999 );
 
-		if ( is_wp_error( $response ) ) {
-			throw new Exception( $response->get_error_message() );
+		$keys = array( $api_key );
+		if ( class_exists( 'Neo_Pulse_App_Secrets' ) ) {
+			$workspace = trim( (string) Neo_Pulse_App_Secrets::workspace_openrouter_api_key() );
+			if ( $workspace !== '' && $workspace !== $api_key ) {
+				$keys[] = $workspace;
+			}
 		}
 
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$raw  = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( $code < 200 || $code >= 300 ) {
-			$msg  = is_array( $raw ) ? ( $raw['error']['message'] ?? $raw['message'] ?? 'OpenRouter error' ) : 'OpenRouter error';
-			$meta = is_array( $raw['error']['metadata'] ?? null ) ? $raw['error']['metadata'] : array();
-			$detail = '';
-			if ( ! empty( $meta['provider_name'] ) && is_string( $meta['provider_name'] ) ) {
-				$detail .= ' [' . $meta['provider_name'] . ']';
+		$raw  = null;
+		$code = 0;
+		$msg  = 'OpenRouter error';
+		foreach ( $keys as $key_index => $try_key ) {
+			$try_payload = $payload;
+			for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+				add_action( 'http_api_curl', $curl_hook, 999, 1 );
+				$response = wp_remote_post(
+					Neo_Pulse_App_Chat_Openrouter::CHAT_URL,
+					array(
+						'timeout' => 86400,
+						'headers' => Neo_Pulse_App_Openrouter_Attribution::request_headers( $try_key ),
+						'body'    => wp_json_encode( $try_payload, JSON_UNESCAPED_SLASHES ),
+					)
+				);
+				remove_action( 'http_api_curl', $curl_hook, 999 );
+
+				if ( is_wp_error( $response ) ) {
+					throw new Exception( $response->get_error_message() );
+				}
+
+				$code = (int) wp_remote_retrieve_response_code( $response );
+				$body = (string) wp_remote_retrieve_body( $response );
+				$raw  = json_decode( $body, true );
+				if ( $code >= 200 && $code < 300 ) {
+					break 2;
+				}
+
+				$msg  = is_array( $raw ) ? ( $raw['error']['message'] ?? $raw['message'] ?? 'OpenRouter error' ) : 'OpenRouter error';
+				if ( preg_match( '/can only afford\s+(\d+)/i', (string) $msg . ' ' . $body, $m ) ) {
+					$afford = (int) $m[1];
+					$asked  = isset( $try_payload['max_tokens'] ) ? (int) $try_payload['max_tokens'] : 0;
+					if ( $afford > 0 && ( $asked <= 0 || $afford < $asked ) ) {
+						$try_payload['max_tokens'] = $afford;
+						continue;
+					}
+				}
+				if ( in_array( $code, array( 401, 402, 403 ), true ) && $key_index < count( $keys ) - 1 ) {
+					break;
+				}
+				$meta   = is_array( $raw['error']['metadata'] ?? null ) ? $raw['error']['metadata'] : array();
+				$detail = '';
+				if ( ! empty( $meta['provider_name'] ) && is_string( $meta['provider_name'] ) ) {
+					$detail .= ' [' . $meta['provider_name'] . ']';
+				}
+				if ( ! empty( $meta['raw'] ) && is_string( $meta['raw'] ) ) {
+					$detail .= ' ' . mb_substr( $meta['raw'], 0, 300 );
+				}
+				throw new Exception( 'OpenRouter ' . $code . ': ' . $msg . $detail, $code );
 			}
-			if ( ! empty( $meta['raw'] ) && is_string( $meta['raw'] ) ) {
-				$detail .= ' ' . mb_substr( $meta['raw'], 0, 300 );
-			}
-			throw new Exception( 'OpenRouter ' . $code . ': ' . $msg . $detail, $code );
+		}
+		if ( $code < 200 || $code >= 300 || ! is_array( $raw ) ) {
+			throw new Exception( 'OpenRouter ' . $code . ': ' . $msg, $code );
 		}
 
 		$message    = is_array( $raw['choices'][0]['message'] ?? null ) ? $raw['choices'][0]['message'] : array();
