@@ -393,7 +393,7 @@ export const PULSE_AGENT_REGISTRY: readonly PulseRegisteredAgentEntry[] = [
     category: "decision",
     domain: "reporting",
     reason:
-      "Writes a news-bulletin ticker for each client under a locked week-first Trending up, Trending down, or Holding verdict (direction is scored in code from last-7-day family votes).",
+      "Writes a news-bulletin ticker for each client under a locked multi-horizon Trending up, Trending down, or Holding verdict (direction is scored in code from d7, d14, 4-week slope, d28, and month family votes).",
     sourceModule: "src/lib/reporting/reporting-recent-trend.ts",
   },
   {

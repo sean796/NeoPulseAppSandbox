@@ -157,6 +157,7 @@ export const POSITION_CHECK_DEFAULT_FORM: PositionCheckFormState = {
   languageCode: "en",
   device: "desktop",
   os: "windows",
+  /** DFS depth counts every SERP slot; keep >= 50 so unique organics fill page 1. */
   depth: 50,
   seDomain: "",
   searchParam: "",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, X } from "lucide-react";
+import { LocateFixed, Search, X } from "lucide-react";
+import type { WordPressSite } from "@/components/integrations/types";
 import type { PositionCheckFormState } from "@/components/position-check/position-check-types";
 import {
   BULK_HEADER_FIELD,
@@ -10,6 +11,12 @@ import {
   PROPERTY_CANDY_ICON_CLOSE,
   PROPERTY_CANDY_PILL_SHARE,
 } from "@/components/integrations/wordpress/property-candy-icon-btn";
+import {
+  applyFavouritePlace,
+  favouritePlaceMatchesForm,
+  listFavouritePlaces,
+} from "@/lib/position-check/favourite-places";
+import { formatBrowserLocationCoordinate } from "@/lib/position-check/location-geo";
 import {
   POSITION_CHECK_COUNTRIES,
   regionsForCountry,
@@ -64,6 +71,8 @@ export type PositionCheckSettingsDockProps = {
   onChange: (patch: Partial<PositionCheckFormState>) => void;
   onSearch: () => void;
   searchBusy?: boolean;
+  /** Active Integrations site; locations become Favourite places chips. */
+  site?: WordPressSite | null;
 };
 
 /** Hidden left Parameters docker (Task Summary pattern). Opens from header gear only. */
@@ -74,12 +83,50 @@ export function PositionCheckSettingsDock({
   onChange,
   onSearch,
   searchBusy = false,
+  site = null,
 }: PositionCheckSettingsDockProps) {
   const [drawerWidth, setDrawerWidth] = useState(readWidth);
   const [isResizing, setIsResizing] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationStatus, setLocationStatus] = useState("");
   const dragStartRef = useRef<{ x: number; startWidth: number } | null>(null);
   const widthRef = useRef(drawerWidth);
   widthRef.current = drawerWidth;
+
+  const favouritePlaces = useMemo(() => listFavouritePlaces(site), [site]);
+
+  const fillMyLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationStatus("Location is not available in this browser.");
+      return;
+    }
+    setLocating(true);
+    setLocationStatus("Reading PC location…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const locationCoordinate = formatBrowserLocationCoordinate(
+          pos.coords.latitude,
+          pos.coords.longitude,
+        );
+        onChange({ locationCoordinate, includeMaps: true });
+        setLocationStatus(
+          `Filled ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`,
+        );
+        setLocating(false);
+      },
+      (err) => {
+        const message =
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied."
+            : err.code === err.POSITION_UNAVAILABLE
+              ? "PC location unavailable."
+              : "Timed out reading PC location.";
+        setLocationStatus(message);
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -213,6 +260,35 @@ export function PositionCheckSettingsDock({
           placeholder="City"
           ariaLabel="City"
         />
+        <div
+          className="flex min-h-8 flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Favourite places"
+        >
+          {favouritePlaces.length === 0 ? (
+            <span className="text-base text-zinc-500">No favourite places on this profile</span>
+          ) : (
+            favouritePlaces.map((place) => {
+              const active = favouritePlaceMatchesForm(place, form);
+              return (
+                <Button
+                  key={place.id}
+                  type="button"
+                  variant="tool"
+                  className={cn(
+                    "h-8 shrink-0 rounded-none px-2.5 text-base",
+                    active && "bg-ui-field text-primary",
+                  )}
+                  aria-pressed={active}
+                  aria-label={`Favourite place ${place.label}`}
+                  onClick={() => onChange(applyFavouritePlace(form, place))}
+                >
+                  {place.label}
+                </Button>
+              );
+            })
+          )}
+        </div>
         <Field
           value={form.highlightDomain}
           onChange={(highlightDomain) => onChange({ highlightDomain })}
@@ -225,12 +301,39 @@ export function PositionCheckSettingsDock({
           placeholder="Location code (optional)"
           ariaLabel="Location code"
         />
-        <Field
-          value={form.locationCoordinate}
-          onChange={(locationCoordinate) => onChange({ locationCoordinate })}
-          placeholder="Lat,lng,radius (Maps)"
-          ariaLabel="Location coordinate"
-        />
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <Field
+                value={form.locationCoordinate}
+                onChange={(locationCoordinate) => onChange({ locationCoordinate })}
+                placeholder="Lat,lng,radius (Maps)"
+                ariaLabel="Location coordinate"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="tool"
+              className={cn(
+                "h-8 shrink-0 gap-1.5 px-2.5",
+                locating && "animate-meta-opt-breathe",
+              )}
+              disabled={locating}
+              aria-label="My Location"
+              onClick={fillMyLocation}
+            >
+              <LocateFixed className="h-4 w-4 shrink-0" aria-hidden />
+              My Location
+            </Button>
+          </div>
+          <div
+            className="flex h-5 items-center px-0.5 text-base text-zinc-400 tabular-nums"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="truncate">{locationStatus || "\u00a0"}</span>
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Field
             value={form.languageCode}
@@ -240,8 +343,8 @@ export function PositionCheckSettingsDock({
           />
           <Field
             value={String(form.depth)}
-            onChange={(v) => onChange({ depth: Number(v) || 10 })}
-            placeholder="Depth"
+            onChange={(v) => onChange({ depth: Math.max(50, Number(v) || 50) })}
+            placeholder="Depth (min 50)"
             ariaLabel="Depth"
           />
         </div>

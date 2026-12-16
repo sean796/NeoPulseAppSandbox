@@ -24,8 +24,19 @@ import { useTasksShellDetailHandlers } from "@/components/manager/tasks/use-task
 import { useTasksShellArchiveHandlers } from "@/components/manager/tasks/use-tasks-shell-archive-handlers";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
+import {
+  PROPERTY_CANDY_ICON_ADD,
+  PROPERTY_CANDY_ICON_SETTINGS,
+  PROPERTY_CANDY_TAB_ARCHIVE,
+  PROPERTY_CANDY_TAB_BOARD,
+  PROPERTY_CANDY_TAB_CALENDAR,
+  PROPERTY_CANDY_TAB_FILES,
+  PROPERTY_CANDY_TAB_IDLE,
+  PROPERTY_CANDY_TAB_SUMMARY,
+  PROPERTY_CANDY_TAB_TASKS,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 import { cn } from "@/lib/utils";
-import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 
 const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
   { id: "list", label: "Tasks" },
@@ -35,6 +46,15 @@ const VIEW_MODES: { id: TasksViewMode; label: string }[] = [
   { id: "summary", label: "Summary" },
   { id: "archive", label: "Archive" },
 ];
+
+const VIEW_MODE_CANDY_ACTIVE: Record<TasksViewMode, string> = {
+  list: PROPERTY_CANDY_TAB_TASKS,
+  board: PROPERTY_CANDY_TAB_BOARD,
+  calendar: PROPERTY_CANDY_TAB_CALENDAR,
+  files: PROPERTY_CANDY_TAB_FILES,
+  summary: PROPERTY_CANDY_TAB_SUMMARY,
+  archive: PROPERTY_CANDY_TAB_ARCHIVE,
+};
 
 export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
   const [studioToolPane, setStudioToolPane] = React.useState<"none" | "gallery" | "import">("none");
@@ -582,12 +602,7 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
                         setViewMode(v.id);
                       }}
                       aria-pressed={active}
-                      className={cn(
-                        "inline-flex h-8 items-center rounded-none px-2.5 text-base font-semibold transition-colors",
-                        active
-                          ? "bg-zinc-700/80 text-white"
-                          : "bg-transparent text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100",
-                      )}
+                      className={active ? VIEW_MODE_CANDY_ACTIVE[v.id] : PROPERTY_CANDY_TAB_IDLE}
                     >
                       {v.label}
                     </button>
@@ -598,32 +613,35 @@ export function TasksShell(_props: TasksShellProps = {}): React.ReactElement {
                 {showAddSection ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        size="icon"
-                        variant="tool"
-                        icon={FolderPlus}
+                      <button
                         type="button"
                         onClick={() => {
                           setEditingSection(null);
                           setSectionDialogOpen(true);
                         }}
                         aria-label="Add section"
-                      />
+                        className={PROPERTY_CANDY_ICON_ADD}
+                      >
+                        <FolderPlus className="h-4 w-4 shrink-0" aria-hidden />
+                      </button>
                     </TooltipTrigger>
                     <TooltipContent>Add section</TooltipContent>
                   </Tooltip>
                 ) : viewMode === "summary" ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        size="icon"
-                        variant="tool"
-                        icon={Settings}
+                      <button
                         type="button"
                         aria-label="Email settings"
                         aria-pressed={summarySettingsOpen}
                         onClick={() => setSummarySettingsOpen((prev) => !prev)}
-                      />
+                        className={cn(
+                          PROPERTY_CANDY_ICON_SETTINGS,
+                          summarySettingsOpen && "bg-[#f5ff00]/35",
+                        )}
+                      >
+                        <Settings className="h-4 w-4 shrink-0" aria-hidden />
+                      </button>
                     </TooltipTrigger>
                     <TooltipContent>Email settings</TooltipContent>
                   </Tooltip>

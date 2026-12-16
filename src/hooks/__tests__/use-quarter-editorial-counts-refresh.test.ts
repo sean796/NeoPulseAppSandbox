@@ -3,7 +3,10 @@ import type { WordPressSite } from "@/components/integrations/types";
 import { siteHasWpCredentials } from "@/components/integrations/wordpress/wordpress-site-list-stats";
 import { resolveEditorialCountsRangeForDashboard } from "@/lib/quarter-bounds";
 import { buildQuarterTilesForRefresh } from "@/hooks/use-quarter-editorial-counts";
-import { postsStripLoading } from "@/lib/quarter-editorial-count-display";
+import {
+  postsStripLoading,
+  quarterRowCountsLoading,
+} from "@/lib/quarter-editorial-count-display";
 import { propertyMetricsLoadingClusterClass } from "@/components/integrations/wordpress/wordpress-site-list-metrics";
 import type { QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 
@@ -95,5 +98,35 @@ describe("propertyMetricsLoadingClusterClass", () => {
   it("matches posts+entity width so the row splash does not CLS the row", () => {
     expect(propertyMetricsLoadingClusterClass("compact")).toContain("7.5rem");
     expect(propertyMetricsLoadingClusterClass("standard")).toContain("8.5rem");
+  });
+});
+
+describe("Portfolio Summary month paints together", () => {
+  it("holds finished rows on splash while the portfolio batch is still pending", () => {
+    const done: QuarterEditorialTileStats = {
+      quarterLabel: "Jan 2027",
+      loading: false,
+      postsLive: 1,
+      postsScheduled: 1,
+      entityLive: 2,
+      entityScheduled: 2,
+      entityConfigured: true,
+      entityCountsAvailable: true,
+    };
+    const siblingPending: QuarterEditorialTileStats = {
+      quarterLabel: "Jan 2027",
+      loading: true,
+      postsLive: 0,
+      postsScheduled: 0,
+      entityLive: 0,
+      entityScheduled: 0,
+      entityConfigured: true,
+      entityCountsAvailable: true,
+    };
+
+    expect(quarterRowCountsLoading(done, true)).toBe(true);
+    expect(quarterRowCountsLoading(done, false)).toBe(false);
+    expect(quarterRowCountsLoading(siblingPending, true)).toBe(true);
+    expect(postsStripLoading(done)).toBe(false);
   });
 });

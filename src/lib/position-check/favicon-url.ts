@@ -1,8 +1,5 @@
+import { isGoogleHost } from "@/lib/position-check/google-host";
 import { normalizeHost } from "@/lib/position-check/match-client-domain";
-
-function isGoogleHost(host: string): boolean {
-  return host === "google.com" || host.endsWith(".google.com");
-}
 
 /** Google-hosted favicon for a site host (same source desktop Google uses). */
 export function faviconUrlForHost(urlOrHost: string): string {

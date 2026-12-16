@@ -5,33 +5,58 @@ import type {
   PositionCheckSerpRequest,
   PositionCheckSerpResponse,
 } from "@/components/position-check/position-check-types";
+import { googleGlForCountry } from "@/lib/position-check/google-verify-url";
+import {
+  resolveNearMeKeyword,
+  resolvePositionCheckGeo,
+} from "@/lib/position-check/location-geo";
 import { composeLocationName } from "@/lib/position-check/location-options";
 
+/** DFS depth counts every SERP slot; floor 50 so unique organics still fill page 1. */
+const SERP_DEPTH_MIN = 50;
+const SERP_DEPTH_MAX = 100;
+
+/** Match live Google host for the market when Parameters SE domain is blank. */
+function defaultSeDomain(country: string): string {
+  const gl = googleGlForCountry(country);
+  if (gl === "us") return "google.com";
+  return `google.${gl}`;
+}
+
 export function formToSerpRequest(form: PositionCheckFormState): PositionCheckSerpRequest {
-  const locationCode = form.locationCode.trim() ? Number(form.locationCode.trim()) : NaN;
   const locationName = composeLocationName(
     form.locationCity,
     form.locationRegion,
     form.locationCountry,
   );
+  const geo = resolvePositionCheckGeo({
+    locationCity: form.locationCity,
+    locationCode: form.locationCode,
+    locationCoordinate: form.locationCoordinate,
+  });
+
   const req: PositionCheckSerpRequest = {
-    keyword: form.keyword.trim(),
+    keyword: resolveNearMeKeyword(form.keyword, form.locationCity),
     language_code: form.languageCode.trim() || "en",
     device: form.device,
     os: form.os,
-    depth: Math.max(10, Math.min(100, form.depth || 50)),
+    depth: Math.max(SERP_DEPTH_MIN, Math.min(SERP_DEPTH_MAX, form.depth || SERP_DEPTH_MIN)),
   };
-  if (Number.isFinite(locationCode) && locationCode > 0) {
-    req.location_code = locationCode;
-  } else if (locationName) {
+
+  // GPS for organic (stable); location_code as backup; name always for near-me pin on server.
+  if (geo.locationCoordinate) {
+    req.location_coordinate = geo.locationCoordinate;
+  }
+  if (geo.locationCode != null && geo.locationCode > 0) {
+    req.location_code = geo.locationCode;
+  }
+  if (locationName) {
     req.location_name = locationName;
   }
-  if (form.locationCoordinate.trim()) {
-    req.location_coordinate = form.locationCoordinate.trim();
-  }
-  if (form.seDomain.trim()) req.se_domain = form.seDomain.trim();
+
+  const seDomain = form.seDomain.trim() || defaultSeDomain(form.locationCountry);
+  if (seDomain) req.se_domain = seDomain;
   if (form.searchParam.trim()) req.search_param = form.searchParam.trim();
-  // Full Google parity: always request AI Overview + Maps when the form opts in (defaults on).
   if (form.loadAsyncAiOverview) req.load_async_ai_overview = true;
   if (form.peopleAlsoAskClickDepth > 0) {
     req.people_also_ask_click_depth = form.peopleAlsoAskClickDepth;

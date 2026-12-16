@@ -46,7 +46,7 @@ export function PositionCheckSplashOverlay({
 
   return (
     <div
-      className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-7 bg-black px-6 py-8 select-none transition-opacity duration-500 ${
+      className={`absolute inset-0 z-[1100] flex flex-col items-center justify-center gap-7 bg-black px-6 py-8 select-none transition-opacity duration-500 ${
         faded ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
       role="status"

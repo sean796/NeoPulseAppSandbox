@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NormalizedSerpItem } from "@/components/position-check/position-check-types";
 import {
   capOrganicByDomain,
+  organicBrandKey,
   organicDomainKey,
   organicItemDomainKey,
 } from "@/lib/position-check/organic-domain-cap";
@@ -76,14 +77,82 @@ describe("organicItemDomainKey", () => {
     expect(organicItemDomainKey(b)).toBe("site:yelp");
   });
 
-  it("uses breadcrumb host when DFS domain is google.com/goto and name is empty", () => {
+  it("uses brand SLD when DFS domain is google.com/goto and name is empty", () => {
     const item = organic({
       id: "yp1",
       domain: "google.com",
       url: "https://google.com/goto?url=CAES",
       breadcrumb: "https://www.yellowpages.ca › search › Downtown",
     });
-    expect(organicItemDomainKey(item)).toBe("yellowpages.ca");
+    expect(organicItemDomainKey(item)).toBe("brand:yellowpages");
+  });
+
+  it("keys host-like website_name YellowPages.ca as brand", () => {
+    const item = organic({
+      id: "yp1",
+      domain: "google.com",
+      url: "https://google.com/goto?url=CAES",
+      websiteName: "YellowPages.ca",
+    });
+    expect(organicItemDomainKey(item)).toBe("brand:yellowpages");
+  });
+
+  it("folds yelp.ca and m.yelp.com when websiteName is the domain fallback", () => {
+    const a = organic({
+      id: "y1",
+      domain: "yelp.ca",
+      websiteName: "yelp.ca",
+      url: "https://www.yelp.ca/search",
+    });
+    const b = organic({
+      id: "y2",
+      domain: "m.yelp.com",
+      websiteName: "m.yelp.com",
+      url: "https://m.yelp.com/search",
+    });
+    expect(organicItemDomainKey(a)).toBe("brand:yelp");
+    expect(organicItemDomainKey(b)).toBe("brand:yelp");
+  });
+
+  it("does not treat Inc. names as hosts", () => {
+    expect(
+      organicItemDomainKey(
+        organic({
+          id: "sun",
+          domain: "google.ca",
+          websiteName: "Sun Blinds Inc.",
+          url: "https://google.ca/goto?url=x",
+        }),
+      ),
+    ).toBe("site:sunblindsinc");
+  });
+
+  it("does not collapse unresolved google.ca gotos onto one key", () => {
+    const items = [
+      organic({
+        id: "g1",
+        domain: "google.ca",
+        url: "https://google.ca/goto?url=1",
+        websiteName: "",
+        title: "One",
+      }),
+      organic({
+        id: "g2",
+        domain: "google.ca",
+        url: "https://google.ca/goto?url=2",
+        websiteName: "",
+        title: "Two",
+      }),
+    ];
+    expect(capOrganicByDomain(items)).toHaveLength(2);
+  });
+});
+
+describe("organicBrandKey", () => {
+  it("maps cross-TLD hosts to one brand", () => {
+    expect(organicBrandKey("yelp.ca")).toBe("brand:yelp");
+    expect(organicBrandKey("m.yelp.com")).toBe("brand:yelp");
+    expect(organicBrandKey("edmonton.yellowpages.ca")).toBe("brand:yellowpages");
   });
 });
 

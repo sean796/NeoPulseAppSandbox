@@ -235,8 +235,11 @@ describe("normalize-serp-items", () => {
     });
     expect(req.include_maps).toBe(true);
     expect(req.load_async_ai_overview).toBe(true);
+    // Edmonton GPS + near-me city pin (literal "near me" alone is hollow on DFS).
+    expect(req.location_code).toBe(1001808);
+    expect(req.location_coordinate).toBe("53.5461,-113.4938,5000");
     expect(req.location_name).toBe("Edmonton,Alberta,Canada");
-    expect(req.location_coordinate).toBeUndefined();
+    expect(req.keyword).toBe("blinds near Edmonton");
     expect(req.depth).toBeGreaterThanOrEqual(40);
   });
 
@@ -432,5 +435,56 @@ describe("normalize-serp-items", () => {
     );
     expect(items.some((i) => i.type === "local_pack")).toBe(true);
     expect(items.find((i) => i.type === "local_pack")?.localItems[0]?.title).toBe("Map Place");
+  });
+
+  it("merges Maps thumbs onto pack rows when titles differ by punctuation", () => {
+    const mapsRaw = {
+      tasks: [
+        {
+          result: [
+            {
+              items: [
+                {
+                  title: "BUDGET BLINDS EDMONTON AND ST ALBERT",
+                  url: "https://maps.google.com/?cid=1",
+                  main_image: "https://img.example/budget.jpg",
+                  gps_coordinates: { latitude: 53.5, longitude: -113.5 },
+                },
+                {
+                  title: "Blind Magic",
+                  url: "https://maps.google.com/?cid=2",
+                  main_image: "https://img.example/blind-magic.jpg",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const items = normalizeSerpItems(
+      [
+        {
+          type: "local_pack",
+          items: [
+            {
+              title: "BUDGET BLINDS EDMONTON & ST. ALBERT",
+              url: "https://budget.example/",
+              rating: { value: 4.7, votes_count: 322 },
+            },
+            {
+              title: "Blind Magic Window Coverings",
+              url: "https://blindmagic.com/",
+              rating: { value: 4.9, votes_count: 538 },
+            },
+          ],
+        },
+      ],
+      "blindmagic.com",
+      mapsRaw,
+    );
+    const pack = items.find((i) => i.type === "local_pack")?.localItems ?? [];
+    expect(pack[0]?.thumbnail).toBe("https://img.example/budget.jpg");
+    expect(pack[1]?.thumbnail).toBe("https://img.example/blind-magic.jpg");
+    expect(pack[0]?.latitude).toBe(53.5);
   });
 });

@@ -1,7 +1,12 @@
 import type { Dispatch, SetStateAction } from "react";
 import { Download, LayoutGrid, Plus, RotateCcw, Upload } from "lucide-react";
+import {
+  PROPERTY_CANDY_ICON_DOWNLOAD,
+  PROPERTY_CANDY_ICON_REFRESH,
+  PROPERTY_CANDY_ICON_UPLOAD,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 import { OPTIMIZATION_TILE_COUNTS_ENABLED } from "@/lib/wordpress-optimization-tile-counts";
-import { Button, Field, SelectField } from "@/ui";
+import { Field, SelectField } from "@/ui";
 
 export type PropertiesWorkspaceToolbarProps = {
   portfolioOverviewActive?: boolean;
@@ -94,10 +99,7 @@ export function PropertiesWorkspaceToolbar({
             />
           </div>
         ) : null}
-        <Button
-          variant="tool"
-          size="icon"
-          icon={RotateCcw}
+        <button
           type="button"
           disabled={credentialedSiteCount === 0}
           onClick={() =>
@@ -115,7 +117,10 @@ export function PropertiesWorkspaceToolbar({
               ? "Refresh editorial and optimization counts for all properties"
               : "Refresh editorial counts for all properties"
           }
-        />
+          className={PROPERTY_CANDY_ICON_REFRESH}
+        >
+          <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
+        </button>
       </div>
       <div className="mt-1.5 w-full min-w-0">
         <Field
@@ -150,25 +155,25 @@ export function PropertiesDockFooterActions({
           <span>Add Site</span>
         </button>
       </div>
-      <Button
-        variant="tool"
-        size="icon"
-        icon={Upload}
+      <button
         type="button"
         onClick={onBulkImport}
         title="Bulk import properties from CSV"
         aria-label="Import properties"
-      />
-      <Button
-        variant="tool"
-        size="icon"
-        icon={Download}
+        className={PROPERTY_CANDY_ICON_UPLOAD}
+      >
+        <Upload className="h-4 w-4 shrink-0" aria-hidden />
+      </button>
+      <button
         type="button"
         onClick={onExportAllSitesCsv}
         disabled={sitesCount === 0}
         title="Download all properties as a CSV spreadsheet (includes credentials - store securely)"
         aria-label="Export all properties"
-      />
+        className={PROPERTY_CANDY_ICON_DOWNLOAD}
+      >
+        <Download className="h-4 w-4 shrink-0" aria-hidden />
+      </button>
     </div>
   );
 }

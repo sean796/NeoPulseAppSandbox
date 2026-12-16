@@ -23,6 +23,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/ui";
+import {
+  PROPERTY_CANDY_ICON_ROW_LIME,
+  PROPERTY_CANDY_ICON_ROW_LIME_OPEN,
+} from "./property-candy-icon-btn";
 import { propertiesDockRowStripeClass } from "./wordpress-properties-surfaces";
 
 const HIGHLIGHT_CANDY_BTN =
@@ -62,7 +66,7 @@ function KpiDeltaBadge({ pct }: { pct: number | null }) {
   const positive = pct >= 0;
   return (
     <span
-      className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-base font-bold tabular-nums"
+      className="shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-base font-bold tabular-nums"
       style={{
         background: positive ? "rgba(132,189,0,0.16)" : "rgba(239,68,68,0.16)",
         color: positive ? "#84bd00" : "#ef4444",
@@ -163,7 +167,7 @@ function LeadRow({
         aria-label={pinned ? `Unpin ${text}` : `Pin ${text}`}
         disabled={!onTogglePin}
         onClick={onTogglePin}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+        className={PROPERTY_CANDY_ICON_ROW_LIME}
       >
         {pinned ? (
           <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
@@ -178,7 +182,7 @@ function LeadRow({
         aria-label={`Open ${text}`}
         disabled={!onOpen}
         onClick={onOpen}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+        className={PROPERTY_CANDY_ICON_ROW_LIME_OPEN}
       >
         <OpenSidebarMark />
       </button>
@@ -212,7 +216,7 @@ export function PropertyClientKpiRow({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#84bd00]/15 text-[#84bd00]">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#84bd00]/15 text-[#84bd00]">
                 <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
               </span>
               <span className="truncate text-base font-semibold text-white">GSC Clicks</span>
@@ -236,7 +240,7 @@ export function PropertyClientKpiRow({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#22d3ee]/15 text-[#22d3ee]">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#22d3ee]/15 text-[#22d3ee]">
                 <Eye className="h-3.5 w-3.5" aria-hidden />
               </span>
               <span className="truncate text-base font-semibold text-white">Search Views</span>
@@ -260,7 +264,7 @@ export function PropertyClientKpiRow({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f59e0b]/15 text-[#f59e0b]">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#f59e0b]/15 text-[#f59e0b]">
                 <PhoneCall className="h-3.5 w-3.5" aria-hidden />
               </span>
               <span className="truncate text-base font-semibold text-white">Phone Calls</span>
@@ -285,7 +289,7 @@ export function PropertyClientKpiRow({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-200">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-800 text-zinc-200">
                   <Target className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <span className="truncate text-base font-semibold text-white">Total Leads</span>
@@ -309,7 +313,7 @@ export function PropertyClientKpiRow({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-200">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-800 text-zinc-200">
                   <MapPin className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <span className="truncate text-base font-semibold text-white">Maps Views</span>
@@ -332,6 +336,7 @@ export function PropertyClientKpiRow({
 /** Client-only Highlights & Focus panel (0 CLS). */
 export function PropertyClientHighlights({
   meetingNotes,
+  fallbackTaskLines = [],
   onOpenHighlight,
   onRefreshHighlights,
   refreshingHighlights = false,
@@ -342,6 +347,8 @@ export function PropertyClientHighlights({
   onCategoryFocusChange,
 }: {
   meetingNotes: ClientMeetingNotes | null;
+  /** Open priority fixes / tasks when Reporting highlights are not cached yet. Never leave this panel blank. */
+  fallbackTaskLines?: string[];
   onOpenHighlight?: (text: string, kind: "highlight" | "focus") => void;
   onRefreshHighlights?: () => void;
   refreshingHighlights?: boolean;
@@ -366,11 +373,31 @@ export function PropertyClientHighlights({
   const pinnedMissing = pinnedLines
     .map((line) => line.trim())
     .filter((line) => line && currentNoteKeys.has(line.toLowerCase()) && !shownKeys.has(line.toLowerCase()));
-  const highlightItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
+  const noteItems: Array<{ text: string; kind: "highlight" | "focus" }> = [
     ...pinnedMissing.map((text) => ({ text, kind: "highlight" as const })),
     ...highlightLines.map((text) => ({ text, kind: "highlight" as const })),
     ...focusLines.map((text) => ({ text, kind: "focus" as const })),
   ];
+  const noteKeys = new Set(noteItems.map((item) => item.text.trim().toLowerCase()));
+  const fallbackItems: Array<{ text: string; kind: "highlight" | "focus" }> = [];
+  if (noteItems.length === 0) {
+    const workLines = (meetingNotes?.workAndTasks ?? [])
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const taskLines = [
+      ...workLines,
+      ...fallbackTaskLines.map((line) => line.trim()).filter(Boolean),
+    ];
+    const seen = new Set<string>();
+    for (const text of taskLines) {
+      const key = text.toLowerCase();
+      if (seen.has(key) || noteKeys.has(key)) continue;
+      seen.add(key);
+      fallbackItems.push({ text, kind: "focus" });
+      if (fallbackItems.length >= 8) break;
+    }
+  }
+  const highlightItems = noteItems.length > 0 ? noteItems : fallbackItems;
   const { listRef, pageSize } = useClientWidgetPageSize();
   const [pageIndex, setPageIndex] = useState(0);
   const safePage = clampClientWidgetPage(pageIndex, highlightItems.length, pageSize);
@@ -403,7 +430,7 @@ export function PropertyClientHighlights({
               aria-busy={refreshingHighlights}
               disabled={refreshingHighlights}
               onClick={onRefreshHighlights}
-              className={`highlight-refresh-btn inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-[#84bd00]/15 text-[#84bd00] hover:bg-[#84bd00]/25 disabled:opacity-60 ${refreshingHighlights ? "highlight-refresh-breathe" : ""}`}
+              className={`highlight-refresh-btn ${PROPERTY_CANDY_ICON_ROW_LIME}${refreshingHighlights ? " highlight-refresh-breathe" : ""}`}
             >
               <RefreshCw className="h-4 w-4" aria-hidden />
             </button>
@@ -476,11 +503,7 @@ export function PropertyClientHighlights({
               onOpen={onOpenHighlight ? () => onOpenHighlight(item.text, item.kind) : undefined}
             />
           ))
-        ) : (
-          <li className={`flex items-center px-1 text-base text-muted-foreground ${CLIENT_FIT_ROW_CLASS}`}>
-            Open Reporting once to populate client highlights.
-          </li>
-        )}
+        ) : null}
       </ol>
       <ClientWidgetPagination
         pageIndex={safePage}

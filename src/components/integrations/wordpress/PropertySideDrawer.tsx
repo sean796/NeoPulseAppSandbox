@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { PROPERTY_CANDY_ICON_CLOSE } from "./property-candy-icon-btn";
 
 const DEFAULT_WIDTH = 620;
 const MIN_WIDTH = 560;
@@ -117,7 +118,7 @@ export function PropertySideDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={PROPERTY_CANDY_ICON_CLOSE}
             aria-label={`Close ${title}`}
             title={`Close ${title}`}
           >

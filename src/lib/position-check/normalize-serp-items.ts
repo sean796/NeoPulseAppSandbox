@@ -1,5 +1,8 @@
 import { faviconUrlForHost } from "@/lib/position-check/favicon-url";
+import { isGoogleGotoUrl, isGoogleHost } from "@/lib/position-check/google-host";
 import { hostMatchesClient, normalizeHost } from "@/lib/position-check/match-client-domain";
+import { cleanAiOverviewText } from "@/lib/position-check/ai-overview-text";
+import { websiteNameMatchesClient } from "@/lib/position-check/match-client-domain";
 import type {
   NormalizedSerpItem,
   NormalizedSerpItemType,
@@ -89,13 +92,33 @@ function hasHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url.trim());
 }
 
-function isGoogleHost(host: string): boolean {
-  return host === "google.com" || host.endsWith(".google.com");
+/** First non-Google http(s) URL embedded in a DFS breadcrumb string. */
+function firstRealUrlFromBreadcrumb(breadcrumb: string): string {
+  const parts = breadcrumb.split(/\s*[›»>]\s*|\s+\|\s+/);
+  for (const part of parts) {
+    const bit = part.trim();
+    if (!/^https?:\/\//i.test(bit)) continue;
+    try {
+      const host = new URL(bit).hostname;
+      if (host && !isGoogleHost(host)) return bit.split(/\s/)[0] || bit;
+    } catch {
+      /* skip */
+    }
+  }
+  return "";
 }
 
 /**
- * DFS organic rows often use google.com/goto redirect URLs with domain=google.com.
- * Recover the real site from breadcrumb / website_name when possible.
+ * DFS organic rows often use google.com/goto (or google.ca/goto) redirect URLs.
+ * Prefer the real destination from the breadcrumb when present.
+ */
+function resolveOrganicUrl(url: string, breadcrumb: string): string {
+  if (!isGoogleGotoUrl(url)) return url;
+  return firstRealUrlFromBreadcrumb(breadcrumb) || url;
+}
+
+/**
+ * Recover the real site host from domain / url / website_name / breadcrumb.
  */
 function resolveOrganicDomain(
   domain: string,
@@ -110,6 +133,8 @@ function resolveOrganicDomain(
   // Prefer website_name with a real TLD before crumbs — DFS often puts google.com/goto in the crumb.
   const nameHost = normalizeHost(websiteName);
   if (nameHost.includes(".") && !isGoogleHost(nameHost)) return nameHost;
+  const fromCrumbUrl = firstRealUrlFromBreadcrumb(breadcrumb);
+  if (fromCrumbUrl) return normalizeHost(fromCrumbUrl);
   const crumbParts = breadcrumb.split(/\s*[›»>]\s*|\s+\|\s+/);
   for (const part of crumbParts) {
     const fromCrumb = normalizeHost(part.trim());
@@ -353,9 +378,9 @@ function formatPrice(priceObj: Record<string, unknown>, fallback: unknown): stri
 
 function extractAiOverviewBody(row: Record<string, unknown>): string {
   const markdown = asString(row.markdown);
-  if (markdown) return markdown;
+  if (markdown) return cleanAiOverviewText(markdown);
   const direct = asString(row.description) || asString(row.snippet);
-  if (direct) return direct;
+  if (direct) return cleanAiOverviewText(direct);
   const items = Array.isArray(row.items) ? row.items : [];
   const parts: string[] = [];
   for (const item of items) {
@@ -379,7 +404,7 @@ function extractAiOverviewBody(row: Record<string, unknown>): string {
       if (inner) parts.push(inner);
     }
   }
-  return parts.filter(Boolean).join("\n\n");
+  return cleanAiOverviewText(parts.filter(Boolean).join("\n\n"));
 }
 
 /** DFS `ai_overview.references` (+ nested element refs) → sitelinks for citation URLs. */
@@ -539,10 +564,16 @@ function normalizeOne(
       : "");
   const websiteName =
     asString(row.website_name) || asString(row.pre_snippet) || "";
+  const resolvedUrl = resolveOrganicUrl(url, breadcrumbEarly);
   let domain =
-    resolveOrganicDomain(asString(row.domain), url, breadcrumbEarly, websiteName) ||
+    resolveOrganicDomain(
+      asString(row.domain),
+      resolvedUrl,
+      breadcrumbEarly,
+      websiteName,
+    ) ||
     asString(row.domain) ||
-    normalizeHost(url);
+    normalizeHost(resolvedUrl);
 
   if (type === "other") {
     const nested = Array.isArray(row.items) ? row.items : [];
@@ -573,7 +604,7 @@ function normalizeOne(
 
   if (
     (type === "organic" || type === "featured_snippet") &&
-    (!hasHttpUrl(url) || !title)
+    (!hasHttpUrl(resolvedUrl) || !title)
   ) {
     return null;
   }
@@ -597,7 +628,8 @@ function normalizeOne(
       type === "local_pack" ||
       type === "ai_overview") &&
     (hostMatchesClient(domain, highlightDomain) ||
-      hostMatchesClient(url, highlightDomain) ||
+      hostMatchesClient(resolvedUrl, highlightDomain) ||
+      websiteNameMatchesClient(websiteName, highlightDomain) ||
       localItems.some((loc) => loc.isClientHit) ||
       sitelinks.some((link) => hostMatchesClient(link.url, highlightDomain)));
 
@@ -618,7 +650,7 @@ function normalizeOne(
     rankAbsolute: asNumber(row.rank_absolute),
     rankGroup: asNumber(row.rank_group),
     title,
-    url,
+    url: resolvedUrl,
     domain,
     websiteName: websiteName || domain,
     breadcrumb,
@@ -732,6 +764,36 @@ function placeKey(title: string, url: string): string {
   return `${title.trim().toLowerCase()}|${normalizeHost(url)}`;
 }
 
+/** Collapse &/punctuation so pack + Maps titles can match for photo merge. */
+function normalizePlaceTitle(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findPackPlaceForMaps(
+  localItems: SerpLocalPlace[],
+  byTitle: Map<string, SerpLocalPlace>,
+  mp: SerpLocalPlace,
+): SerpLocalPlace | undefined {
+  const exact =
+    byTitle.get(placeKey(mp.title, mp.url)) ||
+    byTitle.get(mp.title.trim().toLowerCase()) ||
+    byTitle.get(normalizePlaceTitle(mp.title));
+  if (exact) return exact;
+  const mapNorm = normalizePlaceTitle(mp.title);
+  if (!mapNorm) return undefined;
+  return localItems.find((p) => {
+    const packNorm = normalizePlaceTitle(p.title);
+    if (!packNorm) return false;
+    return packNorm === mapNorm || packNorm.includes(mapNorm) || mapNorm.includes(packNorm);
+  });
+}
+
 /** Enrich organic local_pack rows with Maps lat/lng + thumbs; append unmatched Maps places. */
 function mergeMapsPlacesIntoPack(
   localItems: SerpLocalPlace[],
@@ -741,11 +803,11 @@ function mergeMapsPlacesIntoPack(
   for (const p of localItems) {
     byTitle.set(p.title.trim().toLowerCase(), p);
     byTitle.set(placeKey(p.title, p.url), p);
+    const norm = normalizePlaceTitle(p.title);
+    if (norm) byTitle.set(norm, p);
   }
   for (const mp of mapPlaces) {
-    const hit =
-      byTitle.get(placeKey(mp.title, mp.url)) ||
-      byTitle.get(mp.title.trim().toLowerCase());
+    const hit = findPackPlaceForMaps(localItems, byTitle, mp);
     if (hit) {
       if (hit.latitude == null && mp.latitude != null) hit.latitude = mp.latitude;
       if (hit.longitude == null && mp.longitude != null) hit.longitude = mp.longitude;

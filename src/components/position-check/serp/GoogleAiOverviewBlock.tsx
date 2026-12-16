@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { NormalizedSerpItem } from "@/components/position-check/position-check-types";
 import { GSERP, GSERP_MAIN_MAX } from "@/components/position-check/serp/google-serp-theme";
+import { cleanAiOverviewText } from "@/lib/position-check/ai-overview-text";
 import { cn } from "@/lib/utils";
 
 /** Google AI Overview sparkle (4-point). */
@@ -15,26 +16,9 @@ function AiOverviewSparkle() {
   );
 }
 
-/** Strip every URL / markdown link from AI Overview body. No links in AIO. */
-function stripAiOverviewLinks(raw: string): string {
-  return raw
-    .replace(/\r\n/g, "\n")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^\s*[-*]\s+/gm, "")
-    .replace(/\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, "$1")
-    .replace(/\(\s*https?:\/\/[^)]+\)/gi, "")
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\bwww\.\S+/gi, "")
-    .replace(/\[\[(\d+)\]\]/g, "")
-    .replace(/\[(\d+)\]/g, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-/** Google AI Overview body: **bold** only. No URLs, no citation chips. */
+/** Google AI Overview body: **bold** only. No URLs, no citation chips, no DFS highlight junk. */
 function renderAiOverviewText(raw: string): ReactNode[] {
-  const cleaned = stripAiOverviewLinks(raw);
+  const cleaned = cleanAiOverviewText(raw);
   const parts: ReactNode[] = [];
   const re = /\*\*([^*]+)\*\*/g;
   let last = 0;
@@ -65,7 +49,7 @@ function renderAiOverviewText(raw: string): ReactNode[] {
 export function GoogleAiOverviewBlock({ item }: { item: NormalizedSerpItem | null }) {
   const [expanded, setExpanded] = useState(false);
   if (!item) return null;
-  const body = stripAiOverviewLinks(item.snippet || item.title);
+  const body = cleanAiOverviewText(item.snippet || item.title);
   if (!body) return null;
   const long = body.length > 280;
   const collapsed = long && !expanded;

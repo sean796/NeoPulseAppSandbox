@@ -1,6 +1,10 @@
 import { Sparkles, X } from "lucide-react";
 import { Button, Field } from "@/ui";
 import { cn } from "@/lib/utils";
+import {
+  PROPERTY_CANDY_ICON_CLOSE,
+  PROPERTY_CANDY_ICON_SKILLS,
+} from "./property-candy-icon-btn";
 
 export type AddClientDockPanelProps = {
   open: boolean;
@@ -51,16 +55,16 @@ export function AddClientDockPanel({
     >
       <div className="mb-1.5 flex h-8 items-center justify-between gap-2">
         <span className="truncate text-base font-medium text-white">Add client</span>
-        <Button
-          variant="tool"
-          size="icon"
-          icon={X}
+        <button
           type="button"
           onClick={onCancel}
           title="Cancel"
           aria-label="Cancel add client"
           disabled={isImporting}
-        />
+          className={PROPERTY_CANDY_ICON_CLOSE}
+        >
+          <X className="h-4 w-4 shrink-0" aria-hidden />
+        </button>
       </div>
       <div className="flex flex-col gap-1.5">
         <Field
@@ -105,16 +109,16 @@ export function AddClientDockPanel({
           >
             {statusText.trim() || "Ready"}
           </p>
-          <Button
-            variant="tool"
-            size="icon"
-            icon={Sparkles}
+          <button
             type="button"
             onClick={onAiImport}
             disabled={!canSpark}
             title={isImporting ? "Importing..." : "Import with Neo MCP AI"}
             aria-label={isImporting ? "Importing with Neo MCP AI" : "Import with Neo MCP AI"}
-          />
+            className={PROPERTY_CANDY_ICON_SKILLS}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+          </button>
           <Button
             variant="run"
             type="button"

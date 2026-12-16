@@ -5,6 +5,7 @@ import { MapContainer, Marker, TileLayer, ZoomControl, useMap } from "react-leaf
 import type { NormalizedSerpItem, SerpLocalPlace } from "@/components/position-check/position-check-types";
 import { SafeImg } from "@/components/position-check/serp/SafeImg";
 import { GSERP } from "@/components/position-check/serp/google-serp-theme";
+import { pickTopPlaces } from "@/lib/position-check/pick-top-places";
 import "leaflet/dist/leaflet.css";
 
 function numberedPinIcon(index: number): L.DivIcon {
@@ -86,7 +87,7 @@ function PlacesMap({
 
   return (
     <div
-      className="relative h-[28rem] w-full overflow-hidden rounded-xl"
+      className="relative h-[18rem] w-full overflow-hidden rounded-xl"
       style={{ backgroundColor: GSERP.mapBg }}
     >
       <style>{`
@@ -244,7 +245,7 @@ function ReviewSnippet({ text }: { text: string }) {
   while ((m = re.exec(cleaned)) != null) {
     if (m.index > last) nodes.push(cleaned.slice(last, m.index));
     nodes.push(
-      <strong key={k++} style={{ color: "#3c4043", fontWeight: 700 }}>
+      <strong key={k++} style={{ color: "#3c4043", fontWeight: 500 }}>
         {m[1]}
       </strong>,
     );
@@ -288,7 +289,7 @@ function PlaceCard({ place, index }: { place: SerpLocalPlace; index: number }) {
       )}
       <div className="min-w-0 flex-1 leading-snug">
         {place.isSponsored ? (
-          <div style={{ color: "#202124", fontSize: "12px", fontWeight: 700, lineHeight: "1.3" }}>
+          <div style={{ color: "#202124", fontSize: "12px", fontWeight: 500, lineHeight: "1.3" }}>
             Sponsored
           </div>
         ) : null}
@@ -301,7 +302,7 @@ function PlaceCard({ place, index }: { place: SerpLocalPlace; index: number }) {
             style={{
               color: "#202124",
               fontSize: "16px",
-              fontWeight: 700,
+              fontWeight: 400,
               lineHeight: "20px",
             }}
           >
@@ -328,12 +329,6 @@ function PlaceCard({ place, index }: { place: SerpLocalPlace; index: number }) {
   );
 }
 
-function pickTopPlaces(items: SerpLocalPlace[]): SerpLocalPlace[] {
-  const withCoords = items.filter((p) => p.latitude != null && p.longitude != null);
-  const without = items.filter((p) => p.latitude == null || p.longitude == null);
-  return [...withCoords, ...without].slice(0, 4);
-}
-
 export function GooglePlacesBlock({
   pack,
   checkUrl,
@@ -349,11 +344,12 @@ export function GooglePlacesBlock({
       style={{ fontFamily: 'Arial, Helvetica, "Helvetica Neue", sans-serif' }}
     >
       <h2
-        className="mb-0.5 font-normal"
+        className="mb-0.5"
         style={{
           color: "#202124",
           fontSize: "22px",
           lineHeight: "28px",
+          fontWeight: 400,
           fontFamily: GSERP.font,
         }}
       >

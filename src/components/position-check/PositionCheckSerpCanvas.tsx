@@ -22,13 +22,12 @@ export type PositionCheckSerpCanvasProps = {
   items: NormalizedSerpItem[];
   summary: PositionCheckSummary | null;
   busy: boolean;
-  empty: boolean;
   error: string | null;
 };
 
 export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckSerpCanvasProps>(
   function PositionCheckSerpCanvas(
-    { keyword, locationLabel, items, summary, busy, empty, error },
+    { keyword, locationLabel, items, summary, busy, error },
     ref,
   ) {
     const placesPack = useMemo(
@@ -37,15 +36,18 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
     );
     const ai = useMemo(() => items.find((i) => i.type === "ai_overview") ?? null, [items]);
     const paa = useMemo(() => items.find((i) => i.type === "people_also_ask") ?? null, [items]);
-    /** Google-style: one organic per apex host (yellowpages.ca once; yelp.com ≠ yelp.ca). */
+    /**
+     * Unique like Google: one card per site (Yelp once, YellowPages once).
+     * No count ceiling — keep every unique site DFS returned; paginate at 10.
+     */
     const organic = useMemo(() => {
       const rows = items
-        .filter(
-          (i) =>
-            (i.type === "organic" || i.type === "featured_snippet") &&
-            Boolean(i.title.trim()) &&
-            /^https?:\/\//i.test(i.url.trim()),
-        )
+        .filter((i) => {
+          if (i.type !== "organic" && i.type !== "featured_snippet") return false;
+          const title = (i.title ?? "").trim();
+          const url = (i.url ?? "").trim();
+          return Boolean(title) && /^https?:\/\//i.test(url);
+        })
         .slice()
         .sort((a, b) => {
           const ar = a.rankGroup ?? a.rankAbsolute ?? Number.POSITIVE_INFINITY;
@@ -70,7 +72,7 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
       return organic.slice(start, start + GOOGLE_ORGANIC_PAGE_SIZE);
     }, [organic, organicPage]);
 
-    const showResults = !busy && !error && !empty;
+    const showResults = items.length > 0;
 
     return (
       <div
@@ -95,26 +97,29 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
               refineChips={showResults ? refineChips : []}
             />
 
-            {error ? (
+            {error && !busy ? (
               <div
-                className="px-6 py-8 pl-[4.75rem] lg:pl-[5.5rem]"
+                className="px-6 py-3 pl-[4.75rem] lg:pl-[5.5rem]"
                 style={{ color: "#d93025" }}
                 role="alert"
               >
                 {error}
               </div>
-            ) : showResults ? (
+            ) : null}
+
+            {showResults ? (
               <div className="min-w-0 overflow-x-hidden pl-[4.75rem] pr-4 pt-2 lg:pl-[5.5rem] lg:pr-8">
                 {/* Places spans wider than organic (Google desktop). */}
                 <div className="min-w-0 max-w-[1040px]">
                   <GooglePlacesBlock pack={placesPack} checkUrl={summary?.checkUrl ?? ""} />
                 </div>
                 <div className="min-w-0 max-w-[652px]">
+                  {/* Live Google: AI → blue links, then PAA. PAA-before-organics hid the whole organic list under the fold. */}
                   <GoogleAiOverviewBlock item={ai} />
-                  <GooglePaaBlock item={paa} />
                   {pageOrganic.map((item) => (
                     <GoogleOrganicRow key={item.id} item={item} />
                   ))}
+                  <GooglePaaBlock item={paa} />
                   {organic.length > 0 ? (
                     <GoogleSerpPagination
                       page={organicPage}

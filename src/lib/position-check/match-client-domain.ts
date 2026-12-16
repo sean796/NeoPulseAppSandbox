@@ -28,3 +28,19 @@ export function hostMatchesClient(itemHostOrUrl: string, highlightDomain: string
   if (target.endsWith(`.${item}`)) return true;
   return false;
 }
+
+/**
+ * DFS often keeps domain=google.ca on organics; match the Google site chip
+ * ("Blind Magic Window Coverings") to highlightDomain (blindmagic.com).
+ */
+export function websiteNameMatchesClient(
+  websiteName: string,
+  highlightDomain: string,
+): boolean {
+  const target = normalizeHost(highlightDomain);
+  if (!target || !websiteName.trim()) return false;
+  const sld = target.split(".")[0] || "";
+  if (sld.length < 4) return false;
+  const slug = websiteName.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return slug.includes(sld);
+}

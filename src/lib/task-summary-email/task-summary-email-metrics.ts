@@ -62,12 +62,43 @@ export type SummaryMonthlyEditorial = {
   sap: SummaryEditorialItem[];
 };
 
+/** One lag-aligned horizon (d7 / d14 / d28) inside trendWindows. */
+export type SummaryTrendHorizon = {
+  ga4: SummaryPair<SummaryGa4>;
+  gsc: SummaryPair<SummaryGsc>;
+  gbp: SummaryPair<SummaryGbp>;
+  ai: SummaryAi | null;
+  leads: SummaryPair<SummaryLeads>;
+  asOf?: string | null;
+};
+
+export type SummaryWeeklyBuckets = {
+  ga4: Array<Pick<SummaryGa4, "sessions" | "keyEvents">> | null;
+  gsc: Array<Pick<SummaryGsc, "clicks" | "impressions">> | null;
+  gbp: Array<Pick<SummaryGbp, "impressions" | "calls" | "websiteClicks" | "directions">> | null;
+};
+
+/** Multi-horizon board built server-side from daily series (optional for older caches). */
+export type SummaryTrendWindows = {
+  d7: SummaryTrendHorizon;
+  d14: SummaryTrendHorizon;
+  d28: SummaryTrendHorizon;
+  weeklyBuckets: SummaryWeeklyBuckets;
+  sourceAsOf?: {
+    ga4: string | null;
+    gsc: string | null;
+    gbp: string | null;
+  };
+};
+
 export type SummaryClient = {
   site: { id: string; name: string; siteUrl?: string; slug?: string; addedDate?: string | null };
   addedDate?: string | null;
   warmingPhase?: boolean;
   weekly: SummaryWindow;
   monthly: SummaryWindow;
+  /** Lag-aligned 7/14/28-day windows plus four weekly buckets. Absent on older snapshots. */
+  trendWindows?: SummaryTrendWindows | null;
   nextMonthEditorial?: SummaryMonthlyEditorial | null;
 };
 

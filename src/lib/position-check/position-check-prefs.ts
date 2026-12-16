@@ -44,7 +44,7 @@ export function mergePositionCheckForm(
     languageCode: asString(raw.languageCode) || base.languageCode,
     device,
     os,
-    depth: Math.max(10, Math.min(100, asNumber(raw.depth, base.depth))),
+    depth: Math.max(50, Math.min(100, asNumber(raw.depth, base.depth))),
     seDomain: asString(raw.seDomain),
     searchParam: asString(raw.searchParam),
     highlightDomain: asString(raw.highlightDomain),

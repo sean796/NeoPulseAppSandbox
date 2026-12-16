@@ -62,6 +62,13 @@ const TREND_PALETTE: Record<TaskStatTrend, AccentPalette> = {
     pillBg: "rgba(113, 113, 122, 0.2)",
     pillText: "#a1a1aa",
   },
+  learning: {
+    border: "#f59e0b",
+    bar: "#f59e0b",
+    spark: "#f59e0b",
+    pillBg: "rgba(245, 158, 11, 0.16)",
+    pillText: "#fbbf24",
+  },
 };
 
 function DocLink({ docUrl }: { docUrl?: string | null }) {
@@ -173,60 +180,39 @@ function TaskStatTile({
   const pillText =
     trend === "pending"
       ? "Pending window"
-      : trend === "flat"
-        ? "On baseline"
-        : delta ?? "Tracking";
+      : trend === "learning"
+        ? "Learning"
+        : trend === "flat"
+          ? "On baseline"
+          : delta ?? "Tracking";
+
+  const dateLabel = formatShortDate(task.dueDate || task.updatedAt);
 
   return (
-    <article
-      className="rounded-md bg-[#141416] text-base transition-colors hover:bg-[#1a1a1e]"
-      style={{ borderLeft: `4px solid ${palette.border}` }}
-    >
+    <li className="text-base">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full flex-col gap-2 px-4 py-3 text-left"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#1a1a1e]"
       >
-        <div className="flex w-full items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <TaskStatusIcon isDone={isDone} />
-            <span className="truncate font-semibold text-white">{task.title}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <DocLink docUrl={task.docUrl} />
-            <ChevronDown
-              className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
-              aria-hidden
-            />
-          </div>
+        <div className="flex min-w-0 items-center gap-3">
+          <TaskStatusIcon isDone={isDone} />
+          <span className="truncate font-medium text-zinc-100">{task.title}</span>
         </div>
-
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-7 tabular-nums">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="inline-flex shrink-0 items-center rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300">
-              {sourceLabel}
-            </span>
-            <span className="truncate text-base text-zinc-400" title={stat.target}>
-              {targetShort}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="text-base text-zinc-400">{metricTitle}</span>
-            <span className="font-bold text-white">{currentText}</span>
-            <span
-              className="inline-flex items-center rounded px-2 py-0.5 text-base font-semibold"
-              style={{ background: palette.pillBg, color: palette.pillText }}
-            >
-              {pillText}
-            </span>
-          </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {dateLabel ? <span className="tabular-nums text-zinc-400">{dateLabel}</span> : null}
+          <DocLink docUrl={task.docUrl} />
+          <ChevronDown
+            className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
         </div>
       </button>
 
       {open ? (
-        <div className="space-y-3 px-4 pb-4 pt-1">
-          <div className="rounded bg-zinc-900/90 px-4 py-3">
+        <div className="space-y-3 px-4 pb-4 pl-12">
+          <div className="rounded bg-zinc-900 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-baseline gap-2.5 tabular-nums">
                 <span className="font-medium text-zinc-400">{metricTitle}</span>
@@ -243,6 +229,15 @@ function TaskStatTile({
                 color={palette.spark}
                 invert={stat.lowerIsBetter}
               />
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-zinc-400">
+              <span className="inline-flex shrink-0 items-center rounded bg-zinc-800 px-2 py-0.5 text-base font-medium text-zinc-300">
+                {sourceLabel}
+              </span>
+              <span className="truncate" title={stat.target}>
+                {targetShort}
+              </span>
             </div>
 
             {pageChips.length > 0 ? (
@@ -320,10 +315,7 @@ function TaskStatTile({
             })()}
           </div>
 
-          <div
-            className="flex flex-col gap-1 bg-black/50 px-3.5 py-2.5"
-            style={{ borderLeft: `2px solid ${palette.border}` }}
-          >
+          <div className="flex flex-col gap-1 rounded bg-zinc-900 px-3.5 py-2.5">
             <p className="text-zinc-200">{stat.goalText}</p>
             <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-zinc-400">
               <span>
@@ -338,42 +330,67 @@ function TaskStatTile({
           </div>
         </div>
       ) : null}
-    </article>
+    </li>
   );
 }
 
-function TaskRow({ task }: { task: WhiteLabelClientTask }) {
+function PlainTaskExpand({
+  task,
+  open,
+  onToggle,
+}: {
+  task: WhiteLabelClientTask;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const isDone = task.status === "done";
   const dateLabel = formatShortDate(task.dueDate || task.updatedAt);
   const links = Array.isArray(task.links) ? task.links.filter((l) => Boolean(l.url)) : [];
+
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 text-base">
-      <div className="flex items-center justify-between gap-3">
+    <li className="text-base">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#1a1a1e]"
+      >
         <div className="flex min-w-0 items-center gap-3">
           <TaskStatusIcon isDone={isDone} />
           <span className="truncate font-medium text-zinc-100">{task.title}</span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {dateLabel ? <span className="text-base tabular-nums text-zinc-400">{dateLabel}</span> : null}
+          {dateLabel ? <span className="tabular-nums text-zinc-400">{dateLabel}</span> : null}
           <DocLink docUrl={task.docUrl} />
+          <ChevronDown
+            className={`h-5 w-5 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
         </div>
-      </div>
-      {links.length > 0 ? (
-        <ul className="space-y-1 pl-8">
-          {links.map((l) => (
-            <li key={l.url} className="truncate">
-              <a
-                href={l.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-base text-zinc-300 transition-colors hover:text-[#a3e635]"
-                title={l.url}
-              >
-                {l.label || shortTaskStatTarget(l.url)}
-              </a>
-            </li>
-          ))}
-        </ul>
+      </button>
+
+      {open ? (
+        <div className="space-y-2 px-4 pb-4 pl-12">
+          {links.length > 0 ? (
+            <ul className="space-y-1">
+              {links.map((l) => (
+                <li key={l.url} className="truncate">
+                  <a
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-zinc-300 transition-colors hover:text-[#a3e635]"
+                    title={l.url}
+                  >
+                    {l.label || shortTaskStatTarget(l.url)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-zinc-400">No metric bound to this task yet.</p>
+          )}
+        </div>
       ) : null}
     </li>
   );
@@ -383,8 +400,6 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
   const [openIds, setOpenIds] = useState<Set<number>>(() => new Set());
   const openTasks = tasks.filter((t) => t.status !== "done");
   const doneTasks = tasks.filter((t) => t.status === "done");
-  const statTasks = tasks.flatMap((task) => (task.stat ? [{ task, stat: task.stat }] : []));
-  const plainTasks = tasks.filter((t) => !t.stat);
 
   const toggleTask = (id: number) => {
     setOpenIds((prev) => {
@@ -414,29 +429,28 @@ export function WhiteLabelTasksSection({ tasks }: { tasks: WhiteLabelClientTask[
         </span>
       </div>
 
-      {statTasks.length > 0 ? (
-        <div className="space-y-2">
-          {statTasks.map(({ task, stat }) => (
-            <TaskStatTile
-              key={task.id}
-              task={task}
-              stat={stat}
-              open={openIds.has(task.id)}
-              onToggle={() => toggleTask(task.id)}
-            />
-          ))}
-        </div>
-      ) : null}
-
-      {plainTasks.length > 0 ? (
-        <div className="rounded-md bg-[#141416]">
-          <ul className="divide-y divide-zinc-800">
-            {plainTasks.map((task) => (
-              <TaskRow key={task.id} task={task} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div className="rounded-md bg-[#141416]">
+        <ul className="divide-y divide-zinc-800">
+          {tasks.map((task) =>
+            task.stat ? (
+              <TaskStatTile
+                key={task.id}
+                task={task}
+                stat={task.stat}
+                open={openIds.has(task.id)}
+                onToggle={() => toggleTask(task.id)}
+              />
+            ) : (
+              <PlainTaskExpand
+                key={task.id}
+                task={task}
+                open={openIds.has(task.id)}
+                onToggle={() => toggleTask(task.id)}
+              />
+            ),
+          )}
+        </ul>
+      </div>
     </section>
   );
 }

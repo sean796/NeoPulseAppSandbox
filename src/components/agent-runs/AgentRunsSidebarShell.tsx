@@ -80,12 +80,15 @@ export function AgentRunsSidebarShell({ open, onOpenChange, children }: AgentRun
         aria-label={RUNNING_AGENTS_LABEL}
       >
         {open ? (
-          <Button
-            size="icon" icon={ChevronRight}
-            variant="quiet"
+          <button
+            type="button"
+            className="agent-runs-panel-close-tab"
             onClick={() => onOpenChange(false)}
-            aria-label="Close sidebar"
-          ></Button>
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+          >
+            <ChevronRight className="h-6 w-6 shrink-0" aria-hidden />
+          </button>
         ) : null}
         {open && !isMobile ? <AgentRunsSidebarResizeHandle {...handleProps} /> : null}
         {children}

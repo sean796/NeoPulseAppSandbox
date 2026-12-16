@@ -25,6 +25,7 @@ import {
   buildPositionCheckSummary,
   normalizeSerpItems,
 } from "@/lib/position-check/normalize-serp-items";
+import { seedFormFromFavouritePlaces } from "@/lib/position-check/favourite-places";
 import {
   loadPositionCheckSettings,
   mergePositionCheckForm,
@@ -120,6 +121,12 @@ export function PositionCheckStudio() {
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [items, setItems] = useState<NormalizedSerpItem[]>([]);
   const [summary, setSummary] = useState<PositionCheckSummary | null>(null);
+  /** SERP chrome for the last successful check (not live form edits). */
+  const [resultView, setResultView] = useState<{
+    keyword: string;
+    locationCity: string;
+    locationRegion: string;
+  } | null>(null);
   const [prefsReadySiteId, setPrefsReadySiteId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const autoCheckedSiteRef = useRef<string | null>(null);
@@ -135,6 +142,7 @@ export function PositionCheckStudio() {
     }
     const siteId = activeSite.id;
     const host = activeSite.siteUrl ? hostFromSiteUrl(activeSite.siteUrl) : "";
+    const siteForSeed = activeSite;
     let cancelled = false;
     setPrefsReadySiteId(null);
     autoCheckedSiteRef.current = null;
@@ -142,19 +150,24 @@ export function PositionCheckStudio() {
       try {
         const saved = await loadPositionCheckSettings(siteId);
         if (cancelled) return;
-        const next = mergePositionCheckForm(saved);
-        if (!next.highlightDomain.trim() && host) {
-          next.highlightDomain = host;
+        const merged = mergePositionCheckForm(saved);
+        if (!merged.highlightDomain.trim() && host) {
+          merged.highlightDomain = host;
         }
-        setForm(next);
+        setForm(seedFormFromFavouritePlaces(merged, siteForSeed));
         setPrefsReadySiteId(siteId);
       } catch (e) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : "Failed to load saved parameters.");
-        setForm({
-          ...POSITION_CHECK_DEFAULT_FORM,
-          highlightDomain: host || POSITION_CHECK_DEFAULT_FORM.highlightDomain,
-        });
+        setForm(
+          seedFormFromFavouritePlaces(
+            {
+              ...POSITION_CHECK_DEFAULT_FORM,
+              highlightDomain: host || POSITION_CHECK_DEFAULT_FORM.highlightDomain,
+            },
+            siteForSeed,
+          ),
+        );
         setPrefsReadySiteId(siteId);
       }
     })();
@@ -217,6 +230,7 @@ export function PositionCheckStudio() {
       setPrefsReadySiteId(null);
       setItems([]);
       setSummary(null);
+      setResultView(null);
       setCheckedAt(null);
       setError(null);
     },
@@ -250,15 +264,18 @@ export function PositionCheckStudio() {
         );
         setItems(normalized);
         setSummary(nextSummary);
+        setResultView({
+          keyword: nextForm.keyword.trim(),
+          locationCity: nextForm.locationCity.trim(),
+          locationRegion: nextForm.locationRegion.trim(),
+        });
         setCheckedAt(data.checkedAt || new Date().toISOString());
         persistForm(nextForm, true);
       } catch (e) {
         if (runId !== runCheckSeqRef.current) return;
         const message = e instanceof Error ? e.message : "Position check failed.";
         setError(message);
-        setItems([]);
-        setSummary(null);
-        setCheckedAt(null);
+        // Keep last successful SERP until the next Search succeeds.
       } finally {
         if (runId === runCheckSeqRef.current) setBusy(false);
       }
@@ -271,18 +288,19 @@ export function PositionCheckStudio() {
     await runCheck(formRef.current);
   }, [busy, runCheck]);
 
+  // One auto-run per site after prefs load. Never re-run on form typing.
   useEffect(() => {
-    if (busy) return;
     if (!activeSite?.id) return;
     if (prefsReadySiteId !== activeSite.id) return;
-    if (!form.keyword.trim() || !form.highlightDomain.trim()) return;
-    if (!form.locationCity.trim() || !form.locationRegion.trim() || !form.locationCountry.trim()) {
+    if (autoCheckedSiteRef.current === activeSite.id) return;
+    const f = formRef.current;
+    if (!f.keyword.trim() || !f.highlightDomain.trim()) return;
+    if (!f.locationCity.trim() || !f.locationRegion.trim() || !f.locationCountry.trim()) {
       return;
     }
-    if (autoCheckedSiteRef.current === activeSite.id) return;
     autoCheckedSiteRef.current = activeSite.id;
-    void runCheck(form);
-  }, [activeSite?.id, prefsReadySiteId, form, busy, runCheck]);
+    void runCheck(f);
+  }, [activeSite?.id, prefsReadySiteId, runCheck]);
 
   const handleSnapshot = useCallback(async () => {
     if (snapshotBusy || !canvasRef.current || items.length === 0) return;
@@ -334,7 +352,10 @@ export function PositionCheckStudio() {
     items,
   ]);
 
-  const empty = items.length === 0 && !error && !busy;
+  const canvasKeyword = resultView?.keyword || form.keyword;
+  const canvasLocationLabel = resultView
+    ? shortLocationLabel(resultView.locationCity, resultView.locationRegion)
+    : shortLocationLabel(form.locationCity, form.locationRegion);
   const organicRankLabel = formatRank(summary?.bestOrganicRank);
   const placesRankLabel = formatRank(summary?.bestLocalPackRank);
   const aiRankLabel = formatRank(summary?.bestAiOverviewRank);
@@ -463,12 +484,11 @@ export function PositionCheckStudio() {
             />
             <PositionCheckSerpCanvas
               ref={canvasRef}
-              keyword={form.keyword}
-              locationLabel={shortLocationLabel(form.locationCity, form.locationRegion)}
+              keyword={canvasKeyword}
+              locationLabel={canvasLocationLabel}
               items={items}
               summary={summary}
               busy={busy}
-              empty={empty}
               error={error}
             />
           </div>
@@ -481,6 +501,7 @@ export function PositionCheckStudio() {
         onChange={onChange}
         onSearch={() => void handleCheck()}
         searchBusy={busy}
+        site={activeSite}
       />
     </>
   );

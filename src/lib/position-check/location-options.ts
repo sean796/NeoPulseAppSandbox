@@ -80,8 +80,12 @@ export function regionsForCountry(country: string): readonly string[] {
   return [];
 }
 
+/** DFS `location_name`: City,Region,Country with no spaces after commas (spaces → 40501 empty SERP). */
 export function composeLocationName(city: string, region: string, country: string): string {
-  return [city.trim(), region.trim(), country.trim()].filter(Boolean).join(",");
+  return [city.trim(), region.trim(), country.trim()]
+    .filter(Boolean)
+    .join(",")
+    .replace(/\s*,\s*/g, ",");
 }
 
 export function shortLocationLabel(city: string, region: string): string {

@@ -454,7 +454,7 @@ export function writePriorityFixTitleOverrides(next: PriorityFixTitleOverridesBy
 }
 
 /** Bump when the weekly-summary payload gains a field the tiles require. */
-export const REPORTING_OVERVIEW_SNAPSHOT_VERSION = 2;
+export const REPORTING_OVERVIEW_SNAPSHOT_VERSION = 3;
 
 const REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY = `neo-pulse-reporting-overview-snapshot:v${REPORTING_OVERVIEW_SNAPSHOT_VERSION}`;
 
@@ -474,6 +474,18 @@ function snapshotCarriesAiSentiment(metrics: WeeklySummaryMetrics): boolean {
   return true;
 }
 
+function snapshotCarriesTrendWindows(metrics: WeeklySummaryMetrics): boolean {
+  if (metrics.clients.length === 0) return true;
+  return metrics.clients.every(
+    (client) =>
+      client.trendWindows != null &&
+      typeof client.trendWindows === "object" &&
+      "d7" in client.trendWindows &&
+      "d14" in client.trendWindows &&
+      "d28" in client.trendWindows,
+  );
+}
+
 export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSnapshot | null {
   try {
     const raw = readScopedStorage(REPORTING_OVERVIEW_SNAPSHOT_CACHE_KEY);
@@ -483,7 +495,8 @@ export function readCachedReportingOverviewSnapshot(): CachedReportingOverviewSn
       parsed.version !== REPORTING_OVERVIEW_SNAPSHOT_VERSION ||
       !parsed.metrics ||
       !Array.isArray(parsed.metrics.clients) ||
-      !snapshotCarriesAiSentiment(parsed.metrics)
+      !snapshotCarriesAiSentiment(parsed.metrics) ||
+      !snapshotCarriesTrendWindows(parsed.metrics)
     ) {
       return null;
     }

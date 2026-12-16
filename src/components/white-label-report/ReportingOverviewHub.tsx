@@ -179,7 +179,7 @@ function MetricPill({ pill }: { pill: DeltaPill | null }) {
   if (!pill) return null;
   return (
     <span
-      className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold tabular-nums whitespace-nowrap"
+      className="shrink-0 rounded-md px-2.5 py-0.5 text-base font-bold tabular-nums whitespace-nowrap"
       style={{ background: pill.bg, color: pill.fg }}
     >
       {pill.label}
@@ -1700,7 +1700,7 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                         <strong className="text-white">{r.siteName}:</strong> {r.title}
                       </span>
                       {typeof r.bestDeltaPct === "number" ? (
-                        <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 font-bold tabular-nums text-app-danger">
+                        <span className="shrink-0 rounded-md bg-zinc-900 px-2.5 py-0.5 font-bold tabular-nums text-app-danger">
                           {r.bestDeltaPct.toFixed(1)}% sessions
                         </span>
                       ) : null}

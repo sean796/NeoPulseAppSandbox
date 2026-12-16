@@ -1,4 +1,5 @@
 import type { NormalizedSerpItem } from "@/components/position-check/position-check-types";
+import { isGoogleHost } from "@/lib/position-check/google-host";
 import { normalizeHost } from "@/lib/position-check/match-client-domain";
 
 /** Multi-label public suffixes where the registrable domain includes three labels. */
@@ -18,14 +19,22 @@ const MULTI_PART_TLDS = new Set([
 ]);
 
 function isGoogleCapKey(key: string): boolean {
-  return (
+  if (
     key === "google" ||
-    key === "google.com" ||
-    key.endsWith(".google.com") ||
     key === "https" ||
     key === "https:" ||
-    key === "site:google"
-  );
+    key === "site:google" ||
+    key === "brand:google"
+  ) {
+    return true;
+  }
+  return isGoogleHost(key);
+}
+
+/** Domain-shaped label only (not "Sun Blinds Inc."). */
+function looksLikeHostLabel(name: string): boolean {
+  if (/^https?:\/\//i.test(name)) return true;
+  return /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(name.trim());
 }
 
 /**
@@ -46,27 +55,36 @@ export function organicDomainKey(urlOrHost: string): string {
   return lastTwo;
 }
 
-/** Google site-chip identity: "Yelp" / "YellowPages.ca" / "Home Depot". */
+/** Google site-chip identity: "Yelp" / "Home Depot" (not raw hosts). */
 function organicSiteNameKey(websiteName: string): string {
   const slug = websiteName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
   if (slug.length < 2) return "";
   return `site:${slug}`;
 }
 
-/**
- * Google-style unique key: one organic card per site.
- * Prefers website_name (what Google shows beside the favicon), then apex host,
- * then breadcrumb host. Unresolved google.com/goto rows without a name keep item.id.
- */
-export function organicItemDomainKey(item: NormalizedSerpItem): string {
-  const fromName = organicSiteNameKey(item.websiteName || "");
-  if (fromName && !isGoogleCapKey(fromName)) return fromName;
+/** Brand label from apex so yelp.ca and yelp.com share one card. */
+export function organicBrandKey(urlOrHost: string): string {
+  const apex = organicDomainKey(urlOrHost);
+  if (!apex || isGoogleHost(apex) || isGoogleCapKey(apex)) return "";
+  const parts = apex.split(".").filter(Boolean);
+  if (parts.length < 2) return "";
+  const lastTwo = parts.slice(-2).join(".");
+  const sld =
+    MULTI_PART_TLDS.has(lastTwo) && parts.length >= 3
+      ? parts[parts.length - 3]
+      : parts[0];
+  if (!sld || sld.length < 2) return "";
+  return `brand:${sld.toLowerCase()}`;
+}
 
+function apexFromItem(item: NormalizedSerpItem): string {
   const fromDomain = organicDomainKey(item.domain || "");
-  if (fromDomain && !isGoogleCapKey(fromDomain)) return fromDomain;
+  if (fromDomain && !isGoogleHost(fromDomain) && !isGoogleCapKey(fromDomain)) {
+    return fromDomain;
+  }
 
   const fromUrl = organicDomainKey(item.url || "");
-  if (fromUrl && !isGoogleCapKey(fromUrl)) return fromUrl;
+  if (fromUrl && !isGoogleHost(fromUrl) && !isGoogleCapKey(fromUrl)) return fromUrl;
 
   const crumbParts = (item.breadcrumb || "").split(/\s*[›»>]\s*|\s+\|\s+/);
   for (const part of crumbParts) {
@@ -75,13 +93,46 @@ export function organicItemDomainKey(item: NormalizedSerpItem): string {
       return fromCrumb;
     }
   }
+  return "";
+}
 
+/**
+ * Google-style unique key: one organic card per site.
+ * 1) Brand chip ("Yelp", "Home Depot")
+ * 2) Host-like website_name ("YellowPages.ca", "top10edmonton.ca")
+ * 3) Apex / brand from real domain or breadcrumb
+ * 4) item.id for unresolved google.com/goto rows (never share google/https)
+ */
+export function organicItemDomainKey(item: NormalizedSerpItem): string {
+  const name = (item.websiteName || "").trim();
+  const nameLooksLikeHost = looksLikeHostLabel(name);
+
+  if (name && !nameLooksLikeHost) {
+    const fromName = organicSiteNameKey(name);
+    if (fromName && !isGoogleCapKey(fromName)) return fromName;
+  }
+
+  if (name && nameLooksLikeHost) {
+    const brandFromName = organicBrandKey(name);
+    if (brandFromName && !isGoogleCapKey(brandFromName)) return brandFromName;
+    const apexFromName = organicDomainKey(name);
+    if (apexFromName && !isGoogleCapKey(apexFromName)) return apexFromName;
+  }
+
+  const apex = apexFromItem(item);
+  if (apex && !isGoogleCapKey(apex)) {
+    const brand = organicBrandKey(apex);
+    if (brand && !isGoogleCapKey(brand)) return brand;
+    return apex;
+  }
+
+  // Never share a google.com / google.ca key across unresolved goto rows.
   return item.id;
 }
 
 /**
  * Keep the first organic / featured_snippet per site key (DFS / rank order).
- * Non-organic types pass through unchanged.
+ * Non-organic types pass through unchanged. No count ceiling.
  */
 export function capOrganicByDomain(items: NormalizedSerpItem[]): NormalizedSerpItem[] {
   const out: NormalizedSerpItem[] = [];

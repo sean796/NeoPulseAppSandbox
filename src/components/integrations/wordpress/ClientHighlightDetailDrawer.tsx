@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { PropertySideDrawer } from "./PropertySideDrawer";
 import { ClientHighlightSplashOverlay } from "./ClientHighlightSplashOverlay";
+import { PROPERTY_CANDY_ICON_ROW_LIME_OPEN } from "./property-candy-icon-btn";
 import {
   getOrGenerateHighlightExplanation,
   readCachedHighlightExplanation,
@@ -298,8 +299,8 @@ export function ClientHighlightDetailDrawer({
                               setReshuffling(false);
                             });
                         }}
-                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 ${
-                          reshuffling ? "animate-meta-opt-breathe" : ""
+                        className={`${PROPERTY_CANDY_ICON_ROW_LIME_OPEN}${
+                          reshuffling ? " animate-meta-opt-breathe" : ""
                         }`}
                       >
                         <RefreshCw className="h-4 w-4" aria-hidden />

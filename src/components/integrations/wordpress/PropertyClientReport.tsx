@@ -28,12 +28,17 @@ import {
 import { GoogleDocBrandIcon } from "@/components/shared/GoogleDocBrandIcon";
 import {
   PROPERTY_CANDY_ICON_REPORT,
+  PROPERTY_CANDY_ICON_ROW_CYAN,
+  PROPERTY_CANDY_ICON_ROW_DELETE,
+  PROPERTY_CANDY_ICON_ROW_EDIT,
+  PROPERTY_CANDY_ICON_ROW_LIME,
+  PROPERTY_CANDY_ICON_ROW_LIME_OPEN,
+  PROPERTY_CANDY_ICON_ROW_OPEN,
   PROPERTY_CANDY_ICON_SHARE,
   PROPERTY_CANDY_ICON_SHARE_COPIED,
 } from "@/components/integrations/wordpress/property-candy-icon-btn";
 import { AiVisibilitySentimentTile, SessionCompareTile } from "@/components/white-label-report/SessionCompareTile";
 import { RecentTrendChip } from "@/components/white-label-report/RecentTrendChip";
-import { RecentTrendTicker } from "@/components/white-label-report/RecentTrendTicker";
 import { useReportingRecentTrend } from "@/components/white-label-report/useReportingRecentTrend";
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import { DesignFocusNextCall } from "@/components/design-surface/DesignFocusNextCall";
@@ -130,6 +135,13 @@ import {
   legacyConnectedSiteTaskTitle,
   stripConnectedSiteTaskTitle,
 } from "@/lib/tasks-connected-site-title";
+import { primaryTaskDocumentUrl } from "@/lib/task-summary-email/task-summary-email-sources";
+
+/** Generic audit bucket rows (not the concrete changes from the audit). */
+function isBareAiseoAuditTaskTitle(title: string): boolean {
+  const plain = title.trim().toLowerCase().replace(/^[^:]+:\s*/, "");
+  return plain === "aiseo audit" || plain === "aiseo blog audit";
+}
 
 const ROUTE_META: Record<PriorityFix["route"], { label: string; color: string; Icon: LucideIcon }> = {
   neo_mcp: { label: "Neo MCP edit", color: "#22d3ee", Icon: Wrench },
@@ -154,7 +166,7 @@ function MetricPill({ pill }: { pill: DeltaPill | null }) {
   if (!pill) return null;
   return (
     <span
-      className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-base font-bold tabular-nums"
+      className="shrink-0 whitespace-nowrap rounded-md px-2.5 py-0.5 text-base font-bold tabular-nums"
       style={{ background: pill.bg, color: pill.fg }}
     >
       {pill.label}
@@ -330,7 +342,7 @@ export function PropertyClientReport({
   const docUrlByTaskId = useMemo(() => {
     const map = new Map<number, string>();
     for (const task of clientTasks) {
-      const fromLinks = task.links?.find((entry) => entry.url.includes("docs.google.com"))?.url;
+      const fromLinks = primaryTaskDocumentUrl(task.links);
       if (fromLinks) map.set(task.id, fromLinks);
     }
     for (const run of runs) {
@@ -1048,8 +1060,12 @@ export function PropertyClientReport({
       })),
       ...clientTasks
         .filter((task) => {
-          const plain = stripConnectedSiteTaskTitle(siteName, task.title).trim().toLowerCase();
-          return !fixTitles.has(plain) && !fixTitles.has(task.title.trim().toLowerCase());
+          const plain = stripConnectedSiteTaskTitle(siteName, task.title).trim();
+          if (isBareAiseoAuditTaskTitle(plain) || isBareAiseoAuditTaskTitle(task.title)) {
+            return false;
+          }
+          const key = plain.toLowerCase();
+          return !fixTitles.has(key) && !fixTitles.has(task.title.trim().toLowerCase());
         })
         .map((task) => ({
           kind: "task" as const,
@@ -1060,6 +1076,26 @@ export function PropertyClientReport({
     ];
     return sortOpenThenDone(rows);
   }, [clientTasks, doneFixTitles, fixes, siteName]);
+
+  /** Keep Client Highlights filled with open Priority Fixes / tasks when Reporting notes are missing. */
+  const highlightFallbackTaskLines = useMemo(() => {
+    const lines: string[] = [];
+    const seen = new Set<string>();
+    for (const row of priorityRows) {
+      if (row.done) continue;
+      const text =
+        row.kind === "fix"
+          ? row.fix.title.trim()
+          : stripConnectedSiteTaskTitle(siteName, row.task.title).trim();
+      if (!text) continue;
+      const key = text.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push(text);
+      if (lines.length >= 8) break;
+    }
+    return lines;
+  }, [priorityRows, siteName]);
 
   const priorityDataPageSize = customTaskOpen ? Math.max(1, priorityPageSize - 1) : priorityPageSize;
   const safePriorityPage = clampClientWidgetPage(
@@ -1277,10 +1313,6 @@ export function PropertyClientReport({
           style={{ borderLeft: `4px solid ${tone.border}` }}
         >
           {headerWidget}
-          <RecentTrendTicker
-            text={recentTrend.bySiteId.get(siteId)?.ticker ?? null}
-            unavailable={recentTrend.unavailable}
-          />
           {metricsTiles}
           <PropertyClientKpiRow summaryClient={summaryClient} />
         </div>
@@ -1290,6 +1322,7 @@ export function PropertyClientReport({
         <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-[#141416] px-4 py-2">
         <PropertyClientHighlights
           meetingNotes={meetingNotes}
+          fallbackTaskLines={highlightFallbackTaskLines}
           refreshingHighlights={refreshingHighlights}
           refreshError={highlightRefreshError}
           pinnedLines={pinnedHighlightLines}
@@ -1394,7 +1427,7 @@ export function PropertyClientReport({
                 aria-label="Add custom task"
                 aria-pressed={customTaskOpen}
                 onClick={() => setCustomTaskOpen((open) => !open)}
-                className="priority-task-plus-btn inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#22d3ee]/20 text-[#22d3ee] hover:bg-[#22d3ee]/30"
+                className={`priority-task-plus-btn ${PROPERTY_CANDY_ICON_ROW_CYAN}`}
               >
                 <Plus className="h-4 w-4" aria-hidden />
               </button>
@@ -1406,7 +1439,7 @@ export function PropertyClientReport({
                   sessionStorage.setItem("neo-pulse-tasks-view", "archive");
                   navigate("/tasks");
                 }}
-                className="priority-task-plus-btn inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#22d3ee]/20 text-[#22d3ee] hover:bg-[#22d3ee]/30"
+                className={`priority-task-plus-btn ${PROPERTY_CANDY_ICON_ROW_CYAN}`}
               >
                 <Archive className="h-4 w-4" aria-hidden />
               </button>
@@ -1439,7 +1472,7 @@ export function PropertyClientReport({
                   aria-label="Add custom task"
                   disabled={!customTaskTitle.trim()}
                   onClick={addCustomFix}
-                  className="priority-task-plus-btn inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#22d3ee]/20 text-[#22d3ee] hover:bg-[#22d3ee]/30 disabled:opacity-50"
+                  className={`priority-task-plus-btn ${PROPERTY_CANDY_ICON_ROW_CYAN}`}
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                 </button>
@@ -1484,7 +1517,7 @@ export function PropertyClientReport({
                         aria-pressed={done}
                         aria-label={done ? `Mark ${fix.title} open` : `Mark ${fix.title} done`}
                         onClick={() => toggleFixDone(fix)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                        className={PROPERTY_CANDY_ICON_ROW_LIME}
                       >
                         {done ? (
                           <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
@@ -1497,7 +1530,7 @@ export function PropertyClientReport({
                         title="Delete task"
                         aria-label={`Delete ${fix.title}`}
                         onClick={() => dismissFix(fix)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                        className={PROPERTY_CANDY_ICON_ROW_DELETE}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
                       </button>
@@ -1513,7 +1546,7 @@ export function PropertyClientReport({
                           setEditingRowKey(row.key);
                           setEditTitle(fix.title);
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                        className={PROPERTY_CANDY_ICON_ROW_EDIT}
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                       </button>
@@ -1548,7 +1581,7 @@ export function PropertyClientReport({
                           rel="noopener noreferrer"
                           title="Google Doc"
                           aria-label="Google Doc"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                          className={PROPERTY_CANDY_ICON_ROW_OPEN}
                         >
                           <GoogleDocBrandIcon className="h-5 w-5" />
                         </a>
@@ -1560,8 +1593,8 @@ export function PropertyClientReport({
                         title="Open plan"
                         aria-label={`Open plan for ${fix.title}`}
                         onClick={() => openFixPlan(fix)}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 ${
-                          planRefreshing ? "animate-pulse" : ""
+                        className={`${PROPERTY_CANDY_ICON_ROW_LIME_OPEN}${
+                          planRefreshing ? " animate-pulse" : ""
                         }`}
                       >
                         <OpenSidebarMark />
@@ -1592,7 +1625,7 @@ export function PropertyClientReport({
                         onClick={() => {
                           void setTaskStatus(task, task.status === "done" ? "todo" : "done");
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                        className={PROPERTY_CANDY_ICON_ROW_LIME}
                       >
                         {done ? (
                           <CheckCircle2 className="fix-row-done h-4 w-4" aria-hidden />
@@ -1606,8 +1639,8 @@ export function PropertyClientReport({
                         aria-label={`Delete ${task.title}`}
                         disabled={deletingTaskId === task.id}
                         onClick={() => void removeClientTask(task)}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 ${
-                          deleteErrorById[task.id] ? "text-red-400" : "text-zinc-400 hover:text-red-400"
+                        className={`${PROPERTY_CANDY_ICON_ROW_DELETE}${
+                          deleteErrorById[task.id] ? " text-red-400" : ""
                         }`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
@@ -1624,7 +1657,7 @@ export function PropertyClientReport({
                           setEditingRowKey(row.key);
                           setEditTitle(stripConnectedSiteTaskTitle(siteName, task.title));
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                        className={PROPERTY_CANDY_ICON_ROW_EDIT}
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                       </button>
@@ -1663,7 +1696,7 @@ export function PropertyClientReport({
                           rel="noopener noreferrer"
                           title="Google Doc"
                           aria-label="Google Doc"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 hover:bg-zinc-800"
+                          className={PROPERTY_CANDY_ICON_ROW_OPEN}
                         >
                           <GoogleDocBrandIcon className="h-5 w-5" />
                         </a>
@@ -1678,8 +1711,8 @@ export function PropertyClientReport({
                           const matched = fixes.find((fix) => fix.title === planTitle);
                           openFixPlan(matched ?? { title: planTitle, route: "neo_mcp" });
                         }}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white hover:bg-zinc-800 ${
-                          planRefreshing ? "animate-pulse" : ""
+                        className={`${PROPERTY_CANDY_ICON_ROW_LIME_OPEN}${
+                          planRefreshing ? " animate-pulse" : ""
                         }`}
                       >
                         <OpenSidebarMark />

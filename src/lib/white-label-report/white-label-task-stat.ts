@@ -1,9 +1,12 @@
 import type { WhiteLabelTaskStat } from "@/lib/white-label-report/white-label-report-types";
 
-export type TaskStatTrend = "improved" | "regressed" | "flat" | "pending";
+export type TaskStatTrend = "improved" | "regressed" | "flat" | "pending" | "learning";
 
 /** Moves smaller than this share of the baseline read as flat. */
 const FLAT_SHARE_OF_BASELINE = 0.005;
+
+/** Days after baseline before improved / regressed / flat is decided. */
+const LEARNING_DAYS = 15;
 
 function formatOneDecimal(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -30,9 +33,14 @@ export function formatTaskStatDelta(stat: WhiteLabelTaskStat): string | null {
   return `${sign}${formatOneDecimal(Math.abs(shown))}${suffix}${pct}`;
 }
 
-/** improved / regressed respects lowerIsBetter (position). Pending means the metric is not in the selected period. */
+/**
+ * improved / regressed respects lowerIsBetter (position).
+ * Learning covers the first LEARNING_DAYS after baseline so early noise is not a verdict.
+ * Pending means the metric is not in the selected period.
+ */
 export function taskStatTrend(stat: WhiteLabelTaskStat): TaskStatTrend {
   if (!stat.current) return "pending";
+  if (stat.daysElapsed < LEARNING_DAYS) return "learning";
   const delta = stat.current.value - stat.baseline.value;
   if (Math.abs(delta) <= Math.abs(stat.baseline.value) * FLAT_SHARE_OF_BASELINE) return "flat";
   return (delta > 0) !== stat.lowerIsBetter ? "improved" : "regressed";

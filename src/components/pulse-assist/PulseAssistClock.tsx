@@ -4,9 +4,7 @@ import { Clock } from "lucide-react";
 import { formatEdmontonCalendarTooltip } from "@/lib/edmonton-time";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
-
-const HEADER_ICON_CHIP =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white";
+import { PROPERTY_CANDY_ICON_MEETING } from "@/components/integrations/wordpress/property-candy-icon-btn";
 
 type PulseAssistClockProps = {
   className?: string;
@@ -25,7 +23,7 @@ export function PulseAssistClock({ className }: PulseAssistClockProps) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span className={cn("inline-flex", className)}>
-          <button type="button" className={HEADER_ICON_CHIP} aria-label={tooltip} title={tooltip}>
+          <button type="button" className={PROPERTY_CANDY_ICON_MEETING} aria-label={tooltip} title={tooltip}>
             <Clock className="h-4 w-4" aria-hidden />
           </button>
         </span>

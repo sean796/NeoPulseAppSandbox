@@ -215,6 +215,31 @@ describe("PropertyClientHighlights", () => {
     expect(screen.getAllByLabelText("Loading highlight")).toHaveLength(5);
   });
 
+  it("shows Priority Fix / task fallbacks when Reporting highlights are missing", () => {
+    render(
+      <PropertyClientHighlights
+        meetingNotes={null}
+        fallbackTaskLines={[
+          "Optimize titles on Cellular & Roller Shade pages to lift 84 clicks",
+          "Add internal links from Homepage to core shade pages for position",
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText("Open Reporting once to populate client highlights.")).toBeNull();
+    expect(
+      screen.getByText("Optimize titles on Cellular & Roller Shade pages to lift 84 clicks"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Add internal links from Homepage to core shade pages for position"),
+    ).toBeTruthy();
+  });
+
+  it("never shows the blank Reporting prompt when notes and fallbacks are empty", () => {
+    render(<PropertyClientHighlights meetingNotes={null} />);
+    expect(screen.queryByText("Open Reporting once to populate client highlights.")).toBeNull();
+  });
+
   it("shows the same sheen placeholders when a category switch is loading", () => {
     render(
       <PropertyClientHighlights

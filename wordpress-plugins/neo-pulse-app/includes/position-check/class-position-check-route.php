@@ -6,7 +6,7 @@
  * GET|POST /api/position-check/settings
  *
  * Uses Dataforseo_Client directly (not MCP router) so device/os stay customizable.
- * Passes location_name as typed; does not remap US cities via CITY_LOCATION_MAP.
+ * Resolves city GPS / location_code for "near me" (location_name alone is national junk).
  *
  * @package Neo_Pulse_App
  */
@@ -171,9 +171,10 @@ class Neo_Pulse_App_Position_Check_Route {
 		if ( ! in_array( $os, array( 'windows', 'macos', 'android', 'ios' ), true ) ) {
 			$os = 'windows';
 		}
+		// DFS depth counts every SERP slot; floor 50 so unique organics still fill page 1.
 		$depth = isset( $form['depth'] ) ? (int) $form['depth'] : 50;
-		if ( $depth < 10 ) {
-			$depth = 10;
+		if ( $depth < 50 ) {
+			$depth = 50;
 		}
 		if ( $depth > 100 ) {
 			$depth = 100;
@@ -224,25 +225,46 @@ class Neo_Pulse_App_Position_Check_Route {
 			);
 		}
 
-		$keyword = trim( (string) ( $body['keyword'] ?? '' ) );
-		if ( $keyword === '' ) {
+		$keyword_raw = trim( (string) ( $body['keyword'] ?? '' ) );
+		if ( $keyword_raw === '' ) {
 			return array(
 				'status' => 400,
 				'data'   => array( 'error' => 'keyword is required.' ),
 			);
 		}
 
-		$location_name = trim( (string) ( $body['location_name'] ?? '' ) );
+		// DFS rejects "City, Region, Country" (spaces after commas) with 40501 / empty items.
+		$location_name = preg_replace( '/\s*,\s*/', ',', trim( (string) ( $body['location_name'] ?? '' ) ) ) ?? '';
+		$location_name = trim( $location_name );
 		$location_code = isset( $body['location_code'] ) && is_numeric( $body['location_code'] )
 			? (int) $body['location_code']
 			: 0;
 		$location_coordinate = trim( (string) ( $body['location_coordinate'] ?? '' ) );
 
+		// "near me" needs GPS + city pin. location_name alone returns national junk.
+		if ( $location_coordinate === '' && $location_name !== '' ) {
+			$location_coordinate = self::coordinate_from_location_name( $location_name );
+		}
+		$keyword = self::keyword_for_near_me( $keyword_raw, $location_name );
+		if ( $location_code <= 0 && $location_name !== '' ) {
+			$location_code = self::location_code_from_location_name( $location_name );
+		}
+		if ( $location_code <= 0 && $location_name !== '' && class_exists( 'Neo_Pulse_App_Dataforseo_Client' ) ) {
+			$resolved_code = (int) Neo_Pulse_App_Dataforseo_Client::location_code_from_name( $location_name );
+			// Prefer city codes over bare country (2124 Canada / 2840 US).
+			if ( $resolved_code > 10000 ) {
+				$location_code = $resolved_code;
+			}
+		}
+
 		$language_code = Neo_Pulse_App_Dataforseo_Client::ensure_language_code( $body['language_code'] ?? 'en' );
 		$device        = self::allow_device( (string) ( $body['device'] ?? 'desktop' ) );
 		$os            = self::allow_os( (string) ( $body['os'] ?? 'windows' ), $device );
-		$depth         = isset( $body['depth'] ) ? max( 10, min( 100, (int) $body['depth'] ) ) : 10;
+		$depth         = isset( $body['depth'] ) ? max( 50, min( 100, (int) $body['depth'] ) ) : 50;
 		$se_domain     = trim( (string) ( $body['se_domain'] ?? '' ) );
+		if ( $se_domain === '' && stripos( $location_name, 'Canada' ) !== false ) {
+			$se_domain = 'google.ca';
+		}
 		$search_param  = trim( (string) ( $body['search_param'] ?? '' ) );
 
 		// Position Check is a Google SERP replica: default AI Overview + Maps on when not explicitly false.
@@ -265,17 +287,18 @@ class Neo_Pulse_App_Position_Check_Route {
 			'depth'         => $depth,
 		);
 
-		if ( $location_code > 0 ) {
-			$task['location_code'] = $location_code;
-		} elseif ( $location_name !== '' ) {
+		// Organic: city location_name is stable with near-{City} keyword.
+		// GPS + se_domain often returns 40101 Internal SE Server Error; location_code is also flaky.
+		if ( $location_name !== '' ) {
 			$task['location_name'] = $location_name;
+		} elseif ( $location_coordinate !== '' ) {
+			$task['location_coordinate'] = $location_coordinate;
+		} elseif ( $location_code > 0 ) {
+			$task['location_code'] = $location_code;
 		} else {
 			$task['location_name'] = 'United States';
 		}
 
-		if ( $location_coordinate !== '' ) {
-			$task['location_coordinate'] = $location_coordinate;
-		}
 		if ( $se_domain !== '' ) {
 			$task['se_domain'] = $se_domain;
 		}
@@ -304,6 +327,29 @@ class Neo_Pulse_App_Position_Check_Route {
 			);
 		}
 
+		$organic_task   = is_array( $organic['tasks'][0] ?? null ) ? $organic['tasks'][0] : array();
+		$task_status    = isset( $organic_task['status_code'] ) ? (int) $organic_task['status_code'] : 0;
+		$organic_result = is_array( $organic_task['result'][0] ?? null ) ? $organic_task['result'][0] : array();
+		$items          = isset( $organic_result['items'] ) && is_array( $organic_result['items'] )
+			? $organic_result['items']
+			: array();
+		// 20000 Ok; 40106 partial pages still usable when items exist.
+		$task_ok = ( $task_status === 20000 || $task_status === 40106 ) && count( $items ) > 0;
+		if ( ! $task_ok ) {
+			$message = isset( $organic_task['status_message'] ) && is_string( $organic_task['status_message'] )
+				? trim( $organic_task['status_message'] )
+				: '';
+			if ( $message === '' ) {
+				$message = count( $items ) === 0
+					? 'DataForSEO returned no SERP items.'
+					: 'DataForSEO organic task failed.';
+			}
+			return array(
+				'status' => 502,
+				'data'   => array( 'error' => $message ),
+			);
+		}
+
 		$maps = null;
 		if ( $include_maps ) {
 			// DFS Maps accepts location_name, location_code, or location_coordinate (one required).
@@ -318,61 +364,37 @@ class Neo_Pulse_App_Position_Check_Route {
 				'language_code' => $language_code,
 				'device'        => $device,
 				'os'            => $os,
-				'depth'         => min( 20, $depth ),
+				// Deeper than the 3-pack so photos can enrich pack titles that rank lower on Maps.
+				'depth'         => max( 20, min( 40, $depth ) ),
 			);
-			if ( $location_coordinate !== '' ) {
-				$maps_task['location_coordinate'] = $location_coordinate;
+			// Same geo as organic: city name first. GPS Maps returns a different nearby set
+			// (often missing pack businesses), so thumbs never merge and cards show grey numbers.
+			if ( $location_name !== '' ) {
+				$maps_task['location_name'] = $location_name;
+			} elseif ( $location_coordinate !== '' ) {
+				$maps_task['location_coordinate'] = self::organic_coordinate_to_maps( $location_coordinate );
 			} elseif ( $location_code > 0 ) {
 				$maps_task['location_code'] = $location_code;
-			} else {
-				$maps_task['location_name'] = $location_name;
 			}
 			$maps = Neo_Pulse_App_Dataforseo_Client::post(
 				'serp/google/maps/live/advanced',
 				array( $maps_task ),
 				array( 'timeout' => 90000 )
 			);
+			// Maps failure must not wipe a good organic SERP (Places tab stays empty).
 			if ( is_wp_error( $maps ) ) {
-				return array(
-					'status' => 502,
-					'data'   => array( 'error' => $maps->get_error_message() ),
-				);
+				$maps = null;
 			}
-		}
-
-		$organic_task = is_array( $organic['tasks'][0] ?? null ) ? $organic['tasks'][0] : array();
-		$task_status  = isset( $organic_task['status_code'] ) ? (int) $organic_task['status_code'] : 0;
-		if ( $task_status !== 20000 ) {
-			$message = isset( $organic_task['status_message'] ) && is_string( $organic_task['status_message'] )
-				? trim( $organic_task['status_message'] )
-				: '';
-			if ( $message === '' ) {
-				$message = 'DataForSEO organic task failed.';
-			}
-			return array(
-				'status' => 502,
-				'data'   => array( 'error' => $message ),
-			);
-		}
-
-		$organic_result = is_array( $organic_task['result'][0] ?? null ) ? $organic_task['result'][0] : array();
-		$items          = isset( $organic_result['items'] ) && is_array( $organic_result['items'] )
-			? $organic_result['items']
-			: array();
-		if ( count( $items ) === 0 ) {
-			return array(
-				'status' => 502,
-				'data'   => array( 'error' => 'DataForSEO returned no SERP items.' ),
-			);
 		}
 
 		return array(
 			'status' => 200,
 			'data'   => array(
 				'ok'          => true,
-				'keyword'     => $keyword,
+				'keyword'     => $keyword_raw,
 				'checkedAt'   => gmdate( 'c' ),
 				'request'     => array(
+					'keyword'             => $keyword,
 					'location_name'       => $location_name,
 					'location_code'       => $location_code > 0 ? $location_code : null,
 					'location_coordinate' => $location_coordinate !== '' ? $location_coordinate : null,
@@ -391,6 +413,87 @@ class Neo_Pulse_App_Position_Check_Route {
 				'mapsRaw'     => $maps,
 			),
 		);
+	}
+
+	/**
+	 * Pin "near me" to the Parameters city so DFS does not return hollow national junk.
+	 * Example: blinds near me + Edmonton → blinds near Edmonton.
+	 */
+	private static function keyword_for_near_me( string $keyword, string $location_name ): string {
+		$kw = trim( preg_replace( '/\s+/', ' ', $keyword ) ?? $keyword );
+		if ( $kw === '' || ! preg_match( '/\bnear\s+me\b/i', $kw ) ) {
+			return $kw;
+		}
+		$parts = array_values( array_filter( array_map( 'trim', explode( ',', $location_name ) ) ) );
+		$city  = (string) ( $parts[0] ?? '' );
+		if ( $city === '' ) {
+			return $kw;
+		}
+		if ( preg_match( '/\b' . preg_quote( $city, '/' ) . '\b/i', $kw ) ) {
+			return $kw;
+		}
+		return (string) preg_replace( '/\bnear\s+me\b/i', 'near ' . $city, $kw, 1 );
+	}
+
+	/**
+	 * Organic GPS is lat,lng,radius_m. Maps wants lat,lng,zoom (e.g. 14z).
+	 */
+	private static function organic_coordinate_to_maps( string $coordinate ): string {
+		$parts = array_map( 'trim', explode( ',', $coordinate ) );
+		if ( count( $parts ) < 2 ) {
+			return $coordinate;
+		}
+		$lat = $parts[0];
+		$lng = $parts[1];
+		$third = $parts[2] ?? '';
+		if ( $third !== '' && preg_match( '/z$/i', $third ) ) {
+			return $lat . ',' . $lng . ',' . $third;
+		}
+		return $lat . ',' . $lng . ',14z';
+	}
+
+	/**
+	 * DFS city location_code. Keep in sync with TS location-geo.ts.
+	 */
+	private static function location_code_from_location_name( string $location_name ): int {
+		$parts = array_values( array_filter( array_map( 'trim', explode( ',', $location_name ) ) ) );
+		$city  = strtolower( (string) ( $parts[0] ?? '' ) );
+		$map   = array(
+			'calgary'       => 1001801,
+			'edmonton'      => 1001808,
+			'toronto'       => 1002451,
+			'vancouver'     => 1001970,
+			'montreal'      => 1002604,
+			'ottawa'        => 1002376,
+			'winnipeg'      => 1002045,
+			'red deer'      => 1001837,
+			'sherwood park' => 1001841,
+			'winkler'       => 1002044,
+		);
+		return isset( $map[ $city ] ) ? (int) $map[ $city ] : 0;
+	}
+
+	/**
+	 * City downtown GPS for "near me" (lat,lng,radius_m). Keep in sync with TS location-geo.ts.
+	 *
+	 * @return string Empty when unknown.
+	 */
+	private static function coordinate_from_location_name( string $location_name ): string {
+		$parts = array_values( array_filter( array_map( 'trim', explode( ',', $location_name ) ) ) );
+		$city  = strtolower( (string) ( $parts[0] ?? '' ) );
+		$map   = array(
+			'calgary'       => '51.0447,-114.0719,5000',
+			'edmonton'      => '53.5461,-113.4938,5000',
+			'toronto'       => '43.6532,-79.3832,5000',
+			'vancouver'     => '49.2827,-123.1207,5000',
+			'montreal'      => '45.5017,-73.5673,5000',
+			'ottawa'        => '45.4215,-75.6972,5000',
+			'winnipeg'      => '49.8951,-97.1384,5000',
+			'red deer'      => '52.2681,-113.8112,5000',
+			'sherwood park' => '53.5412,-113.2958,5000',
+			'winkler'       => '49.1817,-97.9410,5000',
+		);
+		return isset( $map[ $city ] ) ? $map[ $city ] : '';
 	}
 
 	private static function allow_device( string $device ): string {

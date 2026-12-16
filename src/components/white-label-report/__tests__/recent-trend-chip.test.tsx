@@ -9,7 +9,7 @@ describe("RecentTrendChip", () => {
     expect(screen.getByText("Trending down")).toBeTruthy();
     const pill = container.firstElementChild as HTMLElement;
     expect(pill.className).toContain("w-[17.25rem]");
-    expect(pill.getAttribute("aria-label")).toBe("Last month Declining. Last week Trending down");
+    expect(pill.getAttribute("aria-label")).toBe("Last month Declining. Recent trend Trending down");
     expect(pill.children[0]?.getAttribute("style")).toContain("rgb(127, 29, 29)");
     expect(pill.children[0]?.getAttribute("style")).toContain("rgb(255, 255, 255)");
     expect(pill.children[1]?.getAttribute("style")).toContain("rgb(127, 29, 29)");

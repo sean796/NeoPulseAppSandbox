@@ -19,18 +19,18 @@ class Neo_Pulse_App_Dataforseo_Client {
 		'Australia'      => 2036,
 	);
 
-	/** @var array<string,int> City token (lowercase) => DataForSEO location_code. */
+	/** @var array<string,int> City token (lowercase) => DataForSEO location_code (serp/google/locations). */
 	const CITY_LOCATION_MAP = array(
-		'calgary'         => 1006350,
-		'edmonton'        => 1006218,
-		'toronto'         => 1000296,
-		'vancouver'       => 1000268,
-		'montreal'        => 1002444,
-		'ottawa'          => 1000100,
-		'winnipeg'        => 1000173,
-		'sherwood park'   => 1006218,
-		'winkler'         => 1000173,
-		'red deer'        => 1006227,
+		'calgary'         => 1001801,
+		'edmonton'        => 1001808,
+		'toronto'         => 1002451,
+		'vancouver'       => 1001970,
+		'montreal'        => 1002604,
+		'ottawa'          => 1002376,
+		'winnipeg'        => 1002045,
+		'sherwood park'   => 1001841,
+		'winkler'         => 1002044,
+		'red deer'        => 1001837,
 	);
 
 	/**
