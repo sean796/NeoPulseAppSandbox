@@ -66,11 +66,11 @@ describe("manager nav sections", () => {
     expect(tools?.items.some((i) => i.label === "Reporting")).toBe(false);
   });
 
-  it("Tools SEO lists Opt and Creator only", () => {
+  it("Tools SEO lists Opt, Creator, and Position Check", () => {
     const tools = MANAGER_NAV_SECTIONS.find((s) => s.id === "tools");
     const seo = tools?.items.find((i) => i.id === "tools-seo");
     const labels = (seo?.children ?? []).map((c) => c.label);
-    expect(labels).toEqual(["Opt", "Creator"]);
+    expect(labels).toEqual(["Opt", "Creator", "Position Check"]);
     expect(labels.includes("PR")).toBe(false);
     expect(labels.includes("Flow")).toBe(false);
     expect(labels.includes("Sitemap")).toBe(false);

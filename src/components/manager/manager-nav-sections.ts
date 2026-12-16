@@ -23,6 +23,7 @@ import {
 const GENERATOR_NAV_DESCRIPTIONS: Partial<Record<BlogGeneratorSectionId, string>> = {
   opt: "Pages grid, AISEO, meta, and WordPress publish",
   "creator-studio": "Creator Studio for ideas, CSV, and file imports",
+  "position-check": "Google SERP simulator with client rank highlight and snapshot",
   research: "Citation and backlink research skill on the client profile",
 };
 

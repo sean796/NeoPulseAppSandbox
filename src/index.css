@@ -1099,6 +1099,28 @@ All colors MUST be HSL.
   background-color: rgb(132 189 0 / 0.25) !important;
 }
 
+/** Position Check metric count splash: opacity only (no cyan neon under toolbar). */
+@keyframes pc-metric-count-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-pc-metric-count-breathe {
+  animation: pc-metric-count-breathe 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pc-metric-count-breathe {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
 @keyframes approve-white-breathe {
   0%,
   100% {
