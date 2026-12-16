@@ -172,11 +172,26 @@ class Neo_Pulse_App_Openrouter_Chat_Completion_Route {
 			$messages = Neo_Pulse_App_Openrouter_Prompt_Cache::apply( $messages, $model );
 		}
 
+		// Honor caller max_tokens. OpenRouter reserves cost for the full budget up front;
+		// forcing 200000 here 402s healthy balances on short structured calls.
+		$max_tokens = 200000;
+		if ( isset( $body['maxTokens'] ) ) {
+			$max_tokens = (int) $body['maxTokens'];
+		} elseif ( isset( $body['max_tokens'] ) ) {
+			$max_tokens = (int) $body['max_tokens'];
+		}
+		if ( $max_tokens < 1 ) {
+			$max_tokens = 200000;
+		}
+		if ( $max_tokens > 200000 ) {
+			$max_tokens = 200000;
+		}
+
 		$payload = array(
 			'model'       => $model,
 			'messages'    => $messages,
 			'temperature' => isset( $body['temperature'] ) ? (float) $body['temperature'] : 0.5,
-			'max_tokens'  => 200000,
+			'max_tokens'  => $max_tokens,
 			'stream'      => ! empty( $body['stream'] ),
 		);
 		if ( isset( $body['models'] ) && is_array( $body['models'] ) && count( $body['models'] ) > 0 ) {

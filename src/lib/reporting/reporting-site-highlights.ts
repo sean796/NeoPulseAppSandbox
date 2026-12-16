@@ -205,6 +205,8 @@ const reportingSiteHighlightsAgent = createPulseAgent<SiteHighlightsAgentInput, 
   inputSchema: SiteHighlightsAgentInputSchema,
   outputSchema: HighlightRowNotesSchema,
   temperature: 0.5,
+  // Short JSON notes only. Do not reserve 200k completion tokens (OpenRouter 402s that hold).
+  maxTokens: 4096,
   responseFormat: {
     type: "json_schema",
     json_schema: {
