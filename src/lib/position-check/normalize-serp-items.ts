@@ -107,11 +107,16 @@ function resolveOrganicDomain(
   if (fromDomain && !isGoogleHost(fromDomain)) return fromDomain;
   const fromUrl = normalizeHost(url);
   if (fromUrl && !isGoogleHost(fromUrl)) return fromUrl;
-  const crumbHead = breadcrumb.split(/\s*[›»>]\s*|\s+\|\s+/)[0]?.trim() || "";
-  const fromCrumb = normalizeHost(crumbHead);
-  if (fromCrumb && !isGoogleHost(fromCrumb)) return fromCrumb;
+  // Prefer website_name with a real TLD before crumbs — DFS often puts google.com/goto in the crumb.
   const nameHost = normalizeHost(websiteName);
   if (nameHost.includes(".") && !isGoogleHost(nameHost)) return nameHost;
+  const crumbParts = breadcrumb.split(/\s*[›»>]\s*|\s+\|\s+/);
+  for (const part of crumbParts) {
+    const fromCrumb = normalizeHost(part.trim());
+    if (fromCrumb && !isGoogleHost(fromCrumb) && fromCrumb.includes(".")) {
+      return fromCrumb;
+    }
+  }
   return fromDomain || fromUrl;
 }
 

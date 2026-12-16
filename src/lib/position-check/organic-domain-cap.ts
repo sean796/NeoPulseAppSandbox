@@ -1,7 +1,7 @@
 import type { NormalizedSerpItem } from "@/components/position-check/position-check-types";
 import { normalizeHost } from "@/lib/position-check/match-client-domain";
 
-/** Multi-label public suffixes where the brand is the label before the suffix. */
+/** Multi-label public suffixes where the registrable domain includes three labels. */
 const MULTI_PART_TLDS = new Set([
   "co.uk",
   "org.uk",
@@ -18,13 +18,19 @@ const MULTI_PART_TLDS = new Set([
 ]);
 
 function isGoogleCapKey(key: string): boolean {
-  return key === "google" || key === "google.com" || key.endsWith(".google.com");
+  return (
+    key === "google" ||
+    key === "google.com" ||
+    key.endsWith(".google.com") ||
+    key === "https" ||
+    key === "https:"
+  );
 }
 
 /**
- * One-result-per-site key (Google-style).
- * Uses the brand / SLD label so yelp.com and yelp.ca share one slot,
- * and m.yelp.com / stores.homedepot.ca fold into the same brand.
+ * Registrable apex host for organic uniqueness (eTLD+1 style).
+ * yellowpages.ca and edmonton.yellowpages.ca share one slot;
+ * yelp.com and yelp.ca stay separate so a SERP is not hollowed to a few brand SLDs.
  */
 export function organicDomainKey(urlOrHost: string): string {
   const host = normalizeHost(urlOrHost);
@@ -37,12 +43,12 @@ export function organicDomainKey(urlOrHost: string): string {
     return parts.length >= 3 ? parts.slice(-3).join(".") : host;
   }
 
-  return parts[parts.length - 2]!;
+  return lastTwo;
 }
 
 /**
  * Real site host for capping when DFS returns google.com/goto redirect URLs.
- * Prefers domain, then breadcrumb origin (e.g. "https://www.yellowpages.ca › …").
+ * Prefers domain, then URL, then breadcrumb origin.
  * Unresolved google.com rows keep their own id so they are not collapsed into one slot.
  */
 export function organicItemDomainKey(item: NormalizedSerpItem): string {
@@ -52,16 +58,20 @@ export function organicItemDomainKey(item: NormalizedSerpItem): string {
   const fromUrl = organicDomainKey(item.url || "");
   if (fromUrl && !isGoogleCapKey(fromUrl)) return fromUrl;
 
-  const crumbHead = (item.breadcrumb || "").split(/\s*[›»>]\s*|\s+\|\s+/)[0]?.trim() || "";
-  const fromCrumb = organicDomainKey(crumbHead);
-  if (fromCrumb && !isGoogleCapKey(fromCrumb)) return fromCrumb;
+  const crumbParts = (item.breadcrumb || "").split(/\s*[›»>]\s*|\s+\|\s+/);
+  for (const part of crumbParts) {
+    const fromCrumb = organicDomainKey(part.trim());
+    if (fromCrumb && !isGoogleCapKey(fromCrumb) && fromCrumb.includes(".")) {
+      return fromCrumb;
+    }
+  }
 
-  // Never return "google" as a shared key — that wiped most DFS organics down to 1–4 rows.
+  // Never return "google" / "https" as a shared key — that wiped most DFS organics.
   return item.id;
 }
 
 /**
- * Keep the first organic / featured_snippet per brand key (DFS order).
+ * Keep the first organic / featured_snippet per apex host (DFS order).
  * Non-organic types pass through unchanged.
  */
 export function capOrganicByDomain(items: NormalizedSerpItem[]): NormalizedSerpItem[] {

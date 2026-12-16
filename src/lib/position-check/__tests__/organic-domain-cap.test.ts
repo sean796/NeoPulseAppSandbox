@@ -44,13 +44,16 @@ function organic(
 }
 
 describe("organicDomainKey", () => {
-  it("folds subdomains and ccTLD twins into one brand key", () => {
-    expect(organicDomainKey("edmonton.yellowpages.ca")).toBe("yellowpages");
-    expect(organicDomainKey("www.yellowpages.ca")).toBe("yellowpages");
-    expect(organicDomainKey("https://yelp.com/biz/x")).toBe("yelp");
-    expect(organicDomainKey("https://m.yelp.com/biz/x")).toBe("yelp");
-    expect(organicDomainKey("https://www.yelp.ca/biz/x")).toBe("yelp");
-    expect(organicDomainKey("stores.homedepot.ca")).toBe("homedepot");
+  it("folds subdomains into the apex host", () => {
+    expect(organicDomainKey("edmonton.yellowpages.ca")).toBe("yellowpages.ca");
+    expect(organicDomainKey("www.yellowpages.ca")).toBe("yellowpages.ca");
+    expect(organicDomainKey("https://m.yelp.com/biz/x")).toBe("yelp.com");
+    expect(organicDomainKey("stores.homedepot.ca")).toBe("homedepot.ca");
+  });
+
+  it("keeps ccTLD twins as separate apex hosts", () => {
+    expect(organicDomainKey("https://yelp.com/biz/x")).toBe("yelp.com");
+    expect(organicDomainKey("https://www.yelp.ca/biz/x")).toBe("yelp.ca");
   });
 
   it("keeps multi-part TLD brands intact", () => {
@@ -68,7 +71,7 @@ describe("organicItemDomainKey", () => {
       breadcrumb: "https://www.yellowpages.ca › search › Downtown",
       websiteName: "YellowPages.ca",
     });
-    expect(organicItemDomainKey(item)).toBe("yellowpages");
+    expect(organicItemDomainKey(item)).toBe("yellowpages.ca");
   });
 
   it("keeps distinct sites that all redirect through google.com", () => {
@@ -103,7 +106,7 @@ describe("organicItemDomainKey", () => {
 });
 
 describe("capOrganicByDomain", () => {
-  it("keeps one unique brand globally (first wins)", () => {
+  it("keeps yelp.com and yelp.ca as separate rows", () => {
     const items = [
       organic({ id: "y1", domain: "www.yelp.com", title: "TOP 10 BEST 1" }),
       organic({ id: "y2", domain: "yelp.com", title: "TOP 10 BEST 2" }),
@@ -112,7 +115,7 @@ describe("capOrganicByDomain", () => {
       organic({ id: "y4", domain: "m.yelp.com", title: "TOP 10 BEST 4" }),
     ];
     const capped = capOrganicByDomain(items);
-    expect(capped.map((i) => i.id)).toEqual(["y1", "o1"]);
+    expect(capped.map((i) => i.id)).toEqual(["y1", "y3", "o1"]);
   });
 
   it("collapses YellowPages city subdomains to one row", () => {
@@ -140,7 +143,7 @@ describe("capOrganicByDomain", () => {
       organic({ id: "y2", domain: "yelp.ca" }),
     ];
     const capped = capOrganicByDomain(items);
-    expect(capped.map((i) => i.id)).toEqual(["y1", "paa"]);
+    expect(capped.map((i) => i.id)).toEqual(["y1", "paa", "y2"]);
   });
 
   it("keeps separate DFS goto rows when domain cannot be recovered", () => {
@@ -154,5 +157,21 @@ describe("capOrganicByDomain", () => {
     );
     expect(capOrganicByDomain(items)).toHaveLength(12);
     expect(capOrganicByDomain(items).slice(0, 10)).toHaveLength(10);
+  });
+
+  it("does not hollow a typical local SERP of distinct apex hosts", () => {
+    const items = [
+      organic({ id: "1", domain: "yelp.com" }),
+      organic({ id: "2", domain: "yellowpages.ca" }),
+      organic({ id: "3", domain: "homedepot.ca" }),
+      organic({ id: "4", domain: "facebook.com" }),
+      organic({ id: "5", domain: "blindmagic.com" }),
+      organic({ id: "6", domain: "bbb.org" }),
+      organic({ id: "7", domain: "angi.com" }),
+      organic({ id: "8", domain: "homestars.com" }),
+      organic({ id: "9", domain: "yelp.ca" }),
+      organic({ id: "10", domain: "reddit.com" }),
+    ];
+    expect(capOrganicByDomain(items)).toHaveLength(10);
   });
 });

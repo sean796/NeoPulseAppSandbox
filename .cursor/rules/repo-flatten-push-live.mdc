@@ -37,7 +37,7 @@ After flatten: `git push origin main` and `git push app-sandbox main` (use `--fo
 ## Do not
 
 - Do **not** finish deploy/ship work with a large dirty `git status` and only a partial sandbox push.
-- Do **not** assume `app.neodigital.ca` is Pulse UI (Lead Connector). Live Pulse UI: `https://neo-pulse-static.onrender.com/`. Hub: `https://pulse-host-wp-hub.onrender.com`.
+- Do **not** assume `app.neodigital.ca` is Pulse UI (Lead Connector). Teammate / Slack Pulse links: `https://pulse.neodigital.ca/` (see `slack-pulse-neodigital-links.mdc`). Render static for deploy SHA checks: `https://neo-pulse-static.onrender.com/`. Hub: `https://pulse-host-wp-hub.onrender.com`.
 - Do **not** leave “I’ll commit later” as the end state when the user wanted live updated.
 
 ## Human runbook

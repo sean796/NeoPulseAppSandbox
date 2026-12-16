@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Copy, Link2, Settings } from "lucide-react";
-import { Button } from "@/ui";
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@/ui";
 import { StudioSplitShell } from "@/components/overview/studio/StudioSplitShell";
 import { UniversalStudioHeader } from "@/components/overview/studio/UniversalStudioHeader";
 import { PositionCheckLeftDock } from "@/components/position-check/PositionCheckLeftDock";
@@ -57,7 +57,6 @@ const METRIC_COUNT_SPLASH = {
   organic: "bg-[#84bd00]",
   places: "bg-[#22d3ee]",
   ai: "bg-[#a78bfa]",
-  hits: "bg-[#f59e0b]",
 } as const;
 
 function PositionMetricWell({
@@ -124,6 +123,7 @@ export function PositionCheckStudio() {
   const [prefsReadySiteId, setPrefsReadySiteId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const autoCheckedSiteRef = useRef<string | null>(null);
+  const runCheckSeqRef = useRef(0);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formRef = useRef(form);
   formRef.current = form;
@@ -225,10 +225,12 @@ export function PositionCheckStudio() {
 
   const runCheck = useCallback(
     async (nextForm: PositionCheckFormState) => {
+      const runId = (runCheckSeqRef.current += 1);
       setBusy(true);
       setError(null);
       try {
         const data = await runPositionCheckSerp(nextForm);
+        if (runId !== runCheckSeqRef.current) return;
         const rawItems = Array.isArray(data.items) ? data.items : [];
         if (rawItems.length === 0) {
           throw new Error("DataForSEO returned no SERP items.");
@@ -251,13 +253,14 @@ export function PositionCheckStudio() {
         setCheckedAt(data.checkedAt || new Date().toISOString());
         persistForm(nextForm, true);
       } catch (e) {
+        if (runId !== runCheckSeqRef.current) return;
         const message = e instanceof Error ? e.message : "Position check failed.";
         setError(message);
         setItems([]);
         setSummary(null);
         setCheckedAt(null);
       } finally {
-        setBusy(false);
+        if (runId === runCheckSeqRef.current) setBusy(false);
       }
     },
     [persistForm],
@@ -335,7 +338,6 @@ export function PositionCheckStudio() {
   const organicRankLabel = formatRank(summary?.bestOrganicRank);
   const placesRankLabel = formatRank(summary?.bestLocalPackRank);
   const aiRankLabel = formatRank(summary?.bestAiOverviewRank);
-  const hitsLabel = String(summary?.clientHitCount ?? 0);
 
   return (
     <>
@@ -374,68 +376,88 @@ export function PositionCheckStudio() {
                     busy={busy}
                     splashClass={METRIC_COUNT_SPLASH.ai}
                   />
-                  <PositionMetricWell
-                    label="Hits"
-                    value={hitsLabel}
-                    valueWidthClass="w-[2rem]"
-                    busy={busy}
-                    splashClass={METRIC_COUNT_SPLASH.hits}
-                  />
                 </div>
               }
               titleActions={
                 <>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="tool"
-                    icon={Settings}
-                    aria-label="Parameters"
-                    aria-pressed={settingsOpen}
-                    className={cn(
-                      PROPERTY_CANDY_ICON_SETTINGS,
-                      settingsOpen && "bg-[#f5ff00]/30",
-                    )}
-                    onClick={() => setSettingsOpen((v) => !v)}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="tool"
-                    icon={Link2}
-                    aria-label="Open Google first page"
-                    title={
-                      googleVerifyUrl
-                        ? "Open live Google first page (UULE / sidebar location)"
-                        : "Set keyword and city in Parameters"
-                    }
-                    className={PROPERTY_CANDY_ICON_SHARE}
-                    disabled={!googleVerifyUrl || busy}
-                    onClick={handleOpenGoogleVerify}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="tool"
-                    icon={Copy}
-                    aria-label="Copy JSON"
-                    className={PROPERTY_CANDY_ICON_SKILLS}
-                    disabled={items.length === 0 || busy}
-                    onClick={() => void handleCopyJson()}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="tool"
-                    icon={Camera}
-                    aria-label="Snapshot"
-                    className={cn(
-                      PROPERTY_CANDY_ICON_MEETING,
-                      snapshotBusy && "animate-meta-opt-breathe",
-                    )}
-                    disabled={items.length === 0 || snapshotBusy || busy}
-                    onClick={() => void handleSnapshot()}
-                  />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="tool"
+                          icon={Settings}
+                          aria-label="Parameters"
+                          aria-pressed={settingsOpen}
+                          className={cn(
+                            PROPERTY_CANDY_ICON_SETTINGS,
+                            settingsOpen && "bg-[#f5ff00]/30",
+                          )}
+                          onClick={() => setSettingsOpen((v) => !v)}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>Parameters</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="tool"
+                          icon={Link2}
+                          aria-label="Open Google first page"
+                          className={PROPERTY_CANDY_ICON_SHARE}
+                          disabled={!googleVerifyUrl || busy}
+                          onClick={handleOpenGoogleVerify}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {googleVerifyUrl
+                        ? "Open Google first page"
+                        : "Set keyword and city in Parameters"}
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="tool"
+                          icon={Copy}
+                          aria-label="Copy JSON"
+                          className={PROPERTY_CANDY_ICON_SKILLS}
+                          disabled={items.length === 0 || busy}
+                          onClick={() => void handleCopyJson()}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy JSON</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="tool"
+                          icon={Camera}
+                          aria-label="Snapshot"
+                          className={cn(
+                            PROPERTY_CANDY_ICON_MEETING,
+                            snapshotBusy && "animate-meta-opt-breathe",
+                          )}
+                          disabled={items.length === 0 || snapshotBusy || busy}
+                          onClick={() => void handleSnapshot()}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>Save SERP snapshot</TooltipContent>
+                  </Tooltip>
                 </>
               }
             />

@@ -14,7 +14,6 @@ import { GooglePaaBlock } from "@/components/position-check/serp/GooglePaaBlock"
 import { GooglePlacesBlock } from "@/components/position-check/serp/GooglePlacesBlock";
 import { GoogleSerpChrome } from "@/components/position-check/serp/GoogleSerpChrome";
 import { GSERP, GSERP_SCROLL_CLASS } from "@/components/position-check/serp/google-serp-theme";
-import { capOrganicByDomain } from "@/lib/position-check/organic-domain-cap";
 
 export type PositionCheckSerpCanvasProps = {
   keyword: string;
@@ -37,14 +36,21 @@ export const PositionCheckSerpCanvas = forwardRef<HTMLDivElement, PositionCheckS
     );
     const ai = useMemo(() => items.find((i) => i.type === "ai_overview") ?? null, [items]);
     const paa = useMemo(() => items.find((i) => i.type === "people_also_ask") ?? null, [items]);
+    /** Show every DFS organic row (no domain/brand cap). Cap made SERPs intermittently hollow. */
     const organic = useMemo(() => {
-      const rows = items.filter(
-        (i) =>
-          (i.type === "organic" || i.type === "featured_snippet") &&
-          Boolean(i.title.trim()) &&
-          /^https?:\/\//i.test(i.url.trim()),
-      );
-      return capOrganicByDomain(rows);
+      return items
+        .filter(
+          (i) =>
+            (i.type === "organic" || i.type === "featured_snippet") &&
+            Boolean(i.title.trim()) &&
+            /^https?:\/\//i.test(i.url.trim()),
+        )
+        .slice()
+        .sort((a, b) => {
+          const ar = a.rankGroup ?? a.rankAbsolute ?? Number.POSITIVE_INFINITY;
+          const br = b.rankGroup ?? b.rankAbsolute ?? Number.POSITIVE_INFINITY;
+          return ar - br;
+        });
     }, [items]);
     const related = useMemo(() => {
       const row = items.find((i) => i.type === "related_searches");
