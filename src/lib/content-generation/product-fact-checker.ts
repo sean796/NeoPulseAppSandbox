@@ -28,6 +28,7 @@ import {
   fetchDfsGoogleSearchEvidenceForQueries,
 } from "@/lib/content-generation/dfs-google-search-evidence";
 import { DEEPSEEK_FLASH_MODEL } from "@/lib/global-agent-models";
+import { isUnusableGoogleCitationUrl } from "@/lib/position-check/google-host";
 import { logger } from "@/lib/logger";
 
 export { FACT_SOURCE_ATTR } from "@/lib/content-generation/fact-source-markdown-link";
@@ -289,10 +290,7 @@ export function validateProductFactEdit(
       `Fact checker failed: sourceUrl host is invalid (quote: ${quote.slice(0, 80)}).`,
     );
   }
-  if (
-    sourceHost === "google.com" &&
-    /^https?:\/\/(?:www\.)?google\.com\/(?:goto|url|search)\b/i.test(sourceUrl)
-  ) {
+  if (isUnusableGoogleCitationUrl(sourceUrl)) {
     throw new Error(
       `Fact checker failed: sourceUrl must be the real destination page, not a Google redirect or search URL (quote: ${quote.slice(0, 80)}).`,
     );

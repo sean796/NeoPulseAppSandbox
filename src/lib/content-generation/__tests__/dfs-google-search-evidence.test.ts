@@ -96,4 +96,43 @@ describe("dfs-google-search-evidence", () => {
     expect(queries[0]).toMatch(/\b2026\b/);
     expect(queries[0]!.endsWith("2026")).toBe(true);
   });
+
+  it("resolves google.com/goto organics to the breadcrumb destination and skips unusable Google URLs", () => {
+    const dump = {
+      tasks: [
+        {
+          result: [
+            {
+              items: [
+                {
+                  type: "organic",
+                  rank_group: 1,
+                  title: "CPP child rearing provision",
+                  url: "https://google.com/goto?url=CAES_MASKED",
+                  breadcrumb:
+                    "https://www.canada.ca/en/services/benefits/publicpensions/cpp › child-rearing",
+                  domain: "canada.ca",
+                  description: "Official Service Canada guidance.",
+                },
+                {
+                  type: "organic",
+                  rank_group: 2,
+                  title: "Bare Google",
+                  url: "https://www.google.com/",
+                  description: "Must never become a citation.",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const extracted = extractDfsGoogleSearchItems(dump, { maxResults: 5 });
+    expect(extracted.items).toHaveLength(1);
+    expect(extracted.items[0]!.url).toBe(
+      "https://www.canada.ca/en/services/benefits/publicpensions/cpp",
+    );
+    expect(extracted.items[0]!.url).not.toMatch(/google\.com/i);
+  });
 });

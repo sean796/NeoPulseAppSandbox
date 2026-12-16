@@ -12,6 +12,7 @@ import {
 import { normalizePageUrlKey } from "@/lib/sitemap-optimizer/normalize-page-url";
 import { extractFactSourceMarkdownUrls } from "@/lib/content-generation/fact-source-markdown-link";
 import { toStandardTitleCase } from "@/lib/prompt-builders/title-rules";
+import { isUnusableGoogleCitationUrl } from "@/lib/position-check/google-host";
 
 /** Legacy H2 id kept for strip/idempotency of older posts. */
 export const RESEARCH_DISCLOSURE_ANCHOR_ID = "research-and-fact-checking";
@@ -211,6 +212,7 @@ export function collectExternalSourceUrlsFromHtml(
   const push = (href: string) => {
     if (!href || out.length >= 12) return;
     if (href.includes("\u2026") || href.endsWith("...") || /%e2%80%a6/i.test(href)) return;
+    if (isUnusableGoogleCitationUrl(href)) return;
     const key = normalizePageUrlKey(href);
     if (!key || seen.has(key)) return;
     const hrefHost = hostFromUrl(href);
@@ -253,6 +255,7 @@ export function mergeVerifiedPrimarySourceUrls(args: {
     if (!raw || out.length >= 12) return;
     if (!/^https?:\/\//i.test(raw)) return;
     if (raw.includes("\u2026") || raw.endsWith("...") || /%e2%80%a6/i.test(raw)) return;
+    if (isUnusableGoogleCitationUrl(raw)) return;
     const key = normalizePageUrlKey(raw);
     if (!key || seen.has(key)) return;
     const hrefHost = hostFromUrl(raw);
@@ -283,6 +286,7 @@ export function buildResearchReferencesHtml(args: {
     .map((u) => u.trim())
     .filter(Boolean)
     .filter((u) => !isClientHostUrl(u, args.clientSiteUrl))
+    .filter((u) => !isUnusableGoogleCitationUrl(u))
     .map((u) => {
       const safeHref = escapeHtml(u);
       const key = normalizePageUrlKey(u);

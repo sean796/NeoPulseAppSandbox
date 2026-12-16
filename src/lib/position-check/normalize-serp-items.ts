@@ -1,5 +1,9 @@
 import { faviconUrlForHost } from "@/lib/position-check/favicon-url";
-import { isGoogleGotoUrl, isGoogleHost } from "@/lib/position-check/google-host";
+import {
+  firstRealUrlFromBreadcrumb,
+  isGoogleGotoUrl,
+  isGoogleHost,
+} from "@/lib/position-check/google-host";
 import { hostMatchesClient, normalizeHost } from "@/lib/position-check/match-client-domain";
 import { cleanAiOverviewText } from "@/lib/position-check/ai-overview-text";
 import { websiteNameMatchesClient } from "@/lib/position-check/match-client-domain";
@@ -90,22 +94,6 @@ function mapType(raw: string): NormalizedSerpItemType {
 
 function hasHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url.trim());
-}
-
-/** First non-Google http(s) URL embedded in a DFS breadcrumb string. */
-function firstRealUrlFromBreadcrumb(breadcrumb: string): string {
-  const parts = breadcrumb.split(/\s*[›»>]\s*|\s+\|\s+/);
-  for (const part of parts) {
-    const bit = part.trim();
-    if (!/^https?:\/\//i.test(bit)) continue;
-    try {
-      const host = new URL(bit).hostname;
-      if (host && !isGoogleHost(host)) return bit.split(/\s/)[0] || bit;
-    } catch {
-      /* skip */
-    }
-  }
-  return "";
 }
 
 /**

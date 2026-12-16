@@ -339,6 +339,19 @@ describe("overview-research-disclosure", () => {
     expect(referencesAt).toBeGreaterThan(researchParagraphAt);
   });
 
+  it("mergeVerifiedPrimarySourceUrls drops Google goto and bare google.com citations", () => {
+    const urls = mergeVerifiedPrimarySourceUrls({
+      html: [
+        '<p><a href="https://google.com/goto?url=CAES_MASKED" data-fact-source="1">Goto</a></p>',
+        '<p><a href="https://www.canada.ca/en/services/benefits/publicpensions/cpp">CPP</a></p>',
+      ].join("\n"),
+      clientSiteUrl: "https://kwbllp.com",
+      verifiedSourceUrls: ["https://www.google.com/", "https://www.canada.ca/en/services/benefits/publicpensions/cpp"],
+    });
+    expect(urls).toEqual(["https://www.canada.ca/en/services/benefits/publicpensions/cpp"]);
+    expect(urls.join(" ")).not.toMatch(/google\.com/i);
+  });
+
   it("mergeVerifiedPrimarySourceUrls prefers verified URLs and skips client host", () => {
     const urls = mergeVerifiedPrimarySourceUrls({
       html: '<p><a href="https://energy.gov/guide">DOE</a></p>',

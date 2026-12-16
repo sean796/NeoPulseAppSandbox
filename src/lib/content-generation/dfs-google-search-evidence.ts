@@ -1,5 +1,9 @@
 import type { WordPressSite } from "@/components/integrations/types";
 import { fetchSerpOrganicForQuery } from "@/lib/llm-audit/fetch-seo-content-brief-wave";
+import {
+  isUnusableGoogleCitationUrl,
+  resolveCitationUrlFromSerpFields,
+} from "@/lib/position-check/google-host";
 
 export type DfsGoogleOrganicItem = {
   rank: number;
@@ -90,10 +94,30 @@ export function extractDfsGoogleSearchItems(
           (typeof expanded?.description === "string" && expanded.description.trim()) ||
           (typeof s.description === "string" && s.description.trim()) ||
           "";
-        const url =
+        const rawUrl =
           (typeof expanded?.url === "string" && expanded.url.trim()) ||
           (typeof s.url === "string" && s.url.trim()) ||
-          undefined;
+          "";
+        const breadcrumb =
+          (typeof expanded?.breadcrumb === "string" && expanded.breadcrumb.trim()) ||
+          (typeof s.breadcrumb === "string" && s.breadcrumb.trim()) ||
+          "";
+        const domain =
+          (typeof expanded?.domain === "string" && expanded.domain.trim()) ||
+          (typeof s.domain === "string" && s.domain.trim()) ||
+          "";
+        const websiteName =
+          (typeof expanded?.website_name === "string" && expanded.website_name.trim()) ||
+          (typeof s.website_name === "string" && s.website_name.trim()) ||
+          "";
+        const resolved = resolveCitationUrlFromSerpFields({
+          url: rawUrl,
+          breadcrumb,
+          domain,
+          websiteName,
+        });
+        const url =
+          resolved && !isUnusableGoogleCitationUrl(resolved) ? resolved : undefined;
         if (paa.length < 5) {
           paa.push({ question: q, answer: answer.slice(0, 320), url });
         }
@@ -102,8 +126,19 @@ export function extractDfsGoogleSearchItems(
     }
 
     if (type === "organic") {
-      const url = typeof rec.url === "string" ? rec.url.trim() : "";
-      if (!url || !/^https?:\/\//i.test(url)) continue;
+      const rawUrl = typeof rec.url === "string" ? rec.url.trim() : "";
+      const breadcrumb = typeof rec.breadcrumb === "string" ? rec.breadcrumb.trim() : "";
+      const domainField = typeof rec.domain === "string" ? rec.domain.trim() : "";
+      const websiteName =
+        typeof rec.website_name === "string" ? rec.website_name.trim() : "";
+      const url = resolveCitationUrlFromSerpFields({
+        url: rawUrl,
+        breadcrumb,
+        domain: domainField,
+        websiteName,
+      });
+      // Never feed google.com/goto (or bare Google) as citation evidence.
+      if (!url || isUnusableGoogleCitationUrl(url)) continue;
       const host = normalizeHost(url);
       if (excludeHost && host === excludeHost) continue;
       const normUrl = url.replace(/\/+$/, "").toLowerCase();
