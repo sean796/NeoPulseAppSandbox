@@ -6,6 +6,10 @@ export type WhiteLabelSiteMeta = {
   siteUrl: string;
   slug: string;
   clientLogoUrl: string | null;
+  /** Square site icon. Absent on older payloads. */
+  clientIconUrl?: string | null;
+  /** manual and upload always win over the icon on the report. */
+  clientLogoSource?: string | null;
 };
 
 export type WhiteLabelPeriod = {

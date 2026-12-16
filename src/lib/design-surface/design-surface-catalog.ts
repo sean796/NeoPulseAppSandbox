@@ -105,6 +105,8 @@ export type DesignDocument = {
     footerText: string;
     /** Share links: creator keeps the login that issued the link. brand uses this brand. Unset is creator. */
     shareLinkDesign?: "creator" | "brand";
+    /** logo keeps today's wordmark. icon shows the site square icon. Unset is logo. */
+    clientLogoPrefer?: "logo" | "icon";
   };
   shape: {
     radius: number;

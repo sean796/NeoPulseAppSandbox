@@ -147,6 +147,10 @@ export interface WordPressSite {
     | "json-ld"
     | "manual"
     | "upload";
+  /** Square site icon saved beside the wordmark. The report uses it when clientLogoPrefer is icon. */
+  clientIconUrl?: string;
+  /** When the icon was last looked up (epoch ms), including a lookup that found none. */
+  clientIconFetchedAt?: number;
   /** Background box theme for client logo on executive report covers. Defaults to "black". */
   clientLogoBoxTheme?: "black" | "white";
 

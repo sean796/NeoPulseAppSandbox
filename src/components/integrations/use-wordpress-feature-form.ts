@@ -163,7 +163,7 @@ export function useWordPressFeatureForm({
       }
       populateFormFromSite(site);
       void (async () => {
-        if (!site.clientLogoUrl?.trim()) {
+        if (!site.clientLogoUrl?.trim() || (!site.clientIconUrl?.trim() && !site.clientIconFetchedAt)) {
           await fetchAndPersistMissingClientLogos([site]);
           reloadSitesFromStorage();
           const fresh = getStoredSites().find((s) => s.id === siteId) ?? site;

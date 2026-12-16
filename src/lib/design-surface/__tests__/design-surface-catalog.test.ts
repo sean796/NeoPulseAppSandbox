@@ -478,12 +478,13 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
   it("accepts the optional report spacing and accent controls and rejects values outside their bounds", () => {
     const out = runPhpPatchCases({
       ok: {
-        brand: { shareLinkDesign: "brand" },
+        brand: { shareLinkDesign: "brand", clientLogoPrefer: "icon" },
         shape: { kpiAccentLength: "stub" },
         layout: { cardGap: 16, cardPadding: 20, panelPadding: 24 },
         charts: { ppcKpiAccents: "design" },
       },
       badShare: { brand: { shareLinkDesign: "me" } },
+      badLogo: { brand: { clientLogoPrefer: "favicon" } },
       badAccent: { shape: { kpiAccentLength: "short" } },
       badGap: { layout: { cardGap: 7 } },
       badPad: { layout: { cardPadding: 33 } },
@@ -492,18 +493,20 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
     });
     expect(out.ok?.ok).toBe(true);
     const doc = out.ok?.doc as {
-      brand: { shareLinkDesign: string };
+      brand: { shareLinkDesign: string; clientLogoPrefer: string };
       shape: { kpiAccentLength: string };
       layout: { cardGap: number; cardPadding: number; panelPadding: number };
       charts: { ppcKpiAccents: string };
     };
     expect(doc.brand.shareLinkDesign).toBe("brand");
+    expect(doc.brand.clientLogoPrefer).toBe("icon");
     expect(doc.shape.kpiAccentLength).toBe("stub");
     expect(doc.layout.cardGap).toBe(16);
     expect(doc.layout.cardPadding).toBe(20);
     expect(doc.layout.panelPadding).toBe(24);
     expect(doc.charts.ppcKpiAccents).toBe("design");
     expect(out.badShare?.ok).toBe(false);
+    expect(out.badLogo?.ok).toBe(false);
     expect(out.badAccent?.ok).toBe(false);
     expect(out.badGap?.ok).toBe(false);
     expect(out.badPad?.ok).toBe(false);

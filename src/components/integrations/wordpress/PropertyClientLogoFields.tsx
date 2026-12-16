@@ -100,6 +100,8 @@ export function PropertyClientLogoFields({
       if (onPatchSite && patchSiteId) {
         onPatchSite(patchSiteId, {
           clientLogoSource: result.source,
+          clientIconUrl: result.iconUrl || undefined,
+          clientIconFetchedAt: Date.now(),
         });
       }
     } catch (e) {

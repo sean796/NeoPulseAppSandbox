@@ -78,10 +78,14 @@ export function slimSiteForLocalStorage(site: WordPressSite): WordPressSite {
     next = { ...site, sitemaps: sitemapRest };
   }
   const logoUrl = clientLogoUrlForLocalStorage(next.clientLogoUrl);
-  if (logoUrl === next.clientLogoUrl?.trim() || (!logoUrl && !next.clientLogoUrl?.trim())) {
-    return next;
+  if (!(logoUrl === next.clientLogoUrl?.trim() || (!logoUrl && !next.clientLogoUrl?.trim()))) {
+    next = { ...next, clientLogoUrl: logoUrl };
   }
-  return { ...next, clientLogoUrl: logoUrl };
+  const iconUrl = clientLogoUrlForLocalStorage(next.clientIconUrl);
+  if (!(iconUrl === next.clientIconUrl?.trim() || (!iconUrl && !next.clientIconUrl?.trim()))) {
+    next = { ...next, clientIconUrl: iconUrl };
+  }
+  return next;
 }
 
 /** Credentials + config only when slim payload still exceeds quota. */
@@ -125,6 +129,8 @@ export function minimalSiteForLocalStorage(site: WordPressSite): WordPressSite {
     clientLogoUrl: clientLogoUrlForLocalStorage(slim.clientLogoUrl),
     clientLogoSource: slim.clientLogoSource,
     clientLogoFetchedAt: slim.clientLogoFetchedAt,
+    clientIconUrl: clientLogoUrlForLocalStorage(slim.clientIconUrl),
+    clientIconFetchedAt: slim.clientIconFetchedAt,
     clientLogoBoxTheme: slim.clientLogoBoxTheme,
     profileTags: slim.profileTags,
     pluginAccessToken: slim.pluginAccessToken,

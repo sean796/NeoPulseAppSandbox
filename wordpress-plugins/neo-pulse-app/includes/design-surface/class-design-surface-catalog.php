@@ -79,6 +79,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 	public const CHART_GRID_STYLE_KEYS      = array( 'both', 'horizontal', 'none' );
 	public const CHART_GRID_DASH_KEYS       = array( 'solid', 'dashed', 'dotted' );
 	public const SHARE_LINK_DESIGN_KEYS     = array( 'creator', 'brand' );
+	public const CLIENT_LOGO_PREFER_KEYS    = array( 'logo', 'icon' );
 	public const KPI_ACCENT_LENGTH_KEYS     = array( 'full', 'stub' );
 	public const PPC_KPI_ACCENTS_KEYS       = array( 'fixed', 'design' );
 	public const CARD_GAP_MIN               = 8;
@@ -149,6 +150,7 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				'logoUrl'         => array( 'type' => 'string', 'maxLength' => 500, 'note' => 'https:// URL or empty string.' ),
 				'footerText'      => array( 'type' => 'string', 'maxLength' => 120 ),
 				'shareLinkDesign' => array( 'enum' => self::SHARE_LINK_DESIGN_KEYS, 'default' => 'creator', 'note' => 'On the client brand. creator keeps the login that issued the share link. brand skips that lookup and uses the client brand design.' ),
+				'clientLogoPrefer' => array( 'enum' => self::CLIENT_LOGO_PREFER_KEYS, 'default' => 'logo', 'note' => 'logo keeps the saved wordmark on the client report. icon shows the site square icon (clientIconUrl) and falls back to the wordmark when none is saved. Unset is logo. A manual or uploaded logo still wins.' ),
 			),
 			'shape'      => array(
 				'radius'          => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
@@ -368,6 +370,12 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			if ( 'shareLinkDesign' === $key ) {
 				if ( ! is_string( $value ) || ! in_array( $value, self::SHARE_LINK_DESIGN_KEYS, true ) ) {
 					return 'brand.shareLinkDesign must be creator or brand.';
+				}
+				continue;
+			}
+			if ( 'clientLogoPrefer' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::CLIENT_LOGO_PREFER_KEYS, true ) ) {
+					return 'brand.clientLogoPrefer must be logo or icon.';
 				}
 				continue;
 			}

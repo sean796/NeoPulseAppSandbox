@@ -23,6 +23,7 @@ import {
   WhiteLabelTableToolbar,
 } from "@/components/white-label-report/WhiteLabelPaginatedTableBar";
 import { useWhiteLabelPaginatedList } from "@/components/white-label-report/white-label-paginated-list";
+import { resolveClientReportLogoUrl, type ClientLogoPrefer } from "@/lib/integrations/client-site-logo";
 import { cn } from "@/lib/utils";
 import {
   buildWhiteLabelClientPath,
@@ -139,6 +140,7 @@ export function WhiteLabelAccountsGrid({
   startDate,
   endDate,
   onSelectAccount,
+  clientLogoPrefer,
 }: {
   overview: WhiteLabelAccountsOverview;
   agencyToken?: string;
@@ -146,6 +148,8 @@ export function WhiteLabelAccountsGrid({
   endDate: string;
   /** When set (embedded hub), select in-place instead of navigating to a share URL. */
   onSelectAccount?: (card: WhiteLabelAccountCard) => void;
+  /** Unset keeps today's wordmark. */
+  clientLogoPrefer?: ClientLogoPrefer;
 }) {
   const matchAccount = useCallback(
     (card: WhiteLabelAccountCard, q: string) =>
@@ -211,6 +215,12 @@ export function WhiteLabelAccountsGrid({
                     endDate,
                   });
                 };
+                const logoSrc = resolveClientReportLogoUrl({
+                  clientLogoUrl: card.site.clientLogoUrl,
+                  clientIconUrl: card.site.clientIconUrl,
+                  clientLogoSource: card.site.clientLogoSource,
+                  prefer: clientLogoPrefer,
+                });
                 const body = (
                   <>
                     <div className="mb-2.5 flex items-start justify-between gap-2">
@@ -222,9 +232,9 @@ export function WhiteLabelAccountsGrid({
                           {card.site.siteUrl}
                         </p>
                       </div>
-                      {card.site.clientLogoUrl ? (
+                      {logoSrc ? (
                         <img
-                          src={card.site.clientLogoUrl}
+                          src={logoSrc}
                           alt=""
                           width={32}
                           height={32}
@@ -298,7 +308,7 @@ export function WhiteLabelAccountsGrid({
                     <div
                       className={cn(
                         "absolute top-3.5",
-                        card.site.clientLogoUrl ? "right-12" : "right-3.5",
+                        logoSrc ? "right-12" : "right-3.5",
                       )}
                     >
                       <AccountCardCopyLinkButton
