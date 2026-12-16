@@ -28,7 +28,7 @@ function MetricPill({ pill }: { pill: DeltaPill | null }): React.ReactElement | 
   if (!pill) return null;
   return (
     <span
-      className="shrink-0 rounded-full px-2.5 py-0.5 text-base font-bold tabular-nums whitespace-nowrap"
+      className="shrink-0 rounded-md px-2.5 py-0.5 text-base font-bold tabular-nums whitespace-nowrap"
       style={{ background: pill.bg, color: pill.fg }}
     >
       {pill.label}

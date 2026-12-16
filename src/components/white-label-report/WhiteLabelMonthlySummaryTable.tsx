@@ -1,5 +1,6 @@
 import {
   WL_PANEL,
+  WL_PANEL_PAD,
   WL_TABLE,
   WL_TD,
   WL_TH,
@@ -31,7 +32,7 @@ export function WhiteLabelMonthlySummaryTable<T extends WhiteLabelMonthCoverage>
   return (
     <div className="space-y-2.5">
       <WhiteLabelSectionHeading title={title} />
-      <div className={cn(WL_PANEL, "overflow-x-auto p-3.5")}>
+      <div className={cn(WL_PANEL, "overflow-x-auto", WL_PANEL_PAD)}>
         <table className={WL_TABLE}>
           <thead>
             <tr>

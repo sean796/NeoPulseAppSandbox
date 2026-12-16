@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { useLocation, useNavigate } from "react-router-dom";
 import { requestPressReleaseCompose } from "@/components/keyword-research/bulk/studio-editor-modes";
 import { writeStoredBlogGeneratorSection } from "@/components/blog-generator/blog-generator-sections";
-import { Pencil, Plug, Plus, Save, Settings, Sparkles, Trash2 } from "lucide-react";
+import { FileStack, Pencil, Plug, Plus, Save, Settings, Sparkles, Trash2 } from "lucide-react";
 import { runSemrushSafeFix } from "@/lib/semrush-safe-fix/semrush-safe-fix-api";
 import { runPostsContentGapCheck } from "@/lib/posts-content-gap/posts-content-gap-api";
 import { runEntitiesContentGapCheck } from "@/lib/entities-content-gap/entities-content-gap-api";
@@ -51,7 +51,9 @@ import { propertyHostingLabel } from "./property-profile-view-model";
 import { MasterInstructionsSection } from "./MasterInstructionsSection";
 import { PropertyClientReport } from "./PropertyClientReport";
 import {
+  PROPERTY_CANDY_ICON_ADD,
   PROPERTY_CANDY_ICON_DELETE,
+  PROPERTY_CANDY_ICON_FILL_POSTS,
   PROPERTY_CANDY_ICON_SETTINGS,
   PROPERTY_CANDY_ICON_SKILLS,
 } from "./property-candy-icon-btn";
@@ -282,6 +284,8 @@ export function PropertyOverviewSection({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [fillShortcutBusy, setFillShortcutBusy] = useState(false);
+  const fillShortcutBusyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [editingIntegration, setEditingIntegration] = useState<"ga4" | "ads" | "gbp" | "semrush" | null>(null);
   const { activeTeam } = useTeam();
   const { sites } = useWordPressSites();
@@ -1354,6 +1358,7 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
+            className={PROPERTY_CANDY_ICON_ADD}
             aria-label="Add keyword"
             onClick={() =>
               commitKeywordRows([
@@ -1410,6 +1415,7 @@ export function PropertyOverviewSection({
               variant="tool"
               size="icon"
               icon={Trash2}
+              className={PROPERTY_CANDY_ICON_DELETE}
               aria-label={`Remove keyword ${idx + 1}`}
               onClick={() => commitKeywordRows(keywordRows.filter((_, i) => i !== idx))}
             />
@@ -1419,6 +1425,7 @@ export function PropertyOverviewSection({
                 variant="tool"
                 size="icon"
                 icon={Plus}
+                className={PROPERTY_CANDY_ICON_ADD}
                 aria-label="Add keyword"
                 onClick={() =>
                   commitKeywordRows([
@@ -1462,6 +1469,7 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
+            className={PROPERTY_CANDY_ICON_ADD}
             aria-label="Add location"
             onClick={() => {
               const country = countryDraft.trim();
@@ -1535,6 +1543,7 @@ export function PropertyOverviewSection({
               variant="tool"
               size="icon"
               icon={Trash2}
+              className={PROPERTY_CANDY_ICON_DELETE}
               aria-label={`Remove location ${idx + 2}`}
               onClick={() =>
                 commitExtraLocations(extraLocationRows.filter((_, i) => i !== idx))
@@ -1546,6 +1555,7 @@ export function PropertyOverviewSection({
                 variant="tool"
                 size="icon"
                 icon={Plus}
+                className={PROPERTY_CANDY_ICON_ADD}
                 aria-label="Add location"
                 onClick={() => {
                   const nextCountry = row.country?.trim() || countryDraft.trim();
@@ -1691,6 +1701,7 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
+            className={PROPERTY_CANDY_ICON_ADD}
             aria-label="Add keyword"
             onClick={() =>
               commitKeywordRows([
@@ -1732,6 +1743,7 @@ export function PropertyOverviewSection({
                 variant="tool"
                 size="icon"
                 icon={Trash2}
+                className={PROPERTY_CANDY_ICON_DELETE}
                 aria-label={`Remove keyword ${idx + 1}`}
                 onClick={() => commitKeywordRows(keywordRows.filter((_, i) => i !== idx))}
               />
@@ -1764,6 +1776,7 @@ export function PropertyOverviewSection({
             variant="tool"
             size="icon"
             icon={Plus}
+            className={PROPERTY_CANDY_ICON_ADD}
             aria-label="Add location"
             onClick={() => {
               const country = countryDraft.trim();
@@ -1841,6 +1854,7 @@ export function PropertyOverviewSection({
                   variant="tool"
                   size="icon"
                   icon={Trash2}
+                  className={PROPERTY_CANDY_ICON_DELETE}
                   aria-label={`Remove location ${idx + 2}`}
                   onClick={() =>
                     commitExtraLocations(extraLocationRows.filter((_, i) => i !== idx))
@@ -1893,15 +1907,18 @@ export function PropertyOverviewSection({
     readSiteServiceState(site),
     additionalLocations.length,
   );
-  const openSideDrawer = useCallback((next: "settings" | "integrations" | "skills" | "delete" | null) => {
-    setSettingsOpen(next === "settings");
-    setIntegrationsOpen(next === "integrations");
-    setSkillsOpen(next === "skills");
-    setDeleteOpen(next === "delete");
-    if (next) {
-      window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: next } }));
-    }
-  }, []);
+  const openSideDrawer = useCallback(
+    (next: "settings" | "integrations" | "skills" | "delete" | null) => {
+      setSettingsOpen(next === "settings");
+      setIntegrationsOpen(next === "integrations");
+      setSkillsOpen(next === "skills");
+      setDeleteOpen(next === "delete");
+      if (next) {
+        window.dispatchEvent(new CustomEvent("neo-pulse:left-sidebar-open", { detail: { source: next } }));
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     // Settings is the edit surface: opening enters edit mode, closing leaves it.
@@ -1923,8 +1940,51 @@ export function PropertyOverviewSection({
     return () => window.removeEventListener("neo-pulse:left-sidebar-open", onOtherSidebar);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (fillShortcutBusyTimerRef.current) {
+        clearTimeout(fillShortcutBusyTimerRef.current);
+        fillShortcutBusyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const runFillPostsAndEntities = () => {
+    if (fillShortcutBusy) return;
+    setFillShortcutBusy(true);
+    if (fillShortcutBusyTimerRef.current) {
+      clearTimeout(fillShortcutBusyTimerRef.current);
+      fillShortcutBusyTimerRef.current = null;
+    }
+    try {
+      startPostsContentGap();
+      startEntitiesContentGap();
+    } catch {
+      setFillShortcutBusy(false);
+      return;
+    }
+    fillShortcutBusyTimerRef.current = setTimeout(() => {
+      setFillShortcutBusy(false);
+      fillShortcutBusyTimerRef.current = null;
+    }, 1500);
+  };
+
   const compactActionButtons = (
     <>
+      <button
+        type="button"
+        title="Fill Posts & Entities"
+        aria-label="Fill Posts & Entities"
+        className={cn(
+          PROPERTY_CANDY_ICON_FILL_POSTS,
+          fillShortcutBusy && "animate-meta-opt-breathe",
+        )}
+        disabled={fillShortcutBusy}
+        aria-busy={fillShortcutBusy}
+        onClick={() => runFillPostsAndEntities()}
+      >
+        <FileStack className="h-4 w-4 shrink-0" />
+      </button>
       <button
         type="button"
         title="Skills & Integrations"

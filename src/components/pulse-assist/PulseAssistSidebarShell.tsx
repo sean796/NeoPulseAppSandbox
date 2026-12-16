@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Download, Sparkles, Trash2, X } from "lucide-react";
 import { useAgentRunsContext } from "@/contexts/use-agent-runs-context";
@@ -14,13 +14,15 @@ import { PulseAssistHeaderActionsProvider } from "./pulse-assist-header-actions"
 import { usePulseAssistHeaderActions } from "./pulse-assist-header-actions-context";
 import type { PulseAssistLayout } from "./PulseAssistRoot";
 import { type SidebarPanel } from "@/lib/pulse-assist/storage";
+import {
+  PROPERTY_CANDY_ICON_CLOSE,
+  PROPERTY_CANDY_ICON_DELETE,
+  PROPERTY_CANDY_ICON_DOWNLOAD,
+  PROPERTY_CANDY_TAB_BOARD,
+  PROPERTY_CANDY_TAB_IDLE,
+  PROPERTY_CANDY_TAB_TASKS,
+} from "@/components/integrations/wordpress/property-candy-icon-btn";
 import "./pulse-assist-theme.css";
-
-const HEADER_ICON_CHIP =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white";
-
-const CANDY_PANEL_PILL =
-  "inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-base font-medium transition-colors";
 
 type PulseAssistSidebarShellProps = {
   layout?: PulseAssistLayout;
@@ -83,7 +85,7 @@ function ShortcutLaunchers({
   const tasksButton = (
     <button type="button"
       onClick={onOpenTasks}
-      className={launcherClass}
+      className={cn(launcherClass, "pulse-assist-launcher--tasks")}
       aria-label="Open Task Manager"
       aria-expanded={false}
       aria-controls="neo-pulse-sidebar-panel"
@@ -95,7 +97,7 @@ function ShortcutLaunchers({
   const assistButton = (
     <button type="button"
       onClick={onOpenAssist}
-      className={launcherClass}
+      className={cn(launcherClass, "pulse-assist-launcher--assist")}
       aria-label={`Open ${NEO_PULSE_ASSIST_LABEL}`}
       aria-expanded={false}
       aria-controls="neo-pulse-sidebar-panel"
@@ -220,12 +222,7 @@ export function PulseAssistSidebarShell({
                   type="button"
                   role="tab"
                   aria-selected={panel === "assist"}
-                  className={cn(
-                    CANDY_PANEL_PILL,
-                    panel === "assist"
-                      ? "bg-zinc-600 text-white"
-                      : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
-                  )}
+                  className={cn(panel === "assist" ? PROPERTY_CANDY_TAB_BOARD : PROPERTY_CANDY_TAB_IDLE)}
                   onClick={() => onPanelChange("assist")}
                 >
                   Assist
@@ -234,12 +231,7 @@ export function PulseAssistSidebarShell({
                   type="button"
                   role="tab"
                   aria-selected={panel === "tasks"}
-                  className={cn(
-                    CANDY_PANEL_PILL,
-                    panel === "tasks"
-                      ? "bg-zinc-600 text-white"
-                      : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white",
-                  )}
+                  className={cn(panel === "tasks" ? PROPERTY_CANDY_TAB_TASKS : PROPERTY_CANDY_TAB_IDLE)}
                   onClick={() => onPanelChange("tasks")}
                 >
                   Tasks
@@ -270,7 +262,7 @@ export function PulseAssistSidebarShell({
             onClick={() => onOpenChange(false)}
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
-            className="pulse-assist-panel-close-tab absolute right-full top-1/2 z-40 flex h-16 w-8 -translate-y-1/2 items-center justify-center rounded-l-md border-0 bg-black text-white"
+            className="pulse-assist-panel-close-tab absolute right-full top-1/2 z-40 flex h-16 w-8 -translate-y-1/2 items-center justify-center rounded-l-md border-0"
           >
             <ChevronRight className="h-6 w-6 shrink-0" aria-hidden />
           </button>
@@ -300,7 +292,7 @@ function SidebarIconCluster({
       <PulseAssistClock className="shrink-0" />
       <button
         type="button"
-        className={HEADER_ICON_CHIP}
+        className={PROPERTY_CANDY_ICON_DOWNLOAD}
         aria-label="Download debug log"
         title="Download debug log"
         onClick={() => actions?.get().downloadDebug()}
@@ -309,7 +301,7 @@ function SidebarIconCluster({
       </button>
       <button
         type="button"
-        className={HEADER_ICON_CHIP}
+        className={PROPERTY_CANDY_ICON_DELETE}
         aria-label={panel === "tasks" ? "Delete all tasks" : "Clear chat history"}
         title={panel === "tasks" ? "Delete all tasks" : "Clear chat history"}
         onClick={() => {
@@ -325,7 +317,7 @@ function SidebarIconCluster({
       {isMobile ? (
         <button
           type="button"
-          className={HEADER_ICON_CHIP}
+          className={PROPERTY_CANDY_ICON_CLOSE}
           onClick={onClose}
           aria-label="Close sidebar"
           title="Close sidebar"

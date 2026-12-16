@@ -189,6 +189,15 @@ describe("task-summary-email-sources multi-client", () => {
       ]),
     ).toBe(labeledDoc);
     expect(
+      primaryTaskDocumentUrl([
+        {
+          url: "https://docs.google.com/document/d/doc-old-money-audit/edit",
+          label: "Money Pages AISEO Audit",
+        },
+        { url: labeledDoc, label: "Exact Before and After (Google Doc)" },
+      ]),
+    ).toBe(labeledDoc);
+    expect(
       extractGoogleDocUrlFromText(`Brief: ${descDoc}. Live verified.`),
     ).toBe(descDoc);
 

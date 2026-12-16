@@ -75,13 +75,20 @@ function siteNameFor(
   return siteNameById?.get(id) ?? id;
 }
 
+/** Prefer Exact Before/After + Fix Brief (new proof / new scores). Never treat Money Pages AISEO Audit scorecards as primary. */
 const PREFERRED_DOC_LABEL_HINTS = [
   "before and after",
+  "changes log",
+  "fix brief",
   "hand-off",
   "handoff",
-  "audit",
-  "report",
-  "brief",
+];
+
+const OLD_SCORECARD_DOC_LABEL_HINTS = [
+  "money pages aiseo audit",
+  "money-page aiseo audit",
+  "money page aiseo audit",
+  "money-pages aiseo audit",
 ];
 
 /** Extract the first Google Docs or Drive URL embedded inside free text (task description or note). */
@@ -120,13 +127,19 @@ export function primaryTaskDocumentUrl(
     valid.push({ url, label });
   }
   if (valid.length === 0) return undefined;
+  const isOldScorecard = (label: string) =>
+    OLD_SCORECARD_DOC_LABEL_HINTS.some((hint) => label.includes(hint));
   const preferredDoc = valid.find(
     (entry) =>
       entry.url.toLowerCase().includes("docs.google.com") &&
+      !isOldScorecard(entry.label) &&
       PREFERRED_DOC_LABEL_HINTS.some((hint) => entry.label.includes(hint)),
   );
   if (preferredDoc) return preferredDoc.url;
-  const doc = valid.find((entry) => entry.url.toLowerCase().includes("docs.google.com"));
+  const doc = valid.find(
+    (entry) =>
+      entry.url.toLowerCase().includes("docs.google.com") && !isOldScorecard(entry.label),
+  );
   if (doc) return doc.url;
   const drive = valid.find((entry) => entry.url.toLowerCase().includes("drive.google.com"));
   if (drive) return drive.url;

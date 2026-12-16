@@ -78,6 +78,15 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 	public const TABLE_STYLE_KEYS           = array( 'striped', 'bordered', 'minimal' );
 	public const CHART_GRID_STYLE_KEYS      = array( 'both', 'horizontal', 'none' );
 	public const CHART_GRID_DASH_KEYS       = array( 'solid', 'dashed', 'dotted' );
+	public const SHARE_LINK_DESIGN_KEYS     = array( 'creator', 'brand' );
+	public const KPI_ACCENT_LENGTH_KEYS     = array( 'full', 'stub' );
+	public const PPC_KPI_ACCENTS_KEYS       = array( 'fixed', 'design' );
+	public const CARD_GAP_MIN               = 8;
+	public const CARD_GAP_MAX               = 32;
+	public const CARD_PADDING_MIN           = 8;
+	public const CARD_PADDING_MAX           = 32;
+	public const PANEL_PADDING_MIN          = 8;
+	public const PANEL_PADDING_MAX          = 40;
 
 	public const RADIUS_MIN = 0;
 	public const RADIUS_MAX = 24;
@@ -135,18 +144,20 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			'groups'     => self::GROUPS,
 			'color'      => self::COLOR_KEYS,
 			'brand'      => array(
-				'name'         => array( 'type' => 'string', 'maxLength' => 80, 'note' => 'Empty string inherits default.' ),
-				'accentPrefix' => array( 'type' => 'string', 'maxLength' => 24 ),
-				'logoUrl'      => array( 'type' => 'string', 'maxLength' => 500, 'note' => 'https:// URL or empty string.' ),
-				'footerText'   => array( 'type' => 'string', 'maxLength' => 120 ),
+				'name'            => array( 'type' => 'string', 'maxLength' => 80, 'note' => 'Empty string inherits default.' ),
+				'accentPrefix'    => array( 'type' => 'string', 'maxLength' => 24 ),
+				'logoUrl'         => array( 'type' => 'string', 'maxLength' => 500, 'note' => 'https:// URL or empty string.' ),
+				'footerText'      => array( 'type' => 'string', 'maxLength' => 120 ),
+				'shareLinkDesign' => array( 'enum' => self::SHARE_LINK_DESIGN_KEYS, 'default' => 'creator', 'note' => 'On the client brand. creator keeps the login that issued the share link. brand skips that lookup and uses the client brand design.' ),
 			),
 			'shape'      => array(
-				'radius'         => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
-				'controlRadius'  => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
-				'borderWidth'    => array( 'min' => self::BORDER_WIDTH_MIN, 'max' => self::BORDER_WIDTH_MAX, 'unit' => 'px' ),
-				'kpiAccentBar'   => self::KPI_ACCENT_BAR_KEYS,
-				'kpiAccentWidth' => array( 'min' => self::KPI_ACCENT_WIDTH_MIN, 'max' => self::KPI_ACCENT_WIDTH_MAX, 'unit' => 'px' ),
-				'shadow'         => self::SHADOW_KEYS,
+				'radius'          => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
+				'controlRadius'   => array( 'min' => self::RADIUS_MIN, 'max' => self::RADIUS_MAX, 'unit' => 'px' ),
+				'borderWidth'     => array( 'min' => self::BORDER_WIDTH_MIN, 'max' => self::BORDER_WIDTH_MAX, 'unit' => 'px' ),
+				'kpiAccentBar'    => self::KPI_ACCENT_BAR_KEYS,
+				'kpiAccentWidth'  => array( 'min' => self::KPI_ACCENT_WIDTH_MIN, 'max' => self::KPI_ACCENT_WIDTH_MAX, 'unit' => 'px' ),
+				'kpiAccentLength' => array( 'enum' => self::KPI_ACCENT_LENGTH_KEYS, 'default' => 'full', 'note' => 'stub is a 32px bar, kpiAccentWidth thick, rounded ends, starting at the card inner padding.' ),
+				'shadow'          => self::SHADOW_KEYS,
 			),
 			'type'       => array(
 				'fontFamily'        => array( 'type' => 'google-font-family', 'note' => 'Any family from list_google_fonts (Google Fonts or Segoe UI).' ),
@@ -163,15 +174,19 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 				'headerStyle'         => self::HEADER_STYLE_KEYS,
 				'sectionHeadingStyle' => self::SECTION_HEADING_STYLE_KEYS,
 				'tableStyle'          => self::TABLE_STYLE_KEYS,
+				'cardGap'             => array( 'min' => self::CARD_GAP_MIN, 'max' => self::CARD_GAP_MAX, 'unit' => 'px', 'default' => 12, 'note' => 'KPI card grid gap. Unset keeps today\'s gap-3. Density does not change this.' ),
+				'cardPadding'         => array( 'min' => self::CARD_PADDING_MIN, 'max' => self::CARD_PADDING_MAX, 'unit' => 'px', 'default' => 14, 'note' => 'Padding inside KPI cards. Unset keeps today\'s p-3.5.' ),
+				'panelPadding'        => array( 'min' => self::PANEL_PADDING_MIN, 'max' => self::PANEL_PADDING_MAX, 'unit' => 'px', 'default' => 14, 'note' => 'Padding inside report panels (tables, charts, brand list). Unset keeps today\'s padding.' ),
 			),
 			'charts'     => array(
-				'palette'     => array( 'type' => 'color[]', 'minItems' => self::CHART_PALETTE_MIN, 'maxItems' => self::CHART_PALETTE_MAX ),
-				'strokeWidth' => array( 'min' => self::CHART_STROKE_MIN, 'max' => self::CHART_STROKE_MAX, 'unit' => 'px' ),
-				'barRadius'   => array( 'min' => self::CHART_BAR_RADIUS_MIN, 'max' => self::CHART_BAR_RADIUS_MAX, 'unit' => 'px' ),
-				'gridStyle'   => self::CHART_GRID_STYLE_KEYS,
-				'gridDash'    => self::CHART_GRID_DASH_KEYS,
-				'fillOpacity' => array( 'min' => 0, 'max' => 1 ),
-				'showDots'    => array( 'type' => 'boolean' ),
+				'palette'       => array( 'type' => 'color[]', 'minItems' => self::CHART_PALETTE_MIN, 'maxItems' => self::CHART_PALETTE_MAX ),
+				'strokeWidth'   => array( 'min' => self::CHART_STROKE_MIN, 'max' => self::CHART_STROKE_MAX, 'unit' => 'px' ),
+				'barRadius'     => array( 'min' => self::CHART_BAR_RADIUS_MIN, 'max' => self::CHART_BAR_RADIUS_MAX, 'unit' => 'px' ),
+				'gridStyle'     => self::CHART_GRID_STYLE_KEYS,
+				'gridDash'      => self::CHART_GRID_DASH_KEYS,
+				'fillOpacity'   => array( 'min' => 0, 'max' => 1 ),
+				'showDots'      => array( 'type' => 'boolean' ),
+				'ppcKpiAccents' => array( 'enum' => self::PPC_KPI_ACCENTS_KEYS, 'default' => 'fixed', 'note' => 'design maps green to accentPrimary, olive to accentSecondary, sky to sectionNews, amber to sectionImmediate.' ),
 			),
 			'visibility' => array(
 				'tabs'     => self::TAB_KEYS,
@@ -350,6 +365,12 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 		}
 		$limits = array( 'name' => 80, 'accentPrefix' => 24, 'logoUrl' => 500, 'footerText' => 120 );
 		foreach ( $section as $key => $value ) {
+			if ( 'shareLinkDesign' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::SHARE_LINK_DESIGN_KEYS, true ) ) {
+					return 'brand.shareLinkDesign must be creator or brand.';
+				}
+				continue;
+			}
 			if ( ! array_key_exists( $key, $limits ) ) {
 				return 'Unknown brand control: ' . (string) $key;
 			}
@@ -389,6 +410,10 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			} elseif ( 'kpiAccentBar' === $key ) {
 				if ( ! is_string( $value ) || ! in_array( $value, self::KPI_ACCENT_BAR_KEYS, true ) ) {
 					return 'shape.kpiAccentBar must be top, left, or none.';
+				}
+			} elseif ( 'kpiAccentLength' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::KPI_ACCENT_LENGTH_KEYS, true ) ) {
+					return 'shape.kpiAccentLength must be full or stub.';
 				}
 			} elseif ( 'shadow' === $key ) {
 				if ( ! is_string( $value ) || ! in_array( $value, self::SHADOW_KEYS, true ) ) {
@@ -460,7 +485,18 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			'sectionHeadingStyle' => self::SECTION_HEADING_STYLE_KEYS,
 			'tableStyle'          => self::TABLE_STYLE_KEYS,
 		);
+		$pixels = array(
+			'cardGap'      => array( self::CARD_GAP_MIN, self::CARD_GAP_MAX ),
+			'cardPadding'  => array( self::CARD_PADDING_MIN, self::CARD_PADDING_MAX ),
+			'panelPadding' => array( self::PANEL_PADDING_MIN, self::PANEL_PADDING_MAX ),
+		);
 		foreach ( $section as $key => $value ) {
+			if ( isset( $pixels[ $key ] ) ) {
+				if ( ! is_int( $value ) || $value < $pixels[ $key ][0] || $value > $pixels[ $key ][1] ) {
+					return 'layout.' . $key . ' must be a whole number from ' . $pixels[ $key ][0] . ' to ' . $pixels[ $key ][1] . '.';
+				}
+				continue;
+			}
 			if ( ! array_key_exists( $key, $enums ) ) {
 				return 'Unknown layout control: ' . (string) $key;
 			}
@@ -514,6 +550,10 @@ class Neo_Pulse_App_Design_Surface_Catalog {
 			} elseif ( 'showDots' === $key ) {
 				if ( ! is_bool( $value ) ) {
 					return 'charts.showDots must be true or false.';
+				}
+			} elseif ( 'ppcKpiAccents' === $key ) {
+				if ( ! is_string( $value ) || ! in_array( $value, self::PPC_KPI_ACCENTS_KEYS, true ) ) {
+					return 'charts.ppcKpiAccents must be fixed or design.';
 				}
 			} else {
 				return 'Unknown charts control: ' . (string) $key;

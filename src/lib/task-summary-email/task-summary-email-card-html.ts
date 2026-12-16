@@ -143,7 +143,7 @@ function escapeHtml(value: string): string {
 
 function pillHtml(pill: DeltaPill | null): string {
   if (!pill) return "";
-  return `<span style="${FONT}display:inline-block;font-size:11px;font-weight:700;line-height:1.2;color:${pill.fg};background:${pill.bg};border-radius:999px;padding:3px 8px;white-space:nowrap;">${escapeHtml(pill.label)}</span>`;
+  return `<span style="${FONT}display:inline-block;font-size:11px;font-weight:700;line-height:1.2;color:${pill.fg};background:${pill.bg};border-radius:6px;padding:3px 8px;white-space:nowrap;">${escapeHtml(pill.label)}</span>`;
 }
 
 function barHtml(widthPct: number, fill: string, height = 8): string {

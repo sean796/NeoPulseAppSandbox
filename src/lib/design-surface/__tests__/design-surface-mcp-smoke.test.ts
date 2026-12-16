@@ -42,6 +42,7 @@ describe("design surface widget ops & MCP smoke tests (PHP CLI)", () => {
         public static function viewer_can_see_user( int $v, int $u ): bool { return $v === 1 || $v === $u; }
         public static function get_brand_by_slug( string $slug ) { return null; }
         public static function save_brand_design( int $id, array $doc, int $actor ): void {}
+        public static function token_write_denied( string $target ): ?string { return null; }
       }
       class Neo_Pulse_App_Design_Surface_Revisions {
         public static $records = array();

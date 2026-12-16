@@ -23,7 +23,7 @@ describe("openRouterPromptText", () => {
 });
 
 describe("buildOpenRouterAppChatRequestBody", () => {
-  it("uses system and user when messages are omitted and always maxes out maxTokens", () => {
+  it("uses system and user when messages are omitted and honors requested maxTokens", () => {
     const body = buildOpenRouterAppChatRequestBody({
       model: "test/model",
       system: "sys",
@@ -33,8 +33,9 @@ describe("buildOpenRouterAppChatRequestBody", () => {
     expect(body.system).toBe("sys");
     expect(body.user).toBe("usr");
     expect(body.messages).toBeUndefined();
-    expect(body.maxTokens).toBe(MAX_OUTPUT_TOKENS);
-    expect(clampOpenRouterMaxTokens(512)).toBe(openRouterMaxOutputTokens());
+    expect(body.maxTokens).toBe(100);
+    expect(clampOpenRouterMaxTokens(512)).toBe(512);
+    expect(clampOpenRouterMaxTokens(MAX_OUTPUT_TOKENS + 1)).toBe(openRouterMaxOutputTokens());
   });
 
   it("prefers non-empty messages over empty system/user", () => {

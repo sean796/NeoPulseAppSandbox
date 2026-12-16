@@ -212,7 +212,7 @@
     },
     {
       "id": "reporting.overview.recent-trend",
-      "description": "Scores last-7-day GA4, GSC, GBP, AI, and leads signals for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
+      "description": "Scores multi-horizon GA4, GSC, GBP, AI, and leads signals (d7, d14, 4-week slope, d28, month) for each client, then writes Trending up, Trending down, or Holding plus a news-bulletin ticker.",
       "path": "src/lib/reporting/reporting-recent-trend.ts"
     },
     {

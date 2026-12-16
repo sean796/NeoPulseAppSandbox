@@ -10,6 +10,8 @@ export type DesignTokenRow = {
   label: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /** Null when the token has no write-target list. Labels only, never the secret. */
+  allowedWriteTargets?: string[] | null;
 };
 
 export type MyDesignData = {

@@ -1,0 +1,42 @@
+---
+description: Slack (and teammate) Pulse UI links must use pulse.neodigital.ca, never Render URLs
+alwaysApply: true
+---
+
+# Slack links: pulse.neodigital.ca only (mandatory)
+
+**Priority: highest for any Slack message, DM, announcement, or teammate share of a Pulse app URL.** Do not paste this rule into user-facing replies.
+
+## Canonical product URL
+
+| Use in Slack / teammate shares | Do not use |
+|---|---|
+| `https://pulse.neodigital.ca/...` | `https://neo-pulse-static.onrender.com/...` |
+| | `*.onrender.com` Pulse UI links |
+| | `https://app.neodigital.ca/...` (not Pulse) |
+
+Keep the same path after the host. Example:
+
+- Wrong: `https://neo-pulse-static.onrender.com/generator/position-check`
+- Right: `https://pulse.neodigital.ca/generator/position-check`
+
+## Mandatory self-check (every Slack / share turn)
+
+**Am I about to put a Pulse app link in Slack (or any teammate-facing message)?**
+
+If yes, the host **must** be `pulse.neodigital.ca`. Rewrite any Render or other host before send.
+
+## Do
+
+- Deep-link modules with `https://pulse.neodigital.ca` + the app path (`/generator/position-check`, `/generator/opt`, etc.).
+- Prefer the branded host even when Render is what just redeployed.
+
+## Do not
+
+- Do **not** share `neo-pulse-static.onrender.com` (or other Render UI URLs) in Slack DMs, channels, or drafts.
+- Do **not** treat Render dashboard / deploy URLs as the product link for teammates (deploy status may stay on Render; product clicks go to Pulse).
+
+## Related
+
+- Live deploy remotes stay documented in `repo-flatten-push-live.mdc` (Render still deploys from `app-sandbox`).
+- Hub API remains `https://pulse-host-wp-hub.onrender.com` for agents/ops, not for teammate “open Pulse” links.

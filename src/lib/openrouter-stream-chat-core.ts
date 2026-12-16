@@ -78,8 +78,9 @@ export async function streamOpenRouterChatCompletionCore({
   onContentChunk,
   onFinishReason,
 }: StreamOpenRouterCoreParams): Promise<{ content: string; isGenerating: boolean; finishReason?: string }> {
-  const safeMaxTokens = openRouterMaxOutputTokens();
-  void maxTokens;
+  const safeMaxTokens = clampOpenRouterMaxTokens(
+    Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : openRouterMaxOutputTokens(),
+  );
   const resolvedKey = (apiKey.trim() || getOpenRouterApiKeyForApp()).trim();
   const category =
     typeof agentCategory === "string" && agentCategory.trim() ? agentCategory.trim() : undefined;

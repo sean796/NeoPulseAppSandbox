@@ -12,7 +12,6 @@ import { WhiteLabelLocalGridSection } from "@/components/white-label-report/Whit
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
 import { WhiteLabelTasksSection } from "@/components/white-label-report/WhiteLabelTasksSection";
 import { WhiteLabelAccountsGrid } from "@/components/white-label-report/WhiteLabelAccountsGrid";
-import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/WhiteLabelTaskGoalsSection";
 import { fetchSiteOutcomes, type SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
 import { ReportingStudioSplashOverlay } from "@/components/white-label-report/ReportingStudioSplashOverlay";
 import { Ga4ReportingDateRangePopover } from "@/components/research/reporting/Ga4ReportingDateRangePopover";
@@ -568,6 +567,7 @@ export default function WhiteLabelReportPage({
     <div
       className={cn(
         "text-base",
+        theme.kpiAccentLength === "stub" && "wl-kpi-accent-stub",
         embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex h-dvh flex-col overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]",
       )}
       style={themeVars}

@@ -17,7 +17,7 @@ describe("Property client metric tiles", () => {
     expect(report).toContain("weekDeltaPill(m?.sessions7dPct ?? null)");
     expect(report).toContain("RecentTrendChip");
     expect(report).toContain("tone={clientCard?.tone ?? null}");
-    expect(report).toContain("RecentTrendTicker");
+    expect(report).not.toContain("RecentTrendTicker");
     expect(report).toContain("grid-cols-3");
     expect(report).toContain("overflow-hidden");
     expect(report).not.toContain("{tone.label}");

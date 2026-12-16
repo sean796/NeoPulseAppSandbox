@@ -1,8 +1,8 @@
 /**
- * Week-first recent trend for portfolio clients.
- * Direction is deterministic from last-7-day family votes; OpenRouter writes
- * the news-bulletin ticker only. Cached by packet fingerprint so dashboard,
- * property cards, and the hub share one verdict.
+ * Multi-horizon recent trend for portfolio clients.
+ * Direction is deterministic from d7/d14/4-week slope/d28/month family scores;
+ * OpenRouter writes the news-bulletin ticker only. Cached by packet fingerprint
+ * so dashboard, property cards, and the hub share one verdict.
  */
 
 import { z } from "zod";
@@ -12,18 +12,18 @@ import { readScopedStorage, writeScopedStorage } from "@/lib/reporting/user-cach
 import {
   baselineClientCards,
   type SummaryPair,
+  type SummaryTrendHorizon,
   type SummaryWindow,
   type WeeklySummaryMetrics,
 } from "@/lib/task-summary-email/task-summary-email-metrics";
 import { GA4_GSC_CHANNEL_SOURCE_PROMPT } from "@/lib/reporting/reporting-overview-brief";
+import {
+  scoreClientTrend,
+  type RecentTrendDirection as ScorerDirection,
+} from "@/lib/reporting/reporting-trend-scorer";
 
-export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v3";
+export const REPORTING_RECENT_TREND_CACHE_KEY = "neo-pulse-reporting-recent-trend:v4";
 export const RECENT_TREND_UNAVAILABLE = "Recent trend unavailable";
-
-/** Absolute week pct at or above this band counts as an up/down vote (flat abstains). */
-export const WEEK_TREND_VOTE_MARGIN = 10;
-/** Absolute AI visibilityDelta under this band is a flat (abstain) vote. */
-export const WEEK_TREND_AI_DELTA_FLAT = 0.5;
 
 export const RecentTrendDirectionSchema = z.enum(["up", "down", "flat"]);
 export type RecentTrendDirection = z.infer<typeof RecentTrendDirectionSchema>;
@@ -61,8 +61,6 @@ type CachedReportingRecentTrend = {
   trend: ReportingRecentTrend;
 };
 
-type FamilyVote = "up" | "down" | "flat";
-
 const ReportingRecentTrendTickerSchema = z.object({
   sites: z.array(
     z.object({
@@ -97,74 +95,6 @@ const REPORTING_RECENT_TREND_TICKER_JSON_SCHEMA = {
 function pctChange(current: number, prior: number | null | undefined): number | null {
   if (prior == null || prior <= 0) return null;
   return Math.round(((current - prior) / prior) * 100);
-}
-
-function voteFromPct(pct: number | null | undefined): FamilyVote | null {
-  if (pct == null || !Number.isFinite(pct)) return null;
-  if (pct >= WEEK_TREND_VOTE_MARGIN) return "up";
-  if (pct <= -WEEK_TREND_VOTE_MARGIN) return "down";
-  return "flat";
-}
-
-function averagePct(values: Array<number | null | undefined>): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  if (nums.length === 0) return null;
-  return Math.round(nums.reduce((sum, n) => sum + n, 0) / nums.length);
-}
-
-function majorityDirection(votes: Array<FamilyVote | null>): RecentTrendDirection {
-  let upVotes = 0;
-  let downVotes = 0;
-  for (const vote of votes) {
-    if (vote === "up") upVotes += 1;
-    else if (vote === "down") downVotes += 1;
-  }
-  if (upVotes > downVotes) return "up";
-  if (downVotes > upVotes) return "down";
-  return "flat";
-}
-
-/**
- * Week-only family majority: ga4 sessions, gsc clicks (else impressions), gbp
- * average of available channel pcts, leads total, AI visibilityDelta.
- * Month metrics never vote. Flat abstains; tie or no votes → flat.
- */
-export function scoreRecentTrendFromWeek(weekly: SummaryWindow): RecentTrendDirection {
-  const ga4Pct = weekly.ga4
-    ? pctChange(weekly.ga4.current.sessions, weekly.ga4.prior?.sessions)
-    : null;
-  const gscPct = weekly.gsc
-    ? pctChange(weekly.gsc.current.clicks, weekly.gsc.prior?.clicks) ??
-      pctChange(weekly.gsc.current.impressions, weekly.gsc.prior?.impressions)
-    : null;
-  const gbpPct = weekly.gbp
-    ? averagePct([
-        pctChange(weekly.gbp.current.impressions, weekly.gbp.prior?.impressions),
-        pctChange(weekly.gbp.current.calls, weekly.gbp.prior?.calls),
-        pctChange(weekly.gbp.current.websiteClicks, weekly.gbp.prior?.websiteClicks),
-        pctChange(weekly.gbp.current.directions, weekly.gbp.prior?.directions),
-      ])
-    : null;
-  const leadsPct = weekly.leads
-    ? pctChange(weekly.leads.current.total, weekly.leads.prior?.total)
-    : null;
-  const aiDelta = weekly.ai?.visibilityDelta;
-  const aiVote: FamilyVote | null =
-    aiDelta == null || !Number.isFinite(aiDelta)
-      ? null
-      : Math.abs(aiDelta) < WEEK_TREND_AI_DELTA_FLAT
-        ? "flat"
-        : aiDelta > 0
-          ? "up"
-          : "down";
-
-  return majorityDirection([
-    voteFromPct(ga4Pct),
-    voteFromPct(gscPct),
-    voteFromPct(gbpPct),
-    voteFromPct(leadsPct),
-    aiVote,
-  ]);
 }
 
 export function lockedRecentTrendForSite(direction: RecentTrendDirection): {
@@ -225,6 +155,34 @@ function windowSignals(window: SummaryWindow): Record<string, unknown> {
   };
 }
 
+function horizonSignals(horizon: SummaryTrendHorizon | null | undefined): Record<string, unknown> | null {
+  if (!horizon) return null;
+  return {
+    asOf: horizon.asOf ?? null,
+    ga4: pairCounts(horizon.ga4, ["sessions", "keyEvents"]),
+    gsc: horizon.gsc
+      ? {
+          clicks: horizon.gsc.current.clicks,
+          priorClicks: horizon.gsc.prior?.clicks ?? null,
+          clicksPct: pctChange(horizon.gsc.current.clicks, horizon.gsc.prior?.clicks),
+          impressions: horizon.gsc.current.impressions,
+          priorImpressions: horizon.gsc.prior?.impressions ?? null,
+          impressionsPct: pctChange(horizon.gsc.current.impressions, horizon.gsc.prior?.impressions),
+        }
+      : null,
+    gbp: pairCounts(horizon.gbp, ["impressions", "calls", "websiteClicks", "directions"]),
+    ai: horizon.ai
+      ? {
+          visibilityPct: horizon.ai.visibilityPct,
+          visibilityDelta: horizon.ai.visibilityDelta,
+          shareOfVoicePct: horizon.ai.shareOfVoicePct,
+          sentimentScore: horizon.ai.sentimentScore ?? null,
+        }
+      : null,
+    leads: pairCounts(horizon.leads, ["total", "organic", "gbp"]),
+  };
+}
+
 export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
   endDate: string;
   siteIds: string[];
@@ -239,8 +197,16 @@ export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
   >();
   const sites = cards.map((card) => {
     const raw = clientById.get(card.siteId);
-    const recentTrend = raw ? scoreRecentTrendFromWeek(raw.weekly) : "flat";
-    const locked = lockedRecentTrendForSite(recentTrend);
+    const scored = raw
+      ? scoreClientTrend(raw)
+      : { recentTrend: "flat" as ScorerDirection, improving: false, trendScore: 0, familyScores: {
+          ga4: null,
+          gsc: null,
+          gbp: null,
+          leads: null,
+          ai: null,
+        } };
+    const locked = lockedRecentTrendForSite(scored.recentTrend as RecentTrendDirection);
     lockedBySiteId.set(card.siteId, locked);
     return {
       siteId: card.siteId,
@@ -250,6 +216,13 @@ export function buildRecentTrendPacket(metrics: WeeklySummaryMetrics): {
       monthlyGa4SessionsPct: card.metrics.sessionsMonthlyPct,
       lockedRecentTrend: locked.recentTrend,
       lockedImproving: locked.improving,
+      trendScore: scored.trendScore,
+      familyScores: scored.familyScores,
+      d7: horizonSignals(raw?.trendWindows?.d7) ?? (raw ? windowSignals(raw.weekly) : null),
+      d14: horizonSignals(raw?.trendWindows?.d14),
+      d28: horizonSignals(raw?.trendWindows?.d28),
+      weeklyBuckets: raw?.trendWindows?.weeklyBuckets ?? null,
+      sourceAsOf: raw?.trendWindows?.sourceAsOf ?? null,
       week: raw ? windowSignals(raw.weekly) : null,
       month: raw ? windowSignals(raw.monthly) : null,
     };
@@ -273,7 +246,7 @@ export function computeRecentTrendFingerprint(metrics: WeeklySummaryMetrics): st
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `v3-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
+  return `v4-${(hash >>> 0).toString(16).padStart(8, "0")}-${metrics.clients.length}`;
 }
 
 export function assertRecentTrendSites(trend: ReportingRecentTrend, siteIds: string[]): void {
@@ -382,7 +355,7 @@ const reportingRecentTrendTickerAgent = createPulseAgent<
   category: "decision",
   domain: "reporting",
   reason:
-    "Writes a news-bulletin ticker for each client under a locked week-first Trending up, Trending down, or Holding verdict (direction is scored in code from last-7-day family votes).",
+    "Writes a news-bulletin ticker for each client under a locked multi-horizon Trending up, Trending down, or Holding verdict (direction is scored in code from d7, d14, 4-week slope, d28, and month family votes).",
   inputSchema: RecentTrendAgentInputSchema,
   outputSchema: ReportingRecentTrendTickerSchema,
   temperature: 0.2,
@@ -398,11 +371,12 @@ const reportingRecentTrendTickerAgent = createPulseAgent<
     [
       "You are the Neo Pulse Decision Engine writing news-bulletin tickers for portfolio clients.",
       "Return ONLY valid JSON matching the schema. No markdown, no em dashes, no filler.",
-      "Each site in the packet already has lockedRecentTrend (up, down, or flat) and lockedImproving.",
+      "Each site in the packet already has lockedRecentTrend (up, down, or flat), lockedImproving, trendScore, and familyScores.",
       "Do NOT choose or change the trend. Echo nothing except siteId and ticker.",
       "ticker must match the locked direction: up = Trending up story, down = Trending down story, flat = Holding story.",
-      "Cite the strongest week facts by name and number. Month metrics and monthlyTone are context only.",
-      "When monthlyTone is declining (or soft) and lockedRecentTrend is up, say that disagreement in the ticker.",
+      "Cite the strongest multi-window facts by name and number from d28, d14, weeklyBuckets, month, or d7. Prefer meaningful samples over thin noisy percents.",
+      "When monthlyTone disagrees with lockedRecentTrend, say that disagreement in the ticker.",
+      "Do not lead with a single soft 7-day dip when longer windows are up.",
       "ticker is one sentence, max 180 characters. Never invent a metric.",
       GA4_GSC_CHANNEL_SOURCE_PROMPT,
       "Return exactly one sites row for every siteId in the packet, using that siteId verbatim.",
@@ -410,7 +384,7 @@ const reportingRecentTrendTickerAgent = createPulseAgent<
   buildUserPrompt: (input) =>
     [
       `Reporting period ending: ${input.endDate}`,
-      "Signal packet JSON (lockedRecentTrend is already decided; write tickers only):",
+      "Multi-horizon signal packet JSON (lockedRecentTrend is already decided; write tickers only):",
       input.packetJson,
       "Write one ticker per site now. Do not change lockedRecentTrend.",
     ].join("\n"),

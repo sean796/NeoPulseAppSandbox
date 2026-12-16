@@ -33,7 +33,7 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 			}
 		}
 		sort( $site_ids );
-		$cache_key = 'npsd_wl_wsum_ga_' . md5( 'ai-sentiment:' . $end . ':' . implode( ',', $site_ids ) );
+		$cache_key = 'npsd_wl_wsum_ga_' . md5( 'trend-v2:' . $end . ':' . implode( ',', $site_ids ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) && ! empty( $cached['ok'] ) && isset( $cached['clients'] ) && is_array( $cached['clients'] ) ) {
 			return array(
@@ -74,8 +74,17 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 				'site'               => $meta,
 				'addedDate'          => $added_date,
 				'warmingPhase'       => $warming,
-				'weekly'             => self::weekly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $week ),
+				'weekly'             => self::weekly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $week, $end ),
 				'monthly'            => self::monthly_window( $site_id, $ga4_days, $gsc_days, $gbp_days, $pw_days, $client, $month ),
+				'trendWindows'       => Neo_Pulse_App_White_Label_Summary_Trend_Windows::build(
+					$site_id,
+					$ga4_days,
+					$gsc_days,
+					$gbp_days,
+					$pw_days,
+					$client,
+					$end
+				),
 				'nextMonthEditorial' => $next_editorial,
 			);
 
@@ -671,6 +680,26 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	}
 
 	/**
+	 * Public alias for trend-window builders.
+	 *
+	 * @param array<string,mixed>|null $client
+	 * @param array<string,array{visibilityPct:?float,shareOfVoicePct:?float,sentimentScore:?float}> $pw_days
+	 * @return array{visibilityPct:float,visibilityDelta:?float,shareOfVoicePct:?float,sentimentScore:?float}|null
+	 */
+	public static function ai_from_days_public( ?array $client, array $pw_days, string $start, string $end ): ?array {
+		return self::ai_from_days( $client, $pw_days, $start, $end );
+	}
+
+	/**
+	 * Public alias for trend-window builders.
+	 *
+	 * @return array{total:int,organic:int,gbp:int}|null
+	 */
+	public static function leads_public( string $site_id, string $start, string $end ): ?array {
+		return self::leads( $site_id, $start, $end );
+	}
+
+	/**
 	 * Lightweight AI metrics: prefer period-matched snapshot, else average daily rows.
 	 *
 	 * @param array<string,mixed>|null $client
@@ -748,22 +777,68 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label_Summary {
 	 * @param array{start:string,end:string,priorStart:string,priorEnd:string} $week
 	 * @return array<string,mixed>
 	 */
-	private static function weekly_window( string $site_id, array $ga4_days, array $gsc_days, array $gbp_days, array $pw_days, ?array $client, array $week ): array {
+	private static function weekly_window( string $site_id, array $ga4_days, array $gsc_days, array $gbp_days, array $pw_days, ?array $client, array $week, string $end ): array {
 		$ga4_cur   = self::ga4_from_days( $ga4_days, $week['start'], $week['end'], false );
 		$ga4_prior = self::ga4_from_days( $ga4_days, $week['priorStart'], $week['priorEnd'], false );
-		$gsc_cur   = self::gsc_from_days( $gsc_days, $week['start'], $week['end'], 1 );
-		$gsc_prior = self::gsc_from_days( $gsc_days, $week['priorStart'], $week['priorEnd'], 1 );
+		// GBP and GSC lag behind yesterday. Compare matched complete days so a 3-day
+		// current window never looks like a 50% crash against a full prior week.
+		$gsc_pair = Neo_Pulse_App_White_Label_Summary_Trend_Windows::weekly_channel_pair(
+			$gsc_days,
+			$end,
+			array( 'clicks', 'impressions' )
+		);
+		if ( is_array( $gsc_pair ) ) {
+			$gsc_as_of = Neo_Pulse_App_White_Label_Summary_Trend_Windows::latest_as_of( $gsc_days, $end );
+			if ( is_string( $gsc_as_of ) ) {
+				$gsc_cur_start = gmdate( 'Y-m-d', strtotime( $gsc_as_of . ' 00:00:00 UTC' ) - ( 6 * DAY_IN_SECONDS ) );
+				$gsc_pair['current']['avgPosition'] = self::gsc_avg_position_for_range( $gsc_days, $gsc_cur_start, $gsc_as_of );
+				if ( is_array( $gsc_pair['prior'] ?? null ) ) {
+					$gsc_prior_end   = gmdate( 'Y-m-d', strtotime( $gsc_cur_start . ' 00:00:00 UTC' ) - DAY_IN_SECONDS );
+					$gsc_prior_start = gmdate( 'Y-m-d', strtotime( $gsc_prior_end . ' 00:00:00 UTC' ) - ( 6 * DAY_IN_SECONDS ) );
+					$gsc_pair['prior']['avgPosition'] = self::gsc_avg_position_for_range( $gsc_days, $gsc_prior_start, $gsc_prior_end );
+				}
+			}
+		} else {
+			$gsc_cur   = self::gsc_from_days( $gsc_days, $week['start'], $week['end'], 5 );
+			$gsc_prior = self::gsc_from_days( $gsc_days, $week['priorStart'], $week['priorEnd'], 5 );
+			$gsc_pair  = self::pair( $gsc_cur, $gsc_prior );
+		}
+		$gbp_pair = Neo_Pulse_App_White_Label_Summary_Trend_Windows::weekly_channel_pair(
+			$gbp_days,
+			$end,
+			array( 'impressions', 'calls', 'websiteClicks', 'directions' )
+		);
+		if ( $gbp_pair === null ) {
+			$gbp_pair = null;
+		}
 		return array(
 			'startDate'      => $week['start'],
 			'endDate'        => $week['end'],
 			'priorStartDate' => $week['priorStart'],
 			'priorEndDate'   => $week['priorEnd'],
-			'gsc'            => self::pair( $gsc_cur, $gsc_prior ),
+			'gsc'            => $gsc_pair,
 			'ga4'            => self::pair( $ga4_cur, $ga4_prior ),
-			'gbp'            => self::pair( self::gbp_from_days( $gbp_days, $week['start'], $week['end'] ), self::gbp_from_days( $gbp_days, $week['priorStart'], $week['priorEnd'] ) ),
+			'gbp'            => $gbp_pair,
 			'ai'             => self::ai_from_days( $client, $pw_days, $week['start'], $week['end'] ),
 			'leads'          => self::pair( self::leads( $site_id, $week['start'], $week['end'] ), self::leads( $site_id, $week['priorStart'], $week['priorEnd'] ) ),
 		);
+	}
+
+	/**
+	 * @param array<string,array{clicks:int,impressions:int,avgPosition:float}> $days
+	 */
+	private static function gsc_avg_position_for_range( array $days, string $start, string $end ): float {
+		$impr = 0;
+		$pos  = 0.0;
+		foreach ( $days as $date => $row ) {
+			if ( $date < $start || $date > $end ) {
+				continue;
+			}
+			$i     = (int) ( $row['impressions'] ?? 0 );
+			$impr += $i;
+			$pos  += (float) ( $row['avgPosition'] ?? 0 ) * $i;
+		}
+		return $impr > 0 ? round( $pos / $impr, 1 ) : 0.0;
 	}
 
 	/**

@@ -111,6 +111,8 @@ export type StudioLeftDockProps = {
   emptyContent?: ReactNode;
   setRowRef?: (id: string, el: HTMLLIElement | null) => void;
   onEmptyAreaClick?: () => void;
+  /** Optional localStorage key for dock width persistence. */
+  widthStorageKey?: string;
   className?: string;
 };
 
@@ -344,6 +346,7 @@ export function StudioLeftDock({
   emptyContent,
   setRowRef,
   onEmptyAreaClick,
+  widthStorageKey,
   className,
 }: StudioLeftDockProps): React.ReactElement {
   let body: ReactNode;
@@ -383,6 +386,7 @@ export function StudioLeftDock({
       row4={row4}
       banner={banner}
       onEmptyAreaClick={onEmptyAreaClick}
+      widthStorageKey={widthStorageKey}
       className={className}
     >
       {body}

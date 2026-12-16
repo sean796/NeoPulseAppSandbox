@@ -5,7 +5,6 @@ import { WhiteLabelLeadsAndGscSection } from "@/components/white-label-report/Wh
 import { WhiteLabelLocalGridSection } from "@/components/white-label-report/WhiteLabelLocalGridSection";
 import { WhiteLabelPpcSection } from "@/components/white-label-report/WhiteLabelPpcSection";
 import { WhiteLabelSpendSection } from "@/components/white-label-report/WhiteLabelSpendSection";
-import { WhiteLabelTaskGoalsSection } from "@/components/white-label-report/WhiteLabelTaskGoalsSection";
 import { WhiteLabelTasksSection } from "@/components/white-label-report/WhiteLabelTasksSection";
 import type { WhiteLabelClientReport } from "@/lib/white-label-report/white-label-report-types";
 import type { SeoOutcomeEntry } from "@/lib/reporting/reporting-outcomes-api";
@@ -43,7 +42,7 @@ export function buildReportWidgetSlots(args: {
   taskGoals: SeoOutcomeEntry[];
   taskGoalsError: string | null;
 }): Record<string, (node?: WidgetColumnNode) => ReactNode> {
-  const { clientReport, embedded, taskGoals, taskGoalsError } = args;
+  const { clientReport, embedded } = args;
   const hideBlank = !embedded;
   return {
     "ai.visibility_panel": (node) =>
@@ -91,14 +90,7 @@ export function buildReportWidgetSlots(args: {
         comparePeriod={clientReport.calendar?.comparePeriod}
       />
     ) : null,
-    "tasks_report.goals": () =>
-      embedded ? (
-        <WhiteLabelTaskGoalsSection
-          entries={taskGoals}
-          topPages={clientReport.gsc?.topPages ?? []}
-          error={taskGoalsError}
-        />
-      ) : null,
+    "tasks_report.goals": () => null,
     "tasks_report.completed_list": () => <WhiteLabelTasksSection tasks={clientReport.tasks ?? []} />,
     "spend.panel": () => <WhiteLabelSpendSection spend={clientReport.spend} />,
   };

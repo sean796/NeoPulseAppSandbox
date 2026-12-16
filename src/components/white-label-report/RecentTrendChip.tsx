@@ -33,7 +33,7 @@ export function RecentTrendChip({
   const weekLabel = trend ? WEEK_LABEL[trend] : "";
   const full = [
     month ? `Last month ${month.label}` : null,
-    trend ? `Last week ${WEEK_LABEL[trend]}` : null,
+    trend ? `Recent trend ${WEEK_LABEL[trend]}` : null,
   ]
     .filter(Boolean)
     .join(". ");

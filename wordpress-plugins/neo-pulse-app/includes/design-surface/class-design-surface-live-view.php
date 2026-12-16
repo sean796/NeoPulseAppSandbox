@@ -114,6 +114,10 @@ class Neo_Pulse_App_Design_Surface_Live_View {
 	 */
 	public static function resolve_target( int $viewer_id, string $target, bool $for_write, $expected_email = null ): array {
 		if ( $for_write ) {
+			$denied = Neo_Pulse_App_Design_Surface_Store::token_write_denied( $target );
+			if ( null !== $denied ) {
+				return array( 'ok' => false, 'status' => 403, 'error' => $denied );
+			}
 			$check = self::assert_expected_owner( $viewer_id, $expected_email );
 			if ( ! $check['ok'] ) {
 				return $check;

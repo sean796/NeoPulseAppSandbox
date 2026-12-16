@@ -55,6 +55,7 @@ export function designToWhiteLabelTheme(
     borderWidth: `${design.shape.borderWidth}px`,
     kpiAccentBar: design.shape.kpiAccentBar,
     kpiAccentWidth: `${design.shape.kpiAccentWidth}px`,
+    kpiAccentLength: design.shape.kpiAccentLength,
     shadow: design.shape.shadow,
     fontFamily: bodyFont,
     headingFontFamily: headingFont,

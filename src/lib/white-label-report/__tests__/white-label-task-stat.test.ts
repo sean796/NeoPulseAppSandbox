@@ -27,14 +27,32 @@ function makeStat(overrides: Partial<WhiteLabelTaskStat> = {}): WhiteLabelTaskSt
     current: { value: 3.5, raw: 24.5, details: "24 clicks, 300 impressions" },
     inWindow: true,
     window: { startDate: "2026-12-02", endDate: "2026-12-08", days: 7 },
-    daysElapsed: 3,
+    daysElapsed: 20,
     ...overrides,
   };
 }
 
 describe("taskStatTrend", () => {
-  it("reads a higher count as improved", () => {
+  it("reads a higher count as improved after the learning window", () => {
     expect(taskStatTrend(makeStat())).toBe("improved");
+  });
+
+  it("stays learning for the first 15 days even when the rate moves", () => {
+    expect(taskStatTrend(makeStat({ daysElapsed: 0 }))).toBe("learning");
+    expect(taskStatTrend(makeStat({ daysElapsed: 14 }))).toBe("learning");
+  });
+
+  it("decides improved or regressed from day 15 onward", () => {
+    expect(taskStatTrend(makeStat({ daysElapsed: 15 }))).toBe("improved");
+    expect(
+      taskStatTrend(
+        makeStat({
+          daysElapsed: 15,
+          baseline: { ...makeStat().baseline, value: 10 },
+          current: { value: 5, raw: 35, details: "35 clicks" },
+        }),
+      ),
+    ).toBe("regressed");
   });
 
   it("inverts direction for position, where lower is better", () => {
@@ -61,7 +79,7 @@ describe("taskStatTrend", () => {
   });
 
   it("is pending when the bound metric is not in the selected period", () => {
-    const stat = makeStat({ current: null, inWindow: false });
+    const stat = makeStat({ current: null, inWindow: false, daysElapsed: 2 });
     expect(taskStatTrend(stat)).toBe("pending");
     expect(formatTaskStatDelta(stat)).toBeNull();
   });

@@ -103,6 +103,8 @@ export type DesignDocument = {
     accentPrefix: string;
     logoUrl: string;
     footerText: string;
+    /** Share links: creator keeps the login that issued the link. brand uses this brand. Unset is creator. */
+    shareLinkDesign?: "creator" | "brand";
   };
   shape: {
     radius: number;
@@ -110,6 +112,8 @@ export type DesignDocument = {
     borderWidth: number;
     kpiAccentBar: DesignKpiAccentBar;
     kpiAccentWidth: number;
+    /** full keeps the top accent line. stub is a 32px bar. Unset is full. */
+    kpiAccentLength?: "full" | "stub";
     shadow: DesignShadow;
   };
   type: {
@@ -128,6 +132,12 @@ export type DesignDocument = {
     headerStyle: DesignHeaderStyle;
     sectionHeadingStyle: DesignSectionHeadingStyle;
     tableStyle: DesignTableStyle;
+    /** KPI grid gap in px. Unset keeps today's gap-3. */
+    cardGap?: number;
+    /** Padding inside KPI cards in px. Unset keeps today's p-3.5. */
+    cardPadding?: number;
+    /** Padding inside report panels in px. Unset keeps today's panel padding. */
+    panelPadding?: number;
   };
   charts: {
     palette: string[];
@@ -137,6 +147,8 @@ export type DesignDocument = {
     gridDash: DesignChartGridDash;
     fillOpacity: number;
     showDots: boolean;
+    /** fixed keeps factory PPC KPI colours. design maps them onto colour controls. Unset is fixed. */
+    ppcKpiAccents?: "fixed" | "design";
   };
   visibility: Record<DesignTabKey | DesignSectionVisibilityKey, boolean>;
   widgets?: Partial<Record<SurfaceId, WidgetSurfaceLayout>>;

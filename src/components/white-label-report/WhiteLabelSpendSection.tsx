@@ -5,6 +5,9 @@ import {
   WL_CHART_VIOLET,
   WL_GREEN,
   WL_KPI_CARD,
+  WL_KPI_GAP,
+  WL_KPI_PAD,
+  wlKpiCardAccentStyle,
   WL_KPI_LABEL,
   WL_KPI_VALUE,
   WL_PANEL,
@@ -58,15 +61,15 @@ export function WhiteLabelSpendSection({ spend }: { spend?: WhiteLabelSpendPaylo
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={cn("grid sm:grid-cols-2 lg:grid-cols-5", WL_KPI_GAP)}>
         {METRICS.map((metric) => {
           const raw = spend ? spend[metric.key] : null;
           const value = typeof raw === "number" ? raw : null;
           return (
             <div
               key={metric.key}
-              className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between p-3.5 text-left")}
-              style={{ borderTopColor: metric.accent }}
+              className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between text-left", WL_KPI_PAD)}
+              style={wlKpiCardAccentStyle(metric.accent)}
             >
               <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
                 <span

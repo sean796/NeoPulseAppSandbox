@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Crosshair,
   MessageSquare,
+  SearchCheck,
 } from "lucide-react";
 import { parseGeneratorSectionFromPath } from "@/lib/agent-runs/agent-run-optimizer-url";
 
@@ -10,6 +11,7 @@ export type BlogGeneratorSectionId =
   | "bulk-csv"
   | "bulk-prompt"
   | "creator-studio"
+  | "position-check"
   | "bulk-blog-import"
   | "bulk-press-release"
   | "entity"
@@ -17,10 +19,11 @@ export type BlogGeneratorSectionId =
   | "image"
   | "research";
 
-/** Active Tools → SEO generator rows (Opt, Studio). */
+/** Active Tools → SEO generator rows (Opt, Creator, Position Check). */
 const BLOG_GENERATOR_SECTION_IDS: BlogGeneratorSectionId[] = [
   "opt",
   "creator-studio",
+  "position-check",
 ];
 
 export function isBlogGeneratorSectionId(value: string): value is BlogGeneratorSectionId {
@@ -57,6 +60,7 @@ export type BlogGeneratorSectionDef = {
 export const BLOG_GENERATOR_SECTION_DEFS: BlogGeneratorSectionDef[] = [
   { id: "opt", label: "Opt", icon: Crosshair },
   { id: "creator-studio", label: "Creator", icon: MessageSquare },
+  { id: "position-check", label: "Position Check", icon: SearchCheck },
 ];
 
 const SECTION_BY_ID = new Map(BLOG_GENERATOR_SECTION_DEFS.map((def) => [def.id, def]));

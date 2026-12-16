@@ -8,6 +8,10 @@ const summaryPath = join(
   __dirname,
   "../includes/organic-dashboard/class-organic-dashboard-white-label-summary.php",
 );
+const trendWindowsPath = join(
+  __dirname,
+  "../includes/organic-dashboard/class-white-label-summary-trend-windows.php",
+);
 const batchPath = join(
   __dirname,
   "../includes/storage/trait-neo-pulse-github-seo-data-batch.php",
@@ -15,6 +19,7 @@ const batchPath = join(
 const dockerfilePath = join(__dirname, "../../../hosting/docker/wordpress/Dockerfile");
 
 const summary = readFileSync(summaryPath, "utf8");
+const trendWindows = readFileSync(trendWindowsPath, "utf8");
 const batch = readFileSync(batchPath, "utf8");
 const dockerfile = readFileSync(dockerfilePath, "utf8");
 
@@ -32,8 +37,23 @@ describe("weekly-summary prefetch and response cache", () => {
   it("caches successful responses for 300 seconds keyed by end date and site ids", () => {
     expect(summary).toContain("RESPONSE_CACHE_TTL  = 300");
     expect(summary).toContain("npsd_wl_wsum_");
+    expect(summary).toContain("trend-v2:");
     expect(summary).toContain("set_transient( $cache_key, $body, self::RESPONSE_CACHE_TTL )");
     expect(summary).toContain("get_transient( $cache_key )");
+  });
+
+  it("attaches lag-aligned trendWindows and uses matched GBP/GSC weekly pairs", () => {
+    expect(summary).toContain("trendWindows");
+    expect(summary).toContain("Neo_Pulse_App_White_Label_Summary_Trend_Windows::build");
+    expect(summary).toContain("weekly_channel_pair");
+    expect(trendWindows).toContain("function lag_aligned_pair");
+    expect(trendWindows).toContain("function four_week_buckets");
+    expect(trendWindows).toContain("MAX_LAG_DAYS = 10");
+    expect(trendWindows).toContain("MIN_D7");
+    expect(trendWindows).toContain("'d7'");
+    expect(trendWindows).toContain("'d14'");
+    expect(trendWindows).toContain("'d28'");
+    expect(trendWindows).toContain("'weeklyBuckets'");
   });
 
   it("prefeches period snapshots and skips multi-MB unused files", () => {

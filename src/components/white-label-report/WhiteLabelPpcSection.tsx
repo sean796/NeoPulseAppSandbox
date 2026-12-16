@@ -11,15 +11,14 @@ import {
 } from "@/lib/ads-reporting/ads-reporting-metrics";
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
-  WL_CHART_AMBER,
-  WL_CHART_SKY,
-  WL_GREEN,
   WL_KPI_CARD,
-  WL_KPI_CARD_STYLE,
+  WL_KPI_GAP,
   WL_KPI_LABEL,
+  WL_KPI_PAD,
   WL_KPI_VALUE,
-  WL_OLIVE,
   WL_PANEL,
+  WL_PANEL_PAD,
+  wlKpiCardAccentStyle,
   WL_TABLE,
   WL_TABLE_HEAD_ROW,
   WL_TABLE_ROW,
@@ -38,6 +37,10 @@ import {
 import { cn } from "@/lib/utils";
 
 const CAMPAIGN_SLOTS = 10;
+const PPC_GREEN = "var(--wl-ppc-accent-green, #84BD00)";
+const PPC_OLIVE = "var(--wl-ppc-accent-olive, #3F6B00)";
+const PPC_SKY = "var(--wl-ppc-accent-sky, #38bdf8)";
+const PPC_AMBER = "var(--wl-ppc-accent-amber, #fbbf24)";
 
 function formatMoney(amount: number, currencyCode: string): string {
   const code = currencyCode.trim() || "USD";
@@ -78,8 +81,8 @@ function KpiCard({
 }) {
   return (
     <div
-      className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between p-3.5 text-left")}
-      style={{ borderTopWidth: "2px", borderTopColor: accent }}
+      className={cn(WL_KPI_CARD, "flex min-h-[112px] flex-col justify-between text-left", WL_KPI_PAD)}
+      style={wlKpiCardAccentStyle(accent)}
     >
       <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} aria-hidden />
@@ -217,36 +220,36 @@ export function WhiteLabelPpcSection({
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={cn("grid sm:grid-cols-2 lg:grid-cols-3", WL_KPI_GAP)}>
         <KpiCard
           label="Ad Spend"
           value={formatMoney(spendPair.current, currency)}
           delta={formatDelta(spendPair.current, spendPair.prior)}
-          accent={WL_GREEN}
+          accent={PPC_GREEN}
         />
         <KpiCard
           label="Clicks"
           value={formatCanadianNumber(clicksPair.current, 0)}
           delta={formatDelta(clicksPair.current, clicksPair.prior)}
-          accent={WL_CHART_SKY}
+          accent={PPC_SKY}
         />
         <KpiCard
           label="Conversions"
           value={formatCanadianNumber(conversionsPair.current, 1)}
           delta={formatDelta(conversionsPair.current, conversionsPair.prior)}
-          accent={WL_CHART_AMBER}
+          accent={PPC_AMBER}
         />
         <KpiCard
           label="Impressions"
           value={formatCanadianNumber(impressionsPair.current, 0)}
           delta={formatDelta(impressionsPair.current, impressionsPair.prior)}
-          accent={WL_OLIVE}
+          accent={PPC_OLIVE}
         />
         <KpiCard
           label="CTR"
           value={formatPctRatio(ctrPair.current)}
           delta={formatDelta(ctrPair.current, ctrPair.prior)}
-          accent={WL_CHART_SKY}
+          accent={PPC_SKY}
         />
         <KpiCard
           label="CPA"
@@ -256,13 +259,13 @@ export function WhiteLabelPpcSection({
               ? formatDelta(cpaCurrent, cpaPrior)
               : null
           }
-          accent={WL_GREEN}
+          accent={PPC_GREEN}
         />
       </div>
 
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Campaign Breakdown" />
-        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+        <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
           <WhiteLabelTableToolbar
             query={campaignPager.query}
             onQueryChange={campaignPager.setQuery}
@@ -327,7 +330,7 @@ export function WhiteLabelPpcSection({
       </div>
 
       {ppc?.budgetPacing && ppc.budgetPacing.budgetMicros > 0 ? (
-        <div className={cn(WL_KPI_CARD, "p-3.5")} style={WL_KPI_CARD_STYLE}>
+        <div className={cn(WL_KPI_CARD, WL_KPI_PAD)} style={wlKpiCardAccentStyle("var(--wl-accent)")}>
           <p className={WL_KPI_LABEL}>Budget vs spend</p>
           <p className="mt-2 text-base tabular-nums text-[var(--wl-muted)]">
             {formatMoney(microsToSpend(ppc.budgetPacing.spendMicros), currency)} of{" "}

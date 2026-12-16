@@ -37,6 +37,10 @@ import {
   WL_GREEN,
   WL_KPI_CARD,
   WL_KPI_CARD_STYLE,
+  WL_KPI_GAP,
+  WL_KPI_PAD,
+  WL_PANEL_PAD,
+  wlKpiCardAccentStyle,
   WL_KPI_LABEL,
   WL_KPI_VALUE,
   WL_OLIVE,
@@ -125,8 +129,7 @@ function gscSeriesAxis(
   return right === key ? "right" : "left";
 }
 
-const KPI_TILE_CLASS =
-  "flex h-[92px] flex-col justify-between p-3.5 text-left";
+const KPI_TILE_CLASS = "flex h-[92px] flex-col justify-between text-left";
 
 function ToggleKpiTile({
   label,
@@ -149,13 +152,11 @@ function ToggleKpiTile({
       className={cn(
         WL_KPI_CARD,
         KPI_TILE_CLASS,
+        WL_KPI_PAD,
         "transition-colors",
         active ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] opacity-75 hover:bg-[var(--wl-card-bg)] hover:opacity-100",
       )}
-      style={{
-        borderTopWidth: "2px",
-        borderTopColor: active ? accentColor : "transparent",
-      }}
+      style={wlKpiCardAccentStyle(active ? accentColor : "transparent")}
     >
       <span className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
         <span
@@ -173,7 +174,7 @@ function ToggleKpiTile({
 function StaticKpiTile({ label, value }: { label: string; value: string }) {
   return (
     <div
-      className={cn(WL_KPI_CARD, KPI_TILE_CLASS)}
+      className={cn(WL_KPI_CARD, KPI_TILE_CLASS, WL_KPI_PAD)}
       style={WL_KPI_CARD_STYLE}
     >
       <p className={cn(WL_KPI_LABEL, "flex min-h-5 items-center gap-2")}>
@@ -380,7 +381,7 @@ export function WhiteLabelLeadsAndGscSection({
       {showLeads ? (
       <div className="space-y-4">
         <WhiteLabelSectionHeading title="Organic & GBP Leads" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={cn("grid sm:grid-cols-2 lg:grid-cols-4", WL_KPI_GAP)}>
           <ToggleKpiTile
             label="Organic Leads"
             value={
@@ -428,7 +429,7 @@ export function WhiteLabelLeadsAndGscSection({
 
         <div className="space-y-2.5">
           <WhiteLabelSectionHeading title="Organic & GBP Lead Breakdown" />
-          <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+          <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
             <WhiteLabelTableToolbar
               query={sourcesPager.query}
               onQueryChange={sourcesPager.setQuery}
@@ -519,7 +520,7 @@ export function WhiteLabelLeadsAndGscSection({
           </div>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={cn("grid sm:grid-cols-2 lg:grid-cols-4", WL_KPI_GAP)}>
               <ToggleKpiTile
                 label="Clicks"
                 value={stats ? formatCanadianCompactNumber(stats.clicks) : "-"}
@@ -554,7 +555,7 @@ export function WhiteLabelLeadsAndGscSection({
               <div className="min-h-6 overflow-hidden">
                 <WhiteLabelSectionHeading title={chartHeading} />
               </div>
-              <div className={cn(WL_PANEL, "p-3.5")}>
+              <div className={cn(WL_PANEL, WL_PANEL_PAD)}>
                 <div className={cn(WL_CHART_H, "w-full")}>
                   {timeseries.length === 0 ? (
                     <div className={cn(WL_UNAVAILABLE, "h-full")}>
@@ -673,7 +674,7 @@ export function WhiteLabelLeadsAndGscSection({
 
             <div className="space-y-2.5">
               <WhiteLabelSectionHeading title="Top Queries" />
-              <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+              <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
                 <WhiteLabelTableToolbar
                   query={queriesPager.query}
                   onQueryChange={queriesPager.setQuery}

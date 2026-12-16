@@ -141,6 +141,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "patch_my_design",
       "reset_my_design",
       "list_my_tokens",
+      "issue_design_token",
       "list_design_users",
       "get_user_design",
       "list_brand_designs",
@@ -271,7 +272,8 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "$badFill = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'fill' => 'yes' ), $limits );",
       "$badTabPad = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tabPaddingX' => 99 ), $limits );",
       "$badTabFill = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tabInactiveFill' => 'grey' ), $limits );",
-      "$good = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 44, 'visibleRows' => 5, 'tileHeight' => 112, 'fill' => true, 'tabPaddingX' => 24, 'tabInactiveFill' => 'card' ), $limits );",
+      "$badTabLayout = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'tabLayout' => 'grid' ), $limits );",
+      "$good = Neo_Pulse_App_Design_Surface_Widgets::validate_widget_style( array( 'rowHeight' => 44, 'visibleRows' => 5, 'tileHeight' => 112, 'fill' => true, 'tabPaddingX' => 24, 'tabInactiveFill' => 'card', 'tabLayout' => 'cards' ), $limits );",
       "echo json_encode( array(",
       "  'profile' => $okProfile['ok'],",
       "  'overview' => $okOverview['ok'],",
@@ -281,6 +283,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
       "  'badFill' => $badFill['ok'],",
       "  'badTabPad' => $badTabPad['ok'],",
       "  'badTabFill' => $badTabFill['ok'],",
+      "  'badTabLayout' => $badTabLayout['ok'],",
       "  'good' => $good['ok'],",
       "  'rowHeight' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['rowHeight'],",
       "  'visibleRows' => $profile['sections'][0]['rows'][3]['columns'][0]['style']['visibleRows'],",
@@ -302,6 +305,7 @@ describe("design surface catalog sync (TypeScript vs PHP vs factory JSON)", () =
     expect(out.badFill).toBe(false);
     expect(out.badTabPad).toBe(false);
     expect(out.badTabFill).toBe(false);
+    expect(out.badTabLayout).toBe(false);
     expect(out.good).toBe(true);
     expect(out.rowHeight).toBe(44);
     expect(out.visibleRows).toBe(5);
@@ -469,6 +473,42 @@ describe("PHP patch rules (run through the real PHP catalog)", () => {
     const ts = searchDesignFonts("poppins", 5);
     expect(php.total).toBe(ts.total);
     expect(php.fonts.map((f) => f.family)).toEqual(ts.fonts.map((f) => f.family));
+  });
+
+  it("accepts the optional report spacing and accent controls and rejects values outside their bounds", () => {
+    const out = runPhpPatchCases({
+      ok: {
+        brand: { shareLinkDesign: "brand" },
+        shape: { kpiAccentLength: "stub" },
+        layout: { cardGap: 16, cardPadding: 20, panelPadding: 24 },
+        charts: { ppcKpiAccents: "design" },
+      },
+      badShare: { brand: { shareLinkDesign: "me" } },
+      badAccent: { shape: { kpiAccentLength: "short" } },
+      badGap: { layout: { cardGap: 7 } },
+      badPad: { layout: { cardPadding: 33 } },
+      badPanel: { layout: { panelPadding: 41 } },
+      badPpc: { charts: { ppcKpiAccents: "theme" } },
+    });
+    expect(out.ok?.ok).toBe(true);
+    const doc = out.ok?.doc as {
+      brand: { shareLinkDesign: string };
+      shape: { kpiAccentLength: string };
+      layout: { cardGap: number; cardPadding: number; panelPadding: number };
+      charts: { ppcKpiAccents: string };
+    };
+    expect(doc.brand.shareLinkDesign).toBe("brand");
+    expect(doc.shape.kpiAccentLength).toBe("stub");
+    expect(doc.layout.cardGap).toBe(16);
+    expect(doc.layout.cardPadding).toBe(20);
+    expect(doc.layout.panelPadding).toBe(24);
+    expect(doc.charts.ppcKpiAccents).toBe("design");
+    expect(out.badShare?.ok).toBe(false);
+    expect(out.badAccent?.ok).toBe(false);
+    expect(out.badGap?.ok).toBe(false);
+    expect(out.badPad?.ok).toBe(false);
+    expect(out.badPanel?.ok).toBe(false);
+    expect(out.badPpc?.ok).toBe(false);
   });
 
   it("rejects a patch that would hide every report tab", () => {

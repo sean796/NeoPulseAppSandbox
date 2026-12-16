@@ -102,7 +102,7 @@ export function SessionCompareTile({
       <div className="flex min-h-7 items-center gap-2">
         {period ? (
           <span
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
             style={{ background: `${barColor}26`, color: barColor }}
             aria-hidden
           >
@@ -117,7 +117,7 @@ export function SessionCompareTile({
           <span className="min-w-0 truncate whitespace-nowrap text-base font-medium text-zinc-300">{heading}</span>
         ) : null}
         {headerExtra ? <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">{headerExtra}</span> : null}
-        {delta ? <span className="shrink-0">{delta}</span> : null}
+        {delta ? <span className="ml-auto shrink-0">{delta}</span> : null}
       </div>
       {bars && current !== null ? (
         <div className="mt-2 space-y-1.5 tabular-nums">
@@ -181,14 +181,14 @@ export function AiVisibilitySentimentTile({
       >
         <div className="flex min-h-7 items-center gap-2">
           <span
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
             style={{ background: "#22d3ee26", color: "#22d3ee" }}
             aria-hidden
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="min-w-0 truncate whitespace-nowrap text-base font-medium text-zinc-300">AI</span>
-          {delta ? <span className="shrink-0">{delta}</span> : null}
+          {delta ? <span className="ml-auto shrink-0">{delta}</span> : null}
         </div>
         <div className="mt-2 space-y-1.5 tabular-nums">
           <div className="flex items-center gap-2.5 text-base">

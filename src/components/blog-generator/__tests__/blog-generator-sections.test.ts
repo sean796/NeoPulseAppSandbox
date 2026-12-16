@@ -6,9 +6,9 @@ import {
 } from "@/components/blog-generator/blog-generator-sections";
 
 describe("blog-generator-sections", () => {
-  it("lists Opt and Studio only", () => {
+  it("lists Opt, Creator, and Position Check only", () => {
     const ids = BLOG_GENERATOR_SECTION_DEFS.map((def) => def.id);
-    expect(ids).toEqual(["opt", "creator-studio"]);
+    expect(ids).toEqual(["opt", "creator-studio", "position-check"]);
     expect(ids).not.toContain("pages");
     expect(ids).not.toContain("entity");
     expect(ids).not.toContain("competitor");
@@ -18,6 +18,7 @@ describe("blog-generator-sections", () => {
     expect(ids).not.toContain("flow");
     expect(ids).not.toContain("bulk-press-release");
     expect(ids).toContain("creator-studio");
+    expect(ids).toContain("position-check");
   });
 
   it("coerces legacy Studio / Flow / PR section ids to Creator Studio", () => {
@@ -30,7 +31,9 @@ describe("blog-generator-sections", () => {
     expect(coerceBlogGeneratorSectionId("bulk-press-release")).toBe("creator-studio");
     expect(coerceBlogGeneratorSectionId("vertical-benchmarks")).toBe("creator-studio");
     expect(coerceBlogGeneratorSectionId("research")).toBe("creator-studio");
+    expect(coerceBlogGeneratorSectionId("position-check")).toBe("position-check");
     expect(isBlogGeneratorSectionId("opt")).toBe(true);
+    expect(isBlogGeneratorSectionId("position-check")).toBe(true);
     expect(isBlogGeneratorSectionId("flow")).toBe(false);
   });
 });

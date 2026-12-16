@@ -27,6 +27,8 @@ export type WidgetStyleOverrides = {
   tabPaddingX?: number;
   /** AI visibility unselected KPI tab fill. Default "canvas" (today). */
   tabInactiveFill?: "canvas" | "card";
+  /** AI visibility KPI row. strip is today's joined row. cards splits each tab and the mentions box. */
+  tabLayout?: "strip" | "cards";
 };
 
 export type WidgetColumnNode = {

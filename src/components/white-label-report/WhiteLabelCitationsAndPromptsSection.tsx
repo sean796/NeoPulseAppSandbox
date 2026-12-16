@@ -10,6 +10,7 @@ import {
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_PANEL,
+  WL_PANEL_PAD,
   WL_TABLE,
   WL_TD,
   WL_TH,
@@ -109,7 +110,7 @@ export function WhiteLabelCitationsAndPromptsSection({
       {showCitations ? (
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Cited URLs" />
-        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+        <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
           <WhiteLabelTableToolbar
             query={citationsPager.query}
             onQueryChange={citationsPager.setQuery}
@@ -184,7 +185,7 @@ export function WhiteLabelCitationsAndPromptsSection({
       {showPrompts ? (
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Tracked Prompts" />
-        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+        <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
           <WhiteLabelTableToolbar
             query={promptsPager.query}
             onQueryChange={promptsPager.setQuery}

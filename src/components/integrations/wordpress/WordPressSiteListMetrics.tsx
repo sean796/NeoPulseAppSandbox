@@ -8,6 +8,7 @@ import type { WordPressPropertyRowDisplay } from "@/lib/wordpress-properties-row
 import { isEntitySitemapDisabled } from "@/lib/entity-endpoint-extractor";
 import { siteHasWpCredentials } from "./wordpress-site-list-stats";
 import { editorialQuotasForSite } from "@/lib/editorial-content-package";
+import { quarterRowCountsLoading } from "@/lib/quarter-editorial-count-display";
 import {
   PROPERTY_METRIC_COUNT_SLOT_CLASS,
   formatQuarterCountCell,
@@ -56,7 +57,7 @@ export function QuarterEditorialCountsStrip({
   site: WordPressSite;
   stats: QuarterEditorialTileStats | undefined;
   rowDisplay?: WordPressPropertyRowDisplay;
-  /** Parent batch flag — keep splash until every site finishes, then cascade the fade. */
+  /** Hold every row on splash until the portfolio scrape finishes so the month paints together. */
   countsBatchPending?: boolean;
   /** Dock palette: plain trailing counts, no black frames. */
   variant?: "default" | "dock";
@@ -70,14 +71,11 @@ export function QuarterEditorialCountsStrip({
 
   const hasManualEndpoint = Boolean(site.manualEndpoint?.trim());
   const sitemapDisabled = isEntitySitemapDisabled(site) && !hasManualEndpoint;
+  const countsLoading = quarterRowCountsLoading(stats, countsBatchPending);
   const entityCountsPending =
-    (stats.loading || countsBatchPending) &&
-    stats.entityConfigured &&
-    !stats.entityCountsAvailable;
+    countsLoading && stats.entityConfigured && !stats.entityCountsAvailable;
   const showEntityCount =
     !sitemapDisabled && stats.entityConfigured && (stats.entityCountsAvailable || entityCountsPending);
-
-  const countsLoading = stats.loading || countsBatchPending;
   const postsTotal = quarterPairTotalForStrip(stats.postsLive, stats.postsScheduled, countsLoading);
   const entitiesTotal = showEntityCount
     ? quarterPairTotalForStrip(stats.entityLive, stats.entityScheduled, countsLoading)

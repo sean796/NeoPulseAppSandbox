@@ -15,7 +15,7 @@ const CARD_ACTION_PILL =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ui-field pl-1 pr-2.5 text-base font-medium text-foreground transition-colors hover:bg-ui-field-hover disabled:opacity-50";
 const CARD_ACTION_DISC = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full";
 const METRIC_PILL =
-  "shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-base font-bold tabular-nums";
+  "shrink-0 whitespace-nowrap rounded-md px-2.5 py-0.5 text-base font-bold tabular-nums";
 const BREATHE_SLOT = "inline-flex h-8 shrink-0 animate-meta-opt-breathe";
 
 const ACCENTS = [

@@ -3,6 +3,7 @@ import { BulkBlogGenerationTab } from "@/components/keyword-research/BulkBlogGen
 import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas";
 import type { GeneratorFreeFlowBindings } from "@/components/generator/generator-free-flow-bindings";
 import { ContentOptimizerTabContent } from "@/components/content-optimizer/ContentOptimizerTabContent";
+import { PositionCheckStudio } from "@/components/position-check/PositionCheckStudio";
 import { setRuntimeDataForSeoApiKey } from "@/lib/integration-api-keys-runtime";
 import { loadDataForSEOApiKey } from "@/lib/api";
 import {
@@ -86,6 +87,14 @@ export const BlogGeneratorShell: React.FC<BlogGeneratorShellProps> = ({
           topP={topP ?? 1}
           generatorChrome={{ activeSection: section, onSectionChange: setSection }}
         />
+      </div>
+    );
+  }
+
+  if (section === "position-check") {
+    return (
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
+        <PositionCheckStudio />
       </div>
     );
   }

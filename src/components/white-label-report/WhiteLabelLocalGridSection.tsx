@@ -12,9 +12,12 @@ import { LocalGridMapCanvas } from "@/components/organic-dashboard/local-grid/Lo
 import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_KPI_CARD,
+  WL_KPI_GAP,
   WL_KPI_LABEL,
+  WL_KPI_PAD,
   WL_KPI_VALUE,
   WL_PANEL,
+  WL_PANEL_PAD,
   WL_TABLE,
   WL_TABLE_HEAD_ROW,
   WL_TABLE_ROW,
@@ -30,7 +33,7 @@ const COMPETITOR_SLOTS = 10;
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className={cn(WL_KPI_CARD, "flex min-h-[96px] flex-col justify-between p-3.5 text-left")}>
+    <div className={cn(WL_KPI_CARD, "flex min-h-[96px] flex-col justify-between text-left", WL_KPI_PAD)}>
       <span className={WL_KPI_LABEL}>{label}</span>
       <p className={WL_KPI_VALUE}>{value}</p>
     </div>
@@ -75,7 +78,7 @@ function WhiteLabelLocalGridScanBlock({ scan }: { scan: LocalGridScanDocument })
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={cn("grid sm:grid-cols-3", WL_KPI_GAP)}>
         <Kpi
           label="Average Rank"
           value={summary.rankedPoints > 0 ? formatCanadianNumber(summary.avgRank, 1) : "20+"}
@@ -108,7 +111,7 @@ function WhiteLabelLocalGridScanBlock({ scan }: { scan: LocalGridScanDocument })
 
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Top Competitors in This Grid" />
-        <div className={cn(WL_PANEL, "p-3.5")}>
+        <div className={cn(WL_PANEL, WL_PANEL_PAD)}>
           <table className={cn(WL_TABLE, "table-fixed")}>
             <thead>
               <tr className={WL_TABLE_HEAD_ROW}>

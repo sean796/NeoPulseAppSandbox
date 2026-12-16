@@ -19,7 +19,11 @@ import {
   WL_CHART_VIOLET,
   WL_GREEN,
   WL_KPI_CARD,
+  WL_KPI_GAP,
+  WL_KPI_PAD,
   WL_OLIVE,
+  WL_PANEL_PAD,
+  wlKpiCardAccentStyle,
   WL_PANEL,
   WL_TABLE,
   WL_TABLE_HEAD_ROW,
@@ -85,15 +89,13 @@ function ToggleKpiTile({
       aria-pressed={active}
       className={cn(
         WL_KPI_CARD,
-        "flex h-[92px] min-w-0 flex-col justify-between overflow-hidden p-3.5 text-left transition-colors",
+        "flex h-[92px] min-w-0 flex-col justify-between overflow-hidden text-left transition-colors",
+        WL_KPI_PAD,
         active
           ? "bg-[var(--wl-card-bg)]"
           : "bg-[var(--wl-card-bg)]/55 opacity-80 hover:bg-[var(--wl-card-bg)] hover:opacity-100",
       )}
-      style={{
-        borderTopWidth: "2px",
-        borderTopColor: active ? accentColor : "transparent",
-      }}
+      style={wlKpiCardAccentStyle(active ? accentColor : "transparent")}
     >
       <span className="flex min-h-5 min-w-0 items-center gap-2 text-base font-medium uppercase tracking-wider text-[var(--wl-muted)]">
         <span
@@ -169,7 +171,7 @@ export function WhiteLabelGbpPerformanceSection({
     return (
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Google Business Profile" />
-        <div className={cn(WL_PANEL, "p-3.5")}>
+        <div className={cn(WL_PANEL, WL_PANEL_PAD)}>
           <div className={WL_UNAVAILABLE}>
             {gbp?.skipped
               ? gbp.reason || "GBP metrics are not available for this period."
@@ -183,7 +185,7 @@ export function WhiteLabelGbpPerformanceSection({
   return (
     <div className="space-y-4">
       <WhiteLabelSectionHeading title="Google Business Profile" />
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className={cn("grid min-w-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", WL_KPI_GAP)}>
         {GBP_METRIC_ORDER.map((key) => (
           <ToggleKpiTile
             key={key}
@@ -198,7 +200,7 @@ export function WhiteLabelGbpPerformanceSection({
 
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title={`${GBP_METRIC_META[activeMetric].label} by Day`} />
-        <div className={cn(WL_PANEL, "p-3.5")}>
+        <div className={cn(WL_PANEL, WL_PANEL_PAD)}>
           <div className={cn(WL_CHART_H, "w-full min-w-0")}>
             {chartSeries.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "h-full")}>
@@ -239,7 +241,7 @@ export function WhiteLabelGbpPerformanceSection({
       {locations.length > 0 ? (
         <div className="space-y-2.5">
           <WhiteLabelSectionHeading title="GBP Locations" />
-          <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+          <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
             <WhiteLabelTableToolbar
               query={locationsPager.query}
               onQueryChange={locationsPager.setQuery}

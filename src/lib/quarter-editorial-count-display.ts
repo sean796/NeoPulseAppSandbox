@@ -1,5 +1,16 @@
 import type { QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 
+/**
+ * Portfolio Summary row splash for ENTITIES/POSTS.
+ * When `countsBatchPending` is true, every row stays on splash so the selected month paints together.
+ */
+export function quarterRowCountsLoading(
+  stats: QuarterEditorialTileStats,
+  countsBatchPending = false,
+): boolean {
+  return stats.loading || countsBatchPending;
+}
+
 export function postsStripLoading(stats: QuarterEditorialTileStats): boolean {
   return stats.loading;
 }

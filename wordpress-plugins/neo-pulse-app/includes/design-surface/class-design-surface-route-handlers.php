@@ -169,7 +169,8 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		}
 		if ( $sub === 'token' && $method === 'POST' ) {
 			$label = isset( $body['label'] ) && is_string( $body['label'] ) ? $body['label'] : '';
-			self::send( $svc::issue_token( $viewer_id, $label ) );
+			$targets = array_key_exists( 'allowedWriteTargets', $body ) ? $body['allowedWriteTargets'] : null;
+			self::send( $svc::issue_token( $viewer_id, $label, $targets ) );
 			return;
 		}
 		if ( $sub === 'token' && $method === 'DELETE' ) {
@@ -258,6 +259,7 @@ class Neo_Pulse_App_Design_Surface_Route_Handlers {
 		if ( preg_match( '/^Bearer\s+(dsn_\S+)$/i', $header, $m ) ) {
 			return Neo_Pulse_App_Design_Surface_Store::user_id_for_token( $m[1] );
 		}
+		Neo_Pulse_App_Design_Surface_Store::bind_token_write_targets( null );
 		$user = Neo_Pulse_App_Auth_Session::require_user();
 		return is_array( $user ) && ! empty( $user['id'] ) ? (int) $user['id'] : null;
 	}

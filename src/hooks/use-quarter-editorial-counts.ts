@@ -13,8 +13,8 @@ import { fetchAllMonthsEditorialCounts } from "@/lib/wordpress-api/post-quarter-
 import type { QuarterEditorialCountsResult, QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 
 const CACHE_PREFIX = "neo-pulse-quarter-editorial:v3";
-/** Parallel sites — each site is one Neo MCP scrape that returns every month. Keep low so Summary/hub stay responsive. */
-const FETCH_CONCURRENCY = 3;
+/** Parallel sites — each site is one Neo MCP scrape that returns every month. Bounded so Summary/hub stay responsive. */
+const FETCH_CONCURRENCY = 6;
 /** In-memory mirror so sessionStorage quota limits never drop fetched month counts. */
 const memoryCache = new Map<string, CachedQuarterPayload>();
 
@@ -416,66 +416,91 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
     [resolveRangeForMonth],
   );
 
+  const tileFromCacheOrError = useCallback(
+    (
+      site: WordPressSite,
+      monthKey: string,
+      prevTile: QuarterEditorialTileStats | undefined,
+      err?: string,
+      now = new Date(),
+    ): QuarterEditorialTileStats => {
+      const range = resolveRangeForMonth(site, monthKey, now);
+      const cached = readCache(site.id, range.after, range.before);
+      if (cached) {
+        return {
+          loading: false,
+          ...resultToTilePartial(cached, range),
+          ...(err ? { errorTitle: err } : {}),
+        };
+      }
+      if (err && canPreserveCountsOnError(prevTile)) {
+        return {
+          ...prevTile!,
+          loading: false,
+          errorTitle: err,
+        };
+      }
+      if (err) {
+        return {
+          quarterLabel: range.quarterLabel,
+          loading: false,
+          postsLive: null,
+          postsScheduled: null,
+          entityLive: null,
+          entityScheduled: null,
+          entityConfigured: true,
+          entityCountsAvailable: false,
+          countsPeriodAfterIso: range.after,
+          countsPeriodEndExclusiveIso: range.before,
+          countsPeriodMode: range.mode,
+          errorTitle: err,
+        };
+      }
+      return {
+        quarterLabel: range.quarterLabel,
+        loading: false,
+        postsLive: 0,
+        postsScheduled: 0,
+        entityLive: 0,
+        entityScheduled: 0,
+        entityConfigured: true,
+        entityCountsAvailable: true,
+        countsPeriodAfterIso: range.after,
+        countsPeriodEndExclusiveIso: range.before,
+        countsPeriodMode: range.mode,
+      };
+    },
+    [resolveRangeForMonth],
+  );
+
   const applySelectedMonthFromCache = useCallback(
     (list: WordPressSite[], monthKey: string, errorsBySite?: Record<string, string>) => {
       const now = new Date();
       setBySiteId((prev) => {
         const next: Record<string, QuarterEditorialTileStats> = {};
         for (const s of list) {
-          const range = resolveRangeForMonth(s, monthKey, now);
-          const cached = readCache(s.id, range.after, range.before);
-          const err = errorsBySite?.[s.id];
-          if (cached) {
-            next[s.id] = {
-              loading: false,
-              ...resultToTilePartial(cached, range),
-              ...(err ? { errorTitle: err } : {}),
-            };
-          } else if (err && canPreserveCountsOnError(prev[s.id])) {
-            next[s.id] = {
-              ...prev[s.id]!,
-              loading: false,
-              errorTitle: err,
-            };
-          } else if (err) {
-            next[s.id] = {
-              quarterLabel: range.quarterLabel,
-              loading: false,
-              postsLive: null,
-              postsScheduled: null,
-              entityLive: null,
-              entityScheduled: null,
-              entityConfigured: true,
-              entityCountsAvailable: false,
-              countsPeriodAfterIso: range.after,
-              countsPeriodEndExclusiveIso: range.before,
-              countsPeriodMode: range.mode,
-              errorTitle: err,
-            };
-          } else {
-            next[s.id] = {
-              quarterLabel: range.quarterLabel,
-              loading: false,
-              postsLive: 0,
-              postsScheduled: 0,
-              entityLive: 0,
-              entityScheduled: 0,
-              entityConfigured: true,
-              entityCountsAvailable: true,
-              countsPeriodAfterIso: range.after,
-              countsPeriodEndExclusiveIso: range.before,
-              countsPeriodMode: range.mode,
-            };
-          }
+          next[s.id] = tileFromCacheOrError(s, monthKey, prev[s.id], errorsBySite?.[s.id], now);
         }
         return next;
       });
     },
-    [resolveRangeForMonth],
+    [tileFromCacheOrError],
+  );
+
+  /** Paint one site as soon as its scrape finishes (do not wait on siblings). */
+  const applyOneSiteSelectedMonthFromCache = useCallback(
+    (site: WordPressSite, monthKey: string, err?: string) => {
+      const now = new Date();
+      setBySiteId((prev) => ({
+        ...prev,
+        [site.id]: tileFromCacheOrError(site, monthKey, prev[site.id], err, now),
+      }));
+    },
+    [tileFromCacheOrError],
   );
 
   /**
-   * Network: one scrape per site (all months), store all, then bind selected month.
+   * Network: one scrape per site (all months). Paint selected-month counts per site as each finishes.
    */
   const fetchAndStoreAllMonths = useCallback(
     async (list: WordPressSite[], months: Array<{ key: string }>) => {
@@ -485,9 +510,13 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
       await runPool(list, FETCH_CONCURRENCY, async (site) => {
         try {
           await fetchSiteAllMonthsIntoCache(site, months);
+          const monthKey = selectedMonthRef.current;
+          if (monthKey) applyOneSiteSelectedMonthFromCache(site, monthKey);
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Could not load month counts.";
           errorsBySite[site.id] = msg;
+          const monthKey = selectedMonthRef.current;
+          if (monthKey) applyOneSiteSelectedMonthFromCache(site, monthKey, msg);
         }
       });
 
@@ -495,7 +524,7 @@ export function useQuarterEditorialCounts(sites: WordPressSite[]): {
         applySelectedMonthFromCache(list, selectedMonthRef.current, errorsBySite);
       }
     },
-    [fetchSiteAllMonthsIntoCache, applySelectedMonthFromCache],
+    [fetchSiteAllMonthsIntoCache, applyOneSiteSelectedMonthFromCache, applySelectedMonthFromCache],
   );
 
   /** Month picker: display cache only — never hit the network. */

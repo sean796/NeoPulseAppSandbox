@@ -10,9 +10,12 @@ import { formatCanadianNumber } from "@/lib/gsc-reporting/gsc-number-format";
 import {
   WL_KPI_CARD,
   WL_KPI_CARD_STYLE,
+  WL_KPI_GAP,
   WL_KPI_LABEL,
+  WL_KPI_PAD,
   WL_KPI_VALUE,
   WL_PANEL,
+  WL_PANEL_PAD,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
@@ -38,7 +41,7 @@ function formatPct(value: number | null | undefined): string {
 function KpiCard({ label, value }: { label: string; value: string }) {
   return (
     <div
-      className={cn(WL_KPI_CARD, "flex min-h-[92px] flex-col justify-between p-3.5")}
+      className={cn(WL_KPI_CARD, "flex min-h-[92px] flex-col justify-between", WL_KPI_PAD)}
       style={WL_KPI_CARD_STYLE}
     >
       <p className={WL_KPI_LABEL}>{label}</p>
@@ -154,7 +157,7 @@ export function WhiteLabelAccountsGrid({
 
   return (
     <section className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={cn("grid sm:grid-cols-2 lg:grid-cols-3", WL_KPI_GAP)}>
         <KpiCard
           label="Accounts"
           value={formatCanadianNumber(overview.summary.accountCount, 0)}
@@ -171,7 +174,7 @@ export function WhiteLabelAccountsGrid({
 
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Accounts" />
-        <div className={cn(WL_PANEL, "space-y-3 p-3.5")}>
+        <div className={cn(WL_PANEL, "space-y-3", WL_PANEL_PAD)}>
           <WhiteLabelTableToolbar
             query={accountsPager.query}
             onQueryChange={accountsPager.setQuery}
@@ -189,7 +192,7 @@ export function WhiteLabelAccountsGrid({
           {accountsPager.pageRows.length === 0 ? (
             <div className={WL_UNAVAILABLE}>No accounts match this filter.</div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className={cn("grid md:grid-cols-2 xl:grid-cols-3", WL_KPI_GAP)}>
               {accountsPager.pageRows.map((card) => {
                 const cardToken = card.clientToken || agencyToken || "";
                 const href = cardToken
@@ -269,7 +272,8 @@ export function WhiteLabelAccountsGrid({
                       onClick={() => onSelectAccount(card)}
                       className={cn(
                         WL_KPI_CARD,
-                        "block w-full p-3.5 text-left transition-colors hover:bg-white/5",
+                        "block w-full text-left transition-colors hover:bg-white/5",
+                        WL_KPI_PAD,
                       )}
                       style={WL_KPI_CARD_STYLE}
                     >
@@ -287,7 +291,7 @@ export function WhiteLabelAccountsGrid({
                       to={href}
                       onMouseEnter={preload}
                       onFocus={preload}
-                      className="block p-3.5 pr-12 transition-colors hover:bg-white/5"
+                      className={cn("block pr-12 transition-colors hover:bg-white/5", WL_KPI_PAD)}
                     >
                       {body}
                     </Link>

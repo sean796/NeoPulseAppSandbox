@@ -22,6 +22,7 @@ import {
   WL_GREEN,
   WL_KPI_LABEL,
   WL_PANEL,
+  WL_PANEL_PAD_ROOMY,
   WL_UNAVAILABLE,
 } from "@/components/white-label-report/white-label-report-theme";
 import {
@@ -232,6 +233,7 @@ export function WhiteLabelAiVisibilitySection({
       ? style.tabPaddingX
       : AI_TAB_PADDING_X_DEFAULT;
   const tabInactiveFill = style?.tabInactiveFill === "card" ? "card" : "canvas";
+  const cardsLayout = style?.tabLayout === "cards";
   const inactiveTabBg =
     tabInactiveFill === "card" ? "bg-[var(--wl-card-bg)]" : "bg-[var(--wl-canvas)] hover:bg-[var(--wl-card-bg)]";
 
@@ -443,9 +445,19 @@ export function WhiteLabelAiVisibilitySection({
     <section className="space-y-5">
       <WhiteLabelSectionHeading title="AI Visibility & Brand Performance" />
 
-      <div className={cn(WL_PANEL, "overflow-hidden")}>
-        {/* Clickable KPI tab strip */}
-        <div className="grid grid-cols-2 border-b border-[var(--wl-border)] lg:grid-cols-12">
+      <div
+        className={cn(
+          cardsLayout ? "flex flex-col gap-[var(--wl-card-gap,0.75rem)]" : cn(WL_PANEL, "overflow-hidden"),
+        )}
+      >
+        {/* Clickable KPI tab strip. cards splits each tab and the mentions box. */}
+        <div
+          className={cn(
+            cardsLayout
+              ? "grid grid-cols-2 gap-[var(--wl-card-gap,0.75rem)] lg:grid-cols-12"
+              : "grid grid-cols-2 border-b border-[var(--wl-border)] lg:grid-cols-12",
+          )}
+        >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -455,14 +467,20 @@ export function WhiteLabelAiVisibilitySection({
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex flex-col justify-center gap-0 overflow-hidden border-b border-r border-[var(--wl-border)] border-t-2 text-left lg:col-span-2 lg:border-b-0",
-                  active ? "bg-[var(--wl-card-bg)]" : inactiveTabBg,
+                  "flex flex-col justify-center gap-0 overflow-hidden text-left lg:col-span-2",
+                  cardsLayout
+                    ? "rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] bg-[var(--wl-card-bg)]"
+                    : "border-b border-r border-[var(--wl-border)] border-t-2 lg:border-b-0",
+                  !cardsLayout && (active ? "bg-[var(--wl-card-bg)]" : inactiveTabBg),
+                  active && "wl-ai-kpi-accent",
+                  cardsLayout && active && "border-t-[length:var(--wl-kpi-accent-width,2px)]",
                 )}
                 style={{
                   height: `${tabHeightPx}px`,
                   paddingLeft: `${tabPaddingXPx}px`,
                   paddingRight: `${tabPaddingXPx}px`,
-                  borderTopColor: active ? "var(--wl-accent)" : "transparent",
+                  borderTopColor: active ? "var(--wl-accent)" : cardsLayout ? undefined : "transparent",
+                  ["--wl-kpi-stub-inset" as string]: `${tabPaddingXPx}px`,
                 }}
               >
                 <span className="h-8 truncate text-2xl font-bold tabular-nums leading-8 text-[var(--wl-ink)]">
@@ -478,7 +496,15 @@ export function WhiteLabelAiVisibilitySection({
             );
           })}
 
-          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--wl-card-bg)] px-4 py-2.5 lg:col-span-4">
+          <div
+            className={cn(
+              "col-span-2 flex flex-wrap items-center justify-between gap-2 bg-[var(--wl-card-bg)] lg:col-span-4",
+              cardsLayout
+                ? "rounded-[var(--wl-radius)] border-[length:var(--wl-border-width,1px)] border-[var(--wl-border)] p-[var(--wl-card-padding,0.875rem)]"
+                : "px-4 py-2.5",
+            )}
+            style={cardsLayout ? { minHeight: `${tabHeightPx}px` } : undefined}
+          >
             <div className="min-w-0">
               <p className="h-8 truncate text-2xl font-bold tabular-nums leading-8 text-[var(--wl-ink)]">
                 {formatCanadianNumber(
@@ -504,6 +530,7 @@ export function WhiteLabelAiVisibilitySection({
           </div>
         </div>
 
+        <div className={cardsLayout ? cn(WL_PANEL, "overflow-hidden") : "contents"}>
         {/* Single flush toolbar row spanning both columns (zero CLS) */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wl-border)] px-4 py-2">
           <div className="flex min-h-[32px] items-center gap-2 text-base">
@@ -548,7 +575,7 @@ export function WhiteLabelAiVisibilitySection({
 
         {/* Flush 2-column chart + interactive brand list */}
         <div className="grid items-stretch lg:grid-cols-12">
-          <div className="grid min-h-[320px] min-w-0 bg-[var(--wl-card-bg)] p-4 lg:col-span-7">
+          <div className={cn("grid min-h-[320px] min-w-0 bg-[var(--wl-card-bg)] lg:col-span-7", WL_PANEL_PAD_ROOMY)}>
               {activeTab === "share_of_voice" ? (
                 stackedData.length === 0 || visibleBrandNames.length === 0 ? (
                   <div className={cn(WL_UNAVAILABLE, "h-full")}>
@@ -690,7 +717,7 @@ export function WhiteLabelAiVisibilitySection({
               )}
           </div>
 
-          <div className="flex min-w-0 flex-col border-t border-[var(--wl-border)] p-4 lg:col-span-5 lg:border-l lg:border-t-0">
+          <div className={cn("flex min-w-0 flex-col border-t border-[var(--wl-border)] lg:col-span-5 lg:border-l lg:border-t-0", WL_PANEL_PAD_ROOMY)}>
             {visibleBrands.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "flex-1")}>No brands match this query.</div>
             ) : (
@@ -764,13 +791,14 @@ export function WhiteLabelAiVisibilitySection({
             )}
           </div>
         </div>
+        </div>
       </div>
 
       {/* Brand Sentiment + Sentiment Over Time flush side-by-side panel */}
       <div className="space-y-2.5">
         <WhiteLabelSectionHeading title="Brand Sentiment & Sentiment Over Time" />
         <div className={cn(WL_PANEL, "grid items-stretch lg:grid-cols-12")}>
-          <div className="flex flex-col justify-between gap-3 p-4 lg:col-span-5">
+          <div className={cn("flex flex-col justify-between gap-3 lg:col-span-5", WL_PANEL_PAD_ROOMY)}>
             <div>
               <div className="mb-1 grid grid-cols-[1fr_2.75rem] items-center gap-3 text-base">
                 <span className={WL_KPI_LABEL}>
@@ -824,7 +852,7 @@ export function WhiteLabelAiVisibilitySection({
             ) : null}
           </div>
 
-          <div className="grid min-h-[200px] border-t border-[var(--wl-border)] bg-[var(--wl-card-bg)] p-4 lg:col-span-7 lg:border-l lg:border-t-0">
+          <div className={cn("grid min-h-[200px] border-t border-[var(--wl-border)] bg-[var(--wl-card-bg)] lg:col-span-7 lg:border-l lg:border-t-0", WL_PANEL_PAD_ROOMY)}>
             {sentimentSeries.length === 0 ? (
               <div className={cn(WL_UNAVAILABLE, "h-full")}>
                 No sentiment trend for this period.

@@ -6,6 +6,7 @@ import {
   formatQuarterCountCell,
   postsStripLoading,
   quarterPairTotalForStrip,
+  quarterRowCountsLoading,
 } from "@/lib/quarter-editorial-count-display";
 
 function tile(partial: Partial<QuarterEditorialTileStats>): QuarterEditorialTileStats {
@@ -26,6 +27,13 @@ function tile(partial: Partial<QuarterEditorialTileStats>): QuarterEditorialTile
 }
 
 describe("quarter-editorial-count-display", () => {
+  it("quarterRowCountsLoading holds the row while the portfolio batch is pending", () => {
+    const done = tile({ loading: false, postsLive: 2, postsScheduled: 0 });
+    expect(quarterRowCountsLoading(done, false)).toBe(false);
+    expect(quarterRowCountsLoading(done, true)).toBe(true);
+    expect(quarterRowCountsLoading(tile({ loading: true }), false)).toBe(true);
+  });
+
   it("postsStripLoading is true whenever stats.loading is true (stale numbers ignored)", () => {
     const stats = tile({ loading: true, postsLive: 3, postsScheduled: 15 });
     expect(postsStripLoading(stats)).toBe(true);
