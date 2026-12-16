@@ -1169,12 +1169,16 @@ class Neo_Pulse_App_Organic_Dashboard_White_Label {
 	}
 
 	public static function public_site_meta( array $site ): array {
+		$icon   = isset( $site['clientIconUrl'] ) ? trim( (string) $site['clientIconUrl'] ) : '';
+		$source = isset( $site['clientLogoSource'] ) ? trim( (string) $site['clientLogoSource'] ) : '';
 		return array(
-			'id'            => trim( (string) ( $site['id'] ?? '' ) ),
-			'name'          => trim( (string) ( $site['name'] ?? '' ) ),
-			'siteUrl'       => trim( (string) ( $site['siteUrl'] ?? '' ) ),
-			'slug'          => self::client_slug_from_site( $site ),
-			'clientLogoUrl' => isset( $site['clientLogoUrl'] ) ? trim( (string) $site['clientLogoUrl'] ) : null,
+			'id'               => trim( (string) ( $site['id'] ?? '' ) ),
+			'name'             => trim( (string) ( $site['name'] ?? '' ) ),
+			'siteUrl'          => trim( (string) ( $site['siteUrl'] ?? '' ) ),
+			'slug'             => self::client_slug_from_site( $site ),
+			'clientLogoUrl'    => isset( $site['clientLogoUrl'] ) ? trim( (string) $site['clientLogoUrl'] ) : null,
+			'clientIconUrl'    => $icon !== '' ? $icon : null,
+			'clientLogoSource' => $source !== '' ? $source : null,
 		);
 	}
 

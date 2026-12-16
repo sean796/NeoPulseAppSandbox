@@ -42,6 +42,7 @@ import {
   reportingSplashVisible,
 } from "@/lib/white-label-report/white-label-report-cover";
 import { buildGa4ReportingRanges } from "@/lib/reporting/ga4-analytics-date-ranges";
+import { resolveClientReportLogoUrl } from "@/lib/integrations/client-site-logo";
 import { useReportDesign } from "@/lib/design-surface/use-report-design";
 import { designGoogleFontHref, visibleReportTabs } from "@/lib/design-surface/design-surface-theme";
 import { shareClientVisibleTabs } from "@/lib/white-label-report/white-label-share-blank";
@@ -523,6 +524,12 @@ export default function WhiteLabelReportPage({
   const pageTitle = isAccounts
     ? "Your accounts"
     : clientReport?.site.name || clientSlug || "Report";
+  const clientLogoSrc = resolveClientReportLogoUrl({
+    clientLogoUrl: clientReport?.site.clientLogoUrl,
+    clientIconUrl: clientReport?.site.clientIconUrl,
+    clientLogoSource: clientReport?.site.clientLogoSource,
+    prefer: design.brand.clientLogoPrefer,
+  });
   const reportIdentity = { siteId, clientSlug };
   const splashVisible = !isLocalGridTab && !isArchiveTab && reportingSplashVisible({
     loading,
@@ -663,9 +670,9 @@ export default function WhiteLabelReportPage({
             ) : null}
 
             <div className="flex min-w-0 items-center gap-3">
-              {!isAccounts && design.visibility.showClientLogo !== false && clientReport?.site.clientLogoUrl ? (
+              {!isAccounts && design.visibility.showClientLogo !== false && clientLogoSrc ? (
                 <img
-                  src={clientReport.site.clientLogoUrl}
+                  src={clientLogoSrc}
                   alt=""
                   width={32}
                   height={32}
@@ -712,6 +719,7 @@ export default function WhiteLabelReportPage({
               agencyToken={token || undefined}
               startDate={appliedStart}
               endDate={appliedEnd}
+              clientLogoPrefer={design.brand.clientLogoPrefer}
             />
           </div>
         ) : null}

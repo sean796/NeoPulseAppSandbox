@@ -7,7 +7,7 @@ import { applySemrushProjectDefaults } from "@/lib/semrush-project-id-defaults";
 import { applyWpEngineHostingDefaults } from "@/lib/wp-engine-install-defaults";
 import { wordPressSiteHostKey } from "@/lib/wordpress-site-host-key";
 import {
-  fetchClientSiteLogoUrl,
+  fetchClientSiteBranding,
   resolveClientSiteOrigin,
 } from "@/lib/integrations/client-site-logo";
 import type { WordPressSite } from "./types";
@@ -320,6 +320,20 @@ export async function mergeServerGbpLocationIdsIntoLocalSites(): Promise<boolean
         changed = true;
       }
     }
+    const serverIcon = row.clientIconUrl?.trim();
+    if (serverIcon) {
+      const localIcon = site.clientIconUrl?.trim();
+      const serverIconAt = row.clientIconFetchedAt ?? 0;
+      const localIconAt = site.clientIconFetchedAt ?? 0;
+      if (!localIcon || serverIconAt > localIconAt) {
+        next = {
+          ...next,
+          clientIconUrl: serverIcon,
+          clientIconFetchedAt: row.clientIconFetchedAt,
+        };
+        changed = true;
+      }
+    }
     return next;
   });
 
@@ -330,26 +344,45 @@ export async function mergeServerGbpLocationIdsIntoLocalSites(): Promise<boolean
   return saveSites(merged);
 }
 
-/** Homepage logo fetch for properties missing `clientLogoUrl` (same as Profile “Fetch from site”). */
+/** Homepage logo fetch for properties missing a logo, plus an icon backfill for sites that already have one. */
 export async function fetchAndPersistMissingClientLogos(
   sitesToScan: WordPressSite[] = getStoredSites(),
 ): Promise<boolean> {
-  const targets = sitesToScan.filter(
-    (s) => !s.clientLogoUrl?.trim() && Boolean(resolveClientSiteOrigin(s)),
-  );
+  const targets = sitesToScan.filter((s) => {
+    if (!resolveClientSiteOrigin(s)) return false;
+    const missingLogo = !s.clientLogoUrl?.trim();
+    const missingIcon = !s.clientIconUrl?.trim() && !s.clientIconFetchedAt;
+    return missingLogo || missingIcon;
+  });
   if (targets.length === 0) return false;
 
   const byId = new Map(getStoredSites().map((s) => [s.id, s]));
   let changed = false;
 
   for (const site of targets) {
+    const current = byId.get(site.id) ?? site;
+    const missingLogo = !current.clientLogoUrl?.trim();
     try {
-      const result = await fetchClientSiteLogoUrl(site);
+      const result = await fetchClientSiteBranding(site);
+      const now = Date.now();
+      if (!result) {
+        if (!missingLogo) {
+          byId.set(site.id, { ...current, clientIconFetchedAt: now });
+          changed = true;
+        }
+        continue;
+      }
       byId.set(site.id, {
-        ...site,
-        clientLogoUrl: result.logoUrl,
-        clientLogoSource: result.source,
-        clientLogoFetchedAt: Date.now(),
+        ...current,
+        ...(missingLogo
+          ? {
+              clientLogoUrl: result.logoUrl,
+              clientLogoSource: result.source,
+              clientLogoFetchedAt: now,
+            }
+          : {}),
+        ...(result.iconUrl ? { clientIconUrl: result.iconUrl } : {}),
+        clientIconFetchedAt: now,
       });
       changed = true;
     } catch {
