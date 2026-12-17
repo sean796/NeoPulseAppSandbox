@@ -113,3 +113,55 @@ export function dateForPickDatePreset(postingTime = '09:00'): Date {
 export function isSameUtcYearMonth(a: Date, b: Date): boolean {
   return a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth();
 }
+
+/** Editorial / package-fill wall clock (matches Neo Pulse PHP content-gap TZ). */
+export const EDITORIAL_SCHEDULE_TIME_ZONE = "America/Edmonton";
+
+/**
+ * Convert a civil wall clock in `timeZone` to a UTC `Date` for WordPress `date_gmt`.
+ * Without this, treating local HH:MM as UTC shifts America/Edmonton early-morning slots
+ * onto the previous local calendar day (e.g. Jan 1 03:00 local → Dec 31 21:00).
+ */
+export function wallClockInTimeZoneToUtcDate(
+  timeZone: string,
+  year: number,
+  monthIndex: number,
+  day: number,
+  hour: number,
+  minute: number,
+): Date {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const read = (ms: number) => {
+    const parts = dtf.formatToParts(new Date(ms));
+    const num = (type: Intl.DateTimeFormatPartTypes) => {
+      const p = parts.find((x) => x.type === type);
+      return p ? Number(p.value) : 0;
+    };
+    return {
+      year: num("year"),
+      month: num("month"),
+      day: num("day"),
+      hour: num("hour"),
+      minute: num("minute"),
+    };
+  };
+  let utcMs = Date.UTC(year, monthIndex, day, hour, minute, 0);
+  for (let i = 0; i < 4; i++) {
+    const got = read(utcMs);
+    const gotAsUtc = Date.UTC(got.year, got.month - 1, got.day, got.hour, got.minute, 0);
+    const wantAsUtc = Date.UTC(year, monthIndex, day, hour, minute, 0);
+    const delta = wantAsUtc - gotAsUtc;
+    if (delta === 0) break;
+    utcMs += delta;
+  }
+  return new Date(utcMs);
+}

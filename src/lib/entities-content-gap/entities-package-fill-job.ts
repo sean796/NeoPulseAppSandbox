@@ -146,6 +146,7 @@ export async function runEntitiesPackageFillJob(args: {
     featuredImage: false,
     postDestination: "wordpress",
     scheduleFrequency: "custom",
+    scheduleStartDateOption: "custom",
     scheduleCustomStartDate: monthStart,
     scheduleStartDay: 1,
     scheduleStartTime: publishTime,

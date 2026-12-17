@@ -47,6 +47,7 @@ export function resolveBulkPublishSchedule(args: {
         useGapScheduling: options.wordPressPosting.useGapScheduling,
         scheduleOccupancy: options.wordPressPosting.scheduleOccupancy,
         publishDays: options.wordPressPosting.publishDays,
+        timeZone: options.wordPressPosting.timeZone,
       };
       const gapSlotDate = options.wordPressPosting.gapDatesBySlot?.[scheduleSlotIndex];
       const useCsvPublishDates = options.wordPressPosting.useCsvPublishDates !== false;

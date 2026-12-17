@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyPublishDatesToSapRows } from "@/lib/local-analysis/entity-preview-sap-hydrate";
 import {
   calculateScheduledDate,
+  EDITORIAL_SCHEDULE_TIME_ZONE,
+  formatWordPressDate,
   getFirstOfThisMonthDate,
   resolveTimesPerMonthAnchorStart,
+  wallClockInTimeZoneToUtcDate,
 } from "@/lib/wordpress-scheduler";
 
 describe("resolveTimesPerMonthAnchorStart", () => {
@@ -88,6 +91,33 @@ describe("times-per-month from 1st this month", () => {
       expect(d.getUTCFullYear()).toBe(2026);
       expect(d.getUTCMonth()).toBe(6);
     }
+  });
+});
+
+describe("editorial America/Edmonton startTime", () => {
+  it("keeps Jan 1 03:00 local on the January calendar day in date_gmt", () => {
+    const utc = wallClockInTimeZoneToUtcDate(EDITORIAL_SCHEDULE_TIME_ZONE, 2027, 0, 1, 3, 0);
+    const gmt = formatWordPressDate(utc);
+    expect(gmt.startsWith("2027-01-01T")).toBe(true);
+    expect(gmt).not.toBe("2027-01-01T03:00:00");
+
+    const startDate = resolveTimesPerMonthAnchorStart(
+      "custom",
+      new Date(2027, 0, 1, 12, 0, 0, 0),
+      "03:00",
+    );
+    const scheduled = calculateScheduledDate(0, {
+      frequency: "custom",
+      customInterval: 1,
+      customStaggerOptimized: true,
+      startDate,
+      startTime: "03:00",
+      totalRows: 1,
+      timeZone: EDITORIAL_SCHEDULE_TIME_ZONE,
+    });
+    expect(formatWordPressDate(scheduled).startsWith("2027-01-01T")).toBe(true);
+    // Naive UTC 03:00 would land Dec 31 evening in Edmonton; zoned path must be later.
+    expect(scheduled.getUTCHours()).toBeGreaterThanOrEqual(9);
   });
 });
 

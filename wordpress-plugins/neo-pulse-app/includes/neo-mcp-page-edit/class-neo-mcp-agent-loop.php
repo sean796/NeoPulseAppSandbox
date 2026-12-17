@@ -14,7 +14,10 @@ defined( 'ABSPATH' ) || exit;
 class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 
 	const MODEL          = Neo_Pulse_App_Openrouter_Agent_Models::DEFAULT_DECISION_MODEL;
-	const MAX_TURNS      = 6;
+	/** Base tool turns. FAQ + Elementor Theme Builder work needs headroom past a simple field write. */
+	const MAX_TURNS      = 14;
+	/** Extra tool turns when the model tries to stop with a template-not-rendered excuse. */
+	const FINISH_TURNS   = 4;
 	const MAX_TOOL_CHARS = 16000;
 
 	/**
@@ -64,8 +67,10 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 
 		$emitted_labels = array();
 		$did_write      = false;
+		$total_budget   = self::MAX_TURNS + self::FINISH_TURNS;
+		$finish_mode    = false;
 
-		for ( $turn = 0; $turn < self::MAX_TURNS; $turn++ ) {
+		for ( $turn = 0; $turn < $total_budget; $turn++ ) {
 			$resp = self::chat_completion( $api_key, $messages, $or_tools, 'auto' );
 			if ( empty( $resp['ok'] ) ) {
 				return self::fail( $params, (string) ( $resp['error'] ?? 'OpenRouter request failed.' ), $emitted_labels );
@@ -77,7 +82,19 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 
 			if ( count( $tool_calls ) === 0 ) {
 				$content = isset( $msg['content'] ) && is_string( $msg['content'] ) ? trim( $msg['content'] ) : '';
-				return self::parse_final_result( $content, $params, $emitted_labels );
+				$result  = self::parse_final_result( $content, $params, $emitted_labels );
+				if ( ! empty( $result['ok'] ) ) {
+					return $result;
+				}
+				if ( self::is_premature_template_stop( $result ) && $turn < $total_budget - 1 ) {
+					$finish_mode = true;
+					$messages[]  = array(
+						'role'    => 'user',
+						'content' => 'FORBIDDEN STOP. Content is written but not live yet. Call neo-mcp_elementor NOW on the active Elementor single/theme template (add theme-post-content and/or a visible FAQ widget in the main content flow), purge caches if needed, verify the live HTML body shows the FAQ, then return JSON with ok:true. Never return ok:false because a template does not render a field or because tool execution "stopped before" a template edit.',
+					);
+					continue;
+				}
+				return $result;
 			}
 
 			$turn_wrote = false;
@@ -137,18 +154,26 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 				);
 			}
 
-			if ( ! $did_write && ! $turn_wrote && $turn >= 1 && $turn < self::MAX_TURNS - 1 ) {
+			if ( ! $did_write && ! $turn_wrote && $turn >= 1 && $turn < self::MAX_TURNS - 1 && ! $finish_mode ) {
 				$messages[] = array(
 					'role'    => 'user',
 					'content' => 'You already had one similar-item style read. STOP further inspection. Apply the requested write edit NOW, matching the similar live item style, layout, and markup.',
 				);
 			}
+
+			if ( $turn === self::MAX_TURNS - 1 && ! $finish_mode ) {
+				$finish_mode = true;
+				$messages[]  = array(
+					'role'    => 'user',
+					'content' => 'You are entering finish turns with tools STILL ENABLED. If the requested change is not visible in the live HTML body yet, edit the Elementor template with neo-mcp_elementor now, verify live, then return ok:true. Do not stop early.',
+				);
+			}
 		}
 
-		// Final tool-free wrap-up turn so completed edits are still reported cleanly if MAX_TURNS is reached.
+		// Last resort wrap-up only after finish turns with tools were already available.
 		$messages[] = array(
 			'role'    => 'user',
-			'content' => 'Stop calling tools now. Return ONLY the final JSON object summarizing what you actually changed and verified (or ok: false with the exact error if you did not finish).',
+			'content' => 'Return ONLY the final JSON object for what is actually live now. Set ok:true only if the requested change is visible in the live HTML. Do not invent an ok:false about Elementor templates or "stopped before" a template edit.',
 		);
 		$wrap = self::chat_completion( $api_key, $messages, $or_tools, 'none' );
 		if ( ! empty( $wrap['ok'] ) ) {
@@ -156,11 +181,55 @@ class Neo_Pulse_App_Neo_Mcp_Agent_Loop {
 				? trim( $wrap['message']['content'] )
 				: '';
 			if ( $content !== '' ) {
-				return self::parse_final_result( $content, $params, $emitted_labels );
+				$result = self::parse_final_result( $content, $params, $emitted_labels );
+				if ( self::is_premature_template_stop( $result ) ) {
+					return self::fail(
+						$params,
+						'Neo MCP still reported a template-not-rendered stop after finish turns. Re-run the job; the agent must edit the Elementor template until the change is live.',
+						$emitted_labels
+					);
+				}
+				return $result;
 			}
 		}
 
 		return self::fail( $params, 'Neo MCP agent reached the maximum step limit before finishing.', $emitted_labels );
+	}
+
+	/**
+	 * True when the model tried to end with "template does not render / stopped before Elementor edit".
+	 *
+	 * @param array<string,mixed> $result
+	 */
+	private static function is_premature_template_stop( array $result ): bool {
+		if ( ! empty( $result['ok'] ) ) {
+			return false;
+		}
+		$blob = strtolower(
+			trim( (string) ( $result['error'] ?? '' ) ) . ' ' .
+			trim( (string) ( $result['summary'] ?? '' ) ) . ' ' .
+			trim( (string) ( $result['verifiedProof'] ?? '' ) )
+		);
+		if ( $blob === '' ) {
+			return false;
+		}
+		$needles = array(
+			'does not render',
+			'not yet rendered',
+			'stopped before',
+			'tool execution stopped',
+			'before adding the theme-post-content',
+			'before adding the theme',
+			'before updating template',
+			'theme-post-content widget',
+			'elementor template',
+		);
+		foreach ( $needles as $needle ) {
+			if ( strpos( $blob, $needle ) !== false ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -280,9 +349,15 @@ foreach ($faqSamples as $i => $sample) {
   if (preg_match_all('/data-id="([^"]+)"/', $before, $idMatch)) {
     $ids = array_slice($idMatch[1], -3);
   }
+  $faqSamples[$i]['liveVisible'] = true;
   $faqSamples[$i]['liveAncestorIds'] = $ids;
   $faqSamples[$i]['liveUsesTable'] = (stripos(substr($sibHtml, $faqAt, 800), '<table') !== false);
   $liveChecked++;
+}
+foreach ($faqSamples as $i => $sample) {
+  if (!isset($faqSamples[$i]['liveVisible'])) {
+    $faqSamples[$i]['liveVisible'] = false;
+  }
 }
 $out['existingFaqPlacement'] = $faqSamples;
 $styleVotes = [];
@@ -339,7 +414,8 @@ PHP;
 
 			$has_neo_faqx   = ! empty( $snapshot['hasNeoFaqxTemplate'] );
 			$has_extra_text = is_array( $snapshot['customFields'] ?? null ) && array_key_exists( 'seo_extra_text', $snapshot['customFields'] );
-			$faq_fields     = array();
+			$faq_fields       = array();
+			$live_faq_fields  = array();
 			if ( ! empty( $snapshot['existingFaqPlacement'] ) && is_array( $snapshot['existingFaqPlacement'] ) ) {
 				foreach ( $snapshot['existingFaqPlacement'] as $sample ) {
 					if ( ! is_array( $sample ) || empty( $sample['storedIn'] ) ) {
@@ -347,18 +423,22 @@ PHP;
 					}
 					$field = (string) $sample['storedIn'];
 					$faq_fields[ $field ] = ( $faq_fields[ $field ] ?? 0 ) + 1;
+					if ( ! empty( $sample['liveVisible'] ) ) {
+						$live_faq_fields[ $field ] = ( $live_faq_fields[ $field ] ?? 0 ) + 1;
+					}
 				}
 			}
-			if ( $faq_fields ) {
-				arsort( $faq_fields );
-				$match_field = (string) array_key_first( $faq_fields );
-				$snapshot['recommendedFaqWriteTarget'] = 'Match existingFaqPlacement. Write the visible FAQ HTML to ' . ( $match_field === 'post_content' ? 'post_content' : ( 'custom field "' . $match_field . '"' ) ) . ' with the same wrapper, markup, width, and page position as those existing FAQs. Do not put it in a side column unless existing FAQs are in that side column. Sync 1:1 schema via neo-pulse_write set-page-faqs.';
+			$match_pool = $live_faq_fields ? $live_faq_fields : $faq_fields;
+			if ( $match_pool ) {
+				arsort( $match_pool );
+				$match_field = (string) array_key_first( $match_pool );
+				$snapshot['recommendedFaqWriteTarget'] = 'Match existingFaqPlacement samples that are liveVisible. Write the visible FAQ HTML to ' . ( $match_field === 'post_content' ? 'post_content' : ( 'custom field "' . $match_field . '"' ) ) . ' with the same wrapper, markup, width, and page position. If live verify still shows no FAQ in the HTML body, edit the active Elementor single template with neo-mcp_elementor so that field or a FAQ widget actually renders. Never return ok:false because a template does not render a field. Sync 1:1 schema via neo-pulse_write set-page-faqs.';
 			} elseif ( $has_neo_faqx ) {
-				$snapshot['recommendedFaqWriteTarget'] = 'Write Q:/A: pairs to custom field "seo_faq" via neo-mcp_custom-fields update-values (this site uses .neo-faqx accordion templates) AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place the rendered FAQ in the full-width content flow, not in a side column.';
+				$snapshot['recommendedFaqWriteTarget'] = 'Write Q:/A: pairs to custom field "seo_faq" via neo-mcp_custom-fields update-values (this site uses .neo-faqx accordion templates) AND sync 1:1 schema via neo-pulse_write set-page-faqs. If the FAQ is still not visible live, edit the Elementor single template with neo-mcp_elementor until it renders. Never return ok:false for template rendering issues.';
 			} elseif ( $has_extra_text ) {
-				$snapshot['recommendedFaqWriteTarget'] = 'Write <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to custom field "seo_extra_text" via neo-mcp_custom-fields update-values (this is the live rendered body field on this site; do NOT rely on seo_faq alone) AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place it full width in the main content flow, not in a side column.';
+				$snapshot['recommendedFaqWriteTarget'] = 'Write <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to custom field "seo_extra_text" via neo-mcp_custom-fields update-values (this is the live rendered body field on this site; do NOT rely on seo_faq alone) AND sync 1:1 schema via neo-pulse_write set-page-faqs. If still not visible, edit the Elementor template with neo-mcp_elementor until it shows. Never return ok:false for template rendering issues.';
 			} else {
-				$snapshot['recommendedFaqWriteTarget'] = 'Append <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to post_content AND sync 1:1 schema via neo-pulse_write set-page-faqs. Place it full width in the main content flow, not in a side column.';
+				$snapshot['recommendedFaqWriteTarget'] = 'Append <div class="flo-faq">...<details open><summary>...</summary><p>...</p></details>...</div> HTML to post_content OR a rendered custom field, sync 1:1 schema via neo-pulse_write set-page-faqs, then verify live HTML. If the FAQ is missing from the live body, edit the Elementor single template with neo-mcp_elementor to render it. Never return ok:false because a template does not render post_content.';
 			}
 		}
 
@@ -372,6 +452,9 @@ PHP;
 	 */
 	private static function is_write_tool_call( string $fn_name, string $operation, array $op_args ): bool {
 		if ( strpos( $fn_name, '_write' ) !== false ) {
+			return true;
+		}
+		if ( $fn_name === 'neo-mcp_elementor' && $operation !== '' && ! preg_match( '/^(get|list|read|find|search|info)/i', $operation ) ) {
 			return true;
 		}
 		if ( preg_match( '/^(set-|update|create|delete|replace|insert|append|save|put|post|publish)/i', $operation ) ) {
@@ -616,9 +699,10 @@ PHP;
 			'- TURN 1 = STYLE MATCH, THEN WRITE. Find one similar live item on this site, read its style, layout, width, wrapper, markup, and page position, then write a similarly designed element on the target page. Preflight ALREADY gave you postId, customFields, neoPulseSeoAndSchema, liveHasVisibleFaq, existingFaqPlacement, existingFaqStyle, and recommendedFaqWriteTarget.',
 			'- One similar-item read is required before the write. After that read, call all needed write tools in parallel (for example: neo-mcp_custom-fields update-values AND neo-pulse_write set-page-faqs in the same turn).',
 			'- Then verify the updated live result once (cache-busted wp_remote_get or neo-pulse_read preview-output).',
-			'- Then return ONLY the final JSON object. Done.',
-			'- YOU HAVE FULL CONTROL OF THE SITE. NEVER give up or return ok: false just because a field or FAQ is currently empty or missing on the live page — YOUR JOB IS TO WRITE IT.',
-			'- NEVER waste turns checking CSS, Elementor theme templates, site history, or visibility rules. The one allowed style read is a similar live item: a sibling page of the same post type, or the same section type on another live page. For FAQ jobs, start with preflight.existingFaqPlacement. If that list is empty, read one sibling page of the same post type, then match that page design.',
+			'- If verify shows the change is NOT in the live HTML body, keep calling tools: edit the Elementor Theme Builder template with neo-mcp_elementor (add theme-post-content and/or a FAQ widget in the main content flow), purge caches, verify again. Only then return the final JSON with ok:true.',
+			'- YOU HAVE FULL CONTROL OF THE SITE. NEVER give up or return ok: false just because a field or FAQ is empty, missing, or not yet visible on the live page. YOUR JOB IS TO MAKE THE REQUESTED CHANGE LIVE.',
+			'- NEVER return ok: false because an Elementor template "does not render post_content" or "does not render faq", or because "tool execution stopped before" adding theme-post-content. That is not a stop. Keep editing the template until the change is visible in the live HTML body.',
+			'- Do not waste turns on CSS theory, site history, or abstract visibility rules. One similar-item style read, then write. If live verify fails, fix the rendering path (template or rendered field) immediately. For FAQ jobs, start with preflight.existingFaqPlacement samples where liveVisible is true.',
 			'- NEVER call empty-operation catalog lookups for the standard tools listed below.',
 			'- ONLY change what the Job Description asks for this target URL. Never touch unrelated SEO titles, meta descriptions, post titles, or other pages.',
 			'',
@@ -635,6 +719,8 @@ PHP;
 			'- neo-mcp_custom-fields:',
 			'    * operation "values" -> arguments: { post_id }',
 			'    * operation "update-values" -> arguments: { post_id, values: { "<field_name>": <value> } } (use for on-page custom fields shown in preflight.customFields, e.g. seo_faq, seo_extra_text, location copy fields)',
+			'- neo-mcp_elementor:',
+			'    * Use when the page is driven by an Elementor Theme Builder / single template and writing post_content or a custom field alone does not show on the live page. Edit the active template so the FAQ/section renders in the main content flow.',
 			'- neo-mcp_wp:',
 			'    * operation "run" -> arguments: { command: "post update <id> ..." }',
 			'- neo-mcp_php:',
@@ -642,12 +728,12 @@ PHP;
 			'',
 			'CRITICAL EXECUTION RULES:',
 			'- The preflight snapshot ALREADY contains postId, customFields (every custom field name/type/value on this page), neoPulseSeoAndSchema, and liveTitle/liveH1/liveMetaDesc.',
-			'- For FAQ tasks: match preflight.existingFaqPlacement and existingFaqStyle. Write the visible FAQ into the field and page position those existing FAQs use, with the same wrapper and accordion or table markup. If no existing FAQ is listed, use the Blind Magic flo-faq accordion in a full-width main content section, not a side column. Also write 1:1 FAQ schema via neo-pulse_write set-page-faqs in Turn 1.',
+			'- For FAQ tasks: match liveVisible existingFaqPlacement samples and existingFaqStyle. Write the visible FAQ into that field with the same wrapper and markup, and sync 1:1 schema via neo-pulse_write set-page-faqs. If live HTML still has no FAQ, edit the Elementor template with neo-mcp_elementor until it is visible. Do not stop with ok: false.',
 			'- For every page action: find one similar live item, read its style, then write a similarly designed element. Match that item layout, width, wrapper, markup, and page position.',
-			'- For on-page copy/content expansion tasks: write directly into the relevant field(s) shown in preflight.customFields (via neo-mcp_custom-fields update-values) or post_content (via neo-mcp_php) after the similar-item style read.',
+			'- For on-page copy/content expansion tasks: write into the relevant rendered field(s) after the similar-item style read. If Elementor hides that field, update the template so the copy shows live.',
 			'- For title/meta tasks: call neo-pulse_write set-page-seo after the similar-item style read.',
 			'- Do NOT touch unrelated fields (never overwrite SEO title/meta unless the job asks for title/meta).',
-			'- Turn 1 = similar-item style read, then write. Next = verify once (preview-output or cache-busted wp_remote_get). Then return ONLY the final JSON object.',
+			'- Turn 1 = similar-item style read, then write. Next = verify once. If not live yet, fix template/field and verify again. Then return ONLY the final JSON with ok: true when the requested change is live.',
 		);
 
 		if ( $rules_block !== '' ) {

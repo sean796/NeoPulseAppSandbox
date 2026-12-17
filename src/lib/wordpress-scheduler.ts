@@ -6,6 +6,7 @@
 import type { ScheduleOccupancy } from '@/lib/bulk-schedule-gap';
 import { calculateGapScheduledDate } from '@/lib/bulk-schedule-gap';
 import { normalizePublishDays } from '@/lib/schedule-publish-days';
+import { wallClockInTimeZoneToUtcDate } from '@/lib/wordpress-scheduler-dates';
 
 export type ScheduleFrequency = 'immediately' | 'daily' | 'weekly' | 'monthly' | 'custom' | 'everyNDays';
 
@@ -45,6 +46,11 @@ export interface ScheduleOptions {
   priorInBatchDates?: Date[];
   /** Explicit day-of-month slots for times-per-month (unique, 1..lastAllowed). */
   publishDays?: number[];
+  /**
+   * When set, `startTime` is wall clock in this IANA zone (WordPress `date_gmt` = UTC instant).
+   * Omit for legacy UTC startTime (bulk UI default).
+   */
+  timeZone?: string;
 }
 
 function daysInUtcMonth(year: number, month: number): number {
@@ -115,7 +121,10 @@ function calculateCustomTimesPerMonthDate(rowIndex: number, options: ScheduleOpt
       ? Math.floor((slotIndex / (timesPerMonth - 1)) * OPTIMIZED_STAGGER_WINDOW_MINUTES)
       : 0;
 
-  const scheduled = new Date(Date.UTC(y, month, dayOfMonth, h, mi, 0, 0));
+  const tz = options.timeZone?.trim();
+  const scheduled = tz
+    ? wallClockInTimeZoneToUtcDate(tz, y, month, dayOfMonth, h, mi)
+    : new Date(Date.UTC(y, month, dayOfMonth, h, mi, 0, 0));
   scheduled.setUTCMinutes(scheduled.getUTCMinutes() + stagger);
   return clampUtcDateAgainstMonthEndBuffer(scheduled);
 }
@@ -418,10 +427,12 @@ export function formatSchedulePreview(options: ScheduleOptions): string {
 
 export {
   dateForPickDatePreset,
+  EDITORIAL_SCHEDULE_TIME_ZONE,
   getFirstOfThisMonthDate,
   getNextAvailableStartDate,
   getNextFirstOfMonthDate,
   isSameLocalCalendarDay,
   isSameUtcYearMonth,
   resolveTimesPerMonthAnchorStart,
+  wallClockInTimeZoneToUtcDate,
 } from "./wordpress-scheduler-dates";

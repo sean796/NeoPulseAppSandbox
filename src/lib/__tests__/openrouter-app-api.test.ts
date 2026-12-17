@@ -148,6 +148,7 @@ describe("openRouterAppApiHeaders site scoping", () => {
 
 describe("postOpenRouterAppChat served model trace", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     endPromptTrace();
   });
@@ -182,8 +183,9 @@ describe("postOpenRouterAppChat served model trace", () => {
     expect(trace?.calls[0]?.servedModel).toBe("google/gemini-2.5-flash");
   });
 
-  it("fails fast on HTTP 504 with exactly one fetch and no retries", async () => {
+  it("retries HTTP 504 then fails after transient attempts are exhausted", async () => {
     vi.stubGlobal("window", {});
+    vi.useFakeTimers();
     const fetchMock = vi.fn(async () => ({
       ok: false,
       status: 504,
@@ -194,13 +196,58 @@ describe("postOpenRouterAppChat served model trace", () => {
     }) as unknown as Response);
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(
-      postOpenRouterAppChat({
-        model: "deepseek/deepseek-v4.1-flash",
-        messages: [{ role: "user", content: "blueprint json" }],
-        reasoning: { effort: "none", exclude: true },
-      }),
-    ).rejects.toThrow(/Gateway Timeout|OpenRouter error \(504\)/i);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const pending = postOpenRouterAppChat({
+      model: "deepseek/deepseek-v4.1-flash",
+      messages: [{ role: "user", content: "blueprint json" }],
+      reasoning: { effort: "none", exclude: true },
+    });
+    const expectation = expect(pending).rejects.toThrow(
+      /Gateway Timeout|OpenRouter error \(504\)/i,
+    );
+    await vi.runAllTimersAsync();
+    await expectation;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    vi.useRealTimers();
+  });
+
+  it("succeeds on a later attempt after HTTP 504", async () => {
+    vi.stubGlobal("window", {});
+    vi.useFakeTimers();
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      if (calls < 3) {
+        return {
+          ok: false,
+          status: 504,
+          json: async () => ({
+            ok: false,
+            error: "Gateway Timeout",
+          }),
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          content: '{"quotes":[]}',
+          finishReason: "stop",
+          raw: { model: "deepseek/deepseek-v4.1-flash" },
+        }),
+      } as unknown as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = postOpenRouterAppChat({
+      model: "deepseek/deepseek-v4.1-flash",
+      messages: [{ role: "user", content: "claims" }],
+    });
+    const resultPromise = pending.then((r) => r);
+    await vi.runAllTimersAsync();
+    const result = await resultPromise;
+    expect(result.content).toBe('{"quotes":[]}');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
   });
 });

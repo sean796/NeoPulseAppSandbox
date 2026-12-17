@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FACT_CHECK_REWRITE_ATTEMPTS } from "../product-fact-checker";
 import { DEEPSEEK_FLASH_MODEL } from "@/lib/global-agent-models";
 
 const postOpenRouterAppChat = vi.hoisted(() => vi.fn());
@@ -154,7 +153,7 @@ describe("runProductFactChecker", () => {
       savedClaims: [{ quote: REPEATED }],
     });
 
-    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(FACT_CHECK_REWRITE_ATTEMPTS);
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
     expect(out.match(/manufacturer specification/g)).toHaveLength(2);
     expect(out).not.toContain(REPEATED);
   });
@@ -186,11 +185,40 @@ describe("runProductFactChecker", () => {
       onProgress: (message) => progress.push(message),
     });
 
-    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(FACT_CHECK_REWRITE_ATTEMPTS);
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
     expect(out).not.toContain("Steel measuring tapes");
     expect(out).toContain("Nearby stays.");
-    expect(progress).toContain(`${FACT_CHECKER_STEP_LABEL}: omitting unverified claims`);
+    expect(progress).toContain(FACT_CHECKER_STEP_LABEL);
     expect(progress).toContain(NAP_AUDIT_STEP_LABEL);
+  });
+
+  it("never fails the post when omit would break a mid-sentence clause", async () => {
+    const quote = "which can cut disposal fees in half for residential cleanouts";
+    const html = `<p>Local crews haul mattresses and furniture ${quote} when booked same-week.</p>`;
+    const omitJson = JSON.stringify({
+      edits: [
+        {
+          quote,
+          verdict: "omit",
+          replacement: "",
+          anchor: "",
+          sourceUrl: "",
+          sourceTitle: "",
+          qualification: "",
+        },
+      ],
+      unhandledQuotes: [],
+    });
+    postOpenRouterAppChat.mockResolvedValue({ content: omitJson });
+
+    const out = await runProductFactChecker({
+      html,
+      savedClaims: [{ quote }],
+    });
+
+    expect(out).toContain(quote);
+    expect(out).toContain("when booked same-week");
+    expect(postOpenRouterAppChat).toHaveBeenCalledTimes(1);
   });
 
   it("uses DataForSEO grounding with a non-:online model and rejects Google goto redirect URLs", () => {

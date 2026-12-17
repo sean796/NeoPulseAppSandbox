@@ -36,13 +36,21 @@ describe("Neo MCP stored editorial rules parity", () => {
     expect(phpSource).toContain("preflight.existingFaqPlacement");
     expect(phpSource).toContain("centered full-width section");
     expect(phpSource).toContain("Do not put it in a side column");
+    expect(phpSource).toContain("Do not return ok: false because the template does not render");
     const loopSource = readFileSync(
       resolve(process.cwd(), "wordpress-plugins/neo-pulse-app/includes/neo-mcp-page-edit/class-neo-mcp-agent-loop.php"),
       "utf8",
     );
     expect(loopSource).toContain("existingFaqPlacement");
     expect(loopSource).toContain("existingFaqStyle");
-    expect(loopSource).toContain("Match existingFaqPlacement");
+    expect(loopSource).toContain("liveVisible");
+    expect(loopSource).toContain("neo-mcp_elementor");
+    expect(loopSource).toContain("Never return ok:false because a template does not render");
+    expect(loopSource).toContain("const MAX_TURNS");
+    expect(loopSource).toContain("const FINISH_TURNS");
+    expect(loopSource).toContain("is_premature_template_stop");
+    expect(loopSource).toContain("FORBIDDEN STOP");
+    expect(loopSource).toContain("tools STILL ENABLED");
   });
 
   it("requires every page action to find a similar live item and match its style", () => {

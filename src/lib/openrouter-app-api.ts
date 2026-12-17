@@ -37,6 +37,60 @@ export type {
   OpenRouterModelCatalogEntry,
 };
 
+/** Gateway / overload statuses that often clear on a fresh attempt. */
+const OPENROUTER_TRANSIENT_HTTP = new Set([502, 503, 504]);
+/** One try plus three retries. Fact-check mid-pipeline must not die on a single 504. */
+const OPENROUTER_TRANSIENT_ATTEMPTS = 4;
+const OPENROUTER_TRANSIENT_BASE_DELAY_MS = 2000;
+
+export function isTransientOpenRouterHttpStatus(status: number): boolean {
+  return OPENROUTER_TRANSIENT_HTTP.has(status);
+}
+
+function isTransientOpenRouterErrorMessage(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes("gateway timeout") ||
+    m.includes("gateway time-out") ||
+    m.includes("bad gateway") ||
+    m.includes("service unavailable") ||
+    /\b(502|503|504)\b/.test(m)
+  );
+}
+
+function isOpenRouterNetworkFetchError(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    (error.message.includes("fetch") ||
+      error.message.includes("Failed to fetch") ||
+      error.message.includes("NetworkError") ||
+      error.message.includes("Network request failed"))
+  );
+}
+
+function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(
+        signal?.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function getOpenRouterModelsCatalog(apiKey?: string): Promise<{
   models: OpenRouterModelCatalogEntry[];
   cachedAt: string;
@@ -118,17 +172,7 @@ export async function postOpenRouterAppChat(args: {
       finishReason,
       response,
     });
-  const response = await fetch(openRouterChatCompletionUrl(), {
-    method: "POST",
-    credentials: "include",
-    cache: "no-store",
-    signal: args.signal,
-    headers: openRouterAppApiHeaders(undefined, args.siteId),
-    body: payloadStr,
-  });
-
-
-  let data: {
+  type ChatCompletionPayload = {
     ok?: boolean;
     error?: string | { message?: string };
     content?: string;
@@ -138,31 +182,113 @@ export async function postOpenRouterAppChat(args: {
     parsed?: Record<string, unknown>;
     choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
   };
-  try {
-    data = (await response.json()) as typeof data;
-  } catch {
-    throw new Error(`OpenRouter error (${response.status})`);
+
+  let data: ChatCompletionPayload | undefined;
+  let lastErrorMsg = `OpenRouter error`;
+  let lastStatus = 0;
+
+  for (let attempt = 1; attempt <= OPENROUTER_TRANSIENT_ATTEMPTS; attempt += 1) {
+    if (args.signal?.aborted) {
+      throw args.signal.reason instanceof Error
+        ? args.signal.reason
+        : new DOMException("Aborted", "AbortError");
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(openRouterChatCompletionUrl(), {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        signal: args.signal,
+        headers: openRouterAppApiHeaders(undefined, args.siteId),
+        body: payloadStr,
+      });
+    } catch (err) {
+      if (args.signal?.aborted) throw err;
+      if (
+        isOpenRouterNetworkFetchError(err) &&
+        attempt < OPENROUTER_TRANSIENT_ATTEMPTS
+      ) {
+        const delay = OPENROUTER_TRANSIENT_BASE_DELAY_MS * attempt;
+        logger.llmFail(
+          `[LLM] transient network <- ${effectiveModel} | attempt ${attempt}/${OPENROUTER_TRANSIENT_ATTEMPTS} | retry in ${delay}ms`,
+        );
+        await sleepMs(delay, args.signal);
+        continue;
+      }
+      throw err;
+    }
+
+    lastStatus = response.status;
+    let parsedBody: ChatCompletionPayload;
+    try {
+      parsedBody = (await response.json()) as ChatCompletionPayload;
+    } catch {
+      const errorMsg = `OpenRouter error (${response.status})`;
+      lastErrorMsg = errorMsg;
+      if (
+        isTransientOpenRouterHttpStatus(response.status) &&
+        attempt < OPENROUTER_TRANSIENT_ATTEMPTS
+      ) {
+        const delay = OPENROUTER_TRANSIENT_BASE_DELAY_MS * attempt;
+        logger.llmFail(
+          `[LLM] transient HTTP ${response.status} <- ${effectiveModel} | attempt ${attempt}/${OPENROUTER_TRANSIENT_ATTEMPTS} | retry in ${delay}ms`,
+        );
+        await sleepMs(delay, args.signal);
+        continue;
+      }
+      logger.llmFail(
+        `[LLM] FAILED <- ${effectiveModel} | HTTP ${response.status} | ${((Date.now() - openRouterStart) / 1000).toFixed(1)}s | ${errorMsg}`,
+      );
+      recordTrace(`error ${response.status}`, errorMsg);
+      throw new Error(errorMsg);
+    }
+
+    // Handle direct OpenRouter responses (e.g. CLI or direct calls)
+    if (parsedBody?.choices && Array.isArray(parsedBody.choices)) {
+      parsedBody = {
+        ok: true,
+        content: parsedBody.choices[0]?.message?.content || "",
+        finishReason: parsedBody.choices[0]?.finish_reason,
+        raw: parsedBody,
+      };
+    }
+
+    if (!response.ok || !parsedBody.ok) {
+      const errorMsg =
+        (typeof parsedBody.error === "string"
+          ? parsedBody.error
+          : parsedBody.error?.message) || `OpenRouter error (${response.status})`;
+      lastErrorMsg = errorMsg;
+      const transient =
+        isTransientOpenRouterHttpStatus(response.status) ||
+        isTransientOpenRouterErrorMessage(errorMsg);
+      if (transient && attempt < OPENROUTER_TRANSIENT_ATTEMPTS) {
+        const delay = OPENROUTER_TRANSIENT_BASE_DELAY_MS * attempt;
+        logger.llmFail(
+          `[LLM] transient HTTP ${response.status} <- ${effectiveModel} | attempt ${attempt}/${OPENROUTER_TRANSIENT_ATTEMPTS} | retry in ${delay}ms | ${errorMsg}`,
+        );
+        await sleepMs(delay, args.signal);
+        continue;
+      }
+      logger.llmFail(
+        `[LLM] FAILED <- ${effectiveModel} | HTTP ${response.status} | ${((Date.now() - openRouterStart) / 1000).toFixed(1)}s | ${errorMsg}`,
+      );
+      recordTrace(`error ${response.status}`, errorMsg);
+      throw new Error(errorMsg);
+    }
+
+    data = parsedBody;
+    break;
   }
 
-  // Handle direct OpenRouter responses (e.g. CLI or direct calls)
-  if (data?.choices && Array.isArray(data.choices)) {
-    data = {
-      ok: true,
-      content: data.choices[0]?.message?.content || "",
-      finishReason: data.choices[0]?.finish_reason,
-      raw: data,
-    };
-  }
-
-  if (!response.ok || !data.ok) {
-    const errorMsg =
-      (typeof data.error === "string" ? data.error : data.error?.message) ||
-      `OpenRouter error (${response.status})`;
+  if (!data) {
     logger.llmFail(
-      `[LLM] FAILED <- ${effectiveModel} | HTTP ${response.status} | ${((Date.now() - openRouterStart) / 1000).toFixed(1)}s | ${errorMsg}`,
+      `[LLM] FAILED <- ${effectiveModel} | HTTP ${lastStatus} | ${((Date.now() - openRouterStart) / 1000).toFixed(1)}s | ${lastErrorMsg}`,
     );
-    recordTrace(`error ${response.status}`, errorMsg);
-    throw new Error(errorMsg);
+    recordTrace(`error ${lastStatus}`, lastErrorMsg);
+    throw new Error(lastErrorMsg);
   }
   const hasParsed =
     data.parsed && typeof data.parsed === "object" && !Array.isArray(data.parsed);
@@ -178,7 +304,7 @@ export async function postOpenRouterAppChat(args: {
       if (!message?.tool_calls) {
         throw new Error(
           (typeof data.error === "string" ? data.error.trim() : data.error?.message?.trim()) ||
-            `OpenRouter error (${response.status})`,
+            `OpenRouter error (${lastStatus || "unknown"})`,
         );
       }
       data.content = "";

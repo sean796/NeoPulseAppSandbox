@@ -56,6 +56,8 @@ export function buildWordPressPostingFromSelection(params: {
   useGapScheduling?: boolean;
   draftOnly?: boolean;
   publishDays?: number[];
+  /** IANA zone when startTime is site/editorial wall clock (not UTC). */
+  timeZone?: string;
 }): WordPressPostingOptions | undefined {
   const {
     selectedSiteIds,
@@ -73,6 +75,7 @@ export function buildWordPressPostingFromSelection(params: {
     useGapScheduling = false,
     draftOnly = false,
     publishDays,
+    timeZone,
   } = params;
 
   if (postDestination === 'local') return undefined;
@@ -125,6 +128,7 @@ export function buildWordPressPostingFromSelection(params: {
     useGapScheduling: gapActive,
     draftOnly: draftOnly || undefined,
     publishDays: scheduleFrequency === 'custom' ? publishDays : undefined,
+    timeZone: timeZone?.trim() || undefined,
     wordpressRestEndpoint:
       firstRowType === 'entity'
         ? undefined

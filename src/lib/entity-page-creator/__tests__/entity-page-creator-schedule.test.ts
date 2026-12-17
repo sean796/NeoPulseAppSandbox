@@ -98,5 +98,40 @@ describe("buildEntityPageCreatorWordPressPosting", () => {
       postDestination: "wordpress",
     });
     expect(posting?.publishDays).toEqual([3, 10, 20]);
+    expect(posting?.timeZone).toBe("America/Edmonton");
+  });
+
+  it("keeps Jan 1 03:00 local on January when custom start is set", () => {
+    const posting = buildEntityPageCreatorWordPressPosting(site, 1, {
+      locationSource: "grid",
+      entityAdGroupCount: 1,
+      entityAdsPerGroup: 1,
+      entityPageCount: 1,
+      scheduleFrequency: "custom",
+      scheduleStartDateOption: "custom",
+      scheduleCustomStartDate: "2027-01-01",
+      scheduleCustomInterval: 1,
+      scheduleTimesPerMonth: 1,
+      scheduleStartTime: "03:00",
+      postDestination: "wordpress",
+    });
+    const { date } = resolveBulkWordPressPublishDate({
+      rowIndex: 0,
+      schedule: {
+        frequency: posting!.frequency,
+        customInterval: posting!.customInterval,
+        customStaggerOptimized: posting!.customStaggerOptimized,
+        dayOfWeek: posting!.dayOfWeek,
+        startDate: posting!.startDate,
+        startTime: posting!.startTime,
+        totalRows: 1,
+        timeZone: posting!.timeZone,
+      },
+      useCsvPublishDates: false,
+    });
+    expect(date.getUTCFullYear()).toBe(2027);
+    expect(date.getUTCMonth()).toBe(0);
+    expect(date.getUTCDate()).toBe(1);
+    expect(date.getUTCHours()).toBeGreaterThanOrEqual(9);
   });
 });

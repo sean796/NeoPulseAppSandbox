@@ -1,4 +1,4 @@
-﻿import type { WordPressSite } from '@/components/integrations/types';
+import type { WordPressSite } from '@/components/integrations/types';
 import type { BulkGeneratedFile } from '@/lib/bulk-file-manager';
 import type { RunHistoryEntry } from '@/hooks/content-optimization/use-optimization-state';
 import type { SapMapsMediaBank } from '@/lib/bulk/sap-maps-media-bank';
@@ -60,6 +60,11 @@ export interface WordPressPostingOptions {
   gapDatesBySlot?: Date[];
   draftOnly?: boolean;
   publishDays?: number[];
+  /**
+   * When set, `startTime` is wall clock in this IANA zone for times-per-month schedules.
+   * Package fill uses America/Edmonton so early local slots stay on the target calendar day.
+   */
+  timeZone?: string;
   /** wp/v2/posts, pages, or custom CPT endpoint (e.g. service-area, location). */
   wordpressRestEndpoint?: string;
 }

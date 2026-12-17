@@ -35,8 +35,8 @@ export { FACT_SOURCE_ATTR } from "@/lib/content-generation/fact-source-markdown-
 export { NAP_AUDIT_STEP_LABEL } from "@/lib/content-generation/nap-audit";
 
 export const FACT_CHECKER_STEP_LABEL = "Facts, originality, and authority checker";
-/** One rewrite call, then soft-finish omits invalid claims so the post still finishes. */
-export const FACT_CHECK_REWRITE_ATTEMPTS = 1;
+/** One rewrite after rejection, then soft-finish. Never abort the paid post. */
+export const FACT_CHECK_REWRITE_ATTEMPTS = 2;
 const FACT_CHECK_CALL_TIMEOUT_MS = 180_000;
 /** Non-:online research model. Grounding comes from DataForSEO Google Organic SERP evidence. */
 export const PRODUCT_FACT_CHECKER_MODEL = DEEPSEEK_FLASH_MODEL;
@@ -605,13 +605,23 @@ export async function collectMaterialClaimsFromArticleHtml(input: {
     input.onProgress?.(
       `${FACT_CHECKER_STEP_LABEL}: Collecting claims ${i + 1}/${jobs.length}`,
     );
-    const quotes = await extractSectionMaterialClaims({
-      sectionHtml: job.sectionHtml,
-      sectionTitle: job.title,
-      siteId: input.siteId,
-      apiKey: input.apiKey,
-      signal: input.signal,
-    });
+    let quotes: SavedFactClaim[] = [];
+    try {
+      quotes = await extractSectionMaterialClaims({
+        sectionHtml: job.sectionHtml,
+        sectionTitle: job.title,
+        siteId: input.siteId,
+        apiKey: input.apiKey,
+        signal: input.signal,
+      });
+    } catch (err) {
+      if (input.signal?.aborted) throw err;
+      logger.warn(
+        `[ProductFactChecker] Claim extract failed for "${job.title}" (continuing):`,
+        err instanceof Error ? err.message : String(err),
+      );
+      continue;
+    }
     for (const q of quotes) {
       if (!q.quote || seen.has(q.quote)) continue;
       seen.add(q.quote);
@@ -643,6 +653,32 @@ export async function runProductFactChecker(input: {
       onProgress: input.onProgress,
     });
 
+  try {
+    return await runProductFactCheckerInner(input, html, finish);
+  } catch (err) {
+    if (input.signal?.aborted) throw err;
+    if (err instanceof Error && err.name === "AbortError") throw err;
+    logger.warn(
+      "[ProductFactChecker] Unexpected error; finishing post with current HTML:",
+      err instanceof Error ? err.message : String(err),
+    );
+    return finish(html);
+  }
+}
+
+async function runProductFactCheckerInner(
+  input: {
+    site?: WordPressSite | null;
+    keyword?: string;
+    title?: string;
+    currentPageUrl?: string;
+    savedClaims?: SavedFactClaim[] | string[];
+    onProgress?: (message: string) => void;
+    signal?: AbortSignal;
+  },
+  html: string,
+  finish: (nextHtml: string) => Promise<string> | string,
+): Promise<string> {
   if (!stripHtmlToPlain(html)) return finish(html);
 
   const macro = buildMacroLocationFromSite(input.site);
@@ -667,14 +703,23 @@ export async function runProductFactChecker(input: {
   let claims = filterClaimsPresentInHtml(workingHtml, normalizeSavedClaims(input.savedClaims));
   if (input.savedClaims === undefined) {
     input.onProgress?.(`${FACT_CHECKER_STEP_LABEL}: Reviewing content`);
-    claims = await collectMaterialClaimsFromArticleHtml({
-      html: workingHtml,
-      siteId: input.site?.id,
-      apiKey,
-      signal: input.signal,
-      onProgress: input.onProgress,
-    });
-    claims = filterClaimsPresentInHtml(workingHtml, claims);
+    try {
+      claims = await collectMaterialClaimsFromArticleHtml({
+        html: workingHtml,
+        siteId: input.site?.id,
+        apiKey,
+        signal: input.signal,
+        onProgress: input.onProgress,
+      });
+      claims = filterClaimsPresentInHtml(workingHtml, claims);
+    } catch (err) {
+      if (input.signal?.aborted) throw err;
+      logger.warn(
+        "[ProductFactChecker] Claim collection failed; finishing post without claim edits:",
+        err instanceof Error ? err.message : String(err),
+      );
+      return finishWorking(workingHtml);
+    }
   }
   if (claims.length === 0) return finishWorking(workingHtml);
 
@@ -733,7 +778,10 @@ export async function runProductFactChecker(input: {
       lastEdits = edits;
       const present = edits.filter((e) => workingHtml.includes(e.quote.trim()));
       if (present.length === 0) return finishWorking(workingHtml);
-      return finishWorking(applyProductFactCheckEdits(workingHtml, present, { clientHost }));
+      // Soft-finish only: never throw the paid post on a bad omit / broken sentence.
+      return finishWorking(
+        softFinishProductFactCheckEdits(workingHtml, present, clientHost),
+      );
     } catch (err) {
       if (input.signal?.aborted) throw err;
       if (err instanceof Error && err.name === "AbortError") {
@@ -744,16 +792,8 @@ export async function runProductFactChecker(input: {
         logger.warn("[ProductFactChecker] Non-rewriteable error:", factCheckErrorMessage(err));
         return finishWorking(workingHtml);
       }
-      const repeated = factCheckErrorMessage(err).includes("quote appears more than once");
-      if (attempt === FACT_CHECK_REWRITE_ATTEMPTS && repeated && lastEdits) {
-        return finishWorking(
-          applyProductFactCheckEdits(workingHtml, lastEdits, {
-            clientHost,
-            replaceRepeatedQuotes: true,
-          }),
-        );
-      }
       rejection = factCheckErrorMessage(err);
+      logger.warn("[ProductFactChecker] Rewriteable fact-check error:", rejection);
     }
   }
 

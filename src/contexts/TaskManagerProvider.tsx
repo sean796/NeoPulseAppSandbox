@@ -451,8 +451,13 @@ export function TaskManagerProvider({ children }: { children: ReactNode }) {
   }, [stopServerRun]);
 
   const clearCompletedTasks = useCallback(() => {
+    for (const task of getWorkspaceTaskSnapshot()) {
+      if (!isWorkspaceTaskTerminal(task.status)) continue;
+      const runId = resolveServerRunId(task.id);
+      if (runId > 0) void deleteRun(runId);
+    }
     clearCompletedWorkspaceTasks();
-  }, []);
+  }, [deleteRun, resolveServerRunId]);
 
   const value = useMemo<TaskManagerContextValue>(() => {
     const hasRunning = tasks.some((task) => task.status === "running");

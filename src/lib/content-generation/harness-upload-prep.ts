@@ -1,5 +1,6 @@
 import type { AgentConfig } from "@/types/agent-config";
 import type { WordPressSite } from "@/components/integrations/types";
+import { logger } from "@/lib/logger";
 import { markdownToHtml } from "@/lib/markdown-to-html";
 import { buildBulkHarnessOutlineFromAgents } from "@/lib/bulk/bulk-harness-outline";
 import {
@@ -411,34 +412,51 @@ export async function applyProductFactCheckResearchAndHtmlAudit(args: {
   if (!args.skipProductFactCheck && args.site) {
     // Pass undefined when no section claims were pre-saved so runProductFactChecker collects
     // per-H2 claims from final HTML after editRepeatedPassages (every quote matches verbatim).
-    htmlContent = await runProductFactChecker({
-      html: htmlContent,
-      site: args.site,
-      keyword: args.keyword ?? "",
-      title: args.articleTitle ?? "",
-      currentPageUrl: args.currentPageUrl,
-      savedClaims: args.savedClaims?.length ? args.savedClaims : undefined,
-      onProgress: args.onProgress,
-      signal: args.signal,
-    });
+    try {
+      htmlContent = await runProductFactChecker({
+        html: htmlContent,
+        site: args.site,
+        keyword: args.keyword ?? "",
+        title: args.articleTitle ?? "",
+        currentPageUrl: args.currentPageUrl,
+        savedClaims: args.savedClaims?.length ? args.savedClaims : undefined,
+        onProgress: args.onProgress,
+        signal: args.signal,
+      });
+    } catch (err) {
+      if (args.signal?.aborted) throw err;
+      // Paid content already exists: never abort the row for fact-check failures.
+      logger.warn(
+        "[HarnessUploadPrep] Fact checker failed; continuing with HTML:",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
     // Promote evidence markdown before scraping the Research source list.
     htmlContent = promoteFactSourceMarkdownLinks(htmlContent);
     const topic =
       args.keyword?.trim() || args.articleTitle?.trim() || "this topic";
     args.onProgress?.("Research: ensuring References links for mandatory Research section");
-    const researchSourceUrls = await resolveResearchReferenceUrls({
-      html: htmlContent,
-      site: args.site,
-      topic,
-      verifiedSourceUrls,
-    });
-    htmlContent = insertResearchAndFactCheckingDisclosure({
-      html: htmlContent,
-      topic,
-      author: args.site.name?.trim() || "the author",
-      clientSiteUrl: args.site.siteUrl,
-      verifiedSourceUrls: researchSourceUrls,
-    });
+    try {
+      const researchSourceUrls = await resolveResearchReferenceUrls({
+        html: htmlContent,
+        site: args.site,
+        topic,
+        verifiedSourceUrls,
+      });
+      htmlContent = insertResearchAndFactCheckingDisclosure({
+        html: htmlContent,
+        topic,
+        author: args.site.name?.trim() || "the author",
+        clientSiteUrl: args.site.siteUrl,
+        verifiedSourceUrls: researchSourceUrls,
+      });
+    } catch (err) {
+      if (args.signal?.aborted) throw err;
+      logger.warn(
+        "[HarnessUploadPrep] Research disclosure failed; continuing with HTML:",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
   }
 
   if (!args.skipHtmlQualityControl && isGeneratedContentHtml(htmlContent)) {

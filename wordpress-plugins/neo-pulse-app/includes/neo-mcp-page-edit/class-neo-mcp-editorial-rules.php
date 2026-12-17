@@ -208,6 +208,7 @@ class Neo_Pulse_App_Neo_Mcp_Editorial_Rules {
 				'- Write the visible FAQ into the same field existing FAQs use. Exception for .neo-faqx template sites (such as Blind Magic Product Single templates where Elementor converts seo_faq plain text into .neo-faqx <details> dropdowns): write Q: ... / A: ... pairs to seo_faq when the page template renders .neo-faqx. Otherwise, when no existing FAQ placement is known, write the <div class="flo-faq"> accordion HTML into seo_extra_text (product/category pages) or post_content (posts/pages). Never park the FAQ in a side-column description field when other FAQs are full width.',
 				'- ALWAYS sync 1:1 FAQPage schema using neo-pulse_write operation "set-page-faqs" with the exact same [{ "question": "...", "answer": "..." }] array shown in the visible accordion.',
 				'- NEVER paste <script type="application/ld+json"> inside post_content or WYSIWYG fields.',
+				'- If you write the FAQ and live HTML still has no FAQ section, edit the Elementor Theme Builder single template with neo-mcp_elementor so the FAQ actually renders. Do not return ok: false because the template does not render post_content, faq, or seo_extra_text. Finish the job until the FAQ is visible live.',
 				'- Write 4 to 6 real buyer questions grounded in the page topic and local service area. Zero banned words, zero em dashes, no "see table below", and never invent unverified pricing or specs.',
 			)
 		);

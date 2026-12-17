@@ -187,6 +187,7 @@ export function buildProductFactCheckerClaimsUser(args: {
       "Each quote must be an exact substring that occurs exactly once. If a sentence is repeated, include the nearest unique neighboring words so each quote matches one place only. One edit per copy. unhandledQuotes must be [].",
       "For partially_supported, put the full qualification string verbatim inside replacement. If you cannot, use omit with empty replacement, sourceUrl, and anchor.",
       "Never use omit or an empty replacement when the quote is the text of a table cell. Rewrite that edit with a non-empty replacement so the cell stays filled.",
+      "If the rejection mentions a broken or truncated sentence, do NOT omit a partial clause. Rewrite the FULL sentence with a non-empty replacement (supported, partially_supported, contradicted, or improve), or omit only when the quote is already one complete standalone sentence ending in . ! or ?",
       "Never fail the post: rewrite the rejected edit or omit that claim.",
     );
   }

@@ -8,6 +8,7 @@ import {
   type ResolvedPostCreatorSchedule,
 } from "@/lib/post-creator/post-creator-schedule";
 import { ensureEntityPageCreatorPayload } from "@/lib/entity-page-creator/entity-page-creator-defaults";
+import { EDITORIAL_SCHEDULE_TIME_ZONE } from "@/lib/wordpress-scheduler-dates";
 
 export function entityPageCreatorPayloadToPostCreatorPayload(
   payload: EntityPageCreatorExecutionPayload,
@@ -46,10 +47,12 @@ export function buildEntityPageCreatorWordPressPosting(
     normalized.scheduleCustomInterval ??
     (scheduleFrequency === "custom" ? schedule.timesPerMonth : 1);
   const dayOfWeek = normalized.scheduleDayOfWeek ?? 1;
-  const startDateOption = normalized.scheduleStartDateOption ?? "immediate";
+  const hasCustomStart = Boolean(normalized.scheduleCustomStartDate?.trim());
+  const startDateOption =
+    normalized.scheduleStartDateOption ?? (hasCustomStart ? "custom" : "immediate");
   const startTime = schedule.startTime;
-  const customStartDate = normalized.scheduleCustomStartDate
-    ? new Date(`${normalized.scheduleCustomStartDate.slice(0, 10)}T12:00:00`)
+  const customStartDate = hasCustomStart
+    ? new Date(`${normalized.scheduleCustomStartDate!.slice(0, 10)}T12:00:00`)
     : postCreatorRunStartDate(schedule.startDay, startTime);
 
   return buildWordPressPostingFromSelection({
@@ -65,6 +68,7 @@ export function buildEntityPageCreatorWordPressPosting(
     postDestination: "wordpress",
     draftOnly,
     publishDays: normalized.schedulePublishDays,
+    timeZone: EDITORIAL_SCHEDULE_TIME_ZONE,
   });
 }
 
