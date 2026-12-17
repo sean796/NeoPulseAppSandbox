@@ -1,0 +1,44 @@
+name: Sync main to Render app-sandbox
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: sync-app-sandbox-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror main to sean796/NeoPulseAppSandbox
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push main to app-sandbox
+        env:
+          DEPLOY_KEY: ${{ secrets.APP_SANDBOX_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "APP_SANDBOX_DEPLOY_KEY secret is missing." >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/app_sandbox_key
+          chmod 600 ~/.ssh/app_sandbox_key
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/app_sandbox_key -o IdentitiesOnly=yes" \
+            git push --force git@github.com:sean796/NeoPulseAppSandbox.git HEAD:refs/heads/main
+
+      - name: Clean up deploy key
+        if: always()
+        run: rm -f ~/.ssh/app_sandbox_key

@@ -26,11 +26,11 @@ If no, flatten and push before you stop.
 | `origin` | `https://github.com/neodigitalca/neo-pulse.git` | Canonical GitHub |
 | `app-sandbox` | `https://github.com/sean796/NeoPulseAppSandbox.git` | **Render** (`neo-pulse-static`, `pulse-host-wp-hub`) auto-deploys from this `main` |
 
-After flatten: `git push origin main` and `git push app-sandbox main` (use `--force-with-lease` on `app-sandbox` only when a soft-reset rewrote commits already on that remote).
+After flatten: `git push origin main`. GitHub Action `.github/workflows/sync-app-sandbox.yml` automatically mirrors `origin/main` to `sean796/NeoPulseAppSandbox` (`app-sandbox`), so bots without write access to `sean796` still trigger Render auto-deploy cleanly.
 
 ## Do
 
-- When the user says push, ship, deploy, flatten, live, or “done”, **or when shippable product work is finished** (including Slack Build / Claude / Matt merge-and-deploy asks): commit remaining intentional work, flatten if needed, push both remotes above, confirm `git status` shows clean (aside from pid/tmp/secrets).
+- When the user says push, ship, deploy, flatten, live, or “done”, **or when shippable product work is finished** (including Slack Build / Claude / Matt merge-and-deploy asks): commit remaining intentional work, flatten if needed, push `origin main` (which auto-mirrors to `app-sandbox`), confirm `git status` shows clean (aside from pid/tmp/secrets).
 - **Do not ask Sean for permission to push, merge, or redeploy.** Standing order: ship, then report the SHA. See [`agent-ship-without-asking.mdc`](agent-ship-without-asking.mdc).
 - After push to `app-sandbox`, treat Render rebuild as expected; note the commit SHA so live can be matched (`abf91a1`-style header / deploy commit).
 - Exclude from commits: `.env`, `.env.local`, `neo-pulse-app-secrets.php`, `.local-dev-vite.pid`, `scripts/_tmp-*`, credentials.

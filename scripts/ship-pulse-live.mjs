@@ -78,16 +78,10 @@ if (!staged) {
 
 const head = capture("git rev-parse --short HEAD");
 run("git push origin main");
-try {
-  run("git push app-sandbox main");
-} catch {
-  console.log("app-sandbox rejected fast-forward; using --force-with-lease (rewrite after soft-reset/rebase).");
-  run("git push --force-with-lease app-sandbox main");
-}
 
 console.log("");
 console.log(`Shipped ${head}`);
-console.log("origin + app-sandbox main updated. Render will auto-deploy neo-pulse-static + pulse-host-wp-hub.");
+console.log("origin main updated. GitHub Action sync-app-sandbox.yml mirrors main to sean796/NeoPulseAppSandbox so Render auto-deploys neo-pulse-static + pulse-host-wp-hub.");
 console.log("Pulse UI: https://pulse.neodigital.ca/");
 console.log("Deploy SHA: https://neo-pulse-static.onrender.com/");
 console.log("Do not ping Sean for permission. Report the SHA in Slack when done.");

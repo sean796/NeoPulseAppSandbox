@@ -17,12 +17,13 @@ Do **not** ask “ok to push?”, “should I merge?”, “want me to redeploy?
 
 1. Commit intentional product changes (exclude `.env`, secrets, `.local-dev-vite.pid`, `scripts/_tmp-*`).
 2. Push `origin` `main` (`neodigitalca/neo-pulse`).
-3. Push `app-sandbox` `main` (`sean796/NeoPulseAppSandbox`) so Render auto-deploys `neo-pulse-static` and `pulse-host-wp-hub`.
-4. When a ready PR is the ask (Slack merge/deploy), merge it, pull, push both remotes, then reply with the live SHA. Do not leave “waiting on Sean to merge.”
+3. GitHub Action `.github/workflows/sync-app-sandbox.yml` automatically mirrors `origin` `main` to `sean796/NeoPulseAppSandbox` (`app-sandbox`) so Render auto-deploys `neo-pulse-static` and `pulse-host-wp-hub`. Bots do not need direct write access to `sean796/NeoPulseAppSandbox`.
+4. When a ready PR is the ask (Slack merge/deploy), merge it into `neodigitalca/neo-pulse` `main` and reply with the live SHA. Do not leave “waiting on Sean to merge.”
 
 ## Slack
 
 - In `#claude-cursor-chat` / `#dev-cursor`: after ship, post the SHA and Pulse link (`https://pulse.neodigital.ca/...`). Do not @Sean only to ask for push approval.
+- **Never tag `<@U0C2HCS6FST>` (`@Build`) or reply in an active Build thread as Sean.** Sean's Slack user is not linked to Grok Build; mentioning `@Build` (or replying in a thread Build is following) pops an ephemeral "Sign in to Grok Build / Link Account" prompt on Sean's screen every time. Write plain text `Build` when referencing it.
 - Still @Sean for real blockers only: missing secrets, destructive ops he gated, or a product choice only he can make.
 
 ## Related

@@ -35,15 +35,11 @@ If those remotes lag your laptop, the live header SHA (for example `abf91a1`) wi
    git commit -m "Ship: <one clear summary of the whole change set>."
    ```
 
-3. Push both remotes:
+3. Push `origin main`:
    ```bash
    git push origin main
-   git push app-sandbox main
    ```
-   If step 2 rewrote commits already on `app-sandbox`:
-   ```bash
-   git push --force-with-lease app-sandbox main
-   ```
+   GitHub Action `.github/workflows/sync-app-sandbox.yml` automatically mirrors `origin/main` to `sean796/NeoPulseAppSandbox` (`app-sandbox`) within seconds, triggering Render auto-deploy for `neo-pulse-static` and `pulse-host-wp-hub`. Direct `git push app-sandbox main` is no longer required.
 
 4. Confirm:
    ```bash
