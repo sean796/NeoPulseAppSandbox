@@ -1,14 +1,33 @@
 import { useContext } from "react";
+import { useLocation } from "react-router-dom";
 import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
 import { AgentRunsContext } from "@/contexts/agent-runs-react-context";
 import { writeSidebarOpen, writeSidebarPanel } from "@/lib/pulse-assist/storage";
-import { Button, Field, SelectField } from "@/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+  Field,
+  SelectField,
+} from "@/ui";
 import { cn } from "@/lib/utils";
 import {
   isManagerNavItemActive,
+  isManagerNavItemSelected,
+  topNavSectionLeaves,
   type ManagerNavItem,
   type ManagerNavSection,
 } from "@/components/manager/manager-nav-sections";
+import {
+  MANAGER_NAV_DROPDOWN_ITEM_BASE,
+  MANAGER_NAV_DROPDOWN_PANEL,
+  managerNavDropdownRowClass,
+} from "@/components/manager/manager-top-bar-nav-styles";
 import type { ManagerSettingsClusterId } from "@/components/manager/manager-settings-cluster";
 import type { BlogGeneratorSectionId } from "@/components/blog-generator/blog-generator-sections";
 import { usePropertiesToolbarBridge } from "@/components/manager/properties-toolbar-bridge";
@@ -25,26 +44,6 @@ const TIER_OPTIONS = [
   { value: "unassigned", label: "Unassigned" },
 ] as const;
 
-function findByValue(item: ManagerNavItem, value: string): ManagerNavItem | null {
-  if (item.value === value && !item.children?.length) return item;
-  for (const child of item.children ?? []) {
-    const hit = findByValue(child, value);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-function firstLeaf(item: ManagerNavItem): ManagerNavItem | null {
-  if (item.children?.length) {
-    for (const child of item.children) {
-      const leaf = firstLeaf(child);
-      if (leaf) return leaf;
-    }
-    return null;
-  }
-  return item;
-}
-
 export function ManagerTopNavBar({
   navSections,
   managerTab,
@@ -59,6 +58,7 @@ export function ManagerTopNavBar({
   onActivate: (item: ManagerNavItem) => void;
 }) {
   const { design } = useDesignSurface();
+  const location = useLocation();
   const bridge = usePropertiesToolbarBridge();
   const runs = useContext(AgentRunsContext);
   const ink = design.color.primaryInk;
@@ -67,6 +67,41 @@ export function ManagerTopNavBar({
   const monthKey = bridge?.editorialSelectedMonthKey ?? "";
   const monthReady = Boolean(bridge && monthKey && monthOptions.some((opt) => opt.key === monthKey));
 
+  const itemClass = (index: number, selected: boolean) =>
+    cn(MANAGER_NAV_DROPDOWN_ITEM_BASE, managerNavDropdownRowClass(index, selected));
+
+  const renderMenuItem = (item: ManagerNavItem, index: number) => {
+    if (item.children?.length) {
+      const subActive = isManagerNavItemActive(managerTab, item, dashboardCluster, activeGeneratorSection);
+      return (
+        <DropdownMenuSub key={item.id ?? item.value}>
+          <DropdownMenuSubTrigger className={itemClass(index, subActive)}>
+            <span className="text-base font-normal leading-tight">{item.label}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={cn(MANAGER_NAV_DROPDOWN_PANEL, "min-w-[12rem]")}>
+            {item.children.map((child, childIndex) => renderMenuItem(child, childIndex))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      );
+    }
+    const selected = isManagerNavItemSelected(
+      managerTab,
+      item,
+      dashboardCluster,
+      activeGeneratorSection,
+      location.pathname,
+    );
+    return (
+      <DropdownMenuItem
+        key={item.id ?? item.value}
+        className={itemClass(index, selected)}
+        onSelect={() => onActivate(item)}
+      >
+        <span className="text-base font-normal leading-tight">{item.label}</span>
+      </DropdownMenuItem>
+    );
+  };
+
   return (
     <div
       className="flex h-9 min-h-9 w-full min-w-0 items-center gap-1"
@@ -74,39 +109,39 @@ export function ManagerTopNavBar({
     >
       <div className="flex min-w-0 items-center overflow-x-auto">
         {navSections.map((section) => {
-          const sectionActive =
-            section.items.some((item) =>
-              isManagerNavItemActive(managerTab, item, dashboardCluster, activeGeneratorSection),
-            ) && !(section.id === "teams" && managerTab === "tasks");
-          const leaf = section.items.map(firstLeaf).find((item): item is ManagerNavItem => Boolean(item));
-          const tasksLeaf =
-            section.id === "teams"
-              ? section.items.map((item) => findByValue(item, "tasks")).find((item): item is ManagerNavItem => Boolean(item))
-              : null;
+          const sectionActive = section.items.some((item) =>
+            isManagerNavItemActive(managerTab, item, dashboardCluster, activeGeneratorSection),
+          );
+          const leaves = topNavSectionLeaves(section.items);
+          const triggerClass = "h-9 shrink-0 bg-transparent px-3 text-base font-medium disabled:opacity-40";
+          if (leaves.length > 1) {
+            return (
+              <DropdownMenu key={section.id}>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className={triggerClass} style={{ color: sectionActive ? ink : muted }}>
+                    {section.label}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className={cn(MANAGER_NAV_DROPDOWN_PANEL, "min-w-[14rem]")}>
+                  {section.items.map((item, index) => renderMenuItem(item, index))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          }
+          const leaf = leaves[0];
           return (
-            <span key={section.id} className="contents">
-              <button
-                type="button"
-                disabled={!leaf}
-                className="h-9 shrink-0 bg-transparent px-3 text-base font-medium disabled:opacity-40"
-                style={{ color: sectionActive ? ink : muted }}
-                onClick={() => {
-                  if (leaf) onActivate(leaf);
-                }}
-              >
-                {section.label}
-              </button>
-              {tasksLeaf ? (
-                <button
-                  type="button"
-                  className="h-9 shrink-0 bg-transparent px-3 text-base font-medium"
-                  style={{ color: managerTab === "tasks" ? ink : muted }}
-                  onClick={() => onActivate(tasksLeaf)}
-                >
-                  Tasks
-                </button>
-              ) : null}
-            </span>
+            <button
+              key={section.id}
+              type="button"
+              disabled={!leaf}
+              className={triggerClass}
+              style={{ color: sectionActive ? ink : muted }}
+              onClick={() => {
+                if (leaf) onActivate(leaf);
+              }}
+            >
+              {section.label}
+            </button>
           );
         })}
       </div>

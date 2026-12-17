@@ -12,6 +12,29 @@ function firstShortSentence(raw: string | undefined, maxLen = 150): string {
   return sentence.length > maxLen ? `${sentence.slice(0, maxLen - 1).trimEnd()}…` : sentence;
 }
 
+/** Highlights for the sites overview. Hidden when there is nothing to show. */
+export function SitesOverviewHighlights({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-label="Highlights"
+      className="flex flex-col gap-2 bg-zinc-900/60 px-5 py-4"
+      style={{ borderTop: "2px solid var(--app-section-highlights, #84bd00)" }}
+    >
+      <h3 className="text-base font-semibold" style={{ color: "var(--app-section-highlights, #84bd00)" }}>
+        Highlights
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item} className="text-base leading-snug text-zinc-200">
+            {item}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function GoogleNewsReportSection({
   entry,
 }: {

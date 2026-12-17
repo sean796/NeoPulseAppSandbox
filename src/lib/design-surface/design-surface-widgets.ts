@@ -29,6 +29,10 @@ export type WidgetStyleOverrides = {
   tabInactiveFill?: "canvas" | "card";
   /** AI visibility KPI row. strip is today's joined row. cards splits each tab and the mentions box. */
   tabLayout?: "strip" | "cards";
+  /** overview.hero_card. default is today's card. spotlight is the large metric layout. */
+  heroStyle?: "default" | "spotlight";
+  /** sites.overview_clients. cards is today's list. rows is one line per site. */
+  listStyle?: "cards" | "rows";
 };
 
 export type WidgetColumnNode = {
@@ -174,4 +178,35 @@ export function requiredReportDomainsForSurface(
     }
   }
   return [...domains];
+}
+
+/** Clip a widget frame when radius is above 0 so an inner square fill cannot square the corners. */
+export function widgetFrameShouldClip(style?: WidgetStyleOverrides): boolean {
+  return typeof style?.radius === "number" && style.radius > 0;
+}
+
+/** Widget ids placed on a layout, including children of a composite. Hidden nodes are skipped. */
+export function widgetIdsInLayout(
+  layout: WidgetSurfaceLayout,
+  customWidgets: Record<string, CustomWidgetDefinition> = {},
+): Set<string> {
+  const ids = new Set<string>();
+  const walk = (widgetId: string, seen: Set<string>) => {
+    if (seen.has(widgetId)) return;
+    seen.add(widgetId);
+    ids.add(widgetId);
+    const custom = customWidgets[widgetId];
+    if (!custom || custom.kind !== "composite") return;
+    for (const child of custom.children ?? []) walk(child.widgetId, seen);
+  };
+  for (const sec of layout.sections ?? []) {
+    if (sec.hidden) continue;
+    for (const row of sec.rows ?? []) {
+      for (const col of row.columns ?? []) {
+        if (col.hidden) continue;
+        walk(col.widgetId, new Set());
+      }
+    }
+  }
+  return ids;
 }

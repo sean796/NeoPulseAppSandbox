@@ -1500,6 +1500,9 @@
     "sites.overview_clients": {
       "label": "Portfolio Client Tasks",
       "category": "sites",
+      "styleControls": {
+        "listStyle": { "enum": ["cards", "rows"], "default": "cards", "note": "rows is one line per site. cards is today's list." }
+      },
       "allowedSurfaces": [
         "sites.overview"
       ],
@@ -1591,6 +1594,9 @@
     "overview.hero_card": {
       "label": "Featured Hero Card",
       "category": "overview",
+      "styleControls": {
+        "heroStyle": { "enum": ["default", "spotlight"], "default": "default", "note": "spotlight is the large coloured number with the pill on the right." }
+      },
       "allowedSurfaces": [
         "sites.overview",
         "sites.property",

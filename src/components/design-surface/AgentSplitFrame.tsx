@@ -8,13 +8,15 @@ export type AgentSplitFrameProps = {
   dock: ReactNode;
   main: ReactNode;
   className?: string;
+  /** Drop the dock for this render. Used when another surface asks to hide it. */
+  hideDock?: boolean;
 };
 
 /**
  * Agent-controlled split-pane shell wrapper (dock width, dock side, hidden dock, pane order).
  * Zero builder chrome and zero layout shift.
  */
-export function AgentSplitFrame({ surfaceId, dock, main, className }: AgentSplitFrameProps) {
+export function AgentSplitFrame({ surfaceId, dock, main, className, hideDock = false }: AgentSplitFrameProps) {
   const layout = useSurfaceLayout(surfaceId);
   const shell = layout.shell;
   const dockSide = shell?.dockSide ?? "left";
@@ -22,7 +24,7 @@ export function AgentSplitFrame({ surfaceId, dock, main, className }: AgentSplit
   const reverse = dockSide === "right" || shell?.paneOrder === "main-first";
 
   const dockNode =
-    dockSide === "hidden" ? null : dockWidth ? (
+    hideDock || dockSide === "hidden" ? null : dockWidth ? (
       <div
         data-agent-dock={surfaceId}
         className="agent-split-dock flex h-full min-h-0 shrink-0 flex-col"

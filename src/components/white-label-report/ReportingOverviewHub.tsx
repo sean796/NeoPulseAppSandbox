@@ -68,10 +68,13 @@ import { DesignStatusBar } from "@/components/design-surface/DesignStatusBar";
 import {
   biggestDropCard,
   firstPrioritySite,
+  fixForSameSite,
   formatDeltaPct,
+  heroSiteContext,
   portfolioCountsLine,
   portfolioNeedHeadline,
   portfolioSentence,
+  spotlightNumber,
 } from "@/lib/design-surface/design-surface-live-copy";
 import {
   computeReportingMetricsFingerprint,
@@ -1749,19 +1752,34 @@ export function ReportingOverviewHub({ onSelectSite, shareToken }: ReportingOver
                   const first = firstPrioritySite(cards);
                   const card = variant === "do_this_first" ? first : drop ?? first;
                   const callout = briefResult?.brief.siteCallouts.find((row) => row.siteId === card?.siteId);
+                  const spotlight = spotlightNumber(card?.metrics.sessionsMonthlyPct);
+                  const heroStyle = node?.style?.heroStyle === "spotlight" ? "spotlight" : "default";
                   return (
                     <DesignHeroCard
+                      heroStyle={heroStyle}
                       metric={
                         variant === "do_this_first"
                           ? card?.name ?? "No site yet"
                           : formatDeltaPct(card?.metrics.sessionsMonthlyPct, "GA4 sessions")
                       }
-                      context={card ? `${card.name} · ${card.subtitle}` : "No portfolio metrics yet"}
-                      fix={
-                        variant === "do_this_first"
-                          ? callout?.fixes[0]?.title || briefResult?.brief.immediateActions?.[0] || "Open the next site"
-                          : card?.callout || "Open the biggest drop"
-                      }
+                      context={card ? heroSiteContext(card.name, card.subtitle) : "No portfolio metrics yet"}
+                      fix={fixForSameSite({
+                        siteName: card?.name,
+                        siteFixTitle: callout?.fixes[0]?.title,
+                        immediateActions: briefResult?.brief.immediateActions,
+                        cardCallout: card?.callout,
+                        openTasks: card?.openTasks,
+                        fallback: variant === "do_this_first" ? "Open the next site" : "Open the biggest drop",
+                      })}
+                      spotlight={{
+                        label:
+                          variant === "do_this_first"
+                            ? `Do this first · ${card?.name ?? "No site yet"}`
+                            : `Biggest drop · ${card?.name ?? "No site yet"}`,
+                        value: spotlight.value,
+                        unit: "GA4 sessions",
+                        direction: spotlight.direction,
+                      }}
                       onOpen={card && onSelectSite ? () => onSelectSite(card.siteId) : undefined}
                     />
                   );

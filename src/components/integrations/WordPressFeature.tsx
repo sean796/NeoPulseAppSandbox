@@ -36,7 +36,7 @@ import {
   propertySlugFromDashboardPath,
 } from "@/lib/properties/property-dashboard-slug";
 import { requestClientInsightLoad } from "@/lib/reporting/client-insight-load";
-import { useDesignSurface } from "@/contexts/DesignSurfaceContext";
+import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import { explicitAppShellNavLayout } from "@/lib/design-surface/app-shell-nav";
 import { usePublishPropertiesToolbar } from "@/components/manager/properties-toolbar-bridge";
 
@@ -181,7 +181,9 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
   >("all");
   const [siteSearchQuery, setSiteSearchQuery] = useState<string>('');
   const { design } = useDesignSurface();
+  const sitesOverviewLayout = useSurfaceLayout("sites.overview");
   const filtersInTopBar = explicitAppShellNavLayout(design) === "top";
+  const hideOverviewDock = !propertySlug && sitesOverviewLayout.shell?.dockSide === "hidden";
   const publishToolbar = usePublishPropertiesToolbar();
 
   useLayoutEffect(() => {
@@ -377,6 +379,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
       <AgentSplitFrame
         surfaceId="sites.property"
         className="h-full min-h-0 flex-1"
+        hideDock={hideOverviewDock}
         dock={
         <aside
           className={PROPERTIES_DOCK_CLASS}
@@ -521,7 +524,7 @@ export const WordPressFeature: React.FC<WordPressFeatureProps> = ({
             />
             </div>
           ) : (
-            <PortfolioOverviewPanel />
+            <PortfolioOverviewPanel quarterStatsBySite={quarterStatsBySite} onAddSite={handleAddSite} />
           )}
         </div>
         }

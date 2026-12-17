@@ -176,6 +176,16 @@ export function getManagerNavSections(): ManagerNavSection[] {
   return MANAGER_NAV_SECTIONS;
 }
 
+/** Pages a section can open. Parents with children count their children, not themselves. */
+export function topNavSectionLeaves(items: ManagerNavItem[]): ManagerNavItem[] {
+  const leaves: ManagerNavItem[] = [];
+  for (const item of items) {
+    if (item.children?.length) leaves.push(...topNavSectionLeaves(item.children));
+    else leaves.push(item);
+  }
+  return leaves;
+}
+
 /** True when the item or any nested child matches the active workspace tab. */
 export function isManagerNavItemActive(
   managerTab: string,

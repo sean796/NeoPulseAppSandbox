@@ -4,14 +4,28 @@ import { AgentWidgetCanvas } from "@/components/design-surface/AgentWidgetCanvas
 import { DesignHeroCard } from "@/components/design-surface/DesignHeroCard";
 import { DesignLiveHeading } from "@/components/design-surface/DesignLiveHeading";
 import { DesignStatusBar } from "@/components/design-surface/DesignStatusBar";
+import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import {
   biggestDropCard,
   firstPrioritySite,
+  fixForSameSite,
   formatDeltaPct,
+  heroSiteContext,
   portfolioCountsLine,
   portfolioNeedHeadline,
   portfolioSentence,
+  spotlightNumber,
+  userSetColor,
 } from "@/lib/design-surface/design-surface-live-copy";
+import { widgetIdsInLayout } from "@/lib/design-surface/design-surface-widgets";
+import { PortfolioClientRows } from "@/components/manager/dashboard/PortfolioClientRows";
+import { GoogleNewsReportSection, SitesOverviewHighlights } from "@/components/white-label-report/ReportingOverviewExtraSections";
+import { fetchGoogleSeoArchive } from "@/lib/google-seo-updates/google-seo-live-prompt";
+import type { GoogleSeoArchiveEntry } from "@/lib/google-seo-updates/google-seo-live-prompt";
+import { selectLatestGoogleSeoEntryForSummary } from "@/lib/task-summary-email/task-summary-email-seo-updates";
+import { fetchReportingOverviewShare } from "@/lib/reporting/reporting-overview-share-api";
+import type { ReportingOverviewBrief } from "@/lib/reporting/reporting-overview-brief";
+import type { QuarterEditorialTileStats } from "@/lib/wordpress-api/types";
 import { portfolioToneCounts } from "@/lib/task-summary-email/task-summary-email-card-html";
 import { readLatestCachedReportingOverviewBrief } from "@/lib/reporting/reporting-overview-brief";
 import {
@@ -105,8 +119,16 @@ function groupOpenTodosByClient(
 }
 
 /** Portfolio summary: every client with the open to-do titles that still need doing. */
-export function PortfolioOverviewPanel() {
+export function PortfolioOverviewPanel({
+  quarterStatsBySite,
+  onAddSite,
+}: {
+  quarterStatsBySite?: Record<string, QuarterEditorialTileStats>;
+  onAddSite?: () => void;
+}) {
   const navigate = useNavigate();
+  const { design } = useDesignSurface();
+  const overviewLayout = useSurfaceLayout("sites.overview");
   const { runs } = useAgentRunsContext();
   const { sites, sitesReady } = useWordPressSites();
   const { activeTeam, loading: teamLoading } = useTeam();
@@ -119,6 +141,9 @@ export function PortfolioOverviewPanel() {
   );
   const contentReady = sitesReady && teamTasksReady;
   const [toneFilter, setToneFilter] = useState<TaskSummaryHighlightTone | null>(null);
+  const [rowScope, setRowScope] = useState<"attention" | "all">("attention");
+  const [loadedBrief, setLoadedBrief] = useState<ReportingOverviewBrief | null>(null);
+  const [newsEntry, setNewsEntry] = useState<GoogleSeoArchiveEntry | null>(null);
   const [keptDoneKeys, setKeptDoneKeys] = useState<string[]>([]);
   const [todoRevision, setTodoRevision] = useState(0);
   const keptDoneSet = useMemo(() => new Set(keptDoneKeys), [keptDoneKeys]);
@@ -130,7 +155,17 @@ export function PortfolioOverviewPanel() {
   );
   const overviewCards = useMemo(() => (metrics ? baselineClientCards(metrics) : []), [metrics]);
   const overviewCounts = useMemo(() => portfolioToneCounts(overviewCards), [overviewCards]);
-  const overviewBrief = readLatestCachedReportingOverviewBrief()?.brief;
+  const overviewBrief = loadedBrief ?? readLatestCachedReportingOverviewBrief()?.brief ?? null;
+  const placedWidgets = useMemo(
+    () => widgetIdsInLayout(overviewLayout, design.customWidgets),
+    [overviewLayout, design.customWidgets],
+  );
+  const showHighlights = placedWidgets.has("sites.overview_highlights");
+  const showNews = placedWidgets.has("sites.overview_news");
+  const surfaceBg = userSetColor(design, "appSurfaceBg");
+  const panelBg = userSetColor(design, "appPanelBg");
+  const rowInk = userSetColor(design, "primaryInk") ?? "#ffffff";
+  const rowMuted = userSetColor(design, "mutedText") ?? "#a1a1aa";
 
   useEffect(() => {
     if (!teamId) {
@@ -182,10 +217,36 @@ export function PortfolioOverviewPanel() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!showHighlights && !showNews) return;
+    const controller = new AbortController();
+    if (showNews) {
+      fetchGoogleSeoArchive()
+        .then((archive) => {
+          if (controller.signal.aborted) return;
+          setNewsEntry(selectLatestGoogleSeoEntryForSummary(archive.entries));
+        })
+        .catch(() => {});
+    }
+    if (showHighlights && !readLatestCachedReportingOverviewBrief()?.brief) {
+      fetchReportingOverviewShare(undefined, controller.signal)
+        .then((share) => {
+          if (controller.signal.aborted) return;
+          const next = share.briefSnapshot?.brief;
+          if (next) setLoadedBrief(next);
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [showHighlights, showNews]);
+
   const visibleGroups = toneFilter ? groups.filter((group) => group.tone === toneFilter) : groups;
 
   const clientsWidget = (
-    <div className="flex min-h-[210px] flex-col bg-black">
+    <div
+      className={`flex min-h-[210px] flex-col ${surfaceBg ? "" : "bg-black"}`}
+      style={surfaceBg ? { backgroundColor: surfaceBg } : undefined}
+    >
       {!contentReady ? (
         <div className="min-h-[210px]" aria-hidden />
       ) : groups.length === 0 ? (
@@ -206,9 +267,9 @@ export function PortfolioOverviewPanel() {
                   aria-pressed={active}
                   onClick={() => setToneFilter((current) => (current === filter.tone ? null : filter.tone))}
                   className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-base font-medium ${
-                    active ? "bg-white/[0.08]" : "bg-[#141416]"
+                    active ? "bg-white/[0.08]" : panelBg ? "" : "bg-[#141416]"
                   }`}
-                  style={{ color: meta.dot }}
+                  style={active || !panelBg ? { color: meta.dot } : { color: meta.dot, backgroundColor: panelBg }}
                 >
                   <span>{filter.label}</span>
                   <span className="min-w-[1.25rem] text-right tabular-nums">{count}</span>
@@ -225,8 +286,8 @@ export function PortfolioOverviewPanel() {
             <section
               key={group.site.id}
               aria-label={`${group.name} to-do tasks`}
-              className="flex w-full flex-col overflow-hidden rounded-md bg-[#141416] px-5 py-[0.4375rem]"
-              style={{ borderLeft: `4px solid ${tone?.border ?? "#27272a"}` }}
+              className={`flex w-full flex-col overflow-hidden rounded-md px-5 py-[0.4375rem] ${panelBg ? "" : "bg-[#141416]"}`}
+              style={{ borderLeft: `4px solid ${tone?.border ?? "#27272a"}`, ...(panelBg ? { backgroundColor: panelBg } : {}) }}
             >
               <div className="flex w-full flex-col rounded bg-black/50 px-3.5 py-[0.3125rem]">
                 <div className="flex h-8 items-center justify-between gap-2">
@@ -306,14 +367,34 @@ export function PortfolioOverviewPanel() {
   );
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${surfaceBg ? "" : "bg-black"}`}
+      style={surfaceBg ? { backgroundColor: surfaceBg } : undefined}
+    >
       <AgentWidgetCanvas
         surfaceId="sites.overview"
-        className="animate-profile-fade flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto bg-black px-5 py-4"
+        className="animate-profile-fade flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto px-5 py-4"
         widgets={{
-          "sites.overview_news": () => null,
-          "sites.overview_clients": () => clientsWidget,
-          "sites.overview_highlights": () => null,
+          "sites.overview_news": () => (showNews ? <GoogleNewsReportSection entry={newsEntry} /> : null),
+          "sites.overview_clients": (node) =>
+            node?.style?.listStyle === "rows" ? (
+              <PortfolioClientRows
+                groups={groups}
+                cardsBySiteId={new Map(overviewCards.map((card) => [card.siteId, card]))}
+                statsBySite={quarterStatsBySite}
+                scope={rowScope}
+                contentReady={contentReady}
+                onScope={setRowScope}
+                onAddSite={onAddSite}
+                surfaceBg={surfaceBg}
+                ink={rowInk}
+                muted={rowMuted}
+              />
+            ) : (
+              clientsWidget
+            ),
+          "sites.overview_highlights": () =>
+            showHighlights ? <SitesOverviewHighlights items={overviewBrief?.highlights ?? []} /> : null,
           "sites.overview_actions": () => null,
           "sites.overview_changelog": () => null,
           "core.live_heading": (node) => {
@@ -340,19 +421,36 @@ export function PortfolioOverviewPanel() {
             const first = firstPrioritySite(overviewCards);
             const card = variant === "do_this_first" ? first : drop ?? first;
             const site = card ? sites.find((row) => row.id === card.siteId) : undefined;
-            const fix =
-              variant === "do_this_first"
-                ? overviewBrief?.immediateActions?.[0] || overviewBrief?.recommendations?.[0] || card?.callout || "Open the next site"
-                : card?.callout || "Open the biggest drop";
+            const siteFix = overviewBrief?.siteCallouts?.find((row) => row.siteId === card?.siteId)?.fixes[0]?.title;
+            const fix = fixForSameSite({
+              siteName: card?.name,
+              siteFixTitle: siteFix,
+              immediateActions: overviewBrief?.immediateActions,
+              cardCallout: card?.callout,
+              openTasks: card?.openTasks,
+              fallback: variant === "do_this_first" ? "Open the next site" : "Open the biggest drop",
+            });
+            const spotlight = spotlightNumber(card?.metrics.sessionsMonthlyPct);
+            const heroStyle = node?.style?.heroStyle === "spotlight" ? "spotlight" : "default";
             return (
               <DesignHeroCard
+                heroStyle={heroStyle}
                 metric={
                   variant === "do_this_first"
                     ? card?.name ?? "No site yet"
                     : formatDeltaPct(card?.metrics.sessionsMonthlyPct, "GA4 sessions")
                 }
-                context={card ? `${card.name} · ${card.subtitle}` : "No portfolio metrics yet"}
+                context={card ? heroSiteContext(card.name, card.subtitle) : "No portfolio metrics yet"}
                 fix={fix}
+                spotlight={{
+                  label:
+                    variant === "do_this_first"
+                      ? `Do this first · ${card?.name ?? "No site yet"}`
+                      : `Biggest drop · ${card?.name ?? "No site yet"}`,
+                  value: spotlight.value,
+                  unit: "GA4 sessions",
+                  direction: spotlight.direction,
+                }}
                 onOpen={site ? () => navigate(propertyDashboardPath(site)) : undefined}
               />
             );

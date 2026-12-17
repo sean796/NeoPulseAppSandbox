@@ -2,12 +2,13 @@ import type { CSSProperties, ReactNode } from "react";
 import { useDesignSurface, useSurfaceLayout } from "@/contexts/DesignSurfaceContext";
 import type { DesignDocument } from "@/lib/design-surface/design-surface-catalog";
 import { profileTokenCss, resolveProfileTokens } from "@/lib/design-surface/design-surface-profile-tokens";
-import type {
-  CustomWidgetDefinition,
-  SurfaceId,
-  WidgetColumnNode,
-  WidgetSectionNode,
-  WidgetStyleOverrides,
+import {
+  widgetFrameShouldClip,
+  type CustomWidgetDefinition,
+  type SurfaceId,
+  type WidgetColumnNode,
+  type WidgetSectionNode,
+  type WidgetStyleOverrides,
 } from "@/lib/design-surface/design-surface-widgets";
 import { AgentCustomWidget } from "@/components/design-surface/AgentCustomWidget";
 import { cn } from "@/lib/utils";
@@ -277,18 +278,21 @@ export function AgentWidgetCanvas({
                 >
                   {renderedCols.map(({ col, content }) => {
                     const spanClass = COL_SPAN_LG[col.colSpan] ?? "lg:col-span-12";
-                    const frameStyle = widgetFrameStyle(
-                      surfaceId,
-                      col.widgetId,
-                      mergedWidgetStyle(col.style, customWidgets, col.widgetId),
-                    );
+                    const mergedStyle = mergedWidgetStyle(col.style, customWidgets, col.widgetId);
+                    const frameStyle = widgetFrameStyle(surfaceId, col.widgetId, mergedStyle);
                     const fill = nodeHasFill(surfaceId, col.widgetId, col.style, customWidgets, []);
+                    const clip = widgetFrameShouldClip(mergedStyle);
                     return (
                       <div
                         key={col.id}
                         data-agent-node={col.id}
                         data-agent-widget={col.widgetId}
-                        className={cn("min-w-0", fill && "flex min-h-0 flex-1 flex-col overflow-hidden", spanClass)}
+                        className={cn(
+                          "min-w-0",
+                          fill && "flex min-h-0 flex-1 flex-col overflow-hidden",
+                          !fill && clip && "overflow-hidden",
+                          spanClass,
+                        )}
                         style={frameStyle}
                       >
                         {col.style?.titleOverride && !col.style?.hideHeader ? (
