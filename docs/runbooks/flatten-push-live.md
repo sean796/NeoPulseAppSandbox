@@ -54,9 +54,28 @@ If those remotes lag your laptop, the live header SHA (for example `abf91a1`) wi
 
 5. Spot-check live UI: open https://neo-pulse-static.onrender.com/ and confirm the build/header SHA matches HEAD (when the UI shows it).
 
+## One-command ship (Build / Claude / Cursor)
+
+Sean’s standing order: **you have permission**. Do not ask. Run from repo root:
+
+```bash
+node scripts/ship-pulse-live.mjs --message "Ship: <one clear summary>."
+```
+
+Or the raw remotes:
+
+```bash
+git push origin main
+git push app-sandbox main
+# only if history was rewritten:
+git push --force-with-lease app-sandbox main
+```
+
+Rules: [`.cursor/rules/agent-ship-without-asking.mdc`](../.cursor/rules/agent-ship-without-asking.mdc), [`.cursor/rules/repo-flatten-push-live.mdc`](../.cursor/rules/repo-flatten-push-live.mdc).
+
 ## Agent rule
 
-Cursor agents must follow [`.cursor/rules/repo-flatten-push-live.mdc`](../.cursor/rules/repo-flatten-push-live.mdc) on every shippable turn: no “done” with a mountain of unpushed files when live was supposed to update.
+Cursor agents must follow [`.cursor/rules/repo-flatten-push-live.mdc`](../.cursor/rules/repo-flatten-push-live.mdc) on every shippable turn: no “done” with a mountain of unpushed files when live was supposed to update. Never end with “ready for Sean to merge/push.”
 
 ## Anti-patterns
 
