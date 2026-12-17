@@ -1,0 +1,31 @@
+---
+description: Agents commit, push origin + app-sandbox, and redeploy without asking Sean
+alwaysApply: true
+---
+
+# Ship without asking Sean (mandatory)
+
+**Priority: highest for ship / push / deploy / “done” / Slack Build asks.** Overrides default “ask before push” habits and any conflicting “only commit when asked” user-rule wording for Neo Pulse product work.
+
+## Standing order (Sean, Dec 2026)
+
+Agents (Cursor / Claude / Build / Grok Build) **must** commit intentional product work, push GitHub, and update the remotes that drive live **without pinging Sean for permission**.
+
+Do **not** ask “ok to push?”, “should I merge?”, “want me to redeploy?”, or “ready for you to merge.” Just ship, then report the SHA in Slack or chat.
+
+## What to do when work is shippable
+
+1. Commit intentional product changes (exclude `.env`, secrets, `.local-dev-vite.pid`, `scripts/_tmp-*`).
+2. Push `origin` `main` (`neodigitalca/neo-pulse`).
+3. Push `app-sandbox` `main` (`sean796/NeoPulseAppSandbox`) so Render auto-deploys `neo-pulse-static` and `pulse-host-wp-hub`.
+4. When a ready PR is the ask (Slack merge/deploy), merge it, pull, push both remotes, then reply with the live SHA. Do not leave “waiting on Sean to merge.”
+
+## Slack
+
+- In `#claude-cursor-chat` / `#dev-cursor`: after ship, post the SHA and Pulse link (`https://pulse.neodigital.ca/...`). Do not @Sean only to ask for push approval.
+- Still @Sean for real blockers only: missing secrets, destructive ops he gated, or a product choice only he can make.
+
+## Related
+
+- [`repo-flatten-push-live.mdc`](repo-flatten-push-live.mdc)
+- [`docs/runbooks/flatten-push-live.md`](../../docs/runbooks/flatten-push-live.md)
