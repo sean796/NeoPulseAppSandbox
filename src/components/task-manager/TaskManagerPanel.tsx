@@ -395,10 +395,6 @@ export function TaskManagerPanel() {
                           <TaskManagerDetailsDrawer
                             task={task}
                             siteLabel={siteLabel}
-                            taskDisplayName={primaryTitle}
-                            onOpenPlan={
-                              planHref ? () => appNavigate(planHref, { replace: false }) : undefined
-                            }
                             onOpenStudio={
                               taskHasStudio(task) ? () => openTask(task.id) : undefined
                             }

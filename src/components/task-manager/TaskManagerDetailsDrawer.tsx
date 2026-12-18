@@ -19,8 +19,6 @@ import { Button } from "@/ui";
 type TaskManagerDetailsDrawerProps = {
   task: WorkspaceTask;
   siteLabel: string;
-  taskDisplayName?: string;
-  onOpenPlan?: () => void;
   onOpenStudio?: () => void;
   onRestartAutoSeo?: () => void;
 };
@@ -103,8 +101,6 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
 export function TaskManagerDetailsDrawer({
   task,
   siteLabel,
-  taskDisplayName,
-  onOpenPlan,
   onOpenStudio,
   onRestartAutoSeo,
 }: TaskManagerDetailsDrawerProps) {
@@ -118,6 +114,7 @@ export function TaskManagerDetailsDrawer({
   const rows = timelineRowsForTask(task, siteLabel);
   const currentUrl = task.currentUrl?.trim() || "";
   const currentLabel = task.currentTitle?.trim() || currentUrl;
+  const showHeaderRow = Boolean(currentUrl || showRestart || onOpenStudio);
 
   return (
     <div className={CONTENT_OPTIMIZER_MULTI_SITE_ROW_STACK_CLASS}>
@@ -125,76 +122,57 @@ export function TaskManagerDetailsDrawer({
         <WorkspaceDetailsLiveMessage message={task.errorMessage!.trim()} stripeIndex={stripeIndex++} />
       ) : null}
 
-      <div
-        className={cn(
-          contentOptimizerRowStripeClass(stripeIndex++, { isActiveOptimize: isRunning }),
-          isRunning && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
-        )}
-      >
-        <div className="flex min-h-[2.75rem] w-full flex-row flex-wrap items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
-          {currentUrl ? (
-            <a
-              href={currentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "min-w-0 flex-1 truncate text-base font-semibold underline",
-                isRunning
-                  ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
-                  : "text-semantic-analysis-foreground hover:text-semantic-analysis-foreground",
-              )}
-              onClick={(e) => e.stopPropagation()}
-              title={currentLabel}
-            >
-              {currentLabel}
-            </a>
-          ) : (
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-base font-semibold",
-                isRunning ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS : "text-foreground",
-              )}
-            >
-              {taskDisplayName || task.title}
-            </span>
+      {showHeaderRow ? (
+        <div
+          className={cn(
+            contentOptimizerRowStripeClass(stripeIndex++, { isActiveOptimize: isRunning }),
+            isRunning && CONTENT_OPTIMIZER_ACTIVE_ROW_HIGHLIGHT_CLASS,
           )}
-          {showRestart ? (
-            <Button
-              type="button"
-              variant="run"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRestartAutoSeo?.();
-              }}
-            >
-              Restart Auto SEO
-            </Button>
-          ) : null}
-          {onOpenPlan ? (
-            <Button
-              type="button"
-              variant="tool"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenPlan();
-              }}
-            >
-              Open plan
-            </Button>
-          ) : null}
-          {onOpenStudio ? (
-            <Button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenStudio();
-              }}
-            >
-              Open studio
-            </Button>
-          ) : null}
+        >
+          <div className="flex min-h-[2.75rem] w-full flex-row flex-wrap items-center gap-2 border-0 px-2.5 py-2 sm:px-3">
+            {currentUrl ? (
+              <a
+                href={currentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "min-w-0 flex-1 truncate text-base font-semibold underline",
+                  isRunning
+                    ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS
+                    : "text-semantic-analysis-foreground hover:text-semantic-analysis-foreground",
+                )}
+                onClick={(e) => e.stopPropagation()}
+                title={currentLabel}
+              >
+                {currentLabel}
+              </a>
+            ) : null}
+            {showRestart ? (
+              <Button
+                type="button"
+                variant="run"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRestartAutoSeo?.();
+                }}
+              >
+                Restart Auto SEO
+              </Button>
+            ) : null}
+            {onOpenStudio ? (
+              <Button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenStudio();
+                }}
+              >
+                Open studio
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div className={contentOptimizerRowStripeClass(stripeIndex++)}>
         <div className="border-0 py-1 px-2.5 sm:px-3">
