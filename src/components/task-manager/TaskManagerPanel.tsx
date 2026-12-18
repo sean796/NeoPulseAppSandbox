@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useTaskManager } from "@/contexts/task-manager-context";
 import { useWordPressSites } from "@/hooks/use-wordpress-sites";
@@ -79,18 +79,30 @@ function kindLabel(kind: string): string {
   return trimmed.replace(/_/g, " ");
 }
 
-/** Step + % on one line; post on its own line. */
+function formatElapsed(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, "0")}m`;
+  if (mins > 0) return `${mins}m ${String(secs).padStart(2, "0")}s`;
+  return `${secs}s`;
+}
+
+/** Active step on one line; current post/doc link on its own line. */
 function taskStatusLines(task: WorkspaceTask): string[] {
   const lines: string[] = [];
+  const entries = (task.stepEntries ?? []).filter((entry) => entry.label.trim().length > 0);
+  const activeEntry =
+    [...entries].reverse().find((entry) => entry.status === "running") ?? entries[entries.length - 1];
   const logged = (task.logLines ?? []).map((line) => line.trim()).filter(Boolean);
-  if (logged.length > 0) {
-    lines.push(logged[logged.length - 1]);
-  } else {
-    const step = task.step?.trim() || "";
-    if (step) lines.push(step);
-  }
+  const primaryStep =
+    task.step?.trim() ||
+    activeEntry?.label.trim() ||
+    (logged.length > 0 ? logged[logged.length - 1] : "");
+  if (primaryStep) lines.push(primaryStep);
   const post = task.currentTitle?.trim() || task.currentUrl?.trim() || "";
-  if (post) lines.push(post);
+  if (post && post !== primaryStep) lines.push(post);
   return lines;
 }
 
@@ -100,6 +112,15 @@ export function TaskManagerPanel() {
   const [siteFilter, setSiteFilter] = useState(AGENT_RUNS_ALL_SITES_ID);
   const [kindFilter, setKindFilter] = useState(KIND_ALL);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const hasRunning = useMemo(() => tasks.some((task) => task.status === "running"), [tasks]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!hasRunning) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasRunning]);
 
   const { siteById, siteNameById } = useMemo(() => {
     const byId = new Map<string, (typeof sites)[number]>();
@@ -217,7 +238,16 @@ export function TaskManagerPanel() {
                     cleanTaskName && task.title.trim().toLowerCase() !== cleanTaskName.toLowerCase()
                       ? task.title.trim()
                       : "";
-                  const metaLine = [resolvedSiteName, recipeTag].filter(Boolean).join(" · ");
+                  const stepCount =
+                    task.stepEntries?.length ?? task.logLines?.length ?? 0;
+                  const stepTag = stepCount > 0 ? `Step ${stepCount}` : "";
+                  const elapsedTag =
+                    task.status === "running"
+                      ? formatElapsed(nowMs - (task.startedAt ?? task.createdAt))
+                      : "";
+                  const metaLine = [resolvedSiteName, recipeTag, stepTag, elapsedTag]
+                    .filter(Boolean)
+                    .join(" · ");
                   const planRoute = CREATOR_STUDIO_TASK_KINDS.has(task.kind) ? "creator_studio" : "";
                   const planHref =
                     site && cleanTaskName && (task.sourceTaskId ?? 0) > 0
@@ -274,7 +304,9 @@ export function TaskManagerPanel() {
                         <div className="agent-runs-card__lead">
                           <div className="agent-runs-card__title">{primaryTitle}</div>
                           {metaLine ? (
-                            <span className="block truncate text-base text-zinc-400">{metaLine}</span>
+                            <span className="block truncate text-base tabular-nums text-zinc-400">
+                              {metaLine}
+                            </span>
                           ) : null}
                           <span className="agent-runs-card__hint flex flex-col gap-0.5" aria-live="polite">
                             {statusLines.length > 0 ? (

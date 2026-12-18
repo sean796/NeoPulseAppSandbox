@@ -159,6 +159,54 @@ export async function runPostCreatorServerJob(
     : preflightFromWorkerCheckpoint(payload.resumeCheckpoint, payload.site.siteUrl);
 
   try {
+    let progressChain: Promise<void> = Promise.resolve();
+    const enqueueProgress = (
+      p: { label: string; stepKey?: string },
+      resumePayload?: Record<string, unknown>,
+    ): Promise<void> => {
+      progressChain = progressChain
+        .then(async () => {
+          run = (await serverFetchAgentRun(config, payload.teamId, payload.runId)) ?? run;
+          const existingCheckpoint = readAgentRunCheckpoint(run);
+          const stepAt = new Date().toISOString();
+          const derived = checkpointFieldsFromStepPayload(
+            p.label,
+            stepAt,
+            resumePayload ?? {},
+            existingCheckpoint,
+          );
+          await serverPatchAgentRun(config, payload.teamId, payload.runId, {
+            step: {
+              label: p.label,
+              status: "running",
+              stepKey: p.stepKey,
+              payload: resumePayload,
+            },
+            result: {
+              ...(run.result ?? {}),
+              executionMode: "server",
+              checkpoint: {
+                ...existingCheckpoint,
+                ...derived,
+                lastStepLabel: p.label,
+                lastStepAt: stepAt,
+                lastStepPayload: resumePayload,
+                lastMessage: p.label,
+                server: mergeWorkerServerCheckpoint(run, resumePayload ?? {}) as AgentRunServerCheckpoint,
+              },
+            },
+          });
+        })
+        .catch(() => undefined);
+      return progressChain;
+    };
+
+    const postCount = Math.max(1, contractPayload.postCount || 1);
+    await enqueueProgress({
+      label: `Worker ready · preparing ${postCount} post${postCount === 1 ? "" : "s"} for ${payload.site.name}`,
+      stepKey: "worker-ready",
+    });
+
     const harnessResult = await runPostCreatorAgentHarness({
       site: payload.site,
       payload: contractPayload,
@@ -167,36 +215,23 @@ export async function runPostCreatorServerJob(
       teamId: payload.teamId,
       resumePoint,
       serverPreflight,
-      onProgress: async (p, resumePayload) => {
-        run = (await serverFetchAgentRun(config, payload.teamId, payload.runId)) ?? run;
-        const existingCheckpoint = readAgentRunCheckpoint(run);
-        const stepAt = new Date().toISOString();
-        const derived = checkpointFieldsFromStepPayload(
-          p.label,
-          stepAt,
-          resumePayload ?? {},
-          existingCheckpoint,
-        );
-        await serverPatchAgentRun(config, payload.teamId, payload.runId, {
-          step: {
-            label: p.label,
-            status: "running",
-            stepKey: p.stepKey,
-            payload: resumePayload,
-          },
-          result: {
-            ...(run.result ?? {}),
-            executionMode: "server",
-            checkpoint: {
-              ...existingCheckpoint,
-              ...derived,
-              lastStepLabel: p.label,
-              lastStepAt: stepAt,
-              lastStepPayload: resumePayload,
-              lastMessage: p.label,
-              server: mergeWorkerServerCheckpoint(run, resumePayload ?? {}) as AgentRunServerCheckpoint,
-            },
-          },
+      onProgress: (p, resumePayload) => {
+        void enqueueProgress(p, resumePayload);
+      },
+      onHarnessSection: (section) => {
+        if (section.phase !== "start") return;
+        const rowNum = (section.rowIndex ?? 0) + 1;
+        const heading = section.title?.trim() || "";
+        const sectionPos =
+          typeof section.sectionIndex === "number" && typeof section.totalSections === "number" && section.totalSections > 0
+            ? ` (${section.sectionIndex + 1}/${section.totalSections})`
+            : "";
+        const label = heading
+          ? `Post ${rowNum}/${postCount}: writing "${heading}"${sectionPos}`
+          : `Post ${rowNum}/${postCount}: writing section${sectionPos}`;
+        void enqueueProgress({
+          label,
+          stepKey: `post.${section.rowIndex ?? 0}.section.${section.sectionIndex ?? 0}`,
         });
       },
       onArtifact: async (input) => {
@@ -208,6 +243,7 @@ export async function runPostCreatorServerJob(
         });
       },
     });
+    await progressChain;
 
     const message = buildResultMessage(harnessResult);
     const done = await serverPatchAgentRun(config, payload.teamId, payload.runId, {

@@ -102,7 +102,7 @@ class Neo_Pulse_App_Agent_Run_Harness_Post_Creator {
 				return;
 
 			case 'worker_dispatch':
-				self::step( $team_id, $run_id, 'worker', 'Starting generator worker…', 'running' );
+				self::step( $team_id, $run_id, 'worker', 'Dispatching to generator worker…', 'running' );
 				$user_id = (int) ( $run['createdBy'] ?? 0 );
 				if ( $user_id <= 0 ) {
 					throw new Exception( 'Post creator run has no createdBy user for worker auth.' );
@@ -120,14 +120,33 @@ class Neo_Pulse_App_Agent_Run_Harness_Post_Creator {
 						? (string) $started['error']
 						: 'Could not start post creator worker job.';
 					if ( self::is_worker_transport_error( $error ) ) {
-						self::step( $team_id, $run_id, 'worker', 'Starting generator worker…', 'running' );
-						return;
+						$retries = (int) ( $server['workerDispatchRetries'] ?? 0 ) + 1;
+						$server['workerDispatchRetries'] = $retries;
+						if ( $retries < 3 ) {
+							self::step(
+								$team_id,
+								$run_id,
+								'worker',
+								'Waiting for generator worker (attempt ' . $retries . '/3): ' . $error,
+								'running'
+							);
+							self::save_checkpoint( $team_id, $run_id, $result, $checkpoint, $server );
+							return;
+						}
 					}
 					throw new Exception( $error );
 				}
-				$server['workerJobId']         = (string) $started['jobId'];
-				$server['orchestratorPhase']   = 'worker_poll';
-				self::step( $team_id, $run_id, 'worker', 'Generator worker running…', 'running' );
+				$server['workerDispatchRetries'] = 0;
+				$server['workerPollRetries']     = 0;
+				$server['workerJobId']           = (string) $started['jobId'];
+				$server['orchestratorPhase']     = 'worker_poll';
+				self::step(
+					$team_id,
+					$run_id,
+					'worker',
+					'Worker started (' . substr( (string) $started['jobId'], 0, 8 ) . ') · initializing…',
+					'running'
+				);
 				self::save_checkpoint( $team_id, $run_id, $result, $checkpoint, $server );
 				return;
 
@@ -142,15 +161,35 @@ class Neo_Pulse_App_Agent_Run_Harness_Post_Creator {
 						? (string) $progress['error']
 						: 'Post creator worker progress check failed.';
 					if ( self::is_worker_transport_error( $error ) ) {
-						self::step( $team_id, $run_id, 'worker', 'Generator worker running…', 'running' );
-						return;
+						$retries = (int) ( $server['workerPollRetries'] ?? 0 ) + 1;
+						$server['workerPollRetries'] = $retries;
+						if ( $retries < 5 ) {
+							self::step(
+								$team_id,
+								$run_id,
+								'worker',
+								'Reconnecting to generator worker (' . $retries . '/5): ' . $error,
+								'running'
+							);
+							self::save_checkpoint( $team_id, $run_id, $result, $checkpoint, $server );
+							return;
+						}
 					}
 					throw new Exception( $error );
 				}
+				$server['workerPollRetries'] = 0;
 				$status = sanitize_key( (string) ( $progress['status'] ?? 'running' ) );
-				$label  = trim( (string) ( $progress['label'] ?? 'Generator worker running…' ) );
-				if ( $label !== '' ) {
-					self::step( $team_id, $run_id, 'worker', $label, 'running' );
+				$label  = trim( (string) ( $progress['label'] ?? '' ) );
+				$has_structured_worker_steps = self::has_structured_worker_steps( $run );
+				if ( $has_structured_worker_steps ) {
+					self::step( $team_id, $run_id, 'worker', 'Generator worker connected', 'done' );
+				} elseif ( $label !== '' ) {
+					$display_label = $label === 'Post creator server job started'
+						? 'Worker connected · loading site context…'
+						: self::compact_worker_label( $label );
+					if ( $display_label !== '' ) {
+						self::step( $team_id, $run_id, 'worker', $display_label, 'running' );
+					}
 				}
 				if ( $status === 'running' ) {
 					self::save_checkpoint( $team_id, $run_id, $result, $checkpoint, $server );
@@ -196,6 +235,34 @@ class Neo_Pulse_App_Agent_Run_Harness_Post_Creator {
 			|| str_contains( $lower, 'connection refused' )
 			|| str_contains( $lower, 'could not resolve' )
 			|| str_contains( $lower, 'failed to connect' );
+	}
+
+	/**
+	 * True once the Node worker has posted its own structured steps (ideas, post.*, etc.).
+	 *
+	 * @param array<string,mixed> $run
+	 */
+	private static function has_structured_worker_steps( array $run ): bool {
+		$steps = is_array( $run['steps'] ?? null ) ? $run['steps'] : array();
+		foreach ( $steps as $step ) {
+			if ( ! is_array( $step ) ) {
+				continue;
+			}
+			$key = sanitize_key( (string) ( $step['stepKey'] ?? '' ) );
+			if ( $key !== '' && ! in_array( $key, array( 'preflight', 'content-bucket', 'worker' ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static function compact_worker_label( string $label ): string {
+		$first = strtok( $label, "\r\n" );
+		$clean = trim( is_string( $first ) ? $first : $label );
+		if ( strlen( $clean ) > 140 ) {
+			$clean = substr( $clean, 0, 137 ) . '…';
+		}
+		return $clean;
 	}
 
 	/**

@@ -49,16 +49,40 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
     });
   }
 
+  const structured = (task.stepEntries ?? []).filter(
+    (entry) => entry.label.trim().length > 0 && !isAgentRunNodeDiagnosticLabel(entry.label),
+  );
   const logged = (task.logLines ?? []).filter(
     (line) => line.trim().length > 0 && !isAgentRunNodeDiagnosticLabel(line),
   );
-  if (logged.length > 0) {
+  if (structured.length > 0) {
+    structured.forEach((entry, index) => {
+      const isLast = index === structured.length - 1;
+      const entryStatus =
+        entry.status === "error"
+          ? "error"
+          : !terminal && entry.status === "running"
+            ? "running"
+            : "done";
+      rows.push({
+        key: `${task.id}-${entry.key || index}`,
+        timeLabel: entry.at ? formatAgentRunTimeOnly(entry.at) : updated,
+        label: entry.label,
+        status: entryStatus,
+        isActive: !terminal && (entryStatus === "running" || isLast),
+      });
+    });
+  } else if (logged.length > 0) {
     logged.forEach((line, index) => {
+      const isLast = index === logged.length - 1;
+      const isErr =
+        line.toLowerCase().includes("fail") || line.toLowerCase().includes("not confirmed");
       rows.push({
         key: `${task.id}-log-${index}`,
         timeLabel: updated,
         label: line,
-        status: line.toLowerCase().includes("fail") || line.toLowerCase().includes("not confirmed") ? "error" : "done",
+        status: isErr ? "error" : !terminal && isLast ? "running" : "done",
+        isActive: !terminal && isLast && !isErr,
       });
     });
   } else if ((task.step?.trim() && !isAgentRunNodeDiagnosticLabel(task.step)) || pct) {
@@ -94,7 +118,7 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
     });
   }
 
-  return rows.slice(-3);
+  return rows.slice(-20);
 }
 
 /** Agents-style drawer: current post + Studio action, then progress log. */

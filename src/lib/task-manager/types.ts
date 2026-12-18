@@ -16,6 +16,13 @@ export type WorkspaceTaskRestore = {
   fillTeamId?: number;
 };
 
+export type WorkspaceTaskStepEntry = {
+  key: string;
+  label: string;
+  status: "running" | "done" | "error";
+  at?: string;
+};
+
 export type WorkspaceTask = {
   id: string;
   title: string;
@@ -31,6 +38,10 @@ export type WorkspaceTask = {
   progress?: number;
   /** One line per completed action, shown in the task log. */
   logLines?: string[];
+  /** Structured timeline entries with real timestamps & statuses when backed by server steps. */
+  stepEntries?: WorkspaceTaskStepEntry[];
+  /** Epoch ms when the underlying server run started (for accurate elapsed time across refreshes). */
+  startedAt?: number;
   /** URL of the post/page currently being worked. */
   currentUrl?: string;
   /** Display title for currentUrl when known. */
@@ -58,6 +69,8 @@ export type WorkspaceTaskPatch = Partial<
     | "step"
     | "progress"
     | "logLines"
+    | "stepEntries"
+    | "startedAt"
     | "currentUrl"
     | "currentTitle"
     | "errorMessage"

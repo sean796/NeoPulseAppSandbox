@@ -14,7 +14,7 @@ import {
   patchWorkspaceTask,
   registerWorkspaceTask,
 } from "@/lib/task-manager/runtime-store";
-import type { WorkspaceTask, WorkspaceTaskStatus } from "@/lib/task-manager/types";
+import type { WorkspaceTask, WorkspaceTaskStatus, WorkspaceTaskStepEntry } from "@/lib/task-manager/types";
 
 export function taskIdForAgentRun(runId: number): string {
   return `agent-run-${runId}`;
@@ -124,9 +124,11 @@ function progressFromAgentRun(run: AgentRun): number | undefined {
 function stepFromAgentRun(run: AgentRun): string | undefined {
   const steps = (run.steps ?? []).filter((step) => !isAgentRunNodeDiagnosticLabel(step.label));
   if (!steps.length) return undefined;
-  const active = [...steps].reverse().find((step) => step.status === "running")
-    ?? [...steps].reverse().find((step) => step.status === "done")
-    ?? steps[steps.length - 1];
+  const latest = steps[steps.length - 1];
+  const active =
+    [...steps].reverse().find((step) => step.status === "running" && step.stepKey !== "worker")
+    ?? [...steps].reverse().find((step) => step.status === "running")
+    ?? latest;
   const label = (active?.label ?? "").trim();
   return label || undefined;
 }
@@ -148,6 +150,44 @@ function completionDocUrlFromRun(run: AgentRun): string {
   return "";
 }
 
+function stepStatusForEntry(status: string | undefined): "running" | "done" | "error" {
+  if (status === "running") return "running";
+  if (status === "error" || status === "failed") return "error";
+  return "done";
+}
+
+function stepEntriesFromAgentRun(run: AgentRun): WorkspaceTaskStepEntry[] {
+  const entries: WorkspaceTaskStepEntry[] = [];
+  for (const step of run.steps ?? []) {
+    const label = (step.label ?? "").trim();
+    if (!label || isAgentRunNodeDiagnosticLabel(label)) continue;
+    entries.push({
+      key: `${run.id}-step-${step.id || step.stepIndex}-${step.stepKey ?? ""}`,
+      label,
+      status: stepStatusForEntry(step.status),
+      at: step.updatedAt || step.createdAt || undefined,
+    });
+  }
+  const docUrl = completionDocUrlFromRun(run);
+  if (docUrl && !entries.some((entry) => entry.label.includes(docUrl))) {
+    entries.push({
+      key: `${run.id}-completion-doc`,
+      label: `Completion Google Doc: ${docUrl}`,
+      status: "done",
+      at: run.finishedAt || run.updatedAt || undefined,
+    });
+  }
+  return entries;
+}
+
+function parseServerTimestampMs(raw: string | null | undefined): number | undefined {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return undefined;
+  const iso = trimmed.includes("T") ? trimmed : `${trimmed.replace(" ", "T")}Z`;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 function logLinesFromAgentRun(run: AgentRun): string[] {
   const lines = (run.steps ?? [])
     .map((step) => (step.label ?? "").trim())
@@ -160,9 +200,13 @@ function logLinesFromAgentRun(run: AgentRun): string[] {
 }
 
 function patchFromAgentRun(run: AgentRun) {
-  const patch: ReturnType<typeof patchFields> & { logLines?: string[] } = patchFields(run);
+  const patch: ReturnType<typeof patchFields> & {
+    logLines?: string[];
+    stepEntries?: WorkspaceTaskStepEntry[];
+  } = patchFields(run);
   if (Array.isArray(run.steps) && run.steps.length > 0) {
     patch.logLines = logLinesFromAgentRun(run);
+    patch.stepEntries = stepEntriesFromAgentRun(run);
   }
   return patch;
 }
@@ -190,6 +234,7 @@ function patchFields(run: AgentRun) {
     href: hrefFromAgentRun(run),
     step: stepFromAgentRun(run),
     progress: progressFromAgentRun(run),
+    startedAt: parseServerTimestampMs(run.startedAt || run.createdAt),
     errorMessage: run.errorMessage?.trim() || undefined,
     agentRunId: run.id,
     currentUrl: link || undefined,
