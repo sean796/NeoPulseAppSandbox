@@ -192,8 +192,59 @@ describe("adapt-agent-run", () => {
     const task = trackStartedAgentRun(sampleRun);
     expect(task.agentRunId).toBe(42);
     expect(task.title).toBe("Content optimizer");
+    expect(task.taskName).toBe("Bulk optimize");
+    expect(task.sourceTaskId).toBeUndefined();
     expect(task.href).toContain("/agent-run/42");
     expect(task.status).toBe("running");
+  });
+
+  it("captures taskName and sourceTaskId for linked plan/task runs", () => {
+    const postCreatorRun: AgentRun = {
+      ...sampleRun,
+      id: 77,
+      recipeKey: "post_creator",
+      recipeTitle: "Post creator",
+      title: "Build Hunter Douglas vs ALTA guide",
+      taskId: 194,
+      taskTitle: "Blind Spot: Build Hunter Douglas vs ALTA guide",
+      context: { siteId: "site-blind-spot", taskTitle: "Build Hunter Douglas vs ALTA guide" },
+      steps: [{ id: 1, stepIndex: 0, label: "Starting generator worker…", status: "running", createdAt: "" }],
+    };
+    const task = trackStartedAgentRun(postCreatorRun);
+    expect(task.title).toBe("Post creator");
+    expect(task.taskName).toBe("Blind Spot: Build Hunter Douglas vs ALTA guide");
+    expect(task.sourceTaskId).toBe(194);
+    expect(task.siteId).toBe("site-blind-spot");
+  });
+
+  it("hydrates taskName and sourceTaskId onto existing tracked runs during sync", () => {
+    trackStartedAgentRun({
+      ...sampleRun,
+      id: 88,
+      recipeKey: "post_creator",
+      recipeTitle: "Post creator",
+      title: "Post creator",
+      taskId: 0,
+      taskTitle: "",
+      context: { siteId: "site-b" },
+    });
+    expect(getWorkspaceTask("agent-run-88")?.taskName).toBeUndefined();
+
+    syncActiveAgentRunsToTasks([
+      {
+        ...sampleRun,
+        id: 88,
+        recipeKey: "post_creator",
+        recipeTitle: "Post creator",
+        title: "Create patio shade guide",
+        taskId: 205,
+        taskTitle: "Create patio shade guide",
+        context: { siteId: "site-b", taskTitle: "Create patio shade guide" },
+      },
+    ]);
+    const synced = getWorkspaceTask("agent-run-88");
+    expect(synced?.taskName).toBe("Create patio shade guide");
+    expect(synced?.sourceTaskId).toBe(205);
   });
 
   it("does not invent tasks from history refresh", () => {

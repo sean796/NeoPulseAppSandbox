@@ -243,6 +243,11 @@ export function registerWorkspaceTask(input: StartWorkspaceTaskInput & { id?: st
   const task: WorkspaceTask = {
     id,
     title: input.title.trim() || "Task",
+    taskName: input.taskName?.trim() || undefined,
+    sourceTaskId:
+      typeof input.sourceTaskId === "number" && input.sourceTaskId > 0
+        ? input.sourceTaskId
+        : undefined,
     kind: input.kind.trim() || "task",
     status: "running",
     siteId: input.siteId?.trim() || undefined,

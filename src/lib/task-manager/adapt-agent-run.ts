@@ -93,6 +93,17 @@ function titleFromAgentRun(run: AgentRun): string {
   return resolveAgentRunRecipeKey(run).replace(/_/g, " ");
 }
 
+function taskNameFromAgentRun(run: AgentRun): string | undefined {
+  const explicit = (run.taskTitle ?? "").trim() || (run.context?.taskTitle ?? "").trim();
+  if (explicit) return explicit;
+  const runTitle = (run.title ?? "").trim();
+  const recipeTitle = titleFromAgentRun(run).trim();
+  if (runTitle && runTitle.toLowerCase() !== recipeTitle.toLowerCase()) {
+    return runTitle;
+  }
+  return undefined;
+}
+
 function hrefFromAgentRun(run: AgentRun): string {
   const section = agentRunGeneratorSection(resolveAgentRunRecipeKey(run));
   return buildAgentRunViewPath(run.id, section);
@@ -172,6 +183,8 @@ function patchFields(run: AgentRun) {
         : undefined;
   return {
     title: titleFromAgentRun(run),
+    taskName: taskNameFromAgentRun(run),
+    sourceTaskId: run.taskId > 0 ? run.taskId : undefined,
     status: statusFromAgentRun(run),
     siteId: agentRunSiteId(run) || undefined,
     href: hrefFromAgentRun(run),
@@ -194,6 +207,8 @@ export function trackStartedAgentRun(run: AgentRun): WorkspaceTask {
     registerWorkspaceTask({
       id,
       title: patch.title,
+      taskName: patch.taskName,
+      sourceTaskId: patch.sourceTaskId,
       kind: resolveAgentRunRecipeKey(run),
       siteId: patch.siteId,
       href: patch.href,

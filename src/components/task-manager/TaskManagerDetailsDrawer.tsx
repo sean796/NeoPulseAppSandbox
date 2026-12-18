@@ -19,6 +19,8 @@ import { Button } from "@/ui";
 type TaskManagerDetailsDrawerProps = {
   task: WorkspaceTask;
   siteLabel: string;
+  taskDisplayName?: string;
+  onOpenPlan?: () => void;
   onOpenStudio?: () => void;
   onRestartAutoSeo?: () => void;
 };
@@ -101,6 +103,8 @@ function timelineRowsForTask(task: WorkspaceTask, siteLabel: string): AgentRunLo
 export function TaskManagerDetailsDrawer({
   task,
   siteLabel,
+  taskDisplayName,
+  onOpenPlan,
   onOpenStudio,
   onRestartAutoSeo,
 }: TaskManagerDetailsDrawerProps) {
@@ -151,7 +155,7 @@ export function TaskManagerDetailsDrawer({
                 isRunning ? CONTENT_OPTIMIZER_ACTIVE_ROW_TEXT_CLASS : "text-foreground",
               )}
             >
-              {task.title}
+              {taskDisplayName || task.title}
             </span>
           )}
           {showRestart ? (
@@ -164,6 +168,18 @@ export function TaskManagerDetailsDrawer({
               }}
             >
               Restart Auto SEO
+            </Button>
+          ) : null}
+          {onOpenPlan ? (
+            <Button
+              type="button"
+              variant="tool"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenPlan();
+              }}
+            >
+              Open plan
             </Button>
           ) : null}
           {onOpenStudio ? (

@@ -19,6 +19,10 @@ export type WorkspaceTaskRestore = {
 export type WorkspaceTask = {
   id: string;
   title: string;
+  /** Human task name when this run executes a specific client/plan task. */
+  taskName?: string;
+  /** Manager task id when linked to a team task / priority fix plan. */
+  sourceTaskId?: number;
   kind: string;
   status: WorkspaceTaskStatus;
   siteId?: string;
@@ -48,6 +52,8 @@ export type WorkspaceTaskPatch = Partial<
   Pick<
     WorkspaceTask,
     | "title"
+    | "taskName"
+    | "sourceTaskId"
     | "status"
     | "step"
     | "progress"
@@ -66,6 +72,8 @@ export type WorkspaceTaskPatch = Partial<
 
 export type StartWorkspaceTaskInput = {
   title: string;
+  taskName?: string;
+  sourceTaskId?: number;
   kind: string;
   siteId?: string;
   href?: string;

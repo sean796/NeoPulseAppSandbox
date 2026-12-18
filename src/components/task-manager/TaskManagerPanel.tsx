@@ -18,15 +18,30 @@ import {
   taskPickerRowStyle,
 } from "@/components/task-manager/task-kind-select-width";
 import { TaskManagerDetailsDrawer } from "@/components/task-manager/TaskManagerDetailsDrawer";
+import { appNavigate } from "@/lib/app-navigation";
+import { propertyDashboardPath } from "@/lib/properties/property-dashboard-slug";
+import { stripConnectedSiteTaskTitle } from "@/lib/tasks-connected-site-title";
+import { OpenSidebarMark } from "@/components/integrations/wordpress/PropertyClientLowerPanels";
+import { PROPERTY_CANDY_ICON_ROW_LIME_OPEN } from "@/components/integrations/wordpress/property-candy-icon-btn";
 import {
   CONTENT_OPTIMIZER_MULTI_SITE_ROW_STACK_CLASS,
   contentOptimizerRowStripeClass,
 } from "@/components/overview/overview-tab/overview-tab-content-constants";
 import "@/components/agent-runs/agent-runs-theme.css";
 
-/** Chevron, lead, status, restart slot, dismiss X. Fixed slots = zero CLS. */
+/** Chevron, lead, status, plan arrow slot, dismiss X. Fixed slots = zero CLS. */
 const TASK_CARD_ROW_CLASS =
-  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_minmax(9.5rem,auto)_1.75rem]";
+  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_1.75rem_1.75rem]";
+/** Auto SEO reserves an extra slot for Restart Auto SEO (zero CLS on fail). */
+const TASK_CARD_ROW_AUTO_SEO_CLASS =
+  "agent-runs-card__row !grid-cols-[1.75rem_minmax(0,1fr)_auto_minmax(9.5rem,auto)_1.75rem_1.75rem]";
+
+const CREATOR_STUDIO_TASK_KINDS = new Set([
+  "post_creator",
+  "entity_page_creator",
+  "entity_generator",
+  "sap_generator",
+]);
 
 const OPTIMIZATION_STUDIO_TASK_KINDS = new Set([
   "auto_seo",
@@ -86,12 +101,14 @@ export function TaskManagerPanel() {
   const [kindFilter, setKindFilter] = useState(KIND_ALL);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
-  const siteNameById = useMemo(() => {
-    const map = new Map<string, string>();
+  const { siteById, siteNameById } = useMemo(() => {
+    const byId = new Map<string, (typeof sites)[number]>();
+    const names = new Map<string, string>();
     for (const site of sites) {
-      map.set(site.id, wordpressSiteMenuDisplayName(site));
+      byId.set(site.id, site);
+      names.set(site.id, wordpressSiteMenuDisplayName(site));
     }
-    return map;
+    return { siteById: byId, siteNameById: names };
   }, [sites]);
 
   const siteFilterOptions = useMemo(() => {
@@ -186,9 +203,29 @@ export function TaskManagerPanel() {
               <div className="agent-runs-bucket-group__runs">
                 {filteredTasks.map((task, index) => {
                   const expanded = expandedTaskId === task.id;
-                  const siteLabel = task.siteId
+                  const site = task.siteId ? siteById.get(task.siteId) : undefined;
+                  const resolvedSiteName = task.siteId
                     ? (siteNameById.get(task.siteId) ?? task.siteId)
-                    : "Unassigned";
+                    : "";
+                  const siteLabel = resolvedSiteName || "Unassigned";
+                  const rawTaskName = task.taskName?.trim() || "";
+                  const cleanTaskName = rawTaskName
+                    ? stripConnectedSiteTaskTitle(resolvedSiteName, rawTaskName)
+                    : "";
+                  const primaryTitle = cleanTaskName || task.title;
+                  const recipeTag =
+                    cleanTaskName && task.title.trim().toLowerCase() !== cleanTaskName.toLowerCase()
+                      ? task.title.trim()
+                      : "";
+                  const metaLine = [resolvedSiteName, recipeTag].filter(Boolean).join(" · ");
+                  const planRoute = CREATOR_STUDIO_TASK_KINDS.has(task.kind) ? "creator_studio" : "";
+                  const planHref =
+                    site && cleanTaskName && (task.sourceTaskId ?? 0) > 0
+                      ? `${propertyDashboardPath(site)}?plan=${encodeURIComponent(cleanTaskName)}${
+                          planRoute ? `&route=${planRoute}` : ""
+                        }`
+                      : "";
+                  const isAutoSeo = task.kind === "auto_seo";
                   const isActive = task.status === "running";
                   const drawerId = `workspace-task-drawer-${task.id}`;
                   const statusLines = taskStatusLines(task);
@@ -201,7 +238,7 @@ export function TaskManagerPanel() {
                     <div key={task.id} className={CONTENT_OPTIMIZER_MULTI_SITE_ROW_STACK_CLASS}>
                       <div
                         className={cn(
-                          TASK_CARD_ROW_CLASS,
+                          isAutoSeo ? TASK_CARD_ROW_AUTO_SEO_CLASS : TASK_CARD_ROW_CLASS,
                           contentOptimizerRowStripeClass(index, { isActiveOptimize: isActive }),
                           expanded && "agent-runs-card__row--expanded",
                         )}
@@ -235,7 +272,10 @@ export function TaskManagerPanel() {
                           />
                         </span>
                         <div className="agent-runs-card__lead">
-                          <div className="agent-runs-card__title">{task.title}</div>
+                          <div className="agent-runs-card__title">{primaryTitle}</div>
+                          {metaLine ? (
+                            <span className="block truncate text-base text-zinc-400">{metaLine}</span>
+                          ) : null}
                           <span className="agent-runs-card__hint flex flex-col gap-0.5" aria-live="polite">
                             {statusLines.length > 0 ? (
                               statusLines.map((line) => {
@@ -284,30 +324,51 @@ export function TaskManagerPanel() {
                         <span className="agent-runs-card__status-end">
                           <span className={statusClass(task.status)}>{STATUS_LABELS[task.status]}</span>
                         </span>
-                        <div className="flex min-h-8 min-w-[9.5rem] items-center justify-end">
-                          {task.kind === "auto_seo" &&
-                          (task.status === "error" || task.status === "cancelled") ? (
-                            <Button
-                              type="button"
-                              variant="run"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                restartAutoSeo(task.id);
-                              }}
-                            >
-                              Restart Auto SEO
-                            </Button>
-                          ) : (
-                            <span className="invisible min-w-[9.5rem] text-base" aria-hidden>
-                              Restart Auto SEO
-                            </span>
-                          )}
-                        </div>
+                        {isAutoSeo ? (
+                          <div className="flex min-h-8 min-w-[9.5rem] items-center justify-end">
+                            {task.status === "error" || task.status === "cancelled" ? (
+                              <Button
+                                type="button"
+                                variant="run"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  restartAutoSeo(task.id);
+                                }}
+                              >
+                                Restart Auto SEO
+                              </Button>
+                            ) : (
+                              <span className="invisible min-w-[9.5rem] text-base" aria-hidden>
+                                Restart Auto SEO
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                        {planHref ? (
+                          <a
+                            href={planHref}
+                            title="Open plan"
+                            aria-label={`Open plan for ${cleanTaskName}`}
+                            className={PROPERTY_CANDY_ICON_ROW_LIME_OPEN}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                                return;
+                              }
+                              e.preventDefault();
+                              appNavigate(planHref, { replace: false });
+                            }}
+                          >
+                            <OpenSidebarMark />
+                          </a>
+                        ) : (
+                          <span className="h-7 w-7 shrink-0" aria-hidden />
+                        )}
                         <Button
                           size="icon"
                           icon={X}
                           variant="quiet"
-                          aria-label={`Delete task ${task.title}`}
+                          aria-label={`Delete task ${primaryTitle}`}
                           title="Delete task"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -334,6 +395,10 @@ export function TaskManagerPanel() {
                           <TaskManagerDetailsDrawer
                             task={task}
                             siteLabel={siteLabel}
+                            taskDisplayName={primaryTitle}
+                            onOpenPlan={
+                              planHref ? () => appNavigate(planHref, { replace: false }) : undefined
+                            }
                             onOpenStudio={
                               taskHasStudio(task) ? () => openTask(task.id) : undefined
                             }

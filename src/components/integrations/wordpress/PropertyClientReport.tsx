@@ -841,14 +841,31 @@ export function PropertyClientReport({
   );
   const openedPlanRef = useRef("");
   useEffect(() => {
-    const planTitle = new URLSearchParams(location.search).get("plan")?.trim() ?? "";
-    if (!planTitle || !clientCard) return;
+    const params = new URLSearchParams(location.search);
+    const planTitle = params.get("plan")?.trim() ?? "";
+    if (!planTitle) {
+      openedPlanRef.current = "";
+      return;
+    }
+    if (!clientCard) return;
     const stamp = `${siteId}:${planTitle}`;
     if (openedPlanRef.current === stamp) return;
-    const matched = fixes.find((fix) => fix.title.trim().toLowerCase() === planTitle.toLowerCase());
-    openFixPlan(matched ?? { title: planTitle, route: "neo_mcp" });
+    const normalizedPlan = stripConnectedSiteTaskTitle(siteName, planTitle);
+    const matched = fixes.find(
+      (fix) =>
+        fix.title.trim().toLowerCase() === normalizedPlan.toLowerCase() ||
+        fix.title.trim().toLowerCase() === planTitle.toLowerCase(),
+    );
+    const routeParam = params.get("route")?.trim();
+    const defaultRoute: PriorityFix["route"] =
+      routeParam === "creator_studio" ? "creator_studio" : "neo_mcp";
+    openFixPlan(matched ?? { title: normalizedPlan, route: defaultRoute });
     openedPlanRef.current = stamp;
-  }, [clientCard, fixes, location.search, openFixPlan, siteId]);
+    params.delete("plan");
+    params.delete("route");
+    const nextSearch = params.toString();
+    navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ""}`, { replace: true });
+  }, [clientCard, fixes, location.pathname, location.search, navigate, openFixPlan, siteId, siteName]);
   const addCustomFix = useCallback(() => {
     const title = customTaskTitle.trim().slice(0, 100);
     if (!title) return;
